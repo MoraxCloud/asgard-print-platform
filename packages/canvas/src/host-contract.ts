@@ -42,6 +42,8 @@ export interface PrintDesignerProperties {
   fields: readonly PrintBusinessField[] | string
   /** 模板级字体声明；注入 @font-face 并随保存写回模板 */
   fonts: readonly PrintFontDeclaration[] | undefined
+  /** 是否优先使用本机已装同名体（property-only 开关）；缺省 false，不改变存量行为 */
+  preferInstalledFonts?: boolean
   /** 设计态示例数据；单个对象、对象数组或 JSON 串都可 */
   designData: PrintDesignerDesignData | Record<string, unknown> | string | undefined
   /** 是否处于编辑模式（同时写 is-edit attribute） */

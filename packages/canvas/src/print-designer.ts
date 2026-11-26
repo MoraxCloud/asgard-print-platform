@@ -5,8 +5,8 @@ import {
   calcResizeRect, computeFitScale, computeAdsorb, findMainCell, FIT_SCALE_MIN_PERCENT,
   generateId, getPaperDimensions, MIN_SCALE_PERCENT, mmToPx, nextWheelScale, pxToMm, resolveElementBoxes,
 } from '@worm-print-platform/core/designer'
-import { buildFontFaceCss, normalizeTemplate, validateTiling, collectPrintWarnings } from '@worm-print-platform/core'
-import { fitTextNode } from '@worm-print-platform/core/browser'
+import { buildFontFaceCss, filterFontDeclarations, normalizeTemplate, validateTiling, collectPrintWarnings } from '@worm-print-platform/core'
+import { detectInstalledFontFamilies, fitTextNode } from '@worm-print-platform/core/browser'
 import { getElementUIEntries, subscribeElementUIRegistry } from '@worm-print-platform/plugin-kit'
 import {
   createTranslator, getLocale, normalizeLocale,
@@ -229,10 +229,22 @@ export class PrintDesignerElement extends HTMLElement {
   private _fonts?: readonly PrintFontDeclaration[]
   set fonts(v: readonly PrintFontDeclaration[] | undefined) {
     this._fonts = v
+    this._installedFontFamilies = null
     this.applyFontFace()
     this.repaint()
   }
   get fonts() { return this._fonts }
+  /** 是否优先使用本机已装同名体；property-only，缺省 false */
+  private _preferInstalledFonts = false
+  /** 缓存的本机已装族名；候选字体变化时由 fonts setter 重置 */
+  private _installedFontFamilies: readonly string[] | null = null
+  set preferInstalledFonts(v: boolean | undefined) {
+    const next = v === true
+    if (next === this._preferInstalledFonts) return
+    this._preferInstalledFonts = next
+    this.applyFontFace()
+  }
+  get preferInstalledFonts() { return this._preferInstalledFonts }
   /** 字体声明的 @font-face 样式节点（挂在 shadow root 内，设计期所见即出图所得） */
   private fontFaceStyle: HTMLStyleElement | null = null
   private docFontFaceStyle: HTMLStyleElement | null = null
@@ -533,7 +545,16 @@ export class PrintDesignerElement extends HTMLElement {
    * 只挂 shadow 会出现「computed font-family 正确但字形回落」。Vue 3 轨本身就注到 document。
    */
   private applyFontFace() {
-    const css = buildFontFaceCss(this._fonts)
+    if (this._preferInstalledFonts && this._installedFontFamilies === null) {
+      this._installedFontFamilies = detectInstalledFontFamilies(
+        this.ownerDocument,
+        this._fonts?.map(font => font.family) ?? [],
+      )
+    }
+    const fonts = this._preferInstalledFonts
+      ? filterFontDeclarations(this._fonts, this._installedFontFamilies ?? [])
+      : this._fonts
+    const css = buildFontFaceCss(fonts)
     if (!css) {
       this.fontFaceStyle?.remove()
       this.fontFaceStyle = null
