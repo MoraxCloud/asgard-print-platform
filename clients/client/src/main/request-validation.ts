@@ -12,6 +12,8 @@ export interface PrintSubmitSpec {
   baseUrl?: string
   /** 相对路径字体资源基址；缺省回落 baseUrl */
   fontBaseUrl?: string
+  /** 是否启用本机已装同名体优先；名单由客户端自行探测 */
+  preferInstalledFonts?: boolean
   /** 连续纸显式纸高逃生门（mm） */
   paperHeightMm?: number
 }
@@ -165,6 +167,10 @@ export function parsePrintSubmit(raw: unknown): {
   if (raw.fontBaseUrl !== undefined) {
     if (typeof raw.fontBaseUrl !== 'string') invalid('fontBaseUrl 必须是字符串')
     spec.fontBaseUrl = raw.fontBaseUrl
+  }
+  if (raw.preferInstalledFonts !== undefined) {
+    if (typeof raw.preferInstalledFonts !== 'boolean') invalid('preferInstalledFonts 必须是布尔值')
+    spec.preferInstalledFonts = raw.preferInstalledFonts
   }
 
   return { spec, print, templateName: parseTemplateName(raw.templateName) }

@@ -16,6 +16,11 @@ import { SerialGate } from './serial-gate.js'
 import { waitResourcesReady } from './html-printer.js'
 import { computeMmPerPx, isRenderTimeoutCode } from './preview-geometry.js'
 import { withTimeout } from './with-timeout.js'
+import {
+  collectTemplateFontFamilies,
+  detectInstalledFontFamiliesForTemplate,
+  isPreferInstalledFontsEnabled,
+} from './font-detection.js'
 
 /** 预览 HTML 临时目录（与 driver 的 DOM_HOST_DIR、html-printer 的目录分开，互不清理） */
 const PREVIEW_HOST_DIR = join(tmpdir(), 'worm-print-client-preview')
@@ -68,10 +73,16 @@ export function createTemplateRenderer(deps: TemplateRendererDeps): TemplateRend
 
       // 1. core 完整管线：两遍式测量 → 分页 → 连续纸探针 → 条码 SVG 回填的最终 HTML
       // timeoutMs 传给 core 是它自身各阶段的预算；classifyRenderError 恒抛出（never），失败时不进入后续流程
+      const preferInstalledFonts = isPreferInstalledFontsEnabled()
+      const installedFontFamilies = preferInstalledFonts
+        ? await detectInstalledFontFamiliesForTemplate(collectTemplateFontFamilies(templateJson as Record<string, unknown>))
+        : []
       const prepared = await prepareDocument(
         {
           templateJson: templateJson as PrintTemplateData,
           ...(printData && typeof printData === 'object' ? { printData: printData as Record<string, unknown> } : {}),
+          preferInstalledFonts,
+          installedFontFamilies,
           timeoutMs: PREVIEW_TIMEOUT_MS,
         },
         deps.runtime,
