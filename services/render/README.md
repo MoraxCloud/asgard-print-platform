@@ -115,7 +115,7 @@ docker run -p 3001:3001 \
 
 ## 本机字体优先（离线/内网）
 
-默认行为不变：模板 `fonts` 声明的 URL 一律生成 `@font-face` 并加载。设置 `PREFER_INSTALLED_FONTS=1` 后，服务用 `fc-list` 探测容器内已安装字体，命中同名族名的声明不再生成 `@font-face`，由浏览器 CSS 字体栈落到本机体；未命中或探测失败仍走 URL。该开关是宿主级 opt-in，设计器与桌面客户端各有自己的开关，三端判定相互独立，需保证同一批字体在三端都可用，否则预览与出图字形可能不同。
+默认行为不变：模板 `fonts` 声明的 URL 一律生成 `@font-face` 并加载。设置 `PREFER_INSTALLED_FONTS=1` 后，服务用 `fc-list` 探测容器内已安装字体，命中同名族名的声明不再生成 `@font-face`，由浏览器 CSS 字体栈落到本机体；未命中或探测失败仍走 URL。桌面客户端对应开关为 `WORM_PREFER_INSTALLED_FONTS=1`（或 `print.submit` 请求字段 `preferInstalledFonts`），设计器为 `<print-designer>` 的 `preferInstalledFonts` property。三端判定相互独立，需保证同一批字体在三端都可用，否则预览与出图字形可能不同。
 
 镜像默认只预装 `fonts-noto-cjk`，**没有**客户自有字体；不装字体则服务端永远走 URL，离线目标落空。两种预装方式：
 
