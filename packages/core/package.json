@@ -23,6 +23,7 @@
       "require": "./dist/browser/index.cjs"
     },
     "./browser/dom-executor.iife": "./dist/dom-executor.iife.global.js",
+    "./browser/font-detection.iife": "./dist/font-detection.iife.global.js",
     "./node": {
       "types": "./dist/node/index.d.ts",
       "import": "./dist/node/index.js",

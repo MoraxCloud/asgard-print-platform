@@ -17,3 +17,6 @@ export {
 } from './dom-executor.js'
 /** 自动缩小：applyTextFit 处理整个文档；fitTextNode 处理单个节点（设计器画布复用） */
 export { applyTextFit, fitTextNode } from './text-fit-dom.js'
+/** 本机字体探测：浏览器设计器与 Electron 隐藏窗口共用 */
+export { detectInstalledFontFamilies } from './font-detection.js'
+export type { FontDetectionOptions } from './font-detection.js'
