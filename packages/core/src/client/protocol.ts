@@ -107,6 +107,8 @@ export interface PrintSubmitRequest {
   baseUrl?: string
   /** 相对路径字体资源解析基址；缺省回落 baseUrl（客户端必须能访问解析后的地址） */
   fontBaseUrl?: string
+  /** 是否启用本机已装同名体优先；名单由客户端自行探测，不经协议传输 */
+  preferInstalledFonts?: boolean
   /** 模板名称（业务侧元数据，用于客户端任务记录展示，不参与渲染） */
   templateName?: string
   print: PrintOptions

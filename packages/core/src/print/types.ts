@@ -67,6 +67,10 @@ export interface PrintJob {
    * 出图端必须能访问解析后的字体地址，否则声明字体会静默回退到系统字体。
    */
   fontBaseUrl?: string
+  /** 是否启用本机已装同名体优先；缺省 false，存量行为不变 */
+  preferInstalledFonts?: boolean
+  /** 宿主探测到的本机已装字体族名；为空表示本机无已装字体，全部保留 URL 字体 */
+  installedFontFamilies?: readonly string[]
   /** 宿主纸张覆盖（mm）；0 或负数视为未提供 */
   paperOverride?: { width?: number; height?: number }
   /** 连续纸显式纸高逃生门（mm） */

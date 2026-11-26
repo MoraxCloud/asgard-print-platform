@@ -1,4 +1,5 @@
 import { bindData } from '../render/data-binder.js'
+import { filterFontDeclarations } from './fonts.js'
 import { generateHtml } from '../render/html-generator.js'
 import { paginate } from '../render/pagination-engine.js'
 import { composeContinuousHeight } from '../render/continuous-paper.js'
@@ -32,6 +33,12 @@ import { composeTiledHtml } from './tile-compose.js'
 import { computeTileLayout } from './tiling.js'
 import { composeMultiPageDocument, normalizeTemplate } from './multi-template.js'
 import type { MultiPageCopyInput } from './multi-template.js'
+
+/** 宿主开启本机字体优先时，剔除已装同名体的声明；测量趟与最终趟共用同一份 bound */
+function applyFontPreference(bound: TemplateData, job: PrintJob): void {
+  if (job.preferInstalledFonts !== true) return
+  bound.fonts = filterFontDeclarations(bound.fonts, job.installedFontFamilies ?? [])
+}
 
 /** 单份准备的内部结构：对外文档 + 批量合并所需的中间件 */
 interface SinglePrepared extends PreparedDocument {
@@ -218,6 +225,7 @@ async function prepareSingleWithSession(
   data: Record<string, any>,
 ): Promise<SinglePrepared> {
   const bound = bindData(job.templateJson as TemplateData, data, job.baseUrl, job.fontBaseUrl)
+  applyFontPreference(bound, job)
   const continuous = isContinuousPaper(bound)
   const designPaper = getPaperDimensions(bound)
   const viewport = paperViewportPx(designPaper)
@@ -301,6 +309,7 @@ async function prepareMultiCopy(
     // 每页按自身纸型测量：横向页不能用首页纵向视口，否则 mm→px 换算错位
     const viewport = paperViewportPx(getPaperDimensions(t))
     const bound = bindData(t, data, job.baseUrl, job.fontBaseUrl)
+    applyFontPreference(bound, job)
     const measurement = await buildHtmlWithAssets({ bound, job, session, data, pageLayouts: [], isMeasurementPass: true })
     const measurements = await session.measure(measurement.html, viewport)
     applyTextFitSizes(bound, measurements.fits)

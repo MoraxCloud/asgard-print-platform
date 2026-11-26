@@ -350,4 +350,49 @@ describe('多页面模板', () => {
     expect(result.html).not.toContain('class="print-page mt-0"')
     expect(result.html).not.toContain('<section class="print-copy">')
   })
+
+  it('preferInstalledFonts 开启时按名单剔除 @font-face，关闭时保留全部', async () => {
+    const fonts = [
+      { family: 'Ma Shan Zheng', files: [{ url: '/fonts/masz.woff2' }] },
+      { family: 'Demo', files: [{ url: '/fonts/demo.woff2' }] },
+    ]
+    const on = await prepareDocument(
+      { templateJson: template({ fonts }), preferInstalledFonts: true, installedFontFamilies: ['ma shanzheng'] },
+      runtimeOf({ measurements: [{ id: 'a', heightPx: 38 }] }).runtime,
+    )
+    expect(on.html).not.toContain('/fonts/masz.woff2')
+    expect(on.html).toContain('/fonts/demo.woff2')
+
+    const off = await prepareDocument(
+      { templateJson: template({ fonts }) },
+      runtimeOf({ measurements: [{ id: 'a', heightPx: 38 }] }).runtime,
+    )
+    expect(off.html).toContain('/fonts/masz.woff2')
+  })
+
+  it('开关开启但名单为空时输出与关闭完全一致', async () => {
+    const fonts = [{ family: 'Demo', files: [{ url: '/fonts/demo.woff2' }] }]
+    const withEmpty = await prepareDocument(
+      { templateJson: template({ fonts }), preferInstalledFonts: true, installedFontFamilies: [] },
+      runtimeOf({ measurements: [{ id: 'a', heightPx: 38 }] }).runtime,
+    )
+    expect(withEmpty.html).toContain('/fonts/demo.woff2')
+  })
+
+  it('多页模板：每页字体声明都参与本机过滤', async () => {
+    const pages = [
+      template({ fonts: [{ family: 'Ma Shan Zheng', files: [{ url: '/fonts/masz.woff2' }] }] }),
+      template({ fonts: [{ family: 'Demo', files: [{ url: '/fonts/demo.woff2' }] }] }),
+    ]
+    const result = await prepareDocument(
+      {
+        templateJson: { pages },
+        preferInstalledFonts: true,
+        installedFontFamilies: ['ma shanzheng', 'demo'],
+      },
+      runtimeOf({ measurements: [{ id: 'a', heightPx: 38 }] }).runtime,
+    )
+    expect(result.html).not.toContain('/fonts/masz.woff2')
+    expect(result.html).not.toContain('/fonts/demo.woff2')
+  })
 })

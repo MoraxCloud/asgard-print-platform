@@ -288,6 +288,10 @@ export interface RenderRequest {
   baseUrl?: string
   /** 相对路径字体基址；缺省回落 `baseUrl`（缺省时二者同域），传空串表示不拼接 */
   fontBaseUrl?: string
+  /** 是否启用本机已装同名体优先；缺省 false */
+  preferInstalledFonts?: boolean
+  /** 宿主探测到的本机已装字体族名；为空表示全部保留 URL 字体 */
+  installedFontFamilies?: readonly string[]
   /** 宿主纸张覆盖（mm）：宽/高沿用 print.paperSize 语义，0 或负数视为未提供 */
   paperOverride?: { width?: number; height?: number }
   /** 连续纸显式纸高（mm）逃生门 */
