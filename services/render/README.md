@@ -64,6 +64,7 @@ npm run test -w @worm-print-platform/render    # vitest（分页用例需可启�
 | `PORT` | `3001` | 服务端口 |
 | `RENDER_API_KEY` | `dev-render-key` | `X-Render-Key` 鉴权密钥 |
 | `PLAYWRIGHT_CHROME_PATH` | （空） | 自定义 Chromium/Chrome 可执行路径，优先级最高；不设时自动探测 PATH 与系统常见安装位置，再回退 Playwright 自带 Chromium |
+| `PREFER_INSTALLED_FONTS` | （空） | 设为 `1` 时启用「本机已装同名体优先」：按 `fc-list` 探测到的字体族名跳过对应 `@font-face`，不再请求 URL；探测失败一律保留 URL 字体 |
 
 ## Linux 无界面（命令行）环境浏览器安装
 
@@ -110,6 +111,24 @@ docker build -f services/render/Dockerfile -t worm-print-platform-render .
 docker run -p 3001:3001 \
   -e RENDER_API_KEY="your-key" \
   worm-print-platform-render
+```
+
+## 本机字体优先（离线/内网）
+
+默认行为不变：模板 `fonts` 声明的 URL 一律生成 `@font-face` 并加载。设置 `PREFER_INSTALLED_FONTS=1` 后，服务用 `fc-list` 探测容器内已安装字体，命中同名族名的声明不再生成 `@font-face`，由浏览器 CSS 字体栈落到本机体；未命中或探测失败仍走 URL。该开关是宿主级 opt-in，设计器与桌面客户端各有自己的开关，三端判定相互独立，需保证同一批字体在三端都可用，否则预览与出图字形可能不同。
+
+镜像默认只预装 `fonts-noto-cjk`，**没有**客户自有字体；不装字体则服务端永远走 URL，离线目标落空。两种预装方式：
+
+```bash
+# 构建期：把字体放进构建上下文的 fonts/，并在 Dockerfile 字体段加一行后重建：
+# COPY fonts/ /usr/share/fonts/truetype/customer/
+
+# 运行期：挂载字体目录并刷新 fontconfig 缓存
+docker run -p 3001:3001 \
+  -e PREFER_INSTALLED_FONTS=1 \
+  -v ./customer-fonts:/usr/share/fonts/truetype/customer \
+  worm-print-platform-render \
+  sh -c "fc-cache -f && node services/render/dist/server.js"
 ```
 
 ## 目录

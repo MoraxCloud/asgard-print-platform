@@ -16,6 +16,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && apt-get clean \
   && rm -rf /var/lib/apt/lists/*
 
+# 客户字体挂载点：默认镜像不含第三方授权字体，由部署方预装或运行时挂载
+RUN mkdir -p /usr/share/fonts/truetype/customer
+
 WORKDIR /app
 
 # 根清单与 lock（.npmrc 禁用 playwright 自动下载浏览器，镜像内使用基础镜像内置 Chromium）
