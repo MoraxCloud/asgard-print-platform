@@ -131,6 +131,23 @@ export function normalizeFontCatalog(
   return out
 }
 
+/**
+ * 按宿主探测到的本机已装字体名单剔除字体声明：命中者不再生成 @font-face，由 CSS 字体栈落到本机体。
+ * 匹配口径与字体下拉一致（normalizeFontQuery），空白族名不参与剔除；不修改入参数组或声明对象。
+ */
+export function filterFontDeclarations(
+  fonts: readonly PrintFontDeclaration[] | undefined,
+  installedFamilies: readonly string[] | undefined,
+): PrintFontDeclaration[] {
+  const installed = new Set((installedFamilies ?? []).map(normalizeFontQuery).filter(Boolean))
+  const declarations = fonts ?? []
+  if (!installed.size) return [...declarations]
+  return declarations.filter(font => {
+    const key = normalizeFontQuery(font?.family ?? '')
+    return !key || !installed.has(key)
+  })
+}
+
 /** 在候选中按族名查找（大小写不敏感） */
 export function findFontOption(
   fonts: readonly FontCatalogOption[],

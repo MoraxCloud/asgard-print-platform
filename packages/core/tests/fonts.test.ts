@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   FALLBACK_FONT_STACK,
-  buildFontFaceCss, normalizeFontCatalog, resolveCanvasFontFamily, toFontFamilyStack,
+  buildFontFaceCss, filterFontDeclarations, normalizeFontCatalog, resolveCanvasFontFamily, toFontFamilyStack,
 } from '../src/print/fonts.js'
 
 describe('buildFontFaceCss', () => {
@@ -118,5 +118,33 @@ describe('normalizeFontCatalog', () => {
       { family: 'A', label: '  ' },
     ])
     expect(out).toEqual([{ family: 'A' }])
+  })
+})
+
+describe('filterFontDeclarations', () => {
+  it('命中的族名被剔除，未命中的按原顺序保留', () => {
+    const fonts = [
+      { family: 'Ma Shan Zheng', files: [{ url: '/a.woff2' }] },
+      { family: 'Demo', files: [{ url: '/b.woff2' }] },
+      { family: 'Noto Sans SC', files: [{ url: '/c.woff2' }] },
+    ]
+    expect(filterFontDeclarations(fonts, ['DEMO']).map(f => f.family)).toEqual(['Ma Shan Zheng', 'Noto Sans SC'])
+  })
+
+  it('大小写与空白不敏感（复用 normalizeFontQuery 口径）', () => {
+    const fonts = [{ family: 'Ma Shan Zheng', files: [{ url: '/a.woff2' }] }]
+    expect(filterFontDeclarations(fonts, [' ma shanzheng '])).toEqual([])
+  })
+
+  it('名单为空或未传时原样保留全部，且不修改入参', () => {
+    const fonts = [{ family: 'Demo', files: [{ url: '/b.woff2' }] }]
+    expect(filterFontDeclarations(fonts, [])).toEqual(fonts)
+    expect(filterFontDeclarations(fonts, undefined)).toEqual(fonts)
+    filterFontDeclarations(fonts, ['Demo'])
+    expect(fonts).toEqual([{ family: 'Demo', files: [{ url: '/b.woff2' }] }])
+  })
+
+  it('空白族名与空白名单项被忽略', () => {
+    expect(filterFontDeclarations([{ family: '  ', files: [{ url: '/a.woff2' }] }], ['  ']).map(f => f.family)).toEqual(['  '])
   })
 })
