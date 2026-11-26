@@ -546,8 +546,11 @@ export class PrintDesignerElement extends HTMLElement {
    */
   private applyFontFace() {
     if (this._preferInstalledFonts && this._installedFontFamilies === null) {
+      // 不能用 ownerDocument 探测：它已被 applyFontFace 注入全量 @font-face，
+      // 量到的宽度来自 Web 字体而不是本机安装，会把「已加载」误判成「已安装」。
+      const isolated = this.ownerDocument.implementation.createHTMLDocument('worm-font-detect')
       this._installedFontFamilies = detectInstalledFontFamilies(
-        this.ownerDocument,
+        isolated,
         this._fonts?.map(font => font.family) ?? [],
       )
     }
