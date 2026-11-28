@@ -447,7 +447,7 @@ function onOpenAIAssistant() {
     aiAssistantHandle.value = mountAIAssistant({
       designer: el,
       baseUrl: import.meta.env.VITE_AI_BASE_URL || '/v1',
-      model: import.meta.env.VITE_AI_MODEL || 'gpt-4.1-mini',
+      model: import.meta.env.VITE_AI_MODEL || 'deepseek-flash',
       getContext: () => ({
         templateName: currentSample.value?.name,
         fields: fields.value,
