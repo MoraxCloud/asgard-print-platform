@@ -1,0 +1,10 @@
+{
+  "apiKey": "replace-with-your-deepseek-key",
+  "baseUrl": "https://api.deepseek.com",
+  "model": "deepseek-flash",
+  "port": 8787,
+  "host": "127.0.0.1",
+  "allowedOrigins": ["http://localhost:9331", "http://127.0.0.1:9331"],
+  "maxBodyBytes": 2097152,
+  "streamTimeoutMs": 120000
+}

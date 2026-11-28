@@ -52,3 +52,6 @@ opencode.json
 
 # 本地待办清单，不入库
 todo.md
+
+# AI 代理服务的本地密钥配置，不入库
+services/ai-proxy/config.json
