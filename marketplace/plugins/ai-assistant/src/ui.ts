@@ -39,7 +39,6 @@ export function mountAIAssistant(options: AIAssistantOptions): AIAssistantHandle
   root.className = 'wpa-ai-root'
   root.innerHTML = `
     <div class="wpa-ai-pins"></div>
-    <button type="button" class="wpa-ai-launcher" hidden>AI 助手</button>
     <section class="wpa-ai-panel" aria-label="AI 助手">
       <header class="wpa-ai-head">
         <span class="wpa-ai-title"></span>
@@ -74,7 +73,6 @@ export function mountAIAssistant(options: AIAssistantOptions): AIAssistantHandle
   host.appendChild(root)
 
   const panel = root.querySelector<HTMLElement>('.wpa-ai-panel')!
-  const launcher = root.querySelector<HTMLButtonElement>('.wpa-ai-launcher')!
   const annotateButton = root.querySelector<HTMLButtonElement>('.wpa-ai-annotate')!
   const contextHint = root.querySelector<HTMLElement>('.wpa-ai-context-hint')!
   const annotationEditor = root.querySelector<HTMLElement>('.wpa-ai-annotation-editor')!
@@ -257,13 +255,11 @@ export function mountAIAssistant(options: AIAssistantOptions): AIAssistantHandle
 
   function open() {
     panel.classList.remove('is-hidden')
-    launcher.hidden = true
   }
 
   function close() {
     stopAnnotation()
     panel.classList.add('is-hidden')
-    launcher.hidden = false
   }
 
   function startAnnotation() {
@@ -400,7 +396,6 @@ export function mountAIAssistant(options: AIAssistantOptions): AIAssistantHandle
   }
 
   root.querySelector<HTMLButtonElement>('.wpa-ai-close')!.addEventListener('click', close)
-  launcher.addEventListener('click', open)
   annotateButton.addEventListener('click', startAnnotation)
   root.querySelector<HTMLButtonElement>('.wpa-ai-cancel-annotation')!.addEventListener('click', () => {
     activeAnnotationId = null

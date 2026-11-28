@@ -2,7 +2,6 @@ export const AI_ASSISTANT_STYLES = `
 .wpa-ai-root{position:fixed;inset:0;z-index:2147483646;pointer-events:none;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--pd-text,#303133)}
 .wpa-ai-root *{box-sizing:border-box}
 .wpa-ai-root [hidden]{display:none!important}
-.wpa-ai-launcher{position:absolute;right:18px;top:18px;pointer-events:auto;border:1px solid var(--pd-accent,#165dff);border-radius:999px;background:var(--pd-accent,#165dff);color:#fff;padding:10px 16px;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(22,93,255,.24);cursor:pointer}
 .wpa-ai-panel{position:absolute;right:16px;top:16px;bottom:16px;width:min(390px,calc(100vw - 32px));display:flex;flex-direction:column;pointer-events:auto;background:var(--pd-surface,#fff);color:var(--pd-text,#303133);border:1px solid var(--pd-border,#dfe3e8);border-radius:14px;box-shadow:0 18px 60px rgba(15,23,42,.22);overflow:hidden;transition:opacity .16s ease,transform .16s ease}
 .wpa-ai-panel.is-hidden{opacity:0;transform:translateX(20px);pointer-events:none}
 .wpa-ai-head{display:flex;align-items:center;gap:10px;padding:13px 14px;border-bottom:1px solid var(--pd-border-soft,#eceef2);background:var(--pd-surface,#fff)}

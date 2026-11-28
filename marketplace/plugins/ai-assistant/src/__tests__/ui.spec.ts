@@ -247,13 +247,14 @@ describe('AI 助手浮层', () => {
     }
   })
 
-  it('关闭后可重新打开，dispose 幂等清理全部浮层', () => {
+  it('关闭后经 handle 重新打开，且没有悬浮入口，dispose 幂等清理全部浮层', () => {
     const { handle: mounted } = setup()
     handle = mounted
     mounted.close()
     expect(document.querySelector('.wpa-ai-panel')?.classList.contains('is-hidden')).toBe(true)
-    document.querySelector<HTMLButtonElement>('.wpa-ai-launcher')!.click()
+    mounted.open()
     expect(document.querySelector('.wpa-ai-panel')?.classList.contains('is-hidden')).toBe(false)
+    expect(document.querySelector('.wpa-ai-launcher')).toBeNull()
 
     mounted.dispose()
     mounted.dispose()
