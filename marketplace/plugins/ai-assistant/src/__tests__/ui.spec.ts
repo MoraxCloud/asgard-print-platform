@@ -50,12 +50,20 @@ function sse(payload: unknown): string {
   return `data: ${JSON.stringify(payload)}\n\n`
 }
 
-function setup(options: { onTemplateApplied?: (template: DesignerSnapshot['template']) => void } = {}) {
+type ApplyResult = { ok: true; revision: string } | { ok: false; message: string }
+type ApplyTemplate = (input: unknown, options?: { baseRevision?: string }) => ApplyResult
+
+function setup(options: {
+  onTemplateApplied?: (template: DesignerSnapshot['template']) => void
+  applyTemplate?: ApplyTemplate
+  responseEvents?: string[]
+} = {}) {
   const designer = document.createElement('div')
   document.body.appendChild(designer)
   let current = snapshot()
   let stateListener: ((value: DesignerSnapshot) => void) | null = null
-  const applyTemplate = vi.fn((_input: unknown, _options?: { baseRevision?: string }) => ({ ok: true as const, revision: '87654321' }))
+  const applyTemplate = vi.fn((input: unknown, applyOptions?: { baseRevision?: string }): ApplyResult =>
+    options.applyTemplate ? options.applyTemplate(input, applyOptions) : { ok: true, revision: '87654321' })
   const bridge = {
     getDesignerSnapshot: () => current,
     subscribeDesignerState: (listener: (value: DesignerSnapshot) => void) => {
@@ -65,7 +73,7 @@ function setup(options: { onTemplateApplied?: (template: DesignerSnapshot['templ
     applyTemplate,
   }
   Object.assign(designer, bridge)
-  const fetchMock = vi.fn(async () => new Response([
+  const responseEvents = options.responseEvents ?? [
     sse({ choices: [{ delta: { content: '已生成方案' } }] }),
     sse({ choices: [{ delta: { tool_calls: [{
       index: 0,
@@ -80,7 +88,8 @@ function setup(options: { onTemplateApplied?: (template: DesignerSnapshot['templ
       },
     }] } }] }),
     'data: [DONE]\n\n',
-  ].join(''), { status: 200, headers: { 'content-type': 'text/event-stream' } }))
+  ]
+  const fetchMock = vi.fn(async () => new Response(responseEvents.join(''), { status: 200, headers: { 'content-type': 'text/event-stream' } }))
 
   const handle = mountAIAssistant({
     designer: designer as unknown as PrintDesignerElement,
@@ -143,7 +152,7 @@ describe('AI 助手浮层', () => {
     expect(document.querySelector('.wpa-ai-annotation-item')?.textContent).toContain('这段草稿不能丢')
   })
 
-  it('流式方案显示差异卡，确认后按 baseRevision 写回', async () => {
+  it('流式方案生成后自动按 baseRevision 写回画布', async () => {
     const onTemplateApplied = vi.fn()
     const { handle: mounted, applyTemplate, fetchMock } = setup({ onTemplateApplied })
     handle = mounted
@@ -151,18 +160,64 @@ describe('AI 助手浮层', () => {
     composer.value = '把标题改成新标题'
     document.querySelector<HTMLButtonElement>('.wpa-ai-send')!.click()
 
-    await vi.waitFor(() => expect(document.querySelector<HTMLElement>('.wpa-ai-proposal')?.hidden).toBe(false))
-    expect(document.querySelector('.wpa-ai-proposal')?.textContent).toContain('将标题改成新标题')
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-
-    document.querySelector<HTMLButtonElement>('.wpa-ai-confirm')!.click()
-    expect(applyTemplate).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(applyTemplate).toHaveBeenCalledTimes(1))
     const applied = applyTemplate.mock.calls[0]?.[0] as TemplateData
     expect(applied.elements?.[0]?.options.title).toBe('新标题')
     expect(applyTemplate.mock.calls[0]?.[1]).toEqual({ baseRevision: '12345678' })
     expect(onTemplateApplied).toHaveBeenCalledTimes(1)
     expect(onTemplateApplied.mock.calls[0]?.[0].elements[0].options.title).toBe('新标题')
-    expect(document.querySelector<HTMLElement>('.wpa-ai-proposal')?.hidden).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(document.querySelector('.wpa-ai-confirm')).toBeNull()
+    expect(document.querySelector('.wpa-ai-proposal')).toBeNull()
+  })
+
+  it('写回被拒绝时展示错误且不通知宿主', async () => {
+    const onTemplateApplied = vi.fn()
+    const { handle: mounted } = setup({
+      onTemplateApplied,
+      applyTemplate: () => ({ ok: false, message: '写入被拒绝' }),
+    })
+    handle = mounted
+    document.querySelector<HTMLTextAreaElement>('.wpa-ai-composer')!.value = '把标题改成新标题'
+    document.querySelector<HTMLButtonElement>('.wpa-ai-send')!.click()
+
+    await vi.waitFor(() => expect(document.querySelector('.wpa-ai-error-text')?.textContent).toContain('写入被拒绝'))
+    expect(onTemplateApplied).not.toHaveBeenCalled()
+  })
+
+  it('模型只回复文本时不写回画布', async () => {
+    const { handle: mounted, applyTemplate } = setup({
+      responseEvents: [
+        sse({ choices: [{ delta: { content: '仅文本回复' } }] }),
+        'data: [DONE]\n\n',
+      ],
+    })
+    handle = mounted
+    document.querySelector<HTMLTextAreaElement>('.wpa-ai-composer')!.value = '聊聊模板'
+    document.querySelector<HTMLButtonElement>('.wpa-ai-send')!.click()
+
+    await vi.waitFor(() => expect(document.querySelector('.wpa-ai-message.assistant')?.textContent).toContain('仅文本回复'))
+    expect(applyTemplate).not.toHaveBeenCalled()
+  })
+
+  it('工具参数非法时展示错误且不写回画布', async () => {
+    const { handle: mounted, applyTemplate } = setup({
+      responseEvents: [
+        sse({ choices: [{ delta: { tool_calls: [{
+          index: 0,
+          id: 'call_bad',
+          type: 'function',
+          function: { name: 'propose_template_changes', arguments: JSON.stringify({ bad: true }) },
+        }] } }] }),
+        'data: [DONE]\n\n',
+      ],
+    })
+    handle = mounted
+    document.querySelector<HTMLTextAreaElement>('.wpa-ai-composer')!.value = '把标题改成新标题'
+    document.querySelector<HTMLButtonElement>('.wpa-ai-send')!.click()
+
+    await vi.waitFor(() => expect(document.querySelector('.wpa-ai-error-text')?.textContent).toBeTruthy())
+    expect(applyTemplate).not.toHaveBeenCalled()
   })
 
   it('请求期间画布变化时作废旧方案', async () => {
@@ -175,7 +230,7 @@ describe('AI 助手浮层', () => {
 
     await vi.waitFor(() => expect(document.querySelector('.wpa-ai-error-text')?.textContent).toContain('画布已变化'))
     expect(applyTemplate).not.toHaveBeenCalled()
-    expect(document.querySelector<HTMLElement>('.wpa-ai-proposal')?.hidden).toBe(true)
+    expect(document.querySelector('.wpa-ai-proposal')).toBeNull()
   })
 
   it('canvas 缺少桥接 API 时给出明确错误', () => {

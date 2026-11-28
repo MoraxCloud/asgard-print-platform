@@ -40,15 +40,6 @@ export function mountAIAssistant(options) {
       </div>
       <div class="wpa-ai-annotations"></div>
       <div class="wpa-ai-messages" role="log" aria-live="polite"></div>
-      <div class="wpa-ai-proposal" hidden>
-        <div class="wpa-ai-proposal-title">修改方案待确认</div>
-        <div class="wpa-ai-proposal-summary"></div>
-        <div class="wpa-ai-diff"></div>
-        <div class="wpa-ai-proposal-actions">
-          <button type="button" class="wpa-ai-btn wpa-ai-cancel-proposal">取消</button>
-          <button type="button" class="wpa-ai-btn primary wpa-ai-confirm">确认应用</button>
-        </div>
-      </div>
       <div class="wpa-ai-error" hidden><span class="wpa-ai-error-text"></span> <button type="button" class="wpa-ai-btn wpa-ai-retry">重试</button></div>
       <div class="wpa-ai-composer-wrap">
         <textarea class="wpa-ai-composer" rows="3" placeholder="描述要修改的内容，或直接引用画布批注"></textarea>
@@ -71,9 +62,6 @@ export function mountAIAssistant(options) {
     const annotationList = root.querySelector('.wpa-ai-annotations');
     const pins = root.querySelector('.wpa-ai-pins');
     const messages = root.querySelector('.wpa-ai-messages');
-    const proposalBox = root.querySelector('.wpa-ai-proposal');
-    const proposalSummary = root.querySelector('.wpa-ai-proposal-summary');
-    const proposalDiff = root.querySelector('.wpa-ai-diff');
     const errorBox = root.querySelector('.wpa-ai-error');
     const errorText = root.querySelector('.wpa-ai-error-text');
     const composer = root.querySelector('.wpa-ai-composer');
@@ -89,7 +77,6 @@ export function mountAIAssistant(options) {
     let busy = false;
     let disposed = false;
     let controller = null;
-    let pending = null;
     let lastPrompt = '';
     let errorMessage = '';
     let annotationSequence = 0;
@@ -224,31 +211,12 @@ export function mountAIAssistant(options) {
         viewMessages.push({ id: ++messageSequence, role, content, error });
         renderMessages();
     }
-    function renderProposal() {
-        proposalBox.hidden = !pending;
-        if (!pending)
-            return;
-        proposalSummary.textContent = pending.summary;
-        proposalDiff.replaceChildren();
-        const entries = [
-            ['新增', pending.diff.added],
-            ['修改', pending.diff.updated],
-            ['移动', pending.diff.moved],
-            ['删除', pending.diff.deleted],
-            ['页面', pending.diff.pages],
-        ];
-        for (const [label, count] of entries) {
-            const chip = doc.createElement('span');
-            chip.textContent = `${label} ${count}`;
-            proposalDiff.appendChild(chip);
-        }
-    }
     function renderError() {
         errorBox.hidden = !errorMessage;
         errorText.textContent = errorMessage;
     }
     function renderBusy() {
-        sendButton.disabled = busy || !!pending;
+        sendButton.disabled = busy;
         composer.disabled = busy;
         stopButton.hidden = !busy;
     }
@@ -274,9 +242,25 @@ export function mountAIAssistant(options) {
         annotateButton.classList.add('is-active');
         annotateButton.textContent = '点击画布放置批注';
     }
+    function applyProposal(proposal, assistantView, requestSnapshot) {
+        const nextTemplate = applyTemplateChanges(requestSnapshot.template, proposal.operations);
+        const result = designer.applyTemplate(nextTemplate, { baseRevision: requestSnapshot.revision });
+        if (!result.ok)
+            throw new Error(result.message);
+        current = designer.getDesignerSnapshot();
+        const diff = summarizeTemplateChanges(proposal.operations);
+        assistantView.content = `已自动应用修改方案：${proposal.summary}\n新增 ${diff.added} · 修改 ${diff.updated} · 移动 ${diff.moved} · 删除 ${diff.deleted} · 页面 ${diff.pages}`;
+        try {
+            options.onTemplateApplied?.(nextTemplate);
+        }
+        catch (error) {
+            errorMessage = `模板已应用，但宿主同步失败：${error instanceof Error ? error.message : String(error)}`;
+        }
+        renderAnnotations();
+    }
     async function sendMessage(instruction) {
         const text = instruction.trim();
-        if (!text || busy || pending || disposed)
+        if (!text || busy || disposed)
             return;
         lastPrompt = text;
         composer.value = '';
@@ -326,15 +310,7 @@ export function mountAIAssistant(options) {
             }
             const toolCall = result.toolCalls.find(call => call.name === TEMPLATE_CHANGE_TOOL.function.name);
             if (toolCall) {
-                const proposal = parseTemplateChangeProposal(JSON.parse(toolCall.arguments));
-                const nextTemplate = applyTemplateChanges(requestSnapshot.template, proposal.operations);
-                pending = {
-                    baseRevision: requestSnapshot.revision,
-                    nextTemplate,
-                    summary: proposal.summary,
-                    diff: summarizeTemplateChanges(proposal.operations),
-                };
-                assistantView.content = result.content || `已生成修改方案：${proposal.summary}`;
+                applyProposal(parseTemplateChangeProposal(JSON.parse(toolCall.arguments)), assistantView, requestSnapshot);
             }
             else {
                 assistantView.content = result.content || '我没有生成模板修改方案。';
@@ -356,34 +332,8 @@ export function mountAIAssistant(options) {
             controller = null;
             renderBusy();
             renderError();
-            renderProposal();
             renderMessages();
         }
-    }
-    function confirmProposal() {
-        if (!pending || disposed)
-            return;
-        const proposal = pending;
-        const result = options.designer.applyTemplate(proposal.nextTemplate, { baseRevision: proposal.baseRevision });
-        pending = null;
-        if (!result.ok) {
-            errorMessage = result.message;
-            appendMessage('assistant', result.message, true);
-        }
-        else {
-            appendMessage('assistant', '修改已应用，可在设计器中撤销这次操作。');
-            current = designer.getDesignerSnapshot();
-            try {
-                options.onTemplateApplied?.(proposal.nextTemplate);
-            }
-            catch (error) {
-                errorMessage = `模板已应用，但宿主同步失败：${error instanceof Error ? error.message : String(error)}`;
-            }
-            renderAnnotations();
-        }
-        renderError();
-        renderProposal();
-        renderBusy();
     }
     function onDesignerMouseDown(event) {
         if (!annotating || disposed)
@@ -434,12 +384,6 @@ export function mountAIAssistant(options) {
         activeAnnotationId = null;
         renderAnnotations();
     });
-    root.querySelector('.wpa-ai-cancel-proposal').addEventListener('click', () => {
-        pending = null;
-        renderProposal();
-        renderBusy();
-    });
-    root.querySelector('.wpa-ai-confirm').addEventListener('click', confirmProposal);
     root.querySelector('.wpa-ai-retry').addEventListener('click', () => void sendMessage(lastPrompt));
     sendButton.addEventListener('click', () => void sendMessage(composer.value));
     stopButton.addEventListener('click', () => controller?.abort());
