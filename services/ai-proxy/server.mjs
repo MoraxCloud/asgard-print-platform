@@ -2,9 +2,7 @@ import { createServer } from 'node:http'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { pathToFileURL } from 'node:url'
-
-const DEFAULT_ORIGINS = ['http://localhost:9331', 'http://127.0.0.1:9331']
-const DEFAULT_MAX_BODY_BYTES = 2 * 1024 * 1024
+import { DEFAULTS, loadConfig } from './config.mjs'
 
 function sendJson(res, status, payload) {
   const body = JSON.stringify(payload)
@@ -28,11 +26,12 @@ async function readBody(req, maxBodyBytes) {
 }
 
 export function createProxyServer(options = {}) {
-  const upstreamBaseUrl = options.upstreamBaseUrl ?? 'https://api.openai.com/v1'
+  const upstreamBaseUrl = options.upstreamBaseUrl ?? DEFAULTS.baseUrl
   const apiKey = options.apiKey ?? ''
-  const allowedOrigins = options.allowedOrigins ?? DEFAULT_ORIGINS
-  const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES
-  const streamTimeoutMs = options.streamTimeoutMs ?? 120000
+  const model = options.model
+  const allowedOrigins = options.allowedOrigins ?? DEFAULTS.allowedOrigins
+  const maxBodyBytes = options.maxBodyBytes ?? DEFAULTS.maxBodyBytes
+  const streamTimeoutMs = options.streamTimeoutMs ?? DEFAULTS.streamTimeoutMs
 
   return createServer(async (req, res) => {
     const origin = req.headers.origin
@@ -76,6 +75,16 @@ export function createProxyServer(options = {}) {
         error: { message: error.message, type: error.statusCode === 413 ? 'payload_too_large' : 'invalid_request' },
       })
       return
+    }
+    if (isChat && model) {
+      try {
+        const payload = JSON.parse(body.toString('utf8'))
+        payload.model = model
+        body = Buffer.from(JSON.stringify(payload))
+      } catch {
+        sendJson(res, 400, { error: { message: '请求体不是合法 JSON', type: 'invalid_request' } })
+        return
+      }
     }
 
     const base = `${upstreamBaseUrl.replace(/\/+$/, '')}/`
@@ -122,23 +131,22 @@ export function createProxyServer(options = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const apiKey = process.env.OPENAI_API_KEY
-  if (!apiKey) {
-    console.error('缺少 OPENAI_API_KEY 环境变量')
+  let config
+  try {
+    config = await loadConfig()
+  } catch (error) {
+    console.error(error.message)
     process.exit(1)
   }
-  const port = Number(process.env.PORT ?? 8787)
-  const host = process.env.HOST ?? '127.0.0.1'
-  const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? DEFAULT_ORIGINS.join(','))
-    .split(',')
-    .map(value => value.trim())
-    .filter(Boolean)
   const server = createProxyServer({
-    apiKey,
-    upstreamBaseUrl: process.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1',
-    allowedOrigins,
+    apiKey: config.apiKey,
+    upstreamBaseUrl: config.baseUrl,
+    model: config.model,
+    allowedOrigins: config.allowedOrigins,
+    maxBodyBytes: config.maxBodyBytes,
+    streamTimeoutMs: config.streamTimeoutMs,
   })
-  server.listen(port, host, () => {
-    console.log(`OpenAI 兼容代理已启动：http://${host}:${port}/v1`)
+  server.listen(config.port, config.host, () => {
+    console.log(`DeepSeek 兼容代理已启动：http://${config.host}:${config.port}/v1（模型 ${config.model}）`)
   })
 }

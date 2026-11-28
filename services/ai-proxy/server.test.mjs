@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import { createProxyServer } from './server.mjs'
 
@@ -236,6 +239,131 @@ describe('OpenAI 兼容代理', () => {
     } finally {
       await close(proxy)
       await close(upstream)
+    }
+  })
+
+  it('把请求模型改写为配置模型且保留其他字段', async () => {
+    let receivedBody
+    const upstream = createServer(async (req, res) => {
+      receivedBody = await readBody(req)
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end('{}')
+    })
+    const upstreamUrl = await listen(upstream)
+    const proxy = createProxyServer({
+      upstreamBaseUrl: `${upstreamUrl}/v1`,
+      apiKey: 'server-secret',
+      model: 'deepseek-flash',
+    })
+    const proxyUrl = await listen(proxy)
+
+    try {
+      const payload = {
+        model: 'gpt-4.1-mini',
+        messages: [{ role: 'user', content: '修改标题' }],
+        stream: false,
+        temperature: 0.2,
+      }
+      const response = await fetch(`${proxyUrl}/v1/chat/completions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      assert.equal(response.status, 200)
+      const got = JSON.parse(receivedBody)
+      assert.equal(got.model, 'deepseek-flash')
+      assert.deepEqual({ ...got, model: payload.model }, payload)
+    } finally {
+      await close(proxy)
+      await close(upstream)
+    }
+  })
+
+  it('请求体缺少 model 字段时仍改写为配置模型', async () => {
+    let receivedBody
+    const upstream = createServer(async (req, res) => {
+      receivedBody = await readBody(req)
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end('{}')
+    })
+    const upstreamUrl = await listen(upstream)
+    const proxy = createProxyServer({
+      upstreamBaseUrl: `${upstreamUrl}/v1`,
+      apiKey: 'server-secret',
+      model: 'deepseek-flash',
+    })
+    const proxyUrl = await listen(proxy)
+
+    try {
+      const response = await fetch(`${proxyUrl}/v1/chat/completions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ messages: [], stream: false }),
+      })
+      assert.equal(response.status, 200)
+      assert.equal(JSON.parse(receivedBody).model, 'deepseek-flash')
+    } finally {
+      await close(proxy)
+      await close(upstream)
+    }
+  })
+
+  it('非法 JSON 请求体返回 400 且不访问上游', async () => {
+    let upstreamCalls = 0
+    const upstream = createServer((_req, res) => {
+      upstreamCalls += 1
+      res.end('{}')
+    })
+    const upstreamUrl = await listen(upstream)
+    const proxy = createProxyServer({
+      upstreamBaseUrl: `${upstreamUrl}/v1`,
+      apiKey: 'server-secret',
+      model: 'deepseek-flash',
+    })
+    const proxyUrl = await listen(proxy)
+
+    try {
+      const response = await fetch(`${proxyUrl}/v1/chat/completions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{bad',
+      })
+      assert.equal(response.status, 400)
+      assert.equal(upstreamCalls, 0)
+    } finally {
+      await close(proxy)
+      await close(upstream)
+    }
+  })
+
+  it('读取本地配置并合并默认值', async () => {
+    const { loadConfig } = await import('./config.mjs')
+    const dir = await mkdtemp(join(tmpdir(), 'ai-proxy-'))
+    const configPath = join(dir, 'config.json')
+    await writeFile(configPath, JSON.stringify({ apiKey: 'local-key', port: 9999 }))
+    try {
+      const config = await loadConfig(configPath)
+      assert.equal(config.apiKey, 'local-key')
+      assert.equal(config.port, 9999)
+      assert.equal(config.baseUrl, 'https://api.deepseek.com')
+      assert.equal(config.model, 'deepseek-flash')
+      assert.deepEqual(config.allowedOrigins, ['http://localhost:9331', 'http://127.0.0.1:9331'])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('配置缺少或占位密钥时报错并提示 config.json', async () => {
+    const { loadConfig } = await import('./config.mjs')
+    const dir = await mkdtemp(join(tmpdir(), 'ai-proxy-'))
+    const configPath = join(dir, 'config.json')
+    try {
+      await writeFile(configPath, JSON.stringify({ port: 8787 }))
+      await assert.rejects(loadConfig(configPath), /config\.json/)
+      await writeFile(configPath, JSON.stringify({ apiKey: 'replace-with-your-deepseek-key' }))
+      await assert.rejects(loadConfig(configPath), /config\.json/)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
     }
   })
 })
