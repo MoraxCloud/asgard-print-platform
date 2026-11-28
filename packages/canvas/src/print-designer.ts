@@ -26,10 +26,8 @@ import {
   PRINT_DESIGNER_EVENT, PRINT_DESIGNER_PARTS, getHostContract,
 } from './host-contract'
 import type {
-  DesignerApplyOptions, DesignerApplyResult, DesignerSnapshot,
   PrintDesignerHostContract, PrintDesignerThemeConfig, PrintDesignerThemeMode,
 } from './host-contract'
-import { createDesignerSnapshot, isTemplateInput } from './designer-snapshot'
 import { DARK_THEME_TOKENS } from './theme-tokens'
 import { renderCanvasArea, zoneRectsMM, clearDropDrag } from './shell/canvas'
 import { positionLabel } from './shell/elements'
@@ -144,7 +142,6 @@ export class PrintDesignerElement extends HTMLElement {
   private store!: DesignerStore
   private format!: FormatToolbar
   private unsub: (() => void) | null = null
-  private designerStateListeners = new Set<(snapshot: DesignerSnapshot) => void>()
   /** plugin-kit 注册态订阅：插件注册/注销后让已挂载实例重绘素材台与画布 */
   private unsubPluginUI: (() => void) | null = null
   /** 统一元素定义注册态订阅：内置被覆盖 / 自定义元素注册后即时重绘 */
@@ -265,7 +262,7 @@ export class PrintDesignerElement extends HTMLElement {
     }), this.root)
   }
 
-  set template(v: unknown) { this.setTemplateInternal(v) }
+  set template(v: unknown) { this.applyTemplate(v) }
   get template() { return this.store?.getTemplateJson() }
   set fields(v: unknown) {
     this.store.fields = (typeof v === 'string' ? JSON.parse(v) : v) ?? []
@@ -393,7 +390,7 @@ export class PrintDesignerElement extends HTMLElement {
     if (name === 'name') { this.repaint(); return }
     let parsed: unknown
     try { parsed = JSON.parse(value) } catch { return }
-    if (name === 'template') this.setTemplateInternal(parsed)
+    if (name === 'template') this.applyTemplate(parsed)
     else if (name === 'fields') { this.store.fields = parsed as never; this.repaint() }
     else if (name === 'fonts' && Array.isArray(parsed)) this.fonts = parsed as PrintFontDeclaration[]
   }
@@ -511,7 +508,6 @@ export class PrintDesignerElement extends HTMLElement {
     this.detachThemeMedia()
     this.unsub?.()
     this.unsub = null
-    this.designerStateListeners.clear()
     this.unsubI18n?.()
     this.unsubI18n = null
     this.unsubPluginUI?.()
@@ -631,55 +627,7 @@ export class PrintDesignerElement extends HTMLElement {
   }
 
   getTemplateJson(): string { return JSON.stringify(this.templateJsonWithFonts()) }
-  loadTemplate(input: unknown) { this.setTemplateInternal(input) }
-
-  getDesignerSnapshot(): DesignerSnapshot {
-    if (!this.store) throw new Error('设计器尚未挂载')
-    return createDesignerSnapshot({
-      template: this.templateJsonWithFonts(),
-      page: this.store.templateData,
-      activePageIndex: this.store.activePageIndex,
-      elements: this.store.elements,
-      selectedIds: this.store.selectedIds,
-      scale: (this.store.scale || 100) / 100,
-      paperElement: this.root.querySelector<HTMLElement>('.hiprint-printPaper'),
-    })
-  }
-
-  subscribeDesignerState(listener: (snapshot: DesignerSnapshot) => void): () => void {
-    this.designerStateListeners.add(listener)
-    listener(this.getDesignerSnapshot())
-    return () => this.designerStateListeners.delete(listener)
-  }
-
-  applyTemplate(input: unknown, options: DesignerApplyOptions = {}): DesignerApplyResult {
-    if (!this.store) return { ok: false, reason: 'invalid', message: '设计器尚未挂载' }
-    let parsed: unknown
-    try {
-      parsed = typeof input === 'string' ? JSON.parse(input) : input
-    } catch {
-      return { ok: false, reason: 'invalid', message: '模板不是合法 JSON' }
-    }
-    if (!isTemplateInput(parsed)) {
-      return { ok: false, reason: 'invalid', message: '模板结构不完整' }
-    }
-    if (options.baseRevision && options.baseRevision !== this.getDesignerSnapshot().revision) {
-      return { ok: false, reason: 'conflict', message: '画布已变化，请重新生成修改方案' }
-    }
-    try {
-      normalizeTemplate(parsed as never)
-      this.store.applyTemplate(parsed)
-    } catch (error) {
-      return { ok: false, reason: 'invalid', message: error instanceof Error ? error.message : String(error) }
-    }
-    return { ok: true, revision: this.getDesignerSnapshot().revision }
-  }
-
-  private emitDesignerState() {
-    if (!this.store || !this.designerStateListeners.size) return
-    const snapshot = this.getDesignerSnapshot()
-    for (const listener of [...this.designerStateListeners]) listener(snapshot)
-  }
+  loadTemplate(input: unknown) { this.applyTemplate(input) }
   save() {
     // 与 Vue 3 轨的 handleSave 同口径：非法拼版先提示并带到「页面属性」，不落盘
     const issues = this.validateTemplate()
@@ -718,7 +666,7 @@ export class PrintDesignerElement extends HTMLElement {
     return collectPrintWarnings(this.store.templateData)
   }
 
-  private setTemplateInternal(v: unknown) {
+  private applyTemplate(v: unknown) {
     if (!v) return
     const parsed = typeof v === 'string' ? JSON.parse(v) : v
     if (this.store) this.store.loadTemplate(parsed)
@@ -967,7 +915,6 @@ export class PrintDesignerElement extends HTMLElement {
     this.syncRulers()
     this.persistChrome()
     this.applyHostParts(shell)
-    this.emitDesignerState()
   }
 
   /**
@@ -1039,10 +986,7 @@ export class PrintDesignerElement extends HTMLElement {
     if (!area || typeof ResizeObserver === 'undefined' || this.roArea === area) return
     this.roArea = area
     this.ro?.disconnect()
-    this.ro = new ResizeObserver(() => {
-      this.syncRulers()
-      this.emitDesignerState()
-    })
+    this.ro = new ResizeObserver(() => this.syncRulers())
     this.ro.observe(area)
   }
 
@@ -1589,7 +1533,6 @@ export class PrintDesignerElement extends HTMLElement {
     const overlay = this.root.querySelector<HTMLElement>('.ruler-overlay')
     if (overlay) overlay.style.transform = `translate(${this.scrollPos.x}px, ${this.scrollPos.y}px)`
     this.syncRulers()
-    this.emitDesignerState()
   }
 
   /**
