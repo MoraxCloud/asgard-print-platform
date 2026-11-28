@@ -43,7 +43,8 @@ export type {
   PrintDesignerProperties, PrintDesignerMethods, PrintDesignerEventMap,
   PrintDesignerEventName, PrintDesignerCustomEvent, PrintDesignerPart,
   PrintDesignerThemeToken, PrintDesignerThemeMode, PrintDesignerThemeConfig,
-  PrintDesignerHostContract,
+  PrintDesignerHostContract, DesignerSnapshot, DesignerSnapshotRect,
+  DesignerSnapshotElement, DesignerApplyOptions, DesignerApplyResult,
 } from './host-contract'
 
 // ─── core 元素能力位：宿主/插件可声明区域、旋转、边框、绑定与出厂默认 ───

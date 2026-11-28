@@ -10,13 +10,13 @@
 //   MAJOR：移除/改名 attribute、property、方法或事件，或改变 detail 形状；
 //   MINOR：新增可选项（新事件、新方法、新 part、新 CSS 变量），老宿主不需改；
 //   PATCH：文档/注释、不改变可观察行为。
-import type { MultiPageTemplateData, PrintBusinessField, TemplateData } from '@worm-print-platform/core/designer'
+import type { ElementZone, MultiPageTemplateData, PrintBusinessField, TemplateData } from '@worm-print-platform/core/designer'
 import type { PrintFontDeclaration } from '@worm-print-platform/core'
 import type { FieldDisplayMode } from '@worm-print-platform/plugin-kit/expression-editor'
 import type { CustomLocaleMessages } from '@worm-print-platform/core/i18n'
 
 /** 宿主契约版本；每次改动可观察面必须同步升号 */
-export const PRINT_DESIGNER_CONTRACT_VERSION = '1.4.0'
+export const PRINT_DESIGNER_CONTRACT_VERSION = '1.5.0'
 
 /** 自定义元素标签名 */
 export const PRINT_DESIGNER_TAG = 'print-designer' as const
@@ -73,6 +73,46 @@ export interface PrintDesignerProperties {
   messages?: CustomLocaleMessages
 }
 
+export interface DesignerSnapshotRect {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+export interface DesignerSnapshotElement {
+  id: string
+  type: string
+  zone: ElementZone
+  selected: boolean
+  locked: boolean
+  /** 相对纸面左上角的毫米矩形 */
+  rect: DesignerSnapshotRect
+}
+
+export interface DesignerSnapshot {
+  revision: string
+  template: TemplateData | MultiPageTemplateData
+  activePageIndex: number
+  selectedElementIds: string[]
+  paper: {
+    width: number
+    height: number
+    scale: number
+    /** 纸面在视口中的像素矩形；尚未绘制时为 null */
+    viewport: DesignerSnapshotRect | null
+  }
+  elements: DesignerSnapshotElement[]
+}
+
+export interface DesignerApplyOptions {
+  baseRevision?: string
+}
+
+export type DesignerApplyResult =
+  | { ok: true; revision: string }
+  | { ok: false; reason: 'conflict' | 'invalid'; message: string }
+
 /** 方法的返回类型契约 */
 export interface PrintDesignerMethods {
   /** 取当前模板 JSON 字符串（旁路，不触发拼版校验） */
@@ -87,6 +127,12 @@ export interface PrintDesignerMethods {
   getGeometryWarnings(): string[]
   /** 切换当前设计器实例的界面语言并即时重绘 */
   setLocale(locale: string): void
+  /** 读取模板、选中元素和纸面几何快照 */
+  getDesignerSnapshot(): DesignerSnapshot
+  /** 订阅设计器状态；立即回调一次，返回取消订阅函数 */
+  subscribeDesignerState(listener: (snapshot: DesignerSnapshot) => void): () => void
+  /** 按 revision 原子写回模板；成功时只记一条历史 */
+  applyTemplate(input: unknown, options?: DesignerApplyOptions): DesignerApplyResult
 }
 
 /** 事件 detail 联合：宿主按事件名即可推出载荷类型，不必再猜 */
@@ -182,6 +228,7 @@ export interface PrintDesignerHostContract {
 
 export const PRINT_DESIGNER_METHODS: readonly (keyof PrintDesignerMethods)[] = [
   'getTemplateJson', 'loadTemplate', 'save', 'validateTemplate', 'getGeometryWarnings', 'setLocale',
+  'getDesignerSnapshot', 'subscribeDesignerState', 'applyTemplate',
 ]
 
 export const PRINT_DESIGNER_PROPERTY_NAMES: readonly (keyof PrintDesignerProperties)[] = [

@@ -1,0 +1,18 @@
+{
+  "id": "ai-assistant",
+  "uniqueId": "worm-ai-assistant",
+  "version": "0.1.0",
+  "name": "AI 助手",
+  "npmName": "@worm-print-platform/plugin-ai-assistant",
+  "entry": "dist/index.js",
+  "kinds": [],
+  "exportFormats": [],
+  "peerDeps": {
+    "@worm-print-platform/core": "^1.6.6",
+    "@worm-print-platform/canvas": "^1.6.6"
+  },
+  "files": [
+    "dist",
+    "plugin.json"
+  ]
+}

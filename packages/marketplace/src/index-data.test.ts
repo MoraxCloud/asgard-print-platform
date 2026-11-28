@@ -27,7 +27,7 @@ describe('marketplace.json 权威索引数据', () => {
     }
   })
 
-  it('存量 id 保持不变', () => {
-    expect(index.plugins.map(p => p.id)).toEqual(['echarts', 'data-preview'])
+  it('插件 id 顺序保持稳定', () => {
+    expect(index.plugins.map(p => p.id)).toEqual(['echarts', 'data-preview', 'ai-assistant'])
   })
 })

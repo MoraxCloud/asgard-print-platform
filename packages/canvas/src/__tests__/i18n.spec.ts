@@ -53,8 +53,8 @@ describe('设计器语言通道', () => {
 })
 
 describe('宿主契约版本', () => {
-  it('已升级为 1.4.0 并含语言通道', () => {
-    expect(PRINT_DESIGNER_CONTRACT_VERSION).toBe('1.4.0')
+  it('已升级为 1.5.0 并含语言通道', () => {
+    expect(PRINT_DESIGNER_CONTRACT_VERSION).toBe('1.5.0')
     expect(PRINT_DESIGNER_ATTRIBUTES).toContain('lang')
     expect(PRINT_DESIGNER_PROPERTY_NAMES).toEqual(expect.arrayContaining(['lang', 'messages']))
     expect(PRINT_DESIGNER_METHODS).toContain('setLocale')

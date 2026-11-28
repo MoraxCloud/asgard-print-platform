@@ -595,6 +595,16 @@ export class DesignerStore {
     this.emit()
   }
 
+  /** AI 等受控写回：先解析整份模板，再记录写回前快照，保证一次撤销恢复写回前状态 */
+  applyTemplate(input: TemplateData | MultiPageTemplateData) {
+    const pages = resolveInitialPages(input)
+    this.recordHistory()
+    this.pages = pages
+    this.activePageIndex = 0
+    this.resetSelection()
+    this.emit()
+  }
+
   /** 当前纸张尺寸（mm），视图层算坐标要用 */
   get paperSize() { return getPaperDimensions(this.templateData) }
 }
