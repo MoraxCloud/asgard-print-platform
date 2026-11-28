@@ -10,8 +10,6 @@ marketplace/plugins/echarts/dist/*
 !marketplace/plugins/echarts/dist/i18n/**
 !marketplace/plugins/data-preview/dist/
 !marketplace/plugins/data-preview/dist/**
-!marketplace/plugins/ai-assistant/dist/
-!marketplace/plugins/ai-assistant/dist/**
 
 # macOS 目录元数据
 .DS_Store
@@ -52,6 +50,3 @@ opencode.json
 
 # 本地待办清单，不入库
 todo.md
-
-# AI 代理服务的本地密钥配置，不入库
-services/ai-proxy/config.json

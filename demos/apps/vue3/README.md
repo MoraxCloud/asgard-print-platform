@@ -19,10 +19,6 @@ npm run dev -w @worm-print-platform/render     # 服务端 PDF（3001，dev 代�
 # 客户端静默打印需要本机跑着 print-client 桌面客户端（ws 127.0.0.1:17521）
 ```
 
-AI 助手走同源 `/v1` 代理到 DeepSeek Flash：先在仓库根目录填好
-`services/ai-proxy/config.json` 的 `apiKey`（模板见 `config.example.json`，该文件不入库），
-再运行 `npm run dev:ai-proxy`（8787），最后启动本 demo。
-
 验收：`node demos/scripts/verify-demo.mjs http://localhost:9331/`（应末行 `32/32 通过`）。
 
 ## 抄进自己项目只需要四处

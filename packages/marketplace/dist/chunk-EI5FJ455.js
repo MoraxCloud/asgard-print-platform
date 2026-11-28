@@ -602,55 +602,6 @@ var BUNDLED_CATALOG = {
           }
         }
       ]
-    },
-    {
-      "id": "ai-assistant",
-      "uniqueId": "worm-ai-assistant",
-      "type": "functional",
-      "name": "AI \u52A9\u624B",
-      "title": {
-        "zh-CN": "AI \u52A9\u624B",
-        "en": "AI Assistant"
-      },
-      "description": {
-        "zh-CN": "\u5728\u6253\u5370\u8BBE\u8BA1\u5668\u5916\u6302\u5BF9\u8BDD\u9762\u677F\uFF0C\u652F\u6301\u753B\u5E03\u6279\u6CE8\u3001OpenAI \u517C\u5BB9\u6A21\u578B\u3001\u4FEE\u6539\u9884\u89C8\u786E\u8BA4\u4E0E\u4E00\u6B21\u64A4\u9500\u3002",
-        "en": "Floating assistant with canvas annotations, OpenAI-compatible models, previewed changes, and one-step undo."
-      },
-      "version": "0.1.0",
-      "npmName": "@worm-print-platform/plugin-ai-assistant",
-      "path": "plugins/ai-assistant",
-      "entry": "dist/index.js",
-      "kinds": [],
-      "exportFormats": [],
-      "homepage": "https://github.com/worm-longliu/worm-print-platform/tree/master/marketplace/plugins/ai-assistant",
-      "license": "MIT",
-      "minCoreVersion": "1.6.6",
-      "engines": {
-        "core": ">=1.6.6 <2"
-      },
-      "publishTimestamp": 17959e5,
-      "metadata": {
-        "category": "functional",
-        "labels": [
-          "official"
-        ],
-        "sortKeys": {
-          "publishedAt": 17959e5
-        }
-      },
-      "versions": [
-        {
-          "version": "0.1.0",
-          "publishTimestamp": 17959e5,
-          "source": {
-            "type": "npm",
-            "name": "@worm-print-platform/plugin-ai-assistant"
-          },
-          "engines": {
-            "core": ">=1.6.6 <2"
-          }
-        }
-      ]
     }
   ]
 };

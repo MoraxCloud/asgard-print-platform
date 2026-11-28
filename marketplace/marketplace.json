@@ -71,34 +71,6 @@
           "engines": { "core": ">=1.5.3 <2" }
         }
       ]
-    },
-    {
-      "id": "ai-assistant",
-      "uniqueId": "worm-ai-assistant",
-      "type": "functional",
-      "name": "AI 助手",
-      "title": { "zh-CN": "AI 助手", "en": "AI Assistant" },
-      "description": { "zh-CN": "在打印设计器外挂对话面板，支持画布批注、OpenAI 兼容模型、修改预览确认与一次撤销。", "en": "Floating assistant with canvas annotations, OpenAI-compatible models, previewed changes, and one-step undo." },
-      "version": "0.1.0",
-      "npmName": "@worm-print-platform/plugin-ai-assistant",
-      "path": "plugins/ai-assistant",
-      "entry": "dist/index.js",
-      "kinds": [],
-      "exportFormats": [],
-      "homepage": "https://github.com/worm-longliu/worm-print-platform/tree/master/marketplace/plugins/ai-assistant",
-      "license": "MIT",
-      "minCoreVersion": "1.6.6",
-      "engines": { "core": ">=1.6.6 <2" },
-      "publishTimestamp": 1795900000,
-      "metadata": { "category": "functional", "labels": ["official"], "sortKeys": { "publishedAt": 1795900000 } },
-      "versions": [
-        {
-          "version": "0.1.0",
-          "publishTimestamp": 1795900000,
-          "source": { "type": "npm", "name": "@worm-print-platform/plugin-ai-assistant" },
-          "engines": { "core": ">=1.6.6 <2" }
-        }
-      ]
     }
   ]
 }

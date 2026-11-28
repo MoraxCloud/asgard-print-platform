@@ -66,10 +66,6 @@ node scripts/dev-all.mjs       # 一次起五个 dev server + :9300 总览页
 cd apps/vue3 && npm install && npm run dev
 ```
 
-Vue3 的 AI 助手需要先在仓库根目录配置 DeepSeek Key：复制
-`services/ai-proxy/config.example.json` 为 `config.json` 并填 `apiKey`（不入库），
-运行 `npm run dev:ai-proxy`（8787）后再启动 demo；模型为 `deepseek-flash`。
-
 jQuery 那份没有构建步骤：`npm install` 的 postinstall 会把包里的 `dist/canvas.js`、`dist/canvas.css`
 拷进 `public/vendor/`，`npm run dev` 用一个 40 行的 `server.mjs` 提供静态服务 + `/render-api` 透传。
 

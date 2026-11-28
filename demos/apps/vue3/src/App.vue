@@ -17,7 +17,7 @@
       </details></span>
       <span class="demo-ou" data-overflow-unit="biz"><span class="demo-badge">业务类型：{{ currentSample ? currentSample.name : '空白模板' }}</span></span>
       <span class="demo-ou" data-overflow-unit="host-badge"><span class="demo-badge">宿主：Vue 3 + Web Component</span></span>
-      <span class="demo-ai-status" :class="aiStatusClass" :title="aiStatusTitle">桌面 AI：{{ aiStatusText }}</span>
+      <span class="demo-ai-status" :class="aiStatusClass" :title="aiStatusTitle">AI 助手：{{ aiStatusText }}</span>
       <span class="demo-spacer" data-overflow-spacer />
       <span class="demo-ou" data-overflow-unit="custom"><button type="button" class="demo-print-btn" @click="customDialogVisible = true">自定义字段与数据</button></span>
       <span class="demo-ou" data-overflow-unit="gallery"><button type="button" class="demo-print-btn" @click="galleryVisible = true">加载示例</button></span>
@@ -46,7 +46,6 @@
           <div class="demo-more-item" data-unit="gallery"><span class="demo-more-slot" data-overflow-slot="gallery"></span></div>
         </span>
       </span>
-      <button type="button" class="demo-print-btn" @click="onOpenAIAssistant">AI 助手</button>
       <button v-if="dataPreviewEnabled" type="button" class="demo-print-btn" @click="onOpenDataPreview">数据源预览</button>
       <button type="button" class="demo-print-btn" @click="configVisible = true">配置</button>
       <button type="button" class="demo-print-btn" @click="printDialogVisible = true">打印输出</button>
@@ -337,7 +336,6 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { initTopbarOverflow } from './topbar-overflow.js'
 import { createDefaultTemplate } from '@worm-print-platform/canvas'
 import { openDataPreview } from '@worm-print-platform/plugin-data-preview'
-import { mountAIAssistant } from '@worm-print-platform/plugin-ai-assistant'
 import { PrintClient, WormPrintError } from '@worm-print-platform/core/client'
 import { SAMPLES } from './templates'
 import { CHART_SAMPLES } from './templates-chart'
@@ -381,7 +379,6 @@ const HOST_LINKS = _isLocalhost
 const CURRENT_HOST = 'vue3'
 
 const designerRef = ref(null)   // <print-designer> 自定义元素本体
-const aiAssistantHandle = shallowRef(null)
 
 // ── 显示配置（顶部「配置」弹窗）：全部走 property 写回，避免自定义元素属性字符串化 ──
 const configVisible = ref(false)
@@ -437,30 +434,6 @@ function fontsOf(tpl) {
   const list = pages ? pages.flatMap(p => (p && p.fonts) || []) : ((tpl && tpl.fonts) || [])
   const seen = new Set()
   return list.filter(f => f && f.family && !seen.has(f.family) && seen.add(f.family))
-}
-
-/** 宿主自己的入口：首次点击时挂载 AI 功能插件，模型请求统一走同源 /v1 代理 */
-function onOpenAIAssistant() {
-  const el = designerRef.value
-  if (!el) return
-  if (!aiAssistantHandle.value) {
-    aiAssistantHandle.value = mountAIAssistant({
-      designer: el,
-      baseUrl: import.meta.env.VITE_AI_BASE_URL || '/v1',
-      model: import.meta.env.VITE_AI_MODEL || 'deepseek-flash',
-      getContext: () => ({
-        templateName: currentSample.value?.name,
-        fields: fields.value,
-        data: [activeData.value],
-      }),
-      onTemplateApplied: nextTemplate => {
-        templateData.value = structuredClone(nextTemplate)
-        currentSample.value = null
-      },
-    })
-  } else {
-    aiAssistantHandle.value.open()
-  }
 }
 
 /** 宿主自己的入口：调用插件 API 打开数据预览；开关关闭时入口不渲染 */
@@ -1033,8 +1006,6 @@ onBeforeUnmount(() => {
   clearTimeout(clientMsgTimer)
   window.removeEventListener('keydown', onPreviewKeydown)
   aiSession.stop()
-  aiAssistantHandle.value?.dispose()
-  aiAssistantHandle.value = null
 })
 </script>
 

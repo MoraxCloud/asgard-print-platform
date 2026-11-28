@@ -31,10 +31,6 @@ export default defineConfig({
     host: true,
     fs: { allow: [fileURLToPath(new URL('../../..', import.meta.url))] },
     proxy: {
-      '/v1': {
-        target: 'http://127.0.0.1:8787',
-        changeOrigin: true,
-      },
       '/render-api': {
         target: 'http://localhost:3001',
         changeOrigin: true,
