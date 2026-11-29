@@ -119,10 +119,18 @@ export function createDomHostRuntime(
           return withTimeout(
             (async () => {
               try {
-                await driver.open({ width: 800, height: 600 })
-                await driver.setContent('<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' \'unsafe-eval\'; worker-src blob:; connect-src \'none\'"></head><body></body></html>')
-                await ensureExecutor()
-                return await driver.evaluate<ElementScriptResult>('runElementScript', [request, Math.min(5000, ms)])
+                const scriptDriver = await factory.createDriver()
+                try {
+                  await scriptDriver.open({ width: 800, height: 600 })
+                  await scriptDriver.setContent('<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' \'unsafe-eval\'; worker-src blob:; frame-src \'self\'; connect-src \'none\'"></head><body></body></html>')
+                  if (scriptDriver.requiresExecutor !== false) {
+                    if (!bundle) throw new PrintFailure('INTERNAL', '缺少 core DOM 执行器产物')
+                    await scriptDriver.injectExecutor(bundle)
+                  }
+                  return await scriptDriver.evaluate<ElementScriptResult>('runElementScript', [request, Math.min(5000, ms)])
+                } finally {
+                  await scriptDriver.close()
+                }
               } catch (err) {
                 throw fail(err, 'INTERNAL', '元素脚本执行失败')
               }

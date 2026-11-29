@@ -12,7 +12,7 @@ import {
  * @param baseUrl 相对路径图片拼接用的宿主基址
  */
 export async function renderInBrowser(templateJson, printData, baseUrl) {
-  const result = await renderHtmlPages(templateJson, printData, baseUrl, browserCodeRenderer)
+  const result = await renderHtmlPages(templateJson, printData, baseUrl, browserCodeRenderer, { allowElementScript: true })
   return {
     html: result.html,
     paperMm: result.paperMm,

@@ -33,7 +33,7 @@ describe('动态规则编辑器解析', () => {
 describe('属性台动态编辑入口', () => {
   it('渲染两个编辑器并拒绝非法目标键', () => {
     const store = new DesignerStore()
-    store.addElement('text', { dynamic: { visible: 'urgent' } })
+    store.addElement('text', { dynamic: { visible: 'urgent' }, script: 'return { visible: true }' })
     const element = store.elements[0]!
     store.selectOne(element.id)
     const state: ShellState = {
@@ -47,6 +47,8 @@ describe('属性台动态编辑入口', () => {
     render(renderPropertyPanel(ctx), host)
     const editors = host.querySelectorAll<HTMLTextAreaElement>('textarea.pd-input')
     expect(editors).toHaveLength(2)
+    expect(editors[0]!.value).toBe(stringifyDynamicRules({ visible: 'urgent' }))
+    expect(editors[1]!.value).toBe('return { visible: true }')
     editors[0]!.value = '{"tableRows":"[]"}'
     editors[0]!.dispatchEvent(new Event('change', { bubbles: true }))
     expect(element.options.dynamic).toEqual({ visible: 'urgent' })

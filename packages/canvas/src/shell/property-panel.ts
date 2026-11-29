@@ -461,7 +461,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         h('label', { class: 'pd-label', text: tr(ctx, 'propertyPanel.dynamicRules') }),
         h('textarea', {
           class: 'pd-input', rows: 4, spellcheck: false,
-          value: stringifyDynamicRules(o.dynamic),
+          text: stringifyDynamicRules(o.dynamic),
           onChange: (ev: Event) => {
             const input = ev.target as HTMLTextAreaElement
             try {
@@ -482,7 +482,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         h('label', { class: 'pd-label', text: tr(ctx, 'propertyPanel.elementScript') }),
         h('textarea', {
           class: 'pd-input', rows: 4, spellcheck: false,
-          value: o.script ?? '',
+          text: o.script ?? '',
           placeholder: 'return { visible: data.urgent, props: { color: "#f00" } }',
           onChange: (ev: Event) => {
             const source = (ev.target as HTMLTextAreaElement).value

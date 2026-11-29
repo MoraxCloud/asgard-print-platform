@@ -112,7 +112,7 @@ const layout = await page.evaluate(() => {
   }
 })
 check('顶栏与画布容器沿用 demo 类名', layout.topbar && layout.container.w > 0, '.demo-topbar/.demo-container')
-check('顶栏动作数=6（与 demo 相同的按钮数，排除收纳触发钮）', layout.btnCount === 6, `实际 ${layout.btnCount}`)
+check('顶栏动作数=8（与 demo 相同的按钮数，排除收纳触发钮）', layout.btnCount === 8, `实际 ${layout.btnCount}`)
 // 收纳机制（T-10）：顶栏需具备「更多」组、9 个可折叠单元与对应落位槽；宽视口下默认不收纳
 // 四宿主把 data-overflow-unit 静态写在模板里；主站 demo 走 v-overflow-unit 指令（元素带 .demo-ou）
 const overflow = await page.evaluate(() => {
@@ -130,9 +130,9 @@ const overflow = await page.evaluate(() => {
 check('顶栏接入自适应收纳（T-10）', overflow.group && overflow.units >= 9 && overflow.slots === overflow.units,
   `组=${overflow.group} 单元=${overflow.units} 槽=${overflow.slots}`)
 check('收纳数与「更多」组显隐一致', (overflow.moved === 0) === overflow.groupHidden, `收纳=${overflow.moved} 组隐藏=${overflow.groupHidden}`)
-// 顶栏「宿主示例」下拉：默认收起，四个宿主入口齐备（链接用 <a>，不计入上面的按钮数），summary 标出当前宿主
-const HOST_PORTS = ['9331', '9332', '9335', '9334']
-const SWITCH_NAME_BY_PORT = { '9331': 'Vue3', '9332': 'Vue2', '9335': 'React', '9334': 'jQuery' }
+// 顶栏「宿主示例」下拉：默认收起，五个宿主入口齐备（链接用 <a>，不计入上面的按钮数），summary 标出当前宿主
+const HOST_PORTS = ['9331', '9332', '9335', '9334', '9336']
+const SWITCH_NAME_BY_PORT = { '9331': 'Vue3', '9332': 'Vue2', '9335': 'React', '9334': 'jQuery', '9336': '业务接入示例' }
 const hostOrigin = new URL(URL_).origin + '/'
 const sw = layout.hostSwitch
 const switchOk =
@@ -142,7 +142,7 @@ const switchOk =
   sw.links.filter(a => a.on).length === 1 &&
   sw.links.find(a => a.on).href === hostOrigin &&
   sw.summary.endsWith(SWITCH_NAME_BY_PORT[new URL(URL_).port])
-check('宿主示例下拉收起态：四入口齐备且 summary 标出当前宿主', switchOk,
+check('宿主示例下拉收起态：五入口齐备且 summary 标出当前宿主', switchOk,
   `${sw.summary}·open=${sw.open}·${sw.links.map(a => a.href).join(' ')}`)
 // 展开态：菜单可见、挂在顶栏下方，且命中测试归菜单所有（顶栏与画布容器是同级 flex item，
 // 浏览器按原子层整体绘制，菜单层级不够就会被设计器元素盖住——只看 rect 会漏判）
@@ -240,18 +240,32 @@ check('应用示例后徽章与画布同步切换', applied.biz.includes(FIRST_L
   `${applied.biz} · ${applied.paper}`)
 
 // ── 3. 预览链路：点设计器自身「预览」→ 全屏预览层出纸（先单份，再批量） ──
-const openDesignerPreview = () => page.evaluate(() => {
-  const btn = [...document.querySelector('print-designer').shadowRoot.querySelectorAll('button')]
-    .find(b => b.textContent.trim() === '预览')
-  if (!btn) throw new Error('未找到设计器「预览」按钮')
-  btn.click()
-})
-const readPreview = () => page.evaluate(() => {
+const openDesignerPreview = async () => {
+  await page.waitForFunction(() => !!document.querySelector('print-designer')?.shadowRoot?.querySelector('.designer-toolbar .btn-secondary'), undefined, { timeout: 10000 })
+  await page.evaluate(() => {
+    const btn = document.querySelector('print-designer').shadowRoot.querySelector('.designer-toolbar .btn-secondary')
+    if (!btn) throw new Error('未找到设计器「预览」按钮')
+    btn.click()
+  })
+}
+const readPreview = (quantityRows = []) => page.evaluate((rows) => {
   const doc = document.querySelector('.preview-mask iframe').contentWindow.document
   return {
     pages: doc.body.querySelectorAll('.print-page').length,
     bars: doc.querySelectorAll('svg').length + doc.querySelectorAll('img[src^="data:image/svg"]').length,
     text: doc.body.innerText.replace(/\s+/g, ' ').slice(0, 400),
+    quantityRows: rows.map(({ name, qty }) => {
+      const table = [...doc.querySelectorAll('.print-table')]
+        .find(el => [...el.querySelectorAll('th, td')].some(cell => cell.textContent.trim() === '数量'))
+      const row = table ? [...table.querySelectorAll('tr')]
+        .find(tr => tr.cells[0]?.textContent.includes(name)) : null
+      return {
+        name,
+        qty,
+        color: row?.cells[2] ? getComputedStyle(row.cells[2]).color : null,
+        specColor: row?.cells[1] ? getComputedStyle(row.cells[1]).color : null,
+      }
+    }),
     subtitle: document.querySelector('.preview-subtitle')?.textContent.trim() ?? '',
     zoom: (() => {
       const btns = [...document.querySelectorAll('.print-html-preview-zoom-btn')]
@@ -278,7 +292,7 @@ const readPreview = () => page.evaluate(() => {
     head: !!document.querySelector('.preview-head .preview-title'),
     loading: !!document.querySelector('.print-html-preview-loading'),
   }
-})
+}, quantityRows)
 /** 纸面数稳定：批量份数的后续纸面是异步追加的，只等「首页出现」会偶发读到 1 页 */
 const pageCount = () =>
   page.evaluate(() => document.querySelector('.preview-mask iframe')?.contentWindow?.document.querySelectorAll('.print-page').length ?? 0)
@@ -295,7 +309,7 @@ async function waitPreviewSettled(timeout = 20000) {
     await page.waitForTimeout(120)
   }
 }
-async function previewOnce() {
+async function previewOnce(quantityRows = []) {
   await openDesignerPreview()
   await waitVisible(page, '.preview-mask', 8000)
   await page.waitForFunction(() => !!document.querySelector('.preview-mask iframe')?.contentWindow?.document, undefined, { timeout: 20000 })
@@ -304,11 +318,35 @@ async function previewOnce() {
     const doc = document.querySelector('.preview-mask iframe')?.contentWindow.document
     return doc.querySelectorAll('svg, img[src^="data:image/svg"]').length > 0
   }, undefined, { timeout: 10000 }).catch(() => {})
-  const res = await readPreview()
+  const res = await readPreview(quantityRows)
   await page.keyboard.press('Escape')
   await waitHidden(page, '.preview-mask')
   return res
 }
+
+await clickByText(page, '加载示例')
+await waitVisible(page, '.gallery-mask')
+await page.locator('.gallery-mask .sample-card', { hasText: DEFAULT_SAMPLE.name }).first().click()
+await page.waitForTimeout(200)
+await clickByText(page, '使用该模板')
+await waitHidden(page, '.gallery-mask')
+const purchaseQtyRows = DEFAULT_SAMPLE.data.goods.slice(0, 2)
+  .map(item => ({ name: item.name, qty: String(item.qty) }))
+const purchase = await previewOnce(purchaseQtyRows)
+const [purchaseQty100, purchaseQty117] = purchase.quantityRows
+check('采购收货单明细数量大于 100 时仅数量列红色显示',
+  purchaseQty100?.color === 'rgb(51, 51, 51)'
+  && purchaseQty117?.color === 'rgb(255, 0, 0)'
+  && purchaseQty100.specColor === purchaseQty117.specColor
+  && purchaseQty100.specColor !== 'rgb(255, 0, 0)',
+  `数量 ${purchaseQty100?.qty}=${purchaseQty100?.color}；数量 ${purchaseQty117?.qty}=${purchaseQty117?.color}；规格列=${purchaseQty100?.specColor}/${purchaseQty117?.specColor}`)
+
+await clickByText(page, '加载示例')
+await waitVisible(page, '.gallery-mask')
+await page.locator('.gallery-mask .sample-card', { hasText: FIRST_LABEL_SAMPLE.name }).first().click()
+await page.waitForTimeout(200)
+await clickByText(page, '使用该模板')
+await waitHidden(page, '.gallery-mask')
 
 const single = await previewOnce()
 check('预览层为 demo 的全屏版式', single.head && single.subtitle.includes('页'), single.subtitle)

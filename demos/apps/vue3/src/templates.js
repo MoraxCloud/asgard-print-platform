@@ -597,6 +597,11 @@ export const SAMPLES = [
             tableDefaultFontSize: 10,
             tableDefaultColor: '#333333',
             tableDefaultPadding: 1,
+            script: `const rows = []
+for (let index = 0; index < data.goods.length; index++) {
+  if (data.goods[index].qty > 100) rows.push({ index, cells: { 2: { color: '#ff0000' } } })
+}
+return { rows }`,
             fields: [],
             tablePagination: { enabled: true },
           },

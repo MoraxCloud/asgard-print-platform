@@ -84,7 +84,7 @@ window.addEventListener('message', (event) => {
     const frame = doc.createElement('iframe')
     frame.setAttribute('sandbox', 'allow-scripts')
     frame.setAttribute('aria-hidden', 'true')
-    frame.style.display = 'none'
+    frame.hidden = true
     let settled = false
     const finish = (callback: () => void): void => {
       if (settled) return
