@@ -254,10 +254,9 @@ export class BrowserPool {
 
     const opts: Parameters<typeof chromium.launch>[0] = {
       headless: true,
-      args: [
-        '--disable-dev-shm-usage', // Docker 中 /dev/shm 空间可能不足
-        '--no-sandbox',             // 容器中可能需要
-      ],
+      args: process.platform === 'linux'
+        ? ['--disable-dev-shm-usage', '--no-sandbox']
+        : [],
     }
     if (executablePath) {
       opts.executablePath = executablePath

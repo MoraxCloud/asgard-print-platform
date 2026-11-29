@@ -845,7 +845,7 @@ function renderMatrixRows(
   for (let r = start; r < end; r++) {
     const row = renderRows[r]
     if (!row) continue
-    const idxAttr = withRowIndex ? ` data-row-index="${r}"` : ''
+    const idxAttr = withRowIndex || opts._dynamicRowAnchors === true ? ` data-row-index="${r}"` : ''
     const tds = row.cells
       .map((cell, ci) => ({ cell, ci }))
       .filter(({ cell, ci }) => !cell.merged && !merge?.merged.has(`${r}:${ci}`))

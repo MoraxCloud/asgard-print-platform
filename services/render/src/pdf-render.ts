@@ -44,6 +44,7 @@ function toJob(request: RenderRequest, installedFontFamilies: readonly string[] 
     fontBaseUrl: request.fontBaseUrl ?? (process.env.FONT_BASE_URL || undefined),
     paperOverride: request.paperOverride,
     paperHeightMm: request.paperHeightMm,
+    allowElementScript: process.env.WORM_ALLOW_ELEMENT_SCRIPT === '1',
     timeoutMs: REQUEST_BUDGET_MS - BUDGET_MARGIN_MS,
   }
 }

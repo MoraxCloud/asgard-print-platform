@@ -83,6 +83,7 @@ export function createTemplateRenderer(deps: TemplateRendererDeps): TemplateRend
           ...(printData && typeof printData === 'object' ? { printData: printData as Record<string, unknown> } : {}),
           preferInstalledFonts,
           installedFontFamilies,
+          allowElementScript: process.env.WORM_ALLOW_ELEMENT_SCRIPT === '1',
           timeoutMs: PREVIEW_TIMEOUT_MS,
         },
         deps.runtime,

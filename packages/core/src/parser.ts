@@ -51,7 +51,7 @@ class Parser {
 
   // 三元运算符 ?: (优先级最低)
   private parseTernary(): ASTNode {
-    const cond = this.parseLogicalOr()
+    const cond = this.parseNullishCoalescing()
     if (this.eatPunc('?')) {
       const consequent = this.parseTernary()
       this.expectPunc(':')
@@ -59,6 +59,16 @@ class Parser {
       return { type: 'ternary', cond, consequent, alternate }
     }
     return cond
+  }
+
+  // ??（优先级低于 ||，高于 ?:）
+  private parseNullishCoalescing(): ASTNode {
+    let left = this.parseLogicalOr()
+    while (this.eatPunc('??')) {
+      const right = this.parseLogicalOr()
+      left = { type: 'binary', op: '??', left, right }
+    }
+    return left
   }
 
   // ||

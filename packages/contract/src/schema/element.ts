@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { BuiltinElementType } from '@worm-print-platform/core/designer'
+import { DYNAMIC_OPTION_KEYS } from '@worm-print-platform/core/designer'
 import { OPTION_META, OPTION_KEYS } from '../option-meta.js'
 import type { OptionMeta } from '../units.js'
 
@@ -77,6 +78,10 @@ const bordersSchema = z.object({
  * 存量兼容优先：内部字段一律 optional，只校验「出现了就必须是合法形状」。
  */
 const STRUCTURED_OVERRIDES: Record<string, z.ZodTypeAny> = {
+  dynamic: z.object(Object.fromEntries(
+    DYNAMIC_OPTION_KEYS.map(key => [key, z.string().optional()]),
+  )).strict(),
+  script: z.string().max(64 * 1024).optional(),
   borders: bordersSchema,
   // 表格级默认边框：与单元格 borders 同结构，逐边兜底
   tableDefaultBorders: bordersSchema,

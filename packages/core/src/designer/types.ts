@@ -298,6 +298,27 @@ export interface ElementBorderEdge {
   color?: string
 }
 
+export const DYNAMIC_OPTION_KEYS = [
+  'left', 'top', 'width', 'height',
+  'marginTop', 'marginRight', 'marginBottom', 'marginLeft',
+  'visible', 'fontSize', 'fontWeight', 'fontFamily', 'color',
+  'backgroundColor', 'textAlign', 'verticalAlign', 'lineHeight',
+  'letterSpacing', 'textFit', 'shrinkMinFontSize', 'wordWrap',
+  'keepLineBreaks', 'repeatOnEveryPage', 'fixed', 'zIndex',
+  'borderWidth', 'borderStyle', 'borderColor', 'borders',
+  'contentPaddingLeft', 'contentPaddingTop', 'contentPaddingRight', 'contentPaddingBottom',
+  'textDecoration', 'src', 'formatter', 'rotate',
+  'textType', 'barcodeType', 'barWidth', 'barQuietZone', 'barHeight', 'barAutoWidth',
+  'showBarcodeText', 'printerDpi', 'qrCodeLevel', 'qrQuietZone',
+  'fit', 'objectPosition', 'fitScale', 'maxWidth', 'maxHeight', 'hideTitle',
+  'longTextIndent', 'tableDefaultFontSize', 'tableDefaultFontFamily',
+  'tableDefaultColor', 'tableDefaultPadding', 'tableDefaultBorders',
+  'flowColumns', 'flowRowHeight', 'flowGapX', 'flowAutoSpan', 'flowMaxSpan',
+  'flowLayoutMode', 'flowPaddingTop', 'flowPaddingRight', 'flowPaddingBottom', 'flowPaddingLeft',
+] as const
+
+export type DynamicOptionKey = typeof DYNAMIC_OPTION_KEYS[number]
+
 /** 元素选项（序列化到 JSON） */
 export interface ElementOptions {
   left: number
@@ -439,6 +460,10 @@ export interface ElementOptions {
   formatter?: string
   styler?: string
   rowStyler?: string
+  /** 属性动态规则：键为允许的渲染属性，值为不带花括号的纯表达式 */
+  dynamic?: Partial<Record<DynamicOptionKey, string>>
+  /** 元素级用户脚本函数体；默认关闭，宿主显式放行后返回纯 JSON 补丁 */
+  script?: string
   // 长文本特有：首行缩进，单位 em（随字号，textFit='shrink' 缩小后缩进同步变窄）
   longTextIndent?: number
   // ─── 流式列表（flowList）特有 ───

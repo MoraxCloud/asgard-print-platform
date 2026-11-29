@@ -163,6 +163,7 @@ export class PrintEngine {
       installedFontFamilies,
       paperHeightMm: spec.paperHeightMm,
       paperOverride: toPaperOverride(print.paperSize),
+      allowElementScript: process.env.WORM_ALLOW_ELEMENT_SCRIPT === '1',
       timeoutMs: PDF_GENERATION_TIMEOUT_MS,
     }
     // HTML 路由且不需要验证件时停在准备阶段，省掉一次 printToPDF

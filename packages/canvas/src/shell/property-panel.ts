@@ -34,6 +34,7 @@ import { cropAnchorField } from './crop-anchor'
 import { group } from './prop-group'
 import { paginationGroup, tableCellGroup, tableRowGroup, tableSettingsGroup } from './table-props'
 import { watermarkSection } from './watermark'
+import { parseDynamicRules, stringifyDynamicRules } from './dynamic-editor'
 import type { ShellCtx } from './controls'
 
 /** 数字属性行：label + 步进框（undefined 透传给 stepper → 留空显示占位，与 Vue 3 轨的 v-model 未设置态一致） */
@@ -456,6 +457,40 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         gateItem(ctx, 'ad-fixed-position', switchField(ctx, tr(ctx, 'propertyPanel.k292'), !!o.fixed, v => patch({ fixed: v }), reset('fixed', 'ad-fixed-position'))),
       ]),
       gateItem(ctx, 'ad-z-index', numField(ctx, tr(ctx, 'propertyPanel.k293'), o.zIndex, v => patch({ zIndex: v }), { min: 0, max: 999 }, reset('zIndex', 'ad-z-index'))),
+      h('div', { class: 'pd-field' }, [
+        h('label', { class: 'pd-label', text: tr(ctx, 'propertyPanel.dynamicRules') }),
+        h('textarea', {
+          class: 'pd-input', rows: 4, spellcheck: false,
+          value: stringifyDynamicRules(o.dynamic),
+          onChange: (ev: Event) => {
+            const input = ev.target as HTMLTextAreaElement
+            try {
+              patch({ dynamic: parseDynamicRules(input.value) })
+              input.removeAttribute('data-invalid')
+              const error = input.parentElement?.querySelector('.dynamic-editor-error')
+              if (error) error.textContent = tr(ctx, 'dynamicEditor.hint')
+            } catch (error) {
+              input.setAttribute('data-invalid', 'true')
+              const hint = input.parentElement?.querySelector('.dynamic-editor-error')
+              if (hint) hint.textContent = error instanceof Error ? error.message : String(error)
+            }
+          },
+        }),
+        h('p', { class: 'pd-hint dynamic-editor-error', text: tr(ctx, 'dynamicEditor.hint') }),
+      ]),
+      h('div', { class: 'pd-field' }, [
+        h('label', { class: 'pd-label', text: tr(ctx, 'propertyPanel.elementScript') }),
+        h('textarea', {
+          class: 'pd-input', rows: 4, spellcheck: false,
+          value: o.script ?? '',
+          placeholder: 'return { visible: data.urgent, props: { color: "#f00" } }',
+          onChange: (ev: Event) => {
+            const source = (ev.target as HTMLTextAreaElement).value
+            patch({ script: source || undefined })
+          },
+        }),
+        h('p', { class: 'pd-hint', text: tr(ctx, 'elementScript.hint') }),
+      ]),
       gateItem(ctx, 'ad-delete', h('div', { class: 'pd-field' }, [
         h('button', {
           type: 'button', class: 'pd-button danger', text: tr(ctx, 'propertyPanel.k294'),

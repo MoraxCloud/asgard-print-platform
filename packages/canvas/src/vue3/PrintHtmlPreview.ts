@@ -104,7 +104,7 @@ const component = defineComponent({
           props.printData,
           props.baseUrl,
           browserCodeRenderer,
-          { fontBaseUrl: props.fontBaseUrl, renderers: props.renderers },
+          { fontBaseUrl: props.fontBaseUrl, renderers: props.renderers, allowElementScript: true },
         )
         if (seq !== renderSeq) return
         warnings.value = collectLayoutWarnings(pageLayouts ?? [])

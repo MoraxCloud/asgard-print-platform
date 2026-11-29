@@ -2,6 +2,8 @@
 import { renderCodeSvg } from './browser-code-renderer.js'
 import { applyTextFit } from './text-fit-dom.js'
 import type { CodeSpec, RawMeasurement } from '../print/types.js'
+import type { ElementScriptRequest, ElementScriptResult } from '../render/dynamic-rules.js'
+import { runElementScript } from './element-script-runner.js'
 
 /** 执行器版本：注入失败时用于日志定位产物不匹配 */
 export const EXECUTOR_VERSION = '2'
@@ -214,4 +216,7 @@ export const domExecutor = {
   renderCodes,
   /** 自动缩小（data-fit="shrink"）：须在 readMeasurements 之前调用，返回需回写的字号清单 */
   applyTextFit,
+  runElementScript(doc: Document, request: ElementScriptRequest, timeoutMs = 5000): Promise<ElementScriptResult> {
+    return runElementScript(doc, request, timeoutMs)
+  },
 }

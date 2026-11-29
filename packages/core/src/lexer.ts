@@ -13,6 +13,10 @@ const RESERVED_WORDS = new Set([
   'in', 'of', 'var', 'let', 'const', 'return', 'if', 'while', 'for',
 ])
 
+const LOGICAL_WORD_OPERATORS: Record<string, string> = {
+  and: '&&', or: '||', not: '!',
+}
+
 export function tokenize(input: string): Token[] {
   const tokens: Token[] = []
   let i = 0
@@ -70,9 +74,11 @@ export function tokenize(input: string): Token[] {
         throw new Error(tr('diagnostic.lexer.forbidden', { word }))
       }
 
-      // true/false 作为 bool
+      // true/false 作为 bool；and/or/not 归一为逻辑运算符
       if (word === 'true' || word === 'false') {
         tokens.push({ type: 'bool', value: word, position: i })
+      } else if (LOGICAL_WORD_OPERATORS[word]) {
+        tokens.push({ type: 'punc', value: LOGICAL_WORD_OPERATORS[word], position: i })
       } else {
         tokens.push({ type: 'ident', value: word, position: i })
       }
@@ -90,7 +96,7 @@ export function tokenize(input: string): Token[] {
 
     const two = input.slice(i, i + 2)
     if (two === '=>') throw new Error(tr('diagnostic.lexer.noFunctionDef'))
-    if (['==', '!=', '<=', '>=', '&&', '||'].includes(two)) {
+    if (['==', '!=', '<=', '>=', '&&', '||', '??'].includes(two)) {
       tokens.push({ type: 'punc', value: two, position: i })
       i += 2
       continue

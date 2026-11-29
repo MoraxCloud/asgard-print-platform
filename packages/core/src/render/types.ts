@@ -57,6 +57,31 @@ export function isContinuousPaperSize(paperSize: string): boolean {
 
 // ─── 模板数据模型（PRD 3.2 节） ───
 
+export interface DynamicDiagnostic {
+  code: 'DYNAMIC_EVAL_FAILED' | 'SCRIPT_NOT_ALLOWED' | 'SCRIPT_FAILED' | 'SCRIPT_PATCH_INVALID'
+  elementId?: string
+  message: string
+}
+
+export interface DynamicLayoutMeta {
+  originals: Record<string, {
+    left: number
+    top: number
+    width: number
+    height: number
+    fixed: boolean
+    repeat: boolean
+    type?: string
+    rotate?: number
+    printerDpi?: number
+    marginTop?: number
+    marginRight?: number
+    marginBottom?: number
+    marginLeft?: number
+  }>
+  hiddenIds: string[]
+}
+
 export interface TemplateData {
   paperSize: PaperSize
   orientation: 'portrait' | 'landscape'
@@ -85,6 +110,9 @@ export interface TemplateData {
   header: { height: number; elements: TemplateElement[] }
   footer: { height: number; elements: TemplateElement[] }
   elements: TemplateElement[]
+  /** 绑定后内部元数据：动态布局收缩与诊断，不参与模板契约 */
+  _dynamicLayout?: DynamicLayoutMeta
+  _dynamicDiagnostics?: DynamicDiagnostic[]
 }
 
 // ─── 模板元素 ───

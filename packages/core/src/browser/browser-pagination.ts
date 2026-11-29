@@ -3,6 +3,7 @@ import { createBrowserPrintRuntime } from './browser-runtime.js'
 import { prepareDocument } from '../print/pipeline.js'
 import type {
   CodeRenderer,
+  DynamicDiagnostic,
   ElementRenderers,
   MultiPageTemplateData,
   PageLayout,
@@ -26,6 +27,7 @@ export interface BrowserRenderResult {
   copies: number
   /** 批量时每份纸张尺寸（连续纸各份高度可能不同） */
   copyPaperMm?: { width: number; height: number }[]
+  diagnostics?: DynamicDiagnostic[]
 }
 
 export interface BrowserRenderOptions {
@@ -46,6 +48,8 @@ export interface BrowserRenderOptions {
    * 通用扩展元素渲染器（按元素类型索引）：缺省由打印管线按插件注册表自动收集。
    */
   renderers?: ElementRenderers
+  /** 宿主显式放行元素用户脚本；缺省 false */
+  allowElementScript?: boolean
 }
 
 /**
@@ -74,6 +78,7 @@ export async function renderHtmlPages(
       paperHeightMm: options?.paperHeightMm,
       codeRenderer,
       renderers: options?.renderers,
+      allowElementScript: options?.allowElementScript,
     },
     createBrowserPrintRuntime(),
   )
@@ -86,5 +91,6 @@ export async function renderHtmlPages(
     continuous: prepared.continuous,
     copies: prepared.copies,
     copyPaperMm: prepared.copyPaperMm,
+    diagnostics: prepared.diagnostics,
   }
 }

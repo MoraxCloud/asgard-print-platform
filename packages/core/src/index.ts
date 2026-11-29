@@ -59,8 +59,19 @@ export { generateHtml } from './render/html-generator.js'
 export type { GenerateOptions } from './render/html-generator.js'
 export { buildPageCss, elementPositionStyle, mm } from './render/css-builder.js'
 export { paginate, tableDesignBottom, collectFollowMemberIds } from './render/pagination-engine.js'
+export { compactDynamicLayout } from './render/dynamic-layout.js'
 export type { FollowJudgementInput } from './render/pagination-engine.js'
 export { evaluateTemplate, safeEval } from './render/expression-eval.js'
+export {
+  DYNAMIC_OPTION_KEYS,
+  isDynamicOptionKey,
+  validateElementScriptResult,
+} from './render/dynamic-rules.js'
+export type {
+  DynamicOptionKey,
+  ElementScriptRequest,
+  ElementScriptResult,
+} from './render/dynamic-rules.js'
 export {
   getPaperDimensions,
   PAPER_DIMENSIONS,

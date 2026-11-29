@@ -19,7 +19,7 @@ import {
   resolveShrinkMinFontSize,
 } from '@worm-print-platform/core/designer'
 import type { RuntimeElement } from '@worm-print-platform/core/designer'
-import { resolveCanvasFontFamily } from '@worm-print-platform/core'
+import { resolveCanvasFontFamily, safeEval } from '@worm-print-platform/core'
 import { h } from '../core/h'
 import { getPluginElement } from '../core/plugin'
 import {
@@ -286,13 +286,34 @@ export function positionLabel(o: { left: number; top: number; width: number; hei
   return `x:${Math.round(o.left)} y:${Math.round(o.top)} ${Math.round(o.width)}×${Math.round(o.height)}mm`
 }
 
+function resolveDynamicDesignElement(el: RuntimeElement, data: Record<string, any>) {
+  const dynamic = el.options.dynamic
+  if (!dynamic || typeof dynamic !== 'object') return { el, hidden: false }
+  const options = { ...el.options }
+  let hidden = false
+  for (const [key, expression] of Object.entries(dynamic)) {
+    if (typeof expression !== 'string') continue
+    try {
+      const value = safeEval(expression, data)
+      if (key === 'visible') hidden = !Boolean(value)
+      else (options as Record<string, unknown>)[key] = value
+    } catch {
+      // 设计态与出纸态一致：非法规则保留原值并显示。
+    }
+  }
+  return { el: hidden ? el : { ...el, options }, hidden }
+}
+
 export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement, followMemberIds?: Set<string>) {
   const s = ctx.store
   const selected = s.selectedIds.has(el.id)
   const previewed = s.previewIds.has(el.id)
-  const o = el.options
+  const designData = ctx.host.designData?.[0] ?? DEFAULT_DEMO_DATA
+  const resolved = resolveDynamicDesignElement(el, designData)
+  const previewEl = resolved.el
+  const o = previewEl.options
   const zone = el.zone || 'content'
-  const children: unknown[] = [content(el, true, {
+  const children: unknown[] = [content(previewEl, true, {
     store: s,
     fire: ctx.fire,
     designData: ctx.host.designData,
@@ -320,8 +341,9 @@ export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement, followMem
       'design-mode',
       o.locked ? 'locked' : '',
       o.visible === false ? 'hidden' : '',
+      resolved.hidden ? 'dynamic-hidden' : '',
     ].filter(Boolean).join(' '),
-    style: elementStyle(el, followMemberIds),
+    style: elementStyle(previewEl, followMemberIds),
     dataset: { elId: el.id },
     onMousedown: (ev: Event) => ctx.fire('element-mousedown', { event: ev as MouseEvent, id: el.id }),
     // 双击判定在 print-designer 的 element-mousedown 分支（paint 全量重建会断掉原生 dblclick）

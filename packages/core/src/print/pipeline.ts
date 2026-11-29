@@ -2,6 +2,7 @@ import { bindData } from '../render/data-binder.js'
 import { filterFontDeclarations } from './fonts.js'
 import { generateHtml } from '../render/html-generator.js'
 import { paginate } from '../render/pagination-engine.js'
+import { compactDynamicLayout } from '../render/dynamic-layout.js'
 import { composeContinuousHeight } from '../render/continuous-paper.js'
 import { getPaperDimensions, getOutputPaperDimensions, isContinuousPaper } from '../render/types.js'
 import { createCollectingCodeRenderer, createMapCodeRenderer, mergeCodeMaps } from './codes.js'
@@ -27,6 +28,7 @@ import type {
 import type { PrintRuntime, PrintSession } from './ports.js'
 import type { PreparedDocument, PrintJob, RenderPdfResult } from './types.js'
 import { normalizePrintData } from './normalize-print-data.js'
+import { runElementScripts } from './element-scripts.js'
 import { composeBatchHtml } from './batch-compose.js'
 import type { BatchCopyInput } from './batch-compose.js'
 import { composeTiledHtml } from './tile-compose.js'
@@ -95,6 +97,7 @@ async function prepareWithSession(job: PrintJob, session: PrintSession): Promise
       heightSource: 'config',
       pageLayouts: doc.pageLayouts,
       copies: copies.length,
+      diagnostics: copies.flatMap(copy => copy.boundPages.flatMap(bound => bound._dynamicDiagnostics ?? [])),
     }
   }
 
@@ -159,6 +162,7 @@ async function prepareWithSession(job: PrintJob, session: PrintSession): Promise
     pageLayouts: copies.flatMap(c => c.pageLayouts),
     copies: copies.length,
     copyPaperMm: merged.copyPaperMm,
+    diagnostics: copies.flatMap(copy => copy.bound._dynamicDiagnostics ?? []),
   }
 }
 
@@ -172,6 +176,7 @@ function toPreparedDocument(s: SinglePrepared): PreparedDocument {
     heightSource: s.heightSource,
     pageLayouts: s.pageLayouts,
     copies: 1,
+    diagnostics: s.bound._dynamicDiagnostics,
   }
 }
 
@@ -216,6 +221,7 @@ function composeTiledPrepared(job: PrintJob, copies: BatchCopyInput[]): Prepared
     // 调试用途；各份 pageIndex 均从 0 开始
     pageLayouts: copies.flatMap(c => c.pageLayouts),
     copies: copies.length,
+    diagnostics: copies.flatMap(copy => copy.bound._dynamicDiagnostics ?? []),
   }
 }
 
@@ -224,7 +230,11 @@ async function prepareSingleWithSession(
   session: PrintSession,
   data: Record<string, any>,
 ): Promise<SinglePrepared> {
-  const bound = bindData(job.templateJson as TemplateData, data, job.baseUrl, job.fontBaseUrl)
+  const scriptRun = await runElementScripts(
+    session, job.templateJson as TemplateData, data, job.allowElementScript === true,
+  )
+  const bound = bindData(job.templateJson as TemplateData, data, job.baseUrl, job.fontBaseUrl, scriptRun.patches)
+  bound._dynamicDiagnostics = [...scriptRun.diagnostics, ...(bound._dynamicDiagnostics ?? [])]
   applyFontPreference(bound, job)
   const continuous = isContinuousPaper(bound)
   const designPaper = getPaperDimensions(bound)
@@ -239,7 +249,9 @@ async function prepareSingleWithSession(
   // 自动缩小（textFit='shrink'）的字号先回写模板，再据此分页与出图：
   // 测量趟的实测高度已按缩小后字号得出，最终趟必须用同一字号渲染
   applyTextFitSizes(bound, measurements.fits)
-  const pageLayouts = paginate(bound, normalizeMeasurements(measurements.measurements, bound))
+  const normalizedMeasurements = normalizeMeasurements(measurements.measurements, bound)
+  compactDynamicLayout(bound, normalizedMeasurements)
+  const pageLayouts = paginate(bound, normalizedMeasurements)
 
   // 最终 HTML：补齐测量趟看不到的码值（页眉/页脚中的真实页码）
   const finalBuild = await buildHtmlWithAssets({
@@ -288,6 +300,7 @@ async function prepareSingleWithSession(
     pageLayouts,
     copies: 1,
     bound,
+    diagnostics: bound._dynamicDiagnostics,
     codeRenderer: finalBuild.codeRenderer,
     renderers: finalBuild.renderers,
     derivedHeightMm,
@@ -308,12 +321,16 @@ async function prepareMultiCopy(
   for (const t of templates) {
     // 每页按自身纸型测量：横向页不能用首页纵向视口，否则 mm→px 换算错位
     const viewport = paperViewportPx(getPaperDimensions(t))
-    const bound = bindData(t, data, job.baseUrl, job.fontBaseUrl)
+    const scriptRun = await runElementScripts(session, t, data, job.allowElementScript === true)
+    const bound = bindData(t, data, job.baseUrl, job.fontBaseUrl, scriptRun.patches)
+    bound._dynamicDiagnostics = [...scriptRun.diagnostics, ...(bound._dynamicDiagnostics ?? [])]
     applyFontPreference(bound, job)
     const measurement = await buildHtmlWithAssets({ bound, job, session, data, pageLayouts: [], isMeasurementPass: true })
     const measurements = await session.measure(measurement.html, viewport)
     applyTextFitSizes(bound, measurements.fits)
-    const layouts = paginate(bound, normalizeMeasurements(measurements.measurements, bound))
+    const normalizedMeasurements = normalizeMeasurements(measurements.measurements, bound)
+    compactDynamicLayout(bound, normalizedMeasurements)
+    const layouts = paginate(bound, normalizedMeasurements)
     const final = await buildHtmlWithAssets({
       bound, job, session, data, pageLayouts: layouts, isMeasurementPass: false,
       codeBaseMap: measurement.codeMap, assetBaseMap: measurement.assetMap,
