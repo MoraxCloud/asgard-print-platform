@@ -462,8 +462,6 @@ export interface ElementOptions {
   rowStyler?: string
   /** 属性动态规则：键为允许的渲染属性，值为不带花括号的纯表达式 */
   dynamic?: Partial<Record<DynamicOptionKey, string>>
-  /** 元素级用户脚本函数体；默认关闭，宿主显式放行后返回纯 JSON 补丁 */
-  script?: string
   // 长文本特有：首行缩进，单位 em（随字号，textFit='shrink' 缩小后缩进同步变窄）
   longTextIndent?: number
   // ─── 流式列表（flowList）特有 ───

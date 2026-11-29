@@ -12,6 +12,7 @@ import type {
   PdfTargetSpec,
   ViewportPx,
 } from '@worm-print-platform/core'
+import { TEMPLATE_WINDOW_WEB_PREFERENCES } from './template-window.js'
 
 /** 模板 HTML 临时目录（隐藏窗口顶层文档） */
 const DOM_HOST_DIR = join(tmpdir(), 'worm-print-client')
@@ -25,7 +26,7 @@ export function createElectronDriverFactory(): DriverFactory {
     async createDriver(): Promise<PageDriver> {
       const win = new BrowserWindow({
         show: false,
-        webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
+        webPreferences: TEMPLATE_WINDOW_WEB_PREFERENCES,
       })
       let currentFile = ''
       /** 已注入执行器的版本集合：core 与图表是两份独立 IIFE，按版本去重；文档重建后清空 */

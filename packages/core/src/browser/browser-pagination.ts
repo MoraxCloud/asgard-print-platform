@@ -48,8 +48,6 @@ export interface BrowserRenderOptions {
    * 通用扩展元素渲染器（按元素类型索引）：缺省由打印管线按插件注册表自动收集。
    */
   renderers?: ElementRenderers
-  /** 宿主显式放行元素用户脚本；缺省 false */
-  allowElementScript?: boolean
 }
 
 /**
@@ -78,7 +76,6 @@ export async function renderHtmlPages(
       paperHeightMm: options?.paperHeightMm,
       codeRenderer,
       renderers: options?.renderers,
-      allowElementScript: options?.allowElementScript,
     },
     createBrowserPrintRuntime(),
   )

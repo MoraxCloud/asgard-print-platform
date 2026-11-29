@@ -2,6 +2,7 @@
 import { BrowserWindow } from 'electron'
 import { normalizeFontQuery } from '@worm-print-platform/core'
 import { loadFontDetectionBundle } from '@worm-print-platform/core/node'
+import { TEMPLATE_WINDOW_WEB_PREFERENCES } from './template-window.js'
 
 /** 桌面端 opt-in 开关：缺省关闭，存量渲染行为不变 */
 export function isPreferInstalledFontsEnabled(): boolean {
@@ -39,7 +40,7 @@ export async function detectInstalledFontFamiliesForTemplate(families: readonly 
   try {
     win = new BrowserWindow({
       show: false,
-      webPreferences: { nodeIntegration: false, contextIsolation: true },
+      webPreferences: TEMPLATE_WINDOW_WEB_PREFERENCES,
     })
     await win.loadURL('data:text/html,<html><body></body></html>')
     const bundle = loadFontDetectionBundle()

@@ -13,7 +13,6 @@ function template(): TemplateData {
       left: 0, top: 0, width: 30, height: 12,
       formatter: 'DYNBADGE',
       dynamic: { color: "'#000'" },
-      script: 'return { visible: data.urgent }',
     } }],
   } as TemplateData
 }
@@ -23,36 +22,7 @@ function runtimeOf(options: Parameters<typeof createFakeDriverFactory>[0] = {}) 
   return { fake, runtime: createDomHostRuntime(fake.factory, EXECUTOR) }
 }
 
-describe('元素脚本 preflight', () => {
-  it('默认关闭时不执行脚本，dynamic 仍生效并给出诊断', async () => {
-    const { fake, runtime } = runtimeOf()
-    const result = await prepareDocument({ templateJson: template(), printData: { urgent: false } }, runtime)
-    expect(result.html).toContain('DYNBADGE')
-    expect(result.html).toContain('color:#000')
-    expect(fake.calls).not.toContain('evaluate:runElementScript')
-    expect(result.diagnostics?.some(item => item.code === 'SCRIPT_NOT_ALLOWED')).toBe(true)
-  })
-
-  it('放行后应用脚本 visible 补丁', async () => {
-    const { fake, runtime } = runtimeOf({ scriptResult: { visible: false } })
-    const result = await prepareDocument({
-      templateJson: template(), printData: { urgent: false }, allowElementScript: true,
-    }, runtime)
-    expect(result.html).not.toContain('DYNBADGE')
-    expect(fake.calls).toContain('evaluate:runElementScript')
-    expect(result.diagnostics ?? []).toHaveLength(0)
-  })
-
-  it('脚本失败时降级原模板并记录诊断', async () => {
-    const { runtime } = runtimeOf({ failAt: 'evaluate:runElementScript' })
-    const result = await prepareDocument({
-      templateJson: template(), printData: { urgent: false }, allowElementScript: true,
-    }, runtime)
-    expect(result.html).toContain('DYNBADGE')
-    expect(result.diagnostics?.some(item => item.code === 'SCRIPT_FAILED')).toBe(true)
-  })
-
-  it('隐藏徽章后后续探针上移 12mm', async () => {
+describe('表达式动态规则管线', () => {  it('隐藏徽章后后续探针上移 12mm', async () => {
     const tpl = template()
     tpl.elements = [
       { id: 'badge', type: 'text', options: {

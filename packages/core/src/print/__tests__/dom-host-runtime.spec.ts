@@ -68,32 +68,6 @@ describe('createDomHostRuntime', () => {
     expect(fake.calls).toContain('close')
   })
 
-  it('runScript：注入执行器并返回页面脚本补丁', async () => {
-    const fake = createFakeDriverFactory({ scriptResult: { visible: true, props: { color: '#f00' } } })
-    const runtime = createDomHostRuntime(fake.factory, EXECUTOR)
-    const result = await runtime.withSession({}, session => session.runScript!({
-      elementId: 'badge', source: 'return {}', data: {}, options: {},
-    }))
-    expect(result).toEqual({ visible: true, props: { color: '#f00' } })
-    expect(fake.calls).toEqual([
-      'createDriver', 'createDriver', 'open', 'setContent', 'injectExecutor',
-      'evaluate:runElementScript', 'close', 'close',
-    ])
-  })
-
-  it('runScript：使用独立 driver 并保留 CSP，避免污染后续测量文档', async () => {
-    const fake = createFakeDriverFactory({ measurements: [], scriptResult: {} })
-    const runtime = createDomHostRuntime(fake.factory, EXECUTOR)
-    await runtime.withSession({}, async session => {
-      await session.runScript!({ elementId: 'badge', source: 'return {}', data: {}, options: {} })
-      await session.measure('<html><div style="color:red"></div></html>', viewport)
-    })
-    expect(fake.calls.filter(call => call === 'createDriver')).toHaveLength(2)
-    expect(fake.documents[0]).toContain('Content-Security-Policy')
-    expect(fake.documents[0]).toContain("connect-src 'none'")
-    expect(fake.calls.indexOf('close')).toBeLessThan(fake.calls.lastIndexOf('open'))
-  })
-
   it('阶段超过预算时报 RENDER_TIMEOUT', async () => {
     const fake = createFakeDriverFactory({ measurements: [], delayMs: 30 })
     const runtime = createDomHostRuntime(fake.factory, EXECUTOR)

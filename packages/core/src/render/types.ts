@@ -58,7 +58,7 @@ export function isContinuousPaperSize(paperSize: string): boolean {
 // ─── 模板数据模型（PRD 3.2 节） ───
 
 export interface DynamicDiagnostic {
-  code: 'DYNAMIC_EVAL_FAILED' | 'SCRIPT_NOT_ALLOWED' | 'SCRIPT_FAILED' | 'SCRIPT_PATCH_INVALID'
+  code: 'DYNAMIC_EVAL_FAILED'
   elementId?: string
   message: string
 }

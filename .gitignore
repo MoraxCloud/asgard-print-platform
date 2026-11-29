@@ -50,3 +50,6 @@ opencode.json
 
 # 本地待办清单，不入库
 todo.md
+
+# dynamic-rules 页面实测每次运行都会重写 HTML 快照（PDF 证据已入库，HTML 仅本地排查用）
+demos/dynamic-rules/test-results/*.html

@@ -45,6 +45,7 @@ import {
 } from './flow-list.js'
 import { cropStyleDeclarations } from './crop-style.js'
 import { injectSystemVariables } from './data-binder.js'
+import { ensurePrintCsp } from './security.js'
 import { evaluateTemplate } from './expression-eval.js'
 import { renderWatermarkLayerHtml } from './watermark.js'
 import { splittableDesignBottom } from './pagination-engine.js'
@@ -172,7 +173,7 @@ function generateMeasurementHtml(
 
   // 注入系统变量（{printDate} 等），保持与最终渲染一致
   html = injectSystemVariables(html)
-  return html
+  return ensurePrintCsp(html)
 }
 
 // ─── 第二遍：最终渲染 ───
@@ -221,7 +222,7 @@ export function wrapHtmlDocument(
 ${bodyInnerHtml}
 </body>
 </html>`
-  return injectSystemVariables(html)
+  return ensurePrintCsp(injectSystemVariables(html))
 }
 
 function generateFinalHtml(

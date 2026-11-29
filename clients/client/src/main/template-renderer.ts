@@ -16,6 +16,7 @@ import { SerialGate } from './serial-gate.js'
 import { waitResourcesReady } from './html-printer.js'
 import { computeMmPerPx, isRenderTimeoutCode } from './preview-geometry.js'
 import { withTimeout } from './with-timeout.js'
+import { TEMPLATE_WINDOW_WEB_PREFERENCES } from './template-window.js'
 import {
   collectTemplateFontFamilies,
   detectInstalledFontFamiliesForTemplate,
@@ -83,7 +84,6 @@ export function createTemplateRenderer(deps: TemplateRendererDeps): TemplateRend
           ...(printData && typeof printData === 'object' ? { printData: printData as Record<string, unknown> } : {}),
           preferInstalledFonts,
           installedFontFamilies,
-          allowElementScript: process.env.WORM_ALLOW_ELEMENT_SCRIPT === '1',
           timeoutMs: PREVIEW_TIMEOUT_MS,
         },
         deps.runtime,
@@ -112,7 +112,7 @@ export function createTemplateRenderer(deps: TemplateRendererDeps): TemplateRend
           useContentSize: true,
           width: widthPx,
           height: heightPx,
-          webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
+          webPreferences: TEMPLATE_WINDOW_WEB_PREFERENCES,
         })
         win = created
         return await withTimeout(() => captureIntoWindow(created, html, {

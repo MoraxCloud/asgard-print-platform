@@ -37,14 +37,14 @@ A 方案已覆盖本报告矩阵中的全部场景：**核心 101 项、管线 6
 ### 3.2 A 表达式结果绕过类型、枚举与范围校验
 
 - 现象：`fontSize: "'18'"`、`textAlign: "'bad'"`、`width: -1` 会直接污染 option。
-- 根因：A 直接写入 `safeEval` 结果，只有 D 脚本补丁走类型校验。
-- 修复：A 与 D 共用属性类型校验，并增加枚举和范围校验；非法结果保留原值并记录 `DYNAMIC_EVAL_FAILED`。
+- 根因：A 直接写入 `safeEval` 结果，没有统一的属性类型校验。
+- 修复：A 统一走属性类型、枚举和范围校验；非法结果保留原值并记录 `DYNAMIC_EVAL_FAILED`。
 
 ### 3.3 布局元数据在动态求值前冻结
 
 - 现象：`dynamic.fixed=true` 仍参与占位收缩；元素动态横移后仍按旧列判断。
 - 根因：`_dynamicLayout.originals` 在规则求值前记录，之后未更新几何与标志。
-- 修复：求值与脚本补丁完成后刷新 left/top/width、fixed/repeat、type、rotate、printerDpi 与 margin 快照；原始 height 保留用于计算高度差。
+- 修复：动态求值完成后刷新 left/top/width、fixed/repeat、type、rotate、printerDpi 与 margin 快照；原始 height 保留用于计算高度差。
 
 ### 3.4 旋转与外边距未计入隐藏占位
 
@@ -62,7 +62,7 @@ A 方案已覆盖本报告矩阵中的全部场景：**核心 101 项、管线 6
 
 ### 核心与契约
 
-- `npm run test -w @worm-print-platform/core`：114 个文件，1659 个测试通过。
+- `npm run test -w @worm-print-platform/core`：114 个文件，1648 个测试通过。
 - `npm run test -w @worm-print-platform/contract`：11 个文件，115 个测试通过。
 
 新增核心文件：
@@ -78,8 +78,8 @@ A 方案已覆盖本报告矩阵中的全部场景：**核心 101 项、管线 6
 
 ### 页面实机
 
-- `npm run test:dynamic-rules`：11/11 通过。
-- A–E 五页面继续回归通过；A 新增隐藏态浏览器 PDF 产物。
+- `npm run test:dynamic-rules`：7/7 通过。
+- A/B/C/E 四页面继续回归通过；A 新增隐藏态浏览器 PDF 产物。
 
 ### 全量门禁
 
@@ -108,7 +108,7 @@ node_modules/.bin/electron scripts/verify-dynamic-rules-a-electron.cjs
 
 ## 6. 明确未覆盖边界
 
-1. A 只处理元素级规则，不包含 D 的行级/单元格补丁。
+1. A 只处理元素级规则，不支持行级/单元格动态补丁。
 2. A 不支持动态增删表格列、动态 `dataSource`、动态 `tableRows` 等结构变更。
 3. `pageIndex/totalPages` 仍禁止进入 A，避免测量趟与最终趟几何不一致。
 4. 第三方插件只验证通用 dynamic 接线，没有逐一验证每个市场插件的专属属性。

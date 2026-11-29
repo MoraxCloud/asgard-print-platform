@@ -12,14 +12,12 @@ function template(options: Record<string, unknown>) {
   }
 }
 
-describe('dynamic/script 契约', () => {
-  it('接受合法动态规则与脚本', () => {
+describe('dynamic 契约与脚本移除', () => {
+  it('接受合法表达式动态规则', () => {
     const result = validateTemplateJson(template({
       dynamic: { visible: 'urgent === true', color: "'#d0021b'" },
-      script: 'return { visible: data.urgent }',
     }))
     expect(result.unknownKeys).not.toContain('elements[0].options.dynamic')
-    expect(result.unknownKeys).not.toContain('elements[0].options.script')
     expect(result.ok).toBe(true)
   })
 
@@ -43,8 +41,11 @@ describe('dynamic/script 契约', () => {
     expect(result.issues.filter(issue => issue.level === 'error')).toHaveLength(0)
   })
 
-  it('拒绝非字符串脚本', () => {
-    const result = validateTemplateJson(template({ script: { source: 'return {}' } }))
+  it('拒绝元素脚本并从返回数据中剥离', () => {
+    const result = validateTemplateJson(template({ script: 'return { visible: true }' }))
     expect(result.ok).toBe(false)
+    expect(result.issues.some(issue => issue.path === 'elements[0].options.script' && issue.level === 'error')).toBe(true)
+    const data = result.data as { elements: Array<{ options: Record<string, unknown> }> }
+    expect(data.elements[0]?.options.script).toBeUndefined()
   })
 })

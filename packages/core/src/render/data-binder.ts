@@ -3,8 +3,7 @@
 
 import type { TemplateData, TemplateElement, RenderRow, RenderCell, DynamicDiagnostic, DynamicLayoutMeta } from './types.js'
 import { evaluateTemplate, safeEval } from './expression-eval.js'
-import { expressionReferencesPageNumbers, isDynamicOptionKey, validateElementScriptResult, assertDynamicOptionValue } from './dynamic-rules.js'
-import type { ElementScriptResult } from './dynamic-rules.js'
+import { expressionReferencesPageNumbers, isDynamicOptionKey, assertDynamicOptionValue } from './dynamic-rules.js'
 import { getDefaultExampleValue } from '../designer/element-capabilities.js'
 import {
   detectFlowListKey,
@@ -32,7 +31,6 @@ export function bindData(
   printData?: Record<string, any>,
   baseUrl?: string,
   fontBaseUrl?: string,
-  scriptPatches?: ReadonlyMap<string, ElementScriptResult>,
 ): TemplateData {
   // 数组在 pipeline 入口（normalizePrintData）已拆分为逐份单对象，不会到达这里
   // 系统变量并入表达式上下文：{printDate} / {DATE(printDate,'YYYY')} 等写法才能在绑定阶段求值。
@@ -50,9 +48,7 @@ export function bindData(
     const result: TemplateElement[] = []
     for (const el of list) {
       const dynamic = el.options?.dynamic
-      const hasScript = typeof el.options?.script === 'string' && el.options.script.length > 0
-      const hasPatch = scriptPatches?.has(el.id) === true
-      if (!dynamic && !hasScript && !hasPatch) {
+      if (!dynamic) {
         result.push(bindElement(el, data, baseUrl))
         continue
       }
@@ -113,29 +109,6 @@ export function bindData(
           }
         }
       }
-      let patch: ElementScriptResult | undefined
-      if (hasPatch) {
-        try {
-          const candidate = scriptPatches!.get(el.id)
-          const type = el.type || el.printElementType?.type
-          const dataRowCount = type === 'table'
-            ? resolveListSource(el.options, data).list.length
-            : 0
-          validateElementScriptResult(candidate, { element: el, dataRowCount })
-          patch = candidate
-        } catch (error) {
-          diagnostics.push({
-            code: 'SCRIPT_PATCH_INVALID', elementId: el.id,
-            message: error instanceof Error ? error.message : String(error),
-          })
-        }
-      }
-      if (patch) {
-        if (patch.props) Object.assign(el.options, patch.props)
-        if (patch.visible !== undefined) el.options.visible = patch.visible
-        const scriptVisible = patch.visible ?? patch.props?.visible
-        if (typeof scriptVisible === 'boolean') hiddenByDynamic = !scriptVisible
-      }
       if (trackLayout) {
         const snapshot = layout.originals[el.id]!
         snapshot.left = el.options.left ?? 0
@@ -155,7 +128,7 @@ export function bindData(
         if (trackLayout) layout.hiddenIds.push(el.id)
         continue
       }
-      result.push(bindElement(el, data, baseUrl, patch))
+      result.push(bindElement(el, data, baseUrl))
     }
     return result
   }
@@ -188,7 +161,6 @@ function bindElement(
   el: TemplateElement,
   data: Record<string, any>,
   baseUrl?: string,
-  scriptPatch?: ElementScriptResult,
 ): TemplateElement {
   const cloned = { ...el, options: { ...el.options } }
   // 流式列表的 formatter 是「每行一项」的模板，不能按整份数据求值：
@@ -229,7 +201,7 @@ function bindElement(
   }
   // 表格数据绑定
   if (cloned.type === 'table' || cloned.printElementType?.type === 'table') {
-    bindTableData(cloned, data, scriptPatch)
+    bindTableData(cloned, data)
   }
   // 流式列表数据绑定：单元模板对数组逐项求值
   if (cloned.type === 'flowList' || cloned.printElementType?.type === 'flowList') {
@@ -307,23 +279,17 @@ function resolveListSource(opts: any, data: Record<string, any>): { list: Record
   return { list: [], key: explicitKey }
 }
 
-function bindTableData(el: TemplateElement, data: Record<string, any>, scriptPatch?: ElementScriptResult): void {
+function bindTableData(el: TemplateElement, data: Record<string, any>): void {
   const opts = el.options
   const rows: any[] | undefined = opts.tableRows
   if (!Array.isArray(rows) || rows.length === 0) return
 
   const mode: string = opts.tableMode ?? 'dynamic'
   const { list, key } = mode === 'dynamic' ? resolveListSource(opts, data) : { list: [], key: undefined }
-  const rowPatches = new Map((scriptPatch?.rows ?? []).map(row => [row.index, row]))
-  const visibleList = mode === 'dynamic'
-    ? list.filter((_item, index) => rowPatches.get(index)?.visible !== false)
-    : list
-
   // 行上下文：同时暴露列表前缀（{goods.name}）与行内字段（{name}）
   const itemCtx = (item: Record<string, any>): Record<string, any> =>
     key ? { ...data, ...item, [key]: item } : { ...data, ...item }
-  // 隐藏行视为从渲染数据集移除，整表汇总与小计都只统计可见行。
-  const summaryRows = key ? visibleList.map(item => ({ ...item, [key]: item })) : visibleList
+  const summaryRows = key ? list.map(item => ({ ...item, [key]: item })) : list
 
   const renderRows: RenderRow[] = []
   const dataRowCtx: Record<string, any>[] = []
@@ -339,22 +305,10 @@ function bindTableData(el: TemplateElement, data: Record<string, any>, scriptPat
       // 否则占位格会渲染成空 td，整行多出一列。
       resetDataRowSpan(row.cells)
       for (let index = 0; index < list.length; index++) {
-        const rowPatch = rowPatches.get(index)
-        if (rowPatch?.visible === false) continue
         const item = list[index]!
-        const patchedRow = rowPatch?.cells
-          ? {
-              ...row,
-              cells: row.cells.map((cell: any, column: number) => ({
-                ...cell,
-                ...(rowPatch.cells?.[column] ?? {}),
-              })),
-            }
-          : row
-        if (patchedRow !== row) resetDataRowSpan(patchedRow.cells)
         if (dataStartIdx < 0) dataStartIdx = renderRows.length
         const ctx = itemCtx(item)
-        renderRows.push(makeRenderRow(patchedRow, cell => resolveCellText(cell, ctx)))
+        renderRows.push(makeRenderRow(row, cell => resolveCellText(cell, ctx)))
         dataRowCtx.push(ctx)
       }
       continue

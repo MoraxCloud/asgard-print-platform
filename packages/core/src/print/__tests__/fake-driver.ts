@@ -11,7 +11,6 @@ export interface FakeDriverOptions {
   codeMap?: Record<string, string>
   /** 扩展元素资产：指定键的 SVG；未指定返回通用假 SVG */
   assetMap?: Record<string, string>
-  scriptResult?: unknown
   pdfBytes?: Uint8Array
   /** 该原语调用前抛错，用于验证错误归一化（如 'evaluate:readMeasurements'） */
   failAt?: string
@@ -49,7 +48,6 @@ export function createFakeDriverFactory(options: FakeDriverOptions = {}) {
         for (const spec of specs) map[spec.key] = options.assetMap?.[spec.key] ?? '<svg data-asset="fake" viewBox="0 0 100 60"></svg>'
         return map as T
       }
-      if (method === 'runElementScript') return options.scriptResult as T
       return undefined as T
     },
     ...(options.supportsPdf === false

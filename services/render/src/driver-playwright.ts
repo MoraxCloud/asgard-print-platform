@@ -31,7 +31,7 @@ class PlaywrightDriver implements PageDriver {
 
   async injectExecutor(bundle: ExecutorBundle): Promise<void> {
     if (this.injected.has(bundle.version)) return
-    await this.page.addScriptTag({ content: bundle.source })
+    await this.page.evaluate(bundle.source)
     this.injected.add(bundle.version)
   }
 

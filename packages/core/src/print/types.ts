@@ -88,8 +88,6 @@ export interface PrintJob {
    * 提供时跳过多趟收集；缺省由注册表自动收集。
    */
   renderers?: ElementRenderers
-  /** 宿主显式放行元素用户脚本；缺省 false */
-  allowElementScript?: boolean
 }
 
 export interface PreparedDocument {
@@ -105,7 +103,7 @@ export interface PreparedDocument {
   copies: number
   /** 批量时每份的物理纸张尺寸（连续纸各份高度不同）；单份无此字段 */
   copyPaperMm?: PaperMm[]
-  /** 动态规则与脚本的非阻断诊断 */
+  /** 动态规则的非阻断诊断 */
   diagnostics?: DynamicDiagnostic[]
 }
 

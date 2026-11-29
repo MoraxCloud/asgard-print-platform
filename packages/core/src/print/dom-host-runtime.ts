@@ -11,7 +11,6 @@ import type {
 } from './types.js'
 import type { ElementRenderSpec } from '../render/types.js'
 import type { FitFontSize } from '../render/text-fit.js'
-import type { ElementScriptRequest, ElementScriptResult } from '../render/dynamic-rules.js'
 
 /**
  * 共享 DOM 宿主 runtime：把「载入 → 注入 → 等就绪 → 执行 → 释放」的时序、
@@ -111,31 +110,6 @@ export function createDomHostRuntime(
               }
             })(),
             ms, 'RENDER_TIMEOUT', `扩展元素渲染超过 ${ms}ms`,
-          )
-        },
-
-        async runScript(request: ElementScriptRequest): Promise<ElementScriptResult> {
-          const ms = budget()
-          return withTimeout(
-            (async () => {
-              try {
-                const scriptDriver = await factory.createDriver()
-                try {
-                  await scriptDriver.open({ width: 800, height: 600 })
-                  await scriptDriver.setContent('<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' \'unsafe-eval\'; worker-src blob:; frame-src \'self\'; connect-src \'none\'"></head><body></body></html>')
-                  if (scriptDriver.requiresExecutor !== false) {
-                    if (!bundle) throw new PrintFailure('INTERNAL', '缺少 core DOM 执行器产物')
-                    await scriptDriver.injectExecutor(bundle)
-                  }
-                  return await scriptDriver.evaluate<ElementScriptResult>('runElementScript', [request, Math.min(5000, ms)])
-                } finally {
-                  await scriptDriver.close()
-                }
-              } catch (err) {
-                throw fail(err, 'INTERNAL', '元素脚本执行失败')
-              }
-            })(),
-            ms, 'RENDER_TIMEOUT', `元素脚本超过 ${ms}ms`,
           )
         },
 

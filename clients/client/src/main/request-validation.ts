@@ -1,6 +1,6 @@
 // print.submit / print.submitHtml payload 校验：边界在进入打印引擎前收敛，错误一律 INVALID_REQUEST。
 import type { PrintOptions } from '@worm-print-platform/core/client'
-import { MAX_BATCH_COPIES } from '@worm-print-platform/core'
+import { ensurePrintCsp, MAX_BATCH_COPIES } from '@worm-print-platform/core'
 import { t } from '@worm-print-platform/core/i18n'
 import { ProtocolFailure } from './protocol-error.js'
 
@@ -229,7 +229,7 @@ export function parsePrintSubmitHtml(raw: unknown): HtmlPrintJob {
   }
 
   return {
-    html: raw.html,
+    html: ensurePrintCsp(raw.html),
     paperMm: { width: raw.paperMm.width, height: raw.paperMm.height },
     pagePaperMm,
     continuous,

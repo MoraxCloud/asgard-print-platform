@@ -478,19 +478,6 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         }),
         h('p', { class: 'pd-hint dynamic-editor-error', text: tr(ctx, 'dynamicEditor.hint') }),
       ]),
-      h('div', { class: 'pd-field' }, [
-        h('label', { class: 'pd-label', text: tr(ctx, 'propertyPanel.elementScript') }),
-        h('textarea', {
-          class: 'pd-input', rows: 4, spellcheck: false,
-          text: o.script ?? '',
-          placeholder: 'return { visible: data.urgent, props: { color: "#f00" } }',
-          onChange: (ev: Event) => {
-            const source = (ev.target as HTMLTextAreaElement).value
-            patch({ script: source || undefined })
-          },
-        }),
-        h('p', { class: 'pd-hint', text: tr(ctx, 'elementScript.hint') }),
-      ]),
       gateItem(ctx, 'ad-delete', h('div', { class: 'pd-field' }, [
         h('button', {
           type: 'button', class: 'pd-button danger', text: tr(ctx, 'propertyPanel.k294'),

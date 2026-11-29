@@ -60,20 +60,8 @@ function badgeDynamic(_data: DemoData) {
 function resolve(schemeName: Scheme, data: DemoData) {
   const template = createTemplate()
   const badge = template.elements.find(element => element.id === 'badge')!
-  const table = template.elements.find(element => element.id === 'tbl')!
   if (schemeName === 'a') {
     badge.options.dynamic = customRules ?? badgeDynamic(data)
-  } else if (schemeName === 'd') {
-    badge.options.script = `return {
-      visible: data.urgent,
-      props: { color: data.negative ? '#d0021b' : '#008000', fontSize: data.urgent ? 18 : 10 }
-    }`
-    table.options.script = `const rows = []
-      for (let index = 0; index < data.items.length; index++) {
-        if (index === 6) rows.push({ index, visible: false })
-        else if (data.items[index].amount < 0) rows.push({ index, cells: { 1: { color: '#d0021b' } } })
-      }
-      return { rows }`
   } else {
     if (schemeName === 'b') {
       const style = safeEval("{ display: data.urgent ? 'block' : 'none', color: data.negative ? '#d0021b' : '#008000' }", { data })
@@ -140,7 +128,6 @@ async function render() {
       data,
       undefined,
       undefined,
-      { allowElementScript: scheme === 'd' },
     )
     shadow.innerHTML = result.html
     lastHtml = result.html

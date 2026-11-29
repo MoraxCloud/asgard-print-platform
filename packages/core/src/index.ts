@@ -56,6 +56,7 @@ export { bindData, injectSystemVariables } from './render/data-binder.js'
 export { resolveSystemVariables } from './render/data-binder.js'
 export type { SystemVariableContext } from './render/data-binder.js'
 export { generateHtml } from './render/html-generator.js'
+export { ensurePrintCsp, PRINT_CSP } from './render/security.js'
 export type { GenerateOptions } from './render/html-generator.js'
 export { buildPageCss, elementPositionStyle, mm } from './render/css-builder.js'
 export { paginate, tableDesignBottom, collectFollowMemberIds } from './render/pagination-engine.js'
@@ -65,13 +66,8 @@ export { evaluateTemplate, safeEval } from './render/expression-eval.js'
 export {
   DYNAMIC_OPTION_KEYS,
   isDynamicOptionKey,
-  validateElementScriptResult,
 } from './render/dynamic-rules.js'
-export type {
-  DynamicOptionKey,
-  ElementScriptRequest,
-  ElementScriptResult,
-} from './render/dynamic-rules.js'
+export type { DynamicOptionKey } from './render/dynamic-rules.js'
 export {
   getPaperDimensions,
   PAPER_DIMENSIONS,

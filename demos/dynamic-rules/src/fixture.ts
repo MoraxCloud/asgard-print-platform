@@ -62,7 +62,7 @@ export const SCHEME_INFO = {
   color: "negative ? '#d0021b' : '#008000'",
   fontSize: "urgent ? 18 : 10"
 }`,
-    note: '产品主方案；纯表达式在 bindData 前求值。元素级隐藏可收缩占位，行级隐藏需脚本方案。',
+    note: '产品主方案；纯表达式在 bindData 前求值。元素级隐藏可收缩占位，行级隐藏由宿主预处理完成。',
   },
   b: {
     title: 'B · styler 条件样式',
@@ -76,15 +76,6 @@ export const SCHEME_INFO = {
   ctx.element.style.color = data.negative ? '#d0021b' : '#008000'
 }`,
     note: '对比适配器模拟两趟 controller 的 resolved 结果，再交给 core 分页；产品脚本默认关闭。',
-  },
-  d: {
-    title: 'D · 沙箱预计算补丁',
-    source: `return {
-  visible: data.urgent,
-  props: { color: data.negative ? '#d0021b' : '#008000', fontSize: data.urgent ? 18 : 10 },
-  rows: [{ index: 6, visible: false }]
-}`,
-    note: '产品高级方案；用户 JS 在沙箱 iframe 返回纯 JSON，补丁固化后两趟共享。',
   },
   e: {
     title: 'E · 宿主预处理',

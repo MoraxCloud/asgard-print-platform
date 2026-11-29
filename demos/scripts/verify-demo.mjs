@@ -248,24 +248,12 @@ const openDesignerPreview = async () => {
     btn.click()
   })
 }
-const readPreview = (quantityRows = []) => page.evaluate((rows) => {
+const readPreview = () => page.evaluate(() => {
   const doc = document.querySelector('.preview-mask iframe').contentWindow.document
   return {
     pages: doc.body.querySelectorAll('.print-page').length,
     bars: doc.querySelectorAll('svg').length + doc.querySelectorAll('img[src^="data:image/svg"]').length,
     text: doc.body.innerText.replace(/\s+/g, ' ').slice(0, 400),
-    quantityRows: rows.map(({ name, qty }) => {
-      const table = [...doc.querySelectorAll('.print-table')]
-        .find(el => [...el.querySelectorAll('th, td')].some(cell => cell.textContent.trim() === '数量'))
-      const row = table ? [...table.querySelectorAll('tr')]
-        .find(tr => tr.cells[0]?.textContent.includes(name)) : null
-      return {
-        name,
-        qty,
-        color: row?.cells[2] ? getComputedStyle(row.cells[2]).color : null,
-        specColor: row?.cells[1] ? getComputedStyle(row.cells[1]).color : null,
-      }
-    }),
     subtitle: document.querySelector('.preview-subtitle')?.textContent.trim() ?? '',
     zoom: (() => {
       const btns = [...document.querySelectorAll('.print-html-preview-zoom-btn')]
@@ -292,7 +280,7 @@ const readPreview = (quantityRows = []) => page.evaluate((rows) => {
     head: !!document.querySelector('.preview-head .preview-title'),
     loading: !!document.querySelector('.print-html-preview-loading'),
   }
-}, quantityRows)
+})
 /** 纸面数稳定：批量份数的后续纸面是异步追加的，只等「首页出现」会偶发读到 1 页 */
 const pageCount = () =>
   page.evaluate(() => document.querySelector('.preview-mask iframe')?.contentWindow?.document.querySelectorAll('.print-page').length ?? 0)
@@ -309,7 +297,7 @@ async function waitPreviewSettled(timeout = 20000) {
     await page.waitForTimeout(120)
   }
 }
-async function previewOnce(quantityRows = []) {
+async function previewOnce() {
   await openDesignerPreview()
   await waitVisible(page, '.preview-mask', 8000)
   await page.waitForFunction(() => !!document.querySelector('.preview-mask iframe')?.contentWindow?.document, undefined, { timeout: 20000 })
@@ -318,7 +306,7 @@ async function previewOnce(quantityRows = []) {
     const doc = document.querySelector('.preview-mask iframe')?.contentWindow.document
     return doc.querySelectorAll('svg, img[src^="data:image/svg"]').length > 0
   }, undefined, { timeout: 10000 }).catch(() => {})
-  const res = await readPreview(quantityRows)
+  const res = await readPreview()
   await page.keyboard.press('Escape')
   await waitHidden(page, '.preview-mask')
   return res
@@ -330,16 +318,6 @@ await page.locator('.gallery-mask .sample-card', { hasText: DEFAULT_SAMPLE.name 
 await page.waitForTimeout(200)
 await clickByText(page, '使用该模板')
 await waitHidden(page, '.gallery-mask')
-const purchaseQtyRows = DEFAULT_SAMPLE.data.goods.slice(0, 2)
-  .map(item => ({ name: item.name, qty: String(item.qty) }))
-const purchase = await previewOnce(purchaseQtyRows)
-const [purchaseQty100, purchaseQty117] = purchase.quantityRows
-check('采购收货单明细数量大于 100 时仅数量列红色显示',
-  purchaseQty100?.color === 'rgb(51, 51, 51)'
-  && purchaseQty117?.color === 'rgb(255, 0, 0)'
-  && purchaseQty100.specColor === purchaseQty117.specColor
-  && purchaseQty100.specColor !== 'rgb(255, 0, 0)',
-  `数量 ${purchaseQty100?.qty}=${purchaseQty100?.color}；数量 ${purchaseQty117?.qty}=${purchaseQty117?.color}；规格列=${purchaseQty100?.specColor}/${purchaseQty117?.specColor}`)
 
 await clickByText(page, '加载示例')
 await waitVisible(page, '.gallery-mask')

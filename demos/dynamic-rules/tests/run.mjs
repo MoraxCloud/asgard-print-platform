@@ -42,7 +42,6 @@ const pages = {
   a: 'a-declarative.html',
   b: 'b-styler.html',
   c: 'c-page-controller.html',
-  d: 'd-script-patch.html',
   e: 'e-host-preprocess.html',
 }
 
@@ -69,26 +68,12 @@ try {
     assert.equal(snapshot.badgePresent, true, `${scheme} 徽章显示`)
     assert.equal(snapshot.badgeColor, 'rgb(208, 2, 27)', `${scheme} 徽章颜色 ${JSON.stringify(snapshot)}`)
     assert.equal(snapshot.badgeFontSize, '24px', `${scheme} 徽章字号`)
-    if (scheme === 'd') {
-      assert.ok(snapshot.probeTop > 20 && snapshot.probeTop < 30, `d 动态字号改变探针占位`)
-    } else {
-      assertTop(snapshot.probeTop, 30, `${scheme} 默认探针位置`)
-    }
+    assertTop(snapshot.probeTop, 30, `${scheme} 默认探针位置`)
     assert.equal(snapshot.visibleRows, scheme === 'a' ? 60 : 59, `${scheme} 可见行数`)
     assert.equal(snapshot.hiddenRowText, scheme === 'a', `${scheme} 隐藏行文本`)
     results.push({ scheme, case: 'default', status: 'PASS', snapshot })
-    if (scheme === 'd') {
-      const html = await page.evaluate(() => window.__dynamicDemo.getHtml())
-      const printPage = await browser.newPage()
-      await printPage.setContent(html, { waitUntil: 'load' })
-      const pdf = await printPage.pdf({ format: 'A4', printBackground: true })
-      assert.equal(pdf.subarray(0, 5).toString(), '%PDF-')
-      writeFileSync('demos/dynamic-rules/test-results/browser.pdf', pdf)
-      results.push({ scheme, case: 'browser-pdf', status: 'PASS', pdfBytes: pdf.length })
-      await printPage.close()
-    }
   }
-  for (const scheme of ['a', 'd']) {
+  for (const scheme of ['a']) {
     await page.goto(`${baseURL}/${pages[scheme]}`)
     await waitReady(page)
     await page.locator('#urgent').uncheck()
@@ -99,16 +84,14 @@ try {
     assertTop(snapshot.probeTop, 18, `${scheme} 探针上移 12mm`)
     assert.equal(snapshot.pageCount, 2, `${scheme} 隐藏后页数`)
     results.push({ scheme, case: 'hidden-badge', status: 'PASS', snapshot })
-    if (scheme === 'a' || scheme === 'd') {
-      const html = await page.evaluate(() => window.__dynamicDemo.getHtml())
-      const printPage = await browser.newPage()
-      await printPage.setContent(html, { waitUntil: 'load' })
-      const pdf = await printPage.pdf({ format: 'A4', printBackground: true })
-      writeFileSync(`demos/dynamic-rules/test-results/browser-${scheme}-hidden.pdf`, pdf)
-      writeFileSync(`demos/dynamic-rules/test-results/browser-${scheme}-hidden.html`, html)
-      results.push({ scheme, case: 'browser-hidden-pdf', status: 'PASS', pdfBytes: pdf.length })
-      await printPage.close()
-    }
+    const html = await page.evaluate(() => window.__dynamicDemo.getHtml())
+    const printPage = await browser.newPage()
+    await printPage.setContent(html, { waitUntil: 'load' })
+    const pdf = await printPage.pdf({ format: 'A4', printBackground: true })
+    writeFileSync(`demos/dynamic-rules/test-results/browser-${scheme}-hidden.pdf`, pdf)
+    writeFileSync(`demos/dynamic-rules/test-results/browser-${scheme}-hidden.html`, html)
+    results.push({ scheme, case: 'browser-hidden-pdf', status: 'PASS', pdfBytes: pdf.length })
+    await printPage.close()
   }
   await page.goto(`${baseURL}/${pages.a}`)
   await waitReady(page)

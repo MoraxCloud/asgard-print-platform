@@ -81,7 +81,6 @@ const STRUCTURED_OVERRIDES: Record<string, z.ZodTypeAny> = {
   dynamic: z.object(Object.fromEntries(
     DYNAMIC_OPTION_KEYS.map(key => [key, z.string().optional()]),
   )).strict(),
-  script: z.string().max(64 * 1024).optional(),
   borders: bordersSchema,
   // 表格级默认边框：与单元格 borders 同结构，逐边兜底
   tableDefaultBorders: bordersSchema,

@@ -6,7 +6,6 @@ import type {
 } from './types.js'
 import type { ElementRenderSpec } from '../render/types.js'
 import type { FitFontSize } from '../render/text-fit.js'
-import type { ElementScriptRequest, ElementScriptResult } from '../render/dynamic-rules.js'
 
 /** 会话预算：PrintJob 天然满足本结构；print.submitHtml 这类无模板直出图场景也可直接传入 */
 export interface SessionBudget {
@@ -29,8 +28,6 @@ export interface PrintSession {
    * 打印管线回落到插件自带的进程内 createRenderer，或降级为文本占位。
    */
   renderAssets?(specs: ElementRenderSpec[]): Promise<Map<string, string>>
-  /** 在宿主页面沙箱中执行元素脚本；核心不直接执行用户源码 */
-  runScript?(request: ElementScriptRequest): Promise<ElementScriptResult>
   /**
    * 测量：载入测量趟 HTML → 自动缩小（data-fit="shrink"）→ 读取元素/行高。
    * 自动缩小结果随测量一并返回，供调用方回写模板使最终趟与测量同口径。

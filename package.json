@@ -27,6 +27,7 @@
     "predev:dynamic-rules": "npm run build -w @worm-print-platform/core",
     "dev:dynamic-rules": "vite demos/dynamic-rules",
     "test:dynamic-rules": "node demos/dynamic-rules/tests/run.mjs",
+    "test:security:canary": "node --test scripts/security-canary.test.mjs scripts/security-canary/config.test.mjs scripts/security-canary/process.test.mjs scripts/security-canary/canary-server.test.mjs scripts/security-canary/payloads.test.mjs && node scripts/security-canary.mjs",
     "dev:live-show": "node demos/live-show/server.mjs",
     "record:live-show": "node demos/live-show/record-loop.mjs",
     "voice:live-show": "node demos/live-show/voice.mjs",

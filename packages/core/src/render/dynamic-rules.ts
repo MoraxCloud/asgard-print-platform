@@ -2,43 +2,11 @@ import { DYNAMIC_OPTION_KEYS, type DynamicOptionKey } from '../designer/types.js
 import { tokenize } from '../lexer.js'
 import { parse } from '../parser.js'
 import type { ASTNode } from '../types.js'
-import type { TemplateElement } from './types.js'
 
 export { DYNAMIC_OPTION_KEYS }
 export type { DynamicOptionKey }
 
-export interface ElementScriptResult {
-  visible?: boolean
-  props?: Partial<Record<DynamicOptionKey, unknown>>
-  rows?: Array<{
-    index: number
-    visible?: boolean
-    cells?: Record<number, Record<string, unknown>>
-  }>
-}
-
-export interface ElementScriptRequest {
-  elementId: string
-  source: string
-  data: Record<string, unknown>
-  options: Record<string, unknown>
-}
-
-export interface ElementScriptValidationContext {
-  element: TemplateElement
-  dataRowCount: number
-}
-
 const dynamicOptionKeySet = new Set<string>(DYNAMIC_OPTION_KEYS)
-
-const DYNAMIC_CELL_KEYS = [
-  'cellType', 'barcodeType', 'qrCodeLevel', 'qrQuietZone', 'barQuietZone',
-  'barHeight', 'barWidth', 'barFontSize', 'showBarcodeText', 'printerDpi',
-  'fit', 'objectPosition', 'fitScale', 'maxWidth', 'maxHeight',
-  'align', 'valign', 'fontSize', 'fontFamily', 'fontWeight', 'color',
-  'backgroundColor', 'borders', 'padding', 'wordWrap', 'textFit', 'shrinkMinFontSize',
-] as const
-const dynamicCellKeySet = new Set<string>(DYNAMIC_CELL_KEYS)
 
 const optionKinds: Record<string, readonly string[]> = {
   left: ['number'], top: ['number'], width: ['number'], height: ['number'],
@@ -60,16 +28,6 @@ const optionKinds: Record<string, readonly string[]> = {
   flowColumns: ['number'], flowRowHeight: ['number'], flowGapX: ['number'], flowAutoSpan: ['boolean'],
   flowMaxSpan: ['number'], flowLayoutMode: ['string'], flowPaddingTop: ['number'],
   flowPaddingRight: ['number'], flowPaddingBottom: ['number'], flowPaddingLeft: ['number'],
-}
-
-const cellKinds: Record<string, readonly string[]> = {
-  cellType: ['string'], barcodeType: ['string'], qrCodeLevel: ['string'], qrQuietZone: ['number'],
-  barQuietZone: ['number'], barHeight: ['number'], barWidth: ['number'], barFontSize: ['number'],
-  showBarcodeText: ['boolean'], printerDpi: ['number'], fit: ['string'], objectPosition: ['string'],
-  fitScale: ['number'], maxWidth: ['number'], maxHeight: ['number'], align: ['string'], valign: ['string'],
-  fontSize: ['number'], fontFamily: ['string'], fontWeight: ['string'], color: ['string'],
-  backgroundColor: ['string'], borders: ['object'], padding: ['number'], wordWrap: ['boolean'],
-  textFit: ['string'], shrinkMinFontSize: ['number'],
 }
 
 const optionEnums: Record<string, readonly string[]> = {
@@ -134,82 +92,4 @@ export function expressionReferencesPageNumbers(expression: string): boolean {
     }
   }
   return visit(ast)
-}
-
-function isPlainJson(value: unknown, seen = new Set<object>()): boolean {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return true
-  if (typeof value === 'number') return Number.isFinite(value)
-  if (typeof value !== 'object') return false
-  if (seen.has(value)) return false
-  seen.add(value)
-  if (Array.isArray(value)) return value.every(item => isPlainJson(item, seen))
-  const proto = Object.getPrototypeOf(value)
-  if (proto !== null && Object.getPrototypeOf(proto) !== null) return false
-  return Object.values(value as Record<string, unknown>).every(item => isPlainJson(item, seen))
-}
-
-export function validateElementScriptResult(
-  result: unknown,
-  context: ElementScriptValidationContext,
-): asserts result is ElementScriptResult {
-  if (!isPlainJson(result)) throw new Error('脚本返回值必须是纯 JSON')
-  if (!result || typeof result !== 'object' || Array.isArray(result)) {
-    throw new Error('脚本返回值必须是对象')
-  }
-  const patch = result as Record<string, unknown>
-  for (const key of Object.keys(patch)) {
-    if (!['visible', 'props', 'rows'].includes(key)) throw new Error(`脚本补丁未知字段：${key}`)
-  }
-  if ('visible' in patch && typeof patch.visible !== 'boolean') {
-    throw new Error('脚本 visible 必须是布尔值')
-  }
-  if ('props' in patch) {
-    if (!patch.props || typeof patch.props !== 'object' || Array.isArray(patch.props)) {
-      throw new Error('脚本 props 必须是对象')
-    }
-    for (const [key, value] of Object.entries(patch.props)) {
-      if (!isDynamicOptionKey(key)) throw new Error(`脚本属性不在白名单：${key}`)
-      assertDynamicOptionValue(key, value)
-    }
-  }
-  if ('rows' in patch) {
-    const type = context.element.type || context.element.printElementType?.type
-    if (type !== 'table') throw new Error('脚本 rows 仅适用于表格元素')
-    if (!Array.isArray(patch.rows)) throw new Error('脚本 rows 必须是数组')
-    const seen = new Set<number>()
-    const columnCount = Array.isArray(context.element.options.tableColWidths)
-      ? context.element.options.tableColWidths.length
-      : Number.POSITIVE_INFINITY
-    for (const row of patch.rows) {
-      if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error('脚本行补丁必须是对象')
-      const item = row as Record<string, unknown>
-      for (const key of Object.keys(item)) {
-        if (!['index', 'visible', 'cells'].includes(key)) throw new Error(`脚本行补丁未知字段：${key}`)
-      }
-      if (!Number.isInteger(item.index) || (item.index as number) < 0 || (item.index as number) >= context.dataRowCount) {
-        throw new Error(`脚本行索引越界：${String(item.index)}`)
-      }
-      if (seen.has(item.index as number)) throw new Error(`脚本行索引重复：${item.index}`)
-      seen.add(item.index as number)
-      if ('visible' in item && typeof item.visible !== 'boolean') throw new Error('脚本行 visible 必须是布尔值')
-      if ('cells' in item) {
-        if (!item.cells || typeof item.cells !== 'object' || Array.isArray(item.cells)) {
-          throw new Error('脚本行 cells 必须是对象')
-        }
-        for (const [key, cellPatch] of Object.entries(item.cells)) {
-          const column = Number(key)
-          if (!Number.isInteger(column) || column < 0 || column >= columnCount) {
-            throw new Error(`脚本列索引越界：${key}`)
-          }
-          if (!cellPatch || typeof cellPatch !== 'object' || Array.isArray(cellPatch)) {
-            throw new Error(`脚本单元格补丁必须是对象：${key}`)
-          }
-          for (const [cellKey, cellValue] of Object.entries(cellPatch)) {
-            if (!dynamicCellKeySet.has(cellKey)) throw new Error(`脚本单元格属性不在白名单：${cellKey}`)
-            assertValueKind(cellKey, cellValue, cellKinds)
-          }
-        }
-      }
-    }
-  }
 }

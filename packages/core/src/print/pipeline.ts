@@ -28,7 +28,6 @@ import type {
 import type { PrintRuntime, PrintSession } from './ports.js'
 import type { PreparedDocument, PrintJob, RenderPdfResult } from './types.js'
 import { normalizePrintData } from './normalize-print-data.js'
-import { runElementScripts } from './element-scripts.js'
 import { composeBatchHtml } from './batch-compose.js'
 import type { BatchCopyInput } from './batch-compose.js'
 import { composeTiledHtml } from './tile-compose.js'
@@ -230,11 +229,7 @@ async function prepareSingleWithSession(
   session: PrintSession,
   data: Record<string, any>,
 ): Promise<SinglePrepared> {
-  const scriptRun = await runElementScripts(
-    session, job.templateJson as TemplateData, data, job.allowElementScript === true,
-  )
-  const bound = bindData(job.templateJson as TemplateData, data, job.baseUrl, job.fontBaseUrl, scriptRun.patches)
-  bound._dynamicDiagnostics = [...scriptRun.diagnostics, ...(bound._dynamicDiagnostics ?? [])]
+  const bound = bindData(job.templateJson as TemplateData, data, job.baseUrl, job.fontBaseUrl)
   applyFontPreference(bound, job)
   const continuous = isContinuousPaper(bound)
   const designPaper = getPaperDimensions(bound)
@@ -321,9 +316,7 @@ async function prepareMultiCopy(
   for (const t of templates) {
     // 每页按自身纸型测量：横向页不能用首页纵向视口，否则 mm→px 换算错位
     const viewport = paperViewportPx(getPaperDimensions(t))
-    const scriptRun = await runElementScripts(session, t, data, job.allowElementScript === true)
-    const bound = bindData(t, data, job.baseUrl, job.fontBaseUrl, scriptRun.patches)
-    bound._dynamicDiagnostics = [...scriptRun.diagnostics, ...(bound._dynamicDiagnostics ?? [])]
+    const bound = bindData(t, data, job.baseUrl, job.fontBaseUrl)
     applyFontPreference(bound, job)
     const measurement = await buildHtmlWithAssets({ bound, job, session, data, pageLayouts: [], isMeasurementPass: true })
     const measurements = await session.measure(measurement.html, viewport)

@@ -22,6 +22,7 @@ import {
   detectInstalledFontFamiliesForTemplate,
   isPreferInstalledFontsEnabled,
 } from './font-detection.js'
+import { TEMPLATE_WINDOW_WEB_PREFERENCES } from './template-window.js'
 
 afterEach(() => {
   delete process.env.WORM_PREFER_INSTALLED_FONTS
@@ -39,6 +40,14 @@ describe('client 本机字体探测', () => {
     expect(names).toEqual(['Ma Shan Zheng'])
     expect(mockExecuteJavaScript).toHaveBeenCalledWith(expect.stringContaining('__wormFontDetection'), true)
     expect(mockWindow.destroy).toHaveBeenCalled()
+  })
+
+  it('探测窗口使用统一安全配置', async () => {
+    await detectInstalledFontFamiliesForTemplate(['Ma Shan Zheng'])
+    expect(MockBrowserWindow).toHaveBeenCalledWith({
+      show: false,
+      webPreferences: TEMPLATE_WINDOW_WEB_PREFERENCES,
+    })
   })
 
   it('收集模板 fonts 与 pages[].fonts 的族名并去重', () => {
