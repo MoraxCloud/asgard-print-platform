@@ -87,7 +87,7 @@
 | `keepLineBreaks` | **缺省不写＝关**。打开后 `text` / `longText` 出纸带 `white-space:pre-wrap`：`\n` 各占一行、行首与连续空格原样保留，同时仍按框宽自动换行。与 `wordWrap: false` 冲突时**单行优先**（新档不出声明）。判据单点在 core `resolveElementWhiteSpace`，画布 / 三条出纸链路同一份；仅这两类元素消费，挂到表格上不改一个字节 |
 | `borderWidth` `borderStyle` `borderColor` | 边框（宽度 pt） |
 | `zIndex` `locked` `visible` | 层级 / 锁定 / 可见 |
-| `repeatOnEveryPage` | **每页重复（缺省不写＝关）**：`true` 时该元素在每页重复。**首页原 `top` 以页眉底部为 `0` 计算，重复元素和正文均保留设计坐标，重复元素不参与首页占位**；从第二页起，整组重复元素按旋转后实测外接框的最小顶边归一到页眉底部 `0`，保持组内相对间距，重复区高度为“最大底边 − 最小顶边”，不再保留首页重复区之前的空白。续页正文接在该重复区之后并扣减其分页预算。**与表格 `repeatOnPage` 的区别**：整元素 `repeatOnEveryPage: true` 表示「这张表（或这个动态列表）整体每页完整重复」（数据行不切片、每页都渲染全部行），而表头行 `repeatOnPage: true` 只负责「拆页切片时每页重复表头」；整表 `repeatOnEveryPage` 后不再切片，`repeatOnPage` 因而不参与该表的分页。**连续纸/小票纸只有一页，重复元素也仅输出一次**。**与 `fixed` 同时开启时优先按固定处理，只输出一次** |
+| `repeatOnEveryPage` | **每页重复（缺省不写＝关）**：`true` 时该元素在每页重复。**顶部重复组**（默认）：首页原 `top` 以页眉底部为 `0` 计算，重复元素和正文均保留设计坐标，重复元素不参与首页占位；从第二页起，整组重复元素按旋转后实测外接框的最小顶边归一到页眉底部 `0`，保持组内相对间距，重复区高度为“最大底边 − 最小顶边”，续页正文接在该重复区之后并扣减其分页预算。**底部重复组**：若重复元素的 `top` 严格大于所有分页锚点（表格 / 动态 flowList）的设计底边，则整组作为底部保留区——保留设计坐标，**每页从组顶边到内容区底边的高度都从分页可用高度中扣除**，表格停在它上方，不再被推到它下面。**与表格 `repeatOnPage` 的区别**：整元素 `repeatOnEveryPage: true` 表示「这张表（或这个动态列表）整体每页完整重复」（数据行不切片、每页都渲染全部行），而表头行 `repeatOnPage: true` 只负责「拆页切片时每页重复表头」；整表 `repeatOnEveryPage` 后不再切片，`repeatOnPage` 因而不参与该表的分页。**连续纸/小票纸只有一页，重复元素也仅输出一次**。**与 `fixed` 同时开启时优先按固定处理，只输出一次** |
 | `fixed` | **固定（缺省不写＝关）**：`true` 时该元素在每页保持首页的设计 `top/left`，不参与正文分页结算、显式编组或跟随区，也不挤压正文分页空间；单页行为不变，连续纸/小票纸仅输出一次 |
 
 **单元格换行与断词口径（算行数必须按这个来）**：可换行档出纸内联是
@@ -184,14 +184,20 @@ Chromium 会合成粗体，度量漂移会静默改分页。
       { "id": "r1", "type": "header",   "height": 8, "repeatOnPage": true, "cells": [...] },
       { "id": "r2", "type": "data",     "height": 8, "cells": [...] },
       { "id": "r3", "type": "subtotal", "height": 7, "cells": [...] },
-      { "id": "r4", "type": "summary",  "height": 7, "cells": [...] }
+      { "id": "r4", "type": "footer",   "height": 6, "repeatOnPage": true, "cells": [...] },
+      { "id": "r5", "type": "summary",  "height": 7, "cells": [...] }
     ]
   }
 }
 ```
 
 - 行类型：`header`（表头，可 `repeatOnPage` 每页重复）、`data`（明细，按 `dataSource` 迭代）、
-  `subtotal`（**本页**小计，`SUM` 只聚合当前页）、`summary`（总计，聚合全部）
+  `subtotal`（**本页**小计，`SUM` 只聚合当前页）、`footer`（**表脚**，整块原子、不参与行切片）、
+  `summary`（总计，聚合全部）
+- **表脚 footer**：连续 `footer` 行组成一个整块；块内任意一行 `repeatOnPage: true` 时整块在每个分页切片重复，
+  否则只出现在最后一个分页表格底部。块高按实测行高求和（`height` 是最小高度，内容撑高后按实测值），
+  并从「本页能放多少行」的预算中扣除；超过整页可用高度会报错（不允许拆分）。固定顺序
+  `subtotal → summary → footer`（表脚是整表最底部），footer 行必须连续且位于最后。
 - **每行 `cells` 长度恒等于列数**：`colspan`/`rowspan` 覆盖的格必须补 `{ "id": "...", "merged": true }` 占位格
   （仅限静态行；`data` 行模板上的纵向 `rowspan`/`merged` 会在动态展开时被忽略并归一）
 - **数据行按值纵向合并**：`data` 行模板格声明 `"mergeSameValue": true` 后，渲染期对相邻数据行

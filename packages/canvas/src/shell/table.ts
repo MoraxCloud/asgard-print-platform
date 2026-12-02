@@ -55,7 +55,7 @@ export interface TableFire { (action: string, arg?: unknown): void }
 export interface TableMenuState { visible: boolean; x: number; y: number }
 
 const ROW_TYPE_BADGE_KEYS: Record<TableRowType, string> = {
-  header: 'table.k450', data: 'table.k451', subtotal: 'table.k452', summary: 'table.k453',
+  header: 'table.k450', data: 'table.k451', subtotal: 'table.k452', summary: 'table.k453', footer: 'table.k478',
 }
 
 const ROW_TYPES: { value: TableRowType; labelKey: string }[] = [
@@ -63,6 +63,7 @@ const ROW_TYPES: { value: TableRowType; labelKey: string }[] = [
   { value: 'data', labelKey: 'table.k455' },
   { value: 'subtotal', labelKey: 'table.k456' },
   { value: 'summary', labelKey: 'table.k457' },
+  { value: 'footer', labelKey: 'table.k479' },
 ]
 
 /** 96dpi 下 1mm ≈ 3.78px（与 Vue 3 轨 TableElement / 渲染端测量遍同一常量） */

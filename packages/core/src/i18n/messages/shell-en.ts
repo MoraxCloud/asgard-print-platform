@@ -578,4 +578,9 @@ export const shellEn: Record<string, string> = {
   'panels.paperRotated': ' (rotated {rot}°)',
   'panels.statusElements': '{count} elements{selected}',
   'panels.statusSelected': ' ({n} selected)',
+  'tableProps.k450': "Footer",
+  'tableProps.k451': "Repeat footer on every page",
+  'tableProps.k452': "The footer is an atomic block: when enabled it repeats on every paginated slice; when disabled it appears only at the bottom of the last table page",
+  'table.k478': "Footer",
+  'table.k479': "Footer",
 };

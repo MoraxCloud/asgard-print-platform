@@ -93,6 +93,37 @@ describe('bindTableData 动态模式', () => {
   })
 })
 
+describe('bindTableData footer 表脚', () => {
+  it('footer 行整块保留在 _renderRows，重复标志与整表聚合正确', () => {
+    const rows = [
+      { id: 'r1', type: 'header', height: 8, repeatOnPage: true, cells: [cell({ formatter: '品名' }), cell({ formatter: '数量' })] },
+      { id: 'r2', type: 'data', height: 8, cells: [cell({ formatter: '{name}' }), cell({ formatter: '{qty}' })] },
+      { id: 'r3', type: 'footer', height: 6, repeatOnPage: true, cells: [cell({ formatter: '合计' }), cell({ formatter: '{SUM(qty)}' })] },
+      { id: 'r4', type: 'footer', height: 10, cells: [cell({ formatter: '制表人：{order.by}' }), cell({ formatter: '' })] },
+    ]
+    const t = makeTemplate({ tableMode: 'dynamic', tableRows: rows, fields: [{ text: 'items', dataSource: 'items' }] })
+    const bound = bindData(t, { items: [{ name: 'A', qty: 2 }, { name: 'B', qty: 3 }], order: { by: '张三' } })
+    const opts = bound.elements[0]!.options
+
+    expect(opts._renderRows.map((r: any) => r.type)).toEqual(['header', 'data', 'data', 'footer', 'footer'])
+    expect(opts._footerRows).toHaveLength(2)
+    expect(opts._repeatFooter).toBe(true)
+    // 表脚按整表上下文求值：SUM 跨全部数据行，而非按页
+    expect(opts._footerRows[0].cells[1].content).toBe('5')
+    expect(opts._footerRows[1].cells[0].content).toBe('制表人：张三')
+  })
+
+  it('未开启 repeatOnPage 时 _repeatFooter 为 false', () => {
+    const rows = [
+      { id: 'r1', type: 'data', height: 8, cells: [cell({ formatter: '{name}' })] },
+      { id: 'r2', type: 'footer', height: 6, cells: [cell({ formatter: '备注' })] },
+    ]
+    const t = makeTemplate({ tableMode: 'dynamic', tableRows: rows, fields: [{ text: 'items', dataSource: 'items' }] })
+    const bound = bindData(t, { items: [{ name: 'A' }] })
+    expect(bound.elements[0]!.options._repeatFooter).toBe(false)
+  })
+})
+
 describe('bindTableData 数据行按值合并', () => {
   it('mergeSameValue 只透传声明，绑定阶段不归并（归并按渲染区间计算）', () => {
     const rows = dynamicRows()

@@ -6,7 +6,7 @@ import {
   normalizeSelection, canMergeReason, mergeCells, splitCells,
   insertRow, deleteRow, insertCol, deleteCol, setRowType, applyBorderPreset, setCellBorderEdge, resolveCellBorderDisplay,
   syncTableElementSize, resolveCellBorderCss, GHOST_BORDER_CSS,
-  clampResizedColumnWidth, MIN_COL_WIDTH_MM, setHeaderRepeat,
+  clampResizedColumnWidth, MIN_COL_WIDTH_MM, setHeaderRepeat, setFooterRepeat,
   collectWritableCells, resolveCellGroupMode, resolveSharedCellType,
 } from '../table-matrix.js'
 
@@ -191,6 +191,51 @@ describe('行类型约束 setRowType', () => {
     // 最后一个小计改为汇总：小计在前、汇总在后
     expect(setRowType(rows, 3, 'summary')).toBeNull()
     expect(rows.map(r => r.type)).toEqual(['header', 'data', 'subtotal', 'summary'])
+  })
+
+  it('footer 必须在 data 之后', () => {
+    const rows = makeTypedRows(['header', 'header', 'header'], 2)
+    expect(setRowType(rows, 2, 'footer')).toContain('数据行')
+  })
+
+  it('footer 位于 data 之后可正常设置', () => {
+    const rows = makeTypedRows(['header', 'data', 'header'], 2)
+    expect(setRowType(rows, 2, 'footer')).toBeNull()
+    expect(rows[2]!.type).toBe('footer')
+  })
+
+  it('footer 行必须连续（中间夹其他类型时拒绝）', () => {
+    const rows = makeTypedRows(['header', 'data', 'footer', 'subtotal', 'footer'], 2)
+    expect(setRowType(rows, 4, 'footer')).toContain('连续')
+  })
+
+  it('subtotal 必须在 footer 之前', () => {
+    const rows = makeTypedRows(['header', 'data', 'footer', 'footer'], 2)
+    expect(setRowType(rows, 3, 'subtotal')).toContain('表脚之前')
+  })
+
+  it('summary 必须在 footer 之前', () => {
+    const rows = makeTypedRows(['header', 'data', 'footer', 'footer'], 2)
+    expect(setRowType(rows, 3, 'summary')).toContain('表脚之前')
+  })
+
+  it('footer 可以位于 summary 之后（表脚是最后一段）', () => {
+    const rows = makeTypedRows(['header', 'data', 'summary', 'summary'], 2)
+    expect(setRowType(rows, 3, 'footer')).toBeNull()
+    expect(rows.map(r => r.type)).toEqual(['header', 'data', 'summary', 'footer'])
+  })
+
+  it('footer 之后不能再有其他行', () => {
+    const rows = makeTypedRows(['header', 'data', 'summary', 'header'], 2)
+    expect(setRowType(rows, 2, 'footer')).toContain('最后一段')
+  })
+
+  it('setFooterRepeat 作用于整块 footer 行', () => {
+    const rows = makeTypedRows(['header', 'data', 'footer', 'footer'], 2)
+    setFooterRepeat(rows, true)
+    expect(rows.filter(r => r.type === 'footer').every(r => r.repeatOnPage === true)).toBe(true)
+    setFooterRepeat(rows, false)
+    expect(rows.filter(r => r.type === 'footer').every(r => r.repeatOnPage === false)).toBe(true)
   })
 })
 

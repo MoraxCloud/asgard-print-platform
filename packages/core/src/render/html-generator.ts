@@ -972,10 +972,11 @@ function renderTableSlice(el: TemplateElement, section: PageSection, ctx?: Rende
     : ''
   const bodyHtml = renderMatrixRows(renderRows, startRow, endRow, opts, false, ctx, { elementId: el.id, kind: 'b' })
   const subtotalHtml = section.subtotal ? renderSubtotalRows(el, section, opts, ctx) : ''
+  const footerHtml = section.footer ? renderFooterRows(el, opts, ctx) : ''
   const summaryHtml = section.summary ? renderSummaryRows(el, opts, ctx) : ''
 
   return `<div class="print-element" style="${style};overflow:visible;">
-  ${matrixTableHtml(el, `${repeatHtml}\n${bodyHtml}${subtotalHtml}${summaryHtml}`)}
+  ${matrixTableHtml(el, `${repeatHtml}\n${bodyHtml}${subtotalHtml}${summaryHtml}${footerHtml}`)}
 </div>`
 }
 
@@ -1014,6 +1015,16 @@ function renderSubtotalRows(
       : cell),
   }))
   return renderMatrixRows(rows, 0, rows.length, opts, false, ctx, { elementId: el.id, kind: 'st' })
+}
+
+/** 渲染表脚块（整块原子，不参与切片）：多行与 rowspan/colspan 由 renderMatrixRows 统一处理 */
+function renderFooterRows(el: TemplateElement, opts: Record<string, any>, ctx?: RenderCtx): string {
+  const footerRows: RenderRow[] = opts._footerRows ?? []
+  if (footerRows.length === 0) return ''
+  return renderMatrixRows(
+    footerRows, 0, footerRows.length, opts, false, ctx,
+    { elementId: el.id, kind: 'ft' }, footerRows.length,
+  )
 }
 
 /** 渲染整表汇总行（总计，仅最后一页） */

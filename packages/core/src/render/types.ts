@@ -148,7 +148,7 @@ export interface TemplateElement {
 
 // ─── Excel 风格表格渲染行（数据绑定展开后的产物） ───
 
-export type RenderRowType = 'header' | 'data' | 'summary' | 'subtotal' | 'static'
+export type RenderRowType = 'header' | 'data' | 'summary' | 'subtotal' | 'footer' | 'static'
 
 export interface RenderCellBorder {
   width: number   // pt
@@ -376,6 +376,8 @@ export interface PageSection {
   repeatHeader?: boolean
   /** table-slice 专用：本片末尾是否渲染小计行（当前页数据小计，每页重复） */
   subtotal?: boolean
+  /** table-slice 专用：本片末尾是否渲染表脚块（整块原子；重复表脚每片都有，否则仅最后一片） */
+  footer?: boolean
   /** table-slice 专用：本片末尾是否渲染整表汇总行（总计，仅最后一页） */
   summary?: boolean
   /** 本节在本页内容区内的实际 top（mm）。发生换页后的内容为 0；缺省回退元素设计 top */

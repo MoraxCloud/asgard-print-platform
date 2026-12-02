@@ -52,7 +52,7 @@ export const tableCellSchema = z.object({
 
 export const tableRowSchema = z.object({
   id: z.string().optional(),
-  type: z.enum(['header', 'data', 'subtotal', 'summary']).optional(),
+  type: z.enum(['header', 'data', 'subtotal', 'footer', 'summary']).optional(),
   height: z.number().finite().nonnegative(),
   repeatOnPage: z.boolean().optional(),
   cells: z.array(tableCellSchema),

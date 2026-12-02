@@ -578,4 +578,9 @@ export const shellTh: Record<string, string> = {
   'panels.paperRotated': ' (หมุน {rot}°)',
   'panels.statusElements': '{count} องค์ประกอบ{selected}',
   'panels.statusSelected': ' (เลือก {n})',
+  'tableProps.k450': "ส่วนท้าย",
+  'tableProps.k451': "ทำซ้ำส่วนท้ายทุกหน้า",
+  'tableProps.k452': "ส่วนท้ายเป็นบล็อกเดียว: เมื่อเปิดจะทำซ้ำทุกหน้าตัด; เมื่อปิดจะแสดงเฉพาะด้านล่างของตารางหน้าสุดท้าย",
+  'table.k478': "ส่วนท้าย",
+  'table.k479': "ส่วนท้าย",
 };

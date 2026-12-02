@@ -489,20 +489,44 @@ export function paginate(
   // 排序：top → zIndex（缺省按 0）→ 原数组序，与 collectFollowMemberIds 共用同一比较器
   const sorted = [...template.elements].sort(compareCanvasOrder(orderIndex))
 
-  // 每页重复元素分流：首页正文保持设计布局，续页正文从页眉下方的重复区之后起排
+  // 每页重复元素分流：
+  // - 顶部重复组：默认语义，首页保持设计布局，续页从重复区之后起排；
+  // - 底部重复组：位于分页锚点（表格 / 动态 flowList）设计底边之下时，作为底部保留区，
+  //   其上方到页底的整段高度从可用高度中扣除，表格停在它上方，而不是被推到它下面。
   const repeatedSorted = sorted.filter(isRepeatedEl)
   const fixedSorted = sorted.filter(isFixedEl)
   const flowSorted = sorted.filter(el => !isRepeatedEl(el) && !isFixedEl(el))
-  const repeatExtent = repeatedSorted.reduce((extent, el) => {
+
+  const extentOf = (elements: TemplateElement[]) => elements.reduce((extent, el) => {
     const settle = rotatedSettlement(el, measuredElements)
     return {
       minTop: Math.min(extent.minTop, settle.outerTop),
       maxBottom: Math.max(extent.maxBottom, settle.outerBottom),
     }
   }, { minTop: Number.POSITIVE_INFINITY, maxBottom: Number.NEGATIVE_INFINITY })
-  const hasRepeatArea = !continuous && repeatedSorted.length > 0
-  const repeatStart = hasRepeatArea ? repeatExtent.minTop : 0
-  const repeatBottom = hasRepeatArea ? Math.max(0, repeatExtent.maxBottom - repeatStart) : 0
+
+  // 分页锚点设计底边：取所有可切片锚点中最靠下的一个，位于其下方的 repeat 视为底部重复组
+  const paginatingBottom = flowSorted
+    .filter(isSplittableEl)
+    .reduce((bottom, el) => Math.max(bottom, splittableDesignBottom(el)), Number.NEGATIVE_INFINITY)
+  const hasPaginatingAnchor = Number.isFinite(paginatingBottom)
+  const bottomRepeated = hasPaginatingAnchor
+    // 必须严格低于锚点设计底边；与表格同 top 的重复元素仍按顶部重复组处理（存量行为）
+    ? repeatedSorted.filter(el => (el.options?.top ?? 0) > paginatingBottom)
+    : []
+  const bottomRepeatedIds = new Set(bottomRepeated.map(el => el.id))
+  const topRepeated = repeatedSorted.filter(el => !bottomRepeatedIds.has(el.id))
+
+  const topExtent = extentOf(topRepeated)
+  const hasRepeatArea = !continuous && topRepeated.length > 0
+  const repeatStart = hasRepeatArea ? topExtent.minTop : 0
+  const repeatBottom = hasRepeatArea ? Math.max(0, topExtent.maxBottom - repeatStart) : 0
+
+  const bottomExtent = extentOf(bottomRepeated)
+  const hasBottomRepeatArea = !continuous && bottomRepeated.length > 0
+  const bottomRepeatStart = hasBottomRepeatArea ? bottomExtent.minTop : 0
+  // 底部保留区 = 底部重复组顶边到内容区底边，保证表格停在重复组上方
+  const bottomReserve = hasBottomRepeatArea ? Math.max(0, contentHeight - bottomRepeatStart) : 0
 
   // 显式编组（options.groupId）的非表格成员：强绑定，整组同页，且不降级为表格跟随区
   const explicitGroupIds = new Set<string>()
@@ -552,9 +576,16 @@ export function paginate(
   // 是否已发生换页：首页保留正文相对设计坐标，续页按本列已占高度流式排布
   let pageBroken = false
 
-  /** 当前页完整可用高度：首页保持原预算，续页再扣除重复区；页眉/页脚已进入 contentHeight */
+  /**
+   * 当前页完整可用高度：
+   * - 首页保持原预算，续页再扣除顶部重复区；
+   * - 底部重复组作为底部保留区，在每一页都扣除（从组顶边到内容区底边）；
+   * - 页眉/页脚已进入 contentHeight。
+   */
   function fullPageHeight(): number {
-    return contentHeight - SAFETY_MARGIN - (pageBroken ? repeatBottom : 0)
+    return contentHeight - SAFETY_MARGIN
+      - (pageBroken ? repeatBottom : 0)
+      - bottomReserve
   }
 
   /** 某横向区间在本列已占的高度合计（mm）；横向相切不算同列 */
@@ -787,30 +818,38 @@ export function paginate(
     pages.push({ pageIndex: 0, sections: [] })
   }
 
-  // 重复/固定元素合入每页：均不调用 occupy()；仅每页重复在续页归一并预留区域
-  // 排序按完整 sorted 的层序（top → zIndex → 模板数组序）稳定合入，物理越界只告警不换页
+  // 重复/固定元素合入每页：均不调用 occupy()；
+  // - 顶部重复组：首页保留设计位置，续页归一到页眉下方；
+  // - 底部重复组：保留设计位置（其上方空间已通过 bottomReserve 从预算扣除）；
+  // 排序按完整 sorted 的层序（top → zIndex → 模板数组序）稳定合入，物理越界只告警不换页。
   const sectionRank = new Map(sorted.map((el, index) => [el.id, index]))
   for (const page of pages) {
     // 首页保留设计位置；续页将整组重复元素归一到页眉下方，组内相对间距不变
     const repeatOffset = page.pageIndex > 0 ? -repeatStart : 0
-    const repeated = repeatedSorted.map(el => ({
+    const repeated = topRepeated.map(el => ({
       elementId: el.id,
       type: 'element' as const,
       renderTop: (el.options?.top ?? 0) + repeatOffset,
+    }))
+    // 底部重复组不跟随续页上移：它留在设计位置，表格已在它上方停止
+    const bottomRepeatedSections = bottomRepeated.map(el => ({
+      elementId: el.id,
+      type: 'element' as const,
+      renderTop: el.options?.top ?? 0,
     }))
     const fixed = fixedSorted.map(el => ({
       elementId: el.id,
       type: 'element' as const,
       renderTop: el.options?.top ?? 0,
     }))
-    page.sections = [...page.sections, ...repeated, ...fixed].sort((a, b) =>
+    page.sections = [...page.sections, ...repeated, ...bottomRepeatedSections, ...fixed].sort((a, b) =>
       (sectionRank.get(a.elementId) ?? Number.MAX_SAFE_INTEGER)
       - (sectionRank.get(b.elementId) ?? Number.MAX_SAFE_INTEGER))
 
     // 重复/固定元素物理告警：连续纸内容高无限，不会触发。
-    for (const el of [...repeatedSorted, ...fixedSorted]) {
+    for (const el of [...topRepeated, ...bottomRepeated, ...fixedSorted]) {
       const settle = rotatedSettlement(el, measuredElements)
-      const offset = isRepeatedEl(el) ? repeatOffset : 0
+      const offset = bottomRepeatedIds.has(el.id) ? 0 : isRepeatedEl(el) ? repeatOffset : 0
       if (settle.outerBottom + offset > contentHeight) page.overflow = true
       if (settle.rot !== undefined && settle.top + offset < 0) {
         const amount = Math.round(-(settle.top + offset) * 100) / 100
@@ -997,10 +1036,16 @@ export function paginate(
     // 小计/汇总为普通静态行，保持原有行为不抽离。
     const hasSubtotal = (opts._subtotalTemplates?.length ?? 0) > 0
     const hasSummary = (opts._summaryRows?.length ?? 0) > 0
+    const hasFooter = (opts._footerRows?.length ?? 0) > 0
     const subtotalH = hasSubtotal ? specialRowHeight(renderRows, rowHeights, 'subtotal') : 0
+    // 表脚是整块原子：高度取所有 footer 行的实测行高之和
+    const footerH = hasFooter ? specialRowHeight(renderRows, rowHeights, 'footer') : 0
+    const repeatFooter = hasFooter && opts._repeatFooter === true
     const summaryH = hasSummary ? specialRowHeight(renderRows, rowHeights, 'summary') : 0
     const isSpecial = (r: any) =>
-      (hasSubtotal && r.type === 'subtotal') || (hasSummary && r.type === 'summary')
+      (hasSubtotal && r.type === 'subtotal')
+      || (hasSummary && r.type === 'summary')
+      || (hasFooter && r.type === 'footer')
     // 正文行（header + data）写回 opts._renderRows，渲染端按切片区间直接使用
     const bodyRows = renderRows.filter(r => !isSpecial(r))
     const bodyHeights = rowHeights.filter((_, i) => !isSpecial(renderRows[i]!))
@@ -1034,7 +1079,7 @@ export function paginate(
       const tailIsGroup = tail?.type === 'flow-group' && tail.elementId === el.id
       const gTop = tailIsGroup ? tail.groupTop ?? opts.top ?? 0 : lastSliceTop
       // 跟随区整体移页后的空组（0 行）只渲染跟随区：组内切片实高按 0 计
-      const tailH = tailIsGroup && (tail.startRow ?? 0) === (tail.endRow ?? 0) && !(tail.subtotal || tail.summary)
+      const tailH = tailIsGroup && (tail.startRow ?? 0) === (tail.endRow ?? 0) && !(tail.subtotal || tail.summary || tail.footer)
         ? 0
         : lastSliceH
       recordFlowUnit(tb, gTop + tailH + followH, anchorBottom + followH)
@@ -1047,30 +1092,41 @@ export function paginate(
         tr('diagnostic.pagination.repeatHeaderOverflow', { id: el.id, repeat: formatNumber(repeatH, getLocale()), avail: formatNumber(freshAvail, getLocale()) }),
       )
     }
+    // 边界：表脚整块高度 > 整页可用高度 → 报错（表脚不允许拆分）
+    if (hasFooter && footerH > freshAvail) {
+      throw new Error(
+        tr('diagnostic.pagination.tableFooterOverflow', { id: el.id, footer: formatNumber(footerH, getLocale()), avail: formatNumber(freshAvail, getLocale()) }),
+      )
+    }
 
     // 无正文行：输出空切片（汇总行整表总计仍可渲染）
     if (rowCount === 0) {
       currentPage.push({
         elementId: el.id, type: 'table-slice', startRow: 0, endRow: 0,
+        subtotal: subtotalH > 0,
+        footer: hasFooter,
         summary: summaryH > 0,
         renderTop: landing,
       })
       lastSliceTop = landing
-      lastSliceH = Math.max(0, summaryH)
-      occupy(tb, Math.max(0, summaryH + elementChrome))
+      lastSliceH = Math.max(0, subtotalH + footerH + summaryH)
+      occupy(tb, Math.max(0, subtotalH + footerH + summaryH + elementChrome))
       return finishAnchor()
     }
 
     const totalH = bodyHeights.slice(0, rowCount).reduce((s, h) => s + h, 0)
-    const totalNeed = Math.max(0, totalH + subtotalH + summaryH + elementChrome)
+    const totalNeed = Math.max(0, totalH + subtotalH + footerH + summaryH + elementChrome)
 
     // 表格分页未启用：整表单片不拆（当前页已有内容且放不下才换页，空页上允许溢出）
     if (tablePaginationOf(el)?.enabled === false) {
-      if (totalNeed > remainingIn(tb) && currentPage.length > 0) finishPage()
+      // 底部重复组存在时，首页设计 top 同样占预算，否则整表会越过底部保留区
+      const landingDebit = !pageBroken && hasBottomRepeatArea ? landing : 0
+      if (totalNeed + landingDebit > remainingIn(tb) && currentPage.length > 0) finishPage()
       const wholeTop = pageBroken ? sectionTop(el, tb) : landing
       currentPage.push({
         elementId: el.id, type: 'table-slice', startRow: 0, endRow: rowCount,
         subtotal: subtotalH > 0,
+        footer: hasFooter,
         summary: summaryH > 0,
         renderTop: wholeTop,
       })
@@ -1086,29 +1142,36 @@ export function paginate(
     let firstSlice = true
     // 片起点须在行组记账前捕获（循环内 sliceUsed 会被本片自己的行组推进）
     let sliceTop = landing
-    // 本片在本列内已消耗的行高合计；换页后归零，重新取本列剩余
-    let sliceUsed = elementChrome
+    // 本片在本列内已消耗的行高合计；换页后归零，重新取本列剩余。
+    // 底部重复组存在时，首页的起点偏移（设计 top / 被上方内容下推后的 top）也要占预算，
+    // 否则表格会从 landing 起再吃满整页、越过底部保留区；续页 sliceTop 已含重复区与列光标，不再重复扣。
+    let sliceUsed = elementChrome + (!pageBroken && hasBottomRepeatArea ? landing : 0)
     const avail = () => remainingIn(tb) - sliceUsed
 
     /** 收下当前片，并把本片消耗记入本列版面 */
     const pushSlice = (endRow: number, repeatHeader: boolean): void => {
+      // 重复表脚随每一片一起渲染，其高度计入本片占用，下一锚点据此让位
+      const sliceFooterH = repeatFooter ? footerH : 0
       currentPage.push({
         elementId: el.id, type: 'table-slice', startRow: sliceStart, endRow,
         subtotal: subtotalH > 0,
+        ...(sliceFooterH > 0 ? { footer: true } : {}),
         ...(!firstSlice && repeatHeader ? { repeatHeader: true } : {}),
         renderTop: sliceTop,
       })
-      occupy(tb, Math.max(0, sliceUsed))
+      occupy(tb, Math.max(0, sliceUsed + sliceFooterH))
       lastSliceTop = sliceTop
-      lastSliceH = Math.max(0, sliceUsed)
+      lastSliceH = Math.max(0, sliceUsed + sliceFooterH)
       // 本片消耗已入账，剩余改由本列记账给出（避免 avail() 重复扣同一段行高）
       sliceUsed = 0
     }
 
     for (const g of groups) {
       const gh = bodyHeights.slice(g.start, g.end).reduce((s, h) => s + h, 0)
-      // 小计行高度作为页尾预留：本组能放入本页需 gh + subtotalH
-      if (gh + subtotalH <= avail()) {
+      // 小计行作为每片页尾预留；表脚：重复时每片都预留，仅末片时只在最后一个行组预留
+      const isLastGroup = g.end === rowCount
+      const footerReserve = repeatFooter ? footerH : (isLastGroup ? footerH : 0)
+      if (gh + subtotalH + footerReserve <= avail()) {
         sliceUsed += gh
         continue
       }
@@ -1131,9 +1194,24 @@ export function paginate(
       pushSlice(rowCount, repeatCount > 0)
     }
 
-    // 汇总行（整表总计）：紧随最后一片的小计行之后；放不下则单独移页
+    /** 汇总单独起片：表脚（重复或仅末片）都随它一起作为该页尾部 */
+    const pushSummaryOnlySlice = (): void => {
+      const smTop = sectionTop(el, tb)
+      const sliceFooterH = hasFooter ? footerH : 0
+      currentPage.push({
+        elementId: el.id, type: 'table-slice', startRow: rowCount, endRow: rowCount,
+        ...(sliceFooterH > 0 ? { footer: true } : {}),
+        summary: true, renderTop: smTop,
+      })
+      lastSliceTop = smTop
+      lastSliceH = Math.max(0, summaryH + elementChrome + sliceFooterH)
+      occupy(tb, Math.max(0, summaryH + elementChrome + sliceFooterH))
+    }
+
+    // 汇总行（整表总计）：紧随最后一片之后；仅末片表脚与它同页时一起预留
     if (summaryH > 0) {
-      if (summaryH <= avail()) {
+      const footerReserve = hasFooter && !repeatFooter ? footerH : 0
+      if (summaryH + footerReserve <= avail()) {
         const lastIdx = currentPage.length - 1
         const last = currentPage[lastIdx]
         if (last && last.type === 'table-slice' && last.elementId === el.id) {
@@ -1143,19 +1221,33 @@ export function paginate(
         } else {
           // 防御：最后一片非本表切片（理论不发生）→ 按单独移页处理
           finishPage()
-          const smTop = sectionTop(el, tb)
-          currentPage.push({ elementId: el.id, type: 'table-slice', startRow: rowCount, endRow: rowCount, summary: true, renderTop: smTop })
-          lastSliceTop = smTop
-          lastSliceH = Math.max(0, summaryH + elementChrome)
-          occupy(tb, Math.max(0, summaryH + elementChrome))
+          pushSummaryOnlySlice()
         }
       } else {
         finishPage()
-        const smTop = sectionTop(el, tb)
-        currentPage.push({ elementId: el.id, type: 'table-slice', startRow: rowCount, endRow: rowCount, summary: true, renderTop: smTop })
-        lastSliceTop = smTop
-        lastSliceH = Math.max(0, summaryH + elementChrome)
-        occupy(tb, Math.max(0, summaryH + elementChrome))
+        pushSummaryOnlySlice()
+      }
+    }
+
+    // 表脚：重复表脚已随每片渲染；仅重复关闭时挂在最后一片（summary 之后，作为整表最底部）
+    if (hasFooter && !repeatFooter) {
+      const lastIdx = currentPage.length - 1
+      const last = currentPage[lastIdx]
+      if (last && last.type === 'table-slice' && last.elementId === el.id) {
+        if (last.footer !== true) {
+          currentPage[lastIdx] = { ...last, footer: true }
+          occupy(tb, footerH)
+          lastSliceH += footerH
+        }
+      } else {
+        const footTop = pageBroken ? sectionTop(el, tb) : landing
+        currentPage.push({
+          elementId: el.id, type: 'table-slice', startRow: rowCount, endRow: rowCount,
+          footer: true, renderTop: footTop,
+        })
+        lastSliceTop = footTop
+        lastSliceH = footerH + elementChrome
+        occupy(tb, footerH + elementChrome)
       }
     }
 

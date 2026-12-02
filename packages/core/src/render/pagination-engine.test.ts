@@ -895,6 +895,198 @@ describe('元素 repeatOnEveryPage：首页按设计布局，续页正文从重�
   })
 })
 
+// ─── 底部重复组：位于分页表格下方时作为底部保留区，表格停在它上方 ───
+
+describe('底部 repeatOnEveryPage：位于分页表格下方时预留底部区域', () => {
+  it('表格停在底部重复组上方，底部组保留设计位置且不把表格推到下方', () => {
+    const topRepeat = freeEl('top-repeat', 0, 10, { repeatOnEveryPage: true })
+    // 设计盒 20..36；实际 40 行 × 8mm = 320mm，必然跨页
+    const table = dynTable('main', 20, 40)
+    const bottomRepeat = freeEl('bottom-repeat', 100, 20, { repeatOnEveryPage: true })
+    const tpl = makeFreeTemplate([topRepeat, table, bottomRepeat])
+    const measured = new Map<string, MeasuredElement>([
+      ...measureFree([['top-repeat', 10], ['bottom-repeat', 20]]),
+      ['main', {
+        id: 'main',
+        measuredHeight: 320,
+        measuredRowHeights: Array(40).fill(8),
+        repeatHeaderHeight: 8,
+      }],
+    ])
+
+    const pages = paginate(tpl, measured)
+
+    // 首页表格仍从设计 top 20 起排，而不是被推到 100 下方
+    const firstSlice = pages[0]!.sections.find(
+      section => section.type === 'table-slice' && section.elementId === 'main',
+    )!
+    expect(firstSlice.renderTop).toBe(20)
+
+    // 底部重复组每页都在，且保持设计坐标 100
+    for (const page of pages) {
+      expect(page.sections).toContainEqual({
+        elementId: 'bottom-repeat', type: 'element', renderTop: 100,
+      })
+    }
+
+    // 所有表格切片都停在底部重复组顶边 100 之上（含续页重复表头）
+    const slices = pages
+      .flatMap(page => page.sections)
+      .filter(section => section.type === 'table-slice' && section.elementId === 'main')
+    expect(slices.length).toBeGreaterThan(1)
+    for (const slice of slices) {
+      const rows = (slice.endRow ?? 0) - (slice.startRow ?? 0)
+      const height = rows * 8 + (slice.repeatHeader ? 8 : 0)
+      expect((slice.renderTop ?? 0) + height).toBeLessThanOrEqual(100)
+    }
+  })
+
+  it('重复元素在表格上方时仍走顶部重复组（不误判为底部保留区）', () => {
+    const info = freeEl('info', 0, 20, { repeatOnEveryPage: true })
+    const table = dynTable('main', 30, 40)
+    const tpl = makeFreeTemplate([info, table])
+    const measured = new Map<string, MeasuredElement>([
+      ...measureFree([['info', 20]]),
+      ['main', {
+        id: 'main',
+        measuredHeight: 320,
+        measuredRowHeights: Array(40).fill(8),
+        repeatHeaderHeight: 8,
+      }],
+    ])
+
+    const pages = paginate(tpl, measured)
+
+    // 顶部重复组：续页正文从重复底边（20mm）之后起排
+    const continuation = pages
+      .slice(1)
+      .flatMap(page => page.sections)
+      .find(section => section.type === 'table-slice' && section.elementId === 'main')!
+    expect(continuation.renderTop).toBeGreaterThanOrEqual(20)
+  })
+})
+
+// ─── 表格表脚 footer：整块原子，不参与行切片，重复或仅末片 ───
+
+function footerTable(
+  id: string,
+  top: number,
+  bodyRowCount: number,
+  footerHeights: number[],
+  repeatFooter: boolean,
+): Record<string, any> {
+  const bodyRows = [
+    { type: 'header', height: 8, cells: [{ content: 'H', rowspan: 1, colspan: 1, merged: false }] },
+    ...Array.from({ length: bodyRowCount }, () => ({
+      type: 'data', height: 8, cells: [{ content: 'D', rowspan: 1, colspan: 1, merged: false }],
+    })),
+  ]
+  const footerRows = footerHeights.map((h, i) => ({
+    type: 'footer', height: h, cells: [{ content: `F${i}`, rowspan: 1, colspan: 1, merged: false }],
+  }))
+  return {
+    id,
+    type: 'table',
+    options: {
+      left: 0, top, width: 100, height: 16,
+      tableRows: bodyRows.slice(0, 2),
+      _renderRows: [...bodyRows, ...footerRows],
+      _repeatHeaderCount: 1,
+      _footerRows: footerRows,
+      _repeatFooter: repeatFooter,
+    },
+    tablePagination: { enabled: true },
+  }
+}
+
+function measureFooterTable(
+  id: string,
+  bodyRowCount: number,
+  footerHeights: number[],
+): Map<string, MeasuredElement> {
+  const hs = [8, ...Array(bodyRowCount).fill(8), ...footerHeights]
+  return new Map([[id, {
+    id,
+    measuredHeight: hs.reduce((s: number, h: number) => s + h, 0),
+    measuredRowHeights: hs,
+    repeatHeaderHeight: 8,
+  }]])
+}
+
+describe('表格表脚 footer：整块原子，不参与行切片', () => {
+  it('repeatOnPage=true：每片都带表脚，并按表脚高度扣减本页行数', () => {
+    const tpl = makeFreeTemplate([footerTable('tbl', 0, 40, [6, 6], true)])
+    const pages = paginate(tpl, measureFooterTable('tbl', 40, [6, 6]))
+
+    expect(pages.length).toBeGreaterThan(1)
+    const slices = pages.flatMap(page => page.sections).filter(section => section.type === 'table-slice')
+    expect(slices.length).toBeGreaterThan(1)
+    for (const slice of slices) expect(slice.footer).toBe(true)
+    // 首页可用 = 275 − 12（两行表脚），32 行 × 8 = 256 ≤ 263，33 行 = 264 > 263
+    expect(slices[0]).toMatchObject({ startRow: 0, endRow: 32 })
+  })
+
+  it('repeatOnPage=false：表脚只挂在最后一片', () => {
+    const tpl = makeFreeTemplate([footerTable('tbl', 0, 40, [6, 6], false)])
+    const pages = paginate(tpl, measureFooterTable('tbl', 40, [6, 6]))
+
+    const slices = pages.flatMap(page => page.sections).filter(section => section.type === 'table-slice')
+    expect(slices.length).toBeGreaterThan(1)
+    expect(slices.slice(0, -1).every(slice => slice.footer !== true)).toBe(true)
+    expect(slices[slices.length - 1]!.footer).toBe(true)
+    // 正文行 = 1 行表头 + 40 行数据
+    expect(slices[slices.length - 1]!.endRow).toBe(41)
+  })
+
+  it('多行表脚按实测高度求和扣减（动态高度）', () => {
+    const tpl = makeFreeTemplate([footerTable('tbl', 0, 40, [6, 20], true)])
+    const pages = paginate(tpl, measureFooterTable('tbl', 40, [6, 20]))
+    const first = pages.flatMap(page => page.sections).find(section => section.type === 'table-slice')!
+    // 首页可用 = 275 − 26（6 + 20），31 行 × 8 = 248 ≤ 249，32 行 = 256 > 249
+    expect(first).toMatchObject({ startRow: 0, endRow: 31 })
+  })
+
+  it('表脚整块高于页面可用高度时报错（不允许拆分）', () => {
+    const heights = Array.from({ length: 28 }, () => 10) // 280mm > 275mm
+    const tpl = makeFreeTemplate([footerTable('tbl', 0, 1, heights, true)])
+    expect(() => paginate(tpl, measureFooterTable('tbl', 1, heights)))
+      .toThrow(/表脚/)
+  })
+
+  it('summary 与仅末片 footer 同时存在时同一片收尾', () => {
+    const bodyRows = [
+      { type: 'header', height: 8, cells: [{ content: 'H', rowspan: 1, colspan: 1, merged: false }] },
+      ...Array.from({ length: 10 }, () => ({
+        type: 'data', height: 8, cells: [{ content: 'D', rowspan: 1, colspan: 1, merged: false }],
+      })),
+    ]
+    const summaryRows = [{ type: 'summary', height: 10, cells: [{ content: 'S', rowspan: 1, colspan: 1, merged: false }] }]
+    const footerRows = [{ type: 'footer', height: 12, cells: [{ content: 'F', rowspan: 1, colspan: 1, merged: false }] }]
+    const table = {
+      id: 'tbl', type: 'table',
+      options: {
+        left: 0, top: 0, width: 100, height: 16,
+        tableRows: bodyRows.slice(0, 2),
+        _renderRows: [...bodyRows, ...summaryRows, ...footerRows],
+        _repeatHeaderCount: 1,
+        _summaryRows: summaryRows,
+        _footerRows: footerRows,
+        _repeatFooter: false,
+      },
+      tablePagination: { enabled: true },
+    }
+    const hs = [8, ...Array(10).fill(8), 10, 12]
+    const measured = new Map<string, MeasuredElement>([['tbl', {
+      id: 'tbl', measuredHeight: hs.reduce((s: number, h: number) => s + h, 0),
+      measuredRowHeights: hs, repeatHeaderHeight: 8,
+    }]])
+    const pages = paginate(makeFreeTemplate([table]), measured)
+    const slices = pages.flatMap(page => page.sections).filter(section => section.type === 'table-slice')
+    expect(slices).toHaveLength(1)
+    expect(slices[0]).toMatchObject({ summary: true, footer: true })
+  })
+})
+
 describe('显式编组 groupId：整组同页，换页保持组内相对布局', () => {
   it('组并集超出本页剩余 → 整组（含本可放下的成员）一起移到下一页并整体平移', () => {
     // pre: top0 h230（底230），首页剩余 275−230 = 45

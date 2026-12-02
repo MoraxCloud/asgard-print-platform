@@ -184,8 +184,8 @@ export interface ElementRect {
 
 // ─── Excel 风格表格矩阵模型 ───
 
-/** 表格行类型：header 标题 / data 数据（全表唯一） / subtotal 当前页小计（每页末尾） / summary 整表汇总 */
-export type TableRowType = 'header' | 'data' | 'subtotal' | 'summary'
+/** 表格行类型：header 标题 / data 数据（全表唯一） / subtotal 当前页小计（每页末尾） / footer 表脚（整块原子） / summary 整表汇总 */
+export type TableRowType = 'header' | 'data' | 'subtotal' | 'footer' | 'summary'
 
 /** 单边边框样式 */
 export interface TableCellBorder {
@@ -269,7 +269,7 @@ export interface TableRow {
   id: string
   type: TableRowType
   height: number              // mm，min-height 语义
-  repeatOnPage?: boolean      // 仅 header 行有效
+  repeatOnPage?: boolean      // header / footer 行有效；footer 整块原子，不参与行切片
   cells: TableCell[]          // 长度恒等于列数
 }
 

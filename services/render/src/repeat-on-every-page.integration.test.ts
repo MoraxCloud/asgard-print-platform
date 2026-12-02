@@ -175,3 +175,69 @@ describe('repeatOnEveryPage 每页重复（真实 Chromium）', () => {
     expect(tableHeaderTopMm).toBeGreaterThanOrEqual(10 + 20 + 28)
   }, 60000)
 })
+
+// ─── 表格表脚 footer：整块原子，重复或仅末片 ───
+
+function footerTemplate(repeatOnPage: boolean): PrintTemplateData {
+  return {
+    paperSize: 'A4',
+    orientation: 'portrait',
+    margins: { top: 10, right: 10, bottom: 10, left: 10 },
+    header: { height: 0, elements: [] },
+    footer: { height: 0, elements: [] },
+    elements: [{
+      id: 'goodsTable', type: 'table',
+      options: {
+        left: 0, top: 0, width: 100,
+        tableMode: 'dynamic', tableColWidths: [100], dataSource: 'items',
+        tableRows: [
+          { id: 'h', type: 'header', height: 8, repeatOnPage: true, cells: [{ id: 'h0', formatter: '明细表头', fontSize: 8 }] },
+          { id: 'd', type: 'data', height: 20, cells: [{ id: 'd0', formatter: '{items.name}', fontSize: 8 }] },
+          { id: 'f1', type: 'footer', height: 8, repeatOnPage, cells: [{ id: 'f10', formatter: '表脚一', fontSize: 8 }] },
+          { id: 'f2', type: 'footer', height: 8, repeatOnPage, cells: [{ id: 'f20', formatter: '表脚二', fontSize: 8 }] },
+        ],
+      },
+    }],
+  } as PrintTemplateData
+}
+
+const footerItems = Array.from({ length: 30 }, (_, index) => ({ name: `商品${index + 1}` }))
+
+describe('表格 footer 表脚（真实 Chromium）', () => {
+  async function pageTexts(pdf: Uint8Array): Promise<string[]> {
+    const task = getDocument({ data: new Uint8Array(pdf), useSystemFonts: false })
+    const doc = await task.promise
+    const texts: string[] = []
+    for (let i = 1; i <= doc.numPages; i++) {
+      const content = await (await doc.getPage(i)).getTextContent()
+      texts.push(content.items.map((it: any) => ('str' in it ? it.str : '')).join('').normalize('NFKC'))
+    }
+    await task.destroy()
+    return texts
+  }
+
+  it('repeatOnPage=true：每页都出现整块表脚', async () => {
+    const { pdf, prepared } = await renderPdf({
+      templateJson: footerTemplate(true),
+      printData: { items: footerItems },
+    }, runtime)
+    expect(prepared.pageCount).toBeGreaterThan(1)
+    const texts = await pageTexts(pdf)
+    for (const text of texts) {
+      expect(text).toContain('表脚一')
+      expect(text).toContain('表脚二')
+    }
+  }, 60000)
+
+  it('repeatOnPage=false：表脚只出现在最后一页', async () => {
+    const { pdf, prepared } = await renderPdf({
+      templateJson: footerTemplate(false),
+      printData: { items: footerItems },
+    }, runtime)
+    expect(prepared.pageCount).toBeGreaterThan(1)
+    const texts = await pageTexts(pdf)
+    expect(texts[0]).not.toContain('表脚一')
+    expect(texts[texts.length - 1]).toContain('表脚一')
+    expect(texts[texts.length - 1]).toContain('表脚二')
+  }, 60000)
+})

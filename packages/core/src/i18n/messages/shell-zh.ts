@@ -578,4 +578,9 @@ export const shellZh = {
   'panels.paperRotated': '（旋转{rot}°）',
   'panels.statusElements': '元素 {count}{selected}',
   'panels.statusSelected': ' (选中 {n})',
+  'tableProps.k450': "表脚",
+  'tableProps.k451': "表脚每页重复",
+  'tableProps.k452': "表脚是整块原子；开启后每个分页切片都重复，关闭时只出现在最后一个分页表格底部",
+  'table.k478': "表脚",
+  'table.k479': "表脚",
 };

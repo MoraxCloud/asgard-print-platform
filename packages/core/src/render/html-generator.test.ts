@@ -193,6 +193,40 @@ describe('renderTableSlice 矩阵输出', () => {
     expect(html).toContain('top:0mm')
     expect(html).not.toContain('top:200mm')
   })
+
+  it('footer 切片渲染 _footerRows，顺序在 subtotal、summary 之后', () => {
+    const t = makeTemplate({
+      ...matrixOptions(),
+      _subtotalTemplates: [{ type: 'subtotal', height: 6, cells: [{ ...baseCell, content: '小计X' }, { ...baseCell, content: '' }] }],
+      _footerRows: [{ type: 'footer', height: 6, cells: [{ ...baseCell, content: '表脚X' }, { ...baseCell, content: '' }] }],
+      _summaryRows: [{ type: 'summary', height: 6, cells: [{ ...baseCell, content: '汇总X' }, { ...baseCell, content: '' }] }],
+    })
+    const html = generateHtml(t, pageWith([
+      { elementId: 'tbl-1', type: 'table-slice', startRow: 0, endRow: 3, subtotal: true, footer: true, summary: true },
+    ]))
+    const iSub = html.indexOf('小计X')
+    const iSum = html.indexOf('汇总X')
+    const iFoot = html.indexOf('表脚X')
+    expect(iSub).toBeGreaterThan(-1)
+    expect(iSum).toBeGreaterThan(iSub)
+    expect(iFoot).toBeGreaterThan(iSum)
+  })
+
+  it('多行 footer 整块渲染（rowspan/colspan 保留）', () => {
+    const t = makeTemplate({
+      ...matrixOptions(),
+      _footerRows: [
+        { type: 'footer', height: 6, cells: [{ ...baseCell, content: '表脚A' }, { ...baseCell, content: '表脚B' }] },
+        { type: 'footer', height: 6, cells: [{ ...baseCell, content: '表脚C', colspan: 2 }, { ...baseCell, content: '', merged: true }] },
+      ],
+    })
+    const html = generateHtml(t, pageWith([
+      { elementId: 'tbl-1', type: 'table-slice', startRow: 0, endRow: 3, footer: true },
+    ]))
+    expect(html).toContain('表脚A')
+    expect(html).toContain('表脚C')
+    expect(html).toContain('colspan="2"')
+  })
 })
 
 // ─── 区域元素（页眉/页脚）渲染单测 ───
