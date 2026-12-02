@@ -1,0 +1,109 @@
+// 端到端：分页表格末片没有压住下方签名时，签名在续页仍按设计 top 落位。
+// 用真实 Chromium 跑完整测量→分页→HTML 链路，同时核对元素 section 与 DOM 几何。
+import { describe, it, expect } from 'vitest'
+import { createDomHostRuntime, prepareDocument } from '@worm-print-platform/core'
+import type { PrintTemplateData } from '@worm-print-platform/core'
+import { loadExecutorBundle } from '@worm-print-platform/core/node'
+import type { Page } from 'playwright'
+import { BrowserPool } from './browser-pool.js'
+import { createPlaywrightDriverFactory } from './driver-playwright.js'
+
+const SIGN_TOP = 100.21
+
+function tailTemplate(): PrintTemplateData {
+  return {
+    paperSize: 'A5',
+    orientation: 'landscape',
+    margins: { top: 10, right: 10, bottom: 10, left: 10 },
+    header: {
+      height: 10,
+      elements: [{
+        id: 'title', type: 'text',
+        options: { left: 0, top: 0, width: 190, height: 8, formatter: '采购收货单', fontSize: 15, textAlign: 'center' },
+      }],
+    },
+    footer: { height: 10, elements: [] },
+    elements: [
+      {
+        id: 'goods', type: 'table',
+        options: {
+          left: 0, top: 16, width: 190, height: 40,
+          tableMode: 'dynamic',
+          tableRows: [
+            {
+              id: 'h', type: 'header', height: 8, repeatOnPage: true,
+              cells: [{ id: 'h1', formatter: '商品名称', align: 'center' }],
+            },
+            {
+              id: 'd', type: 'data', height: 10,
+              cells: [{ id: 'd1', formatter: '{goods.name}' }],
+            },
+          ],
+          tableColWidths: [190],
+          tablePagination: { enabled: true },
+        },
+      } as any,
+      {
+        id: 'sign', type: 'text',
+        options: {
+          left: 145.7, top: SIGN_TOP, width: 42.3, height: 5.3,
+          formatter: '客户签字：', fontSize: 12,
+        },
+      } as any,
+    ],
+  } as unknown as PrintTemplateData
+}
+
+const DATA = { goods: Array.from({ length: 10 }, (_, i) => ({ name: `商品${i + 1}` })) }
+
+const pool = BrowserPool.getInstance()
+const runtime = createDomHostRuntime(
+  createPlaywrightDriverFactory(pool),
+  loadExecutorBundle(),
+)
+
+async function openPrintPage(page: Page, html: string): Promise<void> {
+  await page.setViewportSize({ width: 1200, height: 1400 })
+  await page.setContent(html, { waitUntil: 'domcontentloaded' })
+  await page.emulateMedia({ media: 'print' })
+  await page.evaluate(async () => {
+    if (document.fonts) await document.fonts.ready
+  })
+}
+
+describe('分页表格下方签名位置', () => {
+  it('末片未压住签名时，签名在续页保持设计 top', async () => {
+    const prepared = await prepareDocument({ templateJson: tailTemplate(), printData: DATA }, runtime)
+    expect(prepared.pageCount).toBe(2)
+
+    const signSection = prepared.pageLayouts[1]!.sections.find(s => s.elementId === 'sign')
+    expect(signSection).toMatchObject({ type: 'element', renderTop: SIGN_TOP })
+    expect(prepared.pageLayouts[1]!.sections.some(s => s.elementId === 'goods' && s.type === 'table-slice')).toBe(true)
+
+    const page = await pool.acquire()
+    try {
+      await openPrintPage(page, prepared.html)
+      const dom = await page.evaluate(() => {
+        const pages = [...document.querySelectorAll<HTMLElement>('.print-page')]
+        const sign = document.querySelector<HTMLElement>('[data-element-id="sign"]')
+        const table = document.querySelector<HTMLElement>('[data-element-id="goods"]')
+        if (!sign || !table) return null
+        const pageEl = sign.closest<HTMLElement>('.print-page')
+        if (!pageEl) return null
+        const pageRect = pageEl.getBoundingClientRect()
+        return {
+          pageIndex: pages.indexOf(pageEl),
+          styleTop: sign.style.top,
+          signTop: sign.getBoundingClientRect().top - pageRect.top,
+          tableBottom: table.getBoundingClientRect().bottom - pageRect.top,
+        }
+      })
+      expect(dom).not.toBeNull()
+      expect(dom!.pageIndex).toBe(1)
+      expect(dom!.styleTop).toBe(`${SIGN_TOP}mm`)
+      expect(dom!.signTop).toBeGreaterThan(dom!.tableBottom)
+    } finally {
+      await pool.release(page)
+    }
+  }, 120000)
+})

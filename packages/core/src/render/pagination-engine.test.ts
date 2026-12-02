@@ -1,7 +1,17 @@
 // print-render/src/pagination-engine.test.ts
-import { describe, it, expect } from 'vitest'
-import { paginate, tableDesignBottom, collectFollowMemberIds } from './pagination-engine.js'
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { paginate, tableDesignBottom } from './pagination-engine.js'
 import type { TemplateData, MeasuredElement } from './types.js'
+import { getLocale, setLocale } from '../i18n/index.js'
+
+let previousLocale: string
+beforeAll(() => {
+  previousLocale = getLocale()
+  setLocale('zh-CN')
+})
+afterAll(() => {
+  setLocale(previousLocale)
+})
 
 describe('tableDesignBottom：表格设计底部 = top + max(options.height, Σ 行高)', () => {
   it('实测回写高度 > 行高之和：以视觉底部为准（紧贴元素偏移归 0）', () => {
@@ -211,13 +221,12 @@ describe('分页配置读取位置（options 内）', () => {
   })
 })
 
-// ─── 方案 A+B：表格下方跟随区（flow-group 相对容器） ───
+// ─── 表格下方元素：设计坐标 + 末页预检 ───
 
 /** 表格设计 3 行×8mm（header/data/summary）→ 设计底部 = top(10) + 24 = 34 */
-function makeFollowTable(rowCount: number, dataRowHeight = 8): Record<string, any> {
-  const renderRows = Array.from({ length: rowCount }, (_, r) => ({
-    type: r < 1 ? 'header' : 'data',
-    height: 8,
+function makeBelowTable(): Record<string, any> {
+  const renderRows = Array.from({ length: 30 }, (_, r) => ({
+    type: r < 1 ? 'header' : 'data', height: 8,
     cells: [{ content: `row${r}`, rowspan: 1, colspan: 1, merged: false }],
   }))
   return {
@@ -236,174 +245,111 @@ function makeFollowTable(rowCount: number, dataRowHeight = 8): Record<string, an
   }
 }
 
-/** 表格下方跟随元素：设计 top=39（底部 34 + 间距 5） */
-function makeFollowEl(id = 'follow-1', top = 39, height = 8): Record<string, any> {
-  return {
-    id, type: 'text',
-    options: { left: 10, top, width: 80, height, formatter: `#${id}#` },
-  }
-}
-
-function makeFollowTemplate(followEls: Record<string, any>[]): TemplateData {
-  const table = makeFollowTable(30, 10) // 30 行×10mm → 跨页
-  return {
-    paperSize: 'A4', orientation: 'portrait',
-    margins: { top: 10, right: 10, bottom: 10, left: 10 },
-    header: { height: 0, elements: [] },
-    footer: { height: 0, elements: [] },
-    elements: [table as any, ...followEls],
-  }
-}
-
-function measureFollow(rowHeights: number[], follow: Array<{ id: string; h: number }>): Map<string, MeasuredElement> {
-  const m = new Map<string, MeasuredElement>([['tbl-1', {
-    id: 'tbl-1',
-    measuredHeight: rowHeights.reduce((s, h) => s + h, 0),
-    measuredRowHeights: rowHeights,
-    repeatHeaderHeight: rowHeights.slice(0, 1).reduce((s, h) => s + h, 0),
-  }]])
-  for (const f of follow) m.set(f.id, { id: f.id, measuredHeight: f.h })
-  return m
-}
-
-describe('方案 A+B：表格下方跟随区 flow-group', () => {
-  it('表格跨页：跟随区与最后一片（续片）同页 → flow-group，容器 top=0 从页顶开始', () => {
-    const tpl = makeFollowTemplate([makeFollowEl()])
-    // 30 行×10mm；页1 slice[0,27)，页2 slice[27,30)+表头；跟随区 8mm 放得下页2
-    const pages = paginate(tpl, measureFollow(Array(30).fill(10), [{ id: 'follow-1', h: 8 }]))
-    expect(pages).toHaveLength(2)
-    expect(pages[0].sections[0]).toMatchObject({ type: 'table-slice', startRow: 0, endRow: 27, renderTop: 10 })
-    expect(pages[1].sections[0]).toMatchObject({
-      type: 'flow-group',
-      elementId: 'tbl-1',
-      startRow: 27,
-      endRow: 30,
-      repeatHeader: true,
-      followElementIds: ['follow-1'],
-      groupTop: 0, // 页2 续片从内容区顶部开始，不再用设计 top
-    })
-  })
-
-  it('表格跨页：跟随区放不下 → 整体移到下一页，容器 top=0（仅跟随区）', () => {
-    const tpl = makeFollowTemplate([makeFollowEl('follow-1', 39, 300)]) // 跟随区 300mm 超高
-    const pages = paginate(tpl, measureFollow(Array(30).fill(10), [{ id: 'follow-1', h: 300 }]))
-    expect(pages).toHaveLength(3)
-    // 页2 仍是独立 table-slice，renderTop=0
-    expect(pages[1].sections[0]).toMatchObject({ type: 'table-slice', startRow: 27, endRow: 30, repeatHeader: true, renderTop: 0 })
-    // 页3 仅跟随区容器
-    expect(pages[2].sections[0]).toMatchObject({
-      type: 'flow-group',
-      elementId: 'tbl-1',
-      startRow: 0,
-      endRow: 0,
-      followElementIds: ['follow-1'],
-      groupTop: 0,
-    })
-  })
-
-  // T-11 C2：横向零交集的元素不该被吸进跟随区；同列正下方的元素仍应跟随
-  it('跟随区只吸收与表格横向相交的元素：旁侧远方元素保持原地', () => {
-    const tpl = makeFollowTemplate([
-      makeFollowEl('under'), // left 10..90，与表 10..110 相交
-      { id: 'far', type: 'text', options: { left: 200, top: 60, width: 15, height: 8 } },
-      { id: 'over', type: 'text', options: { left: 260, top: 70, width: 20, height: 8 } },
-    ])
-    ;(tpl.elements[0] as any).options._renderRows = makeFollowTable(3).options._renderRows
-    const pages = paginate(tpl, measureFollow([8, 8, 8], [
-      { id: 'under', h: 8 }, { id: 'far', h: 8 }, { id: 'over', h: 8 },
-    ]))
-    expect(pages[0].sections[0]).toMatchObject({ type: 'flow-group', followElementIds: ['under'] })
-  })
-
-  it('边界：刚好贴住表格右缘（left === 表右）视为不相交，压住右缘一格则相交', () => {
-    const tpl = makeFollowTemplate([
-      { id: 'touch', type: 'text', options: { left: 110, top: 60, width: 20, height: 8 } },
-      { id: 'overlap', type: 'text', options: { left: 109, top: 70, width: 20, height: 8 } },
-    ])
-    ;(tpl.elements[0] as any).options._renderRows = makeFollowTable(3).options._renderRows
-    const pages = paginate(tpl, measureFollow([8, 8, 8], [{ id: 'touch', h: 8 }, { id: 'overlap', h: 8 }]))
-    expect(pages[0].sections[0]).toMatchObject({ type: 'flow-group', followElementIds: ['overlap'] })
-  })
-
-  it('表格不跨页：flow-group 含全部行 + 跟随区，容器 top=表格设计 top', () => {
-    const tpl = makeFollowTemplate([makeFollowEl()])
-    const rows = makeFollowTable(3).options._renderRows // 3 行×8mm
-    ;(tpl.elements[0] as any).options._renderRows = rows
-    const pages = paginate(tpl, measureFollow([8, 8, 8], [{ id: 'follow-1', h: 8 }]))
-    expect(pages).toHaveLength(1)
-    expect(pages[0].sections[0]).toMatchObject({
-      type: 'flow-group',
-      startRow: 0,
-      endRow: 3,
-      followElementIds: ['follow-1'],
-      groupTop: 10,
-    })
-  })
-
-  it('无跟随元素：保持 table-slice，不产出 flow-group（不回归）', () => {
-    const tpl = makeFollowTemplate([])
-    const pages = paginate(tpl, measureFollow(Array(30).fill(10), []))
-    expect(pages).toHaveLength(2)
-    expect(pages.every(p => p.sections.every(s => s.type === 'table-slice'))).toBe(true)
-  })
-
-  it('多个跟随元素连环：间距按设计 Y 差值累积，全部进同一 flow-group', () => {
-    // follow-1: top=39 h=8；follow-2: top=51 h=8（间距 51-47=4）
-    const tpl = makeFollowTemplate([makeFollowEl('follow-1', 39, 8), makeFollowEl('follow-2', 51, 8)])
-    const pages = paginate(tpl, measureFollow(
-      Array(30).fill(10),
-      [{ id: 'follow-1', h: 8 }, { id: 'follow-2', h: 8 }],
-    ))
-    const group = pages[1].sections[0]
-    expect(group.type).toBe('flow-group')
-    expect(group.followElementIds).toEqual(['follow-1', 'follow-2'])
-    // 跟随区总高 = 5 + 8 + 4 + 8 = 25mm ≤ 页2剩余
-    expect(pages).toHaveLength(2)
-  })
-
-  it('重叠的跟随元素：按并集范围计高，不因重复计高而错误移页', () => {
-    // follow-1: top=39 h=200；follow-2: top=50 h=200（与 follow-1 大量重叠）
-    // 旧「间隙之和」= (39−34)+200 + (50−239→0)+200 = 405mm > 页2剩余(235) → 会整体移页(3页)
-    // 新「并集范围」= (50+200)−34 = 216mm ≤ 页2剩余 → 同页 flow-group(2页)
-    const tpl = makeFollowTemplate([
-      makeFollowEl('follow-1', 39, 200),
-      makeFollowEl('follow-2', 50, 200),
-    ])
-    const pages = paginate(tpl, measureFollow(
-      Array(30).fill(10),
-      [{ id: 'follow-1', h: 200 }, { id: 'follow-2', h: 200 }],
-    ))
-    expect(pages).toHaveLength(2)
-    expect(pages[1].sections[0]).toMatchObject({
-      type: 'flow-group',
-      elementId: 'tbl-1',
-      followElementIds: ['follow-1', 'follow-2'],
-      groupTop: 0,
-    })
-  })
-
-  it('多个表格：跟随区归入各自上方最近的表格', () => {
-    const tableA = makeFollowTable(3) // 3 行×8，top=10 底部 34
-    const followA = makeFollowEl('follow-A', 39, 8)
-    const tableB = { ...makeFollowTable(3), id: 'tbl-2', options: { ...makeFollowTable(3).options, top: 60 } }
-    const followB = makeFollowEl('follow-B', 95, 8) // tbl-2 底部 60+24=84
-    const tpl: any = {
+describe('表格下方元素：设计坐标 + 末页预检', () => {
+  it('表格跨页且末片会压住下方签名时，末尾行组移到新页，签名保持设计位置', () => {
+    const tpl: TemplateData = {
       paperSize: 'A4', orientation: 'portrait',
       margins: { top: 10, right: 10, bottom: 10, left: 10 },
-      header: { height: 0, elements: [] }, footer: { height: 0, elements: [] },
-      elements: [tableA, followA, tableB, followB],
+      header: { height: 0, elements: [] },
+      footer: { height: 0, elements: [] },
+      elements: [
+        makeBelowTable() as any,
+        { id: 'sign', type: 'text', options: { left: 10, top: 39, width: 80, height: 8, formatter: '签字' } } as any,
+      ],
     }
     const measured = new Map<string, MeasuredElement>([
-      ['tbl-1', { id: 'tbl-1', measuredHeight: 24, measuredRowHeights: [8, 8, 8], repeatHeaderHeight: 8 }],
-      ['follow-A', { id: 'follow-A', measuredHeight: 8 }],
-      ['tbl-2', { id: 'tbl-2', measuredHeight: 24, measuredRowHeights: [8, 8, 8], repeatHeaderHeight: 8 }],
-      ['follow-B', { id: 'follow-B', measuredHeight: 8 }],
+      ['tbl-1', {
+        id: 'tbl-1',
+        measuredHeight: 300,
+        measuredRowHeights: Array(30).fill(10),
+        repeatHeaderHeight: 10,
+      }],
+      ['sign', { id: 'sign', measuredHeight: 8 }],
     ])
     const pages = paginate(tpl, measured)
-    const groups = pages.flatMap(p => p.sections).filter(s => s.type === 'flow-group')
-    const byEl = Object.fromEntries(groups.map(g => [g.elementId, g.followElementIds]))
-    expect(byEl['tbl-1']).toEqual(['follow-A'])
-    expect(byEl['tbl-2']).toEqual(['follow-B'])
+    expect(pages).toHaveLength(3)
+    const slices = pages.flatMap(p => p.sections).filter(s => s.type === 'table-slice')
+    expect(slices[slices.length - 1]).toMatchObject({ elementId: 'tbl-1' })
+    const sign = pages[2].sections.find(s => s.elementId === 'sign')!
+    expect(sign).toMatchObject({ type: 'element', renderTop: 39 })
+  })
+
+  it('A5 横向：末片未压住签名时，签名续页仍保持设计 top', () => {
+    const renderRows = [
+      { type: 'header', height: 8, cells: [] },
+      ...Array.from({ length: 10 }, () => ({ type: 'data', height: 10, cells: [] })),
+    ]
+    const tpl: TemplateData = {
+      paperSize: 'A5', orientation: 'landscape',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      header: { height: 10, elements: [] },
+      footer: { height: 10, elements: [] },
+      elements: [
+        {
+          id: 'goods', type: 'table',
+          options: {
+            left: 0, top: 16, width: 190, height: 40,
+            tableRows: [{ type: 'header', height: 8, cells: [] }, { type: 'data', height: 10, cells: [] }],
+            _renderRows: renderRows,
+            _repeatHeaderCount: 1,
+          },
+          tablePagination: { enabled: true },
+        } as any,
+        {
+          id: 'sign', type: 'text',
+          options: { left: 145, top: 100.21, width: 42, height: 5.3, formatter: '客户签字：' },
+        } as any,
+      ],
+    }
+    const measured = new Map<string, MeasuredElement>([
+      ['goods', {
+        id: 'goods',
+        measuredHeight: 108,
+        measuredRowHeights: [8, ...Array(10).fill(10)],
+        repeatHeaderHeight: 8,
+      }],
+      ['sign', { id: 'sign', measuredHeight: 5.3 }],
+    ])
+    const pages = paginate(tpl, measured)
+    expect(pages).toHaveLength(2)
+    expect(pages[1]!.sections.find(s => s.elementId === 'sign')).toMatchObject({
+      type: 'element',
+      renderTop: 100.21,
+    })
+  })
+
+  it('固定在表格下方的元素不参与末页预检，不因重叠而回退行', () => {
+    const tpl: TemplateData = {
+      paperSize: 'A4', orientation: 'portrait',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      header: { height: 0, elements: [] },
+      footer: { height: 0, elements: [] },
+      elements: [
+        makeBelowTable() as any,
+        {
+          id: 'stamp', type: 'text',
+          options: { left: 10, top: 39, width: 80, height: 8, formatter: '固定角标', fixed: true },
+        } as any,
+      ],
+    }
+    const measured = new Map<string, MeasuredElement>([
+      ['tbl-1', {
+        id: 'tbl-1',
+        measuredHeight: 300,
+        measuredRowHeights: Array(30).fill(10),
+        repeatHeaderHeight: 10,
+      }],
+      ['stamp', { id: 'stamp', measuredHeight: 8 }],
+    ])
+    const pages = paginate(tpl, measured)
+    // fixed 元素按设计坐标叠加，不触发表格末尾行回退
+    expect(pages).toHaveLength(2)
+    for (const page of pages) {
+      expect(page.sections.find(s => s.elementId === 'stamp')).toMatchObject({
+        type: 'element',
+        renderTop: 39,
+      })
+    }
   })
 })
 
@@ -755,7 +701,7 @@ describe('元素 repeatOnEveryPage：首页按设计布局，续页正文从重�
       .filter(section => section.elementId === 'goodsTable')
     expect(continuationFlow.length).toBeGreaterThan(0)
     for (const section of continuationFlow) {
-      expect(section.type === 'flow-group' ? section.groupTop : section.renderTop).toBeGreaterThanOrEqual(26)
+      expect(section.renderTop).toBeGreaterThanOrEqual(26)
     }
   })
 
@@ -845,20 +791,6 @@ describe('元素 repeatOnEveryPage：首页按设计布局，续页正文从重�
     ]))
   })
 
-  it('表格跟随区整体移页时从固定底边开始', () => {
-    const tpl = makeFollowTemplate([makeFollowEl('follow-1', 39, 300)])
-    tpl.elements.unshift(freeEl('fixed', 0, 60, { repeatOnEveryPage: true }) as any)
-    const measured = new Map<string, MeasuredElement>([
-      ...measureFollow(Array(30).fill(10), [{ id: 'follow-1', h: 300 }]),
-      ...measureFree([['fixed', 60]]),
-    ])
-    const pages = paginate(tpl, measured)
-
-    expect(pages.at(-1)!.sections).toContainEqual(expect.objectContaining({
-      elementId: 'tbl-1', type: 'flow-group', startRow: 0, endRow: 0,
-      followElementIds: ['follow-1'], groupTop: 60,
-    }))
-  })
 
   it('repeatOnEveryPage 与正文重叠且同 groupId 时仍不参与显式或隐式编组', () => {
     const pages = paginate(makeFreeTemplate([
@@ -873,13 +805,6 @@ describe('元素 repeatOnEveryPage：首页按设计布局，续页正文从重�
     ]))
   })
 
-  it('repeatOnEveryPage 普通元素不进入表格跟随区', () => {
-    const table = { id: 'table', type: 'table', options: {
-      left: 0, top: 0, width: 100, height: 20, tableRows: [{ height: 20 }],
-    } }
-    const fixed = freeEl('fixed', 30, 10, { repeatOnEveryPage: true })
-    expect(collectFollowMemberIds([table, fixed]).has('fixed')).toBe(false)
-  })
 
   it('repeatOnEveryPage 首页保留物理越界标记，续页归一后按实际位置重算', () => {
     const tpl = makeFreeTemplate([
@@ -1231,11 +1156,12 @@ describe('repeatOnEveryPage 表格：整表每页重复，不切片、不作跟�
     expect(pages[0]!.sections).toEqual([{ elementId: 'fixed', type: 'element', renderTop: 20 }])
   })
 
-  it('repeatOnEveryPage 表格不作为跟随锚点，下方文本不进入任何跟随区', () => {
+  it('repeatOnEveryPage 表格不切片，下方文本作为普通元素出现', () => {
     const baseTable = makeTable(1, 0)
     const anchored = { ...baseTable, options: { ...baseTable.options, repeatOnEveryPage: true } }
     const after = freeEl('after', 30, 10)
-    expect(collectFollowMemberIds([anchored, after]).size).toBe(0)
+    const pages = paginate(makeFreeTemplate([anchored, after]), measureFree([['after', 10]]))
+    expect(pages.flatMap(p => p.sections).some(s => s.elementId === 'after')).toBe(true)
   })
 })
 
@@ -1309,23 +1235,21 @@ function measureTables(entries: Array<[string, number]>): Map<string, MeasuredEl
 }
 
 describe('同页多锚点让位', () => {
-  it('上表按数据长高（跟随区越过下表设计 top）：下表按设计间隙被下推，不再叠压', () => {
+  it('上表按数据长高越过下表设计 top：下表按设计间隙被下推，不再叠压', () => {
     const a = dynTable('tbl-a', 8, 7)          // 实际 8..64；设计盒 8..24
-    const labelA = freeEl('lbl-a', 28, 66)     // A 的跟随区，设计底 28+66=94（与 B 设计 top 相切）
+    const labelA = freeEl('lbl-a', 28, 66)     // A 下方的普通元素，设计底 28+66=94（与 B 设计 top 相切）
     const b = dynTable('tbl-b', 94, 6)         // 实际 48mm；设计 top 94
     const pages = paginate(
       makeFreeTemplate([a, labelA, b]),
       measureTables([['tbl-a', 7], ['tbl-b', 6]]),
     )
     expect(pages).toHaveLength(1)
-    // A 实际渲染底 = 8 + 56 + 跟随区(94-24=70) = 134；设计前沿 94，设计间隙 0 → B 落位 134
+    // lbl-a 作为普通元素；下表按普通流式让位规则落位
     const sliceB = pages[0]!.sections.find(s => s.elementId === 'tbl-b')!
     expect(sliceB).toMatchObject({ type: 'table-slice', startRow: 0, endRow: 6 })
-    expect(sliceB.renderTop).toBe(134)
-    // A 升级为 flow-group，跟随标题被实际内容下推：64 + (28-24) = 68 起
-    const groupA = pages[0]!.sections.find(s => s.elementId === 'tbl-a')!
-    expect(groupA).toMatchObject({ type: 'flow-group', groupTop: 8 })
-    expect(groupA.followElementIds).toContain('lbl-a')
+    expect(sliceB.renderTop).toBe(94)
+    const label = pages[0]!.sections.find(s => s.elementId === 'lbl-a')!
+    expect(label).toMatchObject({ type: 'element' })
   })
 
   it('上表未长高：下表保持设计 top，WYSIWYG 语义不变', () => {
@@ -1340,7 +1264,7 @@ describe('同页多锚点让位', () => {
   })
 
   it('三表链式下推：每张表按各自设计间隙接在上一张的实际渲染底之下', () => {
-    const a = dynTable('tbl-a', 8, 7)   // 实际 8..64（无跟随区）
+    const a = dynTable('tbl-a', 8, 7)   // 实际 8..64
     const b = dynTable('tbl-b', 30, 6)  // 设计底 46；64 > 30 → 间隙 30-24=6 → 落位 70
     const c = dynTable('tbl-c', 60, 6)  // 设计底 76；B 实际底 70+48=118 > 60 → 间隙 60-46=14 → 落位 132
     const pages = paginate(
@@ -1352,18 +1276,19 @@ describe('同页多锚点让位', () => {
     expect(pages[0]!.sections.find(s => s.elementId === 'tbl-c')!.renderTop).toBe(132)
   })
 
-  it('下表被推后，其跟随区随组整体下移（组容器起点 = 下推后的落位）', () => {
+  it('下表被推后，其下方元素按普通流式规则落位', () => {
     const a = dynTable('tbl-a', 8, 7)        // 实际 8..64
     const b = dynTable('tbl-b', 40, 6)       // 设计底 56；64 > 40 → 间隙 16 → 落位 80
-    const labelB = freeEl('lbl-b', 60, 7)    // B 的跟随区，设计底 67
+    const labelB = freeEl('lbl-b', 60, 7)    // B 下方的普通元素，设计底 67
     const pages = paginate(
       makeFreeTemplate([a, b, labelB]),
       measureTables([['tbl-a', 7], ['tbl-b', 6]]),
     )
     expect(pages).toHaveLength(1)
-    const groupB = pages[0]!.sections.find(s => s.elementId === 'tbl-b')!
-    expect(groupB).toMatchObject({ type: 'flow-group', groupTop: 80 })
-    expect(groupB.followElementIds).toContain('lbl-b')
+    const sliceB = pages[0]!.sections.find(s => s.elementId === 'tbl-b')!
+    expect(sliceB).toMatchObject({ type: 'table-slice', renderTop: 80 })
+    const label = pages[0]!.sections.find(s => s.elementId === 'lbl-b')!
+    expect(label).toMatchObject({ type: 'element' })
   })
 
   it('表格分页未启用的下表同样被下推（整表单片让位）', () => {

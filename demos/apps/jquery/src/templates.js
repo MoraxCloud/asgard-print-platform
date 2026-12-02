@@ -6615,7 +6615,7 @@ export const SAMPLES = [
     id: 'text-wrap-follow',
     name: '文本换行与跟随示例',
     group: '单据',
-    desc: '一份模板看懂 V1.3.11 的四条出纸口径：保留换行符、关自动换行的单行溢出、长文本行高、跟随区只带走与表格对齐的元素',
+    desc: '一份模板看懂文本出纸口径：保留换行符、关自动换行的单行溢出、长文本行高，以及表格下方元素按设计坐标分页',
     paper: 'A4 纵向 · 190mm 版心',
     fields: [],
     data: {},
@@ -6880,8 +6880,8 @@ export const SAMPLES = [
             left: 0,
             top: 16,
             width: 190,
-            // height 须与画布展开态一致（设计器按数据预览行回写实测高 ≈46mm）：跟随判据按
-            // max(height, 静态行高合计) 计表格设计底部，声明过小会让下方文本掉出跟随区
+            // height 须与画布展开态一致（设计器按数据预览行回写实测高 ≈46mm）：设计底部按
+            // max(height, 静态行高合计) 计算，声明过小会与下方设计元素发生位置冲突
             height: 46,
             tableRows: [
               {
@@ -6939,7 +6939,7 @@ export const SAMPLES = [
         {
           id: 'el-1763288400012-settle-sign',
           type: 'text',
-          // top 须落在明细表设计底部（62.3mm）之下，才会被认领进表格跟随区随切片移页
+          // top 落在明细表设计底部（62.3mm）之下，避免设计态重叠；实际出纸按设计坐标分页
           options: { left: 0, top: 65, width: 190, height: 6, formatter: '操作员：{系统信息.操作员姓名}（{系统信息.操作员编号}）    结算时间：{系统信息.结算时间}', fontSize: 10, textAlign: 'left' },
           printElementType: { type: 'text', title: '文本' },
         },

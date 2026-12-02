@@ -1,6 +1,6 @@
 // 分页引擎 × 元素级旋转：AABB 结算、换页落点、顶越界警告（spec 第九节判据 3/4/5 的 core 层）
 import { describe, expect, it } from 'vitest'
-import { paginate, collectFollowMemberIds } from './pagination-engine.js'
+import { paginate } from './pagination-engine.js'
 import { generateHtml } from './html-generator.js'
 import type { TemplateData } from './types.js'
 
@@ -153,52 +153,6 @@ describe('分页 × 横向越界：出纸裁切警告', () => {
     const pages = paginate(a4Template([box('t1', 150, 100)]), new Map())
     expect(pages[0]!.overflow).toBeUndefined()
     expect(pages[0]!.sections[0]).toMatchObject({ elementId: 't1', renderTop: 100 })
-  })
-})
-
-// 跟随区归属的公开判据：spec 契约四要求「渲染不转、属性台不出输入框」，
-// 设计器（Vue 3 轨与本包的画布与属性台）必须与出纸用同一实现，不得各自另抄。
-describe('collectFollowMemberIds：跟随区归属单点判据', () => {
-  const table = (over: Record<string, any> = {}) => ({
-    id: 'tbl',
-    type: 'table',
-    options: { left: 10, top: 10, width: 100, height: 24, tableColWidths: [40, 60], tableRows: [], ...over },
-  })
-  const under = (id: string, over: Record<string, any> = {}) => ({
-    id,
-    type: 'text',
-    options: { left: 10, top: 40, width: 40, height: 8, formatter: id, ...over },
-  })
-
-  it('表格设计底部以下且与列横向相交 → 收进集合', () => {
-    // 底部 = top 10 + max(height 24, 行高和 0) = 34；元素 top 40 在其下且横向相交
-    expect(collectFollowMemberIds([table(), under('f1')])).toEqual(new Set(['f1']))
-  })
-
-  it('与表格横向零交集 → 不算成员（保持原地绝对定位）', () => {
-    const els = [table(), under('far', { left: 120, width: 30 })]
-    expect(collectFollowMemberIds(els).has('far')).toBe(false)
-  })
-
-  it('表格上方的元素不算成员', () => {
-    const els = [table(), under('above', { top: 5 })]
-    expect(collectFollowMemberIds(els).has('above')).toBe(false)
-  })
-
-  it('显式编组成员不参与跟随归属（整组同页优先）', () => {
-    const els = [table(), under('g1a', { groupId: 'g1' }), under('g1b', { groupId: 'g1', top: 50 })]
-    expect(collectFollowMemberIds(els).size).toBe(0)
-  })
-
-  it('多个成员全部收进，顺序不影响结果', () => {
-    const a = [table(), under('f1'), under('f2', { top: 52 })]
-    const b = [under('f2', { top: 52 }), table(), under('f1')]
-    expect([...collectFollowMemberIds(a)].sort()).toEqual(['f1', 'f2'])
-    expect([...collectFollowMemberIds(b)].sort()).toEqual(['f1', 'f2'])
-  })
-
-  it('无表格 → 空集合', () => {
-    expect(collectFollowMemberIds([under('f1')]).size).toBe(0)
   })
 })
 

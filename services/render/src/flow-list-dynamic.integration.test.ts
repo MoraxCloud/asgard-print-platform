@@ -1,4 +1,4 @@
-// 端到端：动态流式列表在真实 Chromium 中的分页、边框、跨列与跟随区。
+// 端到端：动态流式列表在真实 Chromium 中的分页、边框与跨列。
 // 跑完整管线：绑定 → 测量趟（逐行真实高度）→ 分页引擎切片 → 最终 HTML；再在浏览器里读取每页几何。
 import { describe, it, expect } from 'vitest'
 import { createDomHostRuntime, prepareDocument } from '@worm-print-platform/core'
@@ -86,15 +86,13 @@ interface ListSlice {
   end: number
 }
 
-/** 动态列表切片既可能是独立 flow-list-slice，也可能在末页升级为承载跟随区的 flow-group */
+/** 动态列表切片：只看独立的 flow-list-slice */
 function collectListSlices(pageLayouts: PageLayout[]): ListSlice[] {
   const slices: ListSlice[] = []
   for (const page of pageLayouts) {
     for (const section of page.sections) {
       if (section.elementId !== FLOW_ID) continue
-      const hasRows = section.type === 'flow-list-slice'
-        || (section.type === 'flow-group' && section.startFlowRow !== undefined && section.endFlowRow !== undefined)
-      if (!hasRows) continue
+      if (section.type !== 'flow-list-slice') continue
       const start = section.startFlowRow ?? 0
       const end = section.endFlowRow ?? 0
       if (end <= start) continue
@@ -146,14 +144,13 @@ interface DomSlice {
 interface DomPage {
   pageIndex: number
   slices: DomSlice[]
-  follow: { top: number; bottom: number; text: string } | null
+  summary: { top: number; bottom: number; text: string } | null
 }
 
 interface DomSnapshot {
   pages: DomPage[]
   texts: string[]
   spanCells: Array<{ text: string; span: number }>
-  followCount: number
 }
 
 async function readDomSnapshot(page: Page): Promise<DomSnapshot> {
@@ -198,16 +195,17 @@ async function readDomSnapshot(page: Page): Promise<DomSnapshot> {
           rows,
         }
       })
-      const followEl = pageEl.querySelector('.flow-follow')
-      const followRect = followEl?.getBoundingClientRect()
+      const summaryEl = [...pageEl.querySelectorAll('.print-element')]
+        .find(e => (e.textContent ?? '').includes('合计：40 条药材'))
+      const summaryRect = summaryEl?.getBoundingClientRect()
       return {
         pageIndex,
         slices,
-        follow: followEl && followRect
+        summary: summaryEl && summaryRect
           ? {
-              top: followRect.top - pageRect.top,
-              bottom: followRect.bottom - pageRect.top,
-              text: (followEl.textContent ?? '').trim(),
+              top: summaryRect.top - pageRect.top,
+              bottom: summaryRect.bottom - pageRect.top,
+              text: (summaryEl.textContent ?? '').trim(),
             }
           : null,
       }
@@ -227,7 +225,6 @@ async function readDomSnapshot(page: Page): Promise<DomSnapshot> {
       pages,
       texts: allCells.map(cellEl => (cellEl.textContent ?? '').trim()),
       spanCells,
-      followCount: document.querySelectorAll('.flow-follow').length,
     }
   })
 }
@@ -263,7 +260,7 @@ function expectSliceGeometry(slice: DomSlice, expectedPageIndex: number, paperHe
 }
 
 describe('动态流式列表真实 Chromium 分页', () => {
-  it('A4 多页：切片连续、每片完整边框与四边 padding、跨列不拆行、跟随区只在末片页', async () => {
+  it('A4 多页：切片连续、每片完整边框与四边 padding、跨列不拆行、末片与下方元素同页', async () => {
     const prepared = await prepareDocument({ templateJson: dynamicFlowTemplate('A4'), printData: DATA }, runtime)
     expect(prepared.pageCount).toBeGreaterThan(1)
     expect(prepared.pageLayouts.every(page => page.overflow !== true)).toBe(true)
@@ -290,8 +287,6 @@ describe('动态流式列表真实 Chromium 分页', () => {
     }
 
     expect(snapshot.pages).toHaveLength(prepared.pageCount)
-    expect(snapshot.followCount).toBe(1)
-
     // 布局切片与 DOM 逐页对齐：行区间连续，DOM 中无重复、无遗漏。
     const slicesByPage = new Map<number, ListSlice[]>()
     for (const slice of layoutSlices) {
@@ -319,16 +314,14 @@ describe('动态流式列表真实 Chromium 分页', () => {
     expect(span2Texts.sort()).toEqual([...EXPECTED_SPAN2].sort())
     expect(snapshot.spanCells.every(cell => cell.span <= 2)).toBe(true)
 
-    const followPages = snapshot.pages.filter(pageDom => pageDom.follow !== null)
-    expect(followPages).toHaveLength(1)
+    // 合计说明现在是普通流式元素：落在最后一个列表切片所在页，且在切片下方
     const lastSlicePage = Math.max(...layoutSlices.map(slice => slice.pageIndex))
-    expect(followPages[0]!.pageIndex).toBe(lastSlicePage)
-    expect(followPages[0]!.pageIndex).toBe(snapshot.pages.length - 1)
-
+    expect(lastSlicePage).toBe(snapshot.pages.length - 1)
     const lastPage = snapshot.pages[lastSlicePage]!
     const lastSlice = lastPage.slices[lastPage.slices.length - 1]!
-    expect(lastPage.follow!.top).toBeGreaterThanOrEqual(lastSlice.rect.bottom - 0.6)
-    expect(lastPage.follow!.text).toContain('合计')
+    expect(lastPage.summary).not.toBeNull()
+    expect(lastPage.summary!.top).toBeGreaterThanOrEqual(lastSlice.rect.bottom - 0.6)
+    expect(lastPage.summary!.text).toContain('合计')
   }, 120000)
 
   it('连续纸：同一数据只有一片列表切片，文本仍按原顺序无重复无遗漏', async () => {
@@ -353,7 +346,6 @@ describe('动态流式列表真实 Chromium 分页', () => {
 
     expect(snapshot.pages).toHaveLength(1)
     expect(snapshot.pages[0]!.slices).toHaveLength(1)
-    expect(snapshot.followCount).toBe(1)
     const domSlice = snapshot.pages[0]!.slices[0]!
     expect(domSlice.rows.map(row => row.index)).toEqual(
       Array.from({ length: layoutSlices[0]!.end }, (_, i) => i),

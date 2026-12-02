@@ -77,7 +77,7 @@ function parentBorderPx(root: HTMLElement): number {
   return (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0)
 }
 
-/** 动态模式高度自愈：内容实际撑开的高度回写模型，选中框与跟随区设计底部才会使用同一尺寸 */
+/** 动态模式高度自愈：内容实际撑开的高度回写模型，选中框与设计底部才会使用同一尺寸 */
 function measureFlowList(store: DesignerStore, elId: string, root: HTMLElement) {
   const heightPx = root.offsetHeight + parentBorderPx(root)
   if (heightPx <= 0) return

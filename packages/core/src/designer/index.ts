@@ -40,8 +40,7 @@ export * from '../render/rotation.js'
 // ─── 元素四向外边距的声明与几何口径 ───
 export * from '../render/element-margin.js'
 
-// ─── 表格跟随区归属单点（与分页同源）：成员元素 v1 不出旋转输入框、渲染不转 ───
-export { collectFollowMemberIds } from '../render/pagination-engine.js'
+// ─── 分页几何判据最小输入（与分页同源）：画布旋转入口复用同一判据 ───
 export type { FollowJudgementInput } from '../render/pagination-engine.js'
 
 // ─── 通用工具 ───

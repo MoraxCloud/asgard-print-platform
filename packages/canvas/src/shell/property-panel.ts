@@ -25,7 +25,7 @@ import { getElementPropertyGroup } from '../core/element-definitions'
 import { mountElementUIResult } from './plugin-ui'
 import { colorTrigger, divider, field, fieldHelp, radioGroup, resetButton, stepper } from './controls'
 import { createDefaultOptions, propertyDefault, DEFAULT_DEMO_DATA } from '@worm-print-platform/core/designer'
-import { isRotationExcludedType, isFreeAngleEditable, codeObliqueNote, collectFollowMemberIds } from '@worm-print-platform/core/designer'
+import { isRotationExcludedType, isFreeAngleEditable, codeObliqueNote } from '@worm-print-platform/core/designer'
 import { designBackgroundSection, tilingSection } from './page-extras'
 import { bindingGroup } from './binding'
 import { renderFontSelect } from './font-select'
@@ -136,7 +136,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
 
   // Vue 3 轨的 AppearanceGroup 恒渲染：非文本元素出空态提示，表格元素只留空 form（分组标题仍在）
   /** 元素级旋转行（判据一律取 core 单点，画布所见必须等于出纸）：
-   *  排除类型与表格跟随区成员都不出行（契约四）；码类无 ≥385dpi 承诺时自由角度置灰、
+   *  排除类型（表格/流式列表）都不出行；码类无 ≥385dpi 承诺时自由角度置灰、
    *  只留 90° 步进（契约五，出纸端同门槛会把斜角吸附成直角）；
    *  数值输入复用 stepper（± 按钮由 .pd-rotate-stepper 派生样式藏掉），两侧为 90° 步进按钮；
    *  0 与未设同义（写 undefined 删键），归一口径与画布一致 */
@@ -147,7 +147,6 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     patch({ rotate: v === undefined || v === 0 ? undefined : normalizeRotationAngle(v) })
   const angleEditable = isFreeAngleEditable(type, o)
   const rotateBlocked = isRotationExcludedType(type)
-    || collectFollowMemberIds(s.elements).has(el.id)
   const rotateRow = rotateBlocked ? '' : gateItem(ctx, 'ap-rotate', fieldHelp(tr(ctx, 'propertyPanel.k191'),
     h('div', { class: 'pd-rotate-row' }, [
       h('button', {

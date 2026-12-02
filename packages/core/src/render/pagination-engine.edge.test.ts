@@ -90,7 +90,7 @@ describe('极限：编组单元', () => {
       el('b', 520, 20, { groupId: 'g1' }),
       el('c', 600, 10, { groupId: 'g2' }),
       el('d', 610, 15, { groupId: 'g2' }),
-      el('z', 700, 10, { groupId: 'solo' }), // 单成员组：不成为表格跟随区候选，按独立单元排布
+      el('z', 700, 10, { groupId: 'solo' }), // 单成员组：按独立单元排布
     ])
     const m = measureTable(Array(8).fill(50), 0)
     withFree(m, [['a', 10], ['b', 20], ['c', 10], ['d', 15], ['z', 10]])
@@ -129,7 +129,7 @@ describe('极限：编组单元', () => {
 })
 
 describe('极限：表格病态输入', () => {
-  it('rowspan 行组高于整页 → 溢出单页容纳，后续元素归入跟随区不丢件', () => {
+  it('rowspan 行组高于整页 → 溢出单页容纳，后续元素不丢件', () => {
     // 行 0-1 同组（rowspan=2）高 400 > 275：空页防御让其溢出留在页 0，不拆组不死循环
     const t = tpl([
       tableEl([
@@ -145,9 +145,9 @@ describe('极限：表格病态输入', () => {
     const firstSlice = pages[0].sections[0] as any
     expect(firstSlice.startRow).toBe(0)
     expect(firstSlice.endRow).toBeGreaterThanOrEqual(2)
-    // z 未丢失：作为表格跟随成员出现在某页 flow-group 的 followElementIds
+    // z 未丢失：作为普通流式元素出现在某页
     const allSections = pages.flatMap(p => p.sections as any[])
-    expect(allSections.some(s => s.followElementIds?.includes('z'))).toBe(true)
+    expect(allSections.some(s => s.elementId === 'z')).toBe(true)
   })
 
   it('重复表头恰占满预算（275）不抛错；276 抛错', () => {
@@ -172,9 +172,10 @@ describe('极限：表格病态输入', () => {
         if (s.renderTop !== undefined) expect(Number.isFinite(s.renderTop)).toBe(true)
       }
     }
-    // zero/after 归入跟随区：整组随 flow-group 出页，成员齐全不丢件
-    const follow = (pages.flatMap(p => p.sections) as any[]).find(s => s.type === 'flow-group')
-    expect(follow.followElementIds).toEqual(expect.arrayContaining(['zero', 'after']))
+    // zero/after 作为普通元素出现，不丢件
+    const all = pages.flatMap(p => p.sections) as any[]
+    expect(all.some(s => s.elementId === 'zero')).toBe(true)
+    expect(all.some(s => s.elementId === 'after')).toBe(true)
   })
 
   it('静态 summary 行按普通行参与切片（动态汇总行才抽离为页尾）', () => {
