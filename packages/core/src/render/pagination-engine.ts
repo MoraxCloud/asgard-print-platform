@@ -566,12 +566,13 @@ export function paginate(
   }
 
   /**
-   * 分页锚点的尾元素：设计上位于锚点下方、横向相交、且能完整落在内容区内的普通元素/编组。
-   * fixed / repeatOnEveryPage 已被 flowSorted 排除，天然不参与该集合。
-   * 尾元素在续页仍按设计 top 落位；锚点末片若会压住它们，则触发末尾行组回退。
+   * designTailIds：设计上位于锚点下方、且能完整落在内容区内的普通元素/编组。
+   * 它们在续页仍按设计 top 落位，不论是否与锚点横向相交。
+   * anchorTailIds：其中与锚点横向相交的子集；只有这些元素会触发表格末片的行组回退。
+   * fixed / repeatOnEveryPage 已被 flowSorted 排除，天然不参与这两个集合。
    */
   const anchorTailIds = new Map<string, Set<string>>()
-  const tailIds = new Set<string>()
+  const designTailIds = new Set<string>()
   const flowIndex = new Map(flowSorted.map((el, index) => [el.id, index]))
   for (const anchor of flowSorted) {
     if (!isSplittableEl(anchor)) continue
@@ -591,7 +592,6 @@ export function paginate(
         ? unit.ids.map(id => elById.get(id)).filter((m): m is TemplateElement => !!m)
         : [next]
       const unitBand = unit?.band ?? marginXRange(next)
-      if (!xIntersects(band, unitBand)) continue
       let minTop = Number.POSITIVE_INFINITY
       let maxBottom = Number.NEGATIVE_INFINITY
       for (const m of members) {
@@ -600,12 +600,12 @@ export function paginate(
       }
       if (minTop < anchorBottom - 0.01) continue
       if (maxBottom > contentHeight + 0.01) continue
-      for (const m of members) tails.add(m.id)
+      for (const m of members) designTailIds.add(m.id)
+      if (xIntersects(band, unitBand)) {
+        for (const m of members) tails.add(m.id)
+      }
     }
-    if (tails.size > 0) {
-      anchorTailIds.set(anchor.id, tails)
-      for (const id of tails) tailIds.add(id)
-    }
+    if (tails.size > 0) anchorTailIds.set(anchor.id, tails)
   }
 
   /** 锚点尾元素的最小设计 top；无尾元素时返回 +∞ */
@@ -848,7 +848,7 @@ export function paginate(
     const settle = rotatedSettlement(el, measured)
     const elHeight = settle.outerHeight
     const designTop = el.options?.top ?? 0
-    const isTail = tailIds.has(el.id)
+    const isTail = designTailIds.has(el.id)
     const keepDesignTop = isTail && pageBroken
       && settle.outerBottom <= contentHeight + 0.01
       && designTop >= repeatBottom - 0.01
@@ -932,7 +932,7 @@ export function paginate(
     }
     const unitHeight = Math.max(maxBottom - minTop, 0)
     const band = unit.band
-    const isTail = unit.ids.some(id => tailIds.has(id))
+    const isTail = unit.ids.some(id => designTailIds.has(id))
     const keepDesignTop = isTail && pageBroken
       && maxBottom <= contentHeight + 0.01
       && minTop >= repeatBottom - 0.01

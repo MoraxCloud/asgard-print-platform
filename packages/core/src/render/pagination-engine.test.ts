@@ -318,6 +318,50 @@ describe('表格下方元素：设计坐标 + 末页预检', () => {
     })
   })
 
+  it('与表格横向不相交、但设计上位于表格下方的签名，续页同样保持设计 top', () => {
+    const renderRows = [
+      { type: 'header', height: 8, cells: [] },
+      ...Array.from({ length: 10 }, () => ({ type: 'data', height: 10, cells: [] })),
+    ]
+    const tpl: TemplateData = {
+      paperSize: 'A5', orientation: 'landscape',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      header: { height: 10, elements: [] },
+      footer: { height: 10, elements: [] },
+      elements: [
+        {
+          id: 'goods', type: 'table',
+          options: {
+            left: 0, top: 16, width: 100, height: 40,
+            tableRows: [{ type: 'header', height: 8, cells: [] }, { type: 'data', height: 10, cells: [] }],
+            _renderRows: renderRows,
+            _repeatHeaderCount: 1,
+          },
+          tablePagination: { enabled: true },
+        } as any,
+        {
+          id: 'sign', type: 'text',
+          options: { left: 145.7, top: 100.21, width: 42.3, height: 5.3, formatter: '客户签字：' },
+        } as any,
+      ],
+    }
+    const measured = new Map<string, MeasuredElement>([
+      ['goods', {
+        id: 'goods',
+        measuredHeight: 108,
+        measuredRowHeights: [8, ...Array(10).fill(10)],
+        repeatHeaderHeight: 8,
+      }],
+      ['sign', { id: 'sign', measuredHeight: 5.3 }],
+    ])
+    const pages = paginate(tpl, measured)
+    expect(pages).toHaveLength(2)
+    expect(pages[1]!.sections.find(s => s.elementId === 'sign')).toMatchObject({
+      type: 'element',
+      renderTop: 100.21,
+    })
+  })
+
   it('固定在表格下方的元素不参与末页预检，不因重叠而回退行', () => {
     const tpl: TemplateData = {
       paperSize: 'A4', orientation: 'portrait',
