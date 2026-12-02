@@ -1279,7 +1279,7 @@ function measureTables(entries: Array<[string, number]>): Map<string, MeasuredEl
 }
 
 describe('同页多锚点让位', () => {
-  it('上表按数据长高越过下表设计 top：下表按设计间隙被下推，不再叠压', () => {
+  it('上表按数据长高越过下方元素：最后一行移到新页，下表保持设计间隙', () => {
     const a = dynTable('tbl-a', 8, 7)          // 实际 8..64；设计盒 8..24
     const labelA = freeEl('lbl-a', 28, 66)     // A 下方的普通元素，设计底 28+66=94（与 B 设计 top 相切）
     const b = dynTable('tbl-b', 94, 6)         // 实际 48mm；设计 top 94
@@ -1287,13 +1287,20 @@ describe('同页多锚点让位', () => {
       makeFreeTemplate([a, labelA, b]),
       measureTables([['tbl-a', 7], ['tbl-b', 6]]),
     )
-    expect(pages).toHaveLength(1)
-    // lbl-a 作为普通元素；下表按普通流式让位规则落位
-    const sliceB = pages[0]!.sections.find(s => s.elementId === 'tbl-b')!
+    expect(pages).toHaveLength(2)
+    expect(pages[0]!.sections.find(s => s.elementId === 'tbl-a')).toMatchObject({
+      startRow: 0, endRow: 6, renderTop: 8,
+    })
+    const page2 = pages[1]!
+    expect(page2.sections.find(s => s.elementId === 'tbl-a')).toMatchObject({
+      startRow: 6, endRow: 7, renderTop: 0,
+    })
+    expect(page2.sections.find(s => s.elementId === 'lbl-a')).toMatchObject({
+      type: 'element', renderTop: 28,
+    })
+    const sliceB = page2.sections.find(s => s.elementId === 'tbl-b')!
     expect(sliceB).toMatchObject({ type: 'table-slice', startRow: 0, endRow: 6 })
     expect(sliceB.renderTop).toBe(94)
-    const label = pages[0]!.sections.find(s => s.elementId === 'lbl-a')!
-    expect(label).toMatchObject({ type: 'element' })
   })
 
   it('上表未长高：下表保持设计 top，WYSIWYG 语义不变', () => {

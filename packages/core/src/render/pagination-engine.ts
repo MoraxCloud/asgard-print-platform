@@ -583,7 +583,10 @@ export function paginate(
     const seen = new Set<string>()
     for (let j = anchorIdx + 1; j < flowSorted.length; j++) {
       const next = flowSorted[j]!
-      if (isSplittableEl(next) || paginationOf(next)?.pageable === false) continue
+      // 尾元素只归属于「上方最近的分页锚点」；遇到下一个锚点即结束本段，
+      // 避免把后续表格下方的元素误算到当前表格的末页预检里。
+      if (isSplittableEl(next)) break
+      if (paginationOf(next)?.pageable === false) continue
       const unit = unitOf.get(next.id)
       const key = unit?.anchorId ?? next.id
       if (seen.has(key)) continue
@@ -849,9 +852,9 @@ export function paginate(
     const elHeight = settle.outerHeight
     const designTop = el.options?.top ?? 0
     const isTail = designTailIds.has(el.id)
-    const keepDesignTop = isTail && pageBroken
+    const keepDesignTop = isTail
       && settle.outerBottom <= contentHeight + 0.01
-      && designTop >= repeatBottom - 0.01
+      && (!pageBroken || designTop >= repeatBottom - 0.01)
 
     /** 锚点尾元素在续页仍按设计 top 落位；其他元素沿用续页光标流式排布。
      *  settle.top/height 均为设计坐标：页内坐标 = settle.top + (renderTop − 设计 top) 的整体平移 */
@@ -865,7 +868,13 @@ export function paginate(
         noteTopWarning(el, settle.rot, -(settle.top + delta))
       }
       currentPage.push({ elementId: el.id, type: 'element', renderTop })
-      occupy(x, elHeight)
+      // 续页按设计坐标落位时，列占用要记到元素实际底边，而不是只加元素高度；
+      // 否则后续锚点会把设计留白当成可用空间，叠到该元素上。
+      const depthBefore = depthIn(x)
+      const occupyHeight = keepDesignTop && pageBroken
+        ? Math.max(elHeight, renderTop + settle.outerHeight - repeatBottom - depthBefore)
+        : elHeight
+      occupy(x, occupyHeight)
       // 让位记账：非锚点元素保持设计 top（WYSIWYG），实际渲染底供下方锚点让位判定
       recordFlowUnit(
         x,
@@ -933,9 +942,9 @@ export function paginate(
     const unitHeight = Math.max(maxBottom - minTop, 0)
     const band = unit.band
     const isTail = unit.ids.some(id => designTailIds.has(id))
-    const keepDesignTop = isTail && pageBroken
+    const keepDesignTop = isTail
       && maxBottom <= contentHeight + 0.01
-      && minTop >= repeatBottom - 0.01
+      && (!pageBroken || minTop >= repeatBottom - 0.01)
 
     const place = (): void => {
       // 锚点尾编组在续页仍保持设计坐标；其他编组沿用续页光标流式排布
@@ -951,7 +960,11 @@ export function paginate(
           renderTop: (m.options?.top ?? 0) + offset,
         })
       }
-      occupy(band, unitHeight)
+      const depthBefore = depthIn(band)
+      const occupyHeight = keepDesignTop && pageBroken
+        ? Math.max(unitHeight, maxBottom + offset - repeatBottom - depthBefore)
+        : unitHeight
+      occupy(band, occupyHeight)
       recordFlowUnit(band, minTop + offset + unitHeight, designBottom)
     }
 
@@ -1131,39 +1144,30 @@ export function paginate(
     // 收尾：剩余行。末片若会压住设计位置在表格下方、且能完整落在内容区内的普通元素，
     // 把末尾行组整体移到新页；尾元素本身仍按设计坐标显示。
     if (sliceStart < rowCount) {
-      if (!firstSlice && Number.isFinite(tailTop)) {
+      if (Number.isFinite(tailTop) && sliceTop < tailTop - 0.01) {
         const overhead = subtotalH + summaryH + (hasFooter ? footerH : 0)
         const chrome = elementChrome + (!firstSlice ? repeatH : 0)
         const finalRowsH = bodyHeights.slice(sliceStart, rowCount).reduce((s, h) => s + h, 0)
         if (sliceTop + chrome + finalRowsH + overhead > tailTop + 0.01) {
-          let movedRowsH = 0
-          let remainingRowsH = finalRowsH
-          let splitAt = rowCount
-          let found = false
-          for (let gi = groups.length - 1; gi >= 0; gi--) {
-            const g = groups[gi]!
-            if (g.start < sliceStart) break
-            const gh = bodyHeights.slice(g.start, g.end).reduce((s, h) => s + h, 0)
-            const nextMovedH = movedRowsH + gh
+          // 用户口径：放不下时只把最后一个行组移到新页，不做整页重排。
+          const lastGroup = groups[groups.length - 1]
+          const canMoveLast = lastGroup
+            && lastGroup.start > sliceStart
+            && !(firstSlice && lastGroup.start < repeatCount)
+          if (canMoveLast) {
+            const gh = bodyHeights.slice(lastGroup.start, lastGroup.end).reduce((s, h) => s + h, 0)
             const newPageBottom = repeatBottom + elementChrome
-              + (repeatCount > 0 ? repeatH : 0) + nextMovedH + overhead
-            if (newPageBottom > tailTop + 0.01) break
-            movedRowsH = nextMovedH
-            remainingRowsH -= gh
-            splitAt = g.start
-            if (sliceTop + chrome + remainingRowsH + overhead <= tailTop + 0.01) {
-              found = true
-              break
+              + (repeatCount > 0 ? repeatH : 0) + gh + overhead
+            // 单行都放不到尾元素上方时，继续移动更多行只会更高，保留原布局并走溢出/告警口径。
+            if (newPageBottom <= tailTop + 0.01) {
+              sliceUsed -= gh
+              pushSlice(lastGroup.start, repeatCount > 0)
+              finishPage()
+              sliceTop = sectionTop(el, tb)
+              sliceStart = lastGroup.start
+              sliceUsed = elementChrome + (repeatCount > 0 ? repeatH : 0) + gh
+              firstSlice = false
             }
-          }
-          if (found && splitAt > sliceStart) {
-            sliceUsed -= movedRowsH
-            pushSlice(splitAt, repeatCount > 0)
-            finishPage()
-            sliceTop = sectionTop(el, tb)
-            sliceStart = splitAt
-            sliceUsed = elementChrome + (repeatCount > 0 ? repeatH : 0) + movedRowsH
-            firstSlice = false
           }
         }
       }
@@ -1339,33 +1343,22 @@ export function paginate(
       sliceDebit = pageBroken ? 0 : sliceTop
     }
     if (sliceStart < rowCount) {
-      if (sliceStart > 0 && Number.isFinite(tailTop)) {
+      if (Number.isFinite(tailTop) && sliceTop < tailTop - 0.01) {
         const finalRowsH = rowHeights.slice(sliceStart, rowCount)
           .reduce((s, h) => s + (h ?? fallbackRowHeight), 0)
         if (sliceTop + chromeVertical + finalRowsH > tailTop + 0.01) {
-          let movedH = 0
-          let remainingH = finalRowsH
-          let splitAt = rowCount
-          let found = false
-          for (let r = rowCount - 1; r >= sliceStart; r--) {
-            const rh = rowHeights[r] ?? fallbackRowHeight
-            const nextMovedH = movedH + rh
-            if (repeatBottom + chromeVertical + nextMovedH > tailTop + 0.01) break
-            movedH = nextMovedH
-            remainingH -= rh
-            splitAt = r
-            if (sliceTop + chromeVertical + remainingH <= tailTop + 0.01) {
-              found = true
-              break
+          // 用户口径：放不下时只把最后一行移到新页。
+          const lastRow = rowCount - 1
+          if (lastRow > sliceStart) {
+            const rh = rowHeights[lastRow] ?? fallbackRowHeight
+            if (repeatBottom + chromeVertical + rh <= tailTop + 0.01) {
+              sliceRows -= rh
+              pushFlowSlice(lastRow)
+              finishPage()
+              sliceTop = sectionTop(el, tb)
+              sliceStart = lastRow
+              sliceRows = rh
             }
-          }
-          if (found && splitAt > sliceStart) {
-            sliceRows -= movedH
-            pushFlowSlice(splitAt)
-            finishPage()
-            sliceTop = sectionTop(el, tb)
-            sliceStart = splitAt
-            sliceRows = movedH
           }
         }
       }
