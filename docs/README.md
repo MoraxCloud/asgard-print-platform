@@ -17,6 +17,7 @@
 | [commands.md](./commands.md) | 仓库开发、npm 发布、客户端打包、Docker 等日常命令 |
 | [gitee-issues-reproduction.md](./gitee-issues-reproduction.md) | Gitee Issue 复现记录 |
 | [print-benchmark-2026-11-21.md](./print-benchmark-2026-11-21.md) | 打印性能基准 |
+| [reviews/pr-3-review.md](./reviews/pr-3-review.md) | PR #3（表格表脚 / repeatOnEveryPage 保留区 / 下方元素分页）评审记录：验证结果、风险分级与待办 |
 
 ## 通用开发技能（非平台专用，可转发）
 
