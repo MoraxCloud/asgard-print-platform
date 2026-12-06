@@ -181,7 +181,7 @@ npm run pack:client:dir
 ## WebSocket 协议
 
 - 帧：请求 `{ id, type, payload }`；响应 `{ id, ok, payload } | { id, ok:false, error:{ code, message } }`。
-- 消息：`hello`、`printers.list`、`print.submit`（客户端内渲染，兼容链路）、`print.submitHtml`（浏览器预渲染 HTML 直提交，推荐链路）。
+- 消息：`hello`、`printers.list`、`print.submit`（客户端内渲染，兼容链路）、`print.submitHtml`（浏览器预渲染 HTML 直提交，推荐链路）、`fonts.query`（本机全量字体族名查询）。
 - 端口发现：默认从 `127.0.0.1:17521` 起探测，占用则 +1（SDK 与服务端同策略）。
 
 `print.submit` 的 `print` 字段（长度单位均为**微米 μm**，1mm=1000μm）：
@@ -197,6 +197,15 @@ npm run pack:client:dir
 | `pageRanges` | `[{from,to}]` | 页码范围，从 1 开始 |
 
 `print.submitHtml` 的 payload：`{ html, paperMm: {width,height}（毫米）, continuous?, pageCount?, templateName?, print }`。
+
+### `fonts.query`（本机字体清单）
+
+- 请求 payload：`{}`；响应 payload：`{ families: string[] }`，为去重后的族名（按小写去空白口径去重，保留系统首次写法）。
+- 探测方式：扫描系统字体目录（macOS 系统级/用户级、Windows `Fonts` 目录、Linux `/usr/share/fonts` 等），解析字体文件内的 `name` 表取族名（优先英文名，TTC 逐 face 展开）；结果进程内缓存 5 分钟，冷启动约 1.5s。
+  - 实测结论：Electron 44 的渲染进程**没有** `window.queryLocalFonts`（Local Font Access 不可用）；macOS `system_profiler SPFontsDataType` 单次约 26s，两者都不作为路径。
+- 失败：目录里一个字体文件都找不到、或全部解析失败时返回 `FONT_QUERY_FAILED`。**调用方应把失败展示为「查询失败」，而不是「本机没有字体」**。
+- 已知限制：Windows 下若系统字体目录不可读则无法枚举；族名以字体文件自带名称为准，与 Chromium 实际可用列表可能存在个别差异。
+- 与 `print.submitHtml` 的关系：模板里声明的字体仍以 `@font-face` 为准，本清单只用于排查「本机是否装了某字体」。
 出图规格（纸张、零边距、保留背景、`preferCSSPageSize: false`）与超时由 core 统一给出，客户端只负责载入文档与 `printToPDF`。
 > 已知缺口：`print` 中的 `color` 与 `pageRanges` 会被校验通过，但 PDF→系统打印链路未应用这两个参数。
 宿主用 `@worm-print-platform/core/browser` 的 `renderHtmlPages` 在浏览器页内完成两遍渲染后提交，纸张/方向/边距/连续纸高度已固化进 HTML，`print` 字段只允许 `printerName`、`copies`、`paperName`、`color`、`pageRanges`；传 `paperSize`/`margins`/`landscape` 返回 `INVALID_REQUEST`。HTML 载荷上限 20MB。
