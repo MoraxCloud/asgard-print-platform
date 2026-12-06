@@ -53,3 +53,6 @@ todo.md
 
 # dynamic-rules 页面实测每次运行都会重写 HTML 快照（PDF 证据已入库，HTML 仅本地排查用）
 demos/dynamic-rules/test-results/*.html
+
+# 本地 dsh 插件安装目录（非本仓源码，不纳入 npm workspaces）
+/packages/superpowers/
