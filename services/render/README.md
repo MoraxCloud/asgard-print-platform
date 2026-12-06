@@ -23,9 +23,10 @@
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | `GET`  | `/health` | 健康检查，返回浏览器池状态（活跃数/并发上限/队列长度） |
+| `GET`  | `/fonts` | 返回 `fc-list` 识别到的本机/容器字体族名（宿主配置字体用） |
 | `POST` | `/render/pdf` | 渲染并返回 `application/pdf` |
 
-- 鉴权：`/render/*` 需携带请求头 `X-Render-Key`，与环境变量 `RENDER_API_KEY` 一致（默认 `dev-render-key`）。
+- 鉴权：`/render/*` 与 `/fonts` 需携带请求头 `X-Render-Key`，与环境变量 `RENDER_API_KEY` 一致（默认 `dev-render-key`）。
 - 请求体：`{ templateJson, printData, baseUrl, fontBaseUrl }`。`templateJson` 必含 `paperSize`、`orientation`、`margins`；`baseUrl` 用于把相对路径图片（如 `/docfiles/...`）拼成可访问的绝对地址；`fontBaseUrl` 用于相对路径字体（模板 `fonts[].files[].url`），缺省回落 `baseUrl`，容器部署常用环境变量 `FONT_BASE_URL` 统一指定（容器内 `localhost` 指向容器自身，模板里的相对字体地址必须指向容器可达的静态站/CDN）。
 - **字体文件必须允许跨源加载**：容器加载模板 HTML 时的 origin 为 `null`，字体站点/CDN 需返回 `Access-Control-Allow-Origin`（如 `*`），否则字体静默回退系统字体、出图与设计稿不一致。
 - `printData`：业务数据，传对象渲染单份；传非空对象数组时按数组长度批量渲染，各份数据不同、份间自动分页，合并为同一个 PDF（最多 500 份）。空数组、超过上限或数组项不是对象时返回 `400 INVALID_REQUEST`。
@@ -130,6 +131,15 @@ docker run -p 3001:3001 \
   worm-print-platform-render \
   sh -c "fc-cache -f && node services/render/dist/server.js"
 ```
+
+挂载并刷新缓存后可查询 Family 名称，再写入模板 `fonts[].family`：
+
+```bash
+curl -H "X-Render-Key: $RENDER_API_KEY" http://localhost:3001/fonts
+# {"families":["Noto Sans CJK SC","Ma Shan Zheng"]}
+```
+
+该接口每次都重新执行 `fc-list`，运行期新增字体后直接再查即可，无需重启；`PREFER_INSTALLED_FONTS` 未开启时也可查询。
 
 ## 目录
 

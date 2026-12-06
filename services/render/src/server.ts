@@ -8,6 +8,7 @@ import { MAX_BATCH_COPIES } from '@worm-print-platform/core'
 import { normalizeLocale, setLocale, t } from '@worm-print-platform/core/i18n'
 import type { RenderRequest, PrintTemplateData as TemplateData } from '@worm-print-platform/core'
 import { loadLocalePack } from './locale-pack.js'
+import { detectInstalledFontFamilies } from './font-detection.js'
 
 // 渲染服务的诊断语言：默认中文，可用 WORM_PRINT_LOCALE 覆盖；
 // WORM_PRINT_LOCALE_FILE 指定扁平键 JSON（绝对路径或相对进程 cwd），加载失败只告警、不阻塞启动。
@@ -58,6 +59,13 @@ app.get('/health', (_req, res) => {
     maxConcurrent: pool.concurrencyLimit,
     queueLength: pool.queueLength,
   })
+})
+
+// ─── 本机字体清单端点 ───
+
+app.get('/fonts', authMiddleware, async (_req, res) => {
+  const families = await detectInstalledFontFamilies({ fresh: true })
+  res.json({ families })
 })
 
 // ─── PDF 渲染端点 ───
