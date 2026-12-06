@@ -177,6 +177,11 @@ body,
   font-size: 12px;
 }
 .demo-print-btn {
+  /* inline-flex + 固定行高：带图标的按钮与纯文字按钮保持同一高度，图标不撑高行盒 */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   margin-left: 0;
   padding: 5px 16px;
   border: 1px solid #165dff;
@@ -184,10 +189,18 @@ body,
   background: #fff;
   color: #165dff;
   font-size: 13px;
+  line-height: 18px;
   cursor: pointer;
 }
 .demo-print-btn:hover {
   background: #eef3ff;
+}
+/* 按钮内图标：与 13px 文字同高，不参与行盒撑高 */
+.demo-print-btn svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
 }
 /* 左右分隔由 .demo-spacer 承担：按钮被包进收纳单元后，:first-of-type 选不到它们了 */
 .demo-batch-switch {

@@ -6,8 +6,11 @@
 字体单个 1.5~8MB，不入各工程 `public/fonts/`（`.gitignore` 已排除）；统一收在本目录，跑 demo 前拷贝：
 
 ```bash
-# 以 vue3 为例（vue2 / react / jquery 同理）
-cp demos/assets/fonts/*.ttf demos/apps/vue3/public/fonts/
+# 四个宿主都要拷（示例库包含「字体测试」模板，缺资源时该模板整页回退成兜底字体）
+for d in vue3 vue2 react jquery; do
+  mkdir -p demos/apps/$d/public/fonts
+  cp demos/assets/fonts/*.ttf demos/apps/$d/public/fonts/
+done
 ```
 
 | 字体 | 来源与许可 |
