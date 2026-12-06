@@ -40,6 +40,18 @@ describe('detectInstalledFontFamilies', () => {
     expect(await detectInstalledFontFamilies()).toEqual(['New Font'])
   })
 
+  it('fresh 失败时保留此前的成功缓存，本次仍返回空数组', async () => {
+    const cp = await import('node:child_process')
+    const { detectInstalledFontFamilies } = await loadWithExecFile('Old Font\n')
+    expect(await detectInstalledFontFamilies()).toEqual(['Old Font'])
+
+    vi.mocked(cp.execFile).mockImplementation(((_cmd: unknown, _args: unknown, _opts: unknown, cb: Callback) =>
+      cb(new Error('EIO'), '', '')) as never)
+
+    expect(await detectInstalledFontFamilies({ fresh: true })).toEqual([])
+    expect(await detectInstalledFontFamilies()).toEqual(['Old Font'])
+  })
+
   it('首次探测失败后，fresh 可恢复', async () => {
     const cp = await import('node:child_process')
     const { detectInstalledFontFamilies } = await loadWithExecFile('', new Error('ENOENT'))

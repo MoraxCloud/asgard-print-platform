@@ -139,7 +139,7 @@ curl -H "X-Render-Key: $RENDER_API_KEY" http://localhost:3001/fonts
 # {"families":["Noto Sans CJK SC","Ma Shan Zheng"]}
 ```
 
-该接口每次都重新执行 `fc-list`，运行期新增字体后直接再查即可，无需重启；`PREFER_INSTALLED_FONTS` 未开启时也可查询。
+该接口每次都重新执行 `fc-list`，运行期新增字体后直接再查即可，无需重启；`PREFER_INSTALLED_FONTS` 未开启时也可查询。`families` 为空数组既可能是容器确实未安装字体，也可能是 `fc-list` 执行失败，宿主应展示为「未探测到字体」。
 
 ## 目录
 
