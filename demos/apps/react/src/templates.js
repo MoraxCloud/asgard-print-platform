@@ -11137,4 +11137,272 @@ export const SAMPLES = [
       ],
     },
   },
+  // ───────────────────────── 示例：字体测试（A5 纵向 · 在线字体 vs 系统字体 vs 404 回退） ─────────────────────────
+  {
+    id: 'font-test',
+    name: '字体测试',
+    group: '字体',
+    desc: '同一句样例文本分别用在线字体（同源 @font-face）、系统已装字体、以及粗体资源缺失后的回退渲染，用于对照字体是否真正生效。',
+    paper: 'A5 纵向',
+    fields: [],
+    data: {},
+    template: {
+      version: 1,
+      unit: 'mm',
+      paperSize: 'A5',
+      orientation: 'portrait',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      fonts: [
+        { family: 'Ma Shan Zheng', label: '马善政毛笔楷书', files: [{ weight: 400, url: '/fonts/MaShanZheng-Regular.ttf' }] },
+        { family: 'ZCOOL KuaiLe', label: '站酷快乐体', files: [{ weight: 400, url: '/fonts/ZCOOLKuaiLe-Regular.ttf' }] },
+        {
+          family: 'ZCOOL QingKe HuangYou',
+          label: '站酷庆科黄油体',
+          files: [{ weight: 400, url: '/fonts/ZCOOLQingKeHuangYou-Regular.ttf' }],
+        },
+        // 故意指向不存在的粗体文件：演示「同名字体、粗体资源缺失」时自动落到兜底字体
+        { family: 'Ma Shan Zheng', label: '马善政毛笔楷书（粗体缺失）', files: [{ weight: 700, url: '/fonts/not-exists.woff2' }] },
+      ],
+      elements: [
+        {
+            id: 'ft-title',
+            type: 'text',
+            options: {
+              left: 0, top: 0, width: 128, height: 9,
+              formatter: '字体测试 / Font Test',
+              fontSize: 18, fontWeight: 'bold', textAlign: 'center', verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-note',
+            type: 'text',
+            options: {
+              left: 0, top: 9, width: 128, height: 10,
+              formatter: '在线 = 同源 @font-face 加载的字体文件；系统 = 本机已安装字体，未装则回退；失败 = 同名粗体资源缺失，粗体落回兜底字体。',
+              fontSize: 8, color: '#666666', lineHeight: 0, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-0-name',
+            type: 'text',
+            options: {
+              left: 0, top: 21, width: 36, height: 5,
+              formatter: 'Ma Shan Zheng',
+              fontSize: 7, fontWeight: 'bold', verticalAlign: 'bottom',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-0-src',
+            type: 'text',
+            options: {
+              left: 0, top: 26, width: 36, height: 4,
+              formatter: '在线 · 同源 @font-face',
+              fontSize: 6.5, color: '#888888', lineHeight: 0, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-0-sample',
+            type: 'text',
+            options: {
+              left: 38, top: 22, width: 90, height: 11,
+              formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
+              fontFamily: "Ma Shan Zheng",
+              fontSize: 15, lineHeight: 0.2, verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-1-name',
+            type: 'text',
+            options: {
+              left: 0, top: 34, width: 36, height: 5,
+              formatter: 'ZCOOL KuaiLe',
+              fontSize: 7, fontWeight: 'bold', verticalAlign: 'bottom',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-1-src',
+            type: 'text',
+            options: {
+              left: 0, top: 39, width: 36, height: 4,
+              formatter: '在线 · 同源 @font-face',
+              fontSize: 6.5, color: '#888888', lineHeight: 0, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-1-sample',
+            type: 'text',
+            options: {
+              left: 38, top: 35, width: 90, height: 11,
+              formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
+              fontFamily: "ZCOOL KuaiLe",
+              fontSize: 15, lineHeight: 0.2, verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-2-name',
+            type: 'text',
+            options: {
+              left: 0, top: 47, width: 36, height: 5,
+              formatter: 'ZCOOL QingKe HuangYou',
+              fontSize: 7, fontWeight: 'bold', verticalAlign: 'bottom',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-2-src',
+            type: 'text',
+            options: {
+              left: 0, top: 52, width: 36, height: 4,
+              formatter: '在线 · 同源 @font-face',
+              fontSize: 6.5, color: '#888888', lineHeight: 0, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-2-sample',
+            type: 'text',
+            options: {
+              left: 38, top: 48, width: 90, height: 11,
+              formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
+              fontFamily: "ZCOOL QingKe HuangYou",
+              fontSize: 15, lineHeight: 0.2, verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-3-name',
+            type: 'text',
+            options: {
+              left: 0, top: 60, width: 36, height: 5,
+              formatter: '黑体 Hei',
+              fontSize: 7, fontWeight: 'bold', verticalAlign: 'bottom',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-3-src',
+            type: 'text',
+            options: {
+              left: 0, top: 65, width: 36, height: 4,
+              formatter: '系统 · 本机已装字体',
+              fontSize: 6.5, color: '#888888', lineHeight: 0, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-3-sample',
+            type: 'text',
+            options: {
+              left: 38, top: 61, width: 90, height: 11,
+              formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
+              fontFamily: "'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif",
+              fontSize: 15, lineHeight: 0.2, verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-4-name',
+            type: 'text',
+            options: {
+              left: 0, top: 73, width: 36, height: 5,
+              formatter: '宋体 Song',
+              fontSize: 7, fontWeight: 'bold', verticalAlign: 'bottom',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-4-src',
+            type: 'text',
+            options: {
+              left: 0, top: 78, width: 36, height: 4,
+              formatter: '系统 · 本机已装字体',
+              fontSize: 6.5, color: '#888888', lineHeight: 0, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-4-sample',
+            type: 'text',
+            options: {
+              left: 38, top: 74, width: 90, height: 11,
+              formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
+              fontFamily: "'Songti SC', 'SimSun', 'Noto Serif CJK SC', serif",
+              fontSize: 15, lineHeight: 0.2, verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-5-name',
+            type: 'text',
+            options: {
+              left: 0, top: 86, width: 36, height: 5,
+              formatter: '楷体 Kai',
+              fontSize: 7, fontWeight: 'bold', verticalAlign: 'bottom',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-5-src',
+            type: 'text',
+            options: {
+              left: 0, top: 91, width: 36, height: 4,
+              formatter: '系统 · 本机已装字体',
+              fontSize: 6.5, color: '#888888', lineHeight: 0, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-5-sample',
+            type: 'text',
+            options: {
+              left: 38, top: 87, width: 90, height: 11,
+              formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
+              fontFamily: "'Kaiti SC', 'KaiTi', 'STKaiti', serif",
+              fontSize: 15, lineHeight: 0.2, verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-6-name',
+            type: 'text',
+            options: {
+              left: 0, top: 99, width: 36, height: 5,
+              formatter: 'Ma Shan Zheng Bold',
+              fontSize: 7, fontWeight: 'bold', verticalAlign: 'bottom',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-6-src',
+            type: 'text',
+            options: {
+              left: 0, top: 104, width: 36, height: 4,
+              formatter: '失败 · 粗体资源缺失（404 回退）',
+              fontSize: 6.5, color: '#888888', lineHeight: 0, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-6-sample',
+            type: 'text',
+            options: {
+              left: 38, top: 100, width: 90, height: 11,
+              formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
+              fontWeight: 'bold',
+              fontFamily: "Ma Shan Zheng",
+              fontSize: 15, lineHeight: 0.2, verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+      ],
+    },
+  },
 ]

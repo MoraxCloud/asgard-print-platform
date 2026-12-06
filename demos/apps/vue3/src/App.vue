@@ -693,7 +693,7 @@ const autoShow = useAutoShow({
 
 // ────────────────── 示例模板库弹窗 ──────────────────
 const galleryVisible = ref(false)
-const GROUPS = ['全部', '单据', '标签', '小票', '图表']
+const GROUPS = ['全部', '单据', '标签', '小票', '图表', '字体']
 const activeGroup = ref('全部')
 const selectedId = ref('')
 

@@ -76,7 +76,7 @@ export default {
       hostLinks: HOST_LINKS,
       currentHost: CURRENT_HOST,
       samples: [...SAMPLES, ...CHART_SAMPLES],
-      groups: ['全部', '单据', '标签', '小票', '图表'],
+      groups: ['全部', '单据', '标签', '小票', '图表', '字体'],
       // 设计器数据源
       fields: [],
       templateData: createDefaultTemplate(),
