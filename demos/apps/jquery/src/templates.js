@@ -9955,6 +9955,1112 @@ export const SAMPLES = [
       ]
     }
   },
+  // ───────────────────────── 示例：三联针式发货单（241×139.7 二等分针式纸 · 3 页） ─────────────────────────
+  {
+    id: 'dot-matrix-triplicate',
+    name: '三联针式发货单',
+    group: '单据',
+    desc: '针式多联复写出纸示例：全部指标按针式档位设定（正文 10.5pt、行高 1.5 倍、线宽 0.75pt、表格内边距 1.5mm、条码 180dpi + 条宽 3）。三页结构——首页抬头与运单条码/二维码、次页明细表单独成页、末页合计与三方签收，便于逐联复写签字。',
+    paper: '241×139.7 针式二等分 · 3 页',
+    fields: [
+      {
+        "id": "tri-1",
+        "fieldKey": "company",
+        "fieldLabel": "公司信息",
+        "fieldType": "string",
+        "sortOrder": 1
+      },
+      {
+        "id": "tri-2",
+        "fieldKey": "company.name",
+        "fieldLabel": "公司名称",
+        "fieldType": "string",
+        "sortOrder": 2
+      },
+      {
+        "id": "tri-3",
+        "fieldKey": "order",
+        "fieldLabel": "单据信息",
+        "fieldType": "string",
+        "sortOrder": 3
+      },
+      {
+        "id": "tri-4",
+        "fieldKey": "order.no",
+        "fieldLabel": "单据编号",
+        "fieldType": "string",
+        "sortOrder": 4
+      },
+      {
+        "id": "tri-5",
+        "fieldKey": "order.copyLabel",
+        "fieldLabel": "联次标签",
+        "fieldType": "string",
+        "sortOrder": 5
+      },
+      {
+        "id": "tri-6",
+        "fieldKey": "order.copyNote",
+        "fieldLabel": "联次说明",
+        "fieldType": "string",
+        "sortOrder": 6
+      },
+      {
+        "id": "tri-7",
+        "fieldKey": "order.copyHint",
+        "fieldLabel": "复写提示",
+        "fieldType": "string",
+        "sortOrder": 7
+      },
+      {
+        "id": "tri-8",
+        "fieldKey": "order.customerNo",
+        "fieldLabel": "客户单号",
+        "fieldType": "string",
+        "sortOrder": 8
+      },
+      {
+        "id": "tri-9",
+        "fieldKey": "order.shippedAt",
+        "fieldLabel": "发货日期",
+        "fieldType": "date",
+        "sortOrder": 9
+      },
+      {
+        "id": "tri-10",
+        "fieldKey": "order.total",
+        "fieldLabel": "合计金额",
+        "fieldType": "number",
+        "sortOrder": 10
+      },
+      {
+        "id": "tri-11",
+        "fieldKey": "order.qrText",
+        "fieldLabel": "二维码内容",
+        "fieldType": "string",
+        "sortOrder": 11
+      },
+      {
+        "id": "tri-12",
+        "fieldKey": "order.printedAt",
+        "fieldLabel": "打印时间",
+        "fieldType": "string",
+        "sortOrder": 12
+      },
+      {
+        "id": "tri-13",
+        "fieldKey": "order.shipper",
+        "fieldLabel": "发货人",
+        "fieldType": "string",
+        "sortOrder": 13
+      },
+      {
+        "id": "tri-14",
+        "fieldKey": "order.driver",
+        "fieldLabel": "送货人",
+        "fieldType": "string",
+        "sortOrder": 14
+      },
+      {
+        "id": "tri-15",
+        "fieldKey": "receiver",
+        "fieldLabel": "收货信息",
+        "fieldType": "string",
+        "sortOrder": 15
+      },
+      {
+        "id": "tri-16",
+        "fieldKey": "receiver.name",
+        "fieldLabel": "收货单位",
+        "fieldType": "string",
+        "sortOrder": 16
+      },
+      {
+        "id": "tri-17",
+        "fieldKey": "receiver.phone",
+        "fieldLabel": "收货电话",
+        "fieldType": "string",
+        "sortOrder": 17
+      },
+      {
+        "id": "tri-18",
+        "fieldKey": "receiver.address",
+        "fieldLabel": "收货地址",
+        "fieldType": "string",
+        "sortOrder": 18
+      },
+      {
+        "id": "tri-19",
+        "fieldKey": "goods",
+        "fieldLabel": "商品明细",
+        "fieldType": "list",
+        "sortOrder": 19
+      },
+      {
+        "id": "tri-20",
+        "fieldKey": "goods.name",
+        "fieldLabel": "商品名称",
+        "fieldType": "string",
+        "sortOrder": 20
+      },
+      {
+        "id": "tri-21",
+        "fieldKey": "goods.spec",
+        "fieldLabel": "规格型号",
+        "fieldType": "string",
+        "sortOrder": 21
+      },
+      {
+        "id": "tri-22",
+        "fieldKey": "goods.unit",
+        "fieldLabel": "单位",
+        "fieldType": "string",
+        "sortOrder": 22
+      },
+      {
+        "id": "tri-23",
+        "fieldKey": "goods.qty",
+        "fieldLabel": "数量",
+        "fieldType": "number",
+        "sortOrder": 23
+      },
+      {
+        "id": "tri-24",
+        "fieldKey": "goods.amount",
+        "fieldLabel": "金额",
+        "fieldType": "number",
+        "sortOrder": 24
+      }
+    ],
+    data: {
+      "company": {
+        "name": "杭州鑫达五金制造有限公司"
+      },
+      "order": {
+        "copyLabel": "第三联 存根联",
+        "copyNote": "本联为存根联，请妥善保管，作为对账凭证。",
+        "no": "FH20261206001",
+        "customerNo": "PO20261120008",
+        "shippedAt": "2026-12-06",
+        "total": 69543.75,
+        "qrText": "https://example.com/ship/FH20261206001",
+        "copyHint": "本单共三联，白联存根 / 红联财务 / 蓝联客户",
+        "printedAt": "2026-12-06 20:30",
+        "shipper": "张伟",
+        "driver": "刘师傅"
+      },
+      "receiver": {
+        "name": "上海示例供应链有限公司",
+        "phone": "021-55667788",
+        "address": "上海市浦东新区张江路 88 号 3 号楼 1201 室"
+      },
+      "goods": [
+        {
+          "name": "碳钢螺丝 M8",
+          "spec": "M8×20",
+          "unit": "个",
+          "qty": 100,
+          "amount": 50
+        },
+        {
+          "name": "不锈钢螺母 M10",
+          "spec": "M10×1.5",
+          "unit": "套",
+          "qty": 117,
+          "amount": 87.75
+        },
+        {
+          "name": "弹簧垫圈 M12",
+          "spec": "GB/T93",
+          "unit": "盒",
+          "qty": 134,
+          "amount": 134
+        },
+        {
+          "name": "六角螺栓 M14",
+          "spec": "M14×60",
+          "unit": "支",
+          "qty": 151,
+          "amount": 188.75
+        },
+        {
+          "name": "平垫圈 M6",
+          "spec": "GB/T97.1",
+          "unit": "件",
+          "qty": 185,
+          "amount": 323.75
+        },
+        {
+          "name": "自攻螺钉 M5",
+          "spec": "ST5×25",
+          "unit": "根",
+          "qty": 202,
+          "amount": 404
+        }
+      ]
+    },
+    template: {
+        "version": 1,
+        "pages": [
+          {
+            "unit": "mm",
+            "paperSize": "DOT_HALF",
+            "orientation": "portrait",
+            "name": "抬头与条码",
+            "margins": {
+              "top": 10,
+              "right": 10,
+              "bottom": 10,
+              "left": 10
+            },
+            "header": {
+              "height": 0,
+              "elements": []
+            },
+            "footer": {
+              "height": 6,
+              "elements": [
+                {
+                  "id": "抬头与条码-foot",
+                  "type": "text",
+                  "options": {
+                    "left": 0,
+                    "top": 0,
+                    "width": 221,
+                    "height": 6,
+                    "formatter": "第 {pageIndex} 页 / 共 {totalPages} 页　{company.name}",
+                    "fontSize": 9,
+                    "lineHeight": 13.5,
+                    "color": "#000000",
+                    "textAlign": "center",
+                    "verticalAlign": "middle"
+                  },
+                  "printElementType": {
+                    "type": "text",
+                    "title": "文本"
+                  }
+                }
+              ]
+            },
+            "watermark": {},
+            "elements": [
+              {
+                "id": "dh-company",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 0,
+                  "width": 140,
+                  "height": 6,
+                  "formatter": "{company.name}",
+                  "fontSize": 12,
+                  "fontWeight": "bold",
+                  "lineHeight": 18,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-copy",
+                "type": "text",
+                "options": {
+                  "left": 140,
+                  "top": 0,
+                  "width": 81,
+                  "height": 6,
+                  "formatter": "{order.copyLabel}",
+                  "fontSize": 12,
+                  "fontWeight": "bold",
+                  "lineHeight": 18,
+                  "color": "#000000",
+                  "textAlign": "right",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-title",
+                "type": "text",
+                "options": {
+                  "left": 40,
+                  "top": 7,
+                  "width": 141,
+                  "height": 8,
+                  "formatter": "发货单",
+                  "fontSize": 14,
+                  "fontWeight": "bold",
+                  "lineHeight": 21,
+                  "color": "#000000",
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-divider",
+                "type": "hline",
+                "options": {
+                  "left": 0,
+                  "top": 16,
+                  "width": 190,
+                  "height": 0.3,
+                  "borderWidth": 0.75,
+                  "borderStyle": "solid",
+                  "borderColor": "#000000"
+                },
+                "printElementType": {
+                  "type": "hline",
+                  "title": "横线"
+                }
+              },
+              {
+                "id": "dh-barcode",
+                "type": "barcode",
+                "options": {
+                  "left": 0,
+                  "top": 17.5,
+                  "width": 120,
+                  "height": 14,
+                  "formatter": "{order.no}",
+                  "barcodeType": "CODE128",
+                  "barWidth": 3,
+                  "printerDpi": 180,
+                  "barQuietZone": 10,
+                  "barHeight": 11,
+                  "showBarcodeText": true,
+                  "fontSize": 8
+                },
+                "printElementType": {
+                  "type": "barcode",
+                  "title": "条形码"
+                }
+              },
+              {
+                "id": "dh-qrcode",
+                "type": "qrcode",
+                "options": {
+                  "left": 193,
+                  "top": 6.5,
+                  "width": 24,
+                  "height": 24,
+                  "formatter": "{order.qrText}",
+                  "qrCodeLevel": "M",
+                  "qrQuietZone": 4
+                },
+                "printElementType": {
+                  "type": "qrcode",
+                  "title": "二维码"
+                }
+              },
+              {
+                "id": "dh-no-label",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 33,
+                  "width": 36,
+                  "height": 6,
+                  "formatter": "单据编号：",
+                  "fontSize": 10.5,
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-no",
+                "type": "text",
+                "options": {
+                  "left": 36,
+                  "top": 33,
+                  "width": 80,
+                  "height": 6,
+                  "formatter": "{order.no}",
+                  "fontSize": 10.5,
+                  "fontWeight": "bold",
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-cust",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 40,
+                  "width": 120,
+                  "height": 6,
+                  "formatter": "客户单号：{order.customerNo}",
+                  "fontSize": 10.5,
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-date",
+                "type": "text",
+                "options": {
+                  "left": 120,
+                  "top": 40,
+                  "width": 73,
+                  "height": 6,
+                  "formatter": "发货日期：{order.shippedAt}",
+                  "fontSize": 10.5,
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "textAlign": "right",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-divider2",
+                "type": "hline",
+                "options": {
+                  "left": 0,
+                  "top": 47.5,
+                  "width": 221,
+                  "height": 0.3,
+                  "borderWidth": 0.75,
+                  "borderStyle": "solid",
+                  "borderColor": "#000000"
+                },
+                "printElementType": {
+                  "type": "hline",
+                  "title": "横线"
+                }
+              },
+              {
+                "id": "dh-recv",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 49,
+                  "width": 221,
+                  "height": 6,
+                  "formatter": "收货单位：{receiver.name}",
+                  "fontSize": 10.5,
+                  "fontWeight": "bold",
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-phone",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 56,
+                  "width": 221,
+                  "height": 6,
+                  "formatter": "收货电话：{receiver.phone}",
+                  "fontSize": 10.5,
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-addr",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 63,
+                  "width": 221,
+                  "height": 6,
+                  "formatter": "收货地址：{receiver.address}",
+                  "fontSize": 9,
+                  "lineHeight": 13.5,
+                  "color": "#000000",
+                  "textFit": "clip",
+                  "wordWrap": false,
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-note",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 71,
+                  "width": 221,
+                  "height": 10,
+                  "formatter": "{order.copyNote}",
+                  "fontSize": 9,
+                  "lineHeight": 13.5,
+                  "color": "#000000",
+                  "wordWrap": true,
+                  "textFit": "clip",
+                  "verticalAlign": "top"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              }
+            ]
+          },
+          {
+            "unit": "mm",
+            "paperSize": "DOT_HALF",
+            "orientation": "portrait",
+            "name": "明细表",
+            "margins": {
+              "top": 10,
+              "right": 10,
+              "bottom": 10,
+              "left": 10
+            },
+            "header": {
+              "height": 0,
+              "elements": []
+            },
+            "footer": {
+              "height": 6,
+              "elements": [
+                {
+                  "id": "明细表-foot",
+                  "type": "text",
+                  "options": {
+                    "left": 0,
+                    "top": 0,
+                    "width": 221,
+                    "height": 6,
+                    "formatter": "第 {pageIndex} 页 / 共 {totalPages} 页　明细",
+                    "fontSize": 9,
+                    "lineHeight": 13.5,
+                    "color": "#000000",
+                    "textAlign": "center",
+                    "verticalAlign": "middle"
+                  },
+                  "printElementType": {
+                    "type": "text",
+                    "title": "文本"
+                  }
+                }
+              ]
+            },
+            "watermark": {},
+            "elements": [
+              {
+                "id": "dh-table",
+                "type": "table",
+                "options": {
+                  "left": 0,
+                  "top": 0,
+                  "width": 221,
+                  "height": 35,
+                  "dataSource": "goods",
+                  "tableColWidths": [
+                    88.21,
+                    46.67,
+                    21.33,
+                    27.83,
+                    36.96
+                  ],
+                  "tableDefaultFontSize": 10.5,
+                  "tableDefaultPadding": 1.5,
+                  "tableDefaultColor": "#000000",
+                  "tableDefaultBorders": {
+                    "top": {
+                      "width": 0.75,
+                      "style": "solid",
+                      "color": "#000000"
+                    },
+                    "right": {
+                      "width": 0.75,
+                      "style": "solid",
+                      "color": "#000000"
+                    },
+                    "bottom": {
+                      "width": 0.75,
+                      "style": "solid",
+                      "color": "#000000"
+                    },
+                    "left": {
+                      "width": 0.75,
+                      "style": "solid",
+                      "color": "#000000"
+                    }
+                  },
+                  "tablePagination": {
+                    "enabled": true
+                  },
+                  "tableRows": [
+                    {
+                      "id": "r-h1",
+                      "type": "header",
+                      "height": 7,
+                      "repeatOnPage": true,
+                      "cells": [
+                        {
+                          "id": "h1-0",
+                          "formatter": "商品名称",
+                          "align": "center",
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "id": "h1-1",
+                          "formatter": "规格型号",
+                          "align": "center",
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "id": "h1-2",
+                          "formatter": "单位",
+                          "align": "center",
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "id": "h1-3",
+                          "formatter": "数量",
+                          "align": "center",
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "id": "h1-4",
+                          "formatter": "金额",
+                          "align": "center",
+                          "fontWeight": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "r-h2",
+                      "type": "header",
+                      "height": 7,
+                      "repeatOnPage": true,
+                      "cells": [
+                        {
+                          "id": "h2-0",
+                          "formatter": "收货单位",
+                          "align": "center",
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "id": "h2-1",
+                          "formatter": "{receiver.name}",
+                          "colspan": 2,
+                          "align": "left"
+                        },
+                        {
+                          "id": "h2-2",
+                          "merged": true
+                        },
+                        {
+                          "id": "h2-3",
+                          "formatter": "{order.copyLabel}",
+                          "align": "center",
+                          "fontWeight": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "r-data",
+                      "type": "data",
+                      "height": 7,
+                      "cells": [
+                        {
+                          "id": "d-0",
+                          "formatter": "{goods.name}",
+                          "align": "left"
+                        },
+                        {
+                          "id": "d-1",
+                          "formatter": "{goods.spec}",
+                          "align": "left"
+                        },
+                        {
+                          "id": "d-2",
+                          "formatter": "{goods.unit}",
+                          "align": "center"
+                        },
+                        {
+                          "id": "d-3",
+                          "formatter": "{goods.qty}",
+                          "align": "right"
+                        },
+                        {
+                          "id": "d-4",
+                          "formatter": "{MONEY(goods.amount)}",
+                          "align": "right"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "r-sub",
+                      "type": "subtotal",
+                      "height": 7,
+                      "cells": [
+                        {
+                          "id": "s-0",
+                          "formatter": "本页小计",
+                          "align": "left",
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "id": "s-1",
+                          "formatter": ""
+                        },
+                        {
+                          "id": "s-2",
+                          "formatter": ""
+                        },
+                        {
+                          "id": "s-3",
+                          "formatter": "{SUM(goods.qty)}",
+                          "align": "right",
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "id": "s-4",
+                          "formatter": "{MONEY(SUM(goods.amount))}",
+                          "align": "right",
+                          "fontWeight": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "r-sum",
+                      "type": "summary",
+                      "height": 7,
+                      "cells": [
+                        {
+                          "id": "m-0",
+                          "formatter": "合计",
+                          "align": "left",
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "id": "m-1",
+                          "formatter": ""
+                        },
+                        {
+                          "id": "m-2",
+                          "formatter": ""
+                        },
+                        {
+                          "id": "m-3",
+                          "formatter": "{SUM(goods.qty)}",
+                          "align": "right",
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "id": "m-4",
+                          "formatter": "{MONEY(SUM(goods.amount))}",
+                          "align": "right",
+                          "fontWeight": "bold"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "printElementType": {
+                  "type": "table",
+                  "title": "表格"
+                }
+              }
+            ]
+          },
+          {
+            "unit": "mm",
+            "paperSize": "DOT_HALF",
+            "orientation": "portrait",
+            "name": "合计与签收",
+            "margins": {
+              "top": 10,
+              "right": 10,
+              "bottom": 10,
+              "left": 10
+            },
+            "header": {
+              "height": 0,
+              "elements": []
+            },
+            "footer": {
+              "height": 6,
+              "elements": [
+                {
+                  "id": "合计与签收-foot",
+                  "type": "text",
+                  "options": {
+                    "left": 0,
+                    "top": 0,
+                    "width": 221,
+                    "height": 6,
+                    "formatter": "第 {pageIndex} 页 / 共 {totalPages} 页　签收",
+                    "fontSize": 9,
+                    "lineHeight": 13.5,
+                    "color": "#000000",
+                    "textAlign": "center",
+                    "verticalAlign": "middle"
+                  },
+                  "printElementType": {
+                    "type": "text",
+                    "title": "文本"
+                  }
+                }
+              ]
+            },
+            "watermark": {},
+            "elements": [
+              {
+                "id": "dh-sum-title",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 0,
+                  "width": 221,
+                  "height": 8,
+                  "formatter": "合计与签收",
+                  "fontSize": 12,
+                  "fontWeight": "bold",
+                  "lineHeight": 18,
+                  "color": "#000000",
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-divider3",
+                "type": "hline",
+                "options": {
+                  "left": 0,
+                  "top": 9,
+                  "width": 221,
+                  "height": 0.3,
+                  "borderWidth": 0.75,
+                  "borderStyle": "solid",
+                  "borderColor": "#000000"
+                },
+                "printElementType": {
+                  "type": "hline",
+                  "title": "横线"
+                }
+              },
+              {
+                "id": "dh-upper",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 11,
+                  "width": 221,
+                  "height": 7,
+                  "formatter": "合计人民币（大写）：{UPPER(order.total)}",
+                  "fontSize": 10.5,
+                  "fontWeight": "bold",
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-lower",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 19,
+                  "width": 221,
+                  "height": 7,
+                  "formatter": "小写金额：{MONEY(order.total)}",
+                  "fontSize": 10.5,
+                  "fontWeight": "bold",
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-divider4",
+                "type": "hline",
+                "options": {
+                  "left": 0,
+                  "top": 27,
+                  "width": 221,
+                  "height": 0.3,
+                  "borderWidth": 0.75,
+                  "borderStyle": "solid",
+                  "borderColor": "#000000"
+                },
+                "printElementType": {
+                  "type": "hline",
+                  "title": "横线"
+                }
+              },
+              {
+                "id": "dh-shipper",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 29,
+                  "width": 110,
+                  "height": 7,
+                  "formatter": "发货人：{order.shipper}",
+                  "fontSize": 10.5,
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-driver",
+                "type": "text",
+                "options": {
+                  "left": 110,
+                  "top": 29,
+                  "width": 111,
+                  "height": 7,
+                  "formatter": "送货人：{order.driver}",
+                  "fontSize": 10.5,
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "textAlign": "right",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-sign1",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 38,
+                  "width": 221,
+                  "height": 8,
+                  "formatter": "收货人签字：__________________　　　　日期：______年____月____日",
+                  "fontSize": 10.5,
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-sign2",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 48,
+                  "width": 221,
+                  "height": 8,
+                  "formatter": "仓库签收：____________________　　　　盖章：",
+                  "fontSize": 10.5,
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-copyhint",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 60,
+                  "width": 221,
+                  "height": 6,
+                  "formatter": "{order.copyHint}",
+                  "fontSize": 9,
+                  "lineHeight": 13.5,
+                  "color": "#000000",
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-printed",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 67,
+                  "width": 221,
+                  "height": 6,
+                  "formatter": "打印时间：{order.printedAt}",
+                  "fontSize": 9,
+                  "lineHeight": 13.5,
+                  "color": "#000000",
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              }
+            ]
+          }
+        ]
+      },
+  },
   // ───────────────────────── 示例：图表数据标签（A5 横向 · 柱状图 + 饼图） ─────────────────────────
   {
     id: 'chart-label-demo',

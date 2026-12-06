@@ -43,4 +43,5 @@ export const TEMPLATE_TYPE_PROFILES: Record<string, TemplateTypeProfile> = {
   receipt: profile(TEMPLATE_TYPE_OPTIONS[2]),
   invoice: profile(TEMPLATE_TYPE_OPTIONS[3]),
   healthReport: profile(TEMPLATE_TYPE_OPTIONS[4]),
+  triplicate: profile(TEMPLATE_TYPE_OPTIONS[5]),
 }

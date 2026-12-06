@@ -7,4 +7,5 @@ export const TEMPLATE_TYPE_OPTIONS: PrintTemplateTypeOption[] = [
   { value: 'receipt', label: '小票模板' },
   { value: 'invoice', label: '发票模板' },
   { value: 'healthReport', label: '体检报告模板' },
+  { value: 'triplicate', label: '三联单模板' },
 ]
