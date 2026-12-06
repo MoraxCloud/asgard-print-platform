@@ -26,4 +26,29 @@ describe('detectInstalledFontFamilies', () => {
     const { detectInstalledFontFamilies } = await loadWithExecFile('', new Error('ENOENT'))
     expect(await detectInstalledFontFamilies()).toEqual([])
   })
+
+  it('fresh: true 绕过缓存并回写新结果', async () => {
+    const cp = await import('node:child_process')
+    const { detectInstalledFontFamilies } = await loadWithExecFile('Old Font\n')
+    expect(await detectInstalledFontFamilies()).toEqual(['Old Font'])
+
+    vi.mocked(cp.execFile).mockImplementation(((_cmd: unknown, _args: unknown, _opts: unknown, cb: Callback) =>
+      cb(null, 'New Font\n', '')) as never)
+
+    expect(await detectInstalledFontFamilies()).toEqual(['Old Font'])
+    expect(await detectInstalledFontFamilies({ fresh: true })).toEqual(['New Font'])
+    expect(await detectInstalledFontFamilies()).toEqual(['New Font'])
+  })
+
+  it('首次探测失败后，fresh 可恢复', async () => {
+    const cp = await import('node:child_process')
+    const { detectInstalledFontFamilies } = await loadWithExecFile('', new Error('ENOENT'))
+    expect(await detectInstalledFontFamilies()).toEqual([])
+
+    vi.mocked(cp.execFile).mockImplementation(((_cmd: unknown, _args: unknown, _opts: unknown, cb: Callback) =>
+      cb(null, 'Late Font\n', '')) as never)
+
+    expect(await detectInstalledFontFamilies()).toEqual([])
+    expect(await detectInstalledFontFamilies({ fresh: true })).toEqual(['Late Font'])
+  })
 })

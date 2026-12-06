@@ -4,9 +4,16 @@ import { normalizeFontQuery } from '@worm-print-platform/core'
 
 let cached: Promise<readonly string[]> | undefined
 
-/** 进程级缓存：字体清单不会在请求间变化，避免每个请求都起子进程 */
-export function detectInstalledFontFamilies(): Promise<readonly string[]> {
-  if (cached) return cached
+export interface DetectInstalledFontOptions {
+  /** true 时跳过进程缓存，重新执行 fc-list 并把结果写回缓存 */
+  fresh?: boolean
+}
+
+/** 进程级缓存：字体清单不会在请求间变化，避免每个请求都起子进程；fresh 用于运行期新增字体后的主动刷新 */
+export function detectInstalledFontFamilies(
+  options: DetectInstalledFontOptions = {},
+): Promise<readonly string[]> {
+  if (!options.fresh && cached) return cached
   cached = new Promise(resolve => {
     execFile('fc-list', ['--format=%{family}\n'], { maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {
       if (err) {
