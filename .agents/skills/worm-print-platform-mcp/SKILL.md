@@ -28,6 +28,16 @@ description: Use when 用户需要通过浏览器设计器、桌面客户端和 
 
 配置见 [桌面客户端接入](references/desktop.md)。模板字段与单位见 [模板 Schema](references/template-schema.md)，常见纸张布局见 [布局配方](references/layout-recipes.md)。
 
+**针式打印机（点阵）必读**：出现下列任一信号时，先读 [针式打印机优化专题](references/dot-matrix-printing.md)
+再改元素属性——① 用户提到针式、点阵、多联/三联单、241 系列、复写纸、连续纸；② 即将编辑或生成的模板
+`paperSize` 为 `DOT_FULL` / `DOT_HALF` / `DOT_THIRD`。该篇给出字号/字重/线宽/内边距/条码 DPI 的针式档位、
+改写边界、改完自检清单与「症状 → 属性」反查表。针式不会因为换了纸型就自动变好，必须逐属性落实。
+
+**条形码必读**：新增或调整 `barcode` 元素、表格 `cellType: 'barcode'` 单元格，或用户反馈条码扫不出、
+条宽忽宽忽窄、放不下时，先读 [条形码打印优化专题](references/barcode-printing.md)。该篇给出按打印机类型
+（热敏 / 激光 / 针式 / 喷墨）选 `printerDpi` 的对照、按码制与位数折算条宽的公式与速查表、放不下时的处理
+顺序，以及自检清单与「症状 → 属性」反查表。条码宽度由 `barWidth` 与模块数决定，**元素框再大也不会让条变粗**。
+
 ## 2. 实时修改主流程
 
 1. 调用 `print_list_open_templates`；有多个页面时必须选择目标 `sessionId`，不要猜测。
@@ -54,6 +64,8 @@ description: Use when 用户需要通过浏览器设计器、桌面客户端和 
 ## 4. 硬约束
 
 - 坐标和尺寸使用 mm；`fontSize`、`lineHeight`、`borderWidth` 使用 pt；条码模块数不是长度。
+- **针式纸（`DOT_*`）不受 §4 其余默认值保护**：元素默认字号 12pt、横竖线 0.75pt、表格内边距 1mm 是按屏幕/激光纸定的，`0.75pt ≈ 0.26mm` 在 180dpi 下不足两个针点，直接沿用会断续；针式场景按[针式打印机优化专题](references/dot-matrix-printing.md)的档位显式写值。
+- **条形码的 `printerDpi` 填错不会报错**：契约只校验 `min: 1`，没有枚举。填了与实际机型不符的 DPI 会让条宽按错误网格取整、扫码率下降。按[条形码打印优化专题](references/barcode-printing.md) §2 对照实际机型填写；热敏常见 203，针式 180/360，激光不填或 600。
 - 表达式写 `{order.no}` 或 `{MONEY(amount)}`，不写 `${...}` 或 JavaScript 控制流。
 - 模板只描述版式，业务数据单独提供；保留宿主已有业务字段和未要求修改的布局。
 - **手排 elements 整份写回时按[设计态兜底](references/template-schema.md)给默认值**：码类 `testData`、表格非空 `tableRows` + `tableColWidths`、图片 `src`——否则画布不显示真实内容（码只出文字、表格无行、图片只有占位框）；`print_draft_template` 生成的元素已由元素工厂补默认值，无需重复给。
