@@ -18,6 +18,8 @@ export type ServerErrorCode =
   | 'SESSION_DISCONNECTED'
   | 'REVISION_CONFLICT'
   | 'INVALID_TEMPLATE'
+  /** 本机内核不支持全量字体枚举（Local Font Access API 不可用） */
+  | 'FONT_QUERY_UNSUPPORTED'
   | 'INTERNAL'
 
 /** SDK 本地产生的错误码（服务端不会发送） */
@@ -164,7 +166,17 @@ export const MESSAGE_TYPES = {
   TEMPLATE_DETACH: 'template.detach',
   TEMPLATE_GET: 'template.get',
   TEMPLATE_APPLY: 'template.apply',
+  FONTS_QUERY: 'fonts.query',
 } as const
+
+/** fonts.query 请求 payload（浏览器 → 桌面端）：无参，取本机全部字体族名 */
+export interface FontsQueryRequest {}
+
+/** fonts.query 响应 payload：每个族名对应本机一个可用的 CSS font-family 值 */
+export interface FontsQueryResponsePayload {
+  /** 去重后的族名，保留系统返回的首次写法 */
+  families: string[]
+}
 
 /** 桌面端主动请求的 id 前缀：与浏览器侧请求 id（现有格式）互不碰撞 */
 export const SERVER_REQUEST_ID_PREFIX = 'srv-'
