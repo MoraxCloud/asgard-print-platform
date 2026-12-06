@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process'
 import { normalizeFontQuery } from '@worm-print-platform/core'
 
 let cached: Promise<readonly string[]> | undefined
-/** 最近一次成功探测结果：fresh 失败时回退到它，避免查询接口清空渲染路径的可用字体 */
+/** 最新一次探测的成功结果：fresh 失败时回退到它，避免查询接口清空渲染路径的可用字体 */
 let lastSuccess: readonly string[] | undefined
 let probeGeneration = 0
 
@@ -43,8 +43,10 @@ export function detectInstalledFontFamilies(
       seen.add(key)
       families.push(family)
     }
-    lastSuccess = families
-    if (generation === probeGeneration) cached = Promise.resolve(families)
+    if (generation === probeGeneration) {
+      lastSuccess = families
+      cached = Promise.resolve(families)
+    }
     resolveProbe(families)
   })
 
