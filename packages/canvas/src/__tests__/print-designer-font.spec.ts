@@ -182,3 +182,81 @@ describe('print-designer 模板字体回退（effective fonts）', () => {
     ])
   })
 })
+
+describe('print-designer 页面字体同步（R1 BLOCK 1）', () => {
+  it('删除唯一声明某字体的页面后重注 @font-face，并从候选移除', async () => {
+    const el = mount()
+    el.template = multiTemplate([
+      [font('Page One', '/fonts/page-one.woff2')],
+      [font('Page Two', '/fonts/page-two.woff2')],
+    ])
+    expect(fontCss(el)).toContain('/fonts/page-two.woff2')
+    const store = (el as unknown as { store: any }).store
+    // 第 2 页是唯一声明 Page Two 的页面
+    store.deletePage(1)
+    // 页面字体声明变化后，shadow 与宿主文档的 @font-face 都要重注
+    expect(fontCss(el)).not.toContain('/fonts/page-two.woff2')
+    expect(hostCss(el)).not.toContain('/fonts/page-two.woff2')
+    expect(fontCss(el)).toContain('/fonts/page-one.woff2')
+    // 下拉候选与 @font-face 同源：已删页面的字体不再出现
+    const labels = await openFontList(el)
+    expect(labels).toContain('Page One')
+    expect(labels).not.toContain('Page Two')
+  })
+
+  it('新增声明新字体的页面后同样重注', () => {
+    const el = mount()
+    const store = (el as unknown as { store: any }).store
+    store.addPage()
+    expect(fontCss(el)).toBe('')
+    // 直接往新页写字体声明（等价于装载含该字体的页面模板）后走 store 结构变更路径
+    store.pages[1]!.fonts = [font('Page Two', '/fonts/page-two.woff2')]
+    store.emit(false)
+    expect(fontCss(el)).toContain('/fonts/page-two.woff2')
+  })
+
+  it('字体未变化的普通 store 变更不重注 @font-face', () => {
+    const el = mount()
+    el.template = templateWith([font('Template Serif', '/fonts/tpl-serif.woff2')])
+    const style = (el as any).fontFaceStyle as HTMLStyleElement
+    // 哨兵：若被重注，textContent 会被覆盖回 css 文本
+    style.textContent = '/* sentinel */'
+    const store = (el as unknown as { store: any }).store
+    store.addElement('text', { left: 5, top: 5, width: 20, height: 8 })
+    expect(style.textContent).toBe('/* sentinel */')
+    // 字体真的变了才重注
+    store.pages[0]!.fonts = [font('Another Serif', '/fonts/another.woff2')]
+    store.emit(false)
+    expect(style.textContent).toContain('/fonts/another.woff2')
+  })
+})
+
+describe('print-designer 格式刷字体过滤（R1 BLOCK 2）', () => {
+  function painterFixture() {
+    const el = mount()
+    el.template = templateWith([font('Template Serif', '/fonts/tpl-serif.woff2')])
+    const store = (el as unknown as { store: any }).store
+    const src = store.addElement('text', { left: 10, top: 10, width: 30, height: 8 })
+    const dst = store.addElement('text', { left: 50, top: 10, width: 30, height: 8 })
+    store.updateElement(dst.id, { fontFamily: 'SimHei' })
+    return { el, store, src, dst }
+  }
+
+  it('源元素未声明的 fontFamily 不传播，目标保留原字体', () => {
+    const { el, store, src, dst } = painterFixture()
+    store.updateElement(src.id, { fontFamily: 'Zapfino' })
+    store.select(new Set([src.id]))
+    expect((el as any).format.pickPainterSource()).toBe(true)
+    store.select(new Set([dst.id]))
+    expect(dst.options.fontFamily).toBe('SimHei')
+  })
+
+  it('源元素已声明的字体正常复制', () => {
+    const { el, store, src, dst } = painterFixture()
+    store.updateElement(src.id, { fontFamily: 'Template Serif' })
+    store.select(new Set([src.id]))
+    expect((el as any).format.pickPainterSource()).toBe(true)
+    store.select(new Set([dst.id]))
+    expect(dst.options.fontFamily).toBe('Template Serif')
+  })
+})
