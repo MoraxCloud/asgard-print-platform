@@ -11142,7 +11142,7 @@ export const SAMPLES = [
     id: 'font-test',
     name: '字体测试',
     group: '字体',
-    desc: '同一句样例文本分别用在线字体（同源 @font-face）、系统已装字体、以及粗体资源缺失后的回退渲染，用于对照字体是否真正生效。',
+    desc: '同一句样例文本分别用在线字体（同源 @font-face）、本机离线字体（模板只声明族名、不传 files）、以及资源缺失后的回退渲染，用于对照字体是否真正生效。',
     paper: 'A4 纵向',
     fields: [],
     data: {},
@@ -11163,6 +11163,10 @@ export const SAMPLES = [
         // 族名唯一且文件不存在：@font-face 请求 404、字体无法加载，对应行落到全局兜底字体
         // （不能用同名族 + 不同字重：宿主 fontsOf() 按 family 去重，第二条声明永远拿不到）
         { family: 'FontMissing Demo', label: '缺失字体（404）', files: [{ weight: 400, url: '/fonts/not-exists.woff2' }] },
+        // 本机离线字体：不带 files，不生成 @font-face，直接落到渲染机已装的同名体（黑体 / 楷体）；
+        // 三端都装同一批字体才字面一致，没装的端按兜底字体栈渲染
+        { family: 'STHeiti', label: '黑体（本机离线）' },
+        { family: 'STKaiti', label: '楷体（本机离线）' },
       ],
       elements: [
         {
@@ -11398,6 +11402,68 @@ export const SAMPLES = [
               left: 56.4, top: 157.4, width: 133.6, height: 22,
               formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
               fontFamily: "FontMissing Demo",
+              fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-7-name',
+            type: 'text',
+            options: {
+              left: 0, top: 166.4, width: 53.4, height: 7.1,
+              formatter: 'STHeiti 黑体',
+              fontSize: 10, fontWeight: 'bold', verticalAlign: 'bottom',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-7-src',
+            type: 'text',
+            options: {
+              left: 0, top: 173.5, width: 53.4, height: 5.7,
+              formatter: '本机 · 离线字体（无 files）',
+              fontSize: 9, color: '#888888', lineHeight: 0, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-7-sample',
+            type: 'text',
+            options: {
+              left: 56.4, top: 175.8, width: 133.6, height: 22,
+              formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
+              fontFamily: "STHeiti",
+              fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-8-name',
+            type: 'text',
+            options: {
+              left: 0, top: 184.8, width: 53.4, height: 7.1,
+              formatter: 'STKaiti 楷体',
+              fontSize: 10, fontWeight: 'bold', verticalAlign: 'bottom',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-8-src',
+            type: 'text',
+            options: {
+              left: 0, top: 191.9, width: 53.4, height: 5.7,
+              formatter: '本机 · 离线字体（无 files）',
+              fontSize: 9, color: '#888888', lineHeight: 0, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-8-sample',
+            type: 'text',
+            options: {
+              left: 56.4, top: 194.2, width: 133.6, height: 22,
+              formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
+              fontFamily: "STKaiti",
               fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
             },
             printElementType: { type: 'text', title: '文本' },

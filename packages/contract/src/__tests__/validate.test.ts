@@ -61,6 +61,18 @@ describe('validateTemplateJson 结构强化（全流程手测发现的漏判）'
     expect(good.issues.filter(i => i.level === 'error')).toEqual([])
   })
 
+  it('字体声明可不写 files：只声明族名走本机离线字体，不报错', () => {
+    const noFiles = validateTemplateJson({ ...base, fonts: [{ family: 'STHeiti' }] })
+    expect(noFiles.issues.filter(i => i.level === 'error')).toEqual([])
+
+    const emptyFiles = validateTemplateJson({ ...base, fonts: [{ family: 'STKaiti', files: [] }] })
+    expect(emptyFiles.issues.filter(i => i.level === 'error')).toEqual([])
+
+    // files 一旦书写，其内部结构仍按原规则严格校验
+    const badFile = validateTemplateJson({ ...base, fonts: [{ family: 'STHeiti', files: [{ weight: 400 }] }] })
+    expect(badFile.issues.some(i => i.path === 'fonts[0].files[0].url' && i.level === 'error')).toBe(true)
+  })
+
   it('分边边框与分页配置按结构校验，不再整块放行', () => {
     const badBorder = validateTemplateJson(withElement({
       left: 0, top: 0, width: 50, height: 8, borders: { top: { width: '1' } },

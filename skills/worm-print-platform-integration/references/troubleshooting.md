@@ -117,6 +117,7 @@
 - **401 UNAUTHORIZED**：`x-render-key` 与 `RENDER_API_KEY` 不一致；密钥只在服务端/代理层注入。
 - **504 RENDER_TIMEOUT**：超过服务端 30s；复杂模板先排查图片/字体加载，宿主读取超时 ≥30s（建议 40s）。
 - **PDF 中文方块/分页错位**：渲染容器缺中文字体，装 `fonts-noto-cjk`。
+- **模板只写了 `family`、没传 `files`**：这条声明不生成 `@font-face`，出图用渲染机已装的同名体；容器里没装该族名就静默落兜底栈（字形和设计器不同）。要么在容器装字体（`fc-list` 查族名），要么给模板补 `files`。
 - **图片不显示/403**：渲染进程访问不到图片地址；相对路径用正确 `baseUrl`，内网/鉴权图片要保证渲染环境可达。
 - **浏览器起不来**：确认 `PLAYWRIGHT_CHROME_PATH`、Linux 已装 Chromium 与 `libnss3 libatk-bridge2.0-0 libx11-xcb1`，容器用 `--no-sandbox`（已默认）。
 - **前端跨域/密钥泄露**：浏览器不要直连 3001；dev 用 Vite proxy 注入密钥，生产用宿主后端反代，见 `demos/apps/vue3/vite.config.js`。
@@ -129,7 +130,7 @@
 - **`PRINTER_NOT_FOUND`**：`printerName` 不在枚举列表；先 `client.listPrinters()` 拿真实名称。
 - **`PRINTER_OFFLINE` / `PRINT_FAILED`**：打印机脱机/缺纸/驱动异常。
 - **`BUSY`**：单任务串行；宿主延时重试或自己排队，客户端不排队。
-- **静默出纸与预览分页不一致**：模板字体需在客户端电脑已安装；同一份 `templateJson + printData + baseUrl`、同一 core 版本。
+- **静默出纸与预览分页不一致**：模板字体需在客户端电脑已安装（只声明族名、无 `files` 的条目尤其依赖本机已装）；同一份 `templateJson + printData + baseUrl`、同一 core 版本。
 - **连续纸末尾多走纸/裁切**：驱动对自定义纸高有步进/舍入时用 `paperSize.height`（微米）显式覆盖。
 - **macOS 首次打不开客户端**：绿色版未签名，首次右键 → 打开。
 

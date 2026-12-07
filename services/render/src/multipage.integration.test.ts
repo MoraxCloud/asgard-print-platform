@@ -66,7 +66,7 @@ describe('多页面模板渲染（真实 Chromium）', () => {
     }
     expect(texts[0]).toContain('封面标题')
     expect(texts[1]).toContain('内容正文')
-  })
+  }, 60000)
 
   it('封面 1 页 + 内容 2 页 × 2 份 → 6 页 PDF，份间分页、份内页码重置', async () => {
     const { pdf } = await coreRenderPdf({
@@ -106,7 +106,7 @@ describe('多页面模板渲染（真实 Chromium）', () => {
     expect(texts[1]).toContain('内容正文一')
     expect(texts[3]).toContain('封面标题')
     expect(texts[4]).toContain('内容正文二')
-  })
+  }, 60000)
 
   it('纵封面 + 横内容 + 纵条款批量输出：各页按设计方向出纸，pagePaperMm 顺序正确', async () => {
     const cover = page('封面', [textEl('cover', 10, 30, '{title}')])

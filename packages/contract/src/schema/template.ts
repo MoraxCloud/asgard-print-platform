@@ -68,7 +68,11 @@ const watermarkSchema = z.object({
   tileHeight: z.number().finite().min(100).optional(),
 }).catchall(z.unknown())
 
-/** 模板级字体声明（core print/fonts.ts:6-24）：family 必填，files[].url 必填 */
+/**
+ * 模板级字体声明（core print/fonts.ts:6-24）：family 必填。
+ * files 可缺省——表示不随模板分发字体文件，直接用渲染机已装的同名离线字体，
+ * 本机没有该族名时按兜底字体栈渲染；一旦书写，files[].url 仍必填。
+ */
 const fontFileSchema = z.object({
   url: z.string(),
   weight: z.number().finite().optional(),
@@ -78,7 +82,7 @@ const fontFileSchema = z.object({
 const fontDeclarationSchema = z.object({
   family: z.string(),
   label: z.string().optional(),
-  files: z.array(fontFileSchema),
+  files: z.array(fontFileSchema).optional(),
 }).catchall(z.unknown())
 
 /** 按元素 schema 构造单页模板 schema：校验器据此切换 legacy / strict 的类型闸门 */

@@ -123,7 +123,9 @@ import type { TemplateData } from '@worm-print-platform/canvas/vue3'
 
 ### 字体（离线预设，只选已声明字体）
 
-`fonts` 可选：宿主可注入 `readonly PrintFontDeclaration[]`（`{ family, label?, files[] }`），未注入时设计器回退当前模板的 `fonts[]`（单页取该页声明，多页按 `family` 合并）；宿主注入（含显式空数组）优先。
+`fonts` 可选：宿主可注入 `readonly PrintFontDeclaration[]`（`{ family, label?, files? }`），未注入时设计器回退当前模板的 `fonts[]`（单页取该页声明，多页按 `family` 合并）；宿主注入（含显式空数组）优先。
+
+`files` 可缺省：只声明族名的条目**不生成 `@font-face`**，直接落到设计器所在机器已装的同名离线字体；本机没有该族名时按兜底字体栈渲染，候选里仍照常可选（条目按 `family` 声明，不校验文件是否存在）。
 
 - 字体下拉**只允许选择模板/宿主已声明的字体**：输入过滤只用于定位已声明字体，提交值始终是 `family`（`label` 只作展示名与搜索）；清单外族名不再接受手工输入，写错族名不会被静默写进模板。
 - 旧模板里已有的任意 `fontFamily` 照常渲染并保留原值；当前值未随模板声明时，下拉以「未随模板提供」提示，不静默清除、不改写保存值。
@@ -134,6 +136,9 @@ import type { TemplateData } from '@worm-print-platform/canvas/vue3'
 ```ts
 // 宿主注入（优先于模板声明）；不注入则用模板 fonts[]
 el.fonts = [{ family: 'Brand Sans', label: '品牌字体', files: [{ url: '/fonts/brand-sans.woff2' }] }]
+
+// 不传 files：用本机已装的同名离线字体（三端都装了才字面一致）
+el.fonts = [...el.fonts, { family: 'STHeiti', label: '黑体' }]
 ```
 
 自定义外观：外壳 8 个 `::part` 挂钩 + 55 个 `--pd-*` 主题令牌（权威定义在 `@worm-print-platform/core/styles/theme.css`）。契约版本遵守语义化，`src/__tests__/host-contract.spec.ts` 做漂移检测。

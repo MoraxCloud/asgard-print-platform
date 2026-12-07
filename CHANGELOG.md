@@ -2,6 +2,7 @@
 
 ## V1.6.7(待发布)
 
+- **字体声明可省略 `files`（本机离线字体）**：模板 `fonts[]` 条目现在只写 `family` 即可，`files` 缺省或为空表示不随模板分发字体文件——出图端不再生成 `@font-face`，由 CSS 字体栈落到渲染机已装的同名体（实测 macOS 上 `STHeiti` / `STKaiti` 分别内嵌为 `STHeitiSC-Medium` / `STKaitiSC-Regular`），本机没有该族名时按兜底字体栈渲染，不报错、不阻塞出图；`files` 一旦书写，`files[].url` 仍必填。这条路径不保证三端字面一致，适用于「三端装有同一批字体」的内网/受控环境。
 - **字体下拉改为 catalog-only**：`canvas` 字体下拉只列模板/宿主已声明的字体，删除「自定义」自由录入与 Enter 直接写入，清单外族名不再落模板；空清单、搜索无命中、未知旧值分别给出不可提交提示（新增 `fontSelect.emptyCatalog` / `fontSelect.noMatch` / `fontSelect.notDeclared` 语义键，三语同步），清除行与既有键盘 / aria / 浮层行为不变。
 - **模板字体作为 effective fonts 回退**：宿主未注入 `fonts` 时，设计器从当前模板 `fonts[]` 读取字体声明（单页取该页、多页按 `family` 合并）并用于 `@font-face`、`preferInstalledFonts` 探测与字体下拉候选；宿主注入（含显式空数组）仍优先，装载模板后立即重注 `@font-face`。`templateJsonWithFonts()` 与 `get fonts()` 的宿主写回/注入语义不变。
 - **旧模板兼容**：已有任意 `fontFamily` 照常渲染并原值保留，未随模板声明的族名提示「未随模板提供」，不静默清除、不改写保存值；模板与宿主都未声明字体时使用全局兜底字体栈，此时不保证三端字面一致——需要一致请由宿主随 Web / 渲染服务 / 客户端制品分发字体文件并在模板 `fonts[]` 声明。

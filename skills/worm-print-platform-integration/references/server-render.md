@@ -39,6 +39,8 @@
 
 浏览器预览与服务端 PDF 分页一致的前提：同一份 `templateJson`、同一份 `printData`、同一个 `baseUrl`（及字体基址），以及渲染环境装了与设计时一致的中文字体。
 
+模板 `fonts[]` 里**只写 `family`、不传 `files`** 的条目走的就是这条前提：不生成 `@font-face`，出图直接用渲染容器已装的同名体，容器没装就静默落兜底栈。容器默认只预装 `fonts-noto-cjk`，所以要用 `STHeiti` 这类族名必须先把字体装进容器（挂载 + `fc-cache -f`，`GET /fonts` 可查族名），或者给模板补 `files` 让字体随宿主分发。
+
 ## 3. 部署
 
 ### 环境变量
@@ -120,5 +122,6 @@ return resp.body();                          // application/pdf
 - [ ] Linux 已装 Chromium 与 `fonts-noto-cjk`，`PLAYWRIGHT_CHROME_PATH` 指向正确。
 - [ ] 宿主读取超时 ≥ 30s（建议 40s），请求体上限覆盖模板+数据（服务端上限 10MB）。
 - [ ] 模板内图片/字体 URL 对渲染进程可访问（相对路径 + 正确 `baseUrl` / `fontBaseUrl`）。
+- [ ] 模板 `fonts[]` 里无 `files` 的族名在容器内确实存在（`GET /fonts` 或 `fc-list` 核对），否则会静默落兜底字体。
 - [ ] 前端不直连 3001、不包含密钥；经同源代理访问。
 - [ ] 同一模板在浏览器预览与服务端 PDF 的分页一致（同 templateJson/printData/baseUrl/字体）。

@@ -20,7 +20,11 @@ export interface PrintFontDeclaration {
   family: string
   /** 设计器下拉里的显示名；缺省用 family */
   label?: string
-  files: readonly PrintFontFile[]
+  /**
+   * 字体文件；缺省或空数组表示「不随模板分发」——直接用渲染机已装的同名离线字体，
+   * 本机没有该族名时按全局兜底字体栈渲染（三端字面不保证一致）。
+   */
+  files?: readonly PrintFontFile[]
 }
 
 /**

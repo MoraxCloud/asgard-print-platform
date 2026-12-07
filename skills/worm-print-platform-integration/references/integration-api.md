@@ -57,7 +57,7 @@ el.addEventListener('preview', e => openPreview(e.detail)) // detail 已是当�
 | --- | --- |
 | `template` | 写入模板（对象 / JSON 串）；getter 读回当前画布 JSON 字符串 |
 | `fields` | 业务字段数组（或 JSON 串）；**只有 setter**，读回用 `el.store.fields` |
-| `fonts` | 模板级字体声明数组，注入 `@font-face` 并随保存写回模板 |
+| `fonts` | 模板级字体声明数组 `{ family, label?, files? }`，注入 `@font-face` 并随保存写回模板；`files` 可缺省——只声明族名时不生成 `@font-face`，直接落设计器所在机器已装的同名体（没装走兜底栈）。不注入时回退模板 `fonts[]` |
 | `designData` | 设计态示例数据（单对象 / 数组信封 / JSON 串），供插件按真实数据预览 |
 | `isEdit` / `showHelp` | 布尔开关，同时写 `is-edit` / `show-help` attribute |
 | `showPreview` / `showSave` | 工具栏「预览 / 保存」按钮显隐，默认显示，置 `false` 隐藏；同时写 `show-preview` / `show-save` attribute。隐藏只影响按钮出图，`save()` 方法与 `save` / `preview` 事件照常可用（宿主自定义打印/预览业务的旁路） |
