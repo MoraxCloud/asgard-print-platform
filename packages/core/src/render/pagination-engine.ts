@@ -175,6 +175,17 @@ export function splittableDesignBottom(el: FollowJudgementInput): number {
 }
 
 /**
+ * @deprecated 跟随区机制已移除（表格尾元素改为按设计坐标保留）。
+ * 该入口仅为下游编译兼容保留到下一个 major 版本：现实现恒返回空集合，
+ * 调用方不应再依据返回值做旋转/编组判定，需要分页归属请读 `paginate` 的产物。
+ */
+export function collectFollowMemberIds<E extends { id?: string }>(
+  _elements: readonly E[],
+): Set<string> {
+  return new Set<string>()
+}
+
+/**
  * 分页几何判据所需的最小元素信息：内部只读这些字段。
  * 对外入口按 `E extends { id: string }` 收，core 的 TemplateElement、canvas 的 PrintElementData、
  * 宿主运行时的 RuntimeElement 都能直接传入，宿主侧不需要任何断言。

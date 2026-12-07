@@ -41,6 +41,8 @@ export * from '../render/rotation.js'
 export * from '../render/element-margin.js'
 
 // ─── 分页几何判据最小输入（与分页同源）：画布旋转入口复用同一判据 ───
+// collectFollowMemberIds 为兼容旧下游（含 worm-vue3-print 同源分叉）保留的 @deprecated 空实现
+export { collectFollowMemberIds } from '../render/pagination-engine.js'
 export type { FollowJudgementInput } from '../render/pagination-engine.js'
 
 // ─── 通用工具 ───

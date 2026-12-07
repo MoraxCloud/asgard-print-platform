@@ -207,9 +207,9 @@ export function insertRow(rows: TableRow[], index: number, position: 'above' | '
     id: `row-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     type,
     height: ref.height,
-    // 新表头行沿用相邻表头行的重复设置：漏勾会让续片只重复部分表头，多级表头结构断裂
-    ...(type === 'header'
-      ? { repeatOnPage: [rows[insertAt - 1], rows[insertAt]].find(r => r?.type === 'header')?.repeatOnPage === true }
+    // 新表头/表脚行沿用相邻同类行的重复设置：漏勾会让续片只重复部分行，多级表头或表脚块断裂
+    ...(type === 'header' || type === 'footer'
+      ? { repeatOnPage: [rows[insertAt - 1], rows[insertAt]].find(r => r?.type === type)?.repeatOnPage === true }
       : {}),
     cells: Array.from({ length: colCount }, () => createCell()),
   }

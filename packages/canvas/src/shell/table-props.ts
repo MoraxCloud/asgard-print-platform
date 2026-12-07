@@ -151,7 +151,8 @@ export function tableRowGroup(ctx: ShellCtx, el: RuntimeElement): El {
           commit({ tableRows: rows })
         }, tr(ctx, HEADER_REPEAT_TIP_KEY))
         : row.type === 'footer'
-          ? switchRow(tr(ctx, 'tableProps.k451'), row.repeatOnPage ?? false, (v) => {
+          // 表脚是整块原子：开关状态取整块（任一脚行开启即视为开启），与 countRepeatFooter 同口径
+          ? switchRow(tr(ctx, 'tableProps.k451'), rows.some(r => r.type === 'footer' && r.repeatOnPage === true), (v) => {
             setFooterRepeat(rows, v)
             commit({ tableRows: rows })
           }, tr(ctx, 'tableProps.k452'))

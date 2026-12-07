@@ -363,7 +363,8 @@ export interface PageLayout {
 
 export interface PageSection {
   elementId: string
-  type: 'element' | 'table-slice' | 'flow-list-slice'
+  /** 切片类型；`flow-group` 已随跟随区机制移除，仅为下游类型兼容保留 */
+  type: 'element' | 'table-slice' | 'flow-list-slice' | 'flow-group'
   /** table-slice 专用：渲染行起始索引（含表头行） */
   startRow?: number
   /** table-slice 专用：渲染行结束索引（不含） */
@@ -382,7 +383,16 @@ export interface PageSection {
   summary?: boolean
   /** 本节在本页内容区内的实际 top（mm）。发生换页后的内容为 0；缺省回退元素设计 top */
   renderTop?: number
-
+  /**
+   * @deprecated flow-group 已随跟随区机制移除：分页引擎不再产出该字段，
+   * 仅为下游类型兼容保留到下一个 major。
+   */
+  groupTop?: number
+  /**
+   * @deprecated flow-group 已随跟随区机制移除：分页引擎不再产出该字段，
+   * 仅为下游类型兼容保留到下一个 major。
+   */
+  followElementIds?: string[]
 }
 
 // ─── 纸张辅助 ───

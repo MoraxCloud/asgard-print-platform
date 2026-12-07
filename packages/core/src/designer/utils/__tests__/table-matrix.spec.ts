@@ -382,6 +382,14 @@ describe('表头区「每页重复」继承与联动', () => {
     expect(rows[3]!.repeatOnPage).toBeUndefined()
   })
 
+  it('insertRow 在表脚区插入的新行继承相邻表脚行的 repeatOnPage', () => {
+    const rows = makeTypedRows(['data', 'footer', 'footer'], 2)
+    rows[1]!.repeatOnPage = true
+    insertRow(rows, 1, 'below')
+    expect(rows[2]!.type).toBe('footer')
+    expect(rows[2]!.repeatOnPage).toBe(true)
+  })
+
   it('setRowType 改为 header 时继承相邻 header 行的设置', () => {
     const rows = makeTypedRows(['header', 'data', 'summary'], 2)
     rows[0]!.repeatOnPage = true

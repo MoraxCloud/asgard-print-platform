@@ -104,3 +104,12 @@ git worktree remove /tmp/wpp-pr3 --force
 ```
 
 排查经验：worktree 内反复修改同一测试文件后，若出现「只在原文件名下失败、复制成新文件名即通过」，是本机 vitest 缓存污染，清 `node_modules/.vite` 与 `node_modules/.vitest-cache` 后重跑即可，不要误判为 PR 缺陷。
+
+## 五、后续处理（2026-12-07，master）
+
+分支已合入 master（merge `0afd608`），并按评审结论在主分支完成修复：
+
+- **P1 已修**：`collectFollowMemberIds` 以 `@deprecated` 空实现保留（恒返回空集合），`PageSection` 恢复 `flow-group` 类型与 `groupTop` / `followElementIds` 可选字段，全部标注 `@deprecated`，保留到下一个 major；兼容面由 `packages/core/src/render/__tests__/deprecated-compat.spec.ts` 锁定。
+- **P2-2 已修**：`insertRow` 对 footer 行同样继承相邻同类行的 `repeatOnPage`；画布「表脚每页重复」开关改读整块状态，与 `countRepeatFooter` 的 `some` 口径一致，见 `packages/canvas/src/shell/__tests__/table-row-repeat.spec.ts`。
+- **P2-1 复核后不改代码**：master 上重复表头超页同样是 `throw`（`diagnostic.pagination.repeatHeaderOverflow`），表脚 `throw` 与既有的表格行段口径一致。原文「重复表头一直走 warnings」不成立——`warnings` 目前只承载旋转元素页首裁切提示。是否把两类行段溢出统一降级为 warning，仍需产品/契约侧拍板，另立任务。
+- **P3 未处理**：`.agents/skills/` 安装副本与 `skills/` 源的跟随区口径差异属存量问题，另行清理。
