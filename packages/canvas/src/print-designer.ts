@@ -5,7 +5,7 @@ import {
   calcResizeRect, computeFitScale, computeAdsorb, findMainCell, FIT_SCALE_MIN_PERCENT,
   generateId, getPaperDimensions, MIN_SCALE_PERCENT, mmToPx, nextWheelScale, pxToMm, resolveElementBoxes,
 } from '@worm-print-platform/core/designer'
-import { buildFontFaceCss, filterFontDeclarations, normalizeTemplate, validateTiling, collectPrintWarnings } from '@worm-print-platform/core'
+import { buildFontFaceCss, filterFontDeclarations, mergeFontDeclarations, normalizeTemplate, validateTiling, collectPrintWarnings } from '@worm-print-platform/core'
 import { detectInstalledFontFamilies, fitTextNode } from '@worm-print-platform/core/browser'
 import { getElementUIEntries, subscribeElementUIRegistry } from '@worm-print-platform/plugin-kit'
 import {
@@ -540,24 +540,41 @@ export class PrintDesignerElement extends HTMLElement {
   }
 
   /**
+   * effective fonts：设计期真正生效的字体声明。
+   * 宿主注入 `fonts`（含显式空数组）时以宿主为准；未注入时回退当前模板的 `fonts[]`
+   * ——单页取该页声明，多页按 family 合并；两者都没有即空数组（走全局兜底字体栈）。
+   */
+  private effectiveFonts(): readonly PrintFontDeclaration[] {
+    if (this._fonts !== undefined) return this._fonts
+    const pages = this.store?.pages ?? []
+    if (!pages.length) return []
+    if (pages.length === 1) return pages[0]!.fonts ?? []
+    // mergeFontDeclarations 只读取 pages[].fonts；designer 与 render 两端的 TemplateData 元素类型不同，
+    // 这里按「字体声明页」收窄后交给 core 的合并实现，保持单一合并口径。
+    const declaredPages = pages.map(page => ({ fonts: page.fonts }))
+    return mergeFontDeclarations(declaredPages as unknown as Parameters<typeof mergeFontDeclarations>[0])
+  }
+
+  /**
    * 注入 @font-face：既进 shadow root（画布文档内），也进宿主文档 head。
    * 原因：`@font-face` 只在文档作用域参与字体加载，shadow 内单独声明不会触发下载，
    * 只挂 shadow 会出现「computed font-family 正确但字形回落」。Vue 3 轨本身就注到 document。
    */
   private applyFontFace() {
+    const fonts = this.effectiveFonts()
     if (this._preferInstalledFonts && this._installedFontFamilies === null) {
       // 不能用 ownerDocument 探测：它已被 applyFontFace 注入全量 @font-face，
       // 量到的宽度来自 Web 字体而不是本机安装，会把「已加载」误判成「已安装」。
       const isolated = this.ownerDocument.implementation.createHTMLDocument('worm-font-detect')
       this._installedFontFamilies = detectInstalledFontFamilies(
         isolated,
-        this._fonts?.map(font => font.family) ?? [],
+        fonts.map(font => font.family),
       )
     }
-    const fonts = this._preferInstalledFonts
-      ? filterFontDeclarations(this._fonts, this._installedFontFamilies ?? [])
-      : this._fonts
-    const css = buildFontFaceCss(fonts)
+    const effective = this._preferInstalledFonts
+      ? filterFontDeclarations(fonts, this._installedFontFamilies ?? [])
+      : fonts
+    const css = buildFontFaceCss(effective)
     if (!css) {
       this.fontFaceStyle?.remove()
       this.fontFaceStyle = null
@@ -669,8 +686,12 @@ export class PrintDesignerElement extends HTMLElement {
   private applyTemplate(v: unknown) {
     if (!v) return
     const parsed = typeof v === 'string' ? JSON.parse(v) : v
-    if (this.store) this.store.loadTemplate(parsed)
-    else this.setAttribute('template', JSON.stringify(parsed))
+    if (!this.store) { this.setAttribute('template', JSON.stringify(parsed)); return }
+    this.store.loadTemplate(parsed)
+    // 模板装载后 fonts[] 可能变化：立即按新 effective fonts 重注 @font-face，
+    // 本机已装族名缓存也随候选集失效（与 fonts setter 同口径）。
+    this._installedFontFamilies = null
+    this.applyFontFace()
   }
 
   // ─── 表达式编辑器 ───
@@ -821,7 +842,8 @@ export class PrintDesignerElement extends HTMLElement {
       host: {
         uploadImage: this.uploadImage,
         uploadDesignBackground: this.uploadDesignBackground,
-        fonts: this.fonts,
+        // 候选与 @font-face 同源：未注入宿主字体时用模板声明，避免「模板有字体而下拉为空」
+        fonts: this.effectiveFonts(),
         designData: this.designData,
         fields: this.store.fields,
       },

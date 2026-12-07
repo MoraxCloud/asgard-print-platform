@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { definePrintDesigner, type PrintDesignerElement } from '../print-designer'
+import { createDefaultTemplate } from '../core/default-template'
 
 let locallyInstalled: string[] = []
 
@@ -35,6 +36,45 @@ function mount() {
   return el
 }
 
+function frame() {
+  return new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+}
+
+/** 字体声明（T2 关注 family/url，weight/style 不影响本组断言） */
+function font(family: string, url = `/fonts/${family.toLowerCase().replace(/\s+/g, '-')}.woff2`) {
+  return { family, files: [{ url }] }
+}
+
+function templateWith(fonts: ReturnType<typeof font>[]) {
+  return { ...createDefaultTemplate(), fonts }
+}
+
+function multiTemplate(pages: ReturnType<typeof font>[][]) {
+  return { version: 1, pages: pages.map(fonts => ({ ...createDefaultTemplate(), fonts })) }
+}
+
+/** 设计期 @font-face（shadow root 内，即画布文档作用域） */
+function fontCss(el: PrintDesignerElement): string {
+  return (el as any).fontFaceStyle?.textContent ?? ''
+}
+
+/** 宿主文档 head 内的同一份 @font-face（shadow 内声明不触发下载） */
+function hostCss(el: PrintDesignerElement): string {
+  return (el as any).docFontFaceStyle?.textContent ?? ''
+}
+
+/** 选中一个文本元素后展开格式栏字体下拉，返回候选文案（首行是清除行） */
+async function openFontList(el: PrintDesignerElement): Promise<string[]> {
+  const store = (el as unknown as { store: any }).store
+  store.addElement('text', { left: 10, top: 10, width: 40, height: 10 })
+  store.selectOne(store.elements[0]!.id)
+  await frame()
+  const input = el.shadowRoot!.querySelector<HTMLInputElement>('.ft-font .font-select-input')!
+  input.click()
+  return [...el.shadowRoot!.querySelectorAll<HTMLElement>('.ft-font .font-select-option')]
+    .map(li => li.textContent ?? '')
+}
+
 describe('print-designer 本机字体优先', () => {
   it('开启 preferInstalledFonts 时本机已装族名不再注入 @font-face', () => {
     locallyInstalled = ['Ma Shan Zheng']
@@ -60,5 +100,85 @@ describe('print-designer 本机字体优先', () => {
     const el = mount()
     el.fonts = [{ family: 'Ma Shan Zheng', files: [{ url: '/fonts/masz.woff2' }] }]
     expect((el as any).fontFaceStyle?.textContent).toContain('/fonts/masz.woff2')
+  })
+})
+
+describe('print-designer 模板字体回退（effective fonts）', () => {
+  it('只设 template 含 fonts[]、不设 fonts：注入模板 @font-face 且下拉候选含声明族名', async () => {
+    const el = mount()
+    el.template = templateWith([font('Template Serif', '/fonts/tpl-serif.woff2')])
+    // 宿主未注入：模板声明即为 effective fonts
+    expect(fontCss(el)).toContain('/fonts/tpl-serif.woff2')
+    expect(hostCss(el)).toContain('/fonts/tpl-serif.woff2')
+    const labels = await openFontList(el)
+    expect(labels[0]).toBe('默认')
+    expect(labels).toContain('Template Serif')
+  })
+
+  it('多页模板按 family 合并各页 fonts（去重），@font-face 与候选同源', async () => {
+    const el = mount()
+    el.template = multiTemplate([
+      [font('Page One', '/fonts/page-one.woff2'), font('Shared', '/fonts/shared.woff2')],
+      [font('Shared', '/fonts/shared.woff2'), font('Page Two', '/fonts/page-two.woff2')],
+    ])
+    const css = fontCss(el)
+    expect(css).toContain('/fonts/page-one.woff2')
+    expect(css).toContain('/fonts/page-two.woff2')
+    expect(css.match(/\/fonts\/shared\.woff2/g)?.length).toBe(1)
+    const labels = await openFontList(el)
+    expect(labels.filter(label => label === 'Shared')).toHaveLength(1)
+    expect(labels).toEqual(expect.arrayContaining(['Page One', 'Page Two', 'Shared']))
+  })
+
+  it('显式注入 fonts 时覆盖模板声明：@font-face 与候选都只含宿主值', async () => {
+    const el = mount()
+    el.template = templateWith([font('Template Serif', '/fonts/tpl-serif.woff2')])
+    el.fonts = [font('Host Sans', '/fonts/host-sans.woff2')]
+    const css = fontCss(el)
+    expect(css).toContain('/fonts/host-sans.woff2')
+    expect(css).not.toContain('/fonts/tpl-serif.woff2')
+    const labels = await openFontList(el)
+    expect(labels).toContain('Host Sans')
+    expect(labels).not.toContain('Template Serif')
+    // 宿主契约不变：get fonts() 仍返回注入值
+    expect(el.fonts?.map(f => f.family)).toEqual(['Host Sans'])
+  })
+
+  it('宿主注入空数组同样优先：不再回退模板字体', () => {
+    const el = mount()
+    el.template = templateWith([font('Template Serif', '/fonts/tpl-serif.woff2')])
+    el.fonts = []
+    expect(fontCss(el)).toBe('')
+    expect(hostCss(el)).toBe('')
+  })
+
+  it('preferInstalledFonts 探测按模板回退字体进行（与 @font-face 同源）', () => {
+    locallyInstalled = ['Ma Shan Zheng']
+    const el = mount()
+    el.template = templateWith([
+      font('Ma Shan Zheng', '/fonts/masz.woff2'),
+      font('Demo', '/fonts/demo.woff2'),
+    ])
+    el.preferInstalledFonts = true
+    const css = fontCss(el)
+    expect(css).not.toContain('/fonts/masz.woff2')
+    expect(css).toContain('/fonts/demo.woff2')
+  })
+
+  it('未注入 fonts 时 getTemplateJson 保留模板原有 fonts[]（单页与多页）', () => {
+    const el = mount()
+    const single = templateWith([font('Template Serif', '/fonts/tpl-serif.woff2')])
+    el.template = single
+    expect(JSON.parse(el.getTemplateJson()).fonts).toEqual(single.fonts)
+
+    const multi = multiTemplate([
+      [font('Page One', '/fonts/page-one.woff2')],
+      [font('Page Two', '/fonts/page-two.woff2')],
+    ])
+    el.template = multi
+    const saved = JSON.parse(el.getTemplateJson())
+    expect(saved.pages.map((p: any) => p.fonts)).toEqual([
+      multi.pages[0]!.fonts, multi.pages[1]!.fonts,
+    ])
   })
 })

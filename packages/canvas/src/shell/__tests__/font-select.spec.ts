@@ -11,7 +11,7 @@ const FONTS = [
 ]
 const FAMILIES = FONTS.map(f => f.family)
 
-// 提示行文案（cat.log-only：三语由 core 语义键提供，测试锁定 zh-CN 基线）
+// 提示行文案（catalog-only：三语由 core 语义键提供，测试锁定 zh-CN 基线）
 const notDeclared = (v: string) => `${v}（未随模板提供）`
 const EMPTY_CATALOG = '模板未声明字体，将使用全局兜底字体栈；请由宿主或模板提供离线字体'
 const NO_MATCH = '无匹配字体；仅可选择模板已声明的字体'
