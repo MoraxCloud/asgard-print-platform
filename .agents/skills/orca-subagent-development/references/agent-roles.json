@@ -1,8 +1,14 @@
 {
   "schema_version": 1,
-  "version": 2,
+  "version": 3,
   "updated": "2026-12-07",
   "changelog": [
+    {
+      "date": "2026-12-07",
+      "change": "v3：删除 implementer 席位、skills_by_extension、scoring 与 retired；仅保留只读席位",
+      "reason": "用户决定与 worm-base-ai v2 对齐：实施一律主 Agent 内联，Orca 只承担只读讨论与合入前盲审",
+      "evidence": "worm-base-ai/.agents/skills/orca-subagent-development（v2.0.0）；docs/collab/2026-12-07-offline-font-strategy/ledger.md"
+    },
     {
       "date": "2026-12-07",
       "change": "initial",
@@ -160,29 +166,6 @@
       "extra_required_skills": ["worm-print-platform-mcp"]
     },
     {
-      "role": "implementer",
-      "read_only": false,
-      "agents": [
-        { "agent": "codebuddy", "transport": "cli", "model": "hy4flash-free", "tier": "free", "priority": 1 },
-        { "agent": "opencode", "transport": "orca", "model": "opencode/deepseek-v4.1-flash-free", "tier": "free", "priority": 2 },
-        { "agent": "pi", "transport": "cli", "model": "default", "tier": "free", "priority": 3 },
-        { "agent": "codex", "transport": "orca", "model": "config", "tier": "paid", "priority": 4 },
-        { "agent": "claude", "transport": "orca", "model": "default", "tier": "paid", "priority": 5 }
-      ],
-      "extra_required_skills": [],
-      "skills_by_extension": {
-        ".vue": ["worm-print-platform-integration"],
-        ".ts": ["worm-print-platform-integration"],
-        ".json": ["print-template-json"],
-        "path:packages/i18n": ["worm-print-platform-i18n"],
-        "path:packages/mcp": ["worm-print-platform-mcp"],
-        "path:clients/client": ["worm-print-platform-mcp"],
-        "path:marketplace/plugins": ["worm-print-platform-integration"],
-        "cross_package": ["worm-print-platform-integration"],
-        "release": ["releasing-official-version"]
-      }
-    },
-    {
       "role": "red-team",
       "read_only": true,
       "agents": [
@@ -195,17 +178,7 @@
   ],
   "fallback_policy": [
     "优先级从 1 开始依次尝试；失败原因写入 ledger 备注。",
-    "CLI 通道（qoder/qodercn/codebuddy/pi）无邮箱与决策门；用于实施时必须在该 task 的独立 worktree 内执行。",
-    "全部 agent 不可用：主 Agent 内联实施或顺序扮演角色，产物标注「独立性不足」。",
+    "只读席位全部不可用：主 Agent 自检，ledger 标注「独立性不足」。",
     "映射引用的技能未安装：退回内置视角，标注 role=fallback，并在 ledger 备注缺失技能名。"
-  ],
-  "scoring": {
-    "weights": { "success": 0.6, "compliance": 0.2, "rework": 0.2 },
-    "demote_below": 0.7,
-    "demote_consecutive": 3,
-    "promote_above": 0.9,
-    "promote_consecutive": 5,
-    "min_samples": 3
-  },
-  "retired": []
+  ]
 }

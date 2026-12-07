@@ -1,4 +1,4 @@
 # 多 Agent 协作 ledger
 
-| task | role | agent | model | transport | dispatch | state | verdict | skills_ok | rework | branch | report | review | 备注 |
-|------|------|-------|-------|-----------|----------|-------|---------|-----------|--------|--------|--------|--------|------|
+| task | role | agent | dispatch | verdict | 证据 | 备注 |
+|------|------|-------|----------|---------|------|------|
