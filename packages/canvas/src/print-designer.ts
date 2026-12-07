@@ -5,7 +5,7 @@ import {
   calcResizeRect, computeFitScale, computeAdsorb, findMainCell, FIT_SCALE_MIN_PERCENT,
   generateId, getPaperDimensions, MIN_SCALE_PERCENT, mmToPx, nextWheelScale, pxToMm, resolveElementBoxes,
 } from '@worm-print-platform/core/designer'
-import { buildFontFaceCss, filterFontDeclarations, normalizeTemplate, validateTiling, collectPrintWarnings } from '@worm-print-platform/core'
+import { buildFontFaceCss, filterFontDeclarations, mergeFontDeclarations, normalizeFontCatalog, normalizeFontQuery, normalizeTemplate, validateTiling, collectPrintWarnings } from '@worm-print-platform/core'
 import { detectInstalledFontFamilies, fitTextNode } from '@worm-print-platform/core/browser'
 import { getElementUIEntries, subscribeElementUIRegistry } from '@worm-print-platform/plugin-kit'
 import {
@@ -420,14 +420,27 @@ export class PrintDesignerElement extends HTMLElement {
     // HTML 声明式 attribute 在升级前就可能挂上：attributeChangedCallback 通常已写入，这里兜住解析顺序差异
     if (d && this._designData === undefined) this._designData = normalizeDesignData(d)
     this.store = new DesignerStore(opts)
-    this.format = new FormatToolbar(this.store)
+    // 格式刷只传播模板/宿主已声明的字体（catalog-only）：旧模板里未声明的族名不得通过刷取扩散
+    this.format = new FormatToolbar(this.store, {
+      isFontAllowed: family => {
+        const key = family?.trim()
+        if (!key) return true
+        const query = normalizeFontQuery(key)
+        return normalizeFontCatalog(this.effectiveFonts())
+          .some(item => normalizeFontQuery(item.family) === query)
+      },
+    })
     // 格式刷的触发点是「选中集变化」（Vue 3 轨 useFormatPainter 的 watch(selectedIds)）：
     // 单击目标元素即刷，不依赖拖拽收尾
     this.store.onSelectionChanged = () => this.format.painterSyncSelection()
     // 声明式 attribute 可能在升级前就挂上，attributeChangedCallback 兜不到时在此补读
     this.state.fieldDisplay = normalizeFieldDisplay(this.getAttribute('field-display'))
     this.readChrome()
-    this.unsub = this.store.subscribe(() => this.repaint())
+    this.unsub = this.store.subscribe(() => {
+      // 页面增/删/排序/装载都会改变 pages[].fonts：先按 effective fonts 重注 @font-face，再重绘
+      this.syncFontFace()
+      this.repaint()
+    })
     this.unsubI18n = subscribeI18n(() => {
       if (this._lang) return // 显式 lang 的实例不跟随全局
       this.repaint() // 实例用户包由 scoped translator 持有，全局切换只需重绘
@@ -540,24 +553,57 @@ export class PrintDesignerElement extends HTMLElement {
   }
 
   /**
+   * effective fonts：设计期真正生效的字体声明。
+   * 宿主注入 `fonts`（含显式空数组）时以宿主为准；未注入时回退当前模板的 `fonts[]`
+   * ——单页取该页声明，多页按 family 合并；两者都没有即空数组（走全局兜底字体栈）。
+   */
+  private effectiveFonts(): readonly PrintFontDeclaration[] {
+    if (this._fonts !== undefined) return this._fonts
+    const pages = this.store?.pages ?? []
+    if (!pages.length) return []
+    if (pages.length === 1) return pages[0]!.fonts ?? []
+    // mergeFontDeclarations 只读取 pages[].fonts；designer 与 render 两端的 TemplateData 元素类型不同，
+    // 这里按「字体声明页」收窄后交给 core 的合并实现，保持单一合并口径。
+    const declaredPages = pages.map(page => ({ fonts: page.fonts }))
+    return mergeFontDeclarations(declaredPages as unknown as Parameters<typeof mergeFontDeclarations>[0])
+  }
+
+  /** 最近一次注入 @font-face 所用的字体声明签名（字体未变时不重注） */
+  private fontFaceSignature = ''
+
+  /**
+   * 字体声明同步：effective fonts 签名变化时才失效本机已装族名缓存并重注 @font-face。
+   * 覆盖页面结构变化（addPage / deletePage / duplicatePage / movePage / loadTemplate）
+   * 与宿主字体变更；字体未变的普通重绘不重建样式。
+   */
+  private syncFontFace(): void {
+    const signature = JSON.stringify(this.effectiveFonts())
+    if (signature === this.fontFaceSignature) return
+    this._installedFontFamilies = null
+    this.applyFontFace()
+  }
+
+  /**
    * 注入 @font-face：既进 shadow root（画布文档内），也进宿主文档 head。
    * 原因：`@font-face` 只在文档作用域参与字体加载，shadow 内单独声明不会触发下载，
    * 只挂 shadow 会出现「computed font-family 正确但字形回落」。Vue 3 轨本身就注到 document。
    */
   private applyFontFace() {
+    const fonts = this.effectiveFonts()
+    this.fontFaceSignature = JSON.stringify(fonts)
     if (this._preferInstalledFonts && this._installedFontFamilies === null) {
       // 不能用 ownerDocument 探测：它已被 applyFontFace 注入全量 @font-face，
       // 量到的宽度来自 Web 字体而不是本机安装，会把「已加载」误判成「已安装」。
       const isolated = this.ownerDocument.implementation.createHTMLDocument('worm-font-detect')
       this._installedFontFamilies = detectInstalledFontFamilies(
         isolated,
-        this._fonts?.map(font => font.family) ?? [],
+        fonts.map(font => font.family),
       )
     }
-    const fonts = this._preferInstalledFonts
-      ? filterFontDeclarations(this._fonts, this._installedFontFamilies ?? [])
-      : this._fonts
-    const css = buildFontFaceCss(fonts)
+    const effective = this._preferInstalledFonts
+      ? filterFontDeclarations(fonts, this._installedFontFamilies ?? [])
+      : fonts
+    const css = buildFontFaceCss(effective)
     if (!css) {
       this.fontFaceStyle?.remove()
       this.fontFaceStyle = null
@@ -669,8 +715,10 @@ export class PrintDesignerElement extends HTMLElement {
   private applyTemplate(v: unknown) {
     if (!v) return
     const parsed = typeof v === 'string' ? JSON.parse(v) : v
-    if (this.store) this.store.loadTemplate(parsed)
-    else this.setAttribute('template', JSON.stringify(parsed))
+    if (!this.store) { this.setAttribute('template', JSON.stringify(parsed)); return }
+    this.store.loadTemplate(parsed)
+    // 模板装载后 fonts[] 可能变化：走同一套签名同步，字体未变时不重复重注
+    this.syncFontFace()
   }
 
   // ─── 表达式编辑器 ───
@@ -821,7 +869,8 @@ export class PrintDesignerElement extends HTMLElement {
       host: {
         uploadImage: this.uploadImage,
         uploadDesignBackground: this.uploadDesignBackground,
-        fonts: this.fonts,
+        // 候选与 @font-face 同源：未注入宿主字体时用模板声明，避免「模板有字体而下拉为空」
+        fonts: this.effectiveFonts(),
         designData: this.designData,
         fields: this.store.fields,
       },

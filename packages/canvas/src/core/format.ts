@@ -68,6 +68,14 @@ interface FormatSnapshot {
   border: BorderSnapshot | null
 }
 
+export interface FormatToolbarOptions {
+  /**
+   * 字体白名单（catalog-only）：返回 false 表示该族名未随模板/宿声明，格式刷不得传播。
+   * 缺省不传时不过滤（保持既有行为，外部调用与单测不回归）；空族名不参与判定。
+   */
+  isFontAllowed?: (family: string | undefined) => boolean
+}
+
 export class FormatToolbar {
   // ─── 边框面板草稿（Vue 版为 FormatToolbar.vue 内的 ref，点预设/单边时整体落盘） ───
   /** 线型草稿：null = 一个格式都没选中（线型＝无，点预设/单边即按「无」落盘） */
@@ -90,7 +98,7 @@ export class FormatToolbar {
   painterSource: string | null = null
   private painterSnapshot: FormatSnapshot | null = null
 
-  constructor(private store: DesignerStore) {}
+  constructor(private store: DesignerStore, private options: FormatToolbarOptions = {}) {}
 
   // ─── 派生上下文 ───
   private get selectedElements(): RuntimeElement[] {
@@ -498,7 +506,13 @@ export class FormatToolbar {
     if (!s || el.options.locked || el.id === this.painterSource) return false
     const o = el.options
     const type = el.printElementType.type
-    if (s.text && TEXT_TYPES.has(type)) Object.assign(o, s.text)
+    if (s.text && TEXT_TYPES.has(type)) {
+      const { fontFamily, ...rest } = s.text
+      Object.assign(o, rest)
+      // catalog-only：源字体非空且未在声明清单中时跳过该字段，目标保留原字体；
+      // 源字体为空/未设置时沿用既有语义（一并写回 undefined，即清除目标字体）。
+      if (!fontFamily || this.options.isFontAllowed?.(fontFamily) !== false) o.fontFamily = fontFamily
+    }
     o.backgroundColor = s.backgroundColor
     if (s.border && acceptsElementBorder(type)) {
       o.borderWidth = s.border.borderWidth

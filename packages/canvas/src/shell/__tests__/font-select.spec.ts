@@ -11,6 +11,11 @@ const FONTS = [
 ]
 const FAMILIES = FONTS.map(f => f.family)
 
+// 提示行文案（catalog-only：三语由 core 语义键提供，测试锁定 zh-CN 基线）
+const notDeclared = (v: string) => `${v}（未随模板提供）`
+const EMPTY_CATALOG = '模板未声明字体，将使用全局兜底字体栈；请由宿主或模板提供离线字体'
+const NO_MATCH = '无匹配字体；仅可选择模板已声明的字体'
+
 function makeState(): ShellState {
   return {
     leftTab: 'elements', leftCollapsed: false, propTab: 'element', propCollapsed: false,
@@ -86,15 +91,22 @@ describe('font-select 结构与 aria（对照 FontSelect.vue）', () => {
   it('裸字符串族名不入候选（与画布同判据：候选只来自字体声明条目）', () => {
     const m = mount({ state: makeState(), fonts: ['SimSun', 'SimHei'] as never })
     m.focus()
-    // 只剩空值行，不会凭空造出没有字体文件的两档
-    expect(m.labels()).toEqual(['默认'])
+    // 只剩空值行 + 空态提示，不会凭空造出没有字体文件的两档
+    expect(m.labels()).toEqual(['默认', EMPTY_CATALOG])
   })
 
-  it('当前值不在清单内时补一行「xxx（未知）」且置灰（Vue 3 轨 的 unknown 行）', () => {
+  it('当前值不在清单内：保留原值 + 不可提交的「未随模板提供」提示（点击/Enter 都不提交）', () => {
     const m = mount({ state: makeState(), value: 'Zapfino' })
     m.focus()
-    expect(m.labels()).toEqual(['默认', 'Zapfino（未知）', ...FAMILIES])
+    expect(m.labels()).toEqual(['默认', notDeclared('Zapfino'), ...FAMILIES])
+    // 提示行置灰且声明 aria-disabled，不是可选项
     expect(m.rows()[1]!.classList.contains('is-muted')).toBe(true)
+    expect(m.rows()[1]!.getAttribute('aria-disabled')).toBe('true')
+    // 输入框继续显示原值，不静默清除
+    expect(m.input.value).toBe('Zapfino')
+    m.clickRow(1)
+    m.key('Enter')
+    expect(m.picked).toEqual([])
     expect(m.input.value).toBe('Zapfino')
   })
 
@@ -141,27 +153,67 @@ describe('font-select 键盘与选择口径', () => {
     expect(m.input.value).toBe('')
   })
 
-  it('输入过滤：命中项按模糊档位排序；一条都没命中时给「使用「xxx」」', () => {
+  it('输入过滤：命中项按模糊档位排序；一条都没命中时只给不可提交提示', () => {
     const m = mount({ state: makeState() })
     // 'hei' 子串命中宿主 SimHei 与 Microsoft YaHei，同档保持清单原序
     m.type('hei')
     expect(m.labels()).toEqual(['SimHei', 'Microsoft YaHei'])
     m.type('Zap')
-    expect(m.labels()).toEqual(['使用「Zap」'])
+    expect(m.labels()).toEqual([NO_MATCH])
     expect(m.rows()[0]!.classList.contains('is-muted')).toBe(true)
+    expect(m.rows()[0]!.getAttribute('aria-disabled')).toBe('true')
+    // 无匹配时不高亮任何行，Enter 既不提交也不改写输入框
+    expect(m.input.getAttribute('aria-activedescendant')).toBe('')
     m.key('Enter')
-    expect(m.picked).toEqual(['Zap'])
+    expect(m.picked).toEqual([])
+    expect(m.input.value).toBe('Zap')
+    expect(m.list()).toBeTruthy()
   })
 
-  it('宿主未声明字体时只剩「默认」行，字体名靠手工录入提交', () => {
+  it('catalog 为空：只剩清除行 + 空态提示，输入任意值都无法提交', () => {
     const m = mount({ state: makeState(), fonts: [] })
     m.focus()
-    expect(m.labels()).toEqual(['默认'])
+    expect(m.labels()).toEqual(['默认', EMPTY_CATALOG])
+    const emptyRow = m.rows()[1]!
+    expect(emptyRow.classList.contains('is-muted')).toBe(true)
+    expect(emptyRow.getAttribute('aria-disabled')).toBe('true')
     m.type('BrandScript')
-    expect(m.labels()).toEqual(['使用「BrandScript」'])
+    expect(m.labels()).toEqual([EMPTY_CATALOG])
     m.key('Enter')
-    expect(m.picked).toEqual(['BrandScript'])
+    m.clickRow(0)
+    expect(m.picked).toEqual([])
     expect(m.input.value).toBe('BrandScript')
+  })
+
+  it('上下键跳过不可提交提示行，只在字体行/清除行上提交', () => {
+    const m = mount({ state: makeState(), value: 'Zapfino' })
+    m.focus()
+    // 当前值不在清单：不高亮任何行
+    expect(m.input.getAttribute('aria-activedescendant')).toBe('')
+    m.key('ArrowDown')       // → 清除行(0)，跳过提示行(1)
+    expect(m.rows()[0]!.classList.contains('is-active')).toBe(true)
+    expect(m.input.getAttribute('aria-activedescendant')).toBe('font-select-list-prop-font-0')
+    m.key('ArrowDown')       // → SimSun(2)，跳过提示行(1)
+    expect(m.rows()[2]!.classList.contains('is-active')).toBe(true)
+    expect(m.rows()[1]!.classList.contains('is-active')).toBe(false)
+    expect(m.input.getAttribute('aria-activedescendant')).toBe('font-select-list-prop-font-2')
+    m.key('Enter')
+    expect(m.picked).toEqual(['SimSun'])
+    expect(m.input.value).toBe('SimSun')
+  })
+
+  it('高亮停在清除行时 Enter 仍是清空字体（保留既有清除口径）', () => {
+    const m = mount({ state: makeState(), value: 'KaiTi' })
+    m.focus()
+    m.key('ArrowUp')         // KaiTi(4) → SimHei(3) → ... 逐行上移
+    m.key('ArrowUp')
+    m.key('ArrowUp')
+    m.key('ArrowUp')         // → 清除行(0)
+    expect(m.rows()[0]!.classList.contains('is-active')).toBe(true)
+    m.key('ArrowUp')         // 已在首行：不回绕
+    expect(m.rows()[0]!.classList.contains('is-active')).toBe(true)
+    m.key('Enter')
+    expect(m.picked).toEqual([undefined])
   })
 
   it('Esc 关闭且不提交，输入框回到当前生效值（Vue 3 轨 的 onCancel）', () => {
