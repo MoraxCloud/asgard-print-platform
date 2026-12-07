@@ -34,3 +34,4 @@ skills_loaded:
 dispatch_id:
 task_id:
 base_sha:
+plan:

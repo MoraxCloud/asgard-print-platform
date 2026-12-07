@@ -1,5 +1,12 @@
 # T<n> brief
 
+## 计划锚点
+
+- `plan: docs/collab/<日期>-<feature>/plan.md`
+- `task_id: T<n>`
+- `执行顺序: T<1> → T<2> → … → T<n>`（严格按序，不并行）
+- 上下文压缩时不得省略本 brief 与 `plan.md` 的 task 清单；继续执行前先重读两者。
+
 ## 目标
 
 一句话说明这个 task 要交付的可验证结果。
@@ -45,6 +52,6 @@
 
 ## 基线
 
-`base_sha: <foundation_sha>`
+`base_sha: <foundation_sha | 上一 task 的 HEAD>`
 
 完成后必须用 Orca 协议回报：`orchestration send --outcome succeeded --task-id <preamble 的 taskId> --dispatch-id <preamble 的 dispatchId> --subject "<标题>" --body "<结论+证据>"`；不发 `worker_done` 视为未完成。
