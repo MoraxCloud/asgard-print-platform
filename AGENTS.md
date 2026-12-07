@@ -72,3 +72,4 @@
 1. 代码检查：`git diff` 审查命名、包边界、类型约定、是否外科手术式修改。
 2. 构建验证：`npm run build`；必要时按改动范围运行对应 workspace 的构建或测试。
 3. 运行验证：运行与改动直接相关的测试；涉及渲染管线时执行 `npm run test -w @worm-print-platform/render`；涉及客户端或 SDK 时运行对应 workspace 测试。
+4. 分页强制回归：改动 `packages/core/src/render/pagination-engine.ts`，或任何影响分页的行为（表格切片、尾元素落位、表脚/小计、连续纸、多页模板）时，必须执行 `npm run test:pagination` 并全绿；不得只跑单个局部用例。

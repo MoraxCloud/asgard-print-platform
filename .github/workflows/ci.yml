@@ -37,6 +37,9 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: 构建 core 与 render
         run: npm run build -w @worm-print-platform/core && npm run build -w @worm-print-platform/render
+      - name: 分页引擎强制回归
+        run: npm run test:pagination
+        timeout-minutes: 10
       - name: 连续纸与出图规格集成测试
         run: npm run test -w @worm-print-platform/render -- src/continuous.integration.test.ts
         timeout-minutes: 5

@@ -153,13 +153,55 @@ page1 has doctor/reviewer: true
 
 确认首页为完整内容页，不是只有最后一行的空白续页。
 
-## 五、行为变更说明
+## 五、强制验证入口（分页引擎变更后必跑）
+
+根目录新增：
+
+```bash
+npm run test:pagination
+```
+
+执行内容：
+
+1. 构建 `@worm-print-platform/core`，确保 render 集成测试使用最新分页产物；
+2. core 分页强制回归：
+   - `pagination-engine.test.ts`
+   - `pagination-engine.2d.test.ts`
+   - `pagination-engine.edge.test.ts`
+   - `pagination-rotation.test.ts`
+   - `table-merge-pagination.test.ts`
+   - `dynamic-layout.test.ts`
+   - `html-generator.test.ts`
+   - `html-generator.dynamic.test.ts`
+   - `__tests__/flow-list-pagination.spec.ts`
+3. render 真实 Chromium 分页回归：
+   - `table-tail-position.integration.test.ts`（含本次首页尾元素下推用例）
+   - `flow-list-dynamic.integration.test.ts`
+   - `repeat-on-every-page.integration.test.ts`
+   - `subtotal.integration.test.ts`
+   - `continuous.integration.test.ts`
+   - `multipage.integration.test.ts`
+
+约束同步：
+
+- `AGENTS.md` 验收清单新增第 4 条：分页引擎或分页行为变更必须执行 `npm run test:pagination` 且全绿；
+- `.github/workflows/ci.yml` 的 render job 新增「分页引擎强制回归」步骤；
+- `packages/core/src/render/pagination-engine.ts` 文件头写明修改后必须执行该命令。
+
+当前基线：
+
+```text
+core   test:pagination  9 个文件 / 224 项通过
+render test:pagination  6 个文件 / 17 项通过
+```
+
+## 六、行为变更说明
 
 - 首页表格长高时，下方同列内容整体下推，不再出现「为了避开下方备注而拆出单行续页」。
 - 续页行为保持不变：表格跨页后，末片下方元素仍按设计坐标落位，放不下才回退行组；相关既有测试继续通过。
 - 单测 `上表按数据长高越过下方元素` 的期望已按新口径更新：由「2 页、最后一行移到新页」改为「1 页、下方内容整体下推 40mm」。
 
-## 六、风险与回滚
+## 七、风险与回滚
 
 - 影响面集中在 `packages/core/src/render/pagination-engine.ts` 的首屏锚点分页路径；
 - 续页、底部保留区、表脚/汇总、固定元素、重复元素等既有测试全部通过；

@@ -2,6 +2,10 @@
 // PRD 4.4 分页算法实现 + 4.5 边界规则
 // 同页多锚点让位：第二/第三张可切片锚点（表格 / 动态 flowList）不再钉死设计 top，
 // 同列上方内容长高时按「与设计前沿的设计间隙」被实际内容下推，避免叠压。
+//
+// ⚠️ 修改本文件后必须执行分页强制回归：
+//    npm run test:pagination
+// 该入口覆盖 core 分页单测 + render 真实 Chromium 集成（含首页表格长高不拆页、续页坐标、表脚/小计、连续纸、多页）。
 
 import { t as tr } from '../i18n/index.js'
 import { formatNumber, getLocale } from '../i18n/index.js'

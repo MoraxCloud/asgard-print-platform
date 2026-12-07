@@ -13,7 +13,8 @@
     "dev": "tsx src/server.ts",
     "build": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\" && tsc",
     "start": "node dist/server.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:pagination": "vitest run src/table-tail-position.integration.test.ts src/flow-list-dynamic.integration.test.ts src/repeat-on-every-page.integration.test.ts src/subtotal.integration.test.ts src/continuous.integration.test.ts src/multipage.integration.test.ts"
   },
   "dependencies": {
     "@worm-print-platform/core": "^1.6.6",
