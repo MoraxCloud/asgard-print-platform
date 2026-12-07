@@ -1,6 +1,6 @@
 # 离线字体方案设计（讨论稿）
 
-> 状态：专家讨论中，结论未定。
+> 状态：已定稿并实施（方案 B）；R2 盲审 PASS，已合并到 master。
 > 日期：2026-12-07
 > 关联技能：`.agents/skills/orca-subagent-development`
 
