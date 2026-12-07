@@ -526,8 +526,9 @@ export function paginate(
    * 实际渲染底的部分（上方内容的长高已在列预算内，只补记新增间隙，避免双计）。
    */
   function anchorLanding(el: TemplateElement, x: [number, number]): { top: number; extra: number } {
-    const designTop = el.options?.top ?? 0
     if (pageBroken) return { top: pageCursorTop(x), extra: 0 }
+    const shift = pageShiftById.get(el.id) ?? 0
+    const designTop = (el.options?.top ?? 0) + shift
     const frontier = flowFrontier(x)
     if (!frontier || frontier.renderBottom <= designTop) return { top: designTop, extra: 0 }
     // 设计间隙可为负（锚点在设计上就压着上方单元）：按同样深度压过实际内容，忠实设计意图
@@ -584,6 +585,11 @@ export function paginate(
    */
   const anchorTailIds = new Map<string, Set<string>>()
   const designTailIds = new Set<string>()
+  /**
+   * 首页表格长高时，整段后续内容的统一下推位移（id → mm）。
+   * 只记录本次分页内已经判定安全的位移；续页与放不下的场景仍走末页预检回退行组。
+   */
+  const pageShiftById = new Map<string, number>()
   const flowIndex = new Map(flowSorted.map((el, index) => [el.id, index]))
   for (const anchor of flowSorted) {
     if (!isSplittableEl(anchor)) continue
@@ -622,16 +628,45 @@ export function paginate(
     if (tails.size > 0) anchorTailIds.set(anchor.id, tails)
   }
 
-  /** 锚点尾元素的最小设计 top；无尾元素时返回 +∞ */
+  /** 锚点尾元素的最小设计 top（含已登记的首屏统一下推）；无尾元素时返回 +∞ */
   function tailTopFor(el: TemplateElement): number {
     const ids = anchorTailIds.get(el.id)
     if (!ids) return Number.POSITIVE_INFINITY
     let top = Number.POSITIVE_INFINITY
     for (const id of ids) {
       const m = elById.get(id)
-      if (m) top = Math.min(top, m.options?.top ?? 0)
+      if (m) {
+        const shift = pageBroken ? 0 : (pageShiftById.get(id) ?? 0)
+        top = Math.min(top, (m.options?.top ?? 0) + shift)
+      }
     }
     return top
+  }
+
+  /**
+   * 首页锚点长高后，把设计上位于锚点下方、横向相交的整段内容统一下推 delta，
+   * 保持设计间隙与整页 WYSIWYG；超出内容区或底部保留区时返回 false。
+   * 续页仍沿用「设计坐标 + 末页预检」契约，不在此处下推。
+   */
+  function planSuffixShift(anchor: TemplateElement, delta: number): boolean {
+    if (pageBroken || delta <= 0) return false
+    const anchorBottom = splittableDesignBottom(anchor) + resolveElementMargins(anchor.options).bottom
+    const band = marginXRange(anchor)
+    const shiftedIds: string[] = []
+    const anchorIdx = flowIndex.get(anchor.id) ?? -1
+    for (let j = anchorIdx + 1; j < flowSorted.length; j++) {
+      const next = flowSorted[j]!
+      if (!xIntersects(marginXRange(next), band)) continue
+      // 不参与分页的元素保持设计坐标，不纳入整页下推
+      if (paginationOf(next)?.pageable === false) continue
+      const settle = rotatedSettlement(next, measuredElements)
+      if (settle.outerTop < anchorBottom - 0.01) continue
+      const current = pageShiftById.get(next.id) ?? 0
+      if (settle.outerBottom + current + delta > contentHeight - bottomReserve + 0.01) return false
+      shiftedIds.push(next.id)
+    }
+    for (const id of shiftedIds) pageShiftById.set(id, (pageShiftById.get(id) ?? 0) + delta)
+    return true
   }
 
   /**
@@ -866,13 +901,15 @@ export function paginate(
     const keepDesignTop = isTail
       && settle.outerBottom <= contentHeight + 0.01
       && (!pageBroken || designTop >= repeatBottom - 0.01)
+    // 首页表格长高后由 planSuffixShift 登记的整体下推量；续页与未登记元素为 0
+    const pageShift = !pageBroken ? (pageShiftById.get(el.id) ?? 0) : 0
 
     /** 锚点尾元素在续页仍按设计 top 落位；其他元素沿用续页光标流式排布。
      *  settle.top/height 均为设计坐标：页内坐标 = settle.top + (renderTop − 设计 top) 的整体平移 */
     const place = (): void => {
-      const renderTop = pageBroken && !keepDesignTop
+      const renderTop = (pageBroken && !keepDesignTop
         ? sectionTop(el, x) + settle.shift
-        : designTop
+        : designTop) + pageShift
       const delta = renderTop - designTop
       noteOverflow(settle.outerBottom + delta)
       if (settle.rot !== undefined) {
@@ -890,7 +927,7 @@ export function paginate(
       recordFlowUnit(
         x,
         renderTop + settle.outerHeight,
-        resolveElementBoxes({ width: 0, ...el.options }).margin.bottom,
+        resolveElementBoxes({ width: 0, ...el.options }).margin.bottom + pageShift,
       )
     }
 
@@ -956,10 +993,14 @@ export function paginate(
     const keepDesignTop = isTail
       && maxBottom <= contentHeight + 0.01
       && (!pageBroken || minTop >= repeatBottom - 0.01)
+    // 首页表格长高后由 planSuffixShift 登记的整体下推量；同组所有成员同一位移
+    const pageShift = !pageBroken
+      ? (unit.ids.map(id => pageShiftById.get(id)).find(v => v !== undefined) ?? 0)
+      : 0
 
     const place = (): void => {
       // 锚点尾编组在续页仍保持设计坐标；其他编组沿用续页光标流式排布
-      const offset = keepDesignTop ? 0 : (pageBroken ? pageCursorTop(band) - minTop : 0)
+      const offset = (keepDesignTop ? 0 : (pageBroken ? pageCursorTop(band) - minTop : 0)) + pageShift
       noteOverflow(minTop + offset + unitHeight)
       if (rotatedAnchor) {
         noteTopWarning(rotatedAnchor.el, rotatedAnchor.rot, -(minTop + offset))
@@ -976,7 +1017,7 @@ export function paginate(
         ? Math.max(unitHeight, maxBottom + offset - repeatBottom - depthBefore)
         : unitHeight
       occupy(band, occupyHeight)
-      recordFlowUnit(band, minTop + offset + unitHeight, designBottom)
+      recordFlowUnit(band, minTop + offset + unitHeight, designBottom + pageShift)
     }
 
     if (keepDesignTop || unitHeight <= remainingIn(band)) {
@@ -1045,6 +1086,7 @@ export function paginate(
     /** 收尾：把本锚点组（最后一片）记入让位前沿 */
     const finishAnchor = (): number => {
       const anchorBottom = splittableDesignBottom(el) + resolveElementMargins(opts).bottom
+        + (pageBroken ? 0 : (pageShiftById.get(el.id) ?? 0))
       recordFlowUnit(tb, lastSliceTop + lastSliceH, anchorBottom)
       return idx + 1
     }
@@ -1160,24 +1202,37 @@ export function paginate(
         const chrome = elementChrome + (!firstSlice ? repeatH : 0)
         const finalRowsH = bodyHeights.slice(sliceStart, rowCount).reduce((s, h) => s + h, 0)
         if (sliceTop + chrome + finalRowsH + overhead > tailTop + 0.01) {
-          // 用户口径：放不下时只把最后一个行组移到新页，不做整页重排。
-          const lastGroup = groups[groups.length - 1]
-          const canMoveLast = lastGroup
-            && lastGroup.start > sliceStart
-            && !(firstSlice && lastGroup.start < repeatCount)
-          if (canMoveLast) {
-            const gh = bodyHeights.slice(lastGroup.start, lastGroup.end).reduce((s, h) => s + h, 0)
-            const newPageBottom = repeatBottom + elementChrome
-              + (repeatCount > 0 ? repeatH : 0) + gh + overhead
-            // 单行都放不到尾元素上方时，继续移动更多行只会更高，保留原布局并走溢出/告警口径。
-            if (newPageBottom <= tailTop + 0.01) {
-              sliceUsed -= gh
-              pushSlice(lastGroup.start, repeatCount > 0)
-              finishPage()
-              sliceTop = sectionTop(el, tb)
-              sliceStart = lastGroup.start
-              sliceUsed = elementChrome + (repeatCount > 0 ? repeatH : 0) + gh
-              firstSlice = false
+          const tableBottom = sliceTop + chrome + finalRowsH + overhead
+          const designBottom = splittableDesignBottom(el) + resolveElementMargins(opts).bottom
+          const currentShift = pageBroken ? 0 : (pageShiftById.get(el.id) ?? 0)
+          const sliceFooterH = repeatFooter ? footerH : 0
+          const footerReserve = hasFooter && !repeatFooter ? footerH : 0
+          const summaryFits = summaryH + footerReserve <= avail() - sliceFooterH
+          // 首页长高但整页仍有空间：把下方整段内容按下推量平移，保留完整的表格切片；
+          // 续页或下推会越界时才回退为“末尾行组移到新页”。
+          const shiftPlanned = tableBottom <= contentHeight - bottomReserve + 0.01
+            && summaryFits
+            && planSuffixShift(el, tableBottom - designBottom - currentShift)
+          if (!shiftPlanned) {
+            // 用户口径：放不下时只把最后一个行组移到新页，不做整页重排。
+            const lastGroup = groups[groups.length - 1]
+            const canMoveLast = lastGroup
+              && lastGroup.start > sliceStart
+              && !(firstSlice && lastGroup.start < repeatCount)
+            if (canMoveLast) {
+              const gh = bodyHeights.slice(lastGroup.start, lastGroup.end).reduce((s, h) => s + h, 0)
+              const newPageBottom = repeatBottom + elementChrome
+                + (repeatCount > 0 ? repeatH : 0) + gh + overhead
+              // 单行都放不到尾元素上方时，继续移动更多行只会更高，保留原布局并走溢出/告警口径。
+              if (newPageBottom <= tailTop + 0.01) {
+                sliceUsed -= gh
+                pushSlice(lastGroup.start, repeatCount > 0)
+                finishPage()
+                sliceTop = sectionTop(el, tb)
+                sliceStart = lastGroup.start
+                sliceUsed = elementChrome + (repeatCount > 0 ? repeatH : 0) + gh
+                firstSlice = false
+              }
             }
           }
         }

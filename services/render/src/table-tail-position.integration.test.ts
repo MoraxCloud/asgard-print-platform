@@ -106,4 +106,76 @@ describe('分页表格下方签名位置', () => {
       await pool.release(page)
     }
   }, 120000)
+
+  it('首页表格长高但整页放得下时，尾元素下推，不拆出续页', async () => {
+    const template = {
+      paperSize: 'A4',
+      orientation: 'portrait',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      header: { height: 14, elements: [] },
+      footer: { height: 18, elements: [] },
+      elements: [
+        {
+          id: 'rows', type: 'table',
+          options: {
+            left: 0, top: 156, width: 190, height: 23,
+            tableMode: 'dynamic',
+            tableColWidths: [190],
+            tableRows: [
+              {
+                id: 'h', type: 'header', height: 8, repeatOnPage: true,
+                cells: [{ id: 'h1', formatter: '异常项目', align: 'center' }],
+              },
+              {
+                id: 'd', type: 'data', height: 8,
+                cells: [{ id: 'd1', formatter: '{rows.name}' }],
+              },
+              {
+                id: 's', type: 'summary', height: 7,
+                cells: [{ id: 's1', formatter: '合计：{rows.length} 项' }],
+              },
+            ],
+            tablePagination: { enabled: true },
+          },
+        },
+        {
+          id: 'note', type: 'text',
+          options: { left: 0, top: 183, width: 190, height: 6, formatter: '备注：详见各专项页', fontSize: 9 },
+        },
+      ],
+    } as unknown as PrintTemplateData
+    const prepared = await prepareDocument({
+      templateJson: template,
+      printData: { rows: Array.from({ length: 5 }, (_, i) => ({ name: `异常项 ${i + 1}` })) },
+    }, runtime)
+    expect(prepared.pageCount).toBe(1)
+    expect(prepared.pageLayouts[0]!.sections.find(s => s.elementId === 'rows')).toMatchObject({
+      type: 'table-slice', startRow: 0, endRow: 6, summary: true,
+    })
+    const note = prepared.pageLayouts[0]!.sections.find(s => s.elementId === 'note')!
+    expect(note.type).toBe('element')
+    expect(note.renderTop!).toBeGreaterThan(210)
+
+    const page = await pool.acquire()
+    try {
+      await openPrintPage(page, prepared.html)
+      const dom = await page.evaluate(() => {
+        const note = document.querySelector<HTMLElement>('[data-element-id="note"]')
+        const table = document.querySelector<HTMLElement>('[data-element-id="rows"]')
+        const pageEl = note?.closest<HTMLElement>('.print-page')
+        if (!note || !table || !pageEl) return null
+        const pageRect = pageEl.getBoundingClientRect()
+        return {
+          pageIndex: [...document.querySelectorAll<HTMLElement>('.print-page')].indexOf(pageEl),
+          noteTop: note.getBoundingClientRect().top - pageRect.top,
+          tableBottom: table.getBoundingClientRect().bottom - pageRect.top,
+        }
+      })
+      expect(dom).not.toBeNull()
+      expect(dom!.pageIndex).toBe(0)
+      expect(dom!.noteTop).toBeGreaterThan(dom!.tableBottom)
+    } finally {
+      await pool.release(page)
+    }
+  }, 120000)
 })

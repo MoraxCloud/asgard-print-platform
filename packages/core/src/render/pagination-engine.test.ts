@@ -274,6 +274,56 @@ describe('表格下方元素：设计坐标 + 末页预检', () => {
     expect(sign).toMatchObject({ type: 'element', renderTop: 39 })
   })
 
+  it('表格首片长高但整页放得下时，尾元素随表格下推而不是拆页', () => {
+    const bodyRows = Array.from({ length: 5 }, () => ({ type: 'data', height: 8, cells: [] }))
+    const renderRows = [
+      { type: 'header', height: 8, cells: [] },
+      ...bodyRows,
+      { type: 'summary', height: 7, cells: [] },
+    ]
+    const tpl: TemplateData = {
+      paperSize: 'A4', orientation: 'portrait',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      header: { height: 14, elements: [] },
+      footer: { height: 18, elements: [] },
+      elements: [
+        {
+          id: 'tbl-1', type: 'table',
+          options: {
+            left: 0, top: 156, width: 190, height: 23,
+            tableRows: [
+              { type: 'header', height: 8, cells: [] },
+              { type: 'data', height: 8, cells: [] },
+              { type: 'summary', height: 7, cells: [] },
+            ],
+            _renderRows: renderRows,
+            _repeatHeaderCount: 1,
+            _summaryRows: [{ type: 'summary', height: 7, cells: [] }],
+          },
+          tablePagination: { enabled: true },
+        } as any,
+        { id: 'note', type: 'text', options: { left: 0, top: 183, width: 190, height: 6 } } as any,
+      ],
+    }
+    const measured = new Map<string, MeasuredElement>([
+      ['tbl-1', {
+        id: 'tbl-1',
+        measuredHeight: 55,
+        measuredRowHeights: [8, 8, 8, 8, 8, 8, 7],
+        repeatHeaderHeight: 8,
+      }],
+      ['note', { id: 'note', measuredHeight: 6 }],
+    ])
+    const pages = paginate(tpl, measured)
+    expect(pages).toHaveLength(1)
+    expect(pages[0]!.sections.find(s => s.elementId === 'tbl-1')).toMatchObject({
+      type: 'table-slice', startRow: 0, endRow: 6, summary: true,
+    })
+    expect(pages[0]!.sections.find(s => s.elementId === 'note')).toMatchObject({
+      type: 'element', renderTop: 215,
+    })
+  })
+
   it('A5 横向：末片未压住签名时，签名续页仍保持设计 top', () => {
     const renderRows = [
       { type: 'header', height: 8, cells: [] },
@@ -1279,7 +1329,7 @@ function measureTables(entries: Array<[string, number]>): Map<string, MeasuredEl
 }
 
 describe('同页多锚点让位', () => {
-  it('上表按数据长高越过下方元素：最后一行移到新页，下表保持设计间隙', () => {
+  it('上表按数据长高越过下方元素：下方整段内容跟随下推，仍保持一页', () => {
     const a = dynTable('tbl-a', 8, 7)          // 实际 8..64；设计盒 8..24
     const labelA = freeEl('lbl-a', 28, 66)     // A 下方的普通元素，设计底 28+66=94（与 B 设计 top 相切）
     const b = dynTable('tbl-b', 94, 6)         // 实际 48mm；设计 top 94
@@ -1287,20 +1337,17 @@ describe('同页多锚点让位', () => {
       makeFreeTemplate([a, labelA, b]),
       measureTables([['tbl-a', 7], ['tbl-b', 6]]),
     )
-    expect(pages).toHaveLength(2)
+    expect(pages).toHaveLength(1)
     expect(pages[0]!.sections.find(s => s.elementId === 'tbl-a')).toMatchObject({
-      startRow: 0, endRow: 6, renderTop: 8,
+      startRow: 0, endRow: 7, renderTop: 8,
     })
-    const page2 = pages[1]!
-    expect(page2.sections.find(s => s.elementId === 'tbl-a')).toMatchObject({
-      startRow: 6, endRow: 7, renderTop: 0,
+    // 长高量 = 实际底 64 − 设计底 24 = 40；下方元素保持设计间隙整体下推
+    expect(pages[0]!.sections.find(s => s.elementId === 'lbl-a')).toMatchObject({
+      type: 'element', renderTop: 68,
     })
-    expect(page2.sections.find(s => s.elementId === 'lbl-a')).toMatchObject({
-      type: 'element', renderTop: 28,
-    })
-    const sliceB = page2.sections.find(s => s.elementId === 'tbl-b')!
+    const sliceB = pages[0]!.sections.find(s => s.elementId === 'tbl-b')!
     expect(sliceB).toMatchObject({ type: 'table-slice', startRow: 0, endRow: 6 })
-    expect(sliceB.renderTop).toBe(94)
+    expect(sliceB.renderTop).toBe(134)
   })
 
   it('上表未长高：下表保持设计 top，WYSIWYG 语义不变', () => {
