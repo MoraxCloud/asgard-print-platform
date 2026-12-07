@@ -1,0 +1,211 @@
+{
+  "schema_version": 1,
+  "version": 2,
+  "updated": "2026-12-07",
+  "changelog": [
+    {
+      "date": "2026-12-07",
+      "change": "initial",
+      "reason": "自 worm-base-ai 移植 Orca 角色化协作映射",
+      "evidence": "/Users/worm/worm-base-ai/.agents/skills/orca-subagent-development/references/agent-roles.json (version 1)"
+    },
+    {
+      "date": "2026-12-07",
+      "change": "适配 worm-print-platform：移除角色包（pack）概念；角色按 monorepo 包边界重定义（core/canvas/contract/marketplace/i18n/services/clients）；extra_required_skills 与 skills_by_extension 改为本仓库技能名",
+      "reason": "本仓库无 multi-role-deliberation 角色包与 Java 后端角色；技能真源在 .agents/skills 与顶层 skills/",
+      "evidence": "AGENTS.md 项目结构一节；skills/README.md"
+    }
+  ],
+  "whitelist": [
+    {
+      "agent": "opencode",
+      "transport": "orca",
+      "tier": "free",
+      "models": [
+        "opencode/deepseek-v4.1-flash-free",
+        "opencode/nemotron-3.5-lightning-free",
+        "opencode/nemotron-3.5-super-vl-free",
+        "opencode/flint-40b-free",
+        "opencode/hy4-flash-free",
+        "opencode/mimo-v2.6-flash-free",
+        "opencode/iceman-free",
+        "opencode/subq-savant-1.4-free",
+        "opencode/seaglass-alpha-free",
+        "opencode/tidepool-alpha-free",
+        "opencode/tinsel-alpha-free"
+      ]
+    },
+    {
+      "agent": "opencode",
+      "transport": "orca",
+      "tier": "paid",
+      "models": [
+        "opencode-go/qwen4-max",
+        "opencode-go/glm-5.4",
+        "opencode-go/deepseek-v4-pro",
+        "opencode-go/kimi-k3.1-pro"
+      ]
+    },
+    {
+      "agent": "codex",
+      "transport": "orca",
+      "tier": "paid",
+      "models": ["config"]
+    },
+    {
+      "agent": "claude",
+      "transport": "orca",
+      "tier": "paid",
+      "models": ["default"]
+    },
+    {
+      "agent": "qoder",
+      "transport": "cli",
+      "tier": "free",
+      "models": ["Qwen3.8-Flash", "default"]
+    },
+    {
+      "agent": "qodercn",
+      "transport": "cli",
+      "tier": "free",
+      "models": ["Qwen3.8-Flash", "default"]
+    },
+    {
+      "agent": "codebuddy",
+      "transport": "cli",
+      "tier": "free",
+      "models": ["hy4flash-free"]
+    },
+    {
+      "agent": "pi",
+      "transport": "cli",
+      "tier": "free",
+      "models": ["default"]
+    }
+  ],
+  "roles": [
+    {
+      "role": "deliberation-host",
+      "read_only": true,
+      "host_only": true,
+      "agents": []
+    },
+    {
+      "role": "monorepo-architect",
+      "read_only": true,
+      "agents": [
+        { "agent": "codex", "transport": "orca", "model": "config", "tier": "paid", "priority": 1 },
+        { "agent": "claude", "transport": "orca", "model": "default", "tier": "paid", "priority": 2 },
+        { "agent": "opencode", "transport": "orca", "model": "opencode/nemotron-3.5-lightning-free", "tier": "free", "priority": 3 }
+      ],
+      "extra_required_skills": ["worm-print-platform-integration"]
+    },
+    {
+      "role": "code-reviewer",
+      "read_only": true,
+      "agents": [
+        { "agent": "codex", "transport": "orca", "model": "config", "tier": "paid", "priority": 1 },
+        { "agent": "claude", "transport": "orca", "model": "default", "tier": "paid", "priority": 2 },
+        { "agent": "opencode", "transport": "orca", "model": "opencode/nemotron-3.5-lightning-free", "tier": "free", "priority": 3 }
+      ],
+      "extra_required_skills": []
+    },
+    {
+      "role": "designer-ui-expert",
+      "read_only": true,
+      "agents": [
+        { "agent": "claude", "transport": "orca", "model": "default", "tier": "paid", "priority": 1 },
+        { "agent": "codex", "transport": "orca", "model": "config", "tier": "paid", "priority": 2 },
+        { "agent": "opencode", "transport": "orca", "model": "opencode/nemotron-3.5-lightning-free", "tier": "free", "priority": 3 }
+      ],
+      "extra_required_skills": ["frontend-design"]
+    },
+    {
+      "role": "render-core-expert",
+      "read_only": true,
+      "agents": [
+        { "agent": "codex", "transport": "orca", "model": "config", "tier": "paid", "priority": 1 },
+        { "agent": "claude", "transport": "orca", "model": "default", "tier": "paid", "priority": 2 },
+        { "agent": "opencode", "transport": "orca", "model": "opencode/nemotron-3.5-lightning-free", "tier": "free", "priority": 3 }
+      ],
+      "extra_required_skills": ["worm-print-platform-integration"]
+    },
+    {
+      "role": "template-contract-expert",
+      "read_only": true,
+      "agents": [
+        { "agent": "codex", "transport": "orca", "model": "config", "tier": "paid", "priority": 1 },
+        { "agent": "opencode", "transport": "orca", "model": "opencode/nemotron-3.5-lightning-free", "tier": "free", "priority": 2 },
+        { "agent": "claude", "transport": "orca", "model": "default", "tier": "paid", "priority": 3 }
+      ],
+      "extra_required_skills": ["print-template-json"]
+    },
+    {
+      "role": "i18n-expert",
+      "read_only": true,
+      "agents": [
+        { "agent": "opencode", "transport": "orca", "model": "opencode/nemotron-3.5-lightning-free", "tier": "free", "priority": 1 },
+        { "agent": "codex", "transport": "orca", "model": "config", "tier": "paid", "priority": 2 }
+      ],
+      "extra_required_skills": ["worm-print-platform-i18n"]
+    },
+    {
+      "role": "desktop-services-expert",
+      "read_only": true,
+      "agents": [
+        { "agent": "codex", "transport": "orca", "model": "config", "tier": "paid", "priority": 1 },
+        { "agent": "claude", "transport": "orca", "model": "default", "tier": "paid", "priority": 2 },
+        { "agent": "opencode", "transport": "orca", "model": "opencode/nemotron-3.5-lightning-free", "tier": "free", "priority": 3 }
+      ],
+      "extra_required_skills": ["worm-print-platform-mcp"]
+    },
+    {
+      "role": "implementer",
+      "read_only": false,
+      "agents": [
+        { "agent": "codebuddy", "transport": "cli", "model": "hy4flash-free", "tier": "free", "priority": 1 },
+        { "agent": "opencode", "transport": "orca", "model": "opencode/deepseek-v4.1-flash-free", "tier": "free", "priority": 2 },
+        { "agent": "pi", "transport": "cli", "model": "default", "tier": "free", "priority": 3 },
+        { "agent": "codex", "transport": "orca", "model": "config", "tier": "paid", "priority": 4 },
+        { "agent": "claude", "transport": "orca", "model": "default", "tier": "paid", "priority": 5 }
+      ],
+      "extra_required_skills": [],
+      "skills_by_extension": {
+        ".vue": ["worm-print-platform-integration"],
+        ".ts": ["worm-print-platform-integration"],
+        ".json": ["print-template-json"],
+        "path:packages/i18n": ["worm-print-platform-i18n"],
+        "path:packages/mcp": ["worm-print-platform-mcp"],
+        "path:clients/client": ["worm-print-platform-mcp"],
+        "path:marketplace/plugins": ["worm-print-platform-integration"],
+        "cross_package": ["worm-print-platform-integration"],
+        "release": ["releasing-official-version"]
+      }
+    },
+    {
+      "role": "red-team",
+      "read_only": true,
+      "agents": [
+        { "agent": "opencode", "transport": "orca", "model": "opencode/nemotron-3.5-lightning-free", "tier": "free", "priority": 1 },
+        { "agent": "codebuddy", "transport": "cli", "model": "hy4flash-free", "tier": "free", "priority": 2 },
+        { "agent": "qoder", "transport": "cli", "model": "Qwen3.8-Flash", "tier": "free", "priority": 3 }
+      ],
+      "extra_required_skills": []
+    }
+  ],
+  "fallback_policy": [
+    "优先级从 1 开始依次尝试；失败原因写入 ledger 备注。",
+    "CLI 通道（qoder/qodercn/codebuddy/pi）无邮箱与决策门；用于实施时必须在该 task 的独立 worktree 内执行。",
+    "全部 agent 不可用：主 Agent 内联实施或顺序扮演角色，产物标注「独立性不足」。",
+    "映射引用的技能未安装：退回内置视角，标注 role=fallback，并在 ledger 备注缺失技能名。"
+  ],
+  "scoring": {
+    "weights": { "success": 0.6, "compliance": 0.2, "rework": 0.2 },
+    "demote_below": 0.7,
+    "demote_consecutive": 3,
+    "promote_above": 0.9,
+    "promote_consecutive": 5,
+    "min_samples": 3
+  },
+  "retired": []
+}
