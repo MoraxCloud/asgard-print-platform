@@ -1,6 +1,5 @@
 // print-core/src/render/pagination-engine.ts
 // PRD 4.4 分页算法实现 + 4.5 边界规则
-// 方案 A+B：表格下方跟随区（flow-group 相对容器）由分页引擎计算容器起点
 // 同页多锚点让位：第二/第三张可切片锚点（表格 / 动态 flowList）不再钉死设计 top，
 // 同列上方内容长高时按「与设计前沿的设计间隙」被实际内容下推，避免叠压。
 
@@ -41,14 +40,14 @@ function isDynamicFlowListEl(el: FollowJudgementInput): boolean {
   return type === 'flowList' && resolveFlowLayoutMode(el.options?.flowLayoutMode) === 'dynamic'
 }
 
-/** 可切片锚点：表格或动态 flowList，二者共用跟随区与 flow-group 规则（spec 五） */
+/** 可切片锚点：表格或动态 flowList（分页锚点、底部重复组判据共用） */
 function isSplittableEl(el: FollowJudgementInput): boolean {
   return isTableEl(el) || isDynamicFlowListEl(el)
 }
 
 /**
  * 每页重复元素判据：options.repeatOnEveryPage === true 的元素在页眉下方逐页重复，
- * 不参与显式/隐式编组和表格/动态列表跟随区（表格/动态 flowList 为整表/整列表完整重复）。
+ * 不参与显式/隐式编组（表格/动态 flowList 为整表/整列表完整重复）。
  */
 function isRepeatedEl(el: FollowJudgementInput): boolean {
   return el.options?.fixed !== true && el.options?.repeatOnEveryPage === true
@@ -121,7 +120,7 @@ interface FlowUnitRecord {
 
 /**
  * 元素的横向结算盒（mm，设计坐标）：旋转元素取外接盒左右缘，未旋转取设计盒。
- * 表格按列宽和（与跟随区归属判据同口径，缺列宽时退回元素宽）。
+ * 表格按列宽和（缺列宽时退回元素宽）。
  */
 function horizontalExtent(
   el: TemplateElement,
@@ -151,7 +150,7 @@ function horizontalExtent(
  * - options.height 是设计器实测回写的渲染高度（用户在画布上所见并据此对齐下方元素的底部），
  *   为相对布局偏移的忠实基准；
  * - tableRows 行高之和是 min-height 语义下表格实际渲染的物理下界，
- *   当 options.height 缺失或被低估时兜底，避免跟随元素偏移算成负值反向叠压表格。
+ *   当 options.height 缺失或被低估时兜底，避免下方元素偏移算成负值反向叠压表格。
  */
 export function tableDesignBottom(el: FollowJudgementInput): number {
   const opts = el.options ?? {}
@@ -176,7 +175,7 @@ export function splittableDesignBottom(el: FollowJudgementInput): number {
 }
 
 /**
- * 跟随区归属判据所需的最小元素信息：内部只读这些字段。
+ * 分页几何判据所需的最小元素信息：内部只读这些字段。
  * 对外入口按 `E extends { id: string }` 收，core 的 TemplateElement、canvas 的 PrintElementData、
  * 宿主运行时的 RuntimeElement 都能直接传入，宿主侧不需要任何断言。
  */
@@ -198,97 +197,6 @@ function compareCanvasOrder(orderIndex: Map<string, number>) {
     if (zA !== zB) return zA - zB
     return (orderIndex.get(a.id) ?? 0) - (orderIndex.get(b.id) ?? 0)
   }
-}
-
-/**
- * 跟随区成员 id 集合（spec 契约四）：这类元素 v1 **忽略元素级旋转**——渲染不转、属性台不出输入框。
- * 判据与分页内部完全同源（同一条排序、同一个 buildFollowMap），供 Vue 3 轨与本包直接调用，
- * 禁止宿主各自另抄「表格下方且横向相交」规则，否则设计器与出纸会再次分叉。
- */
-export function collectFollowMemberIds<E extends { id?: string }>(
-  elements: readonly E[],
-): Set<string> {
-  // 设计器侧 TemplateData 允许元素无 id（尚未落库的草稿），这类元素不参与归属判定
-  const inputs = elements
-    .filter((e): e is E & { id: string } => typeof e.id === 'string')
-    .map(e => e as unknown as FollowJudgementInput)
-  // fixed 元素不参与显式编组和跟随区，先排除再计算，与 paginate 的 flowSorted 同口径
-  const flowInputs = inputs.filter(el => !isRepeatedEl(el) && !isFixedEl(el))
-  const orderIndex = new Map<string, number>()
-  flowInputs.forEach((e, idx) => orderIndex.set(e.id, idx))
-  const sorted = [...flowInputs].sort(compareCanvasOrder(orderIndex))
-  // 显式编组成员不参与跟随归属（整组同页优先），与 paginate 同口径
-  const explicitGroupIds = new Set<string>()
-  for (const el of sorted) {
-    if (isSplittableEl(el)) continue
-    if (el.options?.groupId) explicitGroupIds.add(el.id)
-  }
-  const ids = new Set<string>()
-  for (const members of buildFollowMap(sorted, explicitGroupIds).values()) {
-    for (const m of members) ids.add(m)
-  }
-  return ids
-}
-
-/**
- * 构建「可切片锚点（表格 / 动态 flowList）→ 跟随区成员」映射。
- * 规则：按 Y 排序遍历，每个非锚点元素归入「它上方最近的可切片锚点」，
- * 且仅当元素设计 top ≥ 该锚点设计底部（设计上位于锚点下方）。
- */
-function buildFollowMap(
-  sorted: FollowJudgementInput[],
-  excludedIds?: Set<string>,
-): Map<string, string[]> {
-  const map = new Map<string, string[]>()
-  let currentAnchorId: string | null = null
-  let currentAnchorBottom = -1
-  let currentAnchorLeft = 0
-  let currentAnchorRight = 0
-  for (const el of sorted) {
-    if (isSplittableEl(el)) {
-      currentAnchorId = el.id
-      currentAnchorBottom = splittableDesignBottom(el) + resolveElementMargins(el.options).bottom
-      // 锚点横向区间：表格取列宽和（与实际表宽同口径，缺列宽时退回元素宽，T-11 C2）；列表取元素宽
-      const cols = el.options?.tableColWidths ?? []
-      const width = cols.length > 0 ? cols.reduce((sum: number, w: number) => sum + w, 0) : (el.options?.width ?? 0)
-      const anchorBox = resolveElementBoxes({ ...el.options, width }).margin
-      currentAnchorLeft = anchorBox.left
-      currentAnchorRight = anchorBox.right
-      map.set(el.id, [])
-      continue
-    }
-    // 显式编组成员不归属任何锚点跟随区，交由组逻辑统一分页
-    if (excludedIds?.has(el.id)) continue
-    if (!currentAnchorId) continue
-    const top = el.options?.top ?? 0
-    if (top < currentAnchorBottom) continue
-    // 与锚点横向零交集的元素保持原地绝对定位：它既不在锚点列上，也不该随锚点底部漂移（T-11 C2）
-    const memberBox = resolveElementBoxes({ width: 0, ...el.options }).margin
-    if (memberBox.right <= currentAnchorLeft || memberBox.left >= currentAnchorRight) continue
-    map.get(currentAnchorId)!.push(el.id)
-  }
-  return map
-}
-
-/**
- * 跟随区总高度（mm）= 成员相对「表格设计底部」的并集范围 max(mTop + mHeight) − tableBottom。
- * 与 html-generator 的绝对定位渲染（WYSIWYG）一致：重叠成员不再累加两倍纵向空间，
- * 顺序非重叠成员结果与旧「间隙之和」完全相同。
- */
-function followGroupHeight(
-  el: TemplateElement,
-  members: string[],
-  template: TemplateData,
-  _measuredElements: Map<string, MeasuredElement>,
-): number {
-  const anchorBottom = splittableDesignBottom(el) + resolveElementMargins(el.options).bottom
-  let maxBottom = anchorBottom
-  for (const id of members) {
-    const m = template.elements.find(e => e.id === id)
-    if (!m) continue
-    maxBottom = Math.max(maxBottom, resolveElementBoxes({ width: 0, ...m.options }).margin.bottom)
-  }
-  return Math.max(maxBottom - anchorBottom, 0)
 }
 
 // ─── 分页单元（堆叠组 / 显式编组） ───
@@ -458,8 +366,7 @@ function buildPaginationUnits(
  * 1. 计算页面可用高度（contentHeight / availableHeight）
  * 2. 按 Y 坐标顺序遍历内容区元素
  * 3. 表格：逐行切片；非表格：元素级不拆分
- * 4. 处理 keepWithNext、单行超高、表格跟随等边界
- * 5. 表格下方跟随区：与最后一片同页时包成 flow-group；放不下整体移下一页
+ * 4. 处理 keepWithNext、单行超高、锚点尾元素等边界
  */
 export function paginate(
   template: TemplateData,
@@ -486,25 +393,49 @@ export function paginate(
   const orderIndex = new Map<string, number>()
   template.elements.forEach((e, idx) => orderIndex.set(e.id, idx))
 
-  // 排序：top → zIndex（缺省按 0）→ 原数组序，与 collectFollowMemberIds 共用同一比较器
+  // 排序：top → zIndex（缺省按 0）→ 原数组序
   const sorted = [...template.elements].sort(compareCanvasOrder(orderIndex))
 
-  // 每页重复元素分流：首页正文保持设计布局，续页正文从页眉下方的重复区之后起排
+  // 每页重复元素分流：
+  // - 顶部重复组：默认语义，首页保持设计布局，续页从重复区之后起排；
+  // - 底部重复组：位于分页锚点（表格 / 动态 flowList）设计底边之下时，作为底部保留区，
+  //   其上方到页底的整段高度从可用高度中扣除，表格停在它上方，而不是被推到它下面。
   const repeatedSorted = sorted.filter(isRepeatedEl)
   const fixedSorted = sorted.filter(isFixedEl)
   const flowSorted = sorted.filter(el => !isRepeatedEl(el) && !isFixedEl(el))
-  const repeatExtent = repeatedSorted.reduce((extent, el) => {
+
+  const extentOf = (elements: TemplateElement[]) => elements.reduce((extent, el) => {
     const settle = rotatedSettlement(el, measuredElements)
     return {
       minTop: Math.min(extent.minTop, settle.outerTop),
       maxBottom: Math.max(extent.maxBottom, settle.outerBottom),
     }
   }, { minTop: Number.POSITIVE_INFINITY, maxBottom: Number.NEGATIVE_INFINITY })
-  const hasRepeatArea = !continuous && repeatedSorted.length > 0
-  const repeatStart = hasRepeatArea ? repeatExtent.minTop : 0
-  const repeatBottom = hasRepeatArea ? Math.max(0, repeatExtent.maxBottom - repeatStart) : 0
 
-  // 显式编组（options.groupId）的非表格成员：强绑定，整组同页，且不降级为表格跟随区
+  // 分页锚点设计底边：取所有可切片锚点中最靠下的一个，位于其下方的 repeat 视为底部重复组
+  const paginatingBottom = flowSorted
+    .filter(isSplittableEl)
+    .reduce((bottom, el) => Math.max(bottom, splittableDesignBottom(el)), Number.NEGATIVE_INFINITY)
+  const hasPaginatingAnchor = Number.isFinite(paginatingBottom)
+  const bottomRepeated = hasPaginatingAnchor
+    // 必须严格低于锚点设计底边；与表格同 top 的重复元素仍按顶部重复组处理（存量行为）
+    ? repeatedSorted.filter(el => (el.options?.top ?? 0) > paginatingBottom)
+    : []
+  const bottomRepeatedIds = new Set(bottomRepeated.map(el => el.id))
+  const topRepeated = repeatedSorted.filter(el => !bottomRepeatedIds.has(el.id))
+
+  const topExtent = extentOf(topRepeated)
+  const hasRepeatArea = !continuous && topRepeated.length > 0
+  const repeatStart = hasRepeatArea ? topExtent.minTop : 0
+  const repeatBottom = hasRepeatArea ? Math.max(0, topExtent.maxBottom - repeatStart) : 0
+
+  const bottomExtent = extentOf(bottomRepeated)
+  const hasBottomRepeatArea = !continuous && bottomRepeated.length > 0
+  const bottomRepeatStart = hasBottomRepeatArea ? bottomExtent.minTop : 0
+  // 底部保留区 = 底部重复组顶边到内容区底边，保证表格停在重复组上方
+  const bottomReserve = hasBottomRepeatArea ? Math.max(0, contentHeight - bottomRepeatStart) : 0
+
+  // 显式编组（options.groupId）的非表格成员：强绑定，整组同页
   const explicitGroupIds = new Set<string>()
   const groupMap = new Map<string, TemplateElement[]>()
   for (const el of flowSorted) {
@@ -515,19 +446,6 @@ export function paginate(
     const arr = groupMap.get(gid)
     if (arr) arr.push(el)
     else groupMap.set(gid, [el])
-  }
-
-  // 方案 A+B：跟随区归属（锚点 id → 成员元素 id）；显式编组成员与 fixed 元素不参与跟随归属
-  const followMap = buildFollowMap(flowSorted, explicitGroupIds)
-  const followOwner = new Map<string, string>()
-  for (const [anchorId, members] of followMap) {
-    for (const m of members) followOwner.set(m, anchorId)
-  }
-  // 已实际被 flow-group 承接的成员：仅这类成员才由主遍历跳过——
-  // 空数据锚点不产跟随区，其成员必须回退普通元素路径，避免整段内容丢失
-  const groupedFollowers = new Set<string>()
-  const markGrouped = (members: string[]): void => {
-    for (const m of members) groupedFollowers.add(m)
   }
 
   const elById = new Map<string, TemplateElement>()
@@ -552,9 +470,16 @@ export function paginate(
   // 是否已发生换页：首页保留正文相对设计坐标，续页按本列已占高度流式排布
   let pageBroken = false
 
-  /** 当前页完整可用高度：首页保持原预算，续页再扣除重复区；页眉/页脚已进入 contentHeight */
+  /**
+   * 当前页完整可用高度：
+   * - 首页保持原预算，续页再扣除顶部重复区；
+   * - 底部重复组作为底部保留区，在每一页都扣除（从组顶边到内容区底边）；
+   * - 页眉/页脚已进入 contentHeight。
+   */
   function fullPageHeight(): number {
-    return contentHeight - SAFETY_MARGIN - (pageBroken ? repeatBottom : 0)
+    return contentHeight - SAFETY_MARGIN
+      - (pageBroken ? repeatBottom : 0)
+      - bottomReserve
   }
 
   /** 某横向区间在本列已占的高度合计（mm）；横向相切不算同列 */
@@ -641,6 +566,64 @@ export function paginate(
   }
 
   /**
+   * designTailIds：设计上位于锚点下方、且能完整落在内容区内的普通元素/编组。
+   * 它们在续页仍按设计 top 落位，不论是否与锚点横向相交。
+   * anchorTailIds：其中与锚点横向相交的子集；只有这些元素会触发表格末片的行组回退。
+   * fixed / repeatOnEveryPage 已被 flowSorted 排除，天然不参与这两个集合。
+   */
+  const anchorTailIds = new Map<string, Set<string>>()
+  const designTailIds = new Set<string>()
+  const flowIndex = new Map(flowSorted.map((el, index) => [el.id, index]))
+  for (const anchor of flowSorted) {
+    if (!isSplittableEl(anchor)) continue
+    const anchorBottom = splittableDesignBottom(anchor) + resolveElementMargins(anchor.options).bottom
+    const band = marginXRange(anchor)
+    const anchorIdx = flowIndex.get(anchor.id) ?? 0
+    const tails = new Set<string>()
+    const seen = new Set<string>()
+    for (let j = anchorIdx + 1; j < flowSorted.length; j++) {
+      const next = flowSorted[j]!
+      // 尾元素只归属于「上方最近的分页锚点」；遇到下一个锚点即结束本段，
+      // 避免把后续表格下方的元素误算到当前表格的末页预检里。
+      if (isSplittableEl(next)) break
+      if (paginationOf(next)?.pageable === false) continue
+      const unit = unitOf.get(next.id)
+      const key = unit?.anchorId ?? next.id
+      if (seen.has(key)) continue
+      seen.add(key)
+      const members = unit
+        ? unit.ids.map(id => elById.get(id)).filter((m): m is TemplateElement => !!m)
+        : [next]
+      const unitBand = unit?.band ?? marginXRange(next)
+      let minTop = Number.POSITIVE_INFINITY
+      let maxBottom = Number.NEGATIVE_INFINITY
+      for (const m of members) {
+        minTop = Math.min(minTop, m.options?.top ?? 0)
+        maxBottom = Math.max(maxBottom, rotatedSettlement(m, measuredElements).outerBottom)
+      }
+      if (minTop < anchorBottom - 0.01) continue
+      if (maxBottom > contentHeight + 0.01) continue
+      for (const m of members) designTailIds.add(m.id)
+      if (xIntersects(band, unitBand)) {
+        for (const m of members) tails.add(m.id)
+      }
+    }
+    if (tails.size > 0) anchorTailIds.set(anchor.id, tails)
+  }
+
+  /** 锚点尾元素的最小设计 top；无尾元素时返回 +∞ */
+  function tailTopFor(el: TemplateElement): number {
+    const ids = anchorTailIds.get(el.id)
+    if (!ids) return Number.POSITIVE_INFINITY
+    let top = Number.POSITIVE_INFINITY
+    for (const id of ids) {
+      const m = elById.get(id)
+      if (m) top = Math.min(top, m.options?.top ?? 0)
+    }
+    return top
+  }
+
+  /**
    * 当前页是否含「会被纸面裁掉」的内容。
    * 只按物理边界（contentHeight）判定，不看分页预算里的安全余量——安全余量只用于
    * 决定要不要换页，内容贴着纸边排仍是合法排版，不该被上层（拼版）阻断。
@@ -703,11 +686,6 @@ export function paginate(
   while (i < flowSorted.length) {
     const el = flowSorted[i]
 
-    // 跟随区成员已由所属锚点的 flow-group 处理，跳过
-    if (followOwner.has(el.id) && groupedFollowers.has(el.id)) {
-      i++
-      continue
-    }
 
     const unit = unitOf.get(el.id)
 
@@ -787,30 +765,38 @@ export function paginate(
     pages.push({ pageIndex: 0, sections: [] })
   }
 
-  // 重复/固定元素合入每页：均不调用 occupy()；仅每页重复在续页归一并预留区域
-  // 排序按完整 sorted 的层序（top → zIndex → 模板数组序）稳定合入，物理越界只告警不换页
+  // 重复/固定元素合入每页：均不调用 occupy()；
+  // - 顶部重复组：首页保留设计位置，续页归一到页眉下方；
+  // - 底部重复组：保留设计位置（其上方空间已通过 bottomReserve 从预算扣除）；
+  // 排序按完整 sorted 的层序（top → zIndex → 模板数组序）稳定合入，物理越界只告警不换页。
   const sectionRank = new Map(sorted.map((el, index) => [el.id, index]))
   for (const page of pages) {
     // 首页保留设计位置；续页将整组重复元素归一到页眉下方，组内相对间距不变
     const repeatOffset = page.pageIndex > 0 ? -repeatStart : 0
-    const repeated = repeatedSorted.map(el => ({
+    const repeated = topRepeated.map(el => ({
       elementId: el.id,
       type: 'element' as const,
       renderTop: (el.options?.top ?? 0) + repeatOffset,
+    }))
+    // 底部重复组不跟随续页上移：它留在设计位置，表格已在它上方停止
+    const bottomRepeatedSections = bottomRepeated.map(el => ({
+      elementId: el.id,
+      type: 'element' as const,
+      renderTop: el.options?.top ?? 0,
     }))
     const fixed = fixedSorted.map(el => ({
       elementId: el.id,
       type: 'element' as const,
       renderTop: el.options?.top ?? 0,
     }))
-    page.sections = [...page.sections, ...repeated, ...fixed].sort((a, b) =>
+    page.sections = [...page.sections, ...repeated, ...bottomRepeatedSections, ...fixed].sort((a, b) =>
       (sectionRank.get(a.elementId) ?? Number.MAX_SAFE_INTEGER)
       - (sectionRank.get(b.elementId) ?? Number.MAX_SAFE_INTEGER))
 
     // 重复/固定元素物理告警：连续纸内容高无限，不会触发。
-    for (const el of [...repeatedSorted, ...fixedSorted]) {
+    for (const el of [...topRepeated, ...bottomRepeated, ...fixedSorted]) {
       const settle = rotatedSettlement(el, measuredElements)
-      const offset = isRepeatedEl(el) ? repeatOffset : 0
+      const offset = bottomRepeatedIds.has(el.id) ? 0 : isRepeatedEl(el) ? repeatOffset : 0
       if (settle.outerBottom + offset > contentHeight) page.overflow = true
       if (settle.rot !== undefined && settle.top + offset < 0) {
         const amount = Math.round(-(settle.top + offset) * 100) / 100
@@ -828,7 +814,7 @@ export function paginate(
    * 横向越界告警：分页历来只按纵向记账，元素（含旋转外接盒）超出纸面左右缘时，
    * 出纸被 `.print-page{overflow:hidden}` 裁掉，既不标 overflow 也不出提示。
    * 元素相对纸面的横向起点 = 左边距 + 设计 left（与出纸 CSS 的流内位置同口径）。
-   * 只加提示，不改 sections 与 overflow 语义；跟随区成员按容器相对定位，v1 不纳入。
+   * 只加提示，不改 sections 与 overflow 语义。
    */
   function noteHorizontalOverflow(): void {
     if (continuous) return
@@ -836,7 +822,6 @@ export function paginate(
     for (const page of pages) {
       const hits: string[] = []
       for (const section of page.sections) {
-        if (section.type === 'flow-group') continue
         const el = elById.get(section.elementId)
         if (!el) continue
         const { left, width } = horizontalExtent(el, measuredElements)
@@ -865,20 +850,31 @@ export function paginate(
     // 旋转元素按 AABB 结算：占位高与底边都以旋转后外接盒计（未旋转退化回设计盒）
     const settle = rotatedSettlement(el, measured)
     const elHeight = settle.outerHeight
+    const designTop = el.options?.top ?? 0
+    const isTail = designTailIds.has(el.id)
+    const keepDesignTop = isTail
+      && settle.outerBottom <= contentHeight + 0.01
+      && (!pageBroken || designTop >= repeatBottom - 0.01)
 
-    /** 以本列光标（未换页时为设计 top）落位并记账。
-     *  首页保持设计坐标（WYSIWYG）；换页后 renderTop = 游标 + shift，使外接盒顶（而非设计盒顶）贴列游标。
+    /** 锚点尾元素在续页仍按设计 top 落位；其他元素沿用续页光标流式排布。
      *  settle.top/height 均为设计坐标：页内坐标 = settle.top + (renderTop − 设计 top) 的整体平移 */
     const place = (): void => {
-      const designTop = sectionTop(el, x)
-      const renderTop = pageBroken ? designTop + settle.shift : designTop
-      const delta = renderTop - (el.options?.top ?? 0)
+      const renderTop = pageBroken && !keepDesignTop
+        ? sectionTop(el, x) + settle.shift
+        : designTop
+      const delta = renderTop - designTop
       noteOverflow(settle.outerBottom + delta)
-      if (settle.rot !== undefined && !pageBroken) {
-        noteTopWarning(el, settle.rot, -settle.top)
+      if (settle.rot !== undefined) {
+        noteTopWarning(el, settle.rot, -(settle.top + delta))
       }
       currentPage.push({ elementId: el.id, type: 'element', renderTop })
-      occupy(x, elHeight)
+      // 续页按设计坐标落位时，列占用要记到元素实际底边，而不是只加元素高度；
+      // 否则后续锚点会把设计留白当成可用空间，叠到该元素上。
+      const depthBefore = depthIn(x)
+      const occupyHeight = keepDesignTop && pageBroken
+        ? Math.max(elHeight, renderTop + settle.outerHeight - repeatBottom - depthBefore)
+        : elHeight
+      occupy(x, occupyHeight)
       // 让位记账：非锚点元素保持设计 top（WYSIWYG），实际渲染底供下方锚点让位判定
       recordFlowUnit(
         x,
@@ -887,21 +883,17 @@ export function paginate(
       )
     }
 
-    // #IKVLU4：首页元素按设计坐标落位（WYSIWYG）。宽元素横跨多个纵向并排、
-    // 互不相交的列时，depthIn(x) 把这些列高度相加（左列 + 右列）得出虚假深度，
-    // remainingIn 被压成负数，把底边明明在纸内的宽元素误判为放不下、整段挪到下一页。
-    // 这种「被并排多列虚增」情形下，改用元素自身绝对底边是否落在物理纸面内判断。
-    // 仅首页生效（续页为流式布局，depthIn 累加语义不变）；底边越纸面者不放行，
-    // 仍走原预算判断（底边越纸面留本页标 overflow 的既有契约不变）。
+    // #IKVLU4：首页宽元素横跨多个纵向并排、互不相交的列时，depthIn(x) 会把各列高度
+    // 相加得出虚假深度；此时改按元素自身绝对底边是否落在物理纸面内判断。
     const fitsByOwnBottom = !pageBroken
       && settle.outerBottom <= contentHeight
       && inflatedByDisjointColumns(x)
-    if (fitsByOwnBottom || elHeight <= remainingIn(x)) {
+    if (fitsByOwnBottom || keepDesignTop || elHeight <= remainingIn(x)) {
       // 放得下
       place()
 
       // keepWithNext 处理
-      if (paginationOf(el)?.keepWithNext && idx + 1 < sortedList.length) {
+      if (!keepDesignTop && paginationOf(el)?.keepWithNext && idx + 1 < sortedList.length) {
         const nextEl = sortedList[idx + 1]
         const nextHeight = rotatedSettlement(nextEl, measured).outerHeight
 
@@ -949,13 +941,17 @@ export function paginate(
     }
     const unitHeight = Math.max(maxBottom - minTop, 0)
     const band = unit.band
+    const isTail = unit.ids.some(id => designTailIds.has(id))
+    const keepDesignTop = isTail
+      && maxBottom <= contentHeight + 0.01
+      && (!pageBroken || minTop >= repeatBottom - 0.01)
 
     const place = (): void => {
-      // 首页整组保持设计坐标；续页组顶贴重复区下方的本列光标，组内相对偏移不变
-      const offset = pageBroken ? pageCursorTop(band) - minTop : 0
+      // 锚点尾编组在续页仍保持设计坐标；其他编组沿用续页光标流式排布
+      const offset = keepDesignTop ? 0 : (pageBroken ? pageCursorTop(band) - minTop : 0)
       noteOverflow(minTop + offset + unitHeight)
-      if (rotatedAnchor && !pageBroken) {
-        noteTopWarning(rotatedAnchor.el, rotatedAnchor.rot, -minTop)
+      if (rotatedAnchor) {
+        noteTopWarning(rotatedAnchor.el, rotatedAnchor.rot, -(minTop + offset))
       }
       for (const m of members) {
         currentPage.push({
@@ -964,11 +960,15 @@ export function paginate(
           renderTop: (m.options?.top ?? 0) + offset,
         })
       }
-      occupy(band, unitHeight)
+      const depthBefore = depthIn(band)
+      const occupyHeight = keepDesignTop && pageBroken
+        ? Math.max(unitHeight, maxBottom + offset - repeatBottom - depthBefore)
+        : unitHeight
+      occupy(band, occupyHeight)
       recordFlowUnit(band, minTop + offset + unitHeight, designBottom)
     }
 
-    if (unitHeight <= remainingIn(band)) {
+    if (keepDesignTop || unitHeight <= remainingIn(band)) {
       place()
       return idx + 1
     }
@@ -981,7 +981,6 @@ export function paginate(
   }
 
   // ─── 表格元素分页（Excel 风格矩阵：keep-together 行组切片） ───
-  // 切片完成后处理跟随区（方案 A+B）：与最后一片同页 → 升级 flow-group；否则整体移页
 
   function paginateTable(
     el: TemplateElement,
@@ -997,10 +996,16 @@ export function paginate(
     // 小计/汇总为普通静态行，保持原有行为不抽离。
     const hasSubtotal = (opts._subtotalTemplates?.length ?? 0) > 0
     const hasSummary = (opts._summaryRows?.length ?? 0) > 0
+    const hasFooter = (opts._footerRows?.length ?? 0) > 0
     const subtotalH = hasSubtotal ? specialRowHeight(renderRows, rowHeights, 'subtotal') : 0
+    // 表脚是整块原子：高度取所有 footer 行的实测行高之和
+    const footerH = hasFooter ? specialRowHeight(renderRows, rowHeights, 'footer') : 0
+    const repeatFooter = hasFooter && opts._repeatFooter === true
     const summaryH = hasSummary ? specialRowHeight(renderRows, rowHeights, 'summary') : 0
     const isSpecial = (r: any) =>
-      (hasSubtotal && r.type === 'subtotal') || (hasSummary && r.type === 'summary')
+      (hasSubtotal && r.type === 'subtotal')
+      || (hasSummary && r.type === 'summary')
+      || (hasFooter && r.type === 'footer')
     // 正文行（header + data）写回 opts._renderRows，渲染端按切片区间直接使用
     const bodyRows = renderRows.filter(r => !isSpecial(r))
     const bodyHeights = rowHeights.filter((_, i) => !isSpecial(renderRows[i]!))
@@ -1015,29 +1020,21 @@ export function paginate(
     const elementChrome = elementMargins.top + elementMargins.bottom
     // 表格自身横向占用列：本片及后续内容都按该列记账
     const tb = marginXRange(el)
+    // 最后一页的尾元素上边界：仅在末片会压到设计位置在表格下方的元素时才触发行回退
+    const tailTop = tailTopFor(el)
 
     // 同页多锚点让位：上方同列内容长高越过本表设计 top 时，本表按设计间隙被下推；
     // 只补记落位点超出前沿实际渲染底的增量（上方长高已在列预算内），续页沿用列光标
     const { top: landing, extra: landingExtra } = anchorLanding(el, tb)
     if (!pageBroken && landingExtra > 0) occupy(tb, landingExtra)
-    // 本锚点最后一片的页内 top 与实高：pushSlice 维护，收尾时连同跟随区记入让位前沿
+    // 本锚点最后一片的页内 top 与实高：pushSlice 维护，收尾时记入让位前沿
     let lastSliceTop = landing
     let lastSliceH = 0
 
-    /** 收尾：处理跟随区，并把本锚点组（最后一片 + 跟随区）记入让位前沿 */
+    /** 收尾：把本锚点组（最后一片）记入让位前沿 */
     const finishAnchor = (): number => {
-      applyFollowGroup(el, measured, tb)
-      const members = followMap.get(el.id) ?? []
-      const followH = members.length > 0 ? followGroupHeight(el, members, template, measured) : 0
       const anchorBottom = splittableDesignBottom(el) + resolveElementMargins(opts).bottom
-      const tail = currentPage[currentPage.length - 1]
-      const tailIsGroup = tail?.type === 'flow-group' && tail.elementId === el.id
-      const gTop = tailIsGroup ? tail.groupTop ?? opts.top ?? 0 : lastSliceTop
-      // 跟随区整体移页后的空组（0 行）只渲染跟随区：组内切片实高按 0 计
-      const tailH = tailIsGroup && (tail.startRow ?? 0) === (tail.endRow ?? 0) && !(tail.subtotal || tail.summary)
-        ? 0
-        : lastSliceH
-      recordFlowUnit(tb, gTop + tailH + followH, anchorBottom + followH)
+      recordFlowUnit(tb, lastSliceTop + lastSliceH, anchorBottom)
       return idx + 1
     }
 
@@ -1047,30 +1044,41 @@ export function paginate(
         tr('diagnostic.pagination.repeatHeaderOverflow', { id: el.id, repeat: formatNumber(repeatH, getLocale()), avail: formatNumber(freshAvail, getLocale()) }),
       )
     }
+    // 边界：表脚整块高度 > 整页可用高度 → 报错（表脚不允许拆分）
+    if (hasFooter && footerH > freshAvail) {
+      throw new Error(
+        tr('diagnostic.pagination.tableFooterOverflow', { id: el.id, footer: formatNumber(footerH, getLocale()), avail: formatNumber(freshAvail, getLocale()) }),
+      )
+    }
 
     // 无正文行：输出空切片（汇总行整表总计仍可渲染）
     if (rowCount === 0) {
       currentPage.push({
         elementId: el.id, type: 'table-slice', startRow: 0, endRow: 0,
+        subtotal: subtotalH > 0,
+        footer: hasFooter,
         summary: summaryH > 0,
         renderTop: landing,
       })
       lastSliceTop = landing
-      lastSliceH = Math.max(0, summaryH)
-      occupy(tb, Math.max(0, summaryH + elementChrome))
+      lastSliceH = Math.max(0, subtotalH + footerH + summaryH)
+      occupy(tb, Math.max(0, subtotalH + footerH + summaryH + elementChrome))
       return finishAnchor()
     }
 
     const totalH = bodyHeights.slice(0, rowCount).reduce((s, h) => s + h, 0)
-    const totalNeed = Math.max(0, totalH + subtotalH + summaryH + elementChrome)
+    const totalNeed = Math.max(0, totalH + subtotalH + footerH + summaryH + elementChrome)
 
     // 表格分页未启用：整表单片不拆（当前页已有内容且放不下才换页，空页上允许溢出）
     if (tablePaginationOf(el)?.enabled === false) {
-      if (totalNeed > remainingIn(tb) && currentPage.length > 0) finishPage()
+      // 底部重复组存在时，首页设计 top 同样占预算，否则整表会越过底部保留区
+      const landingDebit = !pageBroken && hasBottomRepeatArea ? landing : 0
+      if (totalNeed + landingDebit > remainingIn(tb) && currentPage.length > 0) finishPage()
       const wholeTop = pageBroken ? sectionTop(el, tb) : landing
       currentPage.push({
         elementId: el.id, type: 'table-slice', startRow: 0, endRow: rowCount,
         subtotal: subtotalH > 0,
+        footer: hasFooter,
         summary: summaryH > 0,
         renderTop: wholeTop,
       })
@@ -1086,29 +1094,36 @@ export function paginate(
     let firstSlice = true
     // 片起点须在行组记账前捕获（循环内 sliceUsed 会被本片自己的行组推进）
     let sliceTop = landing
-    // 本片在本列内已消耗的行高合计；换页后归零，重新取本列剩余
-    let sliceUsed = elementChrome
+    // 本片在本列内已消耗的行高合计；换页后归零，重新取本列剩余。
+    // 底部重复组存在时，首页的起点偏移（设计 top / 被上方内容下推后的 top）也要占预算，
+    // 否则表格会从 landing 起再吃满整页、越过底部保留区；续页 sliceTop 已含重复区与列光标，不再重复扣。
+    let sliceUsed = elementChrome + (!pageBroken && hasBottomRepeatArea ? landing : 0)
     const avail = () => remainingIn(tb) - sliceUsed
 
     /** 收下当前片，并把本片消耗记入本列版面 */
     const pushSlice = (endRow: number, repeatHeader: boolean): void => {
+      // 重复表脚随每一片一起渲染，其高度计入本片占用，下一锚点据此让位
+      const sliceFooterH = repeatFooter ? footerH : 0
       currentPage.push({
         elementId: el.id, type: 'table-slice', startRow: sliceStart, endRow,
         subtotal: subtotalH > 0,
+        ...(sliceFooterH > 0 ? { footer: true } : {}),
         ...(!firstSlice && repeatHeader ? { repeatHeader: true } : {}),
         renderTop: sliceTop,
       })
-      occupy(tb, Math.max(0, sliceUsed))
+      occupy(tb, Math.max(0, sliceUsed + sliceFooterH))
       lastSliceTop = sliceTop
-      lastSliceH = Math.max(0, sliceUsed)
+      lastSliceH = Math.max(0, sliceUsed + sliceFooterH)
       // 本片消耗已入账，剩余改由本列记账给出（避免 avail() 重复扣同一段行高）
       sliceUsed = 0
     }
 
     for (const g of groups) {
       const gh = bodyHeights.slice(g.start, g.end).reduce((s, h) => s + h, 0)
-      // 小计行高度作为页尾预留：本组能放入本页需 gh + subtotalH
-      if (gh + subtotalH <= avail()) {
+      // 小计行作为每片页尾预留；表脚：重复时每片都预留，仅末片时只在最后一个行组预留
+      const isLastGroup = g.end === rowCount
+      const footerReserve = repeatFooter ? footerH : (isLastGroup ? footerH : 0)
+      if (gh + subtotalH + footerReserve <= avail()) {
         sliceUsed += gh
         continue
       }
@@ -1126,14 +1141,57 @@ export function paginate(
       sliceUsed += gh // 组高于整页时允许溢出（剩余可能为负）
     }
 
-    // 收尾：剩余行
+    // 收尾：剩余行。末片若会压住设计位置在表格下方、且能完整落在内容区内的普通元素，
+    // 把末尾行组整体移到新页；尾元素本身仍按设计坐标显示。
     if (sliceStart < rowCount) {
+      if (Number.isFinite(tailTop) && sliceTop < tailTop - 0.01) {
+        const overhead = subtotalH + summaryH + (hasFooter ? footerH : 0)
+        const chrome = elementChrome + (!firstSlice ? repeatH : 0)
+        const finalRowsH = bodyHeights.slice(sliceStart, rowCount).reduce((s, h) => s + h, 0)
+        if (sliceTop + chrome + finalRowsH + overhead > tailTop + 0.01) {
+          // 用户口径：放不下时只把最后一个行组移到新页，不做整页重排。
+          const lastGroup = groups[groups.length - 1]
+          const canMoveLast = lastGroup
+            && lastGroup.start > sliceStart
+            && !(firstSlice && lastGroup.start < repeatCount)
+          if (canMoveLast) {
+            const gh = bodyHeights.slice(lastGroup.start, lastGroup.end).reduce((s, h) => s + h, 0)
+            const newPageBottom = repeatBottom + elementChrome
+              + (repeatCount > 0 ? repeatH : 0) + gh + overhead
+            // 单行都放不到尾元素上方时，继续移动更多行只会更高，保留原布局并走溢出/告警口径。
+            if (newPageBottom <= tailTop + 0.01) {
+              sliceUsed -= gh
+              pushSlice(lastGroup.start, repeatCount > 0)
+              finishPage()
+              sliceTop = sectionTop(el, tb)
+              sliceStart = lastGroup.start
+              sliceUsed = elementChrome + (repeatCount > 0 ? repeatH : 0) + gh
+              firstSlice = false
+            }
+          }
+        }
+      }
       pushSlice(rowCount, repeatCount > 0)
     }
 
-    // 汇总行（整表总计）：紧随最后一片的小计行之后；放不下则单独移页
+    /** 汇总单独起片：表脚（重复或仅末片）都随它一起作为该页尾部 */
+    const pushSummaryOnlySlice = (): void => {
+      const smTop = sectionTop(el, tb)
+      const sliceFooterH = hasFooter ? footerH : 0
+      currentPage.push({
+        elementId: el.id, type: 'table-slice', startRow: rowCount, endRow: rowCount,
+        ...(sliceFooterH > 0 ? { footer: true } : {}),
+        summary: true, renderTop: smTop,
+      })
+      lastSliceTop = smTop
+      lastSliceH = Math.max(0, summaryH + elementChrome + sliceFooterH)
+      occupy(tb, Math.max(0, summaryH + elementChrome + sliceFooterH))
+    }
+
+    // 汇总行（整表总计）：紧随最后一片之后；仅末片表脚与它同页时一起预留
     if (summaryH > 0) {
-      if (summaryH <= avail()) {
+      const footerReserve = hasFooter && !repeatFooter ? footerH : 0
+      if (summaryH + footerReserve <= avail()) {
         const lastIdx = currentPage.length - 1
         const last = currentPage[lastIdx]
         if (last && last.type === 'table-slice' && last.elementId === el.id) {
@@ -1143,19 +1201,33 @@ export function paginate(
         } else {
           // 防御：最后一片非本表切片（理论不发生）→ 按单独移页处理
           finishPage()
-          const smTop = sectionTop(el, tb)
-          currentPage.push({ elementId: el.id, type: 'table-slice', startRow: rowCount, endRow: rowCount, summary: true, renderTop: smTop })
-          lastSliceTop = smTop
-          lastSliceH = Math.max(0, summaryH + elementChrome)
-          occupy(tb, Math.max(0, summaryH + elementChrome))
+          pushSummaryOnlySlice()
         }
       } else {
         finishPage()
-        const smTop = sectionTop(el, tb)
-        currentPage.push({ elementId: el.id, type: 'table-slice', startRow: rowCount, endRow: rowCount, summary: true, renderTop: smTop })
-        lastSliceTop = smTop
-        lastSliceH = Math.max(0, summaryH + elementChrome)
-        occupy(tb, Math.max(0, summaryH + elementChrome))
+        pushSummaryOnlySlice()
+      }
+    }
+
+    // 表脚：重复表脚已随每片渲染；仅重复关闭时挂在最后一片（summary 之后，作为整表最底部）
+    if (hasFooter && !repeatFooter) {
+      const lastIdx = currentPage.length - 1
+      const last = currentPage[lastIdx]
+      if (last && last.type === 'table-slice' && last.elementId === el.id) {
+        if (last.footer !== true) {
+          currentPage[lastIdx] = { ...last, footer: true }
+          occupy(tb, footerH)
+          lastSliceH += footerH
+        }
+      } else {
+        const footTop = pageBroken ? sectionTop(el, tb) : landing
+        currentPage.push({
+          elementId: el.id, type: 'table-slice', startRow: rowCount, endRow: rowCount,
+          footer: true, renderTop: footTop,
+        })
+        lastSliceTop = footTop
+        lastSliceH = footerH + elementChrome
+        occupy(tb, footerH + elementChrome)
       }
     }
 
@@ -1194,6 +1266,7 @@ export function paginate(
     const chromeVertical = margins.top + margins.bottom + padding.top + padding.bottom + borderMm('top') + borderMm('bottom')
 
     const tb = marginXRange(el)
+    const tailTop = tailTopFor(el)
     let sliceStart = 0
     // 同页多锚点让位：上方同列内容长高越过本列表设计 top 时按下推；首页预算按下推后的 top 扣减
     let sliceTop = anchorLanding(el, tb).top
@@ -1202,7 +1275,7 @@ export function paginate(
     let sliceDebit = pageBroken ? 0 : sliceTop
     // 本片行高合计（不含内边距与边框）
     let sliceRows = 0
-    // 最后一片的页内 top 与实高：pushFlowSlice 维护，收尾时连同跟随区记入让位前沿
+    // 最后一片的页内 top 与实高：pushFlowSlice 维护，收尾时记入让位前沿
     let lastFlowTop = sliceTop
     let lastFlowH = 0
     const avail = (): number => {
@@ -1227,6 +1300,7 @@ export function paginate(
       lastFlowH = chromeVertical + sliceRows
       sliceRows = 0
     }
+
 
     let r = 0
     while (r < rowCount) {
@@ -1269,78 +1343,34 @@ export function paginate(
       sliceDebit = pageBroken ? 0 : sliceTop
     }
     if (sliceStart < rowCount) {
+      if (Number.isFinite(tailTop) && sliceTop < tailTop - 0.01) {
+        const finalRowsH = rowHeights.slice(sliceStart, rowCount)
+          .reduce((s, h) => s + (h ?? fallbackRowHeight), 0)
+        if (sliceTop + chromeVertical + finalRowsH > tailTop + 0.01) {
+          // 用户口径：放不下时只把最后一行移到新页。
+          const lastRow = rowCount - 1
+          if (lastRow > sliceStart) {
+            const rh = rowHeights[lastRow] ?? fallbackRowHeight
+            if (repeatBottom + chromeVertical + rh <= tailTop + 0.01) {
+              sliceRows -= rh
+              pushFlowSlice(lastRow)
+              finishPage()
+              sliceTop = sectionTop(el, tb)
+              sliceStart = lastRow
+              sliceRows = rh
+            }
+          }
+        }
+      }
       pushFlowSlice(rowCount)
     }
-    // 跟随区只接在最后一个切片之后（复用表格规则：同页升级 flow-group / 整体移页）
-    applyFollowGroup(el, measured, tb)
-    // 让位前沿：列表组渲染底 = 组容器 top + 切片实高 + 跟随区高
-    const flowMembers = followMap.get(el.id) ?? []
-    const flowFollowH = flowMembers.length > 0 ? followGroupHeight(el, flowMembers, template, measured) : 0
-    const tail = currentPage[currentPage.length - 1]
-    const tailIsGroup = tail?.type === 'flow-group' && tail.elementId === el.id
-    const gTop = tailIsGroup ? tail.groupTop ?? opts.top ?? 0 : lastFlowTop
-    // 跟随区整体移页后的空组（0 行）只渲染跟随区：组内切片实高按 0 计
-    const tailH = tailIsGroup && (tail.startFlowRow ?? 0) === (tail.endFlowRow ?? 0)
-      ? 0
-      : lastFlowH
+    // 让位前沿：列表组渲染底 = 组容器 top + 切片实高
     recordFlowUnit(
       tb,
-      gTop + tailH + flowFollowH,
-      splittableDesignBottom(el) + margins.bottom + flowFollowH,
+      lastFlowTop + lastFlowH,
+      splittableDesignBottom(el) + margins.bottom,
     )
     return idx + 1
-  }
-
-  /**
-   * 方案 A+B：处理可切片锚点（表格 / 动态 flowList）下方跟随区。
-   * - 放得下最后一片所在页：把该页最后一个切片升级为 flow-group（容器起点=锚点片首 renderTop）
-   * - 放不下：跟随区整体移到下一页（容器起点=新页重复区域下方），动态组行区间归零只渲染跟随区
-   * @param band 锚点横向占用列：跟随区与锚点同列，只按本列剩余判定
-   */
-  function applyFollowGroup(
-    el: TemplateElement,
-    measured: Map<string, MeasuredElement>,
-    band: [number, number],
-  ): void {
-    const members = followMap.get(el.id) ?? []
-    if (members.length === 0) return
-
-    const followH = followGroupHeight(el, members, template, measured)
-    const opts = el.options ?? {}
-
-    if (followH <= remainingIn(band)) {
-      // 与最后一片同页：把当前页最后一个切片（table-slice / flow-list-slice）升级为 flow-group
-      const lastIdx = currentPage.length - 1
-      const last = currentPage[lastIdx]
-      if (last && (last.type === 'table-slice' || last.type === 'flow-list-slice') && last.elementId === el.id) {
-        currentPage[lastIdx] = {
-          ...last,
-          type: 'flow-group',
-          followElementIds: members,
-          // 沿用该切片在本页的定位 top（续片已 stamp 为 0）
-          groupTop: last.renderTop ?? opts.top ?? 0,
-        }
-        occupy(band, followH)
-        markGrouped(members)
-        return
-      }
-      // 防御：最后一片不在当前页（理论不发生）→ 按移页处理
-    }
-
-    // 放不下：整体移到下一页，仅渲染跟随区，容器从重复区域下方开始
-    finishPage()
-    currentPage.push({
-      elementId: el.id,
-      type: 'flow-group',
-      startRow: 0,
-      endRow: 0,
-      // 动态列表组：行区间归零，渲染端只出跟随区
-      ...(isDynamicFlowListEl(el) ? { startFlowRow: 0, endFlowRow: 0 } : {}),
-      followElementIds: members,
-      groupTop: sectionTop(el, band),
-    })
-    occupy(band, followH)
-    markGrouped(members)
   }
 }
 

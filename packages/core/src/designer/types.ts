@@ -184,8 +184,8 @@ export interface ElementRect {
 
 // ─── Excel 风格表格矩阵模型 ───
 
-/** 表格行类型：header 标题 / data 数据（全表唯一） / subtotal 当前页小计（每页末尾） / summary 整表汇总 */
-export type TableRowType = 'header' | 'data' | 'subtotal' | 'summary'
+/** 表格行类型：header 标题 / data 数据（全表唯一） / subtotal 当前页小计（每页末尾） / footer 表脚（整块原子） / summary 整表汇总 */
+export type TableRowType = 'header' | 'data' | 'subtotal' | 'footer' | 'summary'
 
 /** 单边边框样式 */
 export interface TableCellBorder {
@@ -269,7 +269,7 @@ export interface TableRow {
   id: string
   type: TableRowType
   height: number              // mm，min-height 语义
-  repeatOnPage?: boolean      // 仅 header 行有效
+  repeatOnPage?: boolean      // header / footer 行有效；footer 整块原子，不参与行切片
   cells: TableCell[]          // 长度恒等于列数
 }
 
@@ -359,9 +359,9 @@ export interface ElementOptions {
    * 同时仍按框宽自动换行。与「自动换行」互斥让位——`wordWrap === false` 时本档不出声明（单行优先）。
    */
   keepLineBreaks?: boolean
-  /** 每页重复：首页保留设计 top；续页将整组重复元素归一到页眉底部 0 起排并保持相对间距，正文接在重复区后并扣减其预算；不参与编组或跟随区，表格/动态列表完整重复，连续纸仅输出一次 */
+  /** 每页重复：首页保留设计 top；续页将整组重复元素归一到页眉底部 0 起排并保持相对间距，正文接在重复区后并扣减其预算；不参与编组或尾元素预检，表格/动态列表完整重复，连续纸仅输出一次 */
   repeatOnEveryPage?: boolean
-  /** 固定：每页保持首页设计 top/left，不参与正文分页结算、编组或跟随区；连续纸仅输出一次。与每页重复同时开启时优先固定 */
+  /** 固定：每页保持首页设计 top/left，不参与正文分页结算、编组或尾元素预检；连续纸仅输出一次。与每页重复同时开启时优先固定 */
   fixed?: boolean
   locked?: boolean
   /** 元素可见性（图层面板切换） */
@@ -429,7 +429,7 @@ export interface ElementOptions {
    * 元素级旋转角（度，围绕元素中心，归一化到 [0,360)；0/未设即不旋转）。
    * 渲染走 CSS 独立属性 rotate（不占 transform，避免与设计器拖拽冲突）。
    * 分页/连续纸按旋转后 AABB 结算（见 render/rotation.ts）。
-   * table、flowList、跟随区元素与条码非直角档（低 dpi 渲染端）忽略本值。
+   * table、flowList 与条码非直角档（低 dpi 渲染端）忽略本值。
    */
   rotate?: number
   zIndex?: number

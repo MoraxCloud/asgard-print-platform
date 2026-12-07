@@ -15,6 +15,7 @@ import type { TemplateData, TemplateElement } from '../render/types.js'
 const CELL_ROW_SOURCES: Record<CellFitRowKind, string> = {
   b: '_renderRows',
   st: '_subtotalTemplates',
+  ft: '_footerRows',
   sm: '_summaryRows',
 }
 

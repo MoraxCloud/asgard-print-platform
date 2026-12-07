@@ -294,6 +294,7 @@ function bindTableData(el: TemplateElement, data: Record<string, any>): void {
   const renderRows: RenderRow[] = []
   const dataRowCtx: Record<string, any>[] = []
   const subtotalTemplates: RenderRow[] = []
+  const footerTemplates: RenderRow[] = []
   const summaryRenderRows: RenderRow[] = []
   // bodyRows 中 data 展开行的起始索引（= header 行数），分页按页切片后据此截取当页数据行上下文
   let dataStartIdx = -1
@@ -327,6 +328,13 @@ function bindTableData(el: TemplateElement, data: Record<string, any>): void {
       renderRows.push(summaryRow)
       continue
     }
+    if (mode === 'dynamic' && row.type === 'footer') {
+      // 表脚是整块原子：按整表上下文求值（重复时每片内容一致），保留在 _renderRows 里供测量趟量高
+      const footerRow = makeRenderRow(row, cell => resolveCellText(cell, { rows: summaryRows, ...data }))
+      footerTemplates.push(footerRow)
+      renderRows.push(footerRow)
+      continue
+    }
     renderRows.push(makeRenderRow(row, cell => resolveCellText(cell, data)))
   }
 
@@ -336,6 +344,8 @@ function bindTableData(el: TemplateElement, data: Record<string, any>): void {
   opts._dataRowCtx = dataRowCtx
   opts._dataStartIdx = dataStartIdx < 0 ? renderRows.length : dataStartIdx
   opts._subtotalTemplates = subtotalTemplates
+  opts._footerRows = footerTemplates
+  opts._repeatFooter = countRepeatFooter(rows)
   opts._summaryRows = summaryRenderRows
   opts._mainData = data
 }
@@ -437,6 +447,11 @@ function countRepeatHeader(rows: any[]): number {
   const enabled = rows.slice(0, headerCount).some((row: any) => row.repeatOnPage === true)
   if (!enabled) return 0
   return alignToRowspanBoundary(rows, headerCount)
+}
+
+/** 表脚块是否整块重复：footer 行里任意一行开启 repeatOnPage 即整块重复（与多级表头同口径） */
+function countRepeatFooter(rows: any[]): boolean {
+  return rows.some((row: any) => row?.type === 'footer' && row.repeatOnPage === true)
 }
 
 /** 表头区行数：从第 0 行起的连续 header 行数量 */

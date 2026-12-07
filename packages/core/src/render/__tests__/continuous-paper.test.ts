@@ -73,7 +73,7 @@ describe('CONTINUOUS 纸型', () => {
     expect(composeContinuousHeight(continuousTemplate(), 0)).toBe(MIN_CONTINUOUS_HEIGHT_MM)
   })
 
-  it('表格超高：探针底边（含动态表格实际底）参与组合，跟随区不被裁切', () => {
+  it('表格超高：探针底边（含动态表格实际底）参与组合，下方元素不被裁切', () => {
     const t = continuousTemplate({ margins: { top: 5, right: 5, bottom: 3, left: 5 } })
     // 探针已如实量到动态表格（含全部渲染行）底边相对纸顶 315
     // 315 + footer0 + mb3 = 318

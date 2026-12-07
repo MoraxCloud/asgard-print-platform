@@ -298,7 +298,11 @@ export function deleteCol(rows: TableRow[], colWidths: number[], index: number):
   return null
 }
 
-/** 行类型变更校验 + 写入。约束：header 顶部连续；data 唯一；subtotal/summary 在 data 之后；subtotal 在 summary 之前 */
+/**
+ * 行类型变更校验 + 写入。
+ * 约束：header 顶部连续；data 唯一；subtotal/footer/summary 在 data 之后；
+ * 固定顺序 subtotal → summary → footer；footer 行必须连续且位于最末（整块原子）。
+ */
 export function setRowType(
   rows: TableRow[], index: number, type: TableRowType,
 ): string | null {
@@ -318,14 +322,27 @@ export function setRowType(
     if (index < dataIdx) { return tr('table.subtotalBeforeData') }
   }
   if (type === 'subtotal') {
-    // 目标状态：本行设为小计后，其上方（index 之前）不得存在汇总行（小计必须位于汇总行之前）
-    if (rows.slice(0, index).some(r => r.type === 'summary')) {
-      return tr('table.subtotalBeforeSummary')
-    }
+    // 目标状态：本行设为小计后，其上方不得存在表脚或汇总行（小计必须位于二者之前）
+    if (rows.slice(0, index).some(r => r.type === 'footer')) return tr('table.subtotalBeforeFooter')
+    if (rows.slice(0, index).some(r => r.type === 'summary')) return tr('table.subtotalBeforeSummary')
   }
   if (type === 'summary') {
-    if (rows.slice(index + 1).some(r => r.type === 'subtotal')) {
-      return tr('table.summaryAfterSubtotal')
+    // 汇总必须位于小计之后、表脚之前
+    if (rows.slice(0, index).some(r => r.type === 'footer')) return tr('table.summaryBeforeFooter')
+    if (rows.slice(index + 1).some(r => r.type === 'subtotal')) return tr('table.summaryAfterSubtotal')
+  }
+  if (type === 'footer') {
+    const dataIdx = rows.findIndex(r => r.type === 'data')
+    if (dataIdx < 0) return tr('table.footerAfterData')
+    if (index < dataIdx) return tr('table.footerBeforeData')
+    // 表脚是最后一段：其后不能再有任何非 footer 行
+    if (rows.slice(index + 1).some(r => r.type !== 'footer')) return tr('table.footerMustBeLast')
+    // 目标状态下所有 footer 行必须连续
+    const next = rows.map((r, i) => (i === index ? { ...r, type } : r))
+    const first = next.findIndex(r => r.type === 'footer')
+    const last = next.length - 1 - [...next].reverse().findIndex(r => r.type === 'footer')
+    for (let i = first; i <= last; i++) {
+      if (next[i]!.type !== 'footer') return tr('table.footerContinuous')
     }
   }
   // 取消 header 时校验剩余 header 仍连续（中间行取消会断开）
@@ -342,7 +359,13 @@ export function setRowType(
       ? rows[index]!.repeatOnPage === true
       : neighbour?.repeatOnPage === true
   } else {
-    delete rows[index]!.repeatOnPage
+    if (type === 'footer') {
+      // 转为表脚时默认不重复；相邻表脚已开启时沿用，保证整块一致
+      const neighbour = [rows[index - 1], rows[index + 1]].find(r => r?.type === 'footer')
+      rows[index]!.repeatOnPage = neighbour?.repeatOnPage === true
+    } else {
+      delete rows[index]!.repeatOnPage
+    }
   }
   return null
 }
@@ -355,6 +378,17 @@ export function setRowType(
 export function setHeaderRepeat(rows: TableRow[], enabled: boolean): void {
   for (const row of rows) {
     if (row.type !== 'header') break
+    row.repeatOnPage = enabled
+  }
+}
+
+/**
+ * 统一设置表脚块的「每页重复」。
+ * 表脚是整块原子：所有 footer 行共用同一开关，避免只重复部分行把表脚拆开。
+ */
+export function setFooterRepeat(rows: TableRow[], enabled: boolean): void {
+  for (const row of rows) {
+    if (row.type !== 'footer') continue
     row.repeatOnPage = enabled
   }
 }

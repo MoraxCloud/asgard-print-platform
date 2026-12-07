@@ -96,6 +96,29 @@ describe('validateTemplateJson 结构强化（全流程手测发现的漏判）'
   })
 })
 
+describe('表格 footer 行契约', () => {
+  it('footer 行类型与 repeatOnPage 被接受', () => {
+    const table = {
+      id: 'tbl',
+      type: 'table',
+      options: {
+        left: 0, top: 0, width: 100, height: 30,
+        tableColWidths: [50, 50],
+        tableRows: [
+          { id: 'r1', type: 'header', height: 8, cells: [{ id: 'c1', formatter: 'A' }, { id: 'c2', formatter: 'B' }] },
+          { id: 'r2', type: 'data', height: 8, cells: [{ id: 'c3', formatter: '{name}' }, { id: 'c4', formatter: '{qty}' }] },
+          { id: 'r3', type: 'footer', height: 6, repeatOnPage: true, cells: [{ id: 'c5', formatter: '表脚A' }, { id: 'c6', formatter: '表脚B' }] },
+          { id: 'r4', type: 'summary', height: 8, cells: [{ id: 'c7', formatter: '总计' }, { id: 'c8', formatter: '' }] },
+        ],
+      },
+      printElementType: { type: 'table', title: '表格' },
+    }
+    const r = validateTemplateJson({ ...base, elements: [table] })
+    expect(r.ok).toBe(true)
+    expect(r.issues.some(i => i.path.includes('tableRows') && i.level === 'error')).toBe(false)
+  })
+})
+
 describe('validateTemplateJson', () => {
   it('最小合法模板通过', () => {
     const r = validateTemplateJson(base)

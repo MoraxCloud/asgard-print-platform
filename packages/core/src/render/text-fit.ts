@@ -89,7 +89,7 @@ export interface FitFontSize {
 }
 
 /** 单元格自动缩小的行类别：b=正文渲染行 / st=当前页小计行 / sm=整表汇总行 */
-export type CellFitRowKind = 'b' | 'st' | 'sm'
+export type CellFitRowKind = 'b' | 'st' | 'ft' | 'sm'
 
 /** 单元格自动缩小结果的 key（元素级 key 不含 '#'） */
 export function cellFitKey(
@@ -109,7 +109,7 @@ export function parseCellFitKey(
   if (first < 0) return undefined
   const last = key.lastIndexOf('#')
   const kind = key.slice(first + 1, last) as CellFitRowKind
-  if (kind !== 'b' && kind !== 'st' && kind !== 'sm') return undefined
+  if (kind !== 'b' && kind !== 'st' && kind !== 'ft' && kind !== 'sm') return undefined
   const [rowIndex, colIndex] = key.slice(last + 1).split(':').map(Number)
   if (!Number.isFinite(rowIndex) || !Number.isFinite(colIndex)) return undefined
   return { elementId: key.slice(0, first), kind, rowIndex, colIndex }

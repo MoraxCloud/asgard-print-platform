@@ -50,9 +50,9 @@ function tableMeasure(id: string, rowHeights: number[], repeatCount = 0): [strin
 describe('二维占用预算：横向不相交的元素不互相占高（Gitee #IKOUJI）', () => {
   /**
    * 报告人模板几何：左右两条与表格横向不相交的竖线（x[11.3..14.8]、x[216.3..218.1]），
-   * 表格 x[25.8..175.8] 设计底部 47.98，横线 x[65.5..136.1] top 86.87（设计上落在表格跟随区）。
+   * 表格 x[25.8..175.8] 设计底部 47.98，横线 x[65.5..136.1] top 86.87（设计上落在表格下方）。
    * 旧口径把两条竖线的全高累加进整页预算（55.94 + 35.3 = 91.2 / 97.7），
-   * 跟随区 40.69mm 判为放不下 → 横线整段挪到第 2 页，设计坐标丢失。
+   * 下方元素 40.69mm 判为放不下 → 横线整段挪到第 2 页，设计坐标丢失。
    */
   function ikoujiTemplate(): TemplateData {
     return dotHalfPaper([
@@ -70,7 +70,7 @@ describe('二维占用预算：横向不相交的元素不互相占高（Gitee #
     ])
   }
 
-  it('横竖线与表格横向不相交时，横线仍以表格设计 top 成 flow-group 留在首页', () => {
+  it('横竖线与表格横向不相交时，横线保持普通元素，表格按设计 top 留在首页', () => {
     const measured = new Map<Array<[string, MeasuredElement]>>([
       ...heightMap([['v1', 55.9375], ['v2', 35.3], ['h1', 1.8]]),
       tableMeasure('tb', [8, 8], 2),
@@ -78,9 +78,10 @@ describe('二维占用预算：横向不相交的元素不互相占高（Gitee #
     const pages = paginate(ikoujiTemplate(), measured)
 
     expect(pages).toHaveLength(1)
-    const group = pages[0].sections.find(s => s.elementId === 'tb')
-    expect(group).toMatchObject({ type: 'flow-group', groupTop: 15.696116666666672 })
-    expect(group!.followElementIds).toEqual(['h1'])
+    const tb = pages[0].sections.find(s => s.elementId === 'tb')
+    expect(tb).toMatchObject({ type: 'table-slice', renderTop: 15.696116666666672 })
+    const h1 = pages[0].sections.find(s => s.elementId === 'h1')
+    expect(h1).toMatchObject({ type: 'element' })
   })
 
   it('两条横向互不相交的竖线各自计列：满高竖线不把同页右列元素挤到下一页', () => {

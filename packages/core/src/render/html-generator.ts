@@ -368,9 +368,6 @@ function renderSection(section: PageSection, template: TemplateData, ctx: Render
   if (section.type === 'flow-list-slice') {
     return renderFlowListSlice(el, section, ctx)
   }
-  if (section.type === 'flow-group') {
-    return renderFlowGroup(el, section, template, ctx)
-  }
   return renderElement(el, false, undefined, section.renderTop, ctx)
 }
 
@@ -475,7 +472,6 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
   // 自适应行高：不写死高度（两趟一致），盒子由内容撑开——
   // 实测高度即内容高度，分页与连续纸探针才能拿到真实占位；设计高度仍作为分页下限保留
   const fitHeight = fit === 'autoHeight' || dynamicFlow ? undefined : height
-  // 方案 A+B：flow-group 内跟随元素用相对容器样式（containerStyle）覆盖绝对定位
   const baseStyle = containerStyle ?? elementPositionStyle(left, top, width, fitHeight, opts.zIndex, opts)
   // 元素级边框统一追加（rect/oval/hline/vline/table 由 resolveElementBorder 排除，不双重边框）；
   // 先整圈后逐边，CSS 后者覆盖前者
@@ -490,7 +486,7 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
       if (e) style += `border-${side}:${e.borderWidth} ${e.borderStyle} ${e.borderColor};`
     }
   }
-  // 元素级旋转：测量趟不转（实测高须是设计盒高，分页才不假溢出）；flow-group 跟随成员不转（v1 排除）。
+  // 元素级旋转：测量趟不转（实测高须是设计盒高，分页才不假溢出）。
   // 用 CSS 独立属性 rotate（绕默认 transform-origin 即盒中心），不占 style.transform——设计器拖拽写 transform，两者互不覆盖。
   // 条码/二维码的放行档由 resolveElementRotation 单点结算（低 dpi 斜角吸附直角，见 rotation.ts）。
   if (!isMeasure && containerStyle === undefined) {
@@ -646,7 +642,7 @@ function flowRowsHtml(
 /**
  * 动态流式列表切片容器的「非定位」样式段：完整边框 + 四边内边距 + 边框闭合，
  * 高度由本片行、内边距和边框撑开（不写死 height、不走 overflow:hidden 裁切）。
- * 独立分节与 flow-group 内嵌切片共用，保证每片独立闭合。
+ * 保证每片独立闭合。
  */
 function flowSliceChromeStyle(type: string, opts: Record<string, any>): string {
   let style = ''
@@ -972,10 +968,11 @@ function renderTableSlice(el: TemplateElement, section: PageSection, ctx?: Rende
     : ''
   const bodyHtml = renderMatrixRows(renderRows, startRow, endRow, opts, false, ctx, { elementId: el.id, kind: 'b' })
   const subtotalHtml = section.subtotal ? renderSubtotalRows(el, section, opts, ctx) : ''
+  const footerHtml = section.footer ? renderFooterRows(el, opts, ctx) : ''
   const summaryHtml = section.summary ? renderSummaryRows(el, opts, ctx) : ''
 
   return `<div class="print-element" style="${style};overflow:visible;">
-  ${matrixTableHtml(el, `${repeatHtml}\n${bodyHtml}${subtotalHtml}${summaryHtml}`)}
+  ${matrixTableHtml(el, `${repeatHtml}\n${bodyHtml}${subtotalHtml}${summaryHtml}${footerHtml}`)}
 </div>`
 }
 
@@ -1016,128 +1013,21 @@ function renderSubtotalRows(
   return renderMatrixRows(rows, 0, rows.length, opts, false, ctx, { elementId: el.id, kind: 'st' })
 }
 
+/** 渲染表脚块（整块原子，不参与切片）：多行与 rowspan/colspan 由 renderMatrixRows 统一处理 */
+function renderFooterRows(el: TemplateElement, opts: Record<string, any>, ctx?: RenderCtx): string {
+  const footerRows: RenderRow[] = opts._footerRows ?? []
+  if (footerRows.length === 0) return ''
+  return renderMatrixRows(
+    footerRows, 0, footerRows.length, opts, false, ctx,
+    { elementId: el.id, kind: 'ft' }, footerRows.length,
+  )
+}
+
 /** 渲染整表汇总行（总计，仅最后一页） */
 function renderSummaryRows(el: TemplateElement, opts: Record<string, any>, ctx?: RenderCtx): string {
   const summaryRows: RenderRow[] = opts._summaryRows ?? []
   if (summaryRows.length === 0) return ''
   return renderMatrixRows(summaryRows, 0, summaryRows.length, opts, false, ctx, { elementId: el.id, kind: 'sm' })
-}
-
-/**
- * 方案 A+B：渲染「锚点切片 + 跟随区」相对容器（表格 / 动态 flowList 共用）。
- * 容器按 groupTop 绝对定位；容器内切片走文档流（动态切片绝不能沿用独立分节的
- * 绝对定位 + top 样式，否则容器内坐标翻倍）；跟随元素外包 position:relative 的
- * flow-follow 容器（紧随切片实际底部），成员按设计坐标绝对定位：
- * left = 设计 left − 锚点 left，top = 设计 top − 锚点设计底部。
- * 由此保留成员间设计几何与重叠（WYSIWYG）：非重叠顺序元素位置与旧文档流间隙排布一致，
- * 重叠成员不再被压缩成块级堆叠。
- */
-function renderFlowGroup(
-  el: TemplateElement,
-  section: PageSection,
-  template: TemplateData,
-  ctx?: RenderCtx,
-): string {
-  const opts = el.options ?? {}
-  const anchorType = el.type || el.printElementType?.type || 'text'
-  const isDynamicAnchor = anchorType === 'flowList' && resolveFlowLayoutMode(opts.flowLayoutMode) === 'dynamic'
-  const anchorLeft = opts.left ?? 0
-  const anchorWidth = opts.width ?? 100
-  const groupTop = section.groupTop ?? opts.top ?? 0
-  const anchorBottom = splittableDesignBottom(el) + resolveElementMargins(opts).bottom
-  const anchorMargin = elementMarginCss(opts)
-  const anchorMarginStyle = anchorMargin ? `${anchorMargin};` : ''
-  const zStyle = typeof opts.zIndex === 'number' ? `z-index:${opts.zIndex};` : ''
-  const style = `position:absolute;left:${mm(anchorLeft)};top:${mm(groupTop)};width:${mm(anchorWidth)};overflow:visible;${zStyle}`
-
-  // 本页锚点切片（跟随区整体移页时为空；小计/汇总行即使无正文行也渲染）
-  let sliceHtml = ''
-  if (isDynamicAnchor) {
-    sliceHtml = flowGroupSliceHtml(el, section)
-  } else {
-    const startRow = section.startRow ?? 0
-    const endRow = section.endRow ?? 0
-    if (endRow > startRow || section.subtotal || section.summary) {
-      const renderRows: RenderRow[] = opts._renderRows ?? []
-      const repeatCount: number = opts._repeatHeaderCount ?? 0
-      const repeatHtml = section.repeatHeader && repeatCount > 0
-        ? renderMatrixRows(renderRows, 0, repeatCount, opts, false, ctx, { elementId: el.id, kind: 'b' }, repeatCount)
-        : ''
-      const bodyHtml = renderMatrixRows(renderRows, startRow, endRow, opts, false, ctx, { elementId: el.id, kind: 'b' })
-      const subtotalHtml = section.subtotal ? renderSubtotalRows(el, section, opts, ctx) : ''
-      const summaryHtml = section.summary ? renderSummaryRows(el, opts, ctx) : ''
-      sliceHtml = `<div class="flow-slice" style="position:relative;width:${mm(anchorWidth)};overflow:visible;${anchorMarginStyle}">
-  ${matrixTableHtml(el, `${repeatHtml}\n${bodyHtml}${subtotalHtml}${summaryHtml}`)}
-</div>`
-    }
-  }
-
-  // 跟随区：flow-follow 容器（relative）高度 = 成员相对锚点设计底部的并集范围，
-  // 保证切片跨页/整体移页时容器始终紧随切片实际底部排布。
-  const followIds = section.followElementIds ?? []
-  const followExtent = followIds.reduce((maxBottom, id) => {
-    const m = findElement(template, id)
-    if (!m) return maxBottom
-    return Math.max(maxBottom, resolveElementBoxes({ width: 0, ...m.options }).margin.bottom)
-  }, anchorBottom)
-
-  const followHtml = followIds
-    .map(id => {
-      const m = findElement(template, id)
-      if (!m) return ''
-      const mTop = m.options?.top ?? 0
-      const mLeft = m.options?.left ?? 0
-      const mWidth = m.options?.width ?? anchorWidth
-      const mHeight = m.options?.height ?? 0
-      const mZ = m.options?.zIndex
-      const type = m.type || m.printElementType?.type || 'text'
-      const needsHeight = type === 'rect' || type === 'oval' || type === 'image' || type === 'vline'
-      const memberMargin = elementMarginCss(m.options)
-      const flowStyle = [
-        'position:absolute',
-        `left:${mm(mLeft - anchorLeft)}`,
-        `top:${mm(mTop - anchorBottom)}`,
-        `width:${mm(mWidth)}`,
-        ...(needsHeight && mHeight > 0 ? [`height:${mm(mHeight)}`] : []),
-        ...(typeof mZ === 'number' ? [`z-index:${mZ}`] : []),
-        'overflow:visible',
-        ...(memberMargin ? [memberMargin] : []),
-      ].join(';') + ';'
-      return renderElement(m, false, flowStyle, undefined, ctx)
-    })
-    .join('\n')
-
-  const followWrap = followIds.length > 0
-    ? `<div class="flow-follow" style="position:relative;width:${mm(anchorWidth)};height:${mm(Math.max(followExtent - anchorBottom, 0))};overflow:visible;">
-${followHtml}
-</div>`
-    : ''
-
-  return `<div class="flow-group" style="${style}">
-${sliceHtml}
-${followWrap}
-</div>`
-}
-
-/** flow-group 内的动态列表切片：相对文档流，行区间/边框/padding 与独立分节片一致 */
-function flowGroupSliceHtml(el: TemplateElement, section: PageSection): string {
-  const opts = el.options ?? {}
-  const rows: FlowRow[] = Array.isArray(opts._flowRows) ? opts._flowRows : []
-  const startFlowRow = section.startFlowRow ?? 0
-  const endFlowRow = section.endFlowRow ?? 0
-  // 空行区间（跟随区整体移页）：只渲染跟随区
-  if (startFlowRow >= endFlowRow) return ''
-  const type = el.type || el.printElementType?.type || 'flowList'
-  const columns = resolveFlowColumns(opts.flowColumns)
-  const gapX = resolveFlowGapX(opts.flowGapX)
-  const rowHeight = resolveFlowRowHeight(opts.flowRowHeight)
-  const anchorMargin = elementMarginCss(opts)
-  const anchorMarginStyle = anchorMargin ? `${anchorMargin};` : ''
-  return `<div class="flow-slice" style="position:relative;width:${mm(opts.width ?? 100)};overflow:visible;${anchorMarginStyle}">
-  <div class="print-flowlist-slice" style="position:relative;width:${mm(opts.width ?? 100)};${flowSliceChromeStyle(type, opts)}">
-  ${flowRowsHtml(rows.slice(startFlowRow, endFlowRow), columns, gapX, rowHeight, startFlowRow)}
-</div>
-</div>`
 }
 
 // ─── 区域元素渲染（页眉/页脚/叠加） ───

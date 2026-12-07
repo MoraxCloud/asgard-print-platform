@@ -148,7 +148,7 @@ export interface TemplateElement {
 
 // ─── Excel 风格表格渲染行（数据绑定展开后的产物） ───
 
-export type RenderRowType = 'header' | 'data' | 'summary' | 'subtotal' | 'static'
+export type RenderRowType = 'header' | 'data' | 'summary' | 'subtotal' | 'footer' | 'static'
 
 export interface RenderCellBorder {
   width: number   // pt
@@ -363,7 +363,7 @@ export interface PageLayout {
 
 export interface PageSection {
   elementId: string
-  type: 'element' | 'table-slice' | 'flow-list-slice' | 'flow-group'
+  type: 'element' | 'table-slice' | 'flow-list-slice'
   /** table-slice 专用：渲染行起始索引（含表头行） */
   startRow?: number
   /** table-slice 专用：渲染行结束索引（不含） */
@@ -376,18 +376,13 @@ export interface PageSection {
   repeatHeader?: boolean
   /** table-slice 专用：本片末尾是否渲染小计行（当前页数据小计，每页重复） */
   subtotal?: boolean
+  /** table-slice 专用：本片末尾是否渲染表脚块（整块原子；重复表脚每片都有，否则仅最后一片） */
+  footer?: boolean
   /** table-slice 专用：本片末尾是否渲染整表汇总行（总计，仅最后一页） */
   summary?: boolean
   /** 本节在本页内容区内的实际 top（mm）。发生换页后的内容为 0；缺省回退元素设计 top */
   renderTop?: number
-  /**
-   * flow-group 专用：相对容器在本页的实际 top（mm），覆盖元素设计 top。
-   * 同页时 = 表格设计 top（容器顶部对齐表格 slice 顶部）；
-   * 跟随区整体移页时 = 新页内容区顶部（0）。
-   */
-  groupTop?: number
-  /** flow-group 专用：跟随区成员元素 id（容器内按文档流渲染） */
-  followElementIds?: string[]
+
 }
 
 // ─── 纸张辅助 ───

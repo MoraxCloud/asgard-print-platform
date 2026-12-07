@@ -11,7 +11,7 @@ import type {
 import {
   applyBorderPreset, canMergeReason, cellFitCapMm, cellFitWidthMm, findMainCell, mergeCells,
   resolveBorderEdgeStates, resolveCellBorderDisplay, collectWritableCells, resolveCellGroupMode,
-  resolveSharedCellType, resolveCellTextFit, setCellBorderEdge, setHeaderRepeat,
+  resolveSharedCellType, resolveCellTextFit, setCellBorderEdge, setHeaderRepeat, setFooterRepeat,
   BORDER_LINE_STYLES,
   DEFAULT_BORDER,
   setRowType, splitCells, imageFitOptions, resolveDesignImageSrc, barcodeBarWidthRecommendText, createDefaultOptions,
@@ -93,6 +93,7 @@ const ROW_TYPE_OPTIONS: KeyedOption[] = [
   { value: 'data', labelKey: 'tableProps.k332' },
   { value: 'subtotal', labelKey: 'tableProps.k333' },
   { value: 'summary', labelKey: 'tableProps.k334' },
+  { value: 'footer', labelKey: 'tableProps.k450' },
 ]
 
 const BARCODE_TYPE_OPTIONS: KeyedOption[] = [
@@ -149,6 +150,11 @@ export function tableRowGroup(ctx: ShellCtx, el: RuntimeElement): El {
           setHeaderRepeat(rows, v)
           commit({ tableRows: rows })
         }, tr(ctx, HEADER_REPEAT_TIP_KEY))
+        : row.type === 'footer'
+          ? switchRow(tr(ctx, 'tableProps.k451'), row.repeatOnPage ?? false, (v) => {
+            setFooterRepeat(rows, v)
+            commit({ tableRows: rows })
+          }, tr(ctx, 'tableProps.k452'))
         : '',
     ]),
   ])

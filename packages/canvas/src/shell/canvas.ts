@@ -3,7 +3,7 @@
 //   > .design-background? / .grid-bg? / .watermark-layer? / .zone-layer×3 / .adsorb-guide×n / .manual-guide×n
 // 缩放口径：wrapper 用缩放后像素尺寸占位，纸张本体 width/height 用 mm + transform: scale(s)。
 import { tr, trG } from './controls.js'
-import { getPaperDimensions, mmToPx, resolveWatermarkLayout, collectFollowMemberIds } from '@worm-print-platform/core'
+import { getPaperDimensions, mmToPx, resolveWatermarkLayout } from '@worm-print-platform/core'
 import type { AlignLine, RuntimeElement, TemplateData } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
 import { renderDesignElement } from './elements'
@@ -89,9 +89,7 @@ function zoneLayer(ctx: ShellCtx, ui: CanvasUI, zone: 'header' | 'content' | 'fo
   const s = ctx.store
   const children: unknown[] = []
   if (zone !== 'content') children.push(h('span', { class: 'zone-label', text: zone === 'header' ? tr(ctx, 'canvas.k11') : tr(ctx, 'canvas.k12') }))
-  // 跟随区成员（core 单点判据）：内容区一次算好下发，成员的元素级旋转出纸被忽略，画布同步不转
-  const followMemberIds = zone === 'content' ? collectFollowMemberIds(els) : undefined
-  children.push(...els.map(el => renderDesignElement(ctx, el, followMemberIds)))
+  children.push(...els.map(el => renderDesignElement(ctx, el)))
   if (zone !== 'content') {
     const dir = zone === 'header' ? 'bottom' : 'top'
     children.push(h('div', {

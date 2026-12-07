@@ -193,6 +193,40 @@ describe('renderTableSlice 矩阵输出', () => {
     expect(html).toContain('top:0mm')
     expect(html).not.toContain('top:200mm')
   })
+
+  it('footer 切片渲染 _footerRows，顺序在 subtotal、summary 之后', () => {
+    const t = makeTemplate({
+      ...matrixOptions(),
+      _subtotalTemplates: [{ type: 'subtotal', height: 6, cells: [{ ...baseCell, content: '小计X' }, { ...baseCell, content: '' }] }],
+      _footerRows: [{ type: 'footer', height: 6, cells: [{ ...baseCell, content: '表脚X' }, { ...baseCell, content: '' }] }],
+      _summaryRows: [{ type: 'summary', height: 6, cells: [{ ...baseCell, content: '汇总X' }, { ...baseCell, content: '' }] }],
+    })
+    const html = generateHtml(t, pageWith([
+      { elementId: 'tbl-1', type: 'table-slice', startRow: 0, endRow: 3, subtotal: true, footer: true, summary: true },
+    ]))
+    const iSub = html.indexOf('小计X')
+    const iSum = html.indexOf('汇总X')
+    const iFoot = html.indexOf('表脚X')
+    expect(iSub).toBeGreaterThan(-1)
+    expect(iSum).toBeGreaterThan(iSub)
+    expect(iFoot).toBeGreaterThan(iSum)
+  })
+
+  it('多行 footer 整块渲染（rowspan/colspan 保留）', () => {
+    const t = makeTemplate({
+      ...matrixOptions(),
+      _footerRows: [
+        { type: 'footer', height: 6, cells: [{ ...baseCell, content: '表脚A' }, { ...baseCell, content: '表脚B' }] },
+        { type: 'footer', height: 6, cells: [{ ...baseCell, content: '表脚C', colspan: 2 }, { ...baseCell, content: '', merged: true }] },
+      ],
+    })
+    const html = generateHtml(t, pageWith([
+      { elementId: 'tbl-1', type: 'table-slice', startRow: 0, endRow: 3, footer: true },
+    ]))
+    expect(html).toContain('表脚A')
+    expect(html).toContain('表脚C')
+    expect(html).toContain('colspan="2"')
+  })
 })
 
 // ─── 区域元素（页眉/页脚）渲染单测 ───
@@ -749,14 +783,6 @@ describe('文本元素 backgroundColor 渲染', () => {
     expect(html).toContain('background-color:#d0e8ff')
   })
 
-  it('flow-group 跟随文本元素设置背景色时输出 background-color', () => {
-    const t = makeTemplate(flowGroupOptions())
-    t.elements.push({ ...followTextEl, options: { ...followTextEl.options, backgroundColor: '#f0f0f0' } } as any)
-    const html = generateHtml(t, pageWith([
-      { elementId: 'tbl-1', type: 'flow-group', startRow: 0, endRow: 2, followElementIds: ['follow-1'], groupTop: 10 },
-    ]))
-    expect(html).toContain('background-color:#f0f0f0')
-  })
 
   it('打印 CSS 声明 print-color-adjust:exact，确保 Chromium 打印/PDF 保留背景色', () => {
     const t = makeAreaTemplate({
@@ -928,140 +954,6 @@ describe('元素 z-index 渲染', () => {
   })
 })
 
-// ─── 方案 A+B：flow-group 相对容器渲染 ───
-
-function flowGroupOptions() {
-  return {
-    left: 10, top: 10, width: 100, height: 24,
-    tableColWidths: [100],
-    _repeatHeaderCount: 1,
-    // 设计模板行：header 8 + data 8 + summary 8 = 24 → 设计底部 34
-    tableRows: [
-      { type: 'header', height: 8, cells: [] },
-      { type: 'data', height: 8, cells: [] },
-      { type: 'summary', height: 8, cells: [] },
-    ],
-    _renderRows: [
-      { type: 'header', height: 8, cells: [{ ...baseCell, content: '表头' }] },
-      { type: 'data', height: 8, cells: [{ ...baseCell, content: '明细' }] },
-    ],
-  }
-}
-
-const followTextEl = {
-  id: 'follow-1', type: 'text',
-  options: { left: 12, top: 39, width: 80, height: 8, formatter: '经办人签字', fontSize: 12 },
-}
-
-describe('renderFlowGroup 相对容器', () => {
-  it('容器按 groupTop 绝对定位，slice 文档流 + 跟随元素绝对定位（保留设计几何）', () => {
-    const t = makeTemplate(flowGroupOptions())
-    t.elements.push(followTextEl as any)
-    const html = generateHtml(t, pageWith([
-      { elementId: 'tbl-1', type: 'flow-group', startRow: 0, endRow: 2, followElementIds: ['follow-1'], groupTop: 10 },
-    ]))
-    expect(html).toMatch(/class="flow-group"[^>]*position:absolute;left:10mm;top:10mm;width:100mm/)
-    expect(html).toContain('class="flow-slice"')
-    // 跟随元素绝对定位：left=12−10=2mm，top=39−34=5mm（表格设计底部=10+24）
-    expect(html).toMatch(/class="flow-follow"[^>]*position:relative;width:100mm;height:13mm/)
-    expect(html).toMatch(/position:absolute;left:2mm;top:5mm;width:80mm;/)
-    expect(html).toContain('经办人签字')
-  })
-
-  it('跟随区整体移页：flow-group 无 slice，容器从页顶开始', () => {
-    const t = makeTemplate(flowGroupOptions())
-    t.elements.push(followTextEl as any)
-    const html = generateHtml(t, pageWith([
-      { elementId: 'tbl-1', type: 'flow-group', startRow: 0, endRow: 0, followElementIds: ['follow-1'], groupTop: 0 },
-    ]))
-    expect(html).toMatch(/class="flow-group"[^>]*position:absolute;left:10mm;top:0mm/)
-    expect(html).not.toContain('class="flow-slice"')
-    expect(html).toContain('经办人签字')
-  })
-
-  it('多个跟随元素：按设计 top 相对表格底部绝对定位', () => {
-    const follow2 = {
-      id: 'follow-2', type: 'text',
-      options: { left: 12, top: 51, width: 80, height: 8, formatter: '备注' },
-    }
-    const t = makeTemplate(flowGroupOptions())
-    t.elements.push(followTextEl as any, follow2 as any)
-    const html = generateHtml(t, pageWith([
-      { elementId: 'tbl-1', type: 'flow-group', startRow: 0, endRow: 2, followElementIds: ['follow-1', 'follow-2'], groupTop: 10 },
-    ]))
-    // follow-1: top=39−34=5mm；follow-2: top=51−34=17mm（等价旧 margin-top 累积位置）
-    expect(html).toMatch(/position:absolute;left:2mm;top:5mm;width:80mm;/)
-    expect(html).toMatch(/position:absolute;left:2mm;top:17mm;width:80mm;/)
-    expect(html).toContain('备注')
-  })
-
-  it('重叠的跟随元素保留设计重叠（不再压缩为块级堆叠）', () => {
-    // follow-1 top=39 h=8（底部47），follow-2 top=41 h=8 → 设计上相互重叠
-    const follow2 = {
-      id: 'follow-2', type: 'text',
-      options: { left: 30, top: 41, width: 60, height: 8, formatter: '重叠备注' },
-    }
-    const t = makeTemplate(flowGroupOptions())
-    t.elements.push(followTextEl as any, follow2 as any)
-    const html = generateHtml(t, pageWith([
-      { elementId: 'tbl-1', type: 'flow-group', startRow: 0, endRow: 2, followElementIds: ['follow-1', 'follow-2'], groupTop: 10 },
-    ]))
-    // 两者均按设计坐标绝对定位：top=5mm / top=7mm，left 各自独立 → 重叠保留
-    expect(html).toMatch(/position:absolute;left:2mm;top:5mm;width:80mm;/)
-    expect(html).toMatch(/position:absolute;left:20mm;top:7mm;width:60mm;/)
-    // 不再出现文档流间隙压缩标记
-    expect(html).not.toMatch(/margin-top:/)
-    expect(html).toContain('重叠备注')
-  })
-
-  it('跟随元素设置 zIndex 时输出 z-index，容器输出表格自身层级', () => {
-    const t = makeTemplate({ ...flowGroupOptions(), zIndex: 5 })
-    t.elements.push({ ...followTextEl, options: { ...followTextEl.options, zIndex: 9 } } as any)
-    const html = generateHtml(t, pageWith([
-      { elementId: 'tbl-1', type: 'flow-group', startRow: 0, endRow: 2, followElementIds: ['follow-1'], groupTop: 10 },
-    ]))
-    expect(html).toMatch(/class="flow-group"[^>]*z-index:5;/)
-    expect(html).toMatch(/position:absolute;left:2mm;top:5mm;width:80mm;[^"]*z-index:9;/)
-  })
-
-  // T-11 C1：跟随区的 vline 靠 style 里的 height 定长，缺 height 即 0 高整条消失
-  it('跟随区竖线保留设计高度（case vline 只出 border-left+width:0，长度全靠 height）', () => {
-    const followVline = {
-      id: 'follow-1', type: 'vline',
-      options: { left: 12, top: 39, width: 1.8, height: 14 },
-    }
-    const t = makeTemplate(flowGroupOptions())
-    t.elements.push(followVline as any)
-    const html = generateHtml(t, pageWith([
-      { elementId: 'tbl-1', type: 'flow-group', startRow: 0, endRow: 2, followElementIds: ['follow-1'], groupTop: 10 },
-    ]))
-    expect(html).toMatch(/position:absolute;left:2mm;top:5mm;width:1.8mm;height:14mm;/)
-  })
-
-  it('跟随区矩形/椭圆/图片照旧出 height（正对照，防止改 vline 时挪走既有档）', () => {
-    for (const type of ['rect', 'oval', 'image']) {
-      const t = makeTemplate(flowGroupOptions())
-      t.elements.push({ id: 'follow-1', type, options: { left: 12, top: 39, width: 40, height: 14 } } as any)
-      const html = generateHtml(t, pageWith([
-        { elementId: 'tbl-1', type: 'flow-group', startRow: 0, endRow: 2, followElementIds: ['follow-1'], groupTop: 10 },
-      ]))
-      expect(html, type).toMatch(/position:absolute;left:2mm;top:5mm;width:40mm;height:14mm;/)
-    }
-  })
-
-  it('跟随区横线仍不出 height（hline 的 height:0 是有意为之，别顺手一起改）', () => {
-    const t = makeTemplate(flowGroupOptions())
-    t.elements.push({ id: 'follow-1', type: 'hline', options: { left: 12, top: 39, width: 80, height: 1.8 } } as any)
-    const html = generateHtml(t, pageWith([
-      { elementId: 'tbl-1', type: 'flow-group', startRow: 0, endRow: 2, followElementIds: ['follow-1'], groupTop: 10 },
-    ]))
-    expect(html).toMatch(/position:absolute;left:2mm;top:5mm;width:80mm;[^"]*"/)
-    expect(html).not.toMatch(/top:5mm;width:80mm;height:1.8mm;/)
-  })
-})
-
-// ─── 同族形态对账：区域元素（页眉/页脚）不该跟着跟随区一起漏 height ───
-
 describe('区域元素的线条高度', () => {
   function withAreaLines(header: any[], footer: any[] = []): TemplateData {
     return {
@@ -1073,7 +965,7 @@ describe('区域元素的线条高度', () => {
     } as unknown as TemplateData
   }
 
-  it('页眉 vline 走 elementPositionStyle：height 原样落纸（区别于跟随区那条判据）', () => {
+  it('页眉 vline 走 elementPositionStyle：height 原样落纸（区别于正文流式元素判据）', () => {
     const html = generateHtml(withAreaLines([
       { id: 'hv', type: 'vline', options: { left: 10, top: 2, width: 1.8, height: 14 }, printElementType: { type: 'vline' } },
     ]), [{ pageIndex: 0, sections: [] }])
@@ -1137,15 +1029,6 @@ describe('renderTableSlice 小计/汇总行', () => {
     expect(html).not.toContain('>5</td>')
   })
 
-  it('flow-group 空 slice 也能渲染小计/汇总（跟随区移页场景）', () => {
-    const t = makeTemplate(subtotalOptions())
-    t.elements.push({ id: 'follow-1', type: 'text', options: { left: 12, top: 39, width: 80, height: 8, formatter: '签字' } } as any)
-    const html = generateHtml(t, pageWith([
-      { elementId: 'tbl-1', type: 'flow-group', startRow: 3, endRow: 3, summary: true, followElementIds: ['follow-1'], groupTop: 0 },
-    ]))
-    expect(html).toContain('合计：')
-    expect(html).toContain('签字')
-  })
 })
 
 describe('批量文档拆分函数', () => {
@@ -1474,26 +1357,5 @@ describe('元素四向外边距定位', () => {
     expect(html).toContain('margin-top:1mm;margin-right:2mm;margin-bottom:3mm;margin-left:4mm')
     const legacy = generateHtml(makeTemplate({ left: 2, top: 17, width: 80 }), sections)
     expect(legacy).not.toMatch(/margin-(top|right|bottom|left):/)
-  })
-})
-
-describe('flow-group 外边距几何', () => {
-  it('锚点与成员分别消费自身边距，组容器不重复偏移', () => {
-    const t = makeTemplate({
-      ...flowGroupOptions(), left: 10, top: 20, width: 100, height: 30,
-      marginTop: 3, marginBottom: 4, marginLeft: 2,
-    })
-    t.elements.push({ id: 'follow-1', type: 'text', options: {
-      left: 15, top: 58, width: 80, height: 8,
-      marginTop: 5, marginBottom: 2, marginLeft: 1, formatter: '跟随备注',
-    } } as any)
-    const html = generateHtml(t, pageWith([{
-      elementId: 'tbl-1', type: 'flow-group', startRow: 0, endRow: 1,
-      followElementIds: ['follow-1'], groupTop: 20,
-    }]))
-    expect(html).toMatch(/flow-slice" style="[^"]*margin-top:3mm[^"]*margin-left:2mm/)
-    expect(html).toMatch(/position:absolute;left:5mm;top:1mm;[^"]*margin-top:5mm[^"]*margin-left:1mm/)
-    expect(html).toMatch(/class="flow-follow" style="[^"]*height:16mm/)
-    expect(html).not.toMatch(/flow-group" style="[^"]*margin-top/)
   })
 })

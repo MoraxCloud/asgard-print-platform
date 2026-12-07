@@ -23,7 +23,7 @@ export default {
 
 <h3>Fix on Every Page</h3>
 <ul>
-  <li><strong>Effect:</strong> the element keeps the same designed coordinates on every page, does not participate in body pagination, does not consume body height and is not grouped into table-follow regions.</li>
+  <li><strong>Effect:</strong> the element keeps the same designed coordinates on every page, does not participate in body pagination, does not consume body height and is not included in the table tail pre-check.</li>
   <li><strong>Suitable for:</strong> right-side vertical attachments, fixed page-edge marks, seam hints, text or graphics that should appear at the same position on every page. Sheet paper outputs each page; continuous paper outputs once.</li>
   <li><strong>Table note:</strong> fixing a whole table repeats it entirely. When details need pagination, let the table paginate normally and use the table row option "Repeat header on every page".</li>
 </ul>
