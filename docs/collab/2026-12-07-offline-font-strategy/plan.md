@@ -34,6 +34,7 @@
 ## P3 foundation 判定
 
 推荐范围不触碰以下 foundation 内容，`foundation_sha` 取实施工作树的基线提交：
+`eafbf7a244111e0fe289205db648ef840b883e2f`（协作文档提交，无 foundation 代码改动）。
 
 - `packages/contract`（模板 JSON 契约与诊断规则）——不在本轮；
 - `packages/canvas/src/host-contract.ts`——不在本轮；
@@ -84,6 +85,7 @@ ledger 入账后才开始下一个。每个 task 的 `base_sha` 取上一 task �
 
 ### T3 文档与示例口径同步
 
+
 - brief：`briefs/T3.md`
 - owns：
   - `packages/canvas/PARITY.md`
@@ -101,6 +103,42 @@ ledger 入账后才开始下一个。每个 task 的 `base_sha` 取上一 task �
   - 移除「可填写本机已装字体名」「未注入时仍可自由输入」等旧表述；
   - 相关构建/测试通过。
 - 禁止：改代码逻辑与契约。
+
+### T4 技能文档字体说明同步
+
+- brief：`briefs/T4.md`
+- owns：
+  - `skills/worm-print-platform-mcp/references/template-schema.md`
+  - `.agents/skills/worm-print-platform-mcp/references/template-schema.md`
+- depends：`[T3]`
+- done：
+  - 两处「手工输入族名」条目改为 catalog-only 口径：只选已声明字体，未声明族名只读提示；
+  - 模板 `fonts[]` 作为离线预设与真源，宿主 `fonts` 可覆盖，空清单走兜底栈；
+  - 环境字体名查询只用于排障，不作为手工写入依据；
+  - 不改其他段落与代码。
+- 禁止：改代码、契约、测试。
+
+### T5 盲审返工：页面字体同步 + 格式刷字体过滤
+
+- brief：`briefs/T5.md`
+- owns：
+  - `packages/canvas/src/print-designer.ts`
+  - `packages/canvas/src/core/format.ts`
+  - `packages/canvas/src/__tests__/print-designer-font.spec.ts`
+  - `packages/canvas/src/__tests__/store.spec.ts`
+  - `packages/canvas/README.md`
+  - `packages/canvas/PARITY.md`
+  - `CHANGELOG.md`
+- depends：`[T4, R1]`
+- 返工原因：R1 BLOCK
+  1. 多页模板删除唯一声明某字体的页面后，`@font-face` 未随 `pages[].fonts` 变化重注；
+  2. 格式刷 `applyPainter` 通过 `Object.assign` 把源元素未声明 `fontFamily` 传播到目标。
+- done：
+  - store 结构变更后按 effective fonts 签名重新注入 `@font-face` 并失效已装族名缓存；
+  - `FormatToolbar` 在格式刷写入时过滤未在 catalog 中的 `fontFamily`，已声明字体仍正常复制；
+  - 补回归测试，`npm test -w @worm-print-platform/canvas` 与 typecheck 通过；
+  - 文档补充格式刷与页面字体同步口径。
+- 禁止：改契约、core 公共导出、render/client；不得并行。
 
 ## P5 盲审
 
