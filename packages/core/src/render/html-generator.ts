@@ -564,7 +564,8 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
     style += `opacity:${opts.opacity};`
   }
   if (typeof opts.borderRadius === 'number' && opts.borderRadius > 0 && type !== 'oval') {
-    style += `border-radius:${opts.borderRadius}mm;`
+    const radiusPt = Math.round((opts.borderRadius * 72 / 25.4) * 100) / 100
+    style += `border-radius:${radiusPt}pt;`
   }
   // 元素级旋转：测量趟不转（实测高须是设计盒高，分页才不假溢出）。
   // 用 CSS 独立属性 rotate（绕默认 transform-origin 即盒中心），不占 style.transform——设计器拖拽写 transform，两者互不覆盖。
@@ -740,7 +741,8 @@ function flowSliceChromeStyle(type: string, opts: Record<string, any>): string {
     style += `opacity:${opts.opacity};`
   }
   if (typeof opts.borderRadius === 'number' && opts.borderRadius > 0 && type !== 'oval') {
-    style += `border-radius:${opts.borderRadius}mm;`
+    const radiusPt = Math.round((opts.borderRadius * 72 / 25.4) * 100) / 100
+    style += `border-radius:${radiusPt}pt;`
   }
   const padding = resolveFlowPadding(opts)
   style += `${textStyle(opts)}display:block;box-sizing:border-box;height:auto;overflow:visible;padding:${flowMm(padding.top)} ${flowMm(padding.right)} ${flowMm(padding.bottom)} ${flowMm(padding.left)};`

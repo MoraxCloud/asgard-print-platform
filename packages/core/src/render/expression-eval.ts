@@ -48,15 +48,20 @@ class RenderEngine {
 
 const engine = new RenderEngine()
 
-/** 静态检测正则是否存在 ReDoS 高危模式（嵌套分组量词、相邻量词、量词总数超限） */
+const MAX_MATCH_PATTERN_LEN = 64
+const MAX_MATCH_INPUT_LEN = 1024
+
+/** 静态检测正则是否存在 ReDoS 高危模式（嵌套/交替分支量词、反向引用、环视、Unicode 属性类、量词超限） */
 function isSafeRegexPattern(pattern: string): boolean {
-  if (pattern.length === 0 || pattern.length > 128) return false
+  if (pattern.length === 0 || pattern.length > MAX_MATCH_PATTERN_LEN) return false
+  // 拦截反向引用（\1..\9）、零宽断言/环视（(?=、(?!、(?<=、(?<!）及 Unicode 属性类（\p{} / \P{}）
+  if (/\\[1-9]|\\[pP]\{|\(\?[=!<]/.test(pattern)) return false
   const quantifierCount = (pattern.match(/[*+?{]/g) || []).length
-  if (quantifierCount > 10) return false
+  if (quantifierCount > 8) return false
   // 禁止连续重复量词（如 ++ / ** / +* / {1,5}+）
   if (/(?:[+*?]|\{\d+,?\d*\})\s*(?:[+*]|\{\d+,?\d*\})/.test(pattern)) return false
-  // O(n) 分组栈检测：任意嵌套分组内含量词且外层分组紧跟量词（如 (a+)+、((a|b)*c)*）一律拦截
-  const groupHasQuantifier: boolean[] = []
+  // O(n) 分组栈检测：任意分组（含非捕获组 (?:...)）内含量词或交替分支 | 且紧跟量词时一律拦截
+  const groupStack: Array<{ hasQuantifier: boolean; hasAlternation: boolean }> = []
   let inCharClass = false
   for (let i = 0; i < pattern.length; i++) {
     const ch = pattern[i]!
@@ -67,24 +72,33 @@ function isSafeRegexPattern(pattern: string): boolean {
     }
     if (ch === '[') { inCharClass = true; continue }
     if (ch === '(') {
-      groupHasQuantifier.push(false)
+      groupStack.push({ hasQuantifier: false, hasAlternation: false })
+      // 跳过非捕获组前缀 (?: 避免将 ? 误计为量词
+      if (pattern[i + 1] === '?' && pattern[i + 2] === ':') i += 2
       continue
     }
     if (ch === ')') {
-      const hadInnerQuantifier = groupHasQuantifier.pop() ?? false
+      const top = groupStack.pop()
+      const riskyInner = Boolean(top && (top.hasQuantifier || top.hasAlternation))
       const next = pattern[i + 1]
       const followedByQuantifier = next === '*' || next === '+' || next === '{'
-      if (hadInnerQuantifier && followedByQuantifier) return false
-      if (hadInnerQuantifier && groupHasQuantifier.length > 0) {
-        groupHasQuantifier[groupHasQuantifier.length - 1] = true
+      if (riskyInner && followedByQuantifier) return false
+      if (top && groupStack.length > 0) {
+        const parent = groupStack[groupStack.length - 1]!
+        if (top.hasQuantifier) parent.hasQuantifier = true
+        if (top.hasAlternation) parent.hasAlternation = true
       }
       continue
     }
+    if (ch === '|') {
+      if (groupStack.length > 0) groupStack[groupStack.length - 1]!.hasAlternation = true
+      continue
+    }
     if (ch === '*' || ch === '+' || ch === '{') {
-      for (let g = 0; g < groupHasQuantifier.length; g++) groupHasQuantifier[g] = true
+      for (const g of groupStack) g.hasQuantifier = true
     }
   }
-  return true
+  return groupStack.length === 0
 }
 
 // 扩展格式化函数
@@ -126,8 +140,10 @@ const FORMAT_FUNCTIONS: Record<string, (...args: any[]) => any> = {
   },
   MATCH: (source: any, pattern: any) => {
     if (source == null || typeof pattern !== 'string' || !isSafeRegexPattern(pattern)) return false
+    const input = String(source)
+    if (input.length > MAX_MATCH_INPUT_LEN) return false
     try {
-      return new RegExp(pattern).test(String(source))
+      return new RegExp(pattern).test(input)
     } catch {
       return false
     }

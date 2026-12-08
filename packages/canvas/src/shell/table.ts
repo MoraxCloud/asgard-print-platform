@@ -37,16 +37,16 @@ import type {
   ElementOptions, TableCell, TableRow, TableRowType, TableSelection, RuntimeElement, TextFit,
 } from '@worm-print-platform/core/designer'
 import {
-  applyDynamicPatchValue,
-  assertDynamicOptionValue,
   BARCODE_MARGIN_BOTTOM_MODULES,
   BARCODE_TEXT_FONT_SIZE_MODULES, DEFAULT_DEMO_DATA, barcodeAvailableBoxMm, barcodeQuietZoneModules, barcodeUnitsPerModule,
   canMergeReason, cellFitCapMm, cellFitWidthMm, cellImageBoxMm, clampResizedColumnWidth, cropStyleDeclarations, deleteCol, deleteRow,
-  evaluateDynamicRules, evaluateTemplate, findMainCell, insertCol, insertRow, layoutBarcodeSize, mergeCells, normalizeSelection,
+  evaluateTemplate, findMainCell, insertCol, insertRow, layoutBarcodeSize, mergeCells, normalizeSelection,
   resolveBarcodeDesignValue, resolveCellBorderCss, resolveCellTextFit,
   resolveShrinkMinFontSize, setRowType, splitCells, syncTableElementSize,
 } from '@worm-print-platform/core/designer'
-import { resolveCanvasFontFamily, safeEval } from '@worm-print-platform/core'
+import {
+  CELL_DYNAMIC_KEYS, ROW_DYNAMIC_KEYS, evaluateScopedDynamicPatches, resolveCanvasFontFamily,
+} from '@worm-print-platform/core'
 import type { DesignerStore } from '../core/store'
 import { SVG_NS_CONST, h } from '../core/h'
 import type { El } from '../core/h'
@@ -223,45 +223,24 @@ function resolveDynamicDesignCell(ctx: TableCtx, row: TableRow, ri: number, cell
   if (!hasRowDyn && !hasCellDyn) return { cell, hidden: false }
 
   const dataCtx = resolveDesignTableRowContext(ctx, ri)
+  const rowPatch = hasRowDyn
+    ? evaluateScopedDynamicPatches(row.dynamic, row.rules, ROW_DYNAMIC_KEYS, false, dataCtx)
+    : {}
+  const cellPatch = hasCellDyn
+    ? evaluateScopedDynamicPatches(cell.dynamic, cell.rules, CELL_DYNAMIC_KEYS, true, dataCtx)
+    : {}
+  const hidden = rowPatch.visible === false || cellPatch.visible === false
   const merged: Record<string, any> = { ...cell }
-  let hidden = false
-
-  const applyEntries = (dyn?: Record<string, string>, rules?: TableRow['rules']): void => {
-    if (dyn && typeof dyn === 'object') {
-      for (const [k, expr] of Object.entries(dyn)) {
-        if (typeof expr !== 'string') continue
-        try {
-          const val = safeEval(expr, dataCtx)
-          if (k === 'visible') {
-            if (!Boolean(val)) hidden = true
-          } else {
-            assertDynamicOptionValue(k, val)
-            applyDynamicPatchValue(merged, k, val)
-          }
-        } catch {
-          // 设计态保留原值
-        }
-      }
-    }
-    if (Array.isArray(rules) && rules.length > 0) {
-      const { patches } = evaluateDynamicRules(rules, dataCtx)
-      for (const p of patches) {
-        try {
-          if (p.key === 'visible') {
-            if (!Boolean(p.value)) hidden = true
-          } else {
-            assertDynamicOptionValue(p.key, p.value)
-            applyDynamicPatchValue(merged, p.key, p.value)
-          }
-        } catch {
-          // 设计态保留原值
-        }
+  for (const patch of [rowPatch, cellPatch]) {
+    for (const [k, v] of Object.entries(patch)) {
+      if (k === 'visible') continue
+      if (k === 'borders' && v && typeof v === 'object') {
+        merged.borders = { ...(merged.borders ?? {}), ...(v as Record<string, any>) }
+      } else {
+        merged[k] = v
       }
     }
   }
-
-  applyEntries(row.dynamic, row.rules)
-  applyEntries(cell.dynamic, cell.rules)
   return { cell: merged as TableCell, hidden }
 }
 

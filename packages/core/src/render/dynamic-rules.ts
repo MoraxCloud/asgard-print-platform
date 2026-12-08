@@ -131,8 +131,12 @@ export function assertSafeSrcUrl(value: string): void {
   }
 }
 
-/** 校验点号路径目标键（支持单边边框、分页配置及已注册插件的 optionMeta 属性） */
-export function isValidDynamicTargetKey(key: string, elementType?: string): boolean {
+/** 校验点号路径目标键（支持单边边框、分页配置、显式扩展键白名单及插件 optionMeta 属性） */
+export function isValidDynamicTargetKey(
+  key: string,
+  elementType?: string,
+  extraAllowedKeys?: ReadonlySet<string>,
+): boolean {
   if (!key || typeof key !== 'string') return false
   if (STRUCTURAL_BLACKLIST.has(key)) return false
   if (dynamicOptionKeySet.has(key)) return true
@@ -151,11 +155,14 @@ export function isValidDynamicTargetKey(key: string, elementType?: string): bool
     return parts[1] === 'enabled'
   }
 
-  // 插件扩展元素通过 optionMeta 声明的属性自动允许动态控制
-  if (elementType && parts.length === 1) {
-    const plugin = getElementPlugin(elementType)
-    if (plugin?.kind.optionMeta && Object.prototype.hasOwnProperty.call(plugin.kind.optionMeta, key)) {
-      return true
+  if (parts.length === 1) {
+    if (extraAllowedKeys) return extraAllowedKeys.has(key)
+    // 插件扩展元素通过 optionMeta 声明的属性自动允许动态控制
+    if (elementType) {
+      const plugin = getElementPlugin(elementType)
+      if (plugin?.kind.optionMeta && Object.prototype.hasOwnProperty.call(plugin.kind.optionMeta, key)) {
+        return true
+      }
     }
   }
   return false
@@ -431,4 +438,57 @@ export function evaluateDynamicRules(
     }
   }
   return { patches, errors }
+}
+
+/**
+ * 统一求值作用域级（表格行/单元格等）dynamic + rules 补丁：
+ * 渲染管线（data-binder）与设计态画布（canvas/table）共用同一纯函数，保证两端行为一致。
+ */
+export function evaluateScopedDynamicPatches(
+  rawDynamic: Record<string, string> | undefined,
+  rawRules: readonly DynamicRule[] | undefined,
+  allowedKeys: ReadonlySet<string>,
+  allowBorderPaths: boolean,
+  ctx: Record<string, any>,
+  onError?: (message: string) => void,
+): Record<string, any> {
+  const patch: Record<string, any> = {}
+  const isAllowed = (k: string): boolean => {
+    if (allowedKeys.has(k)) return true
+    if (allowBorderPaths && k.startsWith('borders.') && isValidDynamicTargetKey(k)) return true
+    return false
+  }
+  if (rawDynamic && typeof rawDynamic === 'object' && !Array.isArray(rawDynamic)) {
+    for (const [k, expr] of Object.entries(rawDynamic)) {
+      if (!isAllowed(k) || typeof expr !== 'string') {
+        onError?.(`非法表格动态属性：${k}`)
+        continue
+      }
+      try {
+        assertSafeExpressionDepth(expr)
+        const val = safeEval(expr, ctx)
+        if (k !== 'visible') assertDynamicOptionValue(k, val)
+        applyDynamicPatchValue(patch, k, val)
+      } catch (err) {
+        onError?.(err instanceof Error ? err.message : String(err))
+      }
+    }
+  }
+  if (Array.isArray(rawRules) && rawRules.length > 0) {
+    const { patches, errors } = evaluateDynamicRules(rawRules, ctx)
+    for (const msg of errors) onError?.(msg)
+    for (const item of patches) {
+      if (!isAllowed(item.key)) {
+        onError?.(`非法表格动态属性：${item.key}`)
+        continue
+      }
+      try {
+        if (item.key !== 'visible') assertDynamicOptionValue(item.key, item.value)
+        applyDynamicPatchValue(patch, item.key, item.value)
+      } catch (err) {
+        onError?.(err instanceof Error ? err.message : String(err))
+      }
+    }
+  }
+  return patch
 }

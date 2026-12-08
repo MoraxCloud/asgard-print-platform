@@ -309,6 +309,9 @@ async function prepareMultiCopy(
   data: Record<string, any>,
 ): Promise<MultiPageCopyInput> {
   const allTemplates = normalizeTemplate(job.templateJson)
+  if (allTemplates.length === 0) {
+    throw new Error('打印模板为空，无法执行渲染')
+  }
   const visibleTemplates = allTemplates.filter(t => isPageTemplateVisible(t, data))
   const templates = visibleTemplates.length > 0 ? visibleTemplates : [{ ...allTemplates[0]!, elements: [] }]
   const boundPages: TemplateData[] = []

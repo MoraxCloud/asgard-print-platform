@@ -80,7 +80,7 @@ describe('Phase 1 纯声明式规则引擎（options.rules + 点号路径 + 表�
     const html = generateHtml(bound, [{ pageIndex: 0, sections: [{ elementId: 't1', type: 'element' }] }])
     expect(html).toContain('font-style:italic')
     expect(html).toContain('opacity:0.9')
-    expect(html).toContain('border-radius:3mm')
+    expect(html).toContain('border-radius:8.5pt')
     expect(html).toContain('border-bottom:0.75pt solid #dc2626')
   })
 
@@ -361,12 +361,19 @@ describe('Phase 1 纯声明式规则引擎（options.rules + 点号路径 + 表�
     expect(second.elements).toHaveLength(1)
     expect(second.elements[0]!.options.color).toBe('#000000')
 
-    // 3. MATCH 拦截跨括号嵌套量词（如 ((a|b)*c)*）及高密度量词
+    // 3. MATCH 拦截跨括号嵌套量词、交替分支量词、非捕获组量词、反向引用、环视与高密度量词
     expect(safeEval("MATCH(s, '((a|b)*c)*$')", { s: 'ababababab!' })).toBe(false)
-    expect(safeEval("MATCH(s, 'a*b*c*d*e*f*g*h*i*j*k*')", { s: 'abc' })).toBe(false)
+    expect(safeEval("MATCH(s, '(?:a|aa)+$')", { s: 'aaaaaaaaaa!' })).toBe(false)
+    expect(safeEval("MATCH(s, '(a)\\\\1')", { s: 'aa' })).toBe(false)
+    expect(safeEval("MATCH(s, '(?=a)a')", { s: 'a' })).toBe(false)
+    expect(safeEval("MATCH(s, 'a*b*c*d*e*f*g*h*i*')", { s: 'abc' })).toBe(false)
 
     // 4. eq 与 neq 在 NaN 边界下严格互补
     expect(evaluateRuleCondition({ field: 'x', op: 'eq', value: Number.NaN }, { x: Number.NaN })).toBe(true)
     expect(evaluateRuleCondition({ field: 'x', op: 'neq', value: Number.NaN }, { x: Number.NaN })).toBe(false)
+
+    // 5. isValidDynamicTargetKey 支持显式 extraAllowedKeys，不强依赖全局插件注册表
+    expect(isValidDynamicTargetKey('customTheme', undefined, new Set(['customTheme']))).toBe(true)
+    expect(isValidDynamicTargetKey('otherKey', undefined, new Set(['customTheme']))).toBe(false)
   })
 })

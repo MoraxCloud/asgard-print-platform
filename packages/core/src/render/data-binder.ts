@@ -10,6 +10,7 @@ import {
   assertSafeExpressionDepth,
   CELL_DYNAMIC_KEYS,
   evaluateDynamicRules,
+  evaluateScopedDynamicPatches,
   expressionReferencesPageNumbers,
   isPostLayoutSafeKey,
   isValidDynamicTargetKey,
@@ -436,45 +437,16 @@ function applyScopedDynamic(
   elementId: string,
   diagnostics?: DynamicDiagnostic[],
 ): Record<string, any> {
-  const patch: Record<string, any> = {}
-  const isAllowed = (k: string): boolean => {
-    if (allowedKeys.has(k)) return true
-    if (allowBorderPaths && k.startsWith('borders.') && isValidDynamicTargetKey(k)) return true
-    return false
-  }
-  if (rawDynamic && typeof rawDynamic === 'object' && !Array.isArray(rawDynamic)) {
-    for (const [k, expr] of Object.entries(rawDynamic)) {
-      if (!isAllowed(k) || typeof expr !== 'string') {
-        diagnostics?.push({ code: 'DYNAMIC_EVAL_FAILED', elementId, message: `非法表格动态属性：${k}` })
-        continue
-      }
-      try {
-        assertSafeExpressionDepth(expr)
-        const val = safeEval(expr, ctx)
-        if (k !== 'visible') assertDynamicOptionValue(k, val)
-        applyDynamicPatchValue(patch, k, val)
-      } catch (err) {
-        diagnostics?.push({ code: 'DYNAMIC_EVAL_FAILED', elementId, message: err instanceof Error ? err.message : String(err) })
-      }
-    }
-  }
-  if (Array.isArray(rawRules) && rawRules.length > 0) {
-    const { patches, errors } = evaluateDynamicRules(rawRules, ctx)
-    for (const msg of errors) diagnostics?.push({ code: 'DYNAMIC_EVAL_FAILED', elementId, message: msg })
-    for (const item of patches) {
-      if (!isAllowed(item.key)) {
-        diagnostics?.push({ code: 'DYNAMIC_EVAL_FAILED', elementId, message: `非法表格动态属性：${item.key}` })
-        continue
-      }
-      try {
-        if (item.key !== 'visible') assertDynamicOptionValue(item.key, item.value)
-        applyDynamicPatchValue(patch, item.key, item.value)
-      } catch (err) {
-        diagnostics?.push({ code: 'DYNAMIC_EVAL_FAILED', elementId, message: err instanceof Error ? err.message : String(err) })
-      }
-    }
-  }
-  return patch
+  return evaluateScopedDynamicPatches(
+    rawDynamic,
+    rawRules,
+    allowedKeys,
+    allowBorderPaths,
+    ctx,
+    diagnostics
+      ? (message) => diagnostics.push({ code: 'DYNAMIC_EVAL_FAILED', elementId, message })
+      : undefined,
+  )
 }
 
 function resolveRowWithDynamic(
