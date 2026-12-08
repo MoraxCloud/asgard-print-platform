@@ -200,13 +200,10 @@ export function safetyMarginSection(ctx: ShellCtx) {
   const t = ctx.store.templateData
   const continuous = isContinuousPaperSize(t.paperSize)
   return h('div', { class: 'safety-margin-config', dataset: { test: 'safety-margin-config' } }, [
-    divider(tr(ctx, 'pageExtras.k137')),
     field(tr(ctx, 'pageExtras.k137'), stepper({
       value: t.safetyMargin ?? DEFAULT_SAFETY_MARGIN, min: 0, max: 20, step: 0.5,
       onCommit: v => ctx.store.updateTemplateData({ safetyMargin: v }),
-    }), continuous
-      ? tr(ctx, 'pageExtras.k141')
-      : tr(ctx, 'pageExtras.k139'), resetButton({
+    }), continuous ? tr(ctx, 'pageExtras.k141') : undefined, resetButton({
       target: t as Record<string, any>, base: { safetyMargin: DEFAULT_SAFETY_MARGIN } as Record<string, any>,
       propKey: 'safetyMargin', write: () => ctx.store.updateTemplateData({ safetyMargin: undefined }),
     })),

@@ -29,8 +29,10 @@ describe('安全设计余量', () => {
   it('缺省展示 2mm，提示同时给出可调与冗余提醒', () => {
     const { host } = paint()
     expect(host.querySelector<HTMLInputElement>('.pd-step-input')!.value).toBe(String(DEFAULT_SAFETY_MARGIN))
-    expect(host.querySelector('.pd-field .pd-hint')!.textContent).toBe('安全设计余量')
-    expect(host.querySelectorAll('.pd-hint')[1]!.textContent).toContain('冗余')
+    // 行内提示省略，标题只在字段标签出现一次
+    expect([...host.querySelectorAll('.pd-hint')].filter(p => (p.textContent ?? '').includes('分页安全设计余量'))).toHaveLength(0)
+    expect(host.querySelector('.pd-field .pd-label-t')!.textContent).toContain('分页安全设计余量（mm）')
+    expect(host.querySelectorAll('.pd-hint')[0]!.textContent).toContain('冗余')
   })
 
   it('偏离缺省时恢复按钮点亮，点击回到缺省', () => {
