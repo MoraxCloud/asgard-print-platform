@@ -4,7 +4,7 @@
 // 插件能力全部来自 window.WormPrintCanvas（<script src="/vendor/worm-print-canvas.js"> 挂上的全局）。
 import { SAMPLES } from './templates.js'
 import { CHART_SAMPLES } from './templates-chart.js'
-import { sampleIdFromPath, syncSampleUrl } from './sample-url.js'
+import { pinDocumentBase, sampleIdFromPath, syncSampleUrl } from './sample-url.js'
 import { initGallery, openGallery } from './gallery.js'
 import { initPrintDialog, openPrintDialog } from './print-dialog.js'
 import { createPreviewZoom, renderInBrowser, writeHtmlToFrame } from './browser-render.js'
@@ -15,16 +15,14 @@ import { createTemplateSession } from './mcp-session.js'
 const W = window.WormPrintCanvas
 
 /**
- * 宿主基址：模板里的相对路径图片（/images/xxx）按它拼接。
- * dev: http://localhost:9334  → /images/xxx 拼成 http://localhost:9334/images/xxx
- * Pages: .../worm-print-platform/canvas/jquery → /images/xxx 拼成 .../worm-print-platform/canvas/jquery/images/xxx
- * 地址末段是示例 id（分享直达）时，基址回退到上一级宿主目录。
+ * 宿主基址：模板里的相对路径图片（/images/xxx）按它拼接，分享地址也按它拼。
+ * 由入口脚本自身地址推导（dev: /src/app.js → /；Pages: .../canvas/jquery/src/app.js → .../canvas/jquery/），
+ * 因此无论当前访问的是根路径还是 /<示例 id>/ 都不会算错。
  */
+const SAMPLE_BASE = new URL('../', import.meta.url).pathname
+pinDocumentBase(SAMPLE_BASE)
 const SAMPLE_IDS = [...SAMPLES, ...CHART_SAMPLES].map(sample => sample.id)
-const BASE_PATH = sampleIdFromPath(window.location.pathname, SAMPLE_IDS)
-  ? new URL('../', window.location.href).pathname
-  : window.location.pathname.replace(/index\.html$/, '')
-const BASE_URL = window.location.origin + BASE_PATH.replace(/\/$/, '')
+const BASE_URL = window.location.origin + SAMPLE_BASE.replace(/\/$/, '')
 
 const state = {
   fields: [],
@@ -151,7 +149,7 @@ function applySample(sample) {
   $('#badge-biz').text(sample.name)
   updateBatchUi()
   // 地址同步：把当前示例 id 写回路径，复制地址即可直达该模板
-  syncSampleUrl(sample.id, SAMPLE_IDS)
+  syncSampleUrl(SAMPLE_BASE, sample.id)
 }
 
 // ────────────────── 设计器事件（CustomEvent，jQuery 包装后载荷在 originalEvent.detail） ──────────────────

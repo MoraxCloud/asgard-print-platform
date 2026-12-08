@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createDefaultTemplate } from '@worm-print-platform/canvas'
 import { SAMPLES } from './templates'
 import { CHART_SAMPLES } from './templates-chart'
-import { sampleIdFromPath, syncSampleUrl } from './sample-url'
+import { pinDocumentBase, sampleIdFromPath, syncSampleUrl } from './sample-url'
 import TemplateGalleryDialog from './components/TemplateGalleryDialog'
 import CustomDataDialog from './components/CustomDataDialog'
 import ConfigDialog from './components/ConfigDialog'
@@ -22,6 +22,9 @@ const BASE_URL = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/
 /** 示例 id 表：地址末段命中其中之一即视为分享的模板，见 ./sample-url.js */
 const SAMPLE_LIBRARY = [...SAMPLES, ...CHART_SAMPLES]
 const SAMPLE_IDS = SAMPLE_LIBRARY.map(sample => sample.id)
+/** 分享地址的宿主基址：dev 为 /，Pages 为 /worm-print-platform/canvas/react/ */
+const SAMPLE_BASE = import.meta.env.BASE_URL
+pinDocumentBase(SAMPLE_BASE)
 
 /**
  * 宿主互跳链接：dev 时各宿主独立 localhost 端口，Pages 时同域不同子路径。
@@ -409,7 +412,7 @@ export default function App() {
 
   // 地址同步：切换示例后把 id 写回路径，复制地址即可直达该模板
   useEffect(() => {
-    if (currentSample) syncSampleUrl(currentSample.id, SAMPLE_IDS)
+    if (currentSample) syncSampleUrl(SAMPLE_BASE, currentSample.id)
   }, [currentSample])
 
   return (

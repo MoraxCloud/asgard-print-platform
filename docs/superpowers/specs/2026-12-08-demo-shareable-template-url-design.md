@@ -35,13 +35,14 @@ http://localhost:9331/purchase-receipt/
 
 **共享模块** `src/sample-url.js`（vue3 为唯一源，`samples:demos` 扩展为同步该文件到 vue2/react/jquery）：
 
-- `sampleIdFromPath(ids)`：取 `location.pathname` 末段（去尾斜杠）查 id 表，返回命中的 id 或 `null`。
-- `syncSampleUrl(id)`：按「路径去掉命中 id 后的前缀」拼出 `<base><id>/`，`replaceState` 写回，保留 `location.search` 与 `location.hash`。
-- base 推导：末段命中 id 时 base 是去掉该段的路径，否则 base 就是当前路径（补尾斜杠）；因此 dev 的 `/`、Pages 的 `/worm-print-platform/canvas/vue3/`、jquery 的 `/canvas/jquery/` 都无需额外配置。
+- `sampleIdFromPath(pathname, ids)`：取路径末段（去尾斜杠，`.../<id>/index.html` 也能识别）查 id 表，返回命中的 id 或 `null`。
+- `buildSampleUrl(base, id)` / `syncSampleUrl(base, id)`：宿主基址 + id 拼成 `<base><id>/`，`replaceState` 写回，保留 `location.search` 与 `location.hash`。
+- 基址显式传入而不是从路径猜：vue3 / vue2 / react 用 `import.meta.env.BASE_URL`（`/` 或 `/worm-print-platform/canvas/vue3/`），jquery 用 `new URL('../', import.meta.url).pathname`（入口脚本在 `<宿主>/src/app.js`，取自它比当前路径推导更准）。这样无效 id 的地址也会收敛回合法示例地址，不会越拼越深。
+- `pinDocumentBase(base)`：给文档插一个 `<base>` 钉住宿主目录。模板里的相对图片（`images/goods-1.png`）在设计画布按文档地址解析，地址多一层 `<id>/` 就会被解析成 `<id>/images/...` 而 404；钉住基址后模板 JSON 保持原样，不写入宿主相关的绝对地址。
 
-**vue3 / vue2 / react**：挂载时用 `sampleIdFromPath()` 决定初始示例；`applySample` 成功后 `syncSampleUrl(sample.id)`；新增 `scripts/gen-sample-entries.mjs` 作 `postbuild`，把 `dist/index.html` 复制到 `dist/<id>/index.html`（id 从 `templates.js` / `templates-chart.js` 导入）。
+**vue3 / vue2 / react**：挂载时用 `sampleIdFromPath()` 决定初始示例；`applySample` 成功后 `syncSampleUrl(SAMPLE_BASE, sample.id)`；新增 `scripts/gen-sample-entries.mjs` 作 `postbuild`，把 `dist/index.html` 复制到 `dist/<id>/index.html`（id 从 `templates.js` / `templates-chart.js` 导入）。
 
-**jquery**：无构建步骤。`server.mjs` 对「尾斜杠且文件不存在」的路径回退返回 `index.html`；Pages 组装步骤生成 `site/canvas/jquery/<id>/index.html`，把入口里的 `./` 相对引用重写为 `../`（`vendor` / `src` 都在上一级）。
+**jquery**：无构建步骤。`server.mjs` 对「尾斜杠且文件不存在」的路径回退返回 `index.html`，对「无扩展名且缺尾斜杠」的路径 302 补斜杠（与静态托管一致，两种写法在本地都能直达）；Pages 组装步骤生成 `site/canvas/jquery/<id>/index.html`，把入口里的 `./` 相对引用重写为 `../`（`vendor` / `src` 都在上一级）。
 
 **deploy-pages.yml**：增加 jquery 入口生成步骤；烟雾测试追加各宿主一个示例子路径（如 `canvas/vue3/purchase-receipt/`）断言 200。
 

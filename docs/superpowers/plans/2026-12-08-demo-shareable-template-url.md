@@ -326,3 +326,16 @@ git commit -m "feat(demos): Pages 生成 jquery 子路径入口并补充分享�
 - [ ] 三个 vite 宿主 `npm run build --prefix demos/apps/<host>` 均产出 `dist/purchase-receipt/index.html`
 - [ ] jquery dev server 对 `/purchase-receipt/` 返回 200
 - [ ] `git status` 干净，提交信息均为中文
+
+---
+
+## 执行偏差（评审后修订）
+
+计划里 `syncSampleUrl(id, ids)` 的基址来自「路径去掉命中 id 后的前缀」，实际实现改为**显式传宿主基址**，并补了两处计划漏掉的宿主细节：
+
+1. `syncSampleUrl(base, id)` / `buildSampleUrl(base, id)`：vue3 / vue2 / react 传 `import.meta.env.BASE_URL`，jquery 传 `new URL('../', import.meta.url).pathname`。路径推导在「无效 id」（`/unknown-id/`）时会越拼越深，显式基址能让地址收敛回合法示例地址。
+2. `pinDocumentBase(base)`：模板里的相对图片在设计画布按文档地址解析，地址多一层 `<id>/` 会 404；用运行时 `<base>` 钉住宿主目录，模板 JSON 不写入绝对地址。
+3. jquery `server.mjs` 对「无扩展名副路径缺尾斜杠」补 302，`/purchase-receipt` 与 `/purchase-receipt/` 在本地都能直达。
+
+验证（均无 SPA 回退的静态服务器）：四宿主 `/purchase-receipt/` 直达 200 且无失败请求；切换示例地址同步、`history.length` 不变；
+`?auto=0&foo=1` 保留；jquery dev server `/unknown-id/` 收敛到 `/purchase-receipt/`；根路径行为不变。

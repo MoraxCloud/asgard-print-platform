@@ -64,6 +64,8 @@ jquery 直挂为只读，见下），页面加载即连接桌面客户端并 `te
 
 静态托管不会为任意子路径回退入口，所以构建期为每个示例生成 `<id>/index.html`（vue3 / vue2 / react 的 `postbuild`，
 以及 Pages 组装时对 jQuery 生成的入口），线上返回 200 而不是 404。
+页面还会把 `<base>` 钉在宿主目录，模板里的相对图片（`images/xxx.png`）在设计画布上仍按宿主目录解析，
+模板 JSON 不会因此被写入宿主相关的绝对地址。
 
 ## 跑起来
 
@@ -112,6 +114,12 @@ jQuery 那份没有构建步骤：`npm install` 的 postinstall 会把包里的 
 
 ```bash
 node scripts/verify-demo.mjs http://localhost:9331/   # 逐个跑 9332 / 9335 / 9334
+```
+
+分享地址的解析/拼接有单测，改 `sample-url.js` 后跑：
+
+```bash
+node --test apps/vue3/src/sample-url.test.mjs   # 等价于根目录 npm run test:demos
 ```
 
 34 项 UI 级断言（四个宿主同一套，全部按统一类名判定）：顶栏动作数与 `.demo-badge` 口径、

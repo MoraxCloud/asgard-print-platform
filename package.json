@@ -32,6 +32,7 @@
     "record:live-show": "node demos/live-show/record-loop.mjs",
     "voice:live-show": "node demos/live-show/voice.mjs",
     "test:live-show": "node --test demos/live-show/intents.test.mjs demos/live-show/voice.test.mjs && node demos/live-show/verify.mjs",
+    "test:demos": "node --test demos/apps/vue3/src/sample-url.test.mjs",
     "i18n:bundle": "node scripts/export-locale-bundle.mjs",
     "market:site": "node packages/marketplace/scripts/gen-market-site.mjs",
     "market:validate": "node packages/marketplace/dist/cli.js validate",

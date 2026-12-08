@@ -122,6 +122,14 @@ const server = createServer(async (req, res) => {
       res.end(body)
     }
   } catch {
+    // 分享地址形态 /<示例 id> ：与静态托管一致，目录形态地址缺尾斜杠先补斜杠，再走下面的入口回退
+    if (!path.endsWith('/') && !extname(path)) {
+      const rawPath = (req.url || '/').split('?')[0]
+      res.statusCode = 302
+      res.setHeader('location', `${rawPath}/${(req.url || '').slice(rawPath.length)}`)
+      res.end()
+      return
+    }
     // 分享地址形态 /<示例 id>/ ：本地没有对应文件时回退入口页，页面内按地址载入示例
     if (path.endsWith('/')) {
       try {
