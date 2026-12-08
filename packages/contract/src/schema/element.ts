@@ -63,7 +63,10 @@ const ruleOperatorSchema = z.enum([
 ])
 
 const ruleConditionLeafSchema = z.object({
-  field: z.string().min(1),
+  field: z.string().min(1).refine(
+    field => !field.split('.').some(seg => !seg || FORBIDDEN_PATH_SEGMENTS.has(seg)),
+    { message: '条件字段禁止引用原型链路径' },
+  ),
   op: ruleOperatorSchema,
   value: z.unknown().optional(),
 })
@@ -85,22 +88,24 @@ function buildConditionSchema(depth: number): z.ZodTypeAny {
 
 const ruleConditionSchema = buildConditionSchema(1)
 
+const safeDynamicSetSchema = z.record(z.string(), z.unknown()).superRefine((record, ctx) => {
+  for (const key of Object.keys(record)) {
+    if (!isSafeStaticDynamicKey(key)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [key],
+        message: `不支持的动态目标属性：${key}`,
+      })
+    }
+  }
+})
+
 const dynamicRuleSchema = z.object({
   id: z.string().optional(),
   name: z.string().optional(),
   enabled: z.boolean().optional(),
   when: ruleConditionSchema,
-  set: z.record(z.string(), z.unknown()).superRefine((record, ctx) => {
-    for (const key of Object.keys(record)) {
-      if (!isSafeStaticDynamicKey(key)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: [key],
-          message: `不支持的动态目标属性：${key}`,
-        })
-      }
-    }
-  }),
+  set: safeDynamicSetSchema,
   stopOnMatch: z.boolean().optional(),
 })
 
@@ -109,7 +114,7 @@ const scopedDynamicRuleSchema = z.object({
   name: z.string().optional(),
   enabled: z.boolean().optional(),
   when: ruleConditionSchema,
-  set: z.record(z.string(), z.unknown()),
+  set: safeDynamicSetSchema,
   stopOnMatch: z.boolean().optional(),
 })
 

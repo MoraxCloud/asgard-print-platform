@@ -521,6 +521,7 @@ function bindTableData(el: TemplateElement, data: Record<string, any>, diagnosti
   // 先展开 data 行并执行行级/单元格级动态规则；被 row.visible=false 过滤的行同步排除出 summaryRows，
   // 保证「纸面可见行之和 === 底部小计/总计」（财务对账防错）。
   const visibleSummaryRows: Record<string, any>[] = []
+  const seenSummaryItems = new Set<unknown>()
   const renderRows: RenderRow[] = []
   const dataRowCtx: Record<string, any>[] = []
   const subtotalTemplates: RenderRow[] = []
@@ -544,7 +545,10 @@ function bindTableData(el: TemplateElement, data: Record<string, any>, diagnosti
         if (dataStartIdx < 0) dataStartIdx = renderRows.length
         renderRows.push(makeRenderRow(resolvedRow, cell => (cell._hiddenContent ? '' : resolveCellText(cell, ctx))))
         dataRowCtx.push(ctx)
-        visibleSummaryRows.push(key ? { ...item, [key]: item } : item)
+        if (!seenSummaryItems.has(item)) {
+          seenSummaryItems.add(item)
+          visibleSummaryRows.push(key ? { ...item, [key]: item } : item)
+        }
       }
       // 全部数据行被 row.visible=false 隐藏时仍需锁定 dataStartIdx（= header 行数），避免下游切片错位
       if (dataStartIdx < 0) dataStartIdx = renderRows.length

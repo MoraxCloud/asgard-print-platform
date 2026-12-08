@@ -375,5 +375,9 @@ describe('Phase 1 纯声明式规则引擎（options.rules + 点号路径 + 表�
     // 5. isValidDynamicTargetKey 支持显式 extraAllowedKeys，不强依赖全局插件注册表
     expect(isValidDynamicTargetKey('customTheme', undefined, new Set(['customTheme']))).toBe(true)
     expect(isValidDynamicTargetKey('otherKey', undefined, new Set(['customTheme']))).toBe(false)
+
+    // 6. 条件字段拦截原型链路径段（constructor / __proto__ / prototype）
+    expect(() => evaluateRuleCondition({ field: 'constructor.name', op: 'eq', value: 'Object' }, {})).toThrow(/非法条件字段/)
+    expect(() => evaluateRuleCondition({ field: '__proto__.polluted', op: 'eq', value: true }, {})).toThrow(/非法条件字段/)
   })
 })

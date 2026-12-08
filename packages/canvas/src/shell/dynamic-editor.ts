@@ -130,6 +130,8 @@ function packWhen(logic: 'and' | 'or', leaves: RuleConditionLeaf[]): RuleConditi
   return { logic, conditions: leaves }
 }
 
+let datalistSeq = 0
+
 /**
  * 属性旁路 fx 表达式快捷绑定控件（覆盖颜色、背景色、字号、字重、不透明度、圆角等）。
  */
@@ -141,6 +143,7 @@ export function renderFxBindingButton(ctx: ShellCtx, opts: {
 }) {
   const currentExpr = opts.dynamic?.[opts.propKey] ?? ''
   const active = Boolean(currentExpr)
+  const isOpen = active || ctx.state.openFxKey === opts.propKey
 
   const commit = (raw: string): void => {
     const trimmed = raw.trim()
@@ -172,20 +175,15 @@ export function renderFxBindingButton(ctx: ShellCtx, opts: {
         cursor: 'pointer',
       },
       text: 'fx',
-      onClick: (ev: Event) => {
-        const btn = ev.currentTarget as HTMLElement
-        const box = btn.parentElement?.querySelector<HTMLElement>('.pd-fx-popover')
-        if (box) {
-          const showing = box.style.display !== 'none'
-          box.style.display = showing ? 'none' : 'flex'
-          if (!showing) box.querySelector<HTMLInputElement>('input')?.focus()
-        }
+      onClick: () => {
+        ctx.state.openFxKey = ctx.state.openFxKey === opts.propKey ? null : opts.propKey
+        ctx.repaint()
       },
     }),
     h('div', {
       class: 'pd-fx-popover',
       style: {
-        display: active ? 'flex' : 'none',
+        display: isOpen ? 'flex' : 'none',
         alignItems: 'center',
         gap: '4px',
       },
@@ -226,7 +224,7 @@ export function renderVisualRulesEditor(ctx: ShellCtx, opts: {
   const dataKeys = Object.keys(opts.designData ?? {})
   const targetProps = opts.targetProps ?? VISUAL_TARGET_PROPS
   const defaultField = dataKeys[0] ?? 'status'
-  const datalistId = `pd-rule-fields-${opts.titleKey ?? 'el'}`
+  const datalistId = `pd-rule-fields-${opts.titleKey ?? 'el'}-${++datalistSeq}`
 
   const updateAt = (idx: number, nextRule: DynamicRule): void => {
     opts.onUpdateRules(list.map((r, i) => (i === idx ? nextRule : r)))

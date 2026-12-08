@@ -92,5 +92,10 @@ describe('dynamic 契约与脚本移除', () => {
       dynamic: { 'borders.__proto__.color': "'#000'" },
     }))
     expect(protoRes.ok).toBe(false)
+
+    const protoFieldRes = validateTemplateJson(template({
+      rules: [{ when: { field: 'constructor.name', op: 'eq', value: 'Object' }, set: { color: '#000' } }],
+    }))
+    expect(protoFieldRes.ok).toBe(false)
   })
 })

@@ -40,6 +40,8 @@ export interface ShellState {
   propSearch?: string
   /** 展开中的字体下拉：整体重绘模型下必须外置，否则 repaint() 会让候选列表闪断 */
   fontOpen?: { id: string; query: string; highlighted: number } | null
+  /** 当前展开的 fx 表达式快捷绑定属性键（外置到 ShellState 避免 repaint 丢失展开态） */
+  openFxKey?: string | null
 }
 
 /** 外壳渲染上下文：工具栏动作以 fire(name, arg) 上报，由自定义元素分发 */

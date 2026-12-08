@@ -242,6 +242,8 @@ export interface TableCell {
    * 表达式的列不参与）。与静态合并不同，归并产生的占位格不写入模板 JSON。
    */
   mergeSameValue?: boolean
+  /** 内部标记：单元格被动态规则隐藏内容但保留格框 */
+  _hiddenContent?: boolean
   align?: TextAlign
   valign?: 'top' | 'middle' | 'bottom'
   fontFamily?: string         // 字体

@@ -215,6 +215,8 @@ export interface RenderCell {
    * 归并按渲染区间（一片 table-slice）计算，跨页在页界处断开、续页首行重放该值。
    */
   mergeSameValue?: boolean
+  /** 内部标记：单元格被动态规则隐藏内容但保留格框 */
+  _hiddenContent?: boolean
   align?: string
   valign?: string
   fontSize?: number       // pt

@@ -373,6 +373,9 @@ export function evaluateRuleCondition(
     return cond.not ? !matched : matched
   }
 
+  if (cond.field.split('.').some(seg => !seg || FORBIDDEN_PATH_SEGMENTS.has(seg))) {
+    throw new Error(`非法条件字段：${cond.field}`)
+  }
   const actual = getByPath(data, cond.field)
   const expected = cond.value
   switch (cond.op) {
