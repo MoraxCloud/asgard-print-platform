@@ -40,6 +40,7 @@ export const zhCN = {
   'diagnostic.template.emptyExpression': '位置 {pos}: 空表达式',
 
   // 分页与拼版
+  'diagnostic.pagination.safetyMarginShrinksSlice': '表格/列表 {id} 的本页行被安全设计余量 {margin}mm 挤到下一页（剩余行 {rows} 行），设计时请为内容预留冗余',
   'diagnostic.pagination.insufficientHeight': '页面可用高度不足: paper={paper}mm, margins={margins}mm, header={header}mm, footer={footer}mm',
   'diagnostic.pagination.repeatHeaderOverflow': '表格 {id} 的重复表头高度 ({repeat}mm) 超过页面可用高度 ({avail}mm)，请减少重复表头行',
   'diagnostic.pagination.tableFooterOverflow': '表格 {id} 的表脚高度 ({footer}mm) 超过页面可用高度 ({avail}mm)，请减少表脚行或缩小内容',

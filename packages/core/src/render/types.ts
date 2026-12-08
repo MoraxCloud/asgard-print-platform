@@ -98,6 +98,11 @@ export interface TemplateData {
   customHeight?: number
   /** 页面（纸张）背景色；未设置时默认白色 */
   pageBackground?: string
+  /**
+   * 分页安全设计余量（mm）：每页分页预算在内容区高度之外再预留的冗余，缺省 2。
+   * 仅固定纸生效（连续纸不分页）；只影响换页判定，不改变物理裁切与元素落位。
+   */
+  safetyMargin?: number
   /** 水印配置（同 design/WatermarkOptions，渲染端读取其颜色/透明度/角度/密度/绑定） */
   watermark?: import('../designer/types.js').WatermarkOptions
   /** 页面名称（多页面模板中用于设计器页签与错误上下文；渲染端忽略） */

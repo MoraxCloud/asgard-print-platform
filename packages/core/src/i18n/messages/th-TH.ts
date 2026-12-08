@@ -36,6 +36,7 @@ export const thTH: Partial<LocaleMessages> = {
   'diagnostic.template.unclosedBrace': 'ตำแหน่ง {pos}: วงเล็บปีกกาไม่ปิด',
   'diagnostic.template.emptyExpression': 'ตำแหน่ง {pos}: นิพจน์ว่าง',
 
+  'diagnostic.pagination.safetyMarginShrinksSlice': 'แถวท้ายหน้าของ {id} ({rows} แถว) ถูกดันไปหน้าถัดไปเพราะระยะเผื่อความปลอดภัย {margin}mm ควรออกแบบให้มีพื้นที่เหลือ',
   'diagnostic.pagination.insufficientHeight': 'ความสูงหน้าที่ใช้ได้ไม่เพียงพอ: paper={paper}mm, margins={margins}mm, header={header}mm, footer={footer}mm',
   'diagnostic.pagination.repeatHeaderOverflow': 'ตาราง {id}: ความสูงส่วนหัวที่ซ้ำ ({repeat}mm) เกินความสูงหน้าที่ใช้ได้ ({avail}mm) กรุณาลดจำนวนแถวหัวที่ซ้ำ',
   'diagnostic.pagination.tableFooterOverflow': 'ตาราง {id}: ความสูงส่วนท้าย ({footer}mm) เกินความสูงหน้าที่ใช้ได้ ({avail}mm) กรุณาลดแถวส่วนท้ายหรือเนื้อหา',

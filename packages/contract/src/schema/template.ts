@@ -104,6 +104,8 @@ export function createTemplateDataSchema(elementSchema: z.ZodTypeAny = printElem
     customWidth: z.number().finite().positive().optional(),
     customHeight: z.number().finite().positive().optional(),
     pageBackground: z.string().optional(),
+    /** 分页安全设计余量（mm），缺省 2；只影响固定纸的换页预算 */
+    safetyMargin: z.number().finite().nonnegative().optional(),
     watermark: watermarkSchema.optional(),
     guides: z.array(z.object({
       type: z.enum(['vertical', 'horizontal']),

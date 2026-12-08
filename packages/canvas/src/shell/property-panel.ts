@@ -26,7 +26,7 @@ import { mountElementUIResult } from './plugin-ui'
 import { colorTrigger, divider, field, fieldHelp, radioGroup, resetButton, stepper } from './controls'
 import { createDefaultOptions, propertyDefault, DEFAULT_DEMO_DATA } from '@worm-print-platform/core/designer'
 import { isRotationExcludedType, isFreeAngleEditable, codeObliqueNote } from '@worm-print-platform/core/designer'
-import { designBackgroundSection, tilingSection } from './page-extras'
+import { designBackgroundSection, safetyMarginSection, tilingSection } from './page-extras'
 import { bindingGroup } from './binding'
 import { renderFontSelect } from './font-select'
 import { gateItem, renderPropertySearch } from './property-search'
@@ -559,6 +559,7 @@ function pagePane(ctx: ShellCtx) {
     })),
     designBackgroundSection(ctx),
     s.pages.length > 1 ? '' : tilingSection(ctx),
+    !continuous ? safetyMarginSection(ctx) : '',
     divider(tr(ctx, 'propertyPanel.k312')),
     h('div', { class: 'margin-grid' }, [
       numField(ctx, tr(ctx, 'propertyPanel.k313'), t.margins.top, v => patch({ margins: { ...t.margins, top: v } }), { min: 0, max: 50 }),

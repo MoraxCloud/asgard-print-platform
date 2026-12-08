@@ -222,6 +222,14 @@ describe('validateTemplateJson', () => {
     expect(r.ok).toBe(false)
     expect(r.issues.some(i => i.path.endsWith('tiling.columns'))).toBe(true)
   })
+
+  it('分页安全余量：接受非负 mm，拒绝负数', () => {
+    expect(validateTemplateJson({ ...base, safetyMargin: 2 }).ok).toBe(true)
+    expect(validateTemplateJson({ ...base, safetyMargin: 0 }).ok).toBe(true)
+    const neg = validateTemplateJson({ ...base, safetyMargin: -1 })
+    expect(neg.ok).toBe(false)
+    expect(neg.issues.some(i => i.path.endsWith('safetyMargin'))).toBe(true)
+  })
 })
 
 describe('元素四向外边距契约', () => {

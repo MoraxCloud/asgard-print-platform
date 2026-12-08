@@ -32,8 +32,19 @@ function tablePaginationOf(el: TemplateElement): { enabled?: boolean } | undefin
   return el.options?.tablePagination ?? el.tablePagination
 }
 
-/** 分页安全余量（mm），PRD 风险缓解项 */
-const SAFETY_MARGIN = 2
+/** 分页安全余量缺省值（mm），PRD 风险缓解项；模板可用 `safetyMargin` 覆盖 */
+export const DEFAULT_SAFETY_MARGIN = 2
+
+/** 模板声明的分页安全余量（mm）：非有限值或负数按缺省处理 */
+function safetyMarginOf(template: TemplateData): number {
+  const v = template.safetyMargin
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : DEFAULT_SAFETY_MARGIN
+}
+
+/** 距页底不足半个余量：余量把「差一点就成组」的行组/列表行推到下一页，值得提示设计方留冗余 */
+function marginShrinksSlice(remaining: number, safety: number): boolean {
+  return safety > 0 && remaining - safety < safety / 2
+}
 
 function isTableEl(el: FollowJudgementInput): boolean {
   return el.type === 'table' || el.printElementType?.type === 'table'
@@ -387,6 +398,7 @@ export function paginate(
 ): PageLayout[] {
   const paper = getPaperDimensions(template)
   const { top: mt, bottom: mb } = template.margins
+  const safetyMargin = safetyMarginOf(template)
   const headerH = template.header?.height ?? 0
   const footerH = template.footer?.height ?? 0
 
@@ -490,7 +502,7 @@ export function paginate(
    * - 页眉/页脚已进入 contentHeight。
    */
   function fullPageHeight(): number {
-    return contentHeight - SAFETY_MARGIN
+    return contentHeight - safetyMargin
       - (pageBroken ? repeatBottom : 0)
       - bottomReserve
   }
@@ -720,6 +732,15 @@ export function paginate(
     if (amount <= 0) return
     pendingWarnings.push(
       tr('diagnostic.pagination.overflowTop', { id: el.id, rot, amount: formatNumber(Math.round(amount * 100) / 100, getLocale()) }),
+    )
+  }
+
+  /** 安全余量把行组/列表行挤到下一页：只提示不阻断，提醒作者给每页预留冗余 */
+  function warnSliceShrunkByMargin(id: string, rows: string): void {
+    pendingWarnings.push(
+      tr('diagnostic.pagination.safetyMarginShrinksSlice', {
+        id, rows, margin: formatNumber(safetyMargin, getLocale()),
+      }),
     )
   }
 
@@ -1221,6 +1242,9 @@ export function paginate(
       }
       // 组放不下（连同小计）：本页已累积行收尾并附小计，本组（末行）整体滚到下一页
       if (g.start > sliceStart) {
+        if (marginShrinksSlice(avail(), safetyMargin)) {
+          warnSliceShrunkByMargin(el.id, formatNumber(Math.max(0, g.start - sliceStart), getLocale()))
+        }
         pushSlice(g.start, repeatCount > 0)
         firstSlice = false
         sliceStart = g.start
@@ -1444,6 +1468,9 @@ export function paginate(
       }
       // 已积累的行先收片 → 换页 → 新片从重复区域下方排布，重试当前行
       if (r > sliceStart) {
+        if (marginShrinksSlice(avail(), safetyMargin)) {
+          warnSliceShrunkByMargin(el.id, formatNumber(r - sliceStart, getLocale()))
+        }
         pushFlowSlice(r)
         sliceStart = r
       }

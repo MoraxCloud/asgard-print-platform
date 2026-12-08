@@ -64,6 +64,7 @@ description: Use when 用户需要通过浏览器设计器、桌面客户端和 
 ## 4. 硬约束
 
 - 坐标和尺寸使用 mm；`fontSize`、`lineHeight`、`borderWidth` 使用 pt；条码模块数不是长度。
+- **安全设计余量（缺省 2mm）**：每页真实可用高度 = 纸高 − 上下页边距 − 页眉 − 页脚 − `safetyMargin`（模板字段，mm，≥0，仅固定纸生效）。排版按并集高度 **小于** 可用高度留冗余，不要贴着页底排满；元素差 1～2mm 就放不下时会整组/整行移页，出现 `diagnostic.pagination.safetyMarginShrinksSlice` 即说明该页已贴满预算，应收内容而不是调小余量。
 - 表达式写 `{order.no}` 或 `{MONEY(amount)}`，不写 `${...}` 或 JavaScript 控制流。
 - 模板只描述版式，业务数据单独提供；保留宿主已有业务字段和未要求修改的布局。
 - **手排 elements 整份写回时按[设计态兜底](references/template-schema.md)给默认值**：码类 `testData`、表格非空 `tableRows` + `tableColWidths`、图片 `src`——否则画布不显示真实内容（码只出文字、表格无行、图片只有占位框）；`print_draft_template` 生成的元素已由元素工厂补默认值，无需重复给。

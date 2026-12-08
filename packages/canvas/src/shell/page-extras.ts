@@ -4,7 +4,7 @@
 import { tr } from './controls.js'
 import { PAPER_PRESETS, isContinuousPaperSize } from '@worm-print-platform/core/designer'
 import {
-  TILE_DEFAULTS, computeMaxColumns, computeTileLayout, resolveSheetMm, validateTiling,
+  DEFAULT_SAFETY_MARGIN, TILE_DEFAULTS, computeMaxColumns, computeTileLayout, resolveSheetMm, validateTiling,
 } from '@worm-print-platform/core'
 import type { TilingOptions } from '@worm-print-platform/core'
 import { h } from '../core/h'
@@ -193,4 +193,23 @@ export function tilingSection(ctx: ShellCtx) {
       !issues.length && summary ? h('p', { class: 'pd-hint tiling-summary', text: summary }) : '',
     ] : '',
   ].flat().filter(Boolean) as never)
+}
+
+/** 安全设计余量：固定纸分页预算在内容区高度之外额外预留的冗余（mm），缺省 2，可调 0 */
+export function safetyMarginSection(ctx: ShellCtx) {
+  const t = ctx.store.templateData
+  const continuous = isContinuousPaperSize(t.paperSize)
+  return h('div', { class: 'safety-margin-config', dataset: { test: 'safety-margin-config' } }, [
+    divider(tr(ctx, 'pageExtras.k137')),
+    field(tr(ctx, 'pageExtras.k137'), stepper({
+      value: t.safetyMargin ?? DEFAULT_SAFETY_MARGIN, min: 0, max: 20, step: 0.5,
+      onCommit: v => ctx.store.updateTemplateData({ safetyMargin: v }),
+    }), continuous
+      ? tr(ctx, 'pageExtras.k141')
+      : tr(ctx, 'pageExtras.k139'), resetButton({
+      target: t as Record<string, any>, base: { safetyMargin: DEFAULT_SAFETY_MARGIN } as Record<string, any>,
+      propKey: 'safetyMargin', write: () => ctx.store.updateTemplateData({ safetyMargin: undefined }),
+    })),
+    h('p', { class: 'pd-hint', text: tr(ctx, 'pageExtras.k140') }),
+  ])
 }

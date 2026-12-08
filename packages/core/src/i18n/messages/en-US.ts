@@ -36,6 +36,7 @@ export const enUS: Partial<LocaleMessages> = {
   'diagnostic.template.unclosedBrace': 'Position {pos}: unclosed brace',
   'diagnostic.template.emptyExpression': 'Position {pos}: empty expression',
 
+  'diagnostic.pagination.safetyMarginShrinksSlice': 'Rows at the end of the current page of {id} ({rows} rows) were pushed to the next page by the {margin}mm safety margin; leave slack in your design',
   'diagnostic.pagination.insufficientHeight': 'Insufficient page height: paper={paper}mm, margins={margins}mm, header={header}mm, footer={footer}mm',
   'diagnostic.pagination.repeatHeaderOverflow': 'Table {id}: repeated header height ({repeat}mm) exceeds available page height ({avail}mm); reduce repeated header rows',
   'diagnostic.pagination.tableFooterOverflow': 'Table {id}: footer height ({footer}mm) exceeds available page height ({avail}mm); reduce footer rows or content',
