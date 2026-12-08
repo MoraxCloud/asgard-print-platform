@@ -10,6 +10,7 @@ import {
   resolveWatermarkText,
   formatTimestamp,
   resolveTileSize,
+  resolveFontSize,
   resolveWatermarkLayout,
   renderWatermarkTileSvg,
   renderWatermarkLayerHtml,
@@ -222,6 +223,38 @@ describe('resolveWatermarkLayout（瓦片网格）', () => {
       A4,
     )!
     expect(layout.text).toBe('SO-100')
+  })
+
+  it('字号缺省 12pt；配置值直接生效，越界夹取到 8–72pt', () => {
+    const def = resolveWatermarkLayout({ mode: 'fixed', content: '字' }, {}, A4)!
+    expect(def.fontSizePt).toBe(WATERMARK_DEFAULTS.fontSize)
+
+    const custom = resolveWatermarkLayout({ mode: 'fixed', content: '字', fontSize: 24 }, {}, A4)!
+    expect(custom.fontSizePt).toBe(24)
+
+    expect(resolveFontSize({ fontSize: 200 })).toBe(WATERMARK_DEFAULTS.maxFontSize)
+    expect(resolveFontSize({ fontSize: 1 })).toBe(WATERMARK_DEFAULTS.minFontSize)
+    expect(resolveFontSize({ fontSize: Number.NaN })).toBe(WATERMARK_DEFAULTS.fontSize)
+    expect(resolveFontSize(undefined)).toBe(WATERMARK_DEFAULTS.fontSize)
+  })
+
+  it('字号不影响平铺网格：只改字号，密度预设瓦片尺寸与行列数不变', () => {
+    const base = resolveWatermarkLayout(
+      { mode: 'fixed', content: '密', tileWidth: WATERMARK_DENSITY_PRESETS.dense.width, tileHeight: WATERMARK_DENSITY_PRESETS.dense.height, tileUnit: 'mm' },
+      {}, A4,
+    )!
+    const bigger = resolveWatermarkLayout(
+      {
+        mode: 'fixed', content: '密', fontSize: 48,
+        tileWidth: WATERMARK_DENSITY_PRESETS.dense.width, tileHeight: WATERMARK_DENSITY_PRESETS.dense.height, tileUnit: 'mm',
+      },
+      {}, A4,
+    )!
+    expect(bigger.tileWidthMm).toBe(base.tileWidthMm)
+    expect(bigger.tileHeightMm).toBe(base.tileHeightMm)
+    expect(bigger.columns).toBe(base.columns)
+    expect(bigger.rows).toBe(base.rows)
+    expect(bigger.fontSizePt).toBe(48)
   })
 })
 

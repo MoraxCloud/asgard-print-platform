@@ -565,6 +565,7 @@ export const shellTh: Record<string, string> = {
   'watermark.k550': "กำหนดเอง",
   'watermark.k551': "ความกว้างชิ้น",
   'watermark.k552': "ความสูงชิ้น",
+  'watermark.k553': "ขนาดตัวอักษร",
   'elementDefinitions.k553': "ข้อความ",
   'elementDefinitions.k554': "บาร์โค้ด",
   'elementDefinitions.k555': "คิวอาร์โค้ด",

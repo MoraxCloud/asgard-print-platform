@@ -565,6 +565,7 @@ export const shellZh = {
   'watermark.k550': "自定义",
   'watermark.k551': "瓦片宽",
   'watermark.k552': "瓦片高",
+  'watermark.k553': "字号",
   'elementDefinitions.k553': "文本",
   'elementDefinitions.k554': "条形码",
   'elementDefinitions.k555': "二维码",

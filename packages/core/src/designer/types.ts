@@ -535,6 +535,8 @@ export interface WatermarkOptions {
   color?: string
   /** 透明度 */
   opacity?: number
+  /** 字号（pt，默认 12，范围 8–72；与平铺瓦片尺寸相互独立） */
+  fontSize?: number
   /** 显示时间戳 */
   timestamp?: boolean
   /** 时间格式（timestamp=true 时使用，token 支持 YYYY/MM/DD/HH/mm/ss） */

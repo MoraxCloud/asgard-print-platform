@@ -9,7 +9,7 @@ import { WATERMARK_DEFAULTS, WATERMARK_DENSITY_PRESETS, pixelsToMm } from '@worm
 import type { WatermarkOptions } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
 import type { El } from '../core/h'
-import { colorTrigger, divider, field, resetButton } from './controls'
+import { colorTrigger, divider, field, resetButton, stepper } from './controls'
 import type { ShellCtx } from './controls'
 
 const PRESETS = WATERMARK_DENSITY_PRESETS
@@ -55,6 +55,7 @@ export function watermarkSection(ctx: ShellCtx) {
       rotate: wm?.rotate ?? WATERMARK_DEFAULTS.rotate,
       color: wm?.color || WATERMARK_DEFAULTS.color,
       opacity: wm?.opacity ?? WATERMARK_DEFAULTS.opacity,
+      fontSize: wm?.fontSize ?? WATERMARK_DEFAULTS.fontSize,
       tileWidth: tileMm(wm?.tileWidth, WATERMARK_DEFAULTS.tileWidth),
       tileHeight: tileMm(wm?.tileHeight, WATERMARK_DEFAULTS.tileHeight),
       tileUnit: 'mm',
@@ -75,6 +76,7 @@ export function watermarkSection(ctx: ShellCtx) {
     rotate: wm?.rotate ?? WATERMARK_DEFAULTS.rotate,
     color: wm?.color || WATERMARK_DEFAULTS.color,
     opacity: wm?.opacity ?? WATERMARK_DEFAULTS.opacity,
+    fontSize: wm?.fontSize ?? WATERMARK_DEFAULTS.fontSize,
     tileWidth: tileMm(wm?.tileWidth, WATERMARK_DEFAULTS.tileWidth),
     tileHeight: tileMm(wm?.tileHeight, WATERMARK_DEFAULTS.tileHeight),
   }
@@ -131,6 +133,13 @@ export function watermarkSection(ctx: ShellCtx) {
           text: (wm?.opacity ?? WATERMARK_DEFAULTS.opacity).toFixed(2),
         }),
       ]),
+      field(tr(ctx, 'watermark.k553'), stepper({
+        value: wm?.fontSize ?? WATERMARK_DEFAULTS.fontSize,
+        min: WATERMARK_DEFAULTS.minFontSize,
+        max: WATERMARK_DEFAULTS.maxFontSize,
+        step: 1,
+        onCommit: v => commit({ fontSize: v }),
+      }), undefined, wmReset('fontSize')),
       h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label', text: tr(ctx, 'watermark.k549') }),
         h('select', {

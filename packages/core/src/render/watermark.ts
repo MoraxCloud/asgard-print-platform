@@ -35,8 +35,12 @@ export const WATERMARK_DEFAULTS = {
   /** 瓦片下限（mm），防止文字裁剪/异常平铺 */
   minTileWidth: 37.0417,
   minTileHeight: 26.4583,
-  /** 瓦片字号固定 12pt（等价历史 16 CSS px）：密度只改变平铺疏密，不改字体大小 */
+  /** 字号（pt）：缺省 12pt（等价历史 16 CSS px），可在 8–72pt 内配置；密度只改变平铺疏密，不改字号 */
   fontSize: 12,
+  /** 字号下限（pt）：过小的水印在纸面不可辨识 */
+  minFontSize: 8,
+  /** 字号上限（pt）：过大的字会在瓦片内互相裁切 */
+  maxFontSize: 72,
 } as const
 
 /** 密度预设：调大瓦片 → 更疏；调小 → 更密；显示文案走 constants 命名空间 */
@@ -49,6 +53,13 @@ export const WATERMARK_DENSITY_PRESETS: Record<string, { width: number; height: 
 function clampTile(value: number | undefined, fallback: number, min: number): number {
   const n = typeof value === 'number' && Number.isFinite(value) ? value : fallback
   return Math.max(min, round4(n))
+}
+
+/** 字号夹取到 [minFontSize, maxFontSize]（pt）；缺省/非法值回退默认字号 */
+export function resolveFontSize(wm?: WatermarkOptions): number {
+  const raw = wm?.fontSize
+  const n = typeof raw === 'number' && Number.isFinite(raw) ? raw : WATERMARK_DEFAULTS.fontSize
+  return round4(Math.min(WATERMARK_DEFAULTS.maxFontSize, Math.max(WATERMARK_DEFAULTS.minFontSize, n)))
 }
 
 /**
@@ -240,7 +251,7 @@ export function resolveWatermarkLayout(
     color: wm?.color || WATERMARK_DEFAULTS.color,
     rotate: wm?.rotate ?? WATERMARK_DEFAULTS.rotate,
     opacity: wm?.opacity ?? WATERMARK_DEFAULTS.opacity,
-    fontSizePt: WATERMARK_DEFAULTS.fontSize,
+    fontSizePt: resolveFontSize(wm),
     tileWidthMm,
     tileHeightMm,
     columns,

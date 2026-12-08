@@ -565,6 +565,7 @@ export const shellEn: Record<string, string> = {
   'watermark.k550': "Custom",
   'watermark.k551': "Tile width",
   'watermark.k552': "Tile height",
+  'watermark.k553': "Font size",
   'elementDefinitions.k553': "Text",
   'elementDefinitions.k554': "Barcode",
   'elementDefinitions.k555': "QR code",
