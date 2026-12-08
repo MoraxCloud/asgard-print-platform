@@ -64,8 +64,9 @@ const watermarkSchema = z.object({
   opacity: z.number().finite().min(0).max(1).optional(),
   timestamp: z.boolean().optional(),
   format: z.string().optional(),
-  tileWidth: z.number().finite().min(140).optional(),
-  tileHeight: z.number().finite().min(100).optional(),
+  tileWidth: z.number().finite().positive().optional(),
+  tileHeight: z.number().finite().positive().optional(),
+  tileUnit: z.enum(['px', 'mm']).optional(),
 }).catchall(z.unknown())
 
 /**

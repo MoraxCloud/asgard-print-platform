@@ -1,13 +1,11 @@
 // 端到端：多页面模板 → 真实 Chromium 出 PDF → pdfjs 断言页数、页尺寸与文本归属
 import { describe, it, expect } from 'vitest'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { renderPdf as coreRenderPdf, createDomHostRuntime } from '@worm-print-platform/core'
+import { renderPdf as coreRenderPdf, createDomHostRuntime, PT_PER_MM } from '@worm-print-platform/core'
 import type { PrintTemplateData, PrintTemplateElement } from '@worm-print-platform/core'
 import { loadExecutorBundle } from '@worm-print-platform/core/node'
 import { BrowserPool } from './browser-pool.js'
 import { createPlaywrightDriverFactory } from './driver-playwright.js'
-
-const PT_PER_MM = 72 / 25.4
 
 const runtime = createDomHostRuntime(
   createPlaywrightDriverFactory(BrowserPool.getInstance()),

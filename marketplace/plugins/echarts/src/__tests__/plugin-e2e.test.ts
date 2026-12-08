@@ -1,12 +1,11 @@
 // 真实 echarts 插件端到端：走 core 的 prepareDocument / renderPdf 两条路由，
 // 断言十个 kind 都真正出 SVG（无文本占位），覆盖「拆分元素后仍能出纸」的回归。
 import { describe, it, expect } from 'vitest'
-import { prepareDocument, renderPdf } from '@worm-print-platform/core'
+import { prepareDocument, renderPdf, PX_PER_MM } from '@worm-print-platform/core'
 import { createDefaultChartOption } from '../defaults.js'
 import { CHART_KIND_DEFINITIONS } from '../kinds.js'
 import './../plugin.js'
 
-const MM_TO_PX = 96 / 25.4
 const ROWS = 5
 const COLS = 2
 
@@ -55,7 +54,7 @@ function sessionOf() {
     measure: async () => ({
       measurements: Array.from({ length: 10 }, (_, index) => ({
         id: `chart-${CHART_KIND_DEFINITIONS[index]!.type}`,
-        heightPx: Math.round(45 * MM_TO_PX),
+        heightPx: Math.round(45 * PX_PER_MM),
       })),
       fits: [],
     }),

@@ -19,12 +19,12 @@
 // media 声明从未真正下发。
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { PT_PER_MM } from '@worm-print-platform/core'
 import type { Logger } from './logger.js'
 
 const execFileAsync = promisify(execFile)
 
-/** 1mm = 72/25.4 点（PDF/CUPS 长度单位） */
-export const PT_PER_MM = 72 / 25.4
+export { PT_PER_MM } from '@worm-print-platform/core'
 
 /** 标准纸型（mm），用于把页面尺寸映射成驱动可识别的纸张名 */
 const STANDARD_MEDIA: ReadonlyArray<{ name: string; width: number; height: number }> = [

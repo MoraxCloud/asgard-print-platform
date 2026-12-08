@@ -2,8 +2,9 @@
 import { describe, it, expect } from 'vitest'
 import { normalizeTemplateUnits, stripBlockedElements, countBlockedElements } from '../migrate.js'
 import type { TemplateData } from '../../types.js'
+import { MM_PER_PT } from '../../../unit-system.js'
 
-const PT_TO_MM = 25.4 / 72
+const PT_TO_MM = MM_PER_PT
 
 describe('normalizeTemplateUnits', () => {
   it('unit 为 mm 时不做换算', () => {
@@ -110,5 +111,39 @@ describe('元素外边距单位迁移', () => {
       marginTop: 12.7, marginRight: -12.7, marginBottom: 25.4, marginLeft: 6.35,
     })
     expect(normalizeTemplateUnits(out)).toEqual(out)
+  })
+})
+
+describe('水印瓦片单位迁移（px → mm）', () => {
+  it('缺 tileUnit 的历史模板按 px 换算为 mm 并补写标记', () => {
+    const tpl = {
+      unit: 'mm',
+      elements: [],
+      watermark: { mode: 'fixed', content: '内部', tileWidth: 260, tileHeight: 180 },
+    } as unknown as TemplateData
+    const out = normalizeTemplateUnits(tpl)
+    expect(out.watermark).toMatchObject({ tileUnit: 'mm', tileWidth: 68.7917, tileHeight: 47.625 })
+  })
+
+  it('已标 mm 的模板幂等，不重复换算', () => {
+    const tpl = {
+      unit: 'mm',
+      elements: [],
+      watermark: { mode: 'fixed', content: '内部', tileUnit: 'mm', tileWidth: 68.7917, tileHeight: 47.625 },
+    } as unknown as TemplateData
+    const out = normalizeTemplateUnits(tpl)
+    expect(out.watermark).toMatchObject({ tileUnit: 'mm', tileWidth: 68.7917, tileHeight: 47.625 })
+    expect(normalizeTemplateUnits(out)).toEqual(out)
+  })
+
+  it('未配置瓦片尺寸的水印只补标记，不改其它键', () => {
+    const tpl = {
+      unit: 'mm',
+      elements: [],
+      watermark: { mode: 'binding', binding: '${d.wm}', rotate: 15 },
+    } as unknown as TemplateData
+    const out = normalizeTemplateUnits(tpl)
+    expect(out.watermark).toMatchObject({ tileUnit: 'mm', binding: '${d.wm}', rotate: 15 })
+    expect(out.watermark!.tileWidth).toBeUndefined()
   })
 })
