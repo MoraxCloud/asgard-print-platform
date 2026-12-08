@@ -51,6 +51,20 @@ jquery 直挂为只读，见下），页面加载即连接桌面客户端并 `te
 四个页面的顶栏都有同一个「宿主示例」下拉（`.demo-host-switch`，无 JS 的 `<details>`，菜单项用 `<a>` 不占按钮位），
 收起时只显示当前宿主名，展开即可跳到其余三个。
 
+## 分享指定模板的地址
+
+四个示例宿主（vue3 / vue2 / react / jquery）都支持把示例 id 挂到地址末段，复制出去对方打开就是该模板：
+
+- 本地：`http://localhost:9331/purchase-receipt/`、`http://localhost:9334/weight-label/`
+- Pages：`https://worm-longliu.github.io/worm-print-platform/canvas/vue3/purchase-receipt/`
+
+示例 id 取自 `apps/vue3/src/templates.js` 每个条目的 `id`（如 `purchase-receipt`、`health-report`、`canvas-chart`）。
+在页面里切换示例后地址会自动同步（`replaceState`，不新增历史记录，`?auto=1` / `?loop=1` 保留），把地址栏整条复制即可。
+地址里的 id 不存在时静默回退第一个示例，不报错。
+
+静态托管不会为任意子路径回退入口，所以构建期为每个示例生成 `<id>/index.html`（vue3 / vue2 / react 的 `postbuild`，
+以及 Pages 组装时对 jQuery 生成的入口），线上返回 200 而不是 404。
+
 ## 跑起来
 
 ```bash
