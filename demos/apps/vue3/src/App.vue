@@ -339,11 +339,13 @@ import { openDataPreview } from '@worm-print-platform/plugin-data-preview'
 import { PrintClient, WormPrintError } from '@worm-print-platform/core/client'
 import { SAMPLES } from './templates'
 import { CHART_SAMPLES } from './templates-chart'
+import { sampleIdFromPath, syncSampleUrl } from './sample-url'
 import { useAutoShow } from './auto-show/useAutoShow'
 import AutoShowOverlay from './auto-show/AutoShowOverlay.vue'
 
 /** 全部示例 = 与 demo 同源的宿主安全示例 + 仅本宿主安装的图表适配包带来的图表样例 */
 const SAMPLE_LIBRARY = [...SAMPLES, ...CHART_SAMPLES]
+const SAMPLE_IDS = SAMPLE_LIBRARY.map(sample => sample.id)
 import SampleThumb from './SampleThumb.vue'
 import { checkRenderHealth, openPdfBlob, requestServerPdf } from './render-client'
 import { createPreviewZoom, renderInBrowser, writeHtmlToFrame } from './browser-render'
@@ -984,6 +986,11 @@ function applyDisplayConfig() {
 
 watch([showPreview, showSave, fieldDisplay, themeMode, langMode], applyDisplayConfig)
 
+// 地址同步：切换示例后把 id 写回路径（含自动演示快照回退），复制地址即可直达该模板
+watch(currentSample, sample => {
+  if (sample) syncSampleUrl(sample.id, SAMPLE_IDS)
+})
+
 onMounted(() => {
   initTopbarOverflow()
   const el = designerRef.value
@@ -991,8 +998,9 @@ onMounted(() => {
   // 上传能力同样是 property（函数无法走 attribute）
   el.uploadImage = uploadImage
   el.uploadDesignBackground = uploadImage
-  // 进入页面自动载入第一个示例（与 demo 自动载入综合示例同口径）
-  applySample(SAMPLE_LIBRARY[0])
+  // 进入页面按地址载入示例（路径末段命中 id 时直达，否则沿用第一个示例）
+  const initialSample = SAMPLE_LIBRARY.find(sample => sample.id === sampleIdFromPath(window.location.pathname, SAMPLE_IDS)) ?? SAMPLE_LIBRARY[0]
+  applySample(initialSample)
   aiSession.onStatusChange((status, error) => {
     aiStatus.value = status
     aiStatusError.value = error ?? ''

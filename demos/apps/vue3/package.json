@@ -10,7 +10,8 @@
     "dev": "vite",
     "prebuild": "node scripts/sync-plugin.mjs",
     "build": "vite build",
-    "preview": "vite preview --port 9331"
+    "preview": "vite preview --port 9331",
+    "postbuild": "node ../../scripts/gen-sample-entries.mjs . dist/index.html dist"
   },
   "dependencies": {
     "@worm-print-platform/canvas": "file:../../../packages/canvas",
