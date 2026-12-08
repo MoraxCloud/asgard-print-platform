@@ -45,6 +45,7 @@ npm run build                                   # 宿主工程构建（cwd=项�
 npx @worm-print-platform/skills worm-print-platform-integration --force
 npx @worm-print-platform/skills worm-print-platform-mcp --force
 npx @worm-print-platform/skills worm-print-platform-i18n --force
+npx @worm-print-platform/skills worm-print-platform-security --force
 
 # 插件（cwd=项目根）；npx 404 时见 07 的本地 CLI 回退
 npx @worm-print-platform/marketplace list

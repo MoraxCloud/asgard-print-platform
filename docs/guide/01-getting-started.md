@@ -40,13 +40,14 @@
 
 ### 3.2 官方技能（Skills）
 
-技能让 AI 在动手前先读规范、按既定方式接入。三个技能：
+技能让 AI 在动手前先读规范、按既定方式接入。四个技能：
 
 | 技能 | 覆盖范围 | 适用文档 |
 | --- | --- | --- |
 | `worm-print-platform-integration` | 全形态宿主集成：门面与 `<print-designer>` 契约、四框架/无打包器、三条链路、宿主最小清单、MCP、排错 | 01–05、09 |
 | `worm-print-platform-i18n` | 自定义语言包生成/校验/审核/三端接入与排错 | 06 |
 | `worm-print-platform-mcp` | 桌面 MCP 工具：AI 实时读写画布、模板生成校验、视觉回读 | 可选增强，任何框架 |
+| `worm-print-platform-security` | 只读安全体检：鉴权、密钥、宿主暴露面；分级报告与最小修复 | 可选增强，任何框架 |
 
 ### 3.3 技能安装命令（cwd = 当前项目根目录）
 
@@ -56,6 +57,7 @@
 npx @worm-print-platform/skills worm-print-platform-integration --force
 npx @worm-print-platform/skills worm-print-platform-i18n       --force
 npx @worm-print-platform/skills worm-print-platform-mcp         --force
+npx @worm-print-platform/skills worm-print-platform-security    --force
 
 # 指定 Gitee 源（国内网络快）
 npx @worm-print-platform/skills worm-print-platform-integration \
@@ -119,7 +121,7 @@ npx @worm-print-platform/skills worm-print-platform-integration \
 【第 3 步 · 确认后装技能、读规范（门控）】
 1) 在当前项目根目录安装官方技能（默认 GitHub→Gitee 回退，npx 404 时按仓库 skills/<技能名>/ 源码回退）：
    npx @worm-print-platform/skills worm-print-platform-integration --force
-   需要国际化再加 worm-print-platform-i18n；需要 AI 实时读写画布再加 worm-print-platform-mcp。
+   需要国际化再加 worm-print-platform-i18n；需要 AI 实时读写画布再加 worm-print-platform-mcp；需要安全体检再加 worm-print-platform-security。
 2) 完整阅读装好的 .agents/skills/<技能名>/SKILL.md 与 references/ 相关文档；
    必读 docs/guide/AGENTS.md（文档地图与硬性约束）、docs/guide/01-getting-started.md（链路选型与包清单）。
    按我的回答补读：框架篇 docs/guide/02-vue3.md / 03-vue2.md / 04-react.md / 05-jquery.md；

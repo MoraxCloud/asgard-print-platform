@@ -1,12 +1,13 @@
 # worm-print-platform 使用技能
 
-仓库分发以下三个技能：
+仓库分发以下四个技能：
 
 | 技能 | 用途 |
 | --- | --- |
 | `worm-print-platform-integration` | 全形态宿主集成：NPM 宿主的跨框架 Custom Element 契约 + **Vue 3 组件写法**（`canvas/vue3` 正式门面，兼容原 `@worm-vue3-print/canvas` 用法，迁移零业务改动）、浏览器直挂 / 无打包器（jQuery、原生 JS）与 Vue 2 / React 等非 Vue 3 宿主（`window.WormPrintCanvas` 全局、框架生命周期）、三条打印链路、全栈宿主最小清单、宿主 MCP 实时画布 |
 | `worm-print-platform-mcp` | 桌面 MCP 工具：实时画布模板生成、校验、视觉回读、参考图比对与会话写回 |
 | `worm-print-platform-i18n` | 自定义语言包：从已 npm 安装的项目导出全量骨架、翻译与 `validate`/`update` 校验，三端注入方式，并生成中文在最左、含使用位置、按模块分组的多语对照表 |
+| `worm-print-platform-security` | 只读安全体检：桌面客户端鉴权、render 密钥、静态设计器与宿主、dev server 四个 web 暴露面；分级报告、证据与最小修复；默认静态，回环探测需确认；demos 不扫 |
 
 设计器权威实现是 `@worm-print-platform/canvas`（零框架 Custom Elements + Shadow DOM），
 设计器契约的机器可读单一真源在 `packages/canvas/src/host-contract.ts`。**Vue 3 宿主是一等支持路径**：
@@ -30,6 +31,7 @@ canvas 主入口或其 UMD 产物。框架接入操作方法与 AI 集成提示�
 # Gitee 优先（推荐，国内网络快）
 npx @worm-print-platform/skills worm-print-platform-integration --repo https://gitee.com/liulong_oschina/worm-print-platform.git --force
 npx @worm-print-platform/skills worm-print-platform-mcp           --repo https://gitee.com/liulong_oschina/worm-print-platform.git --force
+npx @worm-print-platform/skills worm-print-platform-security      --repo https://gitee.com/liulong_oschina/worm-print-platform.git --force
 
 # GitHub 自动回退：不带 --repo 时默认 GitHub 优先、失败自动回退 Gitee
 npx @worm-print-platform/skills worm-print-platform-integration --force
@@ -47,7 +49,7 @@ GitHub/Gitee 仓库、`--dir` 指定技能目录、`--force` 覆盖已有目录�
 
 ## 本地 Agent 镜像同步
 
-本仓 `.agents/skills/worm-print-platform-{integration,mcp,i18n}/` 由上表三个技能源目录生成，
+本仓 `.agents/skills/worm-print-platform-{integration,mcp,i18n,security}/` 由上表四个技能源目录生成，
 是给本机 AI Agent 读取的镜像，**不要手改**；内容变更只改 `skills/`。
 
 ```bash

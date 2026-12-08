@@ -76,7 +76,7 @@
 【第 3 步 · 确认后装技能、读规范（门控）】
 1) 在当前项目根目录安装官方技能（默认 GitHub→Gitee 回退，npx 404 时按仓库 skills/<技能名>/ 源码回退）：
    npx @worm-print-platform/skills worm-print-platform-integration --force
-   需要国际化再加 worm-print-platform-i18n；需要 AI 实时读写画布再加 worm-print-platform-mcp。
+   需要国际化再加 worm-print-platform-i18n；需要 AI 实时读写画布再加 worm-print-platform-mcp；需要安全体检再加 worm-print-platform-security。
 2) 完整阅读装好的 .agents/skills/<技能名>/SKILL.md 与 references/ 相关文档；
    必读 docs/guide/AGENTS.md（文档地图与硬性约束）、docs/guide/01-getting-started.md（链路选型与包清单）。
    按我的回答补读：框架篇 docs/guide/02-vue3.md / 03-vue2.md / 04-react.md / 05-jquery.md；
@@ -286,13 +286,14 @@ npm run pack:client:release  # 安装包 + SHA256SUMS + 发行版上传命令
 
 ## AI Agent 配套技能
 
-仓库随源码维护三个技能包（`skills/` 目录），AI Agent 接入时先装规范再动手：
+仓库随源码维护四个技能包（`skills/` 目录），AI Agent 接入时先装规范再动手：
 
 | 技能 | 覆盖范围 |
 | --- | --- |
 | `worm-print-platform-integration` | 全形态宿主集成：NPM 门面与 `<print-designer>` 契约、三条打印链路、故障排查 |
 | `worm-print-platform-i18n` | 自定义语言包：骨架生成、校验、人工审核对照表、三端接入与排错 |
 | `worm-print-platform-mcp` | 桌面 MCP 工具：模板会话、渲染预览、视觉回读与参考图比对 |
+| `worm-print-platform-security` | 只读安全体检：桌面客户端鉴权、render 密钥、静态设计器与宿主、dev server；分级报告与最小修复 |
 
 ### 快捷安装（可一键复制）
 
@@ -302,6 +303,7 @@ npm run pack:client:release  # 安装包 + SHA256SUMS + 发行版上传命令
 npx @worm-print-platform/skills worm-print-platform-integration --force
 npx @worm-print-platform/skills worm-print-platform-i18n       --force
 npx @worm-print-platform/skills worm-print-platform-mcp         --force
+npx @worm-print-platform/skills worm-print-platform-security    --force
 ```
 
 **指定 Gitee 源**（国内网络快，可选）：
