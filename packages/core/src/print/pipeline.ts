@@ -32,7 +32,7 @@ import { composeBatchHtml } from './batch-compose.js'
 import type { BatchCopyInput } from './batch-compose.js'
 import { composeTiledHtml } from './tile-compose.js'
 import { computeTileLayout } from './tiling.js'
-import { composeMultiPageDocument, normalizeTemplate } from './multi-template.js'
+import { composeMultiPageDocument, isPageTemplateVisible, normalizeTemplate } from './multi-template.js'
 import type { MultiPageCopyInput } from './multi-template.js'
 
 /** 宿主开启本机字体优先时，剔除已装同名体的声明；测量趟与最终趟共用同一份 bound */
@@ -308,7 +308,9 @@ async function prepareMultiCopy(
   session: PrintSession,
   data: Record<string, any>,
 ): Promise<MultiPageCopyInput> {
-  const templates = normalizeTemplate(job.templateJson)
+  const allTemplates = normalizeTemplate(job.templateJson)
+  const visibleTemplates = allTemplates.filter(t => isPageTemplateVisible(t, data))
+  const templates = visibleTemplates.length > 0 ? visibleTemplates : [{ ...allTemplates[0]!, elements: [] }]
   const boundPages: TemplateData[] = []
   const layoutsPerPage: PageLayout[][] = []
   const codeRenderers: Array<CodeRenderer | undefined> = []

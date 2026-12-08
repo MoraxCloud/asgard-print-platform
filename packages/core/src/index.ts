@@ -66,8 +66,26 @@ export { evaluateTemplate, safeEval } from './render/expression-eval.js'
 export {
   DYNAMIC_OPTION_KEYS,
   isDynamicOptionKey,
+  isValidDynamicTargetKey,
+  assertDynamicOptionValue,
+  applyDynamicPatchValue,
+  evaluateRuleCondition,
+  evaluateDynamicRules,
+  resolvePrintOnVisibility,
+  isPostLayoutSafeKey,
+  ruleReferencesPageNumbers,
+  MAX_AST_DEPTH,
+  MAX_RULES_PER_ELEMENT,
+  MAX_CONDITION_DEPTH,
 } from './render/dynamic-rules.js'
-export type { DynamicOptionKey } from './render/dynamic-rules.js'
+export type {
+  DynamicOptionKey,
+  DynamicRule,
+  PrintOnMode,
+  RuleCondition,
+  RuleConditionGroup,
+  RuleConditionLeaf,
+} from './render/dynamic-rules.js'
 export {
   getPaperDimensions,
   PAPER_DIMENSIONS,
@@ -134,7 +152,7 @@ export type {
 export * from './print/index.js'
 
 // 多页面模板（固定顺序版式组合）
-export { normalizeTemplate, mergeFontDeclarations, composeMultiPageDocument, isMultiPageTemplate } from './print/multi-template.js'
+export { normalizeTemplate, mergeFontDeclarations, composeMultiPageDocument, isMultiPageTemplate, isPageTemplateVisible } from './print/multi-template.js'
 export type { MultiPageCopyInput, MultiPageDocument } from './print/multi-template.js'
 export { buildBasePageCss, buildPageGeometryCss, buildPageRuleCss } from './render/css-builder.js'
 export type { RenderFinalPagesOptions } from './render/html-generator.js'

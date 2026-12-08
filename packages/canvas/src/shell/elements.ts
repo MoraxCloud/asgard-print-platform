@@ -4,9 +4,13 @@
 import { trG } from './controls.js'
 import DOMPurify from 'dompurify'
 import {
+  applyDynamicPatchValue,
+  assertDynamicOptionValue,
   cropStyleDeclarations,
   DEFAULT_DEMO_DATA,
   ELEMENT_BORDER_SIDES,
+  evaluateDynamicRules,
+  isValidDynamicTargetKey,
   RESIZE_POINTS,
   evaluateTemplate,
   mmToPx,
@@ -18,7 +22,7 @@ import {
   resolveElementNowrap,
   resolveShrinkMinFontSize,
 } from '@worm-print-platform/core/designer'
-import type { RuntimeElement } from '@worm-print-platform/core/designer'
+import type { DynamicRule, RuntimeElement } from '@worm-print-platform/core/designer'
 import { resolveCanvasFontFamily, safeEval } from '@worm-print-platform/core'
 import { h } from '../core/h'
 import { getPluginElement } from '../core/plugin'
@@ -64,6 +68,10 @@ export function elementStyle(el: RuntimeElement): Record<string, string> {
     ...(margin.bottom !== 0 ? { marginBottom: `${margin.bottom}mm` } : {}),
     ...(margin.left !== 0 ? { marginLeft: `${margin.left}mm` } : {}),
     zIndex: String(o.zIndex || 'auto'),
+    ...(typeof o.opacity === 'number' && Number.isFinite(o.opacity) ? { opacity: String(o.opacity) } : {}),
+    ...(typeof o.borderRadius === 'number' && o.borderRadius > 0 && el.printElementType.type !== 'oval'
+      ? { borderRadius: `${o.borderRadius}mm` }
+      : {}),
     ...borderStyles,
     // 元素级旋转：与 BaseElement/出纸端同一 CSS 独立属性 rotate（排除类型、码类低档吸附直角）
     ...rotateStyleRecord(el),
@@ -86,6 +94,7 @@ export function textLikeStyle(el: RuntimeElement) {
   const style: Record<string, string> = {
     fontSize: `${base}pt`,
     fontWeight: o.fontWeight || 'normal',
+    ...(o.fontStyle ? { fontStyle: o.fontStyle } : {}),
     fontFamily: resolveCanvasFontFamily(o.fontFamily),
     color: o.color || '#333',
     backgroundColor: o.backgroundColor || 'transparent',
@@ -285,22 +294,54 @@ export function positionLabel(o: { left: number; top: number; width: number; hei
   return `x:${Math.round(o.left)} y:${Math.round(o.top)} ${Math.round(o.width)}×${Math.round(o.height)}mm`
 }
 
-function resolveDynamicDesignElement(el: RuntimeElement, data: Record<string, any>) {
+export function resolveDynamicDesignElement(el: RuntimeElement, data: Record<string, any>) {
   const dynamic = el.options.dynamic
-  if (!dynamic || typeof dynamic !== 'object') return { el, hidden: false }
-  const options = { ...el.options }
+  const rules = Array.isArray(el.options.rules) ? (el.options.rules as DynamicRule[]) : undefined
+  if ((!dynamic || typeof dynamic !== 'object') && (!rules || rules.length === 0)) {
+    return { el, hidden: false, errors: [] as string[] }
+  }
+  const elType = el.printElementType?.type || 'text'
+  const options: Record<string, any> = { ...el.options }
   let hidden = false
-  for (const [key, expression] of Object.entries(dynamic)) {
-    if (typeof expression !== 'string') continue
-    try {
-      const value = safeEval(expression, data)
-      if (key === 'visible') hidden = !Boolean(value)
-      else (options as Record<string, unknown>)[key] = value
-    } catch {
-      // 设计态与出纸态一致：非法规则保留原值并显示。
+  const errors: string[] = []
+
+  if (dynamic && typeof dynamic === 'object') {
+    for (const [key, expression] of Object.entries(dynamic)) {
+      if (typeof expression !== 'string') continue
+      if (!isValidDynamicTargetKey(key, elType)) {
+        errors.push(trG('dynamicEditor.unsupportedKey', { key }))
+        continue
+      }
+      try {
+        const value = safeEval(expression, data)
+        assertDynamicOptionValue(key, value)
+        if (key === 'visible') hidden = !Boolean(value)
+        else applyDynamicPatchValue(options, key, value)
+      } catch (err) {
+        errors.push(`${key}: ${err instanceof Error ? err.message : String(err)}`)
+      }
     }
   }
-  return { el: hidden ? el : { ...el, options }, hidden }
+
+  if (rules && rules.length > 0) {
+    const res = evaluateDynamicRules(rules, data)
+    errors.push(...res.errors)
+    for (const patch of res.patches) {
+      if (!isValidDynamicTargetKey(patch.key, elType)) {
+        errors.push(trG('dynamicEditor.unsupportedKey', { key: patch.key }))
+        continue
+      }
+      try {
+        assertDynamicOptionValue(patch.key, patch.value)
+        if (patch.key === 'visible') hidden = !Boolean(patch.value)
+        else applyDynamicPatchValue(options, patch.key, patch.value)
+      } catch (err) {
+        errors.push(`${patch.key}: ${err instanceof Error ? err.message : String(err)}`)
+      }
+    }
+  }
+
+  return { el: hidden ? el : { ...el, options: options as RuntimeElement['options'] }, hidden, errors }
 }
 
 export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement) {
@@ -317,6 +358,18 @@ export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement) {
     fire: ctx.fire,
     designData: ctx.host.designData,
   })]
+  if (resolved.errors.length > 0) {
+    children.push(h('div', {
+      class: 'dynamic-error-badge',
+      title: resolved.errors.join('\n'),
+      style: {
+        position: 'absolute', top: '-7px', right: '-7px', width: '14px', height: '14px',
+        borderRadius: '50%', background: '#dc2626', color: '#fff', fontSize: '10px',
+        lineHeight: '14px', textAlign: 'center', fontWeight: '700', pointerEvents: 'auto', zIndex: '5',
+      },
+      text: '!',
+    }))
+  }
   // Vue 3 轨 BaseElement：拖拽中元素变淡（.drag-ghost）并叠加虚线副本框（.drag-preview）
   if (s.draggingIds.has(el.id)) children.push(h('div', { class: 'drag-preview' }))
   if (selected) {
@@ -328,6 +381,11 @@ export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement) {
     children.push(h('div', { class: 'selected-indicator' }, [
       h('div', { class: 'position-label', text: positionLabel(o) }),
     ]))
+  }
+  const elStyle = elementStyle(previewEl)
+  if (resolved.hidden) {
+    elStyle.opacity = '0.35'
+    elStyle.outline = '1px dashed #64748b'
   }
   return h('div', {
     class: [
@@ -342,7 +400,7 @@ export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement) {
       o.visible === false ? 'hidden' : '',
       resolved.hidden ? 'dynamic-hidden' : '',
     ].filter(Boolean).join(' '),
-    style: elementStyle(previewEl),
+    style: elStyle,
     dataset: { elId: el.id },
     onMousedown: (ev: Event) => ctx.fire('element-mousedown', { event: ev as MouseEvent, id: el.id }),
     // 双击判定在 print-designer 的 element-mousedown 分支（paint 全量重建会断掉原生 dblclick）

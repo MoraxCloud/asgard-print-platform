@@ -1,6 +1,10 @@
 import { z } from 'zod'
 import type { BuiltinElementType } from '@worm-print-platform/core/designer'
-import { DYNAMIC_OPTION_KEYS } from '@worm-print-platform/core/designer'
+import {
+  isValidDynamicTargetKey,
+  MAX_CONDITION_DEPTH,
+  MAX_RULES_PER_ELEMENT,
+} from '@worm-print-platform/core'
 import { OPTION_META, OPTION_KEYS } from '../option-meta.js'
 import type { OptionMeta } from '../units.js'
 
@@ -40,6 +44,63 @@ function optionValueSchema(meta: OptionMeta): z.ZodTypeAny {
   }
 }
 
+const ruleOperatorSchema = z.enum([
+  'eq', 'neq', 'gt', 'gte', 'lt', 'lte',
+  'in', 'notIn', 'contains', 'startsWith', 'endsWith',
+  'empty', 'notEmpty',
+])
+
+const ruleConditionLeafSchema = z.object({
+  field: z.string().min(1),
+  op: ruleOperatorSchema,
+  value: z.unknown().optional(),
+})
+
+function buildConditionSchema(depth: number): z.ZodTypeAny {
+  if (depth >= MAX_CONDITION_DEPTH) {
+    return z.union([z.string().min(1), ruleConditionLeafSchema])
+  }
+  return z.union([
+    z.string().min(1),
+    ruleConditionLeafSchema,
+    z.object({
+      logic: z.enum(['and', 'or']),
+      not: z.boolean().optional(),
+      conditions: z.array(z.lazy(() => buildConditionSchema(depth + 1))).min(1),
+    }),
+  ])
+}
+
+const ruleConditionSchema = buildConditionSchema(1)
+
+const dynamicRuleSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().optional(),
+  enabled: z.boolean().optional(),
+  when: ruleConditionSchema,
+  set: z.record(z.string(), z.unknown()).superRefine((record, ctx) => {
+    for (const key of Object.keys(record)) {
+      if (!isValidDynamicTargetKey(key)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: `不支持的动态目标属性：${key}`,
+        })
+      }
+    }
+  }),
+  stopOnMatch: z.boolean().optional(),
+})
+
+const scopedDynamicRuleSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().optional(),
+  enabled: z.boolean().optional(),
+  when: ruleConditionSchema,
+  set: z.record(z.string(), z.unknown()),
+  stopOnMatch: z.boolean().optional(),
+})
+
 export const tableCellSchema = z.object({
   id: z.string().optional(),
   formatter: z.string().optional(),
@@ -48,6 +109,8 @@ export const tableCellSchema = z.object({
   colspan: z.number().int().positive().optional(),
   merged: z.boolean().optional(),
   mergeSameValue: z.boolean().optional(),
+  dynamic: z.record(z.string(), z.string()).optional(),
+  rules: z.array(scopedDynamicRuleSchema).max(MAX_RULES_PER_ELEMENT).optional(),
 }).catchall(z.unknown())
 
 export const tableRowSchema = z.object({
@@ -56,6 +119,8 @@ export const tableRowSchema = z.object({
   height: z.number().finite().nonnegative(),
   repeatOnPage: z.boolean().optional(),
   cells: z.array(tableCellSchema),
+  dynamic: z.record(z.string(), z.string()).optional(),
+  rules: z.array(scopedDynamicRuleSchema).max(MAX_RULES_PER_ELEMENT).optional(),
 }).catchall(z.unknown())
 
 /** 元素分边边框（types.ts:261-268/308）：四边各自 { width pt, style, color } */
@@ -78,9 +143,18 @@ const bordersSchema = z.object({
  * 存量兼容优先：内部字段一律 optional，只校验「出现了就必须是合法形状」。
  */
 const STRUCTURED_OVERRIDES: Record<string, z.ZodTypeAny> = {
-  dynamic: z.object(Object.fromEntries(
-    DYNAMIC_OPTION_KEYS.map(key => [key, z.string().optional()]),
-  )).strict(),
+  dynamic: z.record(z.string(), z.string()).superRefine((record, ctx) => {
+    for (const key of Object.keys(record)) {
+      if (!isValidDynamicTargetKey(key)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: `dynamic 不支持写入属性：${key}`,
+        })
+      }
+    }
+  }),
+  rules: z.array(dynamicRuleSchema).max(MAX_RULES_PER_ELEMENT),
   borders: bordersSchema,
   // 表格级默认边框：与单元格 borders 同结构，逐边兜底
   tableDefaultBorders: bordersSchema,

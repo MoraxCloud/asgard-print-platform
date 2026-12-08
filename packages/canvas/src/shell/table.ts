@@ -37,14 +37,16 @@ import type {
   ElementOptions, TableCell, TableRow, TableRowType, TableSelection, RuntimeElement, TextFit,
 } from '@worm-print-platform/core/designer'
 import {
+  applyDynamicPatchValue,
+  assertDynamicOptionValue,
   BARCODE_MARGIN_BOTTOM_MODULES,
   BARCODE_TEXT_FONT_SIZE_MODULES, DEFAULT_DEMO_DATA, barcodeAvailableBoxMm, barcodeQuietZoneModules, barcodeUnitsPerModule,
   canMergeReason, cellFitCapMm, cellFitWidthMm, cellImageBoxMm, clampResizedColumnWidth, cropStyleDeclarations, deleteCol, deleteRow,
-  evaluateTemplate, findMainCell, insertCol, insertRow, layoutBarcodeSize, mergeCells, normalizeSelection,
+  evaluateDynamicRules, evaluateTemplate, findMainCell, insertCol, insertRow, layoutBarcodeSize, mergeCells, normalizeSelection,
   resolveBarcodeDesignValue, resolveCellBorderCss, resolveCellTextFit,
   resolveShrinkMinFontSize, setRowType, splitCells, syncTableElementSize,
 } from '@worm-print-platform/core/designer'
-import { resolveCanvasFontFamily } from '@worm-print-platform/core'
+import { resolveCanvasFontFamily, safeEval } from '@worm-print-platform/core'
 import type { DesignerStore } from '../core/store'
 import { SVG_NS_CONST, h } from '../core/h'
 import type { El } from '../core/h'
@@ -199,7 +201,72 @@ function cellDisplay(ctx: TableCtx, cell: TableCell): string {
   return cell.formatter || ''
 }
 
-function cellStyle(ctx: TableCtx, cell: TableCell): Record<string, string> {
+function resolveDesignTableRowContext(ctx: TableCtx, ri: number): Record<string, any> {
+  const root = (ctx.designData?.[0] as Record<string, any> | undefined) ?? DEFAULT_DEMO_DATA
+  const dsKey = ctx.options.dataSource
+  const list = dsKey && Array.isArray(root?.[dsKey]) ? root[dsKey] : demoList(ctx)
+  const item = Array.isArray(list) && list[0] && typeof list[0] === 'object' ? list[0] : {}
+  return {
+    ...root,
+    ...item,
+    ...(dsKey ? { [dsKey]: item } : {}),
+    $rowIndex: ri,
+    $rowCount: ctx.rows.length,
+    $isFirst: ri === 0,
+    $isLast: ri === ctx.rows.length - 1,
+  }
+}
+
+function resolveDynamicDesignCell(ctx: TableCtx, row: TableRow, ri: number, cell: TableCell): { cell: TableCell; hidden: boolean } {
+  const hasRowDyn = Boolean(row.dynamic || (Array.isArray(row.rules) && row.rules.length > 0))
+  const hasCellDyn = Boolean(cell.dynamic || (Array.isArray(cell.rules) && cell.rules.length > 0))
+  if (!hasRowDyn && !hasCellDyn) return { cell, hidden: false }
+
+  const dataCtx = resolveDesignTableRowContext(ctx, ri)
+  const merged: Record<string, any> = { ...cell }
+  let hidden = false
+
+  const applyEntries = (dyn?: Record<string, string>, rules?: TableRow['rules']): void => {
+    if (dyn && typeof dyn === 'object') {
+      for (const [k, expr] of Object.entries(dyn)) {
+        if (typeof expr !== 'string') continue
+        try {
+          const val = safeEval(expr, dataCtx)
+          if (k === 'visible') {
+            if (!Boolean(val)) hidden = true
+          } else {
+            assertDynamicOptionValue(k, val)
+            applyDynamicPatchValue(merged, k, val)
+          }
+        } catch {
+          // 设计态保留原值
+        }
+      }
+    }
+    if (Array.isArray(rules) && rules.length > 0) {
+      const { patches } = evaluateDynamicRules(rules, dataCtx)
+      for (const p of patches) {
+        try {
+          if (p.key === 'visible') {
+            if (!Boolean(p.value)) hidden = true
+          } else {
+            assertDynamicOptionValue(p.key, p.value)
+            applyDynamicPatchValue(merged, p.key, p.value)
+          }
+        } catch {
+          // 设计态保留原值
+        }
+      }
+    }
+  }
+
+  applyEntries(row.dynamic, row.rules)
+  applyEntries(cell.dynamic, cell.rules)
+  return { cell: merged as TableCell, hidden }
+}
+
+function cellStyle(ctx: TableCtx, rawCell: TableCell, row?: TableRow, ri = 0): Record<string, string> {
+  const { cell, hidden } = row ? resolveDynamicDesignCell(ctx, row, ri, rawCell) : { cell: rawCell, hidden: false }
   // 设计态下无边框边补虚拟虚线（仅设计稿展示，预览/打印输出不受影响）
   const borderOpts = { designMode: true, showGhostBorder: ctx.store.showTableGhostBorder }
   return {
@@ -210,8 +277,11 @@ function cellStyle(ctx: TableCtx, cell: TableCell): Record<string, string> {
     verticalAlign: cell.valign ?? 'middle',
     fontSize: (cell.fontSize ?? defaultFontSize(ctx)) + 'pt',
     fontWeight: cell.fontWeight ?? 'normal',
+    ...(cell.fontStyle ? { fontStyle: cell.fontStyle } : {}),
+    ...(cell.textDecoration ? { textDecoration: cell.textDecoration } : {}),
     color: cell.color ?? defaultColor(ctx),
     backgroundColor: cell.backgroundColor ?? 'transparent',
+    ...(hidden ? { opacity: '0.35' } : (typeof cell.opacity === 'number' ? { opacity: String(cell.opacity) } : {})),
     borderTop: resolveCellBorderCss(cell.borders?.top, borderOpts),
     borderRight: resolveCellBorderCss(cell.borders?.right, borderOpts),
     borderBottom: resolveCellBorderCss(cell.borders?.bottom, borderOpts),
@@ -874,7 +944,7 @@ export function renderTable(el: RuntimeElement, store: DesignerStore, fire: Tabl
             rowspan: cell.rowspan || 1,
             colspan: cell.colspan || 1,
             class: cellClass(ctx, ri, ci),
-            style: cellStyle(ctx, cell),
+            style: cellStyle(ctx, cell, row, ri),
             onMousedown: (ev: Event) => onCellMouseDown(ctx, ri, ci, cell.id, ev as MouseEvent),
             onMouseenter: () => onCellMouseEnter(ctx, ri, ci),
             onContextmenu: (ev: Event) => openCellMenu(ctx, ri, ci, ev as MouseEvent),

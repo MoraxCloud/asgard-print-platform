@@ -48,4 +48,37 @@ describe('dynamic 契约与脚本移除', () => {
     const data = result.data as { elements: Array<{ options: Record<string, unknown> }> }
     expect(data.elements[0]?.options.script).toBeUndefined()
   })
+
+  it('接受声明式 rules、点号边框路径与新增外观/页码属性', () => {
+    const result = validateTemplateJson(template({
+      opacity: 0.85,
+      borderRadius: 2,
+      fontStyle: 'italic',
+      printOn: 'lastPage',
+      dynamic: { 'borders.bottom.color': "'#dc2626'" },
+      rules: [
+        {
+          id: 'r1',
+          when: {
+            logic: 'and',
+            conditions: [
+              { field: 'status', op: 'eq', value: 'OVERDUE' },
+              { field: 'amount', op: 'gt', value: 100 },
+            ],
+          },
+          set: { color: '#dc2626', 'borders.bottom.color': '#dc2626', opacity: 0.9 },
+          stopOnMatch: true,
+        },
+      ],
+    }))
+    expect(result.ok).toBe(true)
+  })
+
+  it('拒绝 rules 中写入结构黑名单属性', () => {
+    const result = validateTemplateJson(template({
+      rules: [{ when: 'true', set: { tableRows: [] } }],
+    }))
+    expect(result.ok).toBe(false)
+    expect(result.issues.some(issue => issue.path.includes('rules') && issue.message.includes('tableRows'))).toBe(true)
+  })
 })

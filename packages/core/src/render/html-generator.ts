@@ -46,7 +46,16 @@ import {
 import { cropStyleDeclarations } from './crop-style.js'
 import { injectSystemVariables } from './data-binder.js'
 import { ensurePrintCsp } from './security.js'
-import { evaluateTemplate } from './expression-eval.js'
+import { evaluateTemplate, safeEval } from './expression-eval.js'
+import {
+  applyDynamicPatchValue,
+  assertDynamicOptionValue,
+  evaluateDynamicRules,
+  isPostLayoutSafeKey,
+  resolvePrintOnVisibility,
+  type DynamicRule,
+  type PrintOnMode,
+} from './dynamic-rules.js'
 import { renderWatermarkLayerHtml } from './watermark.js'
 import { splittableDesignBottom } from './pagination-engine.js'
 import { buildMergeOverlay } from './row-merge.js'
@@ -321,16 +330,72 @@ function renderPage(
 function withPageNumbers(template: TemplateData, vars: PageVars): TemplateData {
   if (!templateReferencesPageNumbers(template)) return template
   const context = pageVarsContext(vars)
-  const mapEl = (el: TemplateElement): TemplateElement => {
+  const mapEl = (el: TemplateElement, isNonFlowArea: boolean): TemplateElement => {
     const raw = el.options?.rawFormatter
-    if (typeof raw !== 'string') return el
-    return { ...el, options: { ...el.options, formatter: evaluateTemplate(raw, context) } }
+    const printOn = el.options?.printOn as PrintOnMode | undefined
+    const postDyn = el.options?._postLayoutDynamic as Record<string, string> | undefined
+    const postRules = el.options?._postLayoutRules as DynamicRule[] | undefined
+    const hasPost = Boolean(
+      typeof raw === 'string'
+      || (printOn && printOn !== 'all')
+      || postDyn
+      || (postRules && postRules.length > 0),
+    )
+    if (!hasPost) return el
+
+    const opts = { ...el.options }
+    if (typeof raw === 'string') {
+      opts.formatter = evaluateTemplate(raw, context)
+    }
+
+    const canHideOnPage = isNonFlowArea || opts.fixed === true || opts.repeatOnEveryPage === true
+    if (printOn && printOn !== 'all' && canHideOnPage) {
+      if (!resolvePrintOnVisibility(printOn, vars.pageIndex, vars.totalPages)) {
+        opts._hiddenOnPage = true
+      }
+    }
+
+    if (postDyn) {
+      for (const [key, expr] of Object.entries(postDyn)) {
+        if (!isPostLayoutSafeKey(key, canHideOnPage)) continue
+        try {
+          const val = safeEval(expr, context)
+          assertDynamicOptionValue(key, val)
+          if (key === 'visible') {
+            if (!Boolean(val)) opts._hiddenOnPage = true
+          } else {
+            applyDynamicPatchValue(opts, key, val)
+          }
+        } catch {
+          // 保持原值，不阻断出纸
+        }
+      }
+    }
+
+    if (postRules && postRules.length > 0) {
+      const { patches } = evaluateDynamicRules(postRules, context)
+      for (const p of patches) {
+        if (!isPostLayoutSafeKey(p.key, canHideOnPage)) continue
+        try {
+          assertDynamicOptionValue(p.key, p.value)
+          if (p.key === 'visible') {
+            if (!Boolean(p.value)) opts._hiddenOnPage = true
+          } else {
+            applyDynamicPatchValue(opts, p.key, p.value)
+          }
+        } catch {
+          // 保持原值
+        }
+      }
+    }
+
+    return { ...el, options: opts }
   }
   const mapArea = (area: TemplateData['header']) =>
-    area ? { ...area, elements: (area.elements ?? []).map(mapEl) } : area
+    area ? { ...area, elements: (area.elements ?? []).map(el => mapEl(el, true)) } : area
   return {
     ...template,
-    elements: template.elements.map(mapEl),
+    elements: template.elements.map(el => mapEl(el, false)),
     header: mapArea(template.header),
     footer: mapArea(template.footer),
   }
@@ -342,7 +407,12 @@ function templateReferencesPageNumbers(template: TemplateData): boolean {
     template.header?.elements,
     template.footer?.elements,
   ]
-  return areas.some(list => (list ?? []).some(el => typeof el.options?.rawFormatter === 'string'))
+  return areas.some(list => (list ?? []).some(el => (
+    typeof el.options?.rawFormatter === 'string'
+    || (el.options?.printOn && el.options.printOn !== 'all')
+    || Boolean(el.options?._postLayoutDynamic)
+    || (Array.isArray(el.options?._postLayoutRules) && el.options._postLayoutRules.length > 0)
+  )))
 }
 
 /** 单元格文本：引用了页码的单元格按本页页码重算，其余用绑定阶段已求值的文本 */
@@ -360,6 +430,9 @@ function renderSection(section: PageSection, template: TemplateData, ctx: Render
   const el = findElement(template, section.elementId)
   if (!el) {
     return `<!-- element not found: ${section.elementId} -->`
+  }
+  if (el.options?._hiddenOnPage === true) {
+    return ''
   }
 
   if (section.type === 'table-slice') {
@@ -386,6 +459,7 @@ function textStyle(opts: Record<string, any>, defaultLineHeight?: string): strin
   if (fontSize) parts.push(`font-size:${fontSize}pt`)
   if (opts.fontFamily) parts.push(`font-family:${escapeInlineStyleValue(toFontFamilyStack(opts.fontFamily))}`)
   if (opts.fontWeight) parts.push(`font-weight:${opts.fontWeight}`)
+  if (opts.fontStyle) parts.push(`font-style:${escapeInlineStyleValue(opts.fontStyle)}`)
   // 字段元素的下划线/删除线（格式工具栏写入 textDecoration）：设计态由 textLikeStyle 输出，
   // 出纸必须同步落声明，否则预览/打印丢失装饰线。
   if (opts.textDecoration) parts.push(`text-decoration:${escapeInlineStyleValue(opts.textDecoration)}`)
@@ -485,6 +559,12 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
       const e = elBorders.edges[side]
       if (e) style += `border-${side}:${e.borderWidth} ${e.borderStyle} ${e.borderColor};`
     }
+  }
+  if (typeof opts.opacity === 'number' && Number.isFinite(opts.opacity)) {
+    style += `opacity:${opts.opacity};`
+  }
+  if (typeof opts.borderRadius === 'number' && opts.borderRadius > 0 && type !== 'oval') {
+    style += `border-radius:${opts.borderRadius}mm;`
   }
   // 元素级旋转：测量趟不转（实测高须是设计盒高，分页才不假溢出）。
   // 用 CSS 独立属性 rotate（绕默认 transform-origin 即盒中心），不占 style.transform——设计器拖拽写 transform，两者互不覆盖。
@@ -656,6 +736,12 @@ function flowSliceChromeStyle(type: string, opts: Record<string, any>): string {
       if (e) style += `border-${side}:${e.borderWidth} ${e.borderStyle} ${e.borderColor};`
     }
   }
+  if (typeof opts.opacity === 'number' && Number.isFinite(opts.opacity)) {
+    style += `opacity:${opts.opacity};`
+  }
+  if (typeof opts.borderRadius === 'number' && opts.borderRadius > 0 && type !== 'oval') {
+    style += `border-radius:${opts.borderRadius}mm;`
+  }
   const padding = resolveFlowPadding(opts)
   style += `${textStyle(opts)}display:block;box-sizing:border-box;height:auto;overflow:visible;padding:${flowMm(padding.top)} ${flowMm(padding.right)} ${flowMm(padding.bottom)} ${flowMm(padding.left)};`
   return style
@@ -794,6 +880,9 @@ function matrixCellStyle(cell: RenderCell, opts: Record<string, any>): string {
   if (fontSize) parts.push(`font-size:${fontSize}pt`)
   if (fontFamily) parts.push(`font-family:${escapeInlineStyleValue(toFontFamilyStack(fontFamily))}`)
   if (cell.fontWeight) parts.push(`font-weight:${cell.fontWeight}`)
+  if (cell.fontStyle) parts.push(`font-style:${escapeInlineStyleValue(cell.fontStyle)}`)
+  if (cell.textDecoration) parts.push(`text-decoration:${escapeInlineStyleValue(cell.textDecoration)}`)
+  if (typeof cell.opacity === 'number' && Number.isFinite(cell.opacity)) parts.push(`opacity:${cell.opacity}`)
   if (color) parts.push(`color:${color}`)
   if (cell.backgroundColor) parts.push(`background-color:${cell.backgroundColor}`)
   parts.push(`text-align:${cell.align ?? 'left'}`)
@@ -1040,6 +1129,7 @@ function renderAreaElements(
   ctx?: RenderCtx,
 ): string {
   return elements
+    .filter(el => el.options?._hiddenOnPage !== true)
     .map(el => {
       let html = renderAreaElement(el, ctx)
       // 页码变量替换（仅页眉/页脚区域）

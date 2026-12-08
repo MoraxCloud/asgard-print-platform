@@ -98,6 +98,12 @@ export interface TemplateData {
   customHeight?: number
   /** 页面（纸张）背景色；未设置时默认白色 */
   pageBackground?: string
+  /** 多页面模板页级可见性：false 时跳过该页不打印 */
+  visible?: boolean
+  /** 页级动态规则（支持 visible / pageBackground） */
+  dynamic?: Record<string, string>
+  /** 页级条件规则组 */
+  rules?: import('../designer/types.js').DynamicRule[]
   /** 水印配置（同 design/WatermarkOptions，渲染端读取其颜色/透明度/角度/密度/绑定） */
   watermark?: import('../designer/types.js').WatermarkOptions
   /** 页面名称（多页面模板中用于设计器页签与错误上下文；渲染端忽略） */
@@ -215,6 +221,9 @@ export interface RenderCell {
   /** 字体族名；未设置时单元格不输出 font-family，交还 CSS 继承 */
   fontFamily?: string
   fontWeight?: string
+  fontStyle?: string
+  textDecoration?: string
+  opacity?: number
   color?: string
   backgroundColor?: string
   borders?: RenderCellBorders

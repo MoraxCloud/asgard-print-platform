@@ -1,18 +1,50 @@
-import { DYNAMIC_OPTION_KEYS, type DynamicOptionKey } from '../designer/types.js'
+import {
+  DYNAMIC_OPTION_KEYS,
+  type DynamicOptionKey,
+  type DynamicRule,
+  type PrintOnMode,
+  type RuleCondition,
+  type RuleConditionGroup,
+  type RuleConditionLeaf,
+} from '../designer/types.js'
+import { getElementPlugin } from '../designer/element-plugin-registry.js'
 import { tokenize } from '../lexer.js'
 import { parse } from '../parser.js'
+import { getByPath } from '../utils.js'
+import { safeEval } from './expression-eval.js'
 import type { ASTNode } from '../types.js'
 
 export { DYNAMIC_OPTION_KEYS }
-export type { DynamicOptionKey }
+export type {
+  DynamicOptionKey,
+  DynamicRule,
+  PrintOnMode,
+  RuleCondition,
+  RuleConditionGroup,
+  RuleConditionLeaf,
+}
+
+export const MAX_AST_DEPTH = 32
+export const MAX_RULES_PER_ELEMENT = 50
+export const MAX_CONDITION_DEPTH = 5
 
 const dynamicOptionKeySet = new Set<string>(DYNAMIC_OPTION_KEYS)
+
+const FORBIDDEN_PATH_SEGMENTS = new Set(['__proto__', 'prototype', 'constructor'])
+const BORDER_SIDES = new Set(['top', 'right', 'bottom', 'left'])
+const BORDER_PROPS = new Set(['width', 'style', 'color'])
+const STRUCTURAL_BLACKLIST = new Set([
+  'id', 'type', 'printElementType', 'locked', 'dynamic', 'rules', 'script',
+  'tableRows', 'tableColWidths', 'dataSource', 'fields', 'rowStyler', 'styler',
+])
 
 const optionKinds: Record<string, readonly string[]> = {
   left: ['number'], top: ['number'], width: ['number'], height: ['number'],
   marginTop: ['number'], marginRight: ['number'], marginBottom: ['number'], marginLeft: ['number'],
   visible: ['boolean'], fontSize: ['number'], fontFamily: ['string'], fontWeight: ['string'],
-  color: ['string'], backgroundColor: ['string'], textAlign: ['string'], verticalAlign: ['string'],
+  fontStyle: ['string'], color: ['string'], backgroundColor: ['string'],
+  opacity: ['number'], borderRadius: ['number'], printOn: ['string'],
+  textAlign: ['string'], verticalAlign: ['string'],
   lineHeight: ['number'], letterSpacing: ['number'], textFit: ['string'], shrinkMinFontSize: ['number'],
   wordWrap: ['boolean'], keepLineBreaks: ['boolean'], repeatOnEveryPage: ['boolean'], fixed: ['boolean'],
   zIndex: ['number'], borderWidth: ['number'], borderStyle: ['string'], borderColor: ['string'],
@@ -33,6 +65,8 @@ const optionKinds: Record<string, readonly string[]> = {
 const optionEnums: Record<string, readonly string[]> = {
   textAlign: ['left', 'center', 'right', 'justify'],
   verticalAlign: ['top', 'middle', 'bottom'],
+  fontStyle: ['normal', 'italic'],
+  printOn: ['all', 'firstPage', 'lastPage', 'notFirstPage', 'oddPages', 'evenPages'],
   textFit: ['clip', 'shrink', 'autoHeight'],
   fit: ['contain', 'cover', 'fill', 'none', 'scale-down'],
   qrCodeLevel: ['L', 'M', 'Q', 'H'],
@@ -43,7 +77,30 @@ const optionEnums: Record<string, readonly string[]> = {
 const optionRanges: Record<string, { min?: number; max?: number }> = {
   width: { min: 0 }, height: { min: 0 }, fitScale: { min: 100, max: 400 },
   rotate: { min: 0, max: 360 }, printerDpi: { min: 1 },
+  opacity: { min: 0, max: 1 }, borderRadius: { min: 0 },
 }
+
+const COLOR_KEYS = new Set(['color', 'backgroundColor', 'borderColor', 'tableDefaultColor'])
+const SAFE_COLOR_RE = /^(#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla)\(\s*[\d.\s,%\/+-]+\s*\)|[a-zA-Z]{2,32})$/
+const UNSAFE_CSS_RE = /[;{}]|url\s*\(|expression\s*\(|javascript\s*:/i
+const UNSAFE_URL_RE = /^\s*(javascript|vbscript|data\s*:\s*text\/html)\s*:/i
+
+/** 阶段二（分页后）允许求值的纯视觉不改几何属性（零重排硬约束） */
+const POST_LAYOUT_VISUAL_KEYS = new Set([
+  'color', 'backgroundColor', 'borderColor', 'opacity', 'textDecoration', 'fontStyle', 'fontWeight',
+])
+
+/** 表格行级允许动态控制的属性 */
+export const ROW_DYNAMIC_KEYS = new Set([
+  'visible', 'height', 'color', 'backgroundColor', 'fontWeight', 'fontStyle', 'textDecoration',
+])
+
+/** 表格单元格级允许动态控制的属性 */
+export const CELL_DYNAMIC_KEYS = new Set([
+  'visible', 'formatter', 'cellType', 'align', 'valign',
+  'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'textDecoration',
+  'color', 'backgroundColor', 'opacity', 'padding', 'wordWrap', 'borders',
+])
 
 function assertValueKind(key: string, value: unknown, kinds: Record<string, readonly string[]>): void {
   const allowed = kinds[key]
@@ -54,7 +111,87 @@ function assertValueKind(key: string, value: unknown, kinds: Record<string, read
   }
 }
 
+export function assertSafeCssColor(key: string, value: string): void {
+  const trimmed = value.trim()
+  if (!trimmed) return
+  if (UNSAFE_CSS_RE.test(trimmed) || !SAFE_COLOR_RE.test(trimmed)) {
+    throw new Error(`不安全的颜色值：${key}=${trimmed}`)
+  }
+}
+
+export function assertSafeCssString(key: string, value: string): void {
+  if (UNSAFE_CSS_RE.test(value)) {
+    throw new Error(`不安全的 CSS 属性值：${key}`)
+  }
+}
+
+export function assertSafeSrcUrl(value: string): void {
+  if (UNSAFE_URL_RE.test(value)) {
+    throw new Error(`不安全的资源地址：src`)
+  }
+}
+
+/** 校验点号路径目标键（支持单边边框、分页配置及已注册插件的 optionMeta 属性） */
+export function isValidDynamicTargetKey(key: string, elementType?: string): boolean {
+  if (!key || typeof key !== 'string') return false
+  if (STRUCTURAL_BLACKLIST.has(key)) return false
+  if (dynamicOptionKeySet.has(key)) return true
+
+  const parts = key.split('.')
+  if (parts.some(seg => !seg || FORBIDDEN_PATH_SEGMENTS.has(seg))) return false
+
+  // borders.<side>.<prop> 或 tableDefaultBorders.<side>.<prop>
+  if ((parts[0] === 'borders' || parts[0] === 'tableDefaultBorders') && parts.length === 3) {
+    return BORDER_SIDES.has(parts[1]!) && BORDER_PROPS.has(parts[2]!)
+  }
+  if (parts[0] === 'pagination' && parts.length === 2) {
+    return parts[1] === 'pageable' || parts[1] === 'keepWithNext'
+  }
+  if (parts[0] === 'tablePagination' && parts.length === 2) {
+    return parts[1] === 'enabled'
+  }
+
+  // 插件扩展元素通过 optionMeta 声明的属性自动允许动态控制
+  if (elementType && parts.length === 1) {
+    const plugin = getElementPlugin(elementType)
+    if (plugin?.kind.optionMeta && Object.prototype.hasOwnProperty.call(plugin.kind.optionMeta, key)) {
+      return true
+    }
+  }
+  return false
+}
+
 export function assertDynamicOptionValue(key: string, value: unknown): void {
+  // 点号路径细粒度校验
+  if (key.includes('.')) {
+    const parts = key.split('.')
+    if ((parts[0] === 'borders' || parts[0] === 'tableDefaultBorders') && parts.length === 3) {
+      const prop = parts[2]!
+      if (prop === 'width') {
+        if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+          throw new Error(`属性类型或范围错误：${key} 需要非负数字`)
+        }
+        return
+      }
+      if (prop === 'style') {
+        if (typeof value !== 'string' || !['solid', 'dashed', 'dotted', 'double', 'none'].includes(value)) {
+          throw new Error(`属性枚举值错误：${key}=${String(value)}`)
+        }
+        return
+      }
+      if (prop === 'color') {
+        if (typeof value !== 'string') throw new Error(`属性类型错误：${key} 需要 string`)
+        assertSafeCssColor(key, value)
+        return
+      }
+    }
+    if (parts[0] === 'pagination' || parts[0] === 'tablePagination') {
+      if (typeof value !== 'boolean') throw new Error(`属性类型错误：${key} 需要 boolean`)
+      return
+    }
+    return
+  }
+
   assertValueKind(key, value, optionKinds)
   const allowed = optionEnums[key]
   if (allowed && !allowed.includes(String(value))) {
@@ -65,10 +202,74 @@ export function assertDynamicOptionValue(key: string, value: unknown): void {
     if (range.min !== undefined && value < range.min) throw new Error(`属性值小于下限：${key}`)
     if (range.max !== undefined && value > range.max) throw new Error(`属性值大于上限：${key}`)
   }
+  if (typeof value === 'string') {
+    if (COLOR_KEYS.has(key)) assertSafeCssColor(key, value)
+    else if (key === 'fontFamily' || key === 'tableDefaultFontFamily' || key === 'borderStyle' || key === 'textDecoration') {
+      assertSafeCssString(key, value)
+    } else if (key === 'src') {
+      assertSafeSrcUrl(value)
+    }
+  }
 }
 
 export function isDynamicOptionKey(key: string): key is DynamicOptionKey {
   return dynamicOptionKeySet.has(key)
+}
+
+/** 不可变写入动态属性（支持点号路径；单边边框不存在时自动补齐 width/style/color 兄弟默认值） */
+export function applyDynamicPatchValue(target: Record<string, any>, key: string, value: unknown): void {
+  if (!key.includes('.')) {
+    target[key] = value
+    return
+  }
+  const parts = key.split('.')
+  if (parts.some(seg => !seg || FORBIDDEN_PATH_SEGMENTS.has(seg))) {
+    throw new Error(`非法路径：${key}`)
+  }
+  if ((parts[0] === 'borders' || parts[0] === 'tableDefaultBorders') && parts.length === 3) {
+    const rootKey = parts[0]!
+    const side = parts[1]!
+    const prop = parts[2]!
+    const prevRoot = (target[rootKey] && typeof target[rootKey] === 'object') ? target[rootKey] : {}
+    const prevEdge = (prevRoot[side] && typeof prevRoot[side] === 'object')
+      ? prevRoot[side]
+      : { width: 0.75, style: 'solid', color: '#333333' }
+    target[rootKey] = {
+      ...prevRoot,
+      [side]: { ...prevEdge, [prop]: value },
+    }
+    return
+  }
+  if ((parts[0] === 'pagination' || parts[0] === 'tablePagination') && parts.length === 2) {
+    const rootKey = parts[0]!
+    const prevRoot = (target[rootKey] && typeof target[rootKey] === 'object') ? target[rootKey] : {}
+    target[rootKey] = { ...prevRoot, [parts[1]!]: value }
+  }
+}
+
+/** 计算表达式 AST 最大深度（防超深嵌套 DoS） */
+export function getExpressionAstDepth(expression: string): number {
+  const ast = parse(tokenize(expression))
+  const depth = (node: ASTNode): number => {
+    switch (node.type) {
+      case 'binary': return 1 + Math.max(depth(node.left), depth(node.right))
+      case 'unary': return 1 + depth(node.arg)
+      case 'ternary': return 1 + Math.max(depth(node.cond), depth(node.consequent), depth(node.alternate))
+      case 'member': return 1 + depth(node.object)
+      case 'call': return 1 + Math.max(depth(node.callee), ...node.args.map(depth), 0)
+      case 'array': return 1 + Math.max(...node.elements.map(depth), 0)
+      case 'object': return 1 + Math.max(...node.properties.map(p => depth(p.value)), 0)
+      default: return 1
+    }
+  }
+  return depth(ast)
+}
+
+export function assertSafeExpressionDepth(expression: string): void {
+  const d = getExpressionAstDepth(expression)
+  if (d > MAX_AST_DEPTH) {
+    throw new Error(`表达式嵌套深度超限（${d} > ${MAX_AST_DEPTH}）`)
+  }
 }
 
 export function expressionReferencesPageNumbers(expression: string): boolean {
@@ -92,4 +293,134 @@ export function expressionReferencesPageNumbers(expression: string): boolean {
     }
   }
   return visit(ast)
+}
+
+export function conditionReferencesPageNumbers(cond: RuleCondition): boolean {
+  if (typeof cond === 'string') return expressionReferencesPageNumbers(cond)
+  if ('logic' in cond) return cond.conditions.some(conditionReferencesPageNumbers)
+  return cond.field === 'pageIndex' || cond.field === 'totalPages'
+}
+
+export function ruleReferencesPageNumbers(rule: DynamicRule): boolean {
+  if (conditionReferencesPageNumbers(rule.when)) return true
+  for (const val of Object.values(rule.set ?? {})) {
+    if (typeof val === 'string' && val.startsWith('=') && expressionReferencesPageNumbers(val.slice(1))) {
+      return true
+    }
+  }
+  return false
+}
+
+/** 阶段二（分页后）属性安全判据：纯视觉不改几何，或非流式区域（页眉/页脚/fixed/repeat）显隐 */
+export function isPostLayoutSafeKey(key: string, isNonFlowArea: boolean): boolean {
+  if (POST_LAYOUT_VISUAL_KEYS.has(key)) return true
+  if (key.startsWith('borders.') && key.endsWith('.color')) return true
+  if (isNonFlowArea && (key === 'visible' || key === 'printOn')) return true
+  return false
+}
+
+/** 对标 FastReport PrintOn 的页码显隐求值 */
+export function resolvePrintOnVisibility(
+  mode: PrintOnMode | undefined,
+  pageIndex: number,
+  totalPages: number,
+): boolean {
+  switch (mode) {
+    case 'firstPage': return pageIndex === 1
+    case 'lastPage': return pageIndex === totalPages
+    case 'notFirstPage': return pageIndex > 1
+    case 'oddPages': return pageIndex % 2 === 1
+    case 'evenPages': return pageIndex % 2 === 0
+    case 'all':
+    case undefined:
+    default:
+      return true
+  }
+}
+
+/** 求值单条规则条件（支持结构化条件树或纯 AST 表达式，零 JS eval） */
+export function evaluateRuleCondition(
+  cond: RuleCondition,
+  data: Record<string, any>,
+  depth = 1,
+): boolean {
+  if (depth > MAX_CONDITION_DEPTH) {
+    throw new Error(`规则条件嵌套深度超限（>${MAX_CONDITION_DEPTH}）`)
+  }
+  if (typeof cond === 'string') {
+    assertSafeExpressionDepth(cond)
+    return Boolean(safeEval(cond, data))
+  }
+  if ('logic' in cond) {
+    const matched = cond.logic === 'or'
+      ? cond.conditions.some(c => evaluateRuleCondition(c, data, depth + 1))
+      : cond.conditions.every(c => evaluateRuleCondition(c, data, depth + 1))
+    return cond.not ? !matched : matched
+  }
+
+  const actual = getByPath(data, cond.field)
+  const expected = cond.value
+  switch (cond.op) {
+    case 'eq': return actual === expected || (actual != null && expected != null && String(actual) === String(expected) && typeof actual === typeof expected)
+    case 'neq': return actual !== expected
+    case 'gt': return Number(actual) > Number(expected)
+    case 'gte': return Number(actual) >= Number(expected)
+    case 'lt': return Number(actual) < Number(expected)
+    case 'lte': return Number(actual) <= Number(expected)
+    case 'in': return Array.isArray(expected) && expected.includes(actual)
+    case 'notIn': return Array.isArray(expected) && !expected.includes(actual)
+    case 'contains': return actual != null && String(actual).includes(String(expected ?? ''))
+    case 'startsWith': return actual != null && String(actual).startsWith(String(expected ?? ''))
+    case 'endsWith': return actual != null && String(actual).endsWith(String(expected ?? ''))
+    case 'empty': return actual == null || actual === '' || (Array.isArray(actual) && actual.length === 0)
+    case 'notEmpty': return actual != null && actual !== '' && !(Array.isArray(actual) && actual.length === 0)
+    default:
+      throw new Error(`未知条件运算符：${String((cond as any).op)}`)
+  }
+}
+
+/** 求值规则 set 补丁项：以 '=' 开头按纯 AST 表达式求值，否则按字面目标值直接使用 */
+export function resolveRuleSetValue(rawValue: unknown, data: Record<string, any>): unknown {
+  if (typeof rawValue === 'string' && rawValue.startsWith('=')) {
+    const expr = rawValue.slice(1)
+    assertSafeExpressionDepth(expr)
+    return safeEval(expr, data)
+  }
+  return rawValue
+}
+
+/**
+ * 求值一组声明式规则并返回合并后的有序补丁键值对。
+ * - 不修改原对象，调用方按需校验并应用。
+ * - 支持 stopOnMatch 命中短路。
+ */
+export function evaluateDynamicRules(
+  rules: readonly DynamicRule[],
+  data: Record<string, any>,
+): { patches: Array<{ key: string; value: unknown; ruleId?: string }>; errors: string[] } {
+  const patches: Array<{ key: string; value: unknown; ruleId?: string }> = []
+  const errors: string[] = []
+  if (rules.length > MAX_RULES_PER_ELEMENT) {
+    errors.push(`单元素规则数量超限（${rules.length} > ${MAX_RULES_PER_ELEMENT}）`)
+    return { patches, errors }
+  }
+  for (const rule of rules) {
+    if (rule.enabled === false) continue
+    try {
+      const matched = evaluateRuleCondition(rule.when, data)
+      if (!matched) continue
+      for (const [key, rawVal] of Object.entries(rule.set ?? {})) {
+        try {
+          const resolved = resolveRuleSetValue(rawVal, data)
+          patches.push({ key, value: resolved, ruleId: rule.id })
+        } catch (err) {
+          errors.push(err instanceof Error ? err.message : String(err))
+        }
+      }
+      if (rule.stopOnMatch) break
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : String(err))
+    }
+  }
+  return { patches, errors }
 }

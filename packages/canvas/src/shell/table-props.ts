@@ -18,6 +18,7 @@ import {
   CELL_BORDER_APPLY_HINT_KEY, CELL_BORDER_APPLY_HINT_MULTI_KEY, CELL_BORDER_APPLY_HINT_MIXED_KEY,
 } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
+import { ROW_VISUAL_TARGET_PROPS, renderVisualRulesEditor } from './dynamic-editor'
 import type { El } from '../core/h'
 import type { DesignerStore } from '../core/store'
 import { colorTrigger, divider, fieldHelp, plainSelect, radioGroup, resetButton, stepper } from './controls'
@@ -157,6 +158,21 @@ export function tableRowGroup(ctx: ShellCtx, el: RuntimeElement): El {
             commit({ tableRows: rows })
           }, tr(ctx, 'tableProps.k452'))
         : '',
+      renderVisualRulesEditor(ctx, {
+        titleKey: 'dynamicEditor.rowRulesTitle',
+        targetProps: ROW_VISUAL_TARGET_PROPS,
+        rules: row.rules,
+        designData: (() => {
+          const root = ctx.host.designData?.[0]
+          const dsKey = el.options.dataSource
+          const firstRow = dsKey && Array.isArray(root?.[dsKey]) ? root[dsKey][0] : undefined
+          return firstRow && typeof firstRow === 'object' ? { ...root, ...firstRow } : root
+        })(),
+        onUpdateRules: next => {
+          row.rules = next
+          commit({ tableRows: rows })
+        },
+      }),
     ]),
   ])
 }
@@ -661,6 +677,19 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
           mergeSameValueEnabled ? cellReset('mergeSameValue') : undefined, !mergeSameValueEnabled),
         hint(tr(ctx, 'tableProps.k449')),
       ]),
+
+      // 单元格级可视化条件规则（如金额 < 0 标红 / 条件隐藏单元格内容）
+      renderVisualRulesEditor(ctx, {
+        titleKey: 'dynamicEditor.cellRulesTitle',
+        rules: cell0.rules,
+        designData: (() => {
+          const root = ctx.host.designData?.[0]
+          const dsKey = el.options.dataSource
+          const firstRow = dsKey && Array.isArray(root?.[dsKey]) ? root[dsKey][0] : undefined
+          return firstRow && typeof firstRow === 'object' ? { ...root, ...firstRow } : root
+        })(),
+        onUpdateRules: next => write(c => { c.rules = next }),
+      }),
     ]),
   ])
 }

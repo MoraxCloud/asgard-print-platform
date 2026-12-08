@@ -34,7 +34,12 @@ import { cropAnchorField } from './crop-anchor'
 import { group } from './prop-group'
 import { paginationGroup, tableCellGroup, tableRowGroup, tableSettingsGroup } from './table-props'
 import { watermarkSection } from './watermark'
-import { parseDynamicRules, stringifyDynamicRules } from './dynamic-editor'
+import {
+  parseDynamicRules,
+  renderFxBindingButton,
+  renderVisualRulesEditor,
+  stringifyDynamicRules,
+} from './dynamic-editor'
 import type { ShellCtx } from './controls'
 
 /** 数字属性行：label + 步进框（undefined 透传给 stepper → 留空显示占位，与 Vue 3 轨的 v-model 未设置态一致） */
@@ -180,11 +185,30 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         placeholder: tr(ctx, 'propertyPanel.k198'),
         onChange: v => patch({ fontFamily: v }),
       }), undefined, reset('fontFamily', 'ap-font-family'))),
-      gateItem(ctx, 'ap-font-size', numField(ctx, tr(ctx, 'propertyPanel.k199'), o.fontSize, v => patch({ fontSize: v }), { min: 8, max: 72 }, reset('fontSize', 'ap-font-size'))),
-      gateItem(ctx, 'ap-font-weight', selectField(ctx, tr(ctx, 'propertyPanel.k200'), String(o.fontWeight ?? ''), [
-        { value: 'normal', label: tr(ctx, 'propertyPanel.k201') }, { value: 'bold', label: tr(ctx, 'propertyPanel.k202') },
-        { value: 'bolder', label: tr(ctx, 'propertyPanel.k203') }, { value: 'lighter', label: tr(ctx, 'propertyPanel.k204') },
-      ], v => patch({ fontWeight: v }), undefined, reset('fontWeight', 'ap-font-weight'))),
+      gateItem(ctx, 'ap-font-size', field(tr(ctx, 'propertyPanel.k199'), h('div', { style: { display: 'flex', alignItems: 'center' } }, [
+        stepper({ value: o.fontSize, min: 8, max: 72, onCommit: v => patch({ fontSize: v }) }),
+        renderFxBindingButton(ctx, {
+          propKey: 'fontSize',
+          dynamic: o.dynamic,
+          designData: ctx.host.designData?.[0],
+          onUpdateDynamic: next => patch({ dynamic: next }),
+        }),
+      ]), undefined, reset('fontSize', 'ap-font-size'))),
+      gateItem(ctx, 'ap-font-weight', field(tr(ctx, 'propertyPanel.k200'), h('div', { style: { display: 'flex', alignItems: 'center' } }, [
+        h('select', {
+          class: 'pd-input',
+          onChange: (ev: Event) => patch({ fontWeight: (ev.target as HTMLSelectElement).value }),
+        }, [
+          { value: 'normal', label: tr(ctx, 'propertyPanel.k201') }, { value: 'bold', label: tr(ctx, 'propertyPanel.k202') },
+          { value: 'bolder', label: tr(ctx, 'propertyPanel.k203') }, { value: 'lighter', label: tr(ctx, 'propertyPanel.k204') },
+        ].map(opt => h('option', { value: opt.value, selected: String(o.fontWeight ?? 'normal') === opt.value, text: opt.label }))),
+        renderFxBindingButton(ctx, {
+          propKey: 'fontWeight',
+          dynamic: o.dynamic,
+          designData: ctx.host.designData?.[0],
+          onUpdateDynamic: next => patch({ dynamic: next }),
+        }),
+      ]), undefined, reset('fontWeight', 'ap-font-weight'))),
       gateItem(ctx, 'ap-align', field(tr(ctx, 'propertyPanel.k205'), radioGroup('ta', [
         { value: 'left', label: tr(ctx, 'propertyPanel.k206') }, { value: 'center', label: tr(ctx, 'propertyPanel.k207') }, { value: 'right', label: tr(ctx, 'propertyPanel.k208') }, { value: 'justify', label: tr(ctx, 'propertyPanel.k209') },
       ], o.textAlign || 'left', v => patch({ textAlign: v })), undefined, reset('textAlign', 'ap-align'))),
@@ -192,9 +216,46 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         { value: 'top', label: tr(ctx, 'propertyPanel.k211') }, { value: 'middle', label: tr(ctx, 'propertyPanel.k212') }, { value: 'bottom', label: tr(ctx, 'propertyPanel.k213') },
       ], o.verticalAlign || 'top', v => patch({ verticalAlign: v })), undefined, reset('verticalAlign', 'ap-vertical-align'))),
       h('div', { class: 'color-row' }, [
-        gateItem(ctx, 'ap-color', field(tr(ctx, 'propertyPanel.k214'), colorTrigger(o.color, v => patch({ color: v }), tr(ctx, 'propertyPanel.k215')), undefined, reset('color', 'ap-color'))),
-        gateItem(ctx, 'ap-bg-color', field(tr(ctx, 'propertyPanel.k216'), colorTrigger(o.backgroundColor, v => patch({ backgroundColor: v }), tr(ctx, 'propertyPanel.k217')), undefined, reset('backgroundColor', 'ap-bg-color'))),
+        gateItem(ctx, 'ap-color', field(tr(ctx, 'propertyPanel.k214'), h('div', { style: { display: 'flex', alignItems: 'center' } }, [
+          colorTrigger(o.color, v => patch({ color: v }), tr(ctx, 'propertyPanel.k215')),
+          renderFxBindingButton(ctx, {
+            propKey: 'color',
+            dynamic: o.dynamic,
+            designData: ctx.host.designData?.[0],
+            onUpdateDynamic: next => patch({ dynamic: next }),
+          }),
+        ]), undefined, reset('color', 'ap-color'))),
+        gateItem(ctx, 'ap-bg-color', field(tr(ctx, 'propertyPanel.k216'), h('div', { style: { display: 'flex', alignItems: 'center' } }, [
+          colorTrigger(o.backgroundColor, v => patch({ backgroundColor: v }), tr(ctx, 'propertyPanel.k217')),
+          renderFxBindingButton(ctx, {
+            propKey: 'backgroundColor',
+            dynamic: o.dynamic,
+            designData: ctx.host.designData?.[0],
+            onUpdateDynamic: next => patch({ dynamic: next }),
+          }),
+        ]), undefined, reset('backgroundColor', 'ap-bg-color'))),
       ]),
+      gateItem(ctx, 'ap-font-style', selectField(ctx, tr(ctx, 'propertyPanel.fontStyle'), String(o.fontStyle ?? 'normal'), [
+        { value: 'normal', label: tr(ctx, 'propertyPanel.fontStyleNormal') }, { value: 'italic', label: tr(ctx, 'propertyPanel.fontStyleItalic') },
+      ], v => patch({ fontStyle: v === 'italic' ? 'italic' : undefined }), undefined, reset('fontStyle', 'ap-font-style'))),
+      gateItem(ctx, 'ap-opacity', field(tr(ctx, 'propertyPanel.opacity'), h('div', { style: { display: 'flex', alignItems: 'center' } }, [
+        stepper({ value: o.opacity, min: 0, max: 1, step: 0.1, onCommit: v => patch({ opacity: v }) }),
+        renderFxBindingButton(ctx, {
+          propKey: 'opacity',
+          dynamic: o.dynamic,
+          designData: ctx.host.designData?.[0],
+          onUpdateDynamic: next => patch({ dynamic: next }),
+        }),
+      ]), undefined, reset('opacity', 'ap-opacity'))),
+      gateItem(ctx, 'ap-border-radius', field(tr(ctx, 'propertyPanel.borderRadius'), h('div', { style: { display: 'flex', alignItems: 'center' } }, [
+        stepper({ value: o.borderRadius, min: 0, max: 50, step: 0.5, onCommit: v => patch({ borderRadius: v || undefined }) }),
+        renderFxBindingButton(ctx, {
+          propKey: 'borderRadius',
+          dynamic: o.dynamic,
+          designData: ctx.host.designData?.[0],
+          onUpdateDynamic: next => patch({ dynamic: next }),
+        }),
+      ]), undefined, reset('borderRadius', 'ap-border-radius'))),
       gateItem(ctx, 'ap-line-height', numField(ctx, tr(ctx, 'propertyPanel.k218'), o.lineHeight, v => patch({ lineHeight: v || undefined }), { min: 0, max: 100 }, reset('lineHeight', 'ap-line-height'))),
       gateItem(ctx, 'ap-letter-spacing', numField(ctx, tr(ctx, 'propertyPanel.k219'), o.letterSpacing, v => patch({ letterSpacing: v || undefined }), { min: 0, max: 20, step: 0.5 }, reset('letterSpacing', 'ap-letter-spacing'))),
       gateItem(ctx, 'ap-text-fit', selectField(ctx, tr(ctx, 'propertyPanel.k220'), resolveElementTextFit(type, o), [
@@ -456,6 +517,19 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         gateItem(ctx, 'ad-fixed-position', switchField(ctx, tr(ctx, 'propertyPanel.k292'), !!o.fixed, v => patch({ fixed: v }), reset('fixed', 'ad-fixed-position'))),
       ]),
       gateItem(ctx, 'ad-z-index', numField(ctx, tr(ctx, 'propertyPanel.k293'), o.zIndex, v => patch({ zIndex: v }), { min: 0, max: 999 }, reset('zIndex', 'ad-z-index'))),
+      gateItem(ctx, 'ad-print-on', selectField(ctx, tr(ctx, 'propertyPanel.printOn'), String(o.printOn ?? 'all'), [
+        { value: 'all', label: tr(ctx, 'propertyPanel.printOnAll') },
+        { value: 'firstPage', label: tr(ctx, 'propertyPanel.printOnFirst') },
+        { value: 'lastPage', label: tr(ctx, 'propertyPanel.printOnLast') },
+        { value: 'notFirstPage', label: tr(ctx, 'propertyPanel.printOnNotFirst') },
+        { value: 'oddPages', label: tr(ctx, 'propertyPanel.printOnOdd') },
+        { value: 'evenPages', label: tr(ctx, 'propertyPanel.printOnEven') },
+      ], v => patch({ printOn: v === 'all' ? undefined : (v as any) }), undefined, reset('printOn', 'ad-print-on'))),
+      renderVisualRulesEditor(ctx, {
+        rules: o.rules,
+        designData: ctx.host.designData?.[0],
+        onUpdateRules: next => patch({ rules: next }),
+      }),
       h('div', { class: 'pd-field' }, [
         h('label', { class: 'pd-label', text: tr(ctx, 'propertyPanel.dynamicRules') }),
         h('textarea', {
@@ -464,7 +538,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
           onChange: (ev: Event) => {
             const input = ev.target as HTMLTextAreaElement
             try {
-              patch({ dynamic: parseDynamicRules(input.value) })
+              patch({ dynamic: parseDynamicRules(input.value, type) })
               input.removeAttribute('data-invalid')
               const error = input.parentElement?.querySelector('.dynamic-editor-error')
               if (error) error.textContent = tr(ctx, 'dynamicEditor.hint')

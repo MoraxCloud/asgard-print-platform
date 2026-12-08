@@ -1,0 +1,317 @@
+import { describe, expect, it } from 'vitest'
+import { safeEval } from './expression-eval.js'
+import { isPageTemplateVisible } from '../print/multi-template.js'
+import { bindData } from './data-binder.js'
+import { generateHtml } from './html-generator.js'
+import {
+  applyDynamicPatchValue,
+  assertDynamicOptionValue,
+  assertSafeExpressionDepth,
+  evaluateDynamicRules,
+  isValidDynamicTargetKey,
+  resolvePrintOnVisibility,
+  type DynamicRule,
+} from './dynamic-rules.js'
+import { defineElementPlugin, registerElementPlugin } from '../designer/element-plugin-registry.js'
+import type { PageLayout, TemplateData } from './types.js'
+
+function makeBaseTemplate(elements: TemplateData['elements'], extra?: Partial<TemplateData>): TemplateData {
+  return {
+    paperSize: 'A4',
+    orientation: 'portrait',
+    margins: { top: 10, right: 10, bottom: 10, left: 10 },
+    header: { height: 10, elements: [] },
+    footer: { height: 10, elements: [] },
+    elements,
+    ...extra,
+  }
+}
+
+describe('Phase 1 纯声明式规则引擎（options.rules + 点号路径 + 表格行/格 + 两阶段页码 + 安全加固）', () => {
+  it('options.rules 支持嵌套条件树、stopOnMatch 与 = 表达式求值', () => {
+    const rules: DynamicRule[] = [
+      {
+        id: 'r1',
+        when: {
+          logic: 'and',
+          conditions: [
+            { field: 'status', op: 'eq', value: 'OVERDUE' },
+            { field: 'amount', op: 'gt', value: 1000 },
+          ],
+        },
+        set: {
+          color: '#dc2626',
+          fontWeight: 'bold',
+          fontStyle: 'italic',
+          opacity: 0.9,
+          borderRadius: 3,
+          'borders.bottom.color': '#dc2626',
+          formatter: "=title + '（逾期）'",
+        },
+        stopOnMatch: true,
+      },
+      {
+        id: 'r2',
+        when: { field: 'amount', op: 'gt', value: 0 },
+        set: { color: '#16a34a' },
+      },
+    ]
+
+    const tpl = makeBaseTemplate([
+      {
+        id: 't1',
+        type: 'text',
+        options: { left: 0, top: 0, width: 60, height: 10, formatter: '{title}', color: '#333333', rules },
+      },
+    ])
+
+    const bound = bindData(tpl, { status: 'OVERDUE', amount: 2500, title: '应收款' })
+    const opts = bound.elements[0]!.options
+    expect(opts.color).toBe('#dc2626')
+    expect(opts.fontWeight).toBe('bold')
+    expect(opts.fontStyle).toBe('italic')
+    expect(opts.opacity).toBe(0.9)
+    expect(opts.borderRadius).toBe(3)
+    expect(opts.formatter).toBe('应收款（逾期）')
+    // 点号路径自动补齐兄弟默认值 width=0.75, style='solid'
+    expect(opts.borders.bottom).toEqual({ width: 0.75, style: 'solid', color: '#dc2626' })
+
+    const html = generateHtml(bound, [{ pageIndex: 0, sections: [{ elementId: 't1', type: 'element' }] }])
+    expect(html).toContain('font-style:italic')
+    expect(html).toContain('opacity:0.9')
+    expect(html).toContain('border-radius:3mm')
+    expect(html).toContain('border-bottom:0.75pt solid #dc2626')
+  })
+
+  it('表格行/单元格级动态规则：隐藏行同步排除出总计聚合，且支持 $rowIndex 斑马纹与单格标红', () => {
+    const tpl = makeBaseTemplate([
+      {
+        id: 'tbl-1',
+        type: 'table',
+        options: {
+          left: 0, top: 0, width: 160, height: 30,
+          tableMode: 'dynamic',
+          dataSource: 'items',
+          tableColWidths: [60, 50, 50],
+          tableRows: [
+            {
+              id: 'rh', type: 'header', height: 8, repeatOnPage: true,
+              cells: [
+                { id: 'h1', formatter: '品名' },
+                { id: 'h2', formatter: '状态' },
+                { id: 'h3', formatter: '金额' },
+              ],
+            },
+            {
+              id: 'rd', type: 'data', height: 8,
+              rules: [
+                {
+                  when: { field: 'status', op: 'eq', value: 'VOID' },
+                  set: { visible: false },
+                  stopOnMatch: true,
+                },
+                {
+                  when: '$rowIndex % 2 === 1',
+                  set: { backgroundColor: '#f8fafc' },
+                },
+              ],
+              cells: [
+                { id: 'd1', formatter: '{name}' },
+                {
+                  id: 'd2', formatter: '{status}',
+                  rules: [
+                    { when: { field: 'hideStatus', op: 'eq', value: true }, set: { visible: false } },
+                  ],
+                },
+                {
+                  id: 'd3', formatter: '{amount}',
+                  rules: [
+                    {
+                      when: { field: 'amount', op: 'lt', value: 0 },
+                      set: { color: '#dc2626', fontWeight: 'bold', textDecoration: 'line-through', 'borders.bottom.color': '#dc2626' },
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              id: 'rs', type: 'summary', height: 8,
+              cells: [
+                { id: 's1', formatter: '合计', colspan: 2 },
+                { id: 's2', merged: true },
+                { id: 's3', formatter: '{SUM(amount)}' },
+              ],
+            },
+          ],
+        },
+      },
+    ])
+
+    const bound = bindData(tpl, {
+      items: [
+        { name: '正常商品A', status: 'OK', amount: 100, hideStatus: false },
+        { name: '作废商品B', status: 'VOID', amount: 500, hideStatus: false },
+        { name: '退款冲红C', status: 'REFUND', amount: -30, hideStatus: true },
+      ],
+    })
+
+    const rows = bound.elements[0]!.options._renderRows
+    // 1 header + 2 visible data rows + 1 summary = 4 rows（作废商品B 被过滤）
+    expect(rows).toHaveLength(4)
+    expect(rows[1].cells[0].content).toBe('正常商品A')
+    expect(rows[2].cells[0].content).toBe('退款冲红C')
+    // cell.visible = false 清空内容但保留格框
+    expect(rows[2].cells[1].content).toBe('')
+    // 负金额单元格命中标红 + 删除线 + 下边框
+    expect(rows[2].cells[2].color).toBe('#dc2626')
+    expect(rows[2].cells[2].textDecoration).toBe('line-through')
+    expect(rows[2].cells[2].borders.bottom.color).toBe('#dc2626')
+    // 总计只聚合可见行：100 + (-30) = 70（不包含被隐藏的 500）
+    expect(rows[3].cells[2].content).toBe('70')
+  })
+
+  it('两阶段页码求值与 printOn：页脚/固定印章仅末页显示，正文流式元素禁止用页码改几何', () => {
+    const tpl = makeBaseTemplate(
+      [
+        {
+          id: 'stamp',
+          type: 'text',
+          options: { left: 120, top: 200, width: 40, height: 15, fixed: true, formatter: '财务专用章', printOn: 'lastPage' },
+        },
+        {
+          id: 'body-color',
+          type: 'text',
+          options: {
+            left: 0, top: 10, width: 60, height: 10, formatter: '正文',
+            rules: [{ when: 'pageIndex === totalPages', set: { color: '#2563eb' } }],
+          },
+        },
+        {
+          id: 'bad-flow',
+          type: 'text',
+          options: {
+            left: 0, top: 30, width: 60, height: 10, formatter: '非法页码显隐',
+            rules: [{ when: 'pageIndex === 1', set: { visible: false } }],
+          },
+        },
+      ],
+      {
+        footer: {
+          height: 10,
+          elements: [
+            {
+              id: 'ftr-first',
+              type: 'text',
+              options: { left: 0, top: 0, width: 60, height: 8, formatter: '首页专属页脚', printOn: 'firstPage' },
+            },
+          ],
+        },
+      },
+    )
+
+    const bound = bindData(tpl, {})
+    // 正文流式元素试图用 pageIndex 改 visible 会被拒绝并记录诊断
+    expect(bound._dynamicDiagnostics?.some(d => d.elementId === 'bad-flow')).toBe(true)
+
+    const layouts: PageLayout[] = [
+      { pageIndex: 0, sections: [{ elementId: 'stamp', type: 'element' }, { elementId: 'body-color', type: 'element' }] },
+      { pageIndex: 1, sections: [{ elementId: 'stamp', type: 'element' }, { elementId: 'body-color', type: 'element' }] },
+    ]
+    const html = generateHtml(bound, layouts, {})
+    const [page1Html, page2Html] = html.split('<section class="print-page"').slice(1)
+
+    // 第 1 页：有首页页脚，无末页印章，正文未变蓝
+    expect(page1Html).toContain('首页专属页脚')
+    expect(page1Html).not.toContain('财务专用章')
+    expect(page1Html).not.toContain('#2563eb')
+
+    // 第 2 页（末页）：无首页页脚，有末页印章，正文变蓝
+    expect(page2Html).not.toContain('首页专属页脚')
+    expect(page2Html).toContain('财务专用章')
+    expect(page2Html).toContain('#2563eb')
+  })
+
+  it('插件元素 optionMeta 声明的属性自动允许动态控制', () => {
+    const dispose = registerElementPlugin(defineElementPlugin({
+      id: 'test-badge-plugin',
+      version: '1.0.0',
+      kinds: [{
+        type: 'customBadge',
+        label: '徽章',
+        optionMeta: {
+          badgeTheme: { kind: 'text' },
+        },
+      }],
+    }))
+    try {
+      expect(isValidDynamicTargetKey('badgeTheme', 'customBadge')).toBe(true)
+      expect(isValidDynamicTargetKey('badgeTheme', 'text')).toBe(false)
+      expect(isValidDynamicTargetKey('tableRows', 'customBadge')).toBe(false)
+    } finally {
+      dispose()
+    }
+  })
+
+  it('安全加固：拦截 CSS 注入、javascript URL、原型链路径与超深 AST', () => {
+    expect(() => assertDynamicOptionValue('color', 'red; background: url(http://evil)')).toThrow(/不安全的颜色值/)
+    expect(() => assertDynamicOptionValue('src', 'javascript:alert(1)')).toThrow(/不安全的资源地址/)
+    expect(() => assertDynamicOptionValue('fontFamily', 'SimSun; } body { display:none')).toThrow(/不安全的 CSS/)
+    expect(isValidDynamicTargetKey('borders.__proto__.color')).toBe(false)
+    expect(() => applyDynamicPatchValue({}, 'borders.constructor.color', '#000')).toThrow(/非法路径/)
+
+    const deepExpr = '('.repeat(40) + '1 + 2' + ')'.repeat(40)
+    expect(() => assertSafeExpressionDepth('1' + ' + 1'.repeat(40))).toThrow(/嵌套深度超限/)
+    void deepExpr
+
+    const tooManyRules = Array.from({ length: 55 }, () => ({ when: 'true', set: { color: '#000' } }))
+    const res = evaluateDynamicRules(tooManyRules, {})
+    expect(res.errors[0]).toMatch(/规则数量超限/)
+
+    expect(resolvePrintOnVisibility('oddPages', 1, 3)).toBe(true)
+    expect(resolvePrintOnVisibility('evenPages', 1, 3)).toBe(false)
+  })
+
+  it('Phase 3：纯 AST 业务函数 CASE / IN / CONTAINS / MATCH（含 ReDoS 防护）与多页整页显隐', () => {
+    expect(safeEval("CASE(level, 'A', '#16a34a', 'B', '#f59e0b', '#64748b')", { level: 'B' })).toBe('#f59e0b')
+    expect(safeEval("CASE(level, 'A', '优', '默认')", { level: 'Z' })).toBe('默认')
+    expect(safeEval("IN(status, 'PAID', 'SHIPPED')", { status: 'PAID' })).toBe(true)
+    expect(safeEval("IN(status, 'PAID', 'SHIPPED')", { status: 'DRAFT' })).toBe(false)
+    expect(safeEval("CONTAINS(title, '加急')", { title: '加急订单' })).toBe(true)
+    expect(safeEval("MATCH(code, '^PO-\\\\d+$')", { code: 'PO-2026' })).toBe(true)
+    // 灾难性嵌套量词直接拦截返回 false
+    expect(safeEval("MATCH(s, '(a+)+$')", { s: 'aaaaaaaaaaaaaaaaaaaa!' })).toBe(false)
+
+    // 多页面模板整页可见性（page.dynamic.visible / page.rules）
+    const attachmentPage = makeBaseTemplate([], {
+      name: '附件页',
+      dynamic: { visible: 'hasAttachment === true' },
+    })
+    expect(isPageTemplateVisible(attachmentPage, { hasAttachment: false })).toBe(false)
+    expect(isPageTemplateVisible(attachmentPage, { hasAttachment: true })).toBe(true)
+
+    const rulePage = makeBaseTemplate([], {
+      name: '规则控制页',
+      rules: [{ when: { field: 'skipCover', op: 'eq', value: true }, set: { visible: false } }],
+    })
+    expect(isPageTemplateVisible(rulePage, { skipCover: true })).toBe(false)
+    expect(isPageTemplateVisible(rulePage, { skipCover: false })).toBe(true)
+
+    // 页级 pageBackground 与 watermark.color / watermark.text / watermark.visible 动态规则
+    const styledPage = makeBaseTemplate([], {
+      pageBackground: '#ffffff',
+      watermark: { enabled: true, text: '草稿', color: '#cccccc', opacity: 0.2 } as any,
+      dynamic: { pageBackground: "urgent ? '#fff7ed' : '#ffffff'" },
+      rules: [
+        {
+          when: { field: 'urgent', op: 'eq', value: true },
+          set: { 'watermark.color': '#dc2626', 'watermark.text': '加急件', 'watermark.opacity': 0.35 },
+        },
+      ],
+    })
+    const boundPage = bindData(styledPage, { urgent: true })
+    expect(boundPage.pageBackground).toBe('#fff7ed')
+    expect((boundPage.watermark as any)?.color).toBe('#dc2626')
+    expect((boundPage.watermark as any)?.text).toBe('加急件')
+    expect((boundPage.watermark as any)?.opacity).toBe(0.35)
+  })
+})

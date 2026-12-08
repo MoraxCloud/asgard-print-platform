@@ -69,6 +69,32 @@ const FORMAT_FUNCTIONS: Record<string, (...args: any[]) => any> = {
   ROUNDDOWN: roundDown,
   FLOOR: roundDown,
   ROUNDBANK: roundHalfEven,
+  // 多分支与集合/匹配纯函数（零 JS eval，ReDoS 防护）
+  CASE: (target: any, ...pairs: any[]) => {
+    for (let i = 0; i + 1 < pairs.length; i += 2) {
+      if (target === pairs[i]) return pairs[i + 1]
+    }
+    return pairs.length % 2 === 1 ? pairs[pairs.length - 1] : ''
+  },
+  IN: (target: any, ...items: any[]) => {
+    const list = items.length === 1 && Array.isArray(items[0]) ? items[0] : items
+    return list.includes(target)
+  },
+  CONTAINS: (source: any, search: any) => {
+    if (Array.isArray(source)) return source.includes(search)
+    if (source == null || search == null) return false
+    return String(source).includes(String(search))
+  },
+  MATCH: (source: any, pattern: any) => {
+    if (source == null || typeof pattern !== 'string' || pattern.length === 0 || pattern.length > 128) return false
+    // 拦截典型灾难性回溯嵌套量词（防 ReDoS）
+    if (/\([^)]*[+*][^)]*\)[+*?]/.test(pattern)) return false
+    try {
+      return new RegExp(pattern).test(String(source))
+    } catch {
+      return false
+    }
+  },
 }
 
 for (const [name, fn] of Object.entries(FORMAT_FUNCTIONS)) {
