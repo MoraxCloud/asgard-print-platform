@@ -77,7 +77,7 @@ description: 用于在各类宿主中集成 @worm-print-platform/canvas（零框
 4. 渲染数据组装功能：按模板 id + 业务单据 id 组装 `printData`，返回 `{templateJson, printData, baseUrl}`（链路 A / C 共用）。
 5. 链路 B：代理 `services/render` 的 PDF 端点，注入 `X-Render-Key`，组装业务数据后透传。
 
-链路 C 的打印机、份数、纸张等打印配置由宿主前端按模板维护（如 localStorage：模板 ID → 打印选项），随打印请求下发；客户端不持久化业务打印配置。
+链路 C 的打印机、份数、纸张等打印配置由宿主前端按模板维护（如 localStorage：模板 ID → 打印选项），随打印请求下发；客户端不持久化业务打印配置。生产环境的鉴权配置见 `references/silent-print.md`「安全配对」，体检见 `worm-print-platform-security` 技能。
 
 完整代码骨架与真实案例拆解见 [全栈宿主集成指南](references/host-integration-guide.md)。
 
@@ -123,7 +123,7 @@ description: 用于在各类宿主中集成 @worm-print-platform/canvas（零框
 - 模板 JSON 与宿主元信息分离；列表/详情能正确回填 elements。
 - 链路 A 预览与打印用同一份 `templateJson + printData + baseUrl`。
 - 链路 B：密钥只在服务端/代理层，不进前端 bundle；render 服务 `/health` 可达，Linux 已装中文字体。
-- 链路 C：`PrintClient.connect()` 握手成功、`listPrinters()` 能枚举、`print()`/`printHtml()` 指定打印机/份数出纸；`BUSY` 时由宿主侧重试，客户端不排队。
+- 链路 C：`PrintClient.connect()` 握手成功、`listPrinters()` 能枚举、`print()`/`printHtml()` 指定打印机/份数出纸；`BUSY` 时由宿主侧重试，客户端不排队；生产鉴权与体检见「安全配对」和 `worm-print-platform-security` 技能。
 - 表格数据：明细 `fieldType:'list'`、列表达式用完整路径（如 `{goods.name}`）、printData 对应字段为数组。
 - 表格下方元素：没有跟随区容器。设计上位于分页表格/动态列表下方、横向相交且完整落在内容区内的普通元素，续页仍按**设计 top** 落位；表格末片若会压住它们，引擎把末尾行组移到新页。`fixed` 与 `repeatOnEveryPage` 元素不参与该预检；设计盒本身超出内容区的元素仍按续页光标流式排布。动态表格（`dataSource`）的 `height` 按画布展开态声明（表头 + data 行高 × 预览行数 + 小计/合计），不能只写静态行高合计，否则设计器保存回写实测高后下方元素会随实际高度重排。验收要保存后重新打开再预览一次，确认两版落位符合预期。
 - 码图净空：`hline` / `vline` 不得横穿 `barcode` / `qrcode`（`print_inspect_layout` 的 `LINE_OVER_CODE` 为 error）；码底边与下方分隔线/文字至少留 1mm，避免出纸后压线压字。

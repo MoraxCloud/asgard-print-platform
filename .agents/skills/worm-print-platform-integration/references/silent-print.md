@@ -111,6 +111,8 @@ await client.print(templateJson, data, { paperSize: { width: 58000, height: 1800
 
 客户端默认关闭安全开关（开箱即用，仅绑定回环）。共享电脑/不可信网页可开启安全开关：客户端生成随机配对 token 在配置窗口展示，宿主页面调用一次 `client.pair(token)`（token 存 localStorage，后续自动携带）。未配对或 token 错误被客户端拒绝（`UNAUTHORIZED`）；白名单非空时还校验浏览器 `Origin`。
 
+**生产接入推荐开启鉴权**：设 `securityEnabled: true`、配置非空的 `allowedOrigins` 白名单，token 不写入仓库、前端产物或日志。demos 不开启鉴权仅为本地测试便利，不作为生产范例。需要体检时见 `worm-print-platform-security` 技能。
+
 ### 自动重连
 
 - 断线后 SDK 固定退避重连，客户端重启后自动恢复。
