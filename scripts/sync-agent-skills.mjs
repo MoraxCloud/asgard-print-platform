@@ -20,6 +20,7 @@ export const SYNC_SKILL_NAMES = [
   'worm-print-platform-integration',
   'worm-print-platform-mcp',
   'worm-print-platform-i18n',
+  'worm-print-platform-security',
 ]
 
 /** 递归收集目录下所有文件的相对路径与内容。 */

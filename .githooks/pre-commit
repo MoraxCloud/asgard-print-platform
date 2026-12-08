@@ -9,4 +9,5 @@ node scripts/sync-agent-skills.mjs || {
 }
 git add .agents/skills/worm-print-platform-integration \
         .agents/skills/worm-print-platform-mcp \
-        .agents/skills/worm-print-platform-i18n
+        .agents/skills/worm-print-platform-i18n \
+        .agents/skills/worm-print-platform-security

@@ -1,6 +1,7 @@
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 
@@ -73,10 +74,21 @@ test('源目录缺失返回 2，且不触碰目标', () => {
   assert.equal(readFileSync(join(root, '.agents/skills/demo/SKILL.md'), 'utf8'), 'keep')
 })
 
-test('默认白名单为三个官方技能', () => {
+test('默认白名单为四个官方技能', () => {
   assert.deepEqual(SYNC_SKILL_NAMES, [
     'worm-print-platform-integration',
     'worm-print-platform-mcp',
     'worm-print-platform-i18n',
+    'worm-print-platform-security',
   ])
+})
+
+test('skills/ 下所有官方技能都登记在同步白名单', () => {
+  const repoRoot = fileURLToPath(new URL('../', import.meta.url))
+  const dirs = readdirSync(join(repoRoot, 'skills'), { withFileTypes: true })
+    .filter(e => e.isDirectory() && e.name.startsWith('worm-print-platform-'))
+    .map(e => e.name)
+  for (const name of dirs) {
+    assert.ok(SYNC_SKILL_NAMES.includes(name), `${name} 未登记 SYNC_SKILL_NAMES`)
+  }
 })
