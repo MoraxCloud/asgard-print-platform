@@ -529,6 +529,8 @@ function bindTableData(el: TemplateElement, data: Record<string, any>, diagnosti
   // bodyRows 中 data 展开行的起始索引（= header 行数），分页按页切片后据此截取当页数据行上下文
   let dataStartIdx = -1
   let hasDataTemplate = false
+  // 无 data 模板行时的兜底汇总列表在循环外预计算一次，避免每行重复 map 分配
+  const fallbackSummaryRows = key ? list.map(item => ({ ...item, [key]: item })) : list
 
   for (const row of rows) {
     if (mode === 'dynamic' && row.type === 'data') {
@@ -548,7 +550,7 @@ function bindTableData(el: TemplateElement, data: Record<string, any>, diagnosti
       if (dataStartIdx < 0) dataStartIdx = renderRows.length
       continue
     }
-    const summaryRows = hasDataTemplate ? visibleSummaryRows : (key ? list.map(item => ({ ...item, [key]: item })) : list)
+    const summaryRows = hasDataTemplate ? visibleSummaryRows : fallbackSummaryRows
     if (mode === 'dynamic' && row.type === 'subtotal') {
       const subCtx = { rows: summaryRows, ...data }
       const { visible, resolvedRow } = resolveRowWithDynamic(row, subCtx, el.id, diagnostics)

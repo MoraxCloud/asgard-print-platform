@@ -517,14 +517,17 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         gateItem(ctx, 'ad-fixed-position', switchField(ctx, tr(ctx, 'propertyPanel.k292'), !!o.fixed, v => patch({ fixed: v }), reset('fixed', 'ad-fixed-position'))),
       ]),
       gateItem(ctx, 'ad-z-index', numField(ctx, tr(ctx, 'propertyPanel.k293'), o.zIndex, v => patch({ zIndex: v }), { min: 0, max: 999 }, reset('zIndex', 'ad-z-index'))),
-      gateItem(ctx, 'ad-print-on', selectField(ctx, tr(ctx, 'propertyPanel.printOn'), String(o.printOn ?? 'all'), [
-        { value: 'all', label: tr(ctx, 'propertyPanel.printOnAll') },
-        { value: 'firstPage', label: tr(ctx, 'propertyPanel.printOnFirst') },
-        { value: 'lastPage', label: tr(ctx, 'propertyPanel.printOnLast') },
-        { value: 'notFirstPage', label: tr(ctx, 'propertyPanel.printOnNotFirst') },
-        { value: 'oddPages', label: tr(ctx, 'propertyPanel.printOnOdd') },
-        { value: 'evenPages', label: tr(ctx, 'propertyPanel.printOnEven') },
-      ], v => patch({ printOn: v === 'all' ? undefined : (v as PrintOnMode) }), undefined, reset('printOn', 'ad-print-on'))),
+      // 与出纸端 canHideOnPage 一致：仅页眉/页脚/固定定位/每页重复元素展示 printOn，避免正文流式元素设置后静默无效
+      (el.zone === 'header' || el.zone === 'footer' || o.fixed === true || o.repeatOnEveryPage === true)
+        ? gateItem(ctx, 'ad-print-on', selectField(ctx, tr(ctx, 'propertyPanel.printOn'), String(o.printOn ?? 'all'), [
+            { value: 'all', label: tr(ctx, 'propertyPanel.printOnAll') },
+            { value: 'firstPage', label: tr(ctx, 'propertyPanel.printOnFirst') },
+            { value: 'lastPage', label: tr(ctx, 'propertyPanel.printOnLast') },
+            { value: 'notFirstPage', label: tr(ctx, 'propertyPanel.printOnNotFirst') },
+            { value: 'oddPages', label: tr(ctx, 'propertyPanel.printOnOdd') },
+            { value: 'evenPages', label: tr(ctx, 'propertyPanel.printOnEven') },
+          ], v => patch({ printOn: v === 'all' ? undefined : (v as PrintOnMode) }), undefined, reset('printOn', 'ad-print-on')))
+        : '',
       renderVisualRulesEditor(ctx, {
         rules: o.rules,
         designData: ctx.host.designData?.[0],

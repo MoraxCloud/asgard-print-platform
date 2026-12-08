@@ -47,7 +47,11 @@ const RULE_OPERATORS: ReadonlyArray<{ value: RuleConditionOperator; labelKey: st
   { value: 'gte', labelKey: 'dynamicEditor.op.gte' },
   { value: 'lt', labelKey: 'dynamicEditor.op.lt' },
   { value: 'lte', labelKey: 'dynamicEditor.op.lte' },
+  { value: 'in', labelKey: 'dynamicEditor.op.in' },
+  { value: 'notIn', labelKey: 'dynamicEditor.op.notIn' },
   { value: 'contains', labelKey: 'dynamicEditor.op.contains' },
+  { value: 'startsWith', labelKey: 'dynamicEditor.op.startsWith' },
+  { value: 'endsWith', labelKey: 'dynamicEditor.op.endsWith' },
   { value: 'empty', labelKey: 'dynamicEditor.op.empty' },
   { value: 'notEmpty', labelKey: 'dynamicEditor.op.notEmpty' },
 ]
@@ -87,8 +91,9 @@ function coerceTargetValue(propKey: string, raw: string): unknown {
 function coerceCompareValue(raw: string): unknown {
   if (raw === 'true') return true
   if (raw === 'false') return false
-  if (raw !== '' && !Number.isNaN(Number(raw)) && /^-?\d+(?:\.\d+)?$/.test(raw.trim())) {
-    return Number(raw)
+  const trimmed = raw.trim()
+  if (trimmed !== '' && /^-?\d+(?:\.\d+)?$/.test(trimmed)) {
+    return Number(trimmed)
   }
   return raw
 }
