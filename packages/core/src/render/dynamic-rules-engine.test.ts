@@ -8,6 +8,7 @@ import {
   assertDynamicOptionValue,
   assertSafeExpressionDepth,
   evaluateDynamicRules,
+  evaluateRuleCondition,
   isValidDynamicTargetKey,
   resolvePrintOnVisibility,
   type DynamicRule,
@@ -313,5 +314,59 @@ describe('Phase 1 纯声明式规则引擎（options.rules + 点号路径 + 表�
     expect((boundPage.watermark as any)?.color).toBe('#dc2626')
     expect((boundPage.watermark as any)?.text).toBe('加急件')
     expect((boundPage.watermark as any)?.opacity).toBe(0.35)
+  })
+
+  it('PR 审查回归：全隐藏表格 dataStartIdx、bindList 不可变性、MATCH 嵌套 ReDoS 与 eq/neq 互斥', () => {
+    // 1. 表格所有数据行均被 row.visible=false 隐藏时，_dataStartIdx 应等于表头行数（1），而非 -1 或包含汇总行
+    const allHiddenTable = makeBaseTemplate([
+      {
+        id: 'tbl-all-hidden',
+        type: 'table',
+        options: {
+          left: 10, top: 10, width: 100, height: 30,
+          dataSource: 'items',
+          tableRows: [
+            { type: 'header', height: 8, cells: [{ formatter: '品名' }] },
+            {
+              type: 'data', height: 8,
+              rules: [{ when: { field: 'qty', op: 'gt', value: 0 }, set: { visible: false } }],
+              cells: [{ formatter: '{name}' }],
+            },
+            { type: 'summary', height: 8, cells: [{ formatter: '总计：{COUNT(name)}' }] },
+          ],
+        },
+      },
+    ])
+    const boundTbl = bindData(allHiddenTable, { items: [{ name: 'A', qty: 1 }, { name: 'B', qty: 2 }] })
+    const tblOpts = boundTbl.elements[0]!.options as any
+    expect(tblOpts._dataStartIdx).toBe(1)
+    expect(tblOpts._dataRowCtx).toHaveLength(0)
+
+    // 2. 复用同一 template 多次 bindData 不原地污染原模板 el.options
+    const reusable = makeBaseTemplate([
+      {
+        id: 't-reuse',
+        type: 'text',
+        options: {
+          left: 10, top: 10, width: 50, height: 10, color: '#000000',
+          rules: [{ when: { field: 'flag', op: 'eq', value: true }, set: { color: '#ff0000', visible: false } }],
+        },
+      },
+    ])
+    const first = bindData(reusable, { flag: true })
+    expect(first.elements).toHaveLength(0)
+    expect(reusable.elements[0]!.options.color).toBe('#000000')
+    expect(reusable.elements[0]!.options.visible).toBeUndefined()
+    const second = bindData(reusable, { flag: false })
+    expect(second.elements).toHaveLength(1)
+    expect(second.elements[0]!.options.color).toBe('#000000')
+
+    // 3. MATCH 拦截跨括号嵌套量词（如 ((a|b)*c)*）及高密度量词
+    expect(safeEval("MATCH(s, '((a|b)*c)*$')", { s: 'ababababab!' })).toBe(false)
+    expect(safeEval("MATCH(s, 'a*b*c*d*e*f*g*h*i*j*k*')", { s: 'abc' })).toBe(false)
+
+    // 4. eq 与 neq 在 NaN 边界下严格互补
+    expect(evaluateRuleCondition({ field: 'x', op: 'eq', value: Number.NaN }, { x: Number.NaN })).toBe(true)
+    expect(evaluateRuleCondition({ field: 'x', op: 'neq', value: Number.NaN }, { x: Number.NaN })).toBe(false)
   })
 })

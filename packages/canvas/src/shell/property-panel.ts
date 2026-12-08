@@ -15,7 +15,7 @@ import {
   resolveCellGroupMode, matchKeywords,
 } from '@worm-print-platform/core/designer'
 import { computeMaxColumns } from '@worm-print-platform/core'
-import type { BorderPreset, ElementBorderFieldKey, ElementBorderSide, ElementOptions, RuntimeElement } from '@worm-print-platform/core/designer'
+import type { BorderPreset, ElementBorderFieldKey, ElementBorderSide, ElementOptions, PrintOnMode, RuntimeElement } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
 import type { El } from '../core/h'
 import { iconSvg } from '../core/icons'
@@ -524,7 +524,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         { value: 'notFirstPage', label: tr(ctx, 'propertyPanel.printOnNotFirst') },
         { value: 'oddPages', label: tr(ctx, 'propertyPanel.printOnOdd') },
         { value: 'evenPages', label: tr(ctx, 'propertyPanel.printOnEven') },
-      ], v => patch({ printOn: v === 'all' ? undefined : (v as any) }), undefined, reset('printOn', 'ad-print-on'))),
+      ], v => patch({ printOn: v === 'all' ? undefined : (v as PrintOnMode) }), undefined, reset('printOn', 'ad-print-on'))),
       renderVisualRulesEditor(ctx, {
         rules: o.rules,
         designData: ctx.host.designData?.[0],

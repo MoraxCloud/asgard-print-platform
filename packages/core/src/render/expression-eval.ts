@@ -48,6 +48,45 @@ class RenderEngine {
 
 const engine = new RenderEngine()
 
+/** 静态检测正则是否存在 ReDoS 高危模式（嵌套分组量词、相邻量词、量词总数超限） */
+function isSafeRegexPattern(pattern: string): boolean {
+  if (pattern.length === 0 || pattern.length > 128) return false
+  const quantifierCount = (pattern.match(/[*+?{]/g) || []).length
+  if (quantifierCount > 10) return false
+  // 禁止连续重复量词（如 ++ / ** / +* / {1,5}+）
+  if (/(?:[+*?]|\{\d+,?\d*\})\s*(?:[+*]|\{\d+,?\d*\})/.test(pattern)) return false
+  // O(n) 分组栈检测：任意嵌套分组内含量词且外层分组紧跟量词（如 (a+)+、((a|b)*c)*）一律拦截
+  const groupHasQuantifier: boolean[] = []
+  let inCharClass = false
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i]!
+    if (ch === '\\') { i++; continue }
+    if (inCharClass) {
+      if (ch === ']') inCharClass = false
+      continue
+    }
+    if (ch === '[') { inCharClass = true; continue }
+    if (ch === '(') {
+      groupHasQuantifier.push(false)
+      continue
+    }
+    if (ch === ')') {
+      const hadInnerQuantifier = groupHasQuantifier.pop() ?? false
+      const next = pattern[i + 1]
+      const followedByQuantifier = next === '*' || next === '+' || next === '{'
+      if (hadInnerQuantifier && followedByQuantifier) return false
+      if (hadInnerQuantifier && groupHasQuantifier.length > 0) {
+        groupHasQuantifier[groupHasQuantifier.length - 1] = true
+      }
+      continue
+    }
+    if (ch === '*' || ch === '+' || ch === '{') {
+      for (let g = 0; g < groupHasQuantifier.length; g++) groupHasQuantifier[g] = true
+    }
+  }
+  return true
+}
+
 // 扩展格式化函数
 const FORMAT_FUNCTIONS: Record<string, (...args: any[]) => any> = {
   MONEY: formatMoney,
@@ -86,9 +125,7 @@ const FORMAT_FUNCTIONS: Record<string, (...args: any[]) => any> = {
     return String(source).includes(String(search))
   },
   MATCH: (source: any, pattern: any) => {
-    if (source == null || typeof pattern !== 'string' || pattern.length === 0 || pattern.length > 128) return false
-    // 拦截典型灾难性回溯嵌套量词（防 ReDoS）
-    if (/\([^)]*[+*][^)]*\)[+*?]/.test(pattern)) return false
+    if (source == null || typeof pattern !== 'string' || !isSafeRegexPattern(pattern)) return false
     try {
       return new RegExp(pattern).test(String(source))
     } catch {

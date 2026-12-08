@@ -1,12 +1,24 @@
 import { z } from 'zod'
 import type { BuiltinElementType } from '@worm-print-platform/core/designer'
-import {
-  isValidDynamicTargetKey,
-  MAX_CONDITION_DEPTH,
-  MAX_RULES_PER_ELEMENT,
-} from '@worm-print-platform/core'
 import { OPTION_META, OPTION_KEYS } from '../option-meta.js'
 import type { OptionMeta } from '../units.js'
+
+const MAX_RULES_PER_ELEMENT = 50
+const MAX_CONDITION_DEPTH = 5
+const DYNAMIC_STRUCTURAL_BLACKLIST = new Set([
+  'id', 'type', 'printElementType', 'locked', 'dynamic', 'rules', 'script',
+  'tableRows', 'tableColWidths', 'dataSource', 'fields', 'rowStyler', 'styler',
+])
+const FORBIDDEN_PATH_SEGMENTS = new Set(['__proto__', 'prototype', 'constructor'])
+const SAFE_PATH_SEGMENT_RE = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/
+
+/** 契约层静态键安全检查：仅拦截结构黑名单与非法/原型链路径，不依赖运行时插件注册表 */
+function isSafeStaticDynamicKey(key: string): boolean {
+  if (!key || DYNAMIC_STRUCTURAL_BLACKLIST.has(key)) return false
+  const parts = key.split('.')
+  if (parts.length > 3) return false
+  return parts.every(part => SAFE_PATH_SEGMENT_RE.test(part) && !FORBIDDEN_PATH_SEGMENTS.has(part))
+}
 
 /** 主体内置元素类型：与 core `BuiltinElementType` 逐字对齐（文件末尾有双向漂移闸门） */
 export const elementTypeSchema = z.enum([
@@ -80,7 +92,7 @@ const dynamicRuleSchema = z.object({
   when: ruleConditionSchema,
   set: z.record(z.string(), z.unknown()).superRefine((record, ctx) => {
     for (const key of Object.keys(record)) {
-      if (!isValidDynamicTargetKey(key)) {
+      if (!isSafeStaticDynamicKey(key)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: [key],
@@ -145,7 +157,7 @@ const bordersSchema = z.object({
 const STRUCTURED_OVERRIDES: Record<string, z.ZodTypeAny> = {
   dynamic: z.record(z.string(), z.string()).superRefine((record, ctx) => {
     for (const key of Object.keys(record)) {
-      if (!isValidDynamicTargetKey(key)) {
+      if (!isSafeStaticDynamicKey(key)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: [key],

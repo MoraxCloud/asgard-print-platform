@@ -338,6 +338,14 @@ export function resolvePrintOnVisibility(
   }
 }
 
+/** 统一的宽松等值比较（含 NaN === NaN 与 -0 === +0），保证 eq 与 neq 严格互补 */
+function looseEquals(a: unknown, b: unknown): boolean {
+  if (a === b || Object.is(a, b)) return true
+  if (a == null || b == null) return false
+  if (typeof a !== typeof b) return false
+  return String(a) === String(b)
+}
+
 /** 求值单条规则条件（支持结构化条件树或纯 AST 表达式，零 JS eval） */
 export function evaluateRuleCondition(
   cond: RuleCondition,
@@ -361,8 +369,8 @@ export function evaluateRuleCondition(
   const actual = getByPath(data, cond.field)
   const expected = cond.value
   switch (cond.op) {
-    case 'eq': return actual === expected || (actual != null && expected != null && String(actual) === String(expected) && typeof actual === typeof expected)
-    case 'neq': return actual !== expected
+    case 'eq': return looseEquals(actual, expected)
+    case 'neq': return !looseEquals(actual, expected)
     case 'gt': return Number(actual) > Number(expected)
     case 'gte': return Number(actual) >= Number(expected)
     case 'lt': return Number(actual) < Number(expected)

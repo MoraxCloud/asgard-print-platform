@@ -81,4 +81,16 @@ describe('dynamic 契约与脚本移除', () => {
     expect(result.ok).toBe(false)
     expect(result.issues.some(issue => issue.path.includes('rules') && issue.message.includes('tableRows'))).toBe(true)
   })
+
+  it('不依赖运行时插件注册表：放行插件扩展属性键，同时拦截原型链污染路径', () => {
+    const extRes = validateTemplateJson(template({
+      rules: [{ when: 'true', set: { badgeTheme: 'warning' } }],
+    }))
+    expect(extRes.ok).toBe(true)
+
+    const protoRes = validateTemplateJson(template({
+      dynamic: { 'borders.__proto__.color': "'#000'" },
+    }))
+    expect(protoRes.ok).toBe(false)
+  })
 })

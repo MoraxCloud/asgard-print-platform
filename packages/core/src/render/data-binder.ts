@@ -59,7 +59,9 @@ export function bindData(
   const bindList = (list: TemplateElement[] | undefined, trackLayout: boolean): TemplateElement[] => {
     if (!Array.isArray(list)) return []
     const result: TemplateElement[] = []
-    for (const el of list) {
+    for (const rawEl of list) {
+      // 入口浅拷贝元素及 options，确保复用同一 template 多次 bindData 不污染入参
+      const el: TemplateElement = { ...rawEl, options: { ...rawEl.options } }
       const dynamic = el.options?.dynamic
       const rules = Array.isArray(el.options?.rules) ? (el.options.rules as DynamicRule[]) : undefined
       const hasDynamicRules = Boolean(dynamic || (rules && rules.length > 0))
@@ -570,6 +572,8 @@ function bindTableData(el: TemplateElement, data: Record<string, any>, diagnosti
         dataRowCtx.push(ctx)
         visibleSummaryRows.push(key ? { ...item, [key]: item } : item)
       }
+      // 全部数据行被 row.visible=false 隐藏时仍需锁定 dataStartIdx（= header 行数），避免下游切片错位
+      if (dataStartIdx < 0) dataStartIdx = renderRows.length
       continue
     }
     const summaryRows = hasDataTemplate ? visibleSummaryRows : (key ? list.map(item => ({ ...item, [key]: item })) : list)
