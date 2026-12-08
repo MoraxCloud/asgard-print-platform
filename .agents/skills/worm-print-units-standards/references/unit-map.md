@@ -35,6 +35,7 @@
 | `shrinkMinFontSize` | pt | 自动缩小下限 |
 | `borderWidth` / `borders.*.width` | pt | 元素与单元格边框 |
 | `contentPadding*` | mm | 内容内边距 |
+| `watermark.tileWidth/tileHeight` | mm | 水印瓦片尺寸；`tileUnit` 缺省按 px 解析并迁移 |
 | `tableColWidths` / 行高 / cell padding | mm | 表格几何 |
 | `barWidth` / `barQuietZone` / `qrQuietZone` | module | 条码模块体系 |
 | `barHeight` | mm | 条码条区高度 |

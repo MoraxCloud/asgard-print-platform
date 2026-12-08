@@ -18,7 +18,7 @@ export type PaperSize =
   | 'THERMAL_57' | 'THERMAL_80' | 'THERMAL_110'
   | 'CUSTOM' | 'CONTINUOUS'
 
-/** 元素所属区域（运行时标记，序列化时剥离；区域元素 left/top 相对所在区域左上角，单位 pt） */
+/** 元素所属区域（运行时标记，序列化时剥离；区域元素 left/top 相对所在区域左上角，单位 mm） */
 export type ElementZone = 'content' | 'header' | 'footer'
 
 /** 元素分页属性（非表格元素） */
@@ -371,6 +371,7 @@ export interface ElementOptions {
   borderColor?: string
   /** 元素分边边框（pt 口径）：在整圈三字段之上逐边覆盖；未设整圈时仅这些边生效 */
   borders?: Partial<Record<ElementBorderSide, ElementBorderEdge>>
+  /** 内容内边距（mm 口径，与 option-meta 声明一致） */
   contentPaddingLeft?: number
   contentPaddingTop?: number
   contentPaddingRight?: number
@@ -533,10 +534,12 @@ export interface WatermarkOptions {
   timestamp?: boolean
   /** 时间格式（timestamp=true 时使用，token 支持 YYYY/MM/DD/HH/mm/ss） */
   format?: string
-  /** 平铺瓦片宽度（px，控制水印密度：越小越密，默认 260，下限 140） */
+  /** 平铺瓦片宽度（mm，控制水印密度：越小越密，默认 68.7917，下限 37.0417） */
   tileWidth?: number
-  /** 平铺瓦片高度（px，控制水印密度：越小越密，默认 180，下限 100） */
+  /** 平铺瓦片高度（mm，控制水印密度：越小越密，默认 47.625，下限 26.4583） */
   tileHeight?: number
+  /** 瓦片尺寸的单位标记；缺省按 px 解析（历史模板），迁移后写 'mm' */
+  tileUnit?: 'px' | 'mm'
 }
 
 /** 运行时元素（设计器中带状态） */

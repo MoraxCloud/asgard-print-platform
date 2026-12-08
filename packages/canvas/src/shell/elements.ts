@@ -103,7 +103,7 @@ export function textLikeStyle(el: RuntimeElement) {
       ? { wordBreak: 'break-all', textIndent: o.longTextIndent ? `${o.longTextIndent}em` : '0' }
       : {
           textDecoration: o.textDecoration || 'none',
-          padding: `${o.contentPaddingTop || 0}pt ${o.contentPaddingRight || 0}pt ${o.contentPaddingBottom || 0}pt ${o.contentPaddingLeft || 0}pt`,
+          padding: `${o.contentPaddingTop || 0}mm ${o.contentPaddingRight || 0}mm ${o.contentPaddingBottom || 0}mm ${o.contentPaddingLeft || 0}mm`,
         }),
   }
   if (resolveElementNowrap(o)) {

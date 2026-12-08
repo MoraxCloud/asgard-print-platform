@@ -2,7 +2,7 @@
 name: worm-print-units-standards
 description: Use when 在 worm-print-platform 新增、修改或评审 mm、pt、CSS px、μm、英寸、DPI、条码模块、纸张尺寸、PDF/OFD/XLSX 输出或任何单位换算。确保模板字段语义不变，并统一复用 core 单位系统。
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
   updated: "2026-12-08"
 ---
 
@@ -38,10 +38,27 @@ metadata:
 - `rotate`：度
 - `fitScale`：百分比
 - `longTextIndent`：`em`
-- 水印瓦片宽高：CSS `px`，落纸时通过单位系统转为 `mm`
+- 水印瓦片宽高：`mm`（历史模板用 `tileUnit` 缺省按 px 解析后迁移）
 - 桌面客户端打印协议：`μm`
 
 不要为了“统一实现”改变这些公开字段的单位语义。旧模板迁移仍按 `unit !== 'mm'` 将坐标从 pt 转 mm。
+
+## px 铁律（强制）
+
+**模板数据与输出样式一律不许写 `px`**：布局与元素几何用 `mm`，字号与边框宽度用 `pt`。
+
+| 层 | 允许的单位 | 说明 |
+| --- | --- | --- |
+| 模板字段（JSON、设计器模型） | `mm` / `pt` | `px` 只能出现在迁移入口，且必须立刻换算 |
+| 输出样式（HTML/CSS/SVG/PDF/图片） | `mm` / `pt` | `font-size`、`border`、`left/top/width/height` 全部 mm / pt |
+| 宿主协议 | μm / in / mm | 见下方输出链路表 |
+| 设计器交互层 | CSS px 允许 | DOM 量测值（`getBoundingClientRect`、`offsetHeight`、指针坐标）；**必须经 `unit-system` 换算回 mm 才可回写模型** |
+| 设计器面板 UI 样式 | CSS px 允许 | 只作用于宿主界面，不进纸面 |
+| 缩放、标尺、预览 | 视图概念 | 不受铁律约束，但标尺刻度值本身必须是 mm |
+
+自检：新增任何样式字符串时，问一句「这段会不会进纸面」。会进的写 mm / pt；不会进的（预览装饰、面板控件）可以 px，并在注释里说明它是屏幕装饰。
+
+守卫测试 `packages/core/src/unit-system.px-rule.test.ts` 会扫描 `render`、`designer`、`contract`、`marketplace/plugins` 的字面 `px`。豁免项集中登记在 `REVIEWED_EXEMPTIONS`，每条必须写明不落纸的原因；不要用目录级放行绕过。
 
 ## 代码规则
 

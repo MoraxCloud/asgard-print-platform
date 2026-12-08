@@ -5,7 +5,7 @@
 // 文本输入用 change（失焦/回车提交）而非 input —— 无框架版每次 store 变更都会整体重绘属性台，
 // 边打边提交会把光标顶回输入框开头。
 import { tr } from './controls.js'
-import { WATERMARK_DEFAULTS, WATERMARK_DENSITY_PRESETS } from '@worm-print-platform/core'
+import { WATERMARK_DEFAULTS, WATERMARK_DENSITY_PRESETS, pixelsToMm } from '@worm-print-platform/core'
 import type { WatermarkOptions } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
 import type { El } from '../core/h'
@@ -33,11 +33,14 @@ export function watermarkSection(ctx: ShellCtx) {
   const wm = ctx.store.templateData.watermark
   const text = readText(wm)
   const isExpression = wm?.mode === 'binding' || (text !== '' && isExpressionText(text))
+  /** 历史模板（tileUnit 缺省）的瓦片仍是 px 语义，面板按 mm 显示时须先换算 */
+  const tileMm = (v: number | undefined, fallback: number): number =>
+    v === undefined ? fallback : wm?.tileUnit === 'mm' ? v : Number(pixelsToMm(v).toFixed(4))
   const density = (() => {
-    const w = wm?.tileWidth ?? WATERMARK_DEFAULTS.tileWidth
-    const hgt = wm?.tileHeight ?? WATERMARK_DEFAULTS.tileHeight
+    const w = tileMm(wm?.tileWidth, WATERMARK_DEFAULTS.tileWidth)
+    const hgt = tileMm(wm?.tileHeight, WATERMARK_DEFAULTS.tileHeight)
     for (const [key, preset] of Object.entries(PRESETS)) {
-      if (preset.width === w && preset.height === hgt) return key
+      if (Math.abs(preset.width - w) < 0.01 && Math.abs(preset.height - hgt) < 0.01) return key
     }
     return 'custom'
   })()
@@ -52,8 +55,9 @@ export function watermarkSection(ctx: ShellCtx) {
       rotate: wm?.rotate ?? WATERMARK_DEFAULTS.rotate,
       color: wm?.color || WATERMARK_DEFAULTS.color,
       opacity: wm?.opacity ?? WATERMARK_DEFAULTS.opacity,
-      tileWidth: wm?.tileWidth ?? WATERMARK_DEFAULTS.tileWidth,
-      tileHeight: wm?.tileHeight ?? WATERMARK_DEFAULTS.tileHeight,
+      tileWidth: tileMm(wm?.tileWidth, WATERMARK_DEFAULTS.tileWidth),
+      tileHeight: tileMm(wm?.tileHeight, WATERMARK_DEFAULTS.tileHeight),
+      tileUnit: 'mm',
     }
     ctx.store.updateTemplateData({ watermark: { ...base, ...patch } })
   }
@@ -71,8 +75,8 @@ export function watermarkSection(ctx: ShellCtx) {
     rotate: wm?.rotate ?? WATERMARK_DEFAULTS.rotate,
     color: wm?.color || WATERMARK_DEFAULTS.color,
     opacity: wm?.opacity ?? WATERMARK_DEFAULTS.opacity,
-    tileWidth: wm?.tileWidth ?? WATERMARK_DEFAULTS.tileWidth,
-    tileHeight: wm?.tileHeight ?? WATERMARK_DEFAULTS.tileHeight,
+    tileWidth: tileMm(wm?.tileWidth, WATERMARK_DEFAULTS.tileWidth),
+    tileHeight: tileMm(wm?.tileHeight, WATERMARK_DEFAULTS.tileHeight),
   }
   const wmReset = (key: string): El => resetButton({
     target: view, base: WATERMARK_DEFAULTS as Record<string, any>, propKey: key,
@@ -146,16 +150,16 @@ export function watermarkSection(ctx: ShellCtx) {
       density === 'custom' ? h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: tr(ctx, 'watermark.k551') }), wmReset('tileWidth')]),
         h('input', {
-          type: 'number', class: 'pd-input', min: WATERMARK_DEFAULTS.minTileWidth, step: 10,
-          value: String(wm?.tileWidth ?? WATERMARK_DEFAULTS.tileWidth),
+          type: 'number', class: 'pd-input', min: WATERMARK_DEFAULTS.minTileWidth, step: 1,
+          value: String(tileMm(wm?.tileWidth, WATERMARK_DEFAULTS.tileWidth)),
           onChange: (ev: Event) => commit({ tileWidth: Number((ev.target as HTMLInputElement).value) }),
         }),
       ]) : '',
       density === 'custom' ? h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: tr(ctx, 'watermark.k552') }), wmReset('tileHeight')]),
         h('input', {
-          type: 'number', class: 'pd-input', min: WATERMARK_DEFAULTS.minTileHeight, step: 10,
-          value: String(wm?.tileHeight ?? WATERMARK_DEFAULTS.tileHeight),
+          type: 'number', class: 'pd-input', min: WATERMARK_DEFAULTS.minTileHeight, step: 1,
+          value: String(tileMm(wm?.tileHeight, WATERMARK_DEFAULTS.tileHeight)),
           onChange: (ev: Event) => commit({ tileHeight: Number((ev.target as HTMLInputElement).value) }),
         }),
       ]) : '',
