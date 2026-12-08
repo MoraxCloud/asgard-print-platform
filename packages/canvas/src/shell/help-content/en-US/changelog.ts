@@ -3,6 +3,27 @@ export default {
   id: 'changelog',
   title: 'Release Notes',
   content: `
+<h2>V1.7.0<small>(2026-12-09)</small></h2>
+
+<h3>Added</h3>
+<ul>
+  <li><strong>Watermark font size</strong>: a new font-size setting for watermarks, 8–72pt in 1pt steps, default 12pt. Density presets now control tile spacing only and no longer imply a font size; the font size is set separately and saved with the template.</li>
+  <li><strong>Three official export plugins</strong>: the plugin marketplace now offers Excel (.xlsx), PDF and OFD export plugins that reuse the isomorphic pagination result and support header/footer/subtotal/merged cells. Excel additionally supports per-sheet and continuous-row modes, with non-table elements either embedded or reported as warnings; export runs in the browser and the plugin self-registers on import.</li>
+  <li><strong>Configurable pagination safety margin</strong>: the table safety margin can be adjusted in page properties with inline hints, keeping the trailing row group off continuation pages.</li>
+</ul>
+
+<h3>Fixed</h3>
+<ul>
+  <li><strong>Trailing element on continuation pages</strong>: the last fitting trailing element is now laid out in place instead of producing a nearly empty continuation page.</li>
+  <li><strong>Custom watermark density</strong>: custom tile width/height are validated before commit — empty input no longer becomes 0, non-finite or out-of-range values are no longer written to the template, and a bad legacy value no longer pins input at the lower bound.</li>
+  <li><strong>Safety margin row</strong>: duplicate titles removed and the unit is labelled in mm.</li>
+</ul>
+
+<h3>Changed</h3>
+<ul>
+  <li><strong>Unified units</strong>: template data and paper styles now use mm (geometry) and pt (font size / border width) consistently; px remains only in the designer interaction layer. Existing templates are converted by the existing migration logic.</li>
+</ul>
+
 <h2>V1.6.7<small>(2026-12-08)</small></h2>
 
 <h3>Fixed</h3>

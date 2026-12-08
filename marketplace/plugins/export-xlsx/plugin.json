@@ -8,7 +8,7 @@
   "kinds": ["export"],
   "exportFormats": ["xlsx"],
   "peerDeps": {
-    "@worm-print-platform/core": "^1.6.7"
+    "@worm-print-platform/core": "^1.7.0"
   },
   "files": [
     "dist",

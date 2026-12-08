@@ -24,7 +24,7 @@ import {
   upsertManifestEntry,
   validateIndex,
   writeManifest
-} from "./chunk-MDPNK2DJ.js";
+} from "./chunk-WF4KB4XI.js";
 export {
   BUNDLED_CATALOG,
   DEFAULT_GITEE_REPO,

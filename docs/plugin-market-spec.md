@@ -85,7 +85,9 @@
 
 - `element`：产出可设计/可渲染的打印元素（`kinds` 非空），如 echarts。
 - `functional`：只增强设计器/宿主、不产出元素（`kinds` 与 `exportFormats` 均空），如 data-preview。
-- `export`：接收渲染结果生成文件（`exportFormats` 非空），当前无实例，为规划预留。
+- `export`：接收渲染结果生成文件（`exportFormats` 非空，`kinds` 为 `['export']`），如 export-xlsx / export-pdf / export-ofd。
+
+导出插件在浏览器侧实现 `PrintExportPlugin` 契约（`defineExportPlugin` + 模块加载时 `registerExportPlugin` 自动注册），宿主按格式取用即可，详见 [使用文档 08 插件开发](./guide/08-plugin-dev.md)。
 
 缺失 `type` 时读取端按 `exportFormats` → `kinds` 推断（非空 `exportFormats` 为 export，`kinds` 非空为 element，否则 functional）。
 
@@ -117,7 +119,8 @@ npm run market:site -- --check   # CI 漂移检测
 - 版本号为 `major.minor.patch` SemVer；带 `-rc` / `-beta` 等后缀视为预发布，`auto` 默认不选。
 - `minCoreVersion` 是安装链路实际把关的最低 core 版本；`engines.core` 是索引展示与文档用的兼容范围，`validate` 只校验非空，不做范围求值。插件发版时两者需保持一致（`minCoreVersion` 为范围下界）。
 - 插件发版同步两件事：发布对应 npm 包；在本仓打 tag `plugins/<id>/vX.Y.Z`（正式版不用预发布后缀）。
-- `dist` 预构建并提交仓库，三源共用单文件 ESM `dist/marketplace.js`；external 白名单仅 core 与 plugin-kit。
+- `dist` 预构建并提交仓库，三源共用，入口以各插件 `plugin.json` 的 `entry` 为准（现存两种：元素插件 `dist/marketplace.js`，功能/导出插件 `dist/index.js`）。
+- `external` 只应包含「宿主侧运行时不重复装载」的依赖：core 必选；另可声明插件自身依赖的第三方库（如 export-xlsx 的 `exceljs`、export-pdf 的 `pdf-lib` / `@pdf-lib/fontkit`、export-ofd 的 `fflate`），由宿主或插件包一并提供。plugin-kit 仅在插件用到插件 UI 契约时才需 external。
 
 ## 5. 契约、收录与信任
 

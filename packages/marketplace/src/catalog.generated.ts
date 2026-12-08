@@ -65,7 +65,7 @@ export const BUNDLED_CATALOG: MarketIndex = {
         "zh-CN": "基于 ECharts 的十类打印图表元素，浏览器与服务端同构出图。本插件通过插件市场 CLI 分发，不再单独发布 npm；兼容库 @worm-print-platform/echarts 继续独立发布。",
         "en": "Ten print chart elements based on ECharts, rendered isomorphically in browser and server. Distributed via the plugin marketplace CLI."
       },
-      "version": "1.6.7",
+      "version": "1.7.0",
       "npmName": "@worm-print-platform/plugin-echarts",
       "path": "plugins/echarts",
       "entry": "dist/marketplace.js",
@@ -100,7 +100,7 @@ export const BUNDLED_CATALOG: MarketIndex = {
       },
       "versions": [
         {
-          "version": "1.6.7",
+          "version": "1.7.0",
           "publishTimestamp": 1795530080,
           "engines": {
             "core": ">=1.5.2 <2"
@@ -182,9 +182,9 @@ export const BUNDLED_CATALOG: MarketIndex = {
       ],
       "homepage": "https://github.com/worm-longliu/worm-print-platform/tree/master/marketplace/plugins/export-xlsx",
       "license": "MIT",
-      "minCoreVersion": "1.6.7",
+      "minCoreVersion": "1.7.0",
       "engines": {
-        "core": ">=1.6.7 <2"
+        "core": ">=1.7.0 <2"
       },
       "publishTimestamp": 1796722800,
       "metadata": {
@@ -201,7 +201,7 @@ export const BUNDLED_CATALOG: MarketIndex = {
           "version": "0.1.0",
           "publishTimestamp": 1796722800,
           "engines": {
-            "core": ">=1.6.7 <2"
+            "core": ">=1.7.0 <2"
           }
         }
       ]
@@ -231,9 +231,9 @@ export const BUNDLED_CATALOG: MarketIndex = {
       ],
       "homepage": "https://github.com/worm-longliu/worm-print-platform/tree/master/marketplace/plugins/export-pdf",
       "license": "MIT",
-      "minCoreVersion": "1.6.7",
+      "minCoreVersion": "1.7.0",
       "engines": {
-        "core": ">=1.6.7 <2"
+        "core": ">=1.7.0 <2"
       },
       "publishTimestamp": 1796722800,
       "metadata": {
@@ -250,7 +250,7 @@ export const BUNDLED_CATALOG: MarketIndex = {
           "version": "0.1.0",
           "publishTimestamp": 1796722800,
           "engines": {
-            "core": ">=1.6.7 <2"
+            "core": ">=1.7.0 <2"
           }
         }
       ]
@@ -280,9 +280,9 @@ export const BUNDLED_CATALOG: MarketIndex = {
       ],
       "homepage": "https://github.com/worm-longliu/worm-print-platform/tree/master/marketplace/plugins/export-ofd",
       "license": "MIT",
-      "minCoreVersion": "1.6.7",
+      "minCoreVersion": "1.7.0",
       "engines": {
-        "core": ">=1.6.7 <2"
+        "core": ">=1.7.0 <2"
       },
       "publishTimestamp": 1796722800,
       "metadata": {
@@ -299,7 +299,7 @@ export const BUNDLED_CATALOG: MarketIndex = {
           "version": "0.1.0",
           "publishTimestamp": 1796722800,
           "engines": {
-            "core": ">=1.6.7 <2"
+            "core": ">=1.7.0 <2"
           }
         }
       ]

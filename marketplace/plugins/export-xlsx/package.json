@@ -29,7 +29,7 @@
     "kinds": ["export"],
     "exportFormats": ["xlsx"],
     "peerDeps": {
-      "@worm-print-platform/core": "^1.6.7"
+      "@worm-print-platform/core": "^1.7.0"
     }
   },
   "scripts": {
@@ -38,7 +38,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@worm-print-platform/core": "^1.6.7",
+    "@worm-print-platform/core": "^1.7.0",
     "exceljs": "^4.4.0"
   },
   "devDependencies": {
