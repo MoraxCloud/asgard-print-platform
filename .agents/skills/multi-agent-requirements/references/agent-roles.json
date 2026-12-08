@@ -1,8 +1,14 @@
 {
-  "schema_version": 1,
-  "version": 3,
-  "updated": "2026-12-07",
+  "schema_version": 2,
+  "version": 4,
+  "updated": "2026-12-08",
   "changelog": [
+    {
+      "date": "2026-12-08",
+      "change": "v4：技能改为需求阶段专用；角色新增 perspectives（values/architecture/adversarial），席位改为视角×角色两层；删除评审链路相关角色用途说明",
+      "reason": "与 worm-base-ai multi-agent-requirements v2.0.0 对齐：只做需求讨论，不做代码评审与实施",
+      "evidence": "docs/superpowers/specs/2026-12-08-multi-agent-requirements-skill-design.md"
+    },
     {
       "date": "2026-12-07",
       "change": "v3：删除 implementer 席位、skills_by_extension、scoring 与 retired；仅保留只读席位",
@@ -94,11 +100,13 @@
       "role": "deliberation-host",
       "read_only": true,
       "host_only": true,
+      "perspectives": [],
       "agents": []
     },
     {
       "role": "monorepo-architect",
       "read_only": true,
+      "perspectives": ["architecture", "values"],
       "agents": [
         { "agent": "codex", "transport": "orca", "model": "config", "tier": "paid", "priority": 1 },
         { "agent": "claude", "transport": "orca", "model": "default", "tier": "paid", "priority": 2 },
@@ -109,6 +117,7 @@
     {
       "role": "code-reviewer",
       "read_only": true,
+      "perspectives": ["adversarial", "values"],
       "agents": [
         { "agent": "codex", "transport": "orca", "model": "config", "tier": "paid", "priority": 1 },
         { "agent": "claude", "transport": "orca", "model": "default", "tier": "paid", "priority": 2 },
@@ -119,6 +128,7 @@
     {
       "role": "designer-ui-expert",
       "read_only": true,
+      "perspectives": ["architecture", "values", "adversarial"],
       "agents": [
         { "agent": "claude", "transport": "orca", "model": "default", "tier": "paid", "priority": 1 },
         { "agent": "codex", "transport": "orca", "model": "config", "tier": "paid", "priority": 2 },
@@ -129,6 +139,7 @@
     {
       "role": "render-core-expert",
       "read_only": true,
+      "perspectives": ["architecture", "values", "adversarial"],
       "agents": [
         { "agent": "codex", "transport": "orca", "model": "config", "tier": "paid", "priority": 1 },
         { "agent": "claude", "transport": "orca", "model": "default", "tier": "paid", "priority": 2 },
@@ -139,6 +150,7 @@
     {
       "role": "template-contract-expert",
       "read_only": true,
+      "perspectives": ["architecture", "values", "adversarial"],
       "agents": [
         { "agent": "codex", "transport": "orca", "model": "config", "tier": "paid", "priority": 1 },
         { "agent": "opencode", "transport": "orca", "model": "opencode/nemotron-3.5-lightning-free", "tier": "free", "priority": 2 },
@@ -149,6 +161,7 @@
     {
       "role": "i18n-expert",
       "read_only": true,
+      "perspectives": ["architecture", "values", "adversarial"],
       "agents": [
         { "agent": "opencode", "transport": "orca", "model": "opencode/nemotron-3.5-lightning-free", "tier": "free", "priority": 1 },
         { "agent": "codex", "transport": "orca", "model": "config", "tier": "paid", "priority": 2 }
@@ -158,6 +171,7 @@
     {
       "role": "desktop-services-expert",
       "read_only": true,
+      "perspectives": ["architecture", "values", "adversarial"],
       "agents": [
         { "agent": "codex", "transport": "orca", "model": "config", "tier": "paid", "priority": 1 },
         { "agent": "claude", "transport": "orca", "model": "default", "tier": "paid", "priority": 2 },
@@ -168,6 +182,7 @@
     {
       "role": "red-team",
       "read_only": true,
+      "perspectives": ["adversarial"],
       "agents": [
         { "agent": "opencode", "transport": "orca", "model": "opencode/nemotron-3.5-lightning-free", "tier": "free", "priority": 1 },
         { "agent": "codebuddy", "transport": "cli", "model": "hy4flash-free", "tier": "free", "priority": 2 },
@@ -176,9 +191,40 @@
       "extra_required_skills": []
     }
   ],
+  "views": [
+    {
+      "id": "values",
+      "name": "需求与价值",
+      "focus": ["谁用、为什么", "成功标准", "非目标与反目标"]
+    },
+    {
+      "id": "architecture",
+      "name": "架构与领域",
+      "focus": ["包边界与依赖", "现有代码承接", "约束与风险"]
+    },
+    {
+      "id": "adversarial",
+      "name": "对抗与反例",
+      "focus": ["反例与失败模式", "隐藏前提", "更简方案"]
+    }
+  ],
+  "seat_selection": {
+    "max_seats_per_round": 4,
+    "max_rounds": 3,
+    "always_include": ["monorepo-architect", "red-team"],
+    "domain_by_scope": [
+      { "scope": ["packages/core", "render", "pagination"], "role": "render-core-expert" },
+      { "scope": ["template", "contract", "template-json"], "role": "template-contract-expert" },
+      { "scope": ["i18n", "locale"], "role": "i18n-expert" },
+      { "scope": ["canvas", "styles", "designer", "ui"], "role": "designer-ui-expert" },
+      { "scope": ["client", "services", "mcp", "desktop"], "role": "desktop-services-expert" },
+      { "scope": ["cross-package", "boundary"], "role": "code-reviewer" }
+    ],
+    "fallback_domain_role": "monorepo-architect"
+  },
   "fallback_policy": [
     "优先级从 1 开始依次尝试；失败原因写入 ledger 备注。",
-    "只读席位全部不可用：主 Agent 自检，ledger 标注「独立性不足」。",
+    "只读席位全部不可用：主 Agent 多角色自检，ledger 标注「独立性不足」。",
     "映射引用的技能未安装：退回内置视角，标注 role=fallback，并在 ledger 备注缺失技能名。"
   ]
 }

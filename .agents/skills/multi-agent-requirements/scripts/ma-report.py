@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Orca 只读席位记录汇总（只读，worm-print-platform 适配版）。
+"""多智能体需求协作：注册表校验、ledger 汇总与 P4 指标统计（只读）。
 
 用法：
-  python3 .agents/skills/orca-subagent-development/scripts/orca-role-report.py --ledger <ledger.md>
-  python3 .agents/skills/orca-subagent-development/scripts/orca-role-report.py --ledger <ledger.md> --json
-  python3 .agents/skills/orca-subagent-development/scripts/orca-role-report.py --check-config
+  python3 .agents/skills/multi-agent-requirements/scripts/ma-report.py --check-config
+  python3 .agents/skills/multi-agent-requirements/scripts/ma-report.py --ledger <ledger.md>
+  python3 .agents/skills/multi-agent-requirements/scripts/ma-report.py --ledger <ledger.md> --json
+  python3 .agents/skills/multi-agent-requirements/scripts/ma-report.py --evolution [docs/superpowers 目录]
 
-按 role+agent 聚合 ledger 的评审判定，输出样本数、PASS/BLOCK 分布与通过率；
-v2 起不再做评分、淘汰或升降级。--check-config 校验映射合法性，并检查引用的技能
-是否已在本仓安装（缺失仅警告）。不修改任何文件，不写回配置。
+--check-config 校验角色注册表；--ledger 按 role+agent 聚合判定分布；
+--evolution 按 P4 契约统计场数、异常次数与采纳回填率。不修改任何文件。
 """
 
 from __future__ import annotations
@@ -28,22 +28,25 @@ SKILL_SOURCES = [
     pathlib.Path.home() / ".agents" / "skills",
 ]
 
-VERDICTS = ("PASS", "BLOCK", "ENV-FAIL", "UNKNOWN")
+VERDICTS = ("ok", "timeout", "auth-fail", "malformed", "degraded")
+ANOMALIES = ("timeout", "auth-fail", "malformed", "degraded")
+ADOPTIONS = ("adopted", "partial", "rejected")
+VIEW_IDS = ("values", "architecture", "adversarial")
 
 
 def read_ledger(path: pathlib.Path) -> list[dict[str, str]]:
     rows: list[dict[str, str]] = []
     if not path.exists():
         return rows
-    lines = path.read_text(encoding="utf-8").splitlines()
     header: list[str] | None = None
-    for line in lines:
+    for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if not line.startswith("|"):
             continue
         cells = [c.strip() for c in line.strip("|").split("|")]
         if header is None:
-            if "task" in cells and "role" in cells:
+            lowered = [c.lower() for c in cells]
+            if any(c in lowered for c in ("phase", "task")) and "verdict" in lowered:
                 header = cells
             continue
         if set("".join(cells)) <= {"-", ":", " "}:
@@ -65,23 +68,21 @@ def aggregate(rows: list[dict[str, str]]) -> list[dict]:
         counts = {v: 0 for v in VERDICTS}
         other = 0
         for row in items:
-            verdict = (row.get("verdict") or "-").upper()
+            verdict = (row.get("verdict") or "-").lower()
             if verdict in counts:
                 counts[verdict] += 1
             else:
                 other += 1
-        judged = counts["PASS"] + counts["BLOCK"]
-        pass_rate = counts["PASS"] / judged if judged else 0.0
         out.append({
             "role": role,
             "agent": agent,
             "samples": len(items),
-            "pass": counts["PASS"],
-            "block": counts["BLOCK"],
-            "env_fail": counts["ENV-FAIL"],
-            "unknown": counts["UNKNOWN"],
+            "ok": counts["ok"],
+            "timeout": counts["timeout"],
+            "auth_fail": counts["auth-fail"],
+            "malformed": counts["malformed"],
+            "degraded": counts["degraded"],
             "other": other,
-            "pass_rate": round(pass_rate, 3),
         })
     return out
 
@@ -112,6 +113,7 @@ def check_config() -> int:
     warnings: list[str] = []
     role_ids: set[str] = set()
     known_skills = installed_skills()
+    view_ids = {v.get("id") for v in cfg.get("views", [])} or set(VIEW_IDS)
 
     def check_skills(role_id: str, skill_names: list[str]) -> None:
         for s in skill_names:
@@ -123,8 +125,17 @@ def check_config() -> int:
         if rid in role_ids:
             errors.append(f"角色 id 重复: {rid}")
         role_ids.add(rid)
-        if role.get("read_only") is False:
-            errors.append(f"{rid}: v2 起只允许只读席位（read_only 必须为 true）")
+        if role.get("read_only") is not True:
+            errors.append(f"{rid}: 只允许只读席位（read_only 必须为 true）")
+        perspectives = role.get("perspectives")
+        if perspectives is None:
+            errors.append(f"{rid}: 缺少 perspectives 字段")
+        else:
+            for view in perspectives:
+                if view not in view_ids:
+                    errors.append(f"{rid}: 未定义的视角 {view}")
+            if not perspectives and not role.get("host_only"):
+                errors.append(f"{rid}: 非 host 角色至少声明一个视角")
         for a in role.get("agents", []):
             agent = a.get("agent")
             if agent not in allowed:
@@ -149,17 +160,46 @@ def check_config() -> int:
     return 0
 
 
+def evolution(base: pathlib.Path) -> int:
+    ledgers = sorted(base.glob("*/ledger.md"))
+    features = 0
+    anomaly_count = 0
+    ok_rows: list[dict[str, str]] = []
+    for ledger in ledgers:
+        rows = read_ledger(ledger)
+        verdicts = [(r.get("verdict") or "").lower() for r in rows]
+        if "ok" in verdicts:
+            features += 1
+        anomaly_count += sum(1 for v in verdicts if v in ANOMALIES)
+        ok_rows.extend(r for r in rows if (r.get("verdict") or "").lower() == "ok")
+
+    filled = sum(1 for r in ok_rows if (r.get("采纳") or "").strip() not in ("", "-"))
+    backfill = filled / len(ok_rows) if ok_rows else 0.0
+    triggered = features >= 3 or anomaly_count >= 3
+
+    print(f"ledgers: {len(ledgers)}  features(>=1 ok): {features}  "
+          f"anomalies: {anomaly_count}  ok rows: {len(ok_rows)}  "
+          f"adoption backfill: {filled}/{len(ok_rows)} ({backfill * 100:.0f}%)")
+    print("P4 threshold: " + ("MET — 可生成 pending 条目" if triggered
+                              else "NOT MET — 只记 ledger，不改技能"))
+    return 0
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Orca 只读席位记录汇总（只读）")
+    parser = argparse.ArgumentParser(description="多智能体需求协作记录汇总（只读）")
     parser.add_argument("--ledger", type=pathlib.Path, help="ledger.md 路径")
     parser.add_argument("--json", action="store_true", help="输出 JSON")
     parser.add_argument("--check-config", action="store_true", help="校验 agent-roles.json")
+    parser.add_argument("--evolution", nargs="?", const=str(ROOT / "docs" / "superpowers"),
+                        type=pathlib.Path, help="统计 P4 指标（默认 docs/superpowers）")
     args = parser.parse_args()
 
     if args.check_config:
         return check_config()
+    if args.evolution is not None:
+        return evolution(args.evolution)
     if not args.ledger:
-        parser.error("需要 --ledger 或 --check-config")
+        parser.error("需要 --ledger、--check-config 或 --evolution")
 
     rows = read_ledger(args.ledger)
     result = aggregate(rows)
@@ -173,10 +213,11 @@ def main() -> int:
     if not result:
         print("（无可统计行）")
         return 0
-    print(f"{'role':<26}{'agent':<12}{'n':>3}{'PASS':>6}{'BLOCK':>7}{'ENV':>5}{'UNK':>5}{'pass%':>7}")
+    print(f"{'role':<26}{'agent':<40}{'n':>3}{'ok':>4}{'TO':>4}{'AF':>4}{'MA':>4}{'DG':>4}{'?':>4}")
     for g in result:
-        print(f"{g['role']:<26}{g['agent']:<12}{g['samples']:>3}{g['pass']:>6}{g['block']:>7}"
-              f"{g['env_fail']:>5}{g['unknown']:>5}{g['pass_rate'] * 100:>6.0f}%")
+        print(f"{g['role']:<26}{g['agent']:<40}{g['samples']:>3}{g['ok']:>4}"
+              f"{g['timeout']:>4}{g['auth_fail']:>4}{g['malformed']:>4}{g['degraded']:>4}"
+              f"{g['other']:>4}")
     return 0
 
 
