@@ -12,6 +12,11 @@
     "marketplace/plugins/*"
   ],
   "scripts": {
+    "prepare": "node scripts/install-git-hooks.mjs",
+    "hooks:install": "node scripts/install-git-hooks.mjs",
+    "skills:sync": "node scripts/sync-agent-skills.mjs",
+    "skills:sync:check": "node scripts/sync-agent-skills.mjs --check",
+    "test:skills-sync": "node --test scripts/sync-agent-skills.test.mjs scripts/install-git-hooks.test.mjs",
     "dev:core": "npm run dev -w @worm-print-platform/core",
     "predev:render": "npm install && npm run build -w @worm-print-platform/core && npm run build -w @worm-print-platform/plugin-kit && npm run build -w @worm-print-platform/echarts",
     "dev:render": "npm run dev -w @worm-print-platform/render",

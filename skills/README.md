@@ -45,6 +45,20 @@ npx @worm-print-platform/skills worm-print-platform-integration \
 GitHub/Gitee 仓库、`--dir` 指定技能目录、`--force` 覆盖已有目录；离线时也可直接从仓库手动下载本目录。
 完整说明见 [docs/README.md 技能安装方法](../docs/README.md#技能安装方法提示词第-0-步的通用说明)。
 
+## 本地 Agent 镜像同步
+
+本仓 `.agents/skills/worm-print-platform-{integration,mcp,i18n}/` 由上表三个技能源目录生成，
+是给本机 AI Agent 读取的镜像，**不要手改**；内容变更只改 `skills/`。
+
+```bash
+npm run skills:sync        # 全量镜像同步（会删除目标端多余文件）
+npm run skills:sync:check  # 只校验一致性，不一致时退出码 1
+npm run hooks:install      # 手动启用仓库自带 git 钩子
+```
+
+启用钩子后（`npm install` 时 `prepare` 会自动尝试启用），暂存区出现 `skills/` 变更时，
+pre-commit 会先同步镜像并自动 stage，同步失败则中止提交。已有自定义 `core.hooksPath` 时安装器不会覆盖。
+
 两个技能由 [worm-vue3-print](https://github.com/worm-longliu/worm-vue3-print) 的同名分发技能迁移而来
 （原 `common` 直挂技能已并入 `integration`），已按当前仓库的包名（`@worm-print-platform/*`）、
 包结构（`packages/core` / `canvas` / `contract` / `mcp` / `plugin-kit`、`services/render`、

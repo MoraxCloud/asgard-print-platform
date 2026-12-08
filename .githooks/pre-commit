@@ -1,0 +1,12 @@
+#!/bin/sh
+# skills/ 变更时把官方技能镜像到 .agents/skills 并自动 stage。
+set -e
+changed=$(git diff --cached --name-only -- skills/)
+[ -z "$changed" ] && exit 0
+node scripts/sync-agent-skills.mjs || {
+  echo "skills 镜像同步失败，提交已中止" >&2
+  exit 1
+}
+git add .agents/skills/worm-print-platform-integration \
+        .agents/skills/worm-print-platform-mcp \
+        .agents/skills/worm-print-platform-i18n
