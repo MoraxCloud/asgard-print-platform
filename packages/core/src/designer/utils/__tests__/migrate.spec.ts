@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { normalizeTemplateUnits, stripBlockedElements, countBlockedElements } from '../migrate.js'
 import type { TemplateData } from '../../types.js'
 import { MM_PER_PT } from '../../../unit-system.js'
+import { WATERMARK_DEFAULTS, resolveWatermarkLayout } from '../../../render/watermark.js'
 
 const PT_TO_MM = MM_PER_PT
 
@@ -145,5 +146,49 @@ describe('水印瓦片单位迁移（px → mm）', () => {
     const out = normalizeTemplateUnits(tpl)
     expect(out.watermark).toMatchObject({ tileUnit: 'mm', binding: '${d.wm}', rotate: 15 })
     expect(out.watermark!.tileWidth).toBeUndefined()
+  })
+
+  it('换算结果夹到下限，与渲染侧口径一致', () => {
+    const tpl = {
+      unit: 'mm',
+      elements: [],
+      watermark: { mode: 'fixed', content: '内部', tileWidth: 100, tileHeight: 80 },
+    } as unknown as TemplateData
+    const out = normalizeTemplateUnits(tpl)
+    expect(out.watermark).toMatchObject({
+      tileUnit: 'mm',
+      tileWidth: WATERMARK_DEFAULTS.minTileWidth,
+      tileHeight: WATERMARK_DEFAULTS.minTileHeight,
+    })
+    // 渲染侧对同一份模板给出的瓦片尺寸应与落盘值一致
+    const layout = resolveWatermarkLayout(out.watermark, [], { width: 210, height: 297 })
+    expect(layout!.tileWidthMm).toBe(WATERMARK_DEFAULTS.minTileWidth)
+    expect(layout!.tileHeightMm).toBe(WATERMARK_DEFAULTS.minTileHeight)
+  })
+
+  it('负数与零不再原样落盘，统一夹到下限', () => {
+    for (const tileWidth of [-260, 0]) {
+      const tpl = {
+        unit: 'mm',
+        elements: [],
+        watermark: { mode: 'fixed', content: '内部', tileWidth, tileHeight: tileWidth },
+      } as unknown as TemplateData
+      const out = normalizeTemplateUnits(tpl)
+      expect(out.watermark!.tileWidth).toBe(WATERMARK_DEFAULTS.minTileWidth)
+      expect(out.watermark!.tileHeight).toBe(WATERMARK_DEFAULTS.minTileHeight)
+    }
+  })
+
+  it('非有限瓦片值被丢弃，回退到默认尺寸', () => {
+    const tpl = {
+      unit: 'mm',
+      elements: [],
+      watermark: { mode: 'fixed', content: '内部', tileWidth: Number.NaN, tileHeight: Number.POSITIVE_INFINITY },
+    } as unknown as TemplateData
+    const out = normalizeTemplateUnits(tpl)
+    expect(out.watermark!.tileUnit).toBe('mm')
+    expect(out.watermark!.tileWidth).toBeUndefined()
+    expect(out.watermark!.tileHeight).toBeUndefined()
+    expect(JSON.stringify(out.watermark)).not.toContain('null')
   })
 })

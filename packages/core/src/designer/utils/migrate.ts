@@ -2,6 +2,7 @@
 // 存量模板元素坐标 pt → mm 迁移（旧数据无 unit 标记，默认按 pt 处理）
 import type { TemplateData, PrintElementData, WatermarkOptions } from '../types.js'
 import { pixelsToMm } from '../../unit-system.js'
+import { WATERMARK_DEFAULTS } from '../../render/watermark.js'
 import { ptToMm } from './units.js'
 import { isBlockedElementType } from './element-factory.js'
 
@@ -46,13 +47,21 @@ function round2(n: number): number {
   return Math.round(n * 100) / 100
 }
 
-/** 水印瓦片 px → mm：只在 tileUnit 缺省（历史模板）时换算，并补写 mm 标记 */
+/**
+ * 水印瓦片 px → mm：只在 tileUnit 缺省（历史模板）时换算，并补写 mm 标记。
+ * 换算结果与渲染侧同口径夹到下限，并丢弃非有限值，避免落盘值与实际出图不一致。
+ */
 function migrateWatermarkTile(wm: WatermarkOptions | undefined): WatermarkOptions | undefined {
   if (!wm || wm.tileUnit === 'mm') return wm
-  const toMm = (v: number): number => round4(pixelsToMm(v))
+  const toMm = (v: number | undefined, minMm: number): number | undefined => {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return undefined
+    return round4(Math.max(minMm, pixelsToMm(v)))
+  }
   const next: WatermarkOptions = { ...wm, tileUnit: 'mm' }
-  if (typeof wm.tileWidth === 'number') next.tileWidth = toMm(wm.tileWidth)
-  if (typeof wm.tileHeight === 'number') next.tileHeight = toMm(wm.tileHeight)
+  next.tileWidth = toMm(wm.tileWidth, WATERMARK_DEFAULTS.minTileWidth)
+  next.tileHeight = toMm(wm.tileHeight, WATERMARK_DEFAULTS.minTileHeight)
+  if (next.tileWidth === undefined) delete next.tileWidth
+  if (next.tileHeight === undefined) delete next.tileHeight
   return next
 }
 
