@@ -4,7 +4,13 @@ export default {
   id: 'changelog',
   title: '更新记录',
   content: `
-<h2>V1.6.7<small>(待发布)</small></h2>
+<h2>V1.6.7<small>(2026-12-08)</small></h2>
+
+<h3>修复</h3>
+<ul>
+  <li><strong>首页表格长高分页</strong>：表格在首页按真实数据长高、压住同列下方备注或签名时，优先把下方内容整体下推并保留完整表格切片；只有续页、越界或汇总放不下时才回退「末尾行组移到新页」，修复体检报告首页被拆出空白续页的问题。</li>
+  <li><strong>打印链路安全加固</strong>：打印页 CSP 标记改为与真实 meta 标签比对并清除伪造标记，浏览器预览 iframe 增加 sandbox 隔离；桌面客户端配对 token 改为恒定时间比较，PDF 打开路径限制在允许目录内。</li>
+</ul>
 
 <h3>变更</h3>
 <ul>

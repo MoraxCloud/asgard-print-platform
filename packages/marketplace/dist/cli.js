@@ -6,12 +6,12 @@ import {
   localize,
   removePlugin,
   validateIndex
-} from "./chunk-EI5FJ455.js";
+} from "./chunk-J6WIALDA.js";
 
 // src/cli.ts
 import { realpathSync } from "fs";
 import { pathToFileURL } from "url";
-var VERSION = true ? "1.6.6" : "1.6.6";
+var VERSION = true ? "1.6.7" : "1.6.7";
 var SOURCES = /* @__PURE__ */ new Set(["npm", "github", "gitee", "auto", "local"]);
 var PLUGIN_TYPES = /* @__PURE__ */ new Set(["element", "functional", "export"]);
 var VALUE_FLAGS = /* @__PURE__ */ new Set([

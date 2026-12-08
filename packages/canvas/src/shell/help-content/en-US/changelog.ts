@@ -3,7 +3,13 @@ export default {
   id: 'changelog',
   title: 'Release Notes',
   content: `
-<h2>V1.6.7<small>(pending)</small></h2>
+<h2>V1.6.7<small>(2026-12-08)</small></h2>
+
+<h3>Fixed</h3>
+<ul>
+  <li><strong>First-page table growth</strong>: when a table grows with real data and overlaps the note or signature below it, the content is pushed down while the table slice stays intact; only continuation pages, overflow or a summary that does not fit fall back to moving the trailing row group to a new page. This fixes the blank continuation page in the health-report template.</li>
+  <li><strong>Print-path hardening</strong>: the print-page CSP marker is matched against the real meta tag and forged markers are removed, the browser preview iframe is sandboxed, desktop pairing tokens are compared in constant time, and PDF open paths are constrained to the allowed directories.</li>
+</ul>
 
 <h3>Changed</h3>
 <ul>
