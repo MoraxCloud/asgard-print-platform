@@ -672,6 +672,40 @@ export function paginate(
   }
 
   /**
+   * 表格已跨页时，把本锚点后续尾元素整体下推到表格实际底部（保持彼此设计间隙）。
+   * 全部尾元素都能完整落在本页内容区才生效；否则返回 false，交回末尾行组回退口径。
+   * 位移按 +∞ 页内 top 的增量登记，续页按各自流式落位后再叠加，避免贴住页首的尾元素被顶出页首。
+   */
+  function dropTailBelow(anchor: TemplateElement, tableBottom: number): boolean {
+    const anchorBottom = splittableDesignBottom(anchor) + resolveElementMargins(anchor.options).bottom
+    const suffix = flowSorted.slice((flowIndex.get(anchor.id) ?? 0) + 1)
+    const tails: Array<{ ids: string[]; minTop: number }> = []
+    const seen = new Set<string>()
+    for (const next of suffix) {
+      if (isSplittableEl(next)) break
+      if (paginationOf(next)?.pageable === false) continue
+      const unit = unitOf.get(next.id)
+      const key = unit?.anchorId ?? next.id
+      if (seen.has(key)) continue
+      seen.add(key)
+      const members = unit
+        ? unit.ids.map(id => elById.get(id)).filter((m): m is TemplateElement => !!m)
+        : [next]
+      const minTop = Math.min(...members.map(m => rotatedSettlement(m, measuredElements).outerTop))
+      const maxBottom = Math.max(...members.map(m => rotatedSettlement(m, measuredElements).outerBottom))
+      if (maxBottom + tableBottom - anchorBottom > contentHeight - bottomReserve + 0.01) return false
+      tails.push({ ids: members.map(m => m.id), minTop })
+    }
+    if (tails.length === 0) return false
+    const firstTop = Math.min(...tails.map(t => t.minTop))
+    for (const t of tails) {
+      const delta = tableBottom - firstTop
+      for (const id of t.ids) pageShiftById.set(id, delta)
+    }
+    return true
+  }
+
+  /**
    * 当前页是否含「会被纸面裁掉」的内容。
    * 只按物理边界（contentHeight）判定，不看分页预算里的安全余量——安全余量只用于
    * 决定要不要换页，内容贴着纸边排仍是合法排版，不该被上层（拼版）阻断。
@@ -903,15 +937,16 @@ export function paginate(
     const keepDesignTop = isTail
       && settle.outerBottom <= contentHeight + 0.01
       && (!pageBroken || designTop >= repeatBottom - 0.01)
-    // 首页表格长高后由 planSuffixShift 登记的整体下推量；续页与未登记元素为 0
-    const pageShift = !pageBroken ? (pageShiftById.get(el.id) ?? 0) : 0
+    // 分页位移：首页为 planSuffixShift 的整体下推量；续页为表格顺排尾元素（dropTailBelow）的增量
+    const pageShift = pageShiftById.get(el.id) ?? 0
+    const renderTopOf = () => (pageBroken && !keepDesignTop
+      ? sectionTop(el, x) + settle.shift + pageShift
+      : designTop + pageShift)
 
     /** 锚点尾元素在续页仍按设计 top 落位；其他元素沿用续页光标流式排布。
      *  settle.top/height 均为设计坐标：页内坐标 = settle.top + (renderTop − 设计 top) 的整体平移 */
     const place = (): void => {
-      const renderTop = (pageBroken && !keepDesignTop
-        ? sectionTop(el, x) + settle.shift
-        : designTop) + pageShift
+      const renderTop = renderTopOf()
       const delta = renderTop - designTop
       noteOverflow(settle.outerBottom + delta)
       if (settle.rot !== undefined) {
@@ -929,7 +964,7 @@ export function paginate(
       recordFlowUnit(
         x,
         renderTop + settle.outerHeight,
-        resolveElementBoxes({ width: 0, ...el.options }).margin.bottom + pageShift,
+        resolveElementBoxes({ width: 0, ...el.options }).margin.bottom + (pageBroken ? 0 : pageShift),
       )
     }
 
@@ -995,17 +1030,19 @@ export function paginate(
     const keepDesignTop = isTail
       && maxBottom <= contentHeight + 0.01
       && (!pageBroken || minTop >= repeatBottom - 0.01)
-    // 首页表格长高后由 planSuffixShift 登记的整体下推量；同组所有成员同一位移
-    const pageShift = !pageBroken
-      ? (unit.ids.map(id => pageShiftById.get(id)).find(v => v !== undefined) ?? 0)
-      : 0
+    // 分页位移：首页为 planSuffixShift 的整体下推量；续页为表格顺排尾元素的增量（同组同位移）
+    const pageShift = unit.ids.map(id => pageShiftById.get(id)).find(v => v !== undefined) ?? 0
+    // 本组当前落位 top（供放不下换页后重算流式光标）
+    const unitTop = () => (keepDesignTop
+      ? minTop + pageShift
+      : (pageBroken ? pageCursorTop(band) + pageShift : minTop))
 
     const place = (): void => {
-      // 锚点尾编组在续页仍保持设计坐标；其他编组沿用续页光标流式排布
-      const offset = (keepDesignTop ? 0 : (pageBroken ? pageCursorTop(band) - minTop : 0)) + pageShift
-      noteOverflow(minTop + offset + unitHeight)
+      const offset = keepDesignTop ? pageShift : unitTop() - minTop
+      const renderTop = keepDesignTop ? minTop : unitTop()
+      noteOverflow(renderTop + unitHeight)
       if (rotatedAnchor) {
-        noteTopWarning(rotatedAnchor.el, rotatedAnchor.rot, -(minTop + offset))
+        noteTopWarning(rotatedAnchor.el, rotatedAnchor.rot, -renderTop)
       }
       for (const m of members) {
         currentPage.push({
@@ -1216,9 +1253,13 @@ export function paginate(
             && summaryFits
             && planSuffixShift(el, tableBottom - designBottom - currentShift)
           if (!shiftPlanned) {
+            // 表格已跨页（非首个锚点片）时，尾元素顺排到表格底部，不再为贴靠设计坐标
+            // 把末尾行组推成近空续页；放不下时退回「只移最后一个行组」并走溢出/告警口径。
+            const shifted = !firstSlice && dropTailBelow(el, tableBottom)
             // 用户口径：放不下时只把最后一个行组移到新页，不做整页重排。
             const lastGroup = groups[groups.length - 1]
-            const canMoveLast = lastGroup
+            const canMoveLast = !shifted
+              && lastGroup
               && lastGroup.start > sliceStart
               && !(firstSlice && lastGroup.start < repeatCount)
             if (canMoveLast) {
