@@ -3,6 +3,8 @@
 // 本文件不写任何私有样式；宿主事件只进控制台，不做侧栏日志面板。
 // 插件能力全部来自 window.WormPrintCanvas（<script src="/vendor/worm-print-canvas.js"> 挂上的全局）。
 import { SAMPLES } from './templates.js'
+import { CHART_SAMPLES } from './templates-chart.js'
+import { sampleIdFromPath, syncSampleUrl } from './sample-url.js'
 import { initGallery, openGallery } from './gallery.js'
 import { initPrintDialog, openPrintDialog } from './print-dialog.js'
 import { createPreviewZoom, renderInBrowser, writeHtmlToFrame } from './browser-render.js'
@@ -16,8 +18,13 @@ const W = window.WormPrintCanvas
  * 宿主基址：模板里的相对路径图片（/images/xxx）按它拼接。
  * dev: http://localhost:9334  → /images/xxx 拼成 http://localhost:9334/images/xxx
  * Pages: .../worm-print-platform/canvas/jquery → /images/xxx 拼成 .../worm-print-platform/canvas/jquery/images/xxx
+ * 地址末段是示例 id（分享直达）时，基址回退到上一级宿主目录。
  */
-const BASE_URL = window.location.origin + window.location.pathname.replace(/index\.html$/, '').replace(/\/$/, '')
+const SAMPLE_IDS = [...SAMPLES, ...CHART_SAMPLES].map(sample => sample.id)
+const BASE_PATH = sampleIdFromPath(window.location.pathname, SAMPLE_IDS)
+  ? new URL('../', window.location.href).pathname
+  : window.location.pathname.replace(/index\.html$/, '')
+const BASE_URL = window.location.origin + BASE_PATH.replace(/\/$/, '')
 
 const state = {
   fields: [],
@@ -143,6 +150,8 @@ function applySample(sample) {
   syncDesigner()
   $('#badge-biz').text(sample.name)
   updateBatchUi()
+  // 地址同步：把当前示例 id 写回路径，复制地址即可直达该模板
+  syncSampleUrl(sample.id, SAMPLE_IDS)
 }
 
 // ────────────────── 设计器事件（CustomEvent，jQuery 包装后载荷在 originalEvent.detail） ──────────────────
@@ -472,8 +481,8 @@ $(function () {
   })
   $('#custom-format').on('click', onFormatJson)
   $('#custom-apply').on('click', onApplyCustom)
-  // 进入页面自动载入第一个示例（与 demo 自动载入综合示例同口径）
-  applySample(SAMPLES[0])
+  // 进入页面按地址载入示例（路径末段命中 id 时直达，否则沿用第一个示例）
+  applySample(SAMPLES.concat(CHART_SAMPLES).find(s => s.id === sampleIdFromPath(window.location.pathname, SAMPLE_IDS)) || SAMPLES[0])
 
   // AI 助手（MCP 模板会话）：直挂 UMD 只读，AI 可读取当前模板（写回需 NPM 宿主）
   const aiSession = createTemplateSession({

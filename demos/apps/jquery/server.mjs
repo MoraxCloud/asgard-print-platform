@@ -122,6 +122,19 @@ const server = createServer(async (req, res) => {
       res.end(body)
     }
   } catch {
+    // 分享地址形态 /<示例 id>/ ：本地没有对应文件时回退入口页，页面内按地址载入示例
+    if (path.endsWith('/')) {
+      try {
+        // 入口位于子路径时相对引用会指向缺失的位置，dev 下统一改回站点根绝对路径
+        const html = (await readFile(join(ROOT_DIR, 'index.html'))).toString('utf-8').replaceAll('"./', '"/')
+        res.statusCode = 200
+        res.setHeader('content-type', MIME['.html'])
+        res.end(WATCH_MODE && html.includes('</body>')
+          ? html.replace('</body>', '<script src="/__livereload.js"></script></body>')
+          : html)
+        return
+      } catch {}
+    }
     res.statusCode = 404
     res.end('Not Found')
   }
