@@ -3,14 +3,12 @@
 // 这里量三件事：钉盒后 img 盒高等于可用框（而不是整张图）、行高回到声明值、取顶与取底打出的像素不同；
 // 再用独立模板做门控对照——contain 档不钉盒，图照旧把行撑高。
 import { describe, it, expect } from 'vitest'
-import { prepareDocument, createDomHostRuntime } from '@worm-print-platform/core'
+import { prepareDocument, createDomHostRuntime, PX_PER_MM } from '@worm-print-platform/core'
 import type { PrintTemplateData } from '@worm-print-platform/core'
 import { loadExecutorBundle } from '@worm-print-platform/core/node'
 import type { Page } from 'playwright'
 import { BrowserPool } from './browser-pool.js'
 import { createPlaywrightDriverFactory } from './driver-playwright.js'
-
-const MM_PX = 96 / 25.4
 
 /** 60×90 三段分色带：顶红 (229,50,45)／中白／底蓝 (45,91,229)，采样即可判定取到哪一段 */
 const BANDS = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAABaCAIAAABrM6JiAAAAfUlEQVR42u3YMQ2AMBRF0bZBwl8Q0QUT6EdEJfy9EwpIGpqcq+Dkja+Oq5fdamXDoKGhoaGhoaGhoaGhoaGhoaGhv1UjwtJLls5MS0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ/8/r+mqjvN+LA0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N/TYBjikGf+uq2q8AAAAASUVORK5CYII='
@@ -97,8 +95,8 @@ describe('单元格图片剪裁（真实 Chromium）', () => {
       await pool.release(page)
     }
     // 列宽 30mm − 左右各 1mm 内边距 = 28mm 宽；行高 12mm − 上下各 1mm = 10mm 高
-    expect(m.imgs[0].h).toBeCloseTo(10 * MM_PX, 0)
-    expect(m.trH).toBeCloseTo(12 * MM_PX, 0)
+    expect(m.imgs[0].h).toBeCloseTo(10 * PX_PER_MM, 0)
+    expect(m.trH).toBeCloseTo(12 * PX_PER_MM, 0)
     // 可裁余量：等比铺满后的内容高远大于盒高
     expect(m.imgs[0].w * (m.imgs[0].nh / m.imgs[0].nw)).toBeGreaterThan(m.imgs[0].h + 1)
   }, 60000)
@@ -139,6 +137,6 @@ describe('单元格图片剪裁（真实 Chromium）', () => {
       await pool.release(page)
     }
     expect(c.h).toBeCloseTo(c.nh, 0)
-    expect(c.trH).toBeGreaterThan(12 * MM_PX)
+    expect(c.trH).toBeGreaterThan(12 * PX_PER_MM)
   }, 60000)
 })

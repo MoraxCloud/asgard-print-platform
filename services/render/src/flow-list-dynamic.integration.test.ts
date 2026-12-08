@@ -1,14 +1,13 @@
 // 端到端：动态流式列表在真实 Chromium 中的分页、边框与跨列。
 // 跑完整管线：绑定 → 测量趟（逐行真实高度）→ 分页引擎切片 → 最终 HTML；再在浏览器里读取每页几何。
 import { describe, it, expect } from 'vitest'
-import { createDomHostRuntime, prepareDocument } from '@worm-print-platform/core'
+import { createDomHostRuntime, prepareDocument, PX_PER_MM } from '@worm-print-platform/core'
 import type { PageLayout, PageSection, PrintTemplateData, PrintTemplateElement } from '@worm-print-platform/core'
 import { loadExecutorBundle } from '@worm-print-platform/core/node'
 import type { Page } from 'playwright'
 import { BrowserPool } from './browser-pool.js'
 import { createPlaywrightDriverFactory } from './driver-playwright.js'
 
-const MM_PX = 96 / 25.4
 const FLOW_ID = 'flow'
 const FLOW_TOP = 10
 const FLOW_HEIGHT = 271
@@ -235,11 +234,11 @@ function expectClose(actual: number, expected: number, label: string, tolerance 
 
 function expectSliceGeometry(slice: DomSlice, expectedPageIndex: number, paperHeightMm: number): void {
   expect(slice.rect.top).toBeGreaterThanOrEqual(-0.6)
-  expect(slice.rect.bottom).toBeLessThanOrEqual((paperHeightMm - PAGE_MARGIN) * MM_PX + 0.6)
+  expect(slice.rect.bottom).toBeLessThanOrEqual((paperHeightMm - PAGE_MARGIN) * PX_PER_MM + 0.6)
   expect(slice.borderStyles, `第 ${expectedPageIndex + 1} 页边框线型`).toEqual(['solid', 'solid', 'solid', 'solid'])
   for (const width of slice.borderWidths) expect(width).toBeGreaterThan(0)
   for (const color of slice.borderColors) expect(color).toBe('rgb(0, 0, 0)')
-  const expectedPadding = [2, 3, 4, 5].map(mm => mm * MM_PX)
+  const expectedPadding = [2, 3, 4, 5].map(mm => mm * PX_PER_MM)
   for (let i = 0; i < 4; i++) {
     expectClose(slice.padding[i]!, expectedPadding[i]!, `第 ${expectedPageIndex + 1} 页 padding[${i}]`)
   }

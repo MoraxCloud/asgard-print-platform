@@ -18,9 +18,9 @@
 //    放不下才退回连续等比缩放（此时已无法点对齐，宁可缩小也不让条码溢出可用框）。
 
 import { t as tr, type Translate } from '../i18n/index.js'
+import { MM_PER_INCH } from '../unit-system.js'
 
-/** 1 英寸 = 25.4mm */
-export const MM_PER_INCH = 25.4
+export { MM_PER_INCH } from '../unit-system.js'
 
 /**
  * 以下 jsbarcode 生成参数单位统一为「模块」（1 模块 = 窄条宽度）；调用时需乘以

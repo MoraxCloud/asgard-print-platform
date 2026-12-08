@@ -98,7 +98,7 @@ function elementBlock(): string {
 }
 .print-table th,
 .print-table td {
-  border: 1px solid #ccc;
+  border: 0.75pt solid #ccc;
   padding: 2mm 3mm;
   word-break: normal;
   overflow-wrap: break-word;

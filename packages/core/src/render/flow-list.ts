@@ -5,6 +5,7 @@
 // 「内容过长」的判据只能靠估算——出纸侧管线虽有测量趟，但它测的是元素整体高度，
 // 单元逐个宽度不在测量产物里；引 DOM 测量会让三端与画布出现两套结果，故不引。
 // 估算只决定「占几个列位」，不参与字号与坐标的最终结算，偏差一档不会互相放大。
+import { pointsToMm } from '../unit-system.js'
 
 /** 每行列数下限 */
 export const FLOW_MIN_COLUMNS = 1
@@ -61,9 +62,6 @@ export function resolveFlowPadding(options: Record<string, unknown>): FlowPaddin
 export function flowContentWidthMm(width: number, padding: FlowPadding): number {
   return Math.max(0, width - padding.left - padding.right)
 }
-
-/** 一个 pt 字号对应的毫米数（1pt = 25.4/72 mm） */
-const PT_TO_MM = 25.4 / 72
 
 export interface FlowLayoutConfig {
   /** 元素框可用宽度（mm，已扣内边距） */
@@ -146,8 +144,8 @@ export function flowSpanWidthMm(colUnitMm: number, gapX: number, span: number): 
 export function estimateTextWidthMm(text: string, fontSizePt: number): number {
   if (!text) return 0
   const em = typeof fontSizePt === 'number' && Number.isFinite(fontSizePt) && fontSizePt > 0
-    ? fontSizePt * PT_TO_MM
-    : 12 * PT_TO_MM
+    ? pointsToMm(fontSizePt)
+    : pointsToMm(12)
   let units = 0
   for (const ch of text) {
     if (ch === ' ') { units += 0.28; continue }

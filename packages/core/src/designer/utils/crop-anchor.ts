@@ -6,6 +6,7 @@ import { t as tr, type Translate } from '../../i18n/index.js'
 import { evaluateTemplate } from './expression-eval.js'
 import { DEFAULT_DEMO_DATA } from './demo-data.js'
 import { cropScalePct, CROP_SCALE_MIN } from '../../render/crop-style.js'
+import { MM_PER_PX } from '../../unit-system.js'
 
 export interface CropBox {
   /** 元素框宽（mm） */
@@ -85,9 +86,6 @@ export function parseCropAnchor(value?: string): CropAnchorParsed {
   }
   return { kind: 'axes', x: clampPct(x ?? 50), y: clampPct(y ?? 50) }
 }
-
-/** 1 CSS px 在此长多少 mm：`none`/`scale-down` 按图片内在尺寸绘制时要用（出纸与画布都按 96dpi 排版） */
-const MM_PER_PX = 25.4 / 96
 
 /**
  * 图按该缩放模式画进框后有多大（mm）。等比铺满会溢出、包含会留空、原始尺寸两轴都可能留空——

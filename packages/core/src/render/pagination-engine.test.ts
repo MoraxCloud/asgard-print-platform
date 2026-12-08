@@ -246,7 +246,7 @@ function makeBelowTable(): Record<string, any> {
 }
 
 describe('表格下方元素：设计坐标 + 末页预检', () => {
-  it('表格跨页且末片会压住下方签名时，末尾行组移到新页，签名保持设计位置', () => {
+  it('表格跨页且末片能压住下方签名时，尾元素顺排到表格底部，不拆出近空续页', () => {
     const tpl: TemplateData = {
       paperSize: 'A4', orientation: 'portrait',
       margins: { top: 10, right: 10, bottom: 10, left: 10 },
@@ -267,11 +267,44 @@ describe('表格下方元素：设计坐标 + 末页预检', () => {
       ['sign', { id: 'sign', measuredHeight: 8 }],
     ])
     const pages = paginate(tpl, measured)
-    expect(pages).toHaveLength(3)
+    // 续页末片：重复表头 10 + 10 行 100 = 110，越过签名设计 top 39，但整页仍放得下
+    expect(pages).toHaveLength(2)
     const slices = pages.flatMap(p => p.sections).filter(s => s.type === 'table-slice')
-    expect(slices[slices.length - 1]).toMatchObject({ elementId: 'tbl-1' })
-    const sign = pages[2].sections.find(s => s.elementId === 'sign')!
-    expect(sign).toMatchObject({ type: 'element', renderTop: 39 })
+    expect(slices[slices.length - 1]).toMatchObject({ elementId: 'tbl-1', endRow: 30 })
+    // 签名顺排到表格底部 40（续页重复表头 10 + 2 行 20 + 设计间隙 10）
+    const sign = pages[1].sections.find(s => s.elementId === 'sign')!
+    expect(sign).toMatchObject({ type: 'element', renderTop: 40 })
+  })
+
+  it('表格续页末片能压住尾元素时，尾元素顺排到表格底部而不是拆出近空续页', () => {
+    const tpl: TemplateData = {
+      paperSize: 'A4', orientation: 'portrait',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      header: { height: 0, elements: [] },
+      footer: { height: 0, elements: [] },
+      elements: [
+        makeBelowTable() as any,
+        { id: 'sign', type: 'text', options: { left: 10, top: 39, width: 80, height: 8, formatter: '签字' } } as any,
+      ],
+    }
+    // 末片：续页重复表头 10 + 2 行 20 = 30，落在 top 30，越过签名设计 top 39
+    const measured = new Map<string, MeasuredElement>([
+      ['tbl-1', {
+        id: 'tbl-1',
+        measuredHeight: 260,
+        measuredRowHeights: Array(30).fill(10),
+        repeatHeaderHeight: 10,
+      }],
+      ['sign', { id: 'sign', measuredHeight: 8 }],
+    ])
+    const pages = paginate(tpl, measured)
+    expect(pages).toHaveLength(2)
+    const slices = pages.flatMap(p => p.sections).filter(s => s.type === 'table-slice')
+    expect(slices[slices.length - 1]).toMatchObject({ elementId: 'tbl-1', endRow: 30 })
+    // 顺排：表格底部（重复表头 10 + 2 行 20 + 设计间隙 10）落在 40
+    expect(pages[1]!.sections.find(s => s.elementId === 'sign')).toMatchObject({
+      type: 'element', renderTop: 40,
+    })
   })
 
   it('表格首片长高但整页放得下时，尾元素随表格下推而不是拆页', () => {

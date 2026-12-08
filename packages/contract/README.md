@@ -44,7 +44,7 @@ const blank = draftTemplate({ preset: 'a4' })
 | `inspect.ts` | 版面体检：未绑定字段、表达式残留、拼版合理性 |
 | `draft.ts` | `draftTemplate` / `fromPreset`：生成空白模板 |
 | `presets.ts` | 纸型预设：A4 / A5 / 标签 60×40 / 连续纸 80mm 等 |
-| `units.ts` | 单位换算辅助（mm / px / μm） |
+| `units.ts` | `OptionKind` / `OptionMeta` 单位类型契约；物理换算唯一实现在 core `src/unit-system.ts` |
 | `kinds.ts` | 合法 kind 集合与 kind → 标签映射 |
 | `option-meta.ts` | 各元素 option 字段元数据（类型 / 默认值 / 单位 / 是否绑定） |
 

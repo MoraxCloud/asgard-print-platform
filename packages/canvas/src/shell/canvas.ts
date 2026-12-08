@@ -69,16 +69,16 @@ function watermarkLayer(t: TemplateData, paper: { width: number; height: number 
       class: 'watermark-tile',
       width: `${tile.widthMm}mm`,
       height: `${tile.heightMm}mm`,
-      viewBox: `0 0 ${layout.tileWidthPx} ${layout.tileHeightPx}`,
+      viewBox: `0 0 ${layout.tileWidthMm} ${layout.tileHeightMm}`,
       style: { left: `${tile.leftMm}mm`, top: `${tile.topMm}mm` },
     }, [h('text', {
-      x: String(layout.tileWidthPx / 2),
-      y: String(layout.tileHeightPx / 2),
-      'font-size': String(layout.fontSizePx),
+      x: String(layout.tileWidthMm / 2),
+      y: String(layout.tileHeightMm / 2),
+      'font-size': `${layout.fontSizePt}pt`,
       fill: layout.color,
       'text-anchor': 'middle',
       'dominant-baseline': 'middle',
-      transform: `rotate(${layout.rotate},${layout.tileWidthPx / 2},${layout.tileHeightPx / 2})`,
+      transform: `rotate(${layout.rotate},${layout.tileWidthMm / 2},${layout.tileHeightMm / 2})`,
       text: layout.text,
     })])))
 }

@@ -15,7 +15,7 @@ import {
   renderWatermarkLayerHtml,
   WATERMARK_DEFAULTS,
   WATERMARK_DENSITY_PRESETS,
-  MM_PER_PX,
+  PX_PER_MM,
 } from './watermark.js'
 import type { TemplateData, PageLayout } from './types.js'
 
@@ -126,18 +126,23 @@ describe('formatTimestamp', () => {
   })
 })
 
-describe('resolveTileSize（瓦片为 px 配置，落纸换算 mm）', () => {
-  it('默认瓦片 260×180px，等于 68.79×47.63mm @96dpi', () => {
+describe('resolveTileSize（瓦片以 mm 配置）', () => {
+  it('默认瓦片 68.79×47.63mm，等价历史 260×180 CSS px', () => {
     const size = resolveTileSize()
-    expect(size).toEqual({ width: 260, height: 180 })
-    expect(Number((size.width * MM_PER_PX).toFixed(2))).toBe(68.79)
-    expect(Number((size.height * MM_PER_PX).toFixed(2))).toBe(47.63)
+    expect(size).toEqual({ width: 68.7917, height: 47.625 })
+    expect(Number((size.width * PX_PER_MM).toFixed(2))).toBe(260)
+    expect(Number((size.height * PX_PER_MM).toFixed(2))).toBe(180)
   })
   it('低于下限被钳制', () => {
-    expect(resolveTileSize({ tileWidth: 10, tileHeight: 10 })).toEqual({
+    expect(resolveTileSize({ tileWidth: 10, tileHeight: 10, tileUnit: 'mm' })).toEqual({
       width: WATERMARK_DEFAULTS.minTileWidth,
       height: WATERMARK_DEFAULTS.minTileHeight,
     })
+  })
+  it('未写 tileUnit 的历史模板按 px 解析，落纸尺寸不变', () => {
+    const legacy = resolveTileSize({ tileWidth: 260, tileHeight: 180 })
+    expect(legacy.width).toBeCloseTo(68.7917, 4)
+    expect(legacy.height).toBeCloseTo(47.625, 4)
   })
 })
 
@@ -181,6 +186,7 @@ describe('resolveWatermarkLayout（瓦片网格）', () => {
         content: '密',
         tileWidth: WATERMARK_DENSITY_PRESETS.dense.width,
         tileHeight: WATERMARK_DENSITY_PRESETS.dense.height,
+        tileUnit: 'mm',
       },
       {},
       A4,
@@ -188,7 +194,7 @@ describe('resolveWatermarkLayout（瓦片网格）', () => {
     expect(dense.tileWidthMm).toBe(52.9167)
     expect(dense.tileHeightMm).toBe(31.75)
     // 密度只改平铺疏密，不改字号
-    expect(dense.fontSizePx).toBe(WATERMARK_DEFAULTS.fontSize)
+    expect(dense.fontSizePt).toBe(WATERMARK_DEFAULTS.fontSize)
     expect(dense.columns).toBe(4)
     expect(dense.rows).toBe(10)
   })
@@ -220,7 +226,7 @@ describe('resolveWatermarkLayout（瓦片网格）', () => {
 })
 
 describe('renderWatermarkTileSvg', () => {
-  it('瓦片 mm 定位 + px viewBox，字号/角度/颜色与配置一致', () => {
+  it('瓦片 mm 定位 + mm viewBox，pt 字号/角度/颜色与配置一致', () => {
     const layout = resolveWatermarkLayout(
       { mode: 'fixed', content: '机密', color: '#ff0000', rotate: 45 },
       {},
@@ -229,10 +235,10 @@ describe('renderWatermarkTileSvg', () => {
     const svg = renderWatermarkTileSvg(layout, layout.tiles[5])
     expect(svg).toContain('class="watermark-tile"')
     expect(svg).toContain('left:68.7917mm;top:47.625mm;width:68.7917mm;height:47.625mm')
-    expect(svg).toContain('viewBox="0 0 260 180"')
-    expect(svg).toContain('font-size="16"')
+    expect(svg).toContain('viewBox="0 0 68.7917 47.625"')
+    expect(svg).toContain('font-size="12pt"')
     expect(svg).toContain('fill="#ff0000"')
-    expect(svg).toContain('rotate(45,130,90)')
+    expect(svg).toContain('rotate(45,34.39585,23.8125)')
     expect(svg).toContain('>机密</text>')
   })
 
@@ -333,8 +339,8 @@ describe('generateHtml 水印集成（四端起同构渲染）', () => {
   })
 
   it('WATERMARK_DENSITY_PRESETS 提供密/中/疏三档', () => {
-    expect(WATERMARK_DENSITY_PRESETS.dense).toEqual({ width: 200, height: 120, labelKey: 'constants.watermark.density.dense' })
-    expect(WATERMARK_DENSITY_PRESETS.medium).toEqual({ width: 260, height: 180, labelKey: 'constants.watermark.density.medium' })
-    expect(WATERMARK_DENSITY_PRESETS.loose).toEqual({ width: 340, height: 260, labelKey: 'constants.watermark.density.loose' })
+    expect(WATERMARK_DENSITY_PRESETS.dense).toEqual({ width: 52.9167, height: 31.75, labelKey: 'constants.watermark.density.dense' })
+    expect(WATERMARK_DENSITY_PRESETS.medium).toEqual({ width: 68.7917, height: 47.625, labelKey: 'constants.watermark.density.medium' })
+    expect(WATERMARK_DENSITY_PRESETS.loose).toEqual({ width: 89.9583, height: 68.7917, labelKey: 'constants.watermark.density.loose' })
   })
 })

@@ -5,7 +5,7 @@
 // 2) 设计稿里水印要真能看见——瓦片内的 <text> 必须以 SVG 命名空间创建，
 //    document.createElement('text') 是 HTMLUnknownElement，不会绘制。
 import { describe, it, expect } from 'vitest'
-import { WATERMARK_DEFAULTS } from '@worm-print-platform/core'
+import { WATERMARK_DEFAULTS, WATERMARK_DENSITY_PRESETS } from '@worm-print-platform/core'
 import { DesignerStore } from '../../core/store'
 import { FormatToolbar } from '../../core/format'
 import { render } from '../../core/h'
@@ -71,7 +71,8 @@ describe('本包 水印：改数值项不清空表达式', () => {
     select.value = 'loose'
     select.dispatchEvent(new Event('change'))
     expect(wmOf(store).binding).toBe('{order.no}')
-    expect(wmOf(store).tileWidth).toBe(340)
+    expect(wmOf(store).tileWidth).toBe(WATERMARK_DENSITY_PRESETS.loose.width)
+    expect(wmOf(store).tileUnit).toBe('mm')
   })
 
   it('改旋转角度后静态文本 content 保留', () => {

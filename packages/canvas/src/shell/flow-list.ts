@@ -4,6 +4,7 @@
 import { trG } from './controls.js'
 import {
   DEFAULT_DEMO_DATA,
+  MM_PER_PX,
   detectFlowListKey,
   evaluateTemplate,
   resolveFlowColumns,
@@ -60,8 +61,6 @@ export function flowListCells(el: RuntimeElement, data?: Record<string, any>[]):
   })
 }
 
-/** 96dpi 下 1mm ≈ 3.78px（与表格及出纸测量遍同一常量） */
-const PX_PER_MM = 3.7795275591
 /** 实测高度与模型高度差小于该值（mm）时不回写，避免无意义抖动 */
 const HEIGHT_EPSILON_MM = 0.1
 
@@ -84,7 +83,7 @@ function measureFlowList(store: DesignerStore, elId: string, root: HTMLElement) 
   // 异步回调里元素可能已被删除或替换，写回前重新取真实元素，避免写到过期对象
   const real = findRealElement(store, elId)
   if (!real) return
-  const heightMm = heightPx / PX_PER_MM
+  const heightMm = heightPx * MM_PER_PX
   if (Math.abs(heightMm - (real.options.height ?? 0)) > HEIGHT_EPSILON_MM) {
     real.options.height = Math.round(heightMm * 100) / 100
     store.emit(false)

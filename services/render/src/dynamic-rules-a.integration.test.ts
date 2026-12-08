@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createDomHostRuntime, prepareDocument, renderPdf } from '@worm-print-platform/core'
+import { createDomHostRuntime, MM_PER_PX, prepareDocument, renderPdf } from '@worm-print-platform/core'
 import { loadExecutorBundle } from '@worm-print-platform/core/node'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { BrowserPool } from './browser-pool.js'
@@ -30,8 +30,8 @@ async function inspect(html: string) {
   const page = await pool.acquire()
   try {
     await page.setContent(html, { waitUntil: 'load' })
-    return await page.evaluate(() => {
-      const mm = (value: number) => value * 25.4 / 96
+    return await page.evaluate((mmPerPx) => {
+      const mm = (value: number) => value * mmPerPx
       const byId = (id: string) => document.querySelector<HTMLElement>(`[data-element-id="${id}"]`)
       const style = (id: string) => {
         const el = byId(id)
@@ -55,7 +55,7 @@ async function inspect(html: string) {
         imgCount: document.querySelectorAll('img').length,
         flowColumns: byId('target') ? getComputedStyle(byId('target')!).gridTemplateColumns : null,
       }
-    })
+    }, MM_PER_PX)
   } finally {
     await pool.release(page)
   }

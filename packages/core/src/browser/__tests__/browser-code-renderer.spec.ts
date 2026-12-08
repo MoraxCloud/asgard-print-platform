@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeAll } from 'vitest'
 import { browserCodeRenderer } from '../browser-code-renderer.js'
+import { MM_PER_INCH } from '../../unit-system.js'
 
 // happy-dom 不实现 canvas 2d 上下文；jsbarcode 文本测量需要 getContext('2d')，
 // 真实浏览器原生支持，此处补最小桩以覆盖渲染路径。
@@ -106,8 +107,8 @@ describe('browserCodeRenderer 条形码打印质量（热敏出纸清晰度）',
     expect(widthMm).toBeGreaterThan(0)
     expect(heightMm).toBeGreaterThan(0)
     // 折算回打印点必须是整数，否则打印机仍会各自取整
-    expect((widthMm * 203) / 25.4).toBeCloseTo(Math.round((widthMm * 203) / 25.4), 6)
-    expect((heightMm * 203) / 25.4).toBeCloseTo(Math.round((heightMm * 203) / 25.4), 6)
+    expect((widthMm * 203) / MM_PER_INCH).toBeCloseTo(Math.round((widthMm * 203) / MM_PER_INCH), 6)
+    expect((heightMm * 203) / MM_PER_INCH).toBeCloseTo(Math.round((heightMm * 203) / MM_PER_INCH), 6)
     // 不得超出可用框
     expect(widthMm).toBeLessThanOrEqual(56.4)
     expect(heightMm).toBeLessThanOrEqual(14.1)
@@ -144,8 +145,8 @@ describe('browserCodeRenderer 条形码打印质量（热敏出纸清晰度）',
     const widthMm = Number(/width="([\d.]+)mm"/.exec(svg)?.[1])
     const heightMm = Number(/height="([\d.]+)mm"/.exec(svg)?.[1])
     expect(widthMm).toBeLessThanOrEqual(15)
-    expect((widthMm * 203) / 25.4).toBeCloseTo(Math.round((widthMm * 203) / 25.4), 6)
-    expect((heightMm * 203) / 25.4).toBeCloseTo(Math.round((heightMm * 203) / 25.4), 6)
+    expect((widthMm * 203) / MM_PER_INCH).toBeCloseTo(Math.round((widthMm * 203) / MM_PER_INCH), 6)
+    expect((heightMm * 203) / MM_PER_INCH).toBeCloseTo(Math.round((heightMm * 203) / MM_PER_INCH), 6)
   })
 })
 
@@ -198,7 +199,7 @@ describe('browserCodeRenderer 条形码条高（barHeightMm，只算条区不含
     const svg = browserCodeRenderer.render('12345678', 'barcode', { barHeightMm: 20, printerDpi: 203 })
     const heightMm = Number(/height="([\d.]+)mm"/.exec(svg)?.[1])
     // 0.25mm 在 203dpi 下吸附到 2 点 = 0.25025mm/模块，20mm ÷ 该粒度 = 80 模块 → 整图 94 模块
-    expect(heightMm).toBeCloseTo(94 * (2 * 25.4 / 203), 6)
-    expect((heightMm * 203) / 25.4).toBeCloseTo(Math.round((heightMm * 203) / 25.4), 6)
+    expect(heightMm).toBeCloseTo(94 * (2 * MM_PER_INCH / 203), 6)
+    expect((heightMm * 203) / MM_PER_INCH).toBeCloseTo(Math.round((heightMm * 203) / MM_PER_INCH), 6)
   })
 })

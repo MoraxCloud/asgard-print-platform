@@ -21,7 +21,7 @@ describe('打印单位换算', () => {
   })
 
   it('像素与毫米同源：测量换算与视口尺寸使用同一常量', () => {
-    expect(PX_PER_MM).toBe(3.7795275591)
+    expect(PX_PER_MM).toBe(96 / 25.4)
     expect(pxToMm(PX_PER_MM)).toBeCloseTo(1, 9)
     expect(mmToPx(210)).toBe(794)
     // 297 × 3.7795275591 = 1122.52 → 四舍五入 1123

@@ -52,7 +52,7 @@ describe('元素台边框入口', () => {
       const { host } = paintElement(type)
       expect(host.querySelector('.border-presets'), `${type} 不应给预设行`).toBeNull()
       expect(host.querySelector('.pd-checkbox-group'), `${type} 不应给单边行`).toBeNull()
-      expect(Array.from(host.querySelectorAll('.pd-label')).map(l => l.textContent)).toContain('边框宽度')
+      expect(Array.from(host.querySelectorAll('.pd-label')).map(l => l.textContent)).toContain('边框宽度 (pt)')
     }
   })
 
