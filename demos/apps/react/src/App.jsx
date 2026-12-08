@@ -4,6 +4,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createDefaultTemplate } from '@worm-print-platform/canvas'
 import { SAMPLES } from './templates'
+import { CHART_SAMPLES } from './templates-chart'
+import { sampleIdFromPath, syncSampleUrl } from './sample-url'
 import TemplateGalleryDialog from './components/TemplateGalleryDialog'
 import CustomDataDialog from './components/CustomDataDialog'
 import ConfigDialog from './components/ConfigDialog'
@@ -16,6 +18,10 @@ import { createTemplateSession } from './mcp-session'
  * import.meta.env.BASE_URL 在 vite build 时注入正确前缀（Pages: /worm-print-platform/canvas/react/）。
  */
 const BASE_URL = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, '')
+
+/** 示例 id 表：地址末段命中其中之一即视为分享的模板，见 ./sample-url.js */
+const SAMPLE_LIBRARY = [...SAMPLES, ...CHART_SAMPLES]
+const SAMPLE_IDS = SAMPLE_LIBRARY.map(sample => sample.id)
 
 /**
  * 宿主互跳链接：dev 时各宿主独立 localhost 端口，Pages 时同域不同子路径。
@@ -394,12 +400,17 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 进入页面自动载入第一个示例，并挂上设计器事件
+  // 进入页面按地址载入示例（路径末段命中 id 时直达，否则沿用第一个示例），并挂上设计器事件
   useEffect(() => {
-    applySample(SAMPLES[0])
+    applySample(SAMPLE_LIBRARY.find(sample => sample.id === sampleIdFromPath(window.location.pathname, SAMPLE_IDS)) ?? SAMPLES[0])
     console.log('[demo] 设计器已挂载：registerAll() 在 main.jsx 调用一次，React 原生放行自定义元素')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // 地址同步：切换示例后把 id 写回路径，复制地址即可直达该模板
+  useEffect(() => {
+    if (currentSample) syncSampleUrl(currentSample.id, SAMPLE_IDS)
+  }, [currentSample])
 
   return (
     <div className="demo-app">
