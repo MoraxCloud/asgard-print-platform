@@ -156,6 +156,153 @@ export const BUNDLED_CATALOG: MarketIndex = {
           }
         }
       ]
+    },
+    {
+      "id": "export-xlsx",
+      "uniqueId": "worm-export-xlsx",
+      "type": "export",
+      "name": "Excel 导出插件",
+      "title": {
+        "zh-CN": "Excel 导出插件",
+        "en": "Excel Export Plugin"
+      },
+      "description": {
+        "zh-CN": "基于 exceljs 的 .xlsx 导出插件：复用同构分页与表格模型，支持表头/表脚/小计数值输出、合并单元格、分 sheet 与连续行模式及非表格元素嵌入或告警。",
+        "en": "Excel (.xlsx) export plugin based on exceljs: reuses isomorphic pagination and table model with merged cells, numeric subtotals, sheet-per-page or continuous mode."
+      },
+      "version": "0.1.0",
+      "npmName": "@worm-print-platform/plugin-export-xlsx",
+      "path": "plugins/export-xlsx",
+      "entry": "dist/index.js",
+      "kinds": [
+        "export"
+      ],
+      "exportFormats": [
+        "xlsx"
+      ],
+      "homepage": "https://github.com/worm-longliu/worm-print-platform/tree/master/marketplace/plugins/export-xlsx",
+      "license": "MIT",
+      "minCoreVersion": "1.6.7",
+      "engines": {
+        "core": ">=1.6.7 <2"
+      },
+      "publishTimestamp": 1796722800,
+      "metadata": {
+        "category": "export",
+        "labels": [
+          "official"
+        ],
+        "sortKeys": {
+          "publishedAt": 1796722800
+        }
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1796722800,
+          "engines": {
+            "core": ">=1.6.7 <2"
+          }
+        }
+      ]
+    },
+    {
+      "id": "export-pdf",
+      "uniqueId": "worm-export-pdf",
+      "type": "export",
+      "name": "PDF 导出插件",
+      "title": {
+        "zh-CN": "PDF 导出插件",
+        "en": "PDF Export Plugin"
+      },
+      "description": {
+        "zh-CN": "纯前端矢量 PDF 导出插件：基于 pdf-lib 与 fontkit，支持字体子集嵌入、矢量条码/二维码/表格、按模板裁切与 A4 拼版模式及时间片防阻塞。",
+        "en": "Pure frontend vector PDF export plugin using pdf-lib & fontkit: font subsetting, vector barcodes/QR/tables, crop & A4 tiling modes, non-blocking chunked rendering."
+      },
+      "version": "0.1.0",
+      "npmName": "@worm-print-platform/plugin-export-pdf",
+      "path": "plugins/export-pdf",
+      "entry": "dist/index.js",
+      "kinds": [
+        "export"
+      ],
+      "exportFormats": [
+        "pdf"
+      ],
+      "homepage": "https://github.com/worm-longliu/worm-print-platform/tree/master/marketplace/plugins/export-pdf",
+      "license": "MIT",
+      "minCoreVersion": "1.6.7",
+      "engines": {
+        "core": ">=1.6.7 <2"
+      },
+      "publishTimestamp": 1796722800,
+      "metadata": {
+        "category": "export",
+        "labels": [
+          "official"
+        ],
+        "sortKeys": {
+          "publishedAt": 1796722800
+        }
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1796722800,
+          "engines": {
+            "core": ">=1.6.7 <2"
+          }
+        }
+      ]
+    },
+    {
+      "id": "export-ofd",
+      "uniqueId": "worm-export-ofd",
+      "type": "export",
+      "name": "OFD 版式文档导出插件",
+      "title": {
+        "zh-CN": "OFD 版式文档导出插件",
+        "en": "OFD Document Export Plugin"
+      },
+      "description": {
+        "zh-CN": "符合 GB/T 33190 的 OFD 版式文档导出插件：复用同构分页，优先矢量文字与路径对象，支持整页位图回退、字体嵌入与缺字告警。",
+        "en": "GB/T 33190 OFD document export plugin: vector text & paths with optional bitmap fallback, font embedding, and missing glyph warnings."
+      },
+      "version": "0.1.0",
+      "npmName": "@worm-print-platform/plugin-export-ofd",
+      "path": "plugins/export-ofd",
+      "entry": "dist/index.js",
+      "kinds": [
+        "export"
+      ],
+      "exportFormats": [
+        "ofd"
+      ],
+      "homepage": "https://github.com/worm-longliu/worm-print-platform/tree/master/marketplace/plugins/export-ofd",
+      "license": "MIT",
+      "minCoreVersion": "1.6.7",
+      "engines": {
+        "core": ">=1.6.7 <2"
+      },
+      "publishTimestamp": 1796722800,
+      "metadata": {
+        "category": "export",
+        "labels": [
+          "official"
+        ],
+        "sortKeys": {
+          "publishedAt": 1796722800
+        }
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1796722800,
+          "engines": {
+            "core": ">=1.6.7 <2"
+          }
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,9 @@
+{
+  "export-pdf": {
+    "export-pdf.name": "PDF Export Plugin",
+    "export-pdf.description": "Pure frontend vector PDF export with font subsetting, vector barcodes/QR codes, crop and A4 tiling modes",
+    "export-pdf.warning.missingFont": "Font \"{family}\" has no embeddable bytes; non-ASCII text recorded as missing glyph warning",
+    "export-pdf.warning.rasterized": "Element ({type}#{id}) uses unsupported CSS ({reason}); locally rasterized",
+    "export-pdf.warning.imageUnsupported": "Image element ({id}) could not be decoded as PNG/JPEG and was skipped"
+  }
+}

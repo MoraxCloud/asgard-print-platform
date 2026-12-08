@@ -1,0 +1,58 @@
+{
+  "name": "@worm-print-platform/plugin-export-xlsx",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Excel (.xlsx) 导出插件：复用同构分页结果与表格模型，支持表头/表脚/小计/合并单元格、分 sheet 与连续行模式、非表格元素嵌入或告警策略，import 即注册。",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "plugin.json",
+    "README.md"
+  ],
+  "wormPrint": {
+    "id": "export-xlsx",
+    "version": "0.1.0",
+    "entry": "dist/index.js",
+    "i18n": {
+      "dir": "dist/i18n",
+      "base": "zh-CN"
+    },
+    "kinds": ["export"],
+    "exportFormats": ["xlsx"],
+    "peerDeps": {
+      "@worm-print-platform/core": "^1.6.7"
+    }
+  },
+  "scripts": {
+    "build": "tsup && node scripts/gen-i18n-dist.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@worm-print-platform/core": "^1.6.7",
+    "exceljs": "^4.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.2",
+    "tsup": "^8.0.0",
+    "typescript": "~5.9.3",
+    "vitest": "^1.6.0"
+  },
+  "keywords": [
+    "print",
+    "export",
+    "xlsx",
+    "excel",
+    "plugin",
+    "worm-print-platform"
+  ]
+}

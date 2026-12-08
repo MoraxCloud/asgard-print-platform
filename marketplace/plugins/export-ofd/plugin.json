@@ -1,0 +1,18 @@
+{
+  "id": "export-ofd",
+  "uniqueId": "worm-export-ofd",
+  "version": "0.1.0",
+  "name": "OFD 版式文档导出插件",
+  "npmName": "@worm-print-platform/plugin-export-ofd",
+  "entry": "dist/index.js",
+  "kinds": ["export"],
+  "exportFormats": ["ofd"],
+  "peerDeps": {
+    "@worm-print-platform/core": "^1.6.7"
+  },
+  "files": [
+    "dist",
+    "plugin.json",
+    "README.md"
+  ]
+}

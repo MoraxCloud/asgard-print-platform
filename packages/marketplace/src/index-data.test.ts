@@ -15,9 +15,9 @@ describe('marketplace.json 权威索引数据', () => {
     }
   })
 
-  it('每条插件的类型为 element 或 functional', () => {
+  it('每条插件的类型为 element、functional 或 export', () => {
     for (const plugin of index.plugins) {
-      expect(['element', 'functional']).toContain(plugin.type)
+      expect(['element', 'functional', 'export']).toContain(plugin.type)
     }
   })
 
@@ -27,7 +27,13 @@ describe('marketplace.json 权威索引数据', () => {
     }
   })
 
-  it('存量 id 保持不变', () => {
-    expect(index.plugins.map(p => p.id)).toEqual(['echarts', 'data-preview'])
+  it('存量 id 保持不变且包含三款官方导出插件', () => {
+    expect(index.plugins.map(p => p.id)).toEqual([
+      'echarts',
+      'data-preview',
+      'export-xlsx',
+      'export-pdf',
+      'export-ofd',
+    ])
   })
 })

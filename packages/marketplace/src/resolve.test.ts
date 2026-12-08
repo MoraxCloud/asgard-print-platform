@@ -16,6 +16,9 @@ describe('名称与版本解析', () => {
     expect(resolvePluginName('echarts', index)).toEqual({
       id: 'echarts', npmName: '@worm-print-platform/plugin-echarts',
     })
+    expect(resolvePluginName('plugin-echarts', index)).toEqual({
+      id: 'echarts', npmName: '@worm-print-platform/plugin-echarts',
+    })
   })
 
   it('未登记短 id 按约定 scope 解析', () => {

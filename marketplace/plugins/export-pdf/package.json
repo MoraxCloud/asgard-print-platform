@@ -1,0 +1,59 @@
+{
+  "name": "@worm-print-platform/plugin-export-pdf",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "纯前端矢量 PDF 导出插件：基于 pdf-lib + fontkit，复用同构分页与纸型换算，支持字体子集嵌入、矢量条码/二维码/表格、裁切与 A4 拼版模式及时间片防阻塞，import 即注册。",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "plugin.json",
+    "README.md"
+  ],
+  "wormPrint": {
+    "id": "export-pdf",
+    "version": "0.1.0",
+    "entry": "dist/index.js",
+    "i18n": {
+      "dir": "dist/i18n",
+      "base": "zh-CN"
+    },
+    "kinds": ["export"],
+    "exportFormats": ["pdf"],
+    "peerDeps": {
+      "@worm-print-platform/core": "^1.6.7"
+    }
+  },
+  "scripts": {
+    "build": "tsup && node scripts/gen-i18n-dist.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
+    "@worm-print-platform/core": "^1.6.7",
+    "pdf-lib": "^1.17.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.2",
+    "tsup": "^8.0.0",
+    "typescript": "~5.9.3",
+    "vitest": "^1.6.0"
+  },
+  "keywords": [
+    "print",
+    "export",
+    "pdf",
+    "vector",
+    "plugin",
+    "worm-print-platform"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "export-xlsx": {
+    "export-xlsx.name": "Excel Export Plugin",
+    "export-xlsx.description": "Export print templates and paginated data into .xlsx workbooks",
+    "export-xlsx.warning.nonTableIgnored": "Ignored non-table element ({type}#{id})",
+    "export-xlsx.warning.nonTableImageFallback": "Failed to embed non-table element ({type}#{id}) as image",
+    "export-xlsx.warning.emptyPages": "No paginated content found; generated an empty worksheet"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "export-xlsx": {
+    "export-xlsx.name": "Excel 导出插件",
+    "export-xlsx.description": "将打印模板与分页数据导出为 .xlsx 工作簿",
+    "export-xlsx.warning.nonTableIgnored": "已忽略非表格元素（{type}#{id}），未写入工作表",
+    "export-xlsx.warning.nonTableImageFallback": "非表格元素（{type}#{id}）未能生成图片，已降级为告警提示",
+    "export-xlsx.warning.emptyPages": "未检测到可导出的分页内容，已生成空白工作表"
+  }
+}

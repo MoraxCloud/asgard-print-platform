@@ -1,0 +1,18 @@
+{
+  "id": "export-pdf",
+  "uniqueId": "worm-export-pdf",
+  "version": "0.1.0",
+  "name": "PDF 导出插件",
+  "npmName": "@worm-print-platform/plugin-export-pdf",
+  "entry": "dist/index.js",
+  "kinds": ["export"],
+  "exportFormats": ["pdf"],
+  "peerDeps": {
+    "@worm-print-platform/core": "^1.6.7"
+  },
+  "files": [
+    "dist",
+    "plugin.json",
+    "README.md"
+  ]
+}

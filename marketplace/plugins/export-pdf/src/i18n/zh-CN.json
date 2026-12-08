@@ -1,0 +1,9 @@
+{
+  "export-pdf": {
+    "export-pdf.name": "PDF 导出插件",
+    "export-pdf.description": "纯前端矢量 PDF 导出，支持字体子集嵌入、矢量条码/二维码、裁切与 A4 拼版模式",
+    "export-pdf.warning.missingFont": "字体「{family}」未提供可嵌入字节，非 ASCII 文本已记录缺字告警",
+    "export-pdf.warning.rasterized": "元素（{type}#{id}）包含复杂 CSS 特性（{reason}），已触发局部栅格化",
+    "export-pdf.warning.imageUnsupported": "图片元素（{id}）无法解析为 PNG/JPEG，已跳过"
+  }
+}
