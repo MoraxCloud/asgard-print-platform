@@ -33,9 +33,24 @@ export function watermarkSection(ctx: ShellCtx) {
   const wm = ctx.store.templateData.watermark
   const text = readText(wm)
   const isExpression = wm?.mode === 'binding' || (text !== '' && isExpressionText(text))
-  /** 历史模板（tileUnit 缺省）的瓦片仍是 px 语义，面板按 mm 显示时须先换算 */
-  const tileMm = (v: number | undefined, fallback: number): number =>
-    v === undefined ? fallback : wm?.tileUnit === 'mm' ? v : Number(pixelsToMm(v).toFixed(4))
+  /** 历史模板（tileUnit 缺省）的瓦片仍是 px 语义，面板按 mm 显示时须先换算；
+   *  非有限数按缺省处理——NaN 会被 JSON 落成 null，后续读到就是「未配置」。 */
+  const tileMm = (v: number | undefined, fallback: number): number => {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return fallback
+    return wm?.tileUnit === 'mm' ? v : Number(pixelsToMm(v).toFixed(4))
+  }
+  /** 瓦片输入框落盘：空串 / 非有限数视为「没填」，保留原值不落盘；
+   *  有值时按 core 同一下限夹取并保留 4 位小数，避免面板显示合法而渲染偷改。 */
+  const commitTile = (key: 'tileWidth' | 'tileHeight', raw: string) => {
+    const text = raw.trim()
+    if (text === '') return
+    const n = Number(text)
+    if (!Number.isFinite(n)) return
+    const min = key === 'tileWidth' ? WATERMARK_DEFAULTS.minTileWidth : WATERMARK_DEFAULTS.minTileHeight
+    const next = Number(Math.max(min, n).toFixed(4))
+    if (next === tileMm(wm?.[key], WATERMARK_DEFAULTS[key])) return
+    commit({ [key]: next } as Partial<WatermarkOptions>)
+  }
   const density = (() => {
     const w = tileMm(wm?.tileWidth, WATERMARK_DEFAULTS.tileWidth)
     const hgt = tileMm(wm?.tileHeight, WATERMARK_DEFAULTS.tileHeight)
@@ -159,17 +174,17 @@ export function watermarkSection(ctx: ShellCtx) {
       density === 'custom' ? h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: tr(ctx, 'watermark.k551') }), wmReset('tileWidth')]),
         h('input', {
-          type: 'number', class: 'pd-input', min: WATERMARK_DEFAULTS.minTileWidth, step: 1,
+          type: 'number', class: 'pd-input', min: WATERMARK_DEFAULTS.minTileWidth, max: 1000, step: 0.1,
           value: String(tileMm(wm?.tileWidth, WATERMARK_DEFAULTS.tileWidth)),
-          onChange: (ev: Event) => commit({ tileWidth: Number((ev.target as HTMLInputElement).value) }),
+          onChange: (ev: Event) => commitTile('tileWidth', (ev.target as HTMLInputElement).value),
         }),
       ]) : '',
       density === 'custom' ? h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: tr(ctx, 'watermark.k552') }), wmReset('tileHeight')]),
         h('input', {
-          type: 'number', class: 'pd-input', min: WATERMARK_DEFAULTS.minTileHeight, step: 1,
+          type: 'number', class: 'pd-input', min: WATERMARK_DEFAULTS.minTileHeight, max: 1000, step: 0.1,
           value: String(tileMm(wm?.tileHeight, WATERMARK_DEFAULTS.tileHeight)),
-          onChange: (ev: Event) => commit({ tileHeight: Number((ev.target as HTMLInputElement).value) }),
+          onChange: (ev: Event) => commitTile('tileHeight', (ev.target as HTMLInputElement).value),
         }),
       ]) : '',
     ].filter(Boolean)),
