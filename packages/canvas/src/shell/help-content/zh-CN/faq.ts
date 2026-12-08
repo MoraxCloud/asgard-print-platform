@@ -156,7 +156,7 @@ export default {
   ]
 }</code></pre>
 <ul>
-  <li>macOS 自带 <code>STHeiti</code>（黑体）、<code>STKaiti</code>（楷体）；Windows 用 <code>SimHei</code>、<code>KaiTi</code>；Linux 渲染容器通常只有 <code>fonts-noto-cjk</code>，族名用 <code>fc-list</code> 或渲染服务 <code>GET /fonts</code> 查，并记得给容器预装字体。</li>
+  <li>macOS 自带 <code>STHeiti</code>（黑体）、<code>STKaiti</code>（楷体）；Windows 用 <code>SimHei</code>、<code>KaiTi</code>；Linux 渲染容器通常只有 <code>fonts-noto-cjk</code>，可在目标容器内用 <code>fc-list</code> 核对族名，并记得给容器预装字体。</li>
   <li>三端各用各的机器字体，字形与字宽可能不同，只适合三端装了同一批字体的内网 / 受控环境。</li>
   <li>它与「本机已装同名体优先」开关不是一回事：那个开关是有 URL 兜底的运行时探测，这里声明本身就没有字体文件，本机没装时没有 URL 可回退。</li>
 </ul>

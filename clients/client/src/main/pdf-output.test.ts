@@ -6,6 +6,7 @@ import {
   resolvePdfPath,
   shouldKeepPdf,
   buildPdfOutputPolicy,
+  isPdfPathAllowed,
   TEMP_PDF_DIR,
 } from './pdf-output.js'
 
@@ -31,6 +32,28 @@ describe('shouldKeepPdf', () => {
     expect(shouldKeepPdf({ keep: true, dir: '/tmp/x' })).toBe(true)
     expect(shouldKeepPdf({ keep: true, dir: '   ' })).toBe(false)
     expect(shouldKeepPdf({ keep: false, dir: '/tmp/x' })).toBe(false)
+  })
+})
+
+describe('isPdfPathAllowed（IPC 路径白名单）', () => {
+  const dirs = ['/Users/x/PrintPdf', TEMP_PDF_DIR]
+
+  it('允许白名单目录本身与其下的文件', () => {
+    expect(isPdfPathAllowed('/Users/x/PrintPdf', dirs)).toBe(true)
+    expect(isPdfPathAllowed('/Users/x/PrintPdf/job-1.pdf', dirs)).toBe(true)
+    expect(isPdfPathAllowed(join(TEMP_PDF_DIR, 'job-2.pdf'), dirs)).toBe(true)
+  })
+
+  it('拒绝相似前缀目录与越界路径', () => {
+    expect(isPdfPathAllowed('/Users/x/PrintPdf-evil/job.pdf', dirs)).toBe(false)
+    expect(isPdfPathAllowed('/Users/x/PrintPdf/../secret.txt', dirs)).toBe(false)
+    expect(isPdfPathAllowed('/etc/passwd', dirs)).toBe(false)
+  })
+
+  it('拒绝空值与非字符串', () => {
+    expect(isPdfPathAllowed('', dirs)).toBe(false)
+    expect(isPdfPathAllowed('   ', dirs)).toBe(false)
+    expect(isPdfPathAllowed(undefined as unknown as string, dirs)).toBe(false)
   })
 })
 

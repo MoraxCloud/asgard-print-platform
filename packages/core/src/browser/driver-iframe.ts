@@ -9,6 +9,9 @@ export function createIframeDriverFactory(): DriverFactory {
     async createDriver(): Promise<PageDriver> {
       const iframe = document.createElement('iframe')
       iframe.setAttribute('aria-hidden', 'true')
+      // 仅保留同源以允许 doc.write 与进程内执行器读取 DOM；禁止脚本、表单、
+      // 弹窗与顶层导航。即使渲染 HTML 中的 CSP 被绕过，载荷也无法在 iframe 内执行。
+      iframe.setAttribute('sandbox', 'allow-same-origin')
       iframe.style.cssText =
         'position:fixed;left:-10000px;top:0;border:0;visibility:hidden;pointer-events:none;'
       document.body.appendChild(iframe)

@@ -57,7 +57,7 @@ export default {
   ]
 }</code></pre>
 <ul>
-  <li>macOS ships <code>STHeiti</code> and <code>STKaiti</code>; Windows uses <code>SimHei</code> and <code>KaiTi</code>; Linux render containers usually only have <code>fonts-noto-cjk</code> — look up family names with <code>fc-list</code> or the render service's <code>GET /fonts</code>, and remember to install fonts into the container.</li>
+  <li>macOS ships <code>STHeiti</code> and <code>STKaiti</code>; Windows uses <code>SimHei</code> and <code>KaiTi</code>; Linux render containers usually only have <code>fonts-noto-cjk</code>. Use <code>fc-list</code> inside the target container to check family names, and remember to install fonts into the container.</li>
   <li>Each end uses its own machine fonts, so glyphs and widths may differ; only use this where all three ends ship the same fonts (intranet / managed environments).</li>
   <li>This is not the same as the "prefer installed fonts" switch: that switch is a runtime probe with a URL as fallback, while this declaration has no font file at all, so there is no URL to fall back to.</li>
 </ul>

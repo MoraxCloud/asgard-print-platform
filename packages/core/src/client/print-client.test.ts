@@ -34,8 +34,6 @@ class FakeWebSocket {
         this.emit({ id: frame.id, ok: true, payload: { jobId: 'job-1' } })
       } else if (frame.type === MESSAGE_TYPES.PRINT_SUBMIT_HTML) {
         this.emit({ id: frame.id, ok: true, payload: { jobId: 'job-html-1' } })
-      } else if (frame.type === MESSAGE_TYPES.FONTS_QUERY) {
-        this.emit({ id: frame.id, ok: true, payload: { families: ['PingFang SC', 'SimSun'] } })
       }
     })
   }
@@ -70,18 +68,6 @@ describe('PrintClient', () => {
     await p
     const printers = await client.listPrinters()
     expect(printers).toEqual([{ name: 'PDF', isDefault: true, status: 'idle' }])
-  })
-
-  it('listFonts 以 fonts.query 请求本机字体族名数组', async () => {
-    const { client } = makeClient()
-    const p = client.connect()
-    FakeWebSocket.instances[0]!.open()
-    await p
-    const ws = FakeWebSocket.instances[0]!
-    await expect(client.listFonts()).resolves.toEqual(['PingFang SC', 'SimSun'])
-    const frame = JSON.parse(ws.sent[ws.sent.length - 1]!)
-    expect(frame.type).toBe('fonts.query')
-    expect(frame.payload).toEqual({})
   })
 
   it('print 组装 print.submit payload 并返回 jobId', async () => {

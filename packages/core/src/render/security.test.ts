@@ -47,4 +47,36 @@ describe('打印文档无脚本 CSP', () => {
     const html = ensurePrintCsp('<!doctype html><html><head></head><body>x</body></html>')
     expect(html.startsWith('<!doctype html><meta data-worm-print-csp="true"')).toBe(true)
   })
+
+  it('注释里伪造 CSP 标记不能阻止注入', () => {
+    const html = ensurePrintCsp('<!-- <meta data-worm-print-csp="true"> --><html><body>x</body></html>')
+    expect(html).toContain('http-equiv="Content-Security-Policy"')
+    expect(html).toContain("script-src 'none'")
+  })
+
+  it('正文里伪造 CSP 属性片段不能阻止注入', () => {
+    const html = ensurePrintCsp('<div data-worm-print-csp="true">x</div>')
+    expect(html).toContain('http-equiv="Content-Security-Policy"')
+    expect(html.indexOf('Content-Security-Policy')).toBeLessThan(html.indexOf('<div'))
+  })
+
+  it('doctype 之后、真实 meta 之前伪造标记仍会注入真实 CSP', () => {
+    const html = ensurePrintCsp(
+      '<!doctype html><div data-worm-print-csp="true"></div><html><body>x</body></html>',
+    )
+    expect(html.startsWith('<!doctype html><meta data-worm-print-csp="true"')).toBe(true)
+    expect(html).toContain("script-src 'none'")
+  })
+
+  it('伪造不完整 meta 标签不能阻止注入', () => {
+    const html = ensurePrintCsp('<meta data-worm-print-csp="true"><script>alert(1)</script>')
+    expect(html).toContain('http-equiv="Content-Security-Policy"')
+  })
+
+  it('只有本函数注入的完整 meta 才幂等', () => {
+    const once = ensurePrintCsp('<div>x</div>')
+    expect(ensurePrintCsp(once)).toBe(once)
+    const doctype = ensurePrintCsp('<!doctype html><html><body>x</body></html>')
+    expect(ensurePrintCsp(doctype)).toBe(doctype)
+  })
 })

@@ -14,6 +14,7 @@ import type { PrintEngine } from './print-engine.js'
 import type { TemplateSessionRegistry } from './template-sessions.js'
 import { TEST_TEMPLATE } from './test-template.js'
 import { brandIcon } from './app-icon.js'
+import { isPdfPathAllowed, TEMP_PDF_DIR } from './pdf-output.js'
 
 export interface MainWindowDeps {
   configStore: ConfigStore
@@ -103,8 +104,12 @@ export class MainWindowManager {
     )
 
     ipcMain.handle(SETTINGS_IPC.OPEN_PDF_DIR, async (_e, dir?: string) => {
-      // 未传或传入非法值时回退到当前实际生效的输出目录
-      const target = typeof dir === 'string' && dir.trim() ? dir.trim() : this.deps.getPdfDir()
+      // 只允许当前实际生效的输出目录与临时 PDF 目录；其余路径回退到当前目录
+      const allowedDirs = [this.deps.getPdfDir(), TEMP_PDF_DIR]
+      const requested = typeof dir === 'string' ? dir.trim() : ''
+      const target = requested && isPdfPathAllowed(requested, allowedDirs)
+        ? requested
+        : this.deps.getPdfDir()
       // 目录可能还没创建（还没跑过保留 PDF 的打印任务），先确保存在再打开
       try {
         mkdirSync(target, { recursive: true })
@@ -132,6 +137,10 @@ export class MainWindowManager {
     ipcMain.handle(SETTINGS_IPC.OPEN_PDF_FILE, async (_e, path?: unknown) => {
       const file = typeof path === 'string' ? path.trim() : ''
       if (!file) throw new Error('缺少 PDF 文件路径')
+      const allowedDirs = [this.deps.getPdfDir(), TEMP_PDF_DIR]
+      if (!isPdfPathAllowed(file, allowedDirs)) {
+        throw new Error('PDF 路径不在允许的目录内')
+      }
       if (!existsSync(file) || !statSync(file).isFile()) {
         throw new Error('PDF 文件已不存在，可能已随打印任务自动清理')
       }

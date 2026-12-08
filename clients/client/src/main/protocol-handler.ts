@@ -5,7 +5,6 @@ import type { PrinterService } from './printer-service.js'
 import type { PrintEngine } from './print-engine.js'
 import type { TemplateSessionRegistry } from './template-sessions.js'
 import { ProtocolFailure } from './protocol-error.js'
-import { listInstalledFontFamilies } from './font-list.js'
 import type { MessageHandler } from './ws-server.js'
 
 export interface MessageHandlerDeps {
@@ -33,8 +32,6 @@ export function makeMessageHandler(deps: MessageHandlerDeps): MessageHandler {
         return deps.templateSessions.attach(payload, ctx)
       case MESSAGE_TYPES.TEMPLATE_DETACH:
         return deps.templateSessions.detach(payload, ctx)
-      case MESSAGE_TYPES.FONTS_QUERY:
-        return { families: [...(await listInstalledFontFamilies())] }
       default:
         throw new ProtocolFailure('INVALID_REQUEST', `未知消息类型：${type}`)
     }

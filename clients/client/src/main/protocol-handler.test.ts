@@ -1,16 +1,8 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { APP_ID, MESSAGE_TYPES } from '@worm-print-platform/core/client'
 import type { WebSocket } from 'ws'
 import { makeMessageHandler } from './protocol-handler.js'
 import type { TemplateSessionRegistry } from './template-sessions.js'
-
-const { mockListInstalledFontFamilies } = vi.hoisted(() => ({
-  mockListInstalledFontFamilies: vi.fn(async (): Promise<readonly string[]> => ['PingFang SC', 'SimSun']),
-}))
-
-vi.mock('./font-list.js', () => ({
-  listInstalledFontFamilies: mockListInstalledFontFamilies,
-}))
 
 let attachCalls = 0
 const fakeRegistry = {
@@ -73,24 +65,6 @@ describe('makeMessageHandler', () => {
     ).resolves.toEqual({ sessionId: 'sid' })
     expect(attachCalls).toBe(1)
     await expect(h(MESSAGE_TYPES.TEMPLATE_DETACH, {}, ctx)).resolves.toEqual({})
-  })
-
-  it('fonts.query 返回本机全量族名数组', async () => {
-    const { handler: h } = makeDeps()
-    await expect(h(MESSAGE_TYPES.FONTS_QUERY, {}, ctx)).resolves.toEqual({
-      families: ['PingFang SC', 'SimSun'],
-    })
-    expect(mockListInstalledFontFamilies).toHaveBeenCalledTimes(1)
-  })
-
-  it('fonts.query 探测失败时向上抛错，由协议层翻译成失败帧', async () => {
-    mockListInstalledFontFamilies.mockRejectedValueOnce(
-      Object.assign(new Error('不支持'), { code: 'FONT_QUERY_UNSUPPORTED' }),
-    )
-    const { handler: h } = makeDeps()
-    await expect(h(MESSAGE_TYPES.FONTS_QUERY, {}, ctx)).rejects.toMatchObject({
-      code: 'FONT_QUERY_UNSUPPORTED',
-    })
   })
 
   it('未知 type 返回 INVALID_REQUEST（template.get/apply 只能由桌面端发起）', async () => {

@@ -21,10 +21,6 @@
       <span class="demo-spacer" data-overflow-spacer />
       <span class="demo-ou" data-overflow-unit="custom"><button type="button" class="demo-print-btn" @click="customDialogVisible = true">自定义字段与数据</button></span>
       <span class="demo-ou" data-overflow-unit="gallery"><button type="button" class="demo-print-btn" @click="galleryVisible = true">加载示例</button></span>
-      <span class="demo-ou" data-overflow-unit="fonts"><button type="button" class="demo-print-btn demo-fonts-btn" title="查询浏览器 / 桌面打印客户端 / 服务端各自的字体，并对照当前模板使用的字体" @click="fontsDialogVisible = true">
-        <svg class="demo-fonts-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18 10.5 6h1L17 18M7 14h8M18 18h2" /></svg>
-        <span>字体</span>
-      </button></span>
       <span class="demo-ou" data-overflow-unit="export"><button type="button" class="demo-print-btn" @click="onExportTemplate">导出模板</button></span>
       <span class="demo-ou" data-overflow-unit="import"><button type="button" class="demo-print-btn" @click="fileInputRef?.click()">导入模板</button></span>
       <span class="demo-ou" data-overflow-unit="clear"><button type="button" class="demo-print-btn" @click="onClearTemplate">清空</button></span>
@@ -44,7 +40,6 @@
           <div class="demo-more-item" data-unit="host-badge"><span class="demo-more-slot" data-overflow-slot="host-badge"></span></div>
           <div class="demo-more-item" data-unit="clear"><span class="demo-more-slot" data-overflow-slot="clear"></span></div>
           <div class="demo-more-item" data-unit="import"><span class="demo-more-slot" data-overflow-slot="import"></span></div>
-          <div class="demo-more-item" data-unit="fonts"><span class="demo-more-slot" data-overflow-slot="fonts"></span></div>
           <div class="demo-more-item" data-unit="export"><span class="demo-more-slot" data-overflow-slot="export"></span></div>
           <div class="demo-more-item" data-unit="custom"><span class="demo-more-slot" data-overflow-slot="custom"></span></div>
           <div class="demo-more-item" data-unit="batch"><span class="demo-more-slot" data-overflow-slot="batch"></span></div>
@@ -153,14 +148,6 @@
         </div>
       </div>
     </div>
-
-    <!-- 宿主端字体查询：三列对照浏览器 / 桌面打印客户端 / 服务端的字体，并以模板字体为核心给出三端命中结论 -->
-    <FontsDialog
-      v-if="fontsDialogVisible"
-      :client="client"
-      :read-template="currentTemplateJson"
-      @close="fontsDialogVisible = false"
-    />
 
     <!-- 示例模板库：点击「加载示例」唤出，选中后覆盖当前画布 -->
     <div v-if="galleryVisible" class="gallery-mask" @click.self="galleryVisible = false">
@@ -358,7 +345,6 @@ import AutoShowOverlay from './auto-show/AutoShowOverlay.vue'
 /** 全部示例 = 与 demo 同源的宿主安全示例 + 仅本宿主安装的图表适配包带来的图表样例 */
 const SAMPLE_LIBRARY = [...SAMPLES, ...CHART_SAMPLES]
 import SampleThumb from './SampleThumb.vue'
-import FontsDialog from './FontsDialog.vue'
 import { checkRenderHealth, openPdfBlob, requestServerPdf } from './render-client'
 import { createPreviewZoom, renderInBrowser, writeHtmlToFrame } from './browser-render'
 import { createTemplateSession } from './mcp-session'
@@ -792,8 +778,6 @@ function onApplyCustom() {
 
 // ────────────────── 链路二 / 三：打印输出弹窗 ──────────────────
 const printDialogVisible = ref(false)
-/** 宿主端字体查询弹框：三列对照浏览器 / 桌面打印客户端 / 服务端 */
-const fontsDialogVisible = ref(false)
 
 const renderStatus = ref('checking')
 const renderStatusText = ref('渲染服务检测中…')
@@ -913,11 +897,6 @@ async function connectPrintClient() {
     clientStatusText.value = '打印客户端离线'
   }
 }
-
-// 字体弹框也要拿到已连接的打印客户端（客户端字体列走同一条 WebSocket），故与其共用懒连接
-watch(fontsDialogVisible, open => {
-  if (open) connectPrintClient()
-})
 
 // 懒初始化：首次打开弹窗时探测一次，之后仅保留状态（与 demo 同口径）
 watch(printDialogVisible, open => {

@@ -3,6 +3,7 @@
 > 状态：已定稿并实施（方案 B）；R2 盲审 PASS，已合并到 master。
 > 日期：2026-12-07
 > 关联技能：`.agents/skills/orca-subagent-development`
+> 后续变更（2026-12-08）：字体枚举协议、查询方法与 demo 字体弹框已全部移除；仅保留 `preferInstalledFonts` 所需的候选字体检测。
 
 ## 一、问题
 
@@ -47,14 +48,11 @@
 - `packages/canvas/src/host-contract.ts`
   - `fonts` 为宿主契约 property；当前没有「字体策略」开关。
 
-### 2.3 三端字体获取能力（已有）
+### 2.3 三端字体枚举能力（已移除）
 
-- 浏览器：`Local Font Access`（`window.queryLocalFonts`），仅 Chromium 且需授权。
-- 桌面客户端：`fonts.query`（WebSocket），封装在客户端 main 进程。
-- 渲染服务：`GET /fonts`（`fc-list`），见 `services/render/README.md`。
-- 示例宿主已有「宿主端字体查询」弹框：
-  `demos/apps/vue3/src/FontsDialog.vue` + `demos/apps/vue3/src/font-sources.js`
-  三列对照浏览器 / 客户端 / 服务端清单；目前仅 Vue3 demo 有，未进入设计器包。
+方案实施时曾提供浏览器 Local Font Access、桌面客户端 `fonts.query` 与渲染服务
+`GET /fonts`，并由 Vue3 demo 的字体弹框做三端对照。后续产品决策已将这些全量枚举
+协议、方法与界面全部移除；项目不再提供字体查询 API。
 
 ### 2.4 离线字体分发现状
 
@@ -118,7 +116,7 @@
 | 格式刷 | 不复制未在 catalog 中的 `fontFamily`；旧模板源元素的未声明字体不向目标传播 |
 | 页面字体变化 | 页面增删、模板切换后重算 effective fonts 并重注 `@font-face` |
 | 宿主开关 | 本轮不新增 `fontMode`；默认即 catalog-only |
-| 字体发现 | 保留在宿主/demo 层（浏览器 / 客户端 / 服务端查询），不搬进 canvas/core |
+| 字体发现 | 不提供全量字体枚举；已移除浏览器 / 客户端 / 服务端查询接口与 demo 弹框 |
 | 契约诊断 | 本轮只做 UI 级空态/未知/无匹配提示；跨引用 warning 与 portable 门禁列为后续 |
 | 字体分发 | 宿主随 Web / render / client 制品分发；模板只保存 `family` 与 `url` |
 

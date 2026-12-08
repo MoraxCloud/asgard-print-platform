@@ -14,7 +14,6 @@ import {
   type PrintSubmitResponsePayload,
   type PrintersListResponsePayload,
   type RenderedHtmlPages,
-  type FontsQueryResponsePayload,
   type TemplateAttachRequest,
   type TemplateAttachResponsePayload,
 } from './protocol.js'
@@ -71,18 +70,6 @@ export class PrintClient {
       {},
     )
     return res.printers
-  }
-
-  /**
-   * 枚举本机已安装的字体族名（fonts.query）。
-   * 内核不支持 Local Font Access 时抛 FONT_QUERY_UNSUPPORTED，调用方应展示「不支持枚举」而非「没有字体」。
-   */
-  async listFonts(): Promise<string[]> {
-    const res = await this.transport.request<FontsQueryResponsePayload>(
-      MESSAGE_TYPES.FONTS_QUERY,
-      {},
-    )
-    return res.families
   }
 
   /** 通用协议请求：承载 print/printers 之外的协议消息（如 template.attach） */

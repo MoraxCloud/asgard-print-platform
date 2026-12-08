@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import { createBrowserPrintRuntime } from '../browser-runtime.js'
 import { renderHtmlPages } from '../browser-pagination.js'
+import { createIframeDriverFactory } from '../driver-iframe.js'
 import type { CodeRenderer, TemplateData } from '../../render/types.js'
 
 beforeAll(() => {
@@ -57,5 +58,13 @@ describe('renderHtmlPages', () => {
 describe('createBrowserPrintRuntime', () => {
   it('返回可用的 runtime', () => {
     expect(typeof createBrowserPrintRuntime().withSession).toBe('function')
+  })
+
+  it('预览 iframe 仅开放同源能力，禁止脚本执行', async () => {
+    const driver = await createIframeDriverFactory().createDriver()
+    const iframes = Array.from(document.querySelectorAll('iframe'))
+    const created = iframes[iframes.length - 1]
+    expect(created?.getAttribute('sandbox')).toBe('allow-same-origin')
+    await driver.close()
   })
 })

@@ -38,4 +38,18 @@ describe('checkAccess', () => {
     expect(checkAccess({ origin: 'https://x.com', token: 'tok-1' }, cfg)).toEqual({ ok: true })
     expect(checkAccess({}, cfg).ok).toBe(false)
   })
+
+  it('配对 token 未生成时拒绝所有连接，空 token 不能通过', () => {
+    const cfg = { securityEnabled: true, allowedOrigins: [] as string[], pairingToken: '' }
+    expect(checkAccess({ token: '' }, cfg).ok).toBe(false)
+    expect(checkAccess({ token: 'anything' }, cfg).ok).toBe(false)
+    expect(checkAccess({}, cfg).ok).toBe(false)
+  })
+
+  it('token 长度不同也走常量时间比较且结果拒绝', () => {
+    const origin = 'https://erp.example.com'
+    expect(checkAccess({ origin, token: 'tok' }, on).ok).toBe(false)
+    expect(checkAccess({ origin, token: 'tok-1-extra-long-suffix' }, on).ok).toBe(false)
+    expect(checkAccess({ origin, token: 'tok-1' }, on)).toEqual({ ok: true })
+  })
 })
