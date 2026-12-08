@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview --port 9332"
+    "preview": "vite preview --port 9332",
+    "postbuild": "node ../../scripts/gen-sample-entries.mjs . dist/index.html dist"
   },
   "dependencies": {
     "@worm-print-platform/core": "file:../../../packages/core",

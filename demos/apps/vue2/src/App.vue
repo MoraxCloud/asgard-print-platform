@@ -6,6 +6,7 @@ import { createDefaultTemplate } from '@worm-print-platform/canvas'
 import { PrintClient, WormPrintError } from '@worm-print-platform/core/client'
 import { SAMPLES } from './templates'
 import { CHART_SAMPLES } from './templates-chart'
+import { sampleIdFromPath, syncSampleUrl } from './sample-url'
 import SampleThumb from './SampleThumb.vue'
 import { checkRenderHealth, openPdfBlob, requestServerPdf } from './render-client'
 import { createPreviewZoom, renderInBrowser, writeHtmlToFrame } from './browser-render'
@@ -17,6 +18,9 @@ import { createTemplateSession } from './mcp-session'
  * import.meta.env.BASE_URL 在 vite build 时注入正确前缀（Pages: /worm-print-platform/canvas/vue2/）。
  */
 const BASE_URL = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, '')
+
+/** 示例 id 表：地址末段命中其中之一即视为分享的模板，见 ./sample-url.js */
+const SAMPLE_IDS = [...SAMPLES, ...CHART_SAMPLES].map(sample => sample.id)
 
 /**
  * 宿主互跳链接：dev 时各宿主独立 localhost 端口，Pages 时同域不同子路径。
@@ -152,6 +156,10 @@ export default {
     },
   },
   watch: {
+    // 地址同步：切换示例后把 id 写回路径，复制地址即可直达该模板
+    currentSample(sample) {
+      if (sample) syncSampleUrl(sample.id, SAMPLE_IDS)
+    },
     // 全屏预览没有可点击的遮罩空白区，改用 Esc 关闭：打开时绑定、关闭时解绑
     previewVisible(visible) {
       if (visible) {
@@ -603,8 +611,8 @@ export default {
     // 上传能力同样是 property（函数无法走 attribute）
     el.uploadImage = this.uploadImage
     el.uploadDesignBackground = this.uploadImage
-    // 进入页面自动载入第一个示例（与 demo 自动载入综合示例同口径）
-    this.applySample(SAMPLES[0])
+    // 进入页面按地址载入示例（路径末段命中 id 时直达，否则沿用第一个示例）
+    this.applySample(this.samples.find(s => s.id === sampleIdFromPath(window.location.pathname, SAMPLE_IDS)) || SAMPLES[0])
     this.aiSession.onStatusChange((status, error) => {
       this.aiStatus = status
       this.aiStatusError = error || ''
