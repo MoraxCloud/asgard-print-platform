@@ -99,8 +99,6 @@ export type { FitFontSize, CellFitRowKind } from './render/text-fit.js'
 export {
   WATERMARK_DEFAULTS,
   WATERMARK_DENSITY_PRESETS,
-  PX_PER_MM,
-  MM_PER_PX,
   isWatermarkVisible,
   resolveWatermarkText,
   formatTimestamp,
@@ -129,6 +127,10 @@ export type {
   ElementRenderers,
   ElementRenderSpec,
 } from './render/types.js'
+
+// 单位系统唯一真源（core/designer 与 print 两侧各自别名导出本模块，主入口此处再显式导出，
+// 避免 print 与 watermark 经 `export *` 同名再导出造成的歧义）
+export * from './unit-system.js'
 
 // 打印管线（纯 TS，Node 与浏览器都可加载；DOM 相关执行器在 ./browser 与 ./node 子路径）
 export * from './print/index.js'

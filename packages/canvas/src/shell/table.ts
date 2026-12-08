@@ -33,6 +33,7 @@
 import { tr, trG } from './controls.js'
 import JsBarcode from 'jsbarcode'
 import { browserCodeRenderer } from '@worm-print-platform/core/browser'
+import { PX_PER_MM } from '@worm-print-platform/core/designer'
 import type {
   ElementOptions, TableCell, TableRow, TableRowType, TableSelection, RuntimeElement, TextFit,
 } from '@worm-print-platform/core/designer'
@@ -66,8 +67,6 @@ const ROW_TYPES: { value: TableRowType; labelKey: string }[] = [
   { value: 'footer', labelKey: 'table.k479' },
 ]
 
-/** 96dpi 下 1mm ≈ 3.78px（与 Vue 3 轨 TableElement / 渲染端测量遍同一常量） */
-const PX_PER_MM = 3.7795275591
 /** 实测高度与模型高度差小于该值（mm）时不回写，避免无意义抖动 */
 const HEIGHT_EPSILON_MM = 0.1
 

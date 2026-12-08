@@ -21,6 +21,7 @@ import { getRotatedAabb, resolveElementRotation } from './rotation.js'
 import { resolveFlowPadding, resolveFlowLayoutMode, resolveFlowRowHeight } from './flow-list.js'
 import { resolveElementBorder, type ElementBorderCss } from './element-border.js'
 import { resolveElementBoxes, resolveElementMargins } from './element-margin.js'
+import { pointsToMm } from '../unit-system.js'
 
 /** 分页配置读取：options 内优先（前端序列化位置），顶层兼容旧测试/旧数据 */
 function paginationOf(el: TemplateElement): { pageable?: boolean; keepWithNext?: boolean } | undefined {
@@ -236,9 +237,6 @@ function effectiveHeight(el: TemplateElement, measured: Map<string, MeasuredElem
   return Math.max(el.options?.height ?? 0, measured.get(el.id)?.measuredHeight ?? 0)
 }
 
-/** 1pt = 25.4/72 mm，线类 borderWidth 单位是 pt */
-const PT_TO_MM = 25.4 / 72
-
 /**
  * 元素横向占用区间（mm）：[left, left + width]。
  * 缺省宽度取 100，与渲染端 `opts.width ?? 100` 同口径，避免记账比实际出纸窄。
@@ -251,7 +249,7 @@ function geometryInput(el: TemplateElement): Record<string, unknown> {
   const type = el.type || el.printElementType?.type || 'text'
   if (type !== 'vline') return { width: 100, ...o }
   const borderWidthPt = o.borderWidth ?? 0.75
-  const halfW = (borderWidthPt * PT_TO_MM) / 2 + 0.05
+  const halfW = pointsToMm(borderWidthPt) / 2 + 0.05
   return { ...o, left: (o.left ?? 0) - halfW, width: halfW * 2 }
 }
 
@@ -1325,7 +1323,7 @@ export function paginate(
     const sideMm = (css?: ElementBorderCss): number => {
       if (!css) return 0
       const pt = Number.parseFloat(css.borderWidth)
-      return Number.isFinite(pt) ? pt * PT_TO_MM : 0
+      return Number.isFinite(pt) ? pointsToMm(pt) : 0
     }
     const borderMm = (side: 'top' | 'bottom'): number => {
       const edge = borders?.edges?.[side]

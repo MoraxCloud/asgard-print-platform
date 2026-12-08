@@ -5,13 +5,12 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { createDomHostRuntime, renderPdf } from '@worm-print-platform/core'
+import { createDomHostRuntime, renderPdf, PT_PER_MM } from '@worm-print-platform/core'
 import type { PrintTemplateData } from '@worm-print-platform/core'
 import { loadExecutorBundle } from '@worm-print-platform/core/node'
 import { BrowserPool } from './browser-pool.js'
 import { createPlaywrightDriverFactory } from './driver-playwright.js'
 
-const PT_PER_MM = 72 / 25.4
 const A4_HEIGHT_MM = 297
 
 const runtime = createDomHostRuntime(

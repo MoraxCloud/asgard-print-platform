@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { MM_PER_INCH } from '@worm-print-platform/core'
 import { createImageTools, type ImageReaderBridge } from '../image-tools.js'
 import type { TemplateRenderBridge } from '../render-tools.js'
 import type { GrayBitmap } from '../image-analysis.js'
@@ -127,7 +128,7 @@ describe('print_analyze_reference_image', () => {
     const r = await analyzeTool().handler({ imagePath: '/tmp/ref.png', dpi: 96 })
     const data = JSON.parse(firstText(r))
     expect(data.millimeters).toBeDefined()
-    expect(data.millimeters.pxPerMm).toBeCloseTo(96 / 25.4, 2)
+    expect(data.millimeters.pxPerMm).toBeCloseTo(96 / MM_PER_INCH, 2)
     expect(data.hints).toEqual([])
   })
 

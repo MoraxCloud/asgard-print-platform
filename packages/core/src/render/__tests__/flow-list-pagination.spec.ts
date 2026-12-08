@@ -4,6 +4,7 @@ import { paginate } from '../pagination-engine.js'
 import { generateHtml } from '../html-generator.js'
 import { bindData } from '../data-binder.js'
 import type { TemplateData, MeasuredElement, PageLayout, PageSection } from '../types.js'
+import { pointsToMm } from '../../unit-system.js'
 
 function template(options: Record<string, any>): TemplateData {
   return {
@@ -129,7 +130,7 @@ describe('动态列表按行切片', () => {
       { pageIndex: 1, startFlowRow: 1, endFlowRow: 2, renderTop: 0 },
     ])
     // 行高贴满可用预算（275 - chrome）：单行放得下，两行必换页
-    const hFull = 275 - 4 - 2 * (25.4 / 72)
+    const hFull = 275 - 4 - 2 * pointsToMm(1)
     expect(flowSlices(paginate(build(), measured('fl', [hFull, hFull])))).toEqual([
       { pageIndex: 0, startFlowRow: 0, endFlowRow: 1, renderTop: 0 },
       { pageIndex: 1, startFlowRow: 1, endFlowRow: 2, renderTop: 0 },

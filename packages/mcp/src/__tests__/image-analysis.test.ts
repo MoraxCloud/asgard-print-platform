@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { MM_PER_INCH } from '@worm-print-platform/core'
 import {
   analyzeGeometry,
   binarize,
@@ -248,7 +249,7 @@ describe('toMillimeters', () => {
 
   it('给 dpi 时按像素物理尺寸换算', () => {
     const mmLayer = toMillimeters(g, { dpi: 96 })!
-    expect(mmLayer.pxPerMm).toBeCloseTo(96 / 25.4, 2)
+    expect(mmLayer.pxPerMm).toBeCloseTo(96 / MM_PER_INCH, 2)
     // 内容区 379px 宽 → 379 / 3.7795 ≈ 100.3mm
     expect(mmLayer.contentAreaMm.width).toBeCloseTo(100.3, 0)
   })

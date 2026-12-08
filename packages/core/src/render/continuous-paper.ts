@@ -5,8 +5,10 @@
 // 无需几何补算（实测见 2026-10-27 旋转 spec 第九节判据 6）。
 import type { TemplateData } from './types.js'
 
+import { MM_PER_INCH } from '../unit-system.js'
+
 /** 连续纸推导高度下限：1 英寸（25.4mm），避免过矮被打印驱动拒绝 */
-export const MIN_CONTINUOUS_HEIGHT_MM = 25.4
+export const MIN_CONTINUOUS_HEIGHT_MM = MM_PER_INCH
 
 export function composeContinuousHeight(template: TemplateData, contentBottomMm: number): number {
   const mb = template.margins?.bottom ?? 0

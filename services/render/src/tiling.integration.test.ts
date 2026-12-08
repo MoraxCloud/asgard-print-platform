@@ -5,13 +5,13 @@ import {
   renderPdf as coreRenderPdf,
   prepareDocument,
   createDomHostRuntime,
+  PT_PER_MM,
+  PX_PER_MM,
 } from '@worm-print-platform/core'
 import type { PrintTemplateData, TilingOptions } from '@worm-print-platform/core'
 import { loadExecutorBundle } from '@worm-print-platform/core/node'
 import { BrowserPool } from './browser-pool.js'
 import { createPlaywrightDriverFactory } from './driver-playwright.js'
-
-const PT_PER_MM = 72 / 25.4
 
 const TILING: TilingOptions = {
   enabled: true,
@@ -141,18 +141,17 @@ describe('拼版打印端到端', () => {
     try {
       await page.setContent(prepared.html, { waitUntil: 'domcontentloaded' })
       await page.emulateMedia({ media: 'print' })
-      rects = await page.evaluate(() => {
-        const PX_PER_MM = 96 / 25.4
+      rects = await page.evaluate((pxPerMm) => {
         return Array.from(document.querySelectorAll('.print-tile')).map(el => {
           const r = el.getBoundingClientRect()
           return {
-            leftMm: r.left / PX_PER_MM,
-            topMm: r.top / PX_PER_MM,
-            wMm: r.width / PX_PER_MM,
-            hMm: r.height / PX_PER_MM,
+            leftMm: r.left / pxPerMm,
+            topMm: r.top / pxPerMm,
+            wMm: r.width / pxPerMm,
+            hMm: r.height / pxPerMm,
           }
         })
-      })
+      }, PX_PER_MM)
     } finally {
       await pool.release(page)
     }
@@ -227,21 +226,20 @@ describe('拼版 + 内容旋转端到端', () => {
     try {
       await page.setContent(prepared.html, { waitUntil: 'domcontentloaded' })
       await page.emulateMedia({ media: 'print' })
-      const measured = await page.evaluate(() => {
-        const PX_PER_MM = 96 / 25.4
+      const measured = await page.evaluate((pxPerMm) => {
         return {
           rects: Array.from(document.querySelectorAll('.print-tile')).map(el => {
             const r = el.getBoundingClientRect()
             return {
-              leftMm: r.left / PX_PER_MM,
-              topMm: r.top / PX_PER_MM,
-              wMm: r.width / PX_PER_MM,
-              hMm: r.height / PX_PER_MM,
+              leftMm: r.left / pxPerMm,
+              topMm: r.top / pxPerMm,
+              wMm: r.width / pxPerMm,
+              hMm: r.height / pxPerMm,
             }
           }),
           rotorCount: document.querySelectorAll('.print-tile .print-page-rotor-90').length,
         }
-      })
+      }, PX_PER_MM)
       rects = measured.rects
       rotorCount = measured.rotorCount
     } finally {

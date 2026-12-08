@@ -9,14 +9,12 @@
 // 根因与实测数据见 docs/superpowers/specs/2026-09-13-watermark-explicit-tiles-design.md。
 
 import type { WatermarkOptions } from '../designer/types.js'
+import { MM_PER_PX, PX_PER_MM } from '../unit-system.js'
 import { getByPath } from '../utils.js'
 import { evaluateTemplate, safeEval } from './expression-eval.js'
 import { resolveSystemVariables, type SystemVariableContext } from './data-binder.js'
 
-/** 96dpi 下 1mm 对应的 CSS px 数（瓦片尺寸仍以 px 配置，落纸时换算为 mm） */
-export const PX_PER_MM = 96 / 25.4
-/** 1 CSS px 对应的 mm 数 */
-export const MM_PER_PX = 25.4 / 96
+export { MM_PER_PX, PX_PER_MM } from '../unit-system.js'
 
 /** 水印默认值（与设计器 CanvasPaper 历史行为一致） */
 export const WATERMARK_DEFAULTS = {

@@ -2,7 +2,7 @@
 // 零框架外壳的流式列表验收：对照 Vue 3 轨 的 FlowListElement.vue + FlowListGroup.vue，
 // 并核对与出纸同源的三条口径（列数与行高同源、只提示不写值、跨列上限钳到列数）。
 import { describe, it, expect, vi } from 'vitest'
-import { resolveFlowGapX, suggestFlowColumns } from '@worm-print-platform/core/designer'
+import { PX_PER_MM, resolveFlowGapX, suggestFlowColumns } from '@worm-print-platform/core/designer'
 import type { ElementType } from '@worm-print-platform/core/designer'
 import { DesignerStore } from '../../core/store'
 import { FormatToolbar } from '../../core/format'
@@ -281,8 +281,6 @@ describe('属性台', () => {
 })
 
 describe('动态高度自愈', () => {
-  const PX_PER_MM = 3.7795275591
-
   function paintMeasured(ctx: ShellCtx, heightPx: number) {
     const host = paintElement(ctx)
     const root = host.querySelector('.print-flowlist') as HTMLElement

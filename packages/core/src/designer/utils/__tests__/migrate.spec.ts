@@ -2,8 +2,9 @@
 import { describe, it, expect } from 'vitest'
 import { normalizeTemplateUnits, stripBlockedElements, countBlockedElements } from '../migrate.js'
 import type { TemplateData } from '../../types.js'
+import { MM_PER_PT } from '../../../unit-system.js'
 
-const PT_TO_MM = 25.4 / 72
+const PT_TO_MM = MM_PER_PT
 
 describe('normalizeTemplateUnits', () => {
   it('unit 为 mm 时不做换算', () => {

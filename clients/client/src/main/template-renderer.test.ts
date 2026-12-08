@@ -75,7 +75,8 @@ vi.mock('electron', () => {
   return { BrowserWindow: FakeBrowserWindow }
 })
 
-vi.mock('@worm-print-platform/core', () => ({
+vi.mock('@worm-print-platform/core', async importOriginal => ({
+  ...(await importOriginal<typeof import('@worm-print-platform/core')>()),
   prepareDocument: vi.fn(async () => {
     if (env.prepareElapsedMs > 0) vi.advanceTimersByTime(env.prepareElapsedMs)
     if (env.prepareError !== undefined) throw env.prepareError

@@ -22,6 +22,11 @@ const flowTemplate = {
   ],
 } as unknown as TemplateData
 
+function expectMmArrayClose(actual: number[] | undefined, expected: number[]): void {
+  expect(actual).toHaveLength(expected.length)
+  actual?.forEach((value, index) => expect(value).toBeCloseTo(expected[index]!, 9))
+}
+
 describe('normalizeMeasurements', () => {
   it('普通元素：像素高度换算为毫米，无行高与重复表头高度', () => {
     const map = normalizeMeasurements([{ id: 'a', heightPx: 38 }], template)
@@ -37,7 +42,7 @@ describe('normalizeMeasurements', () => {
       template,
     )
     const t = map.get('t')!
-    expect(t.measuredRowHeights).toEqual([38 / PX_PER_MM, 38 / PX_PER_MM, 190 / PX_PER_MM, 190 / PX_PER_MM])
+    expectMmArrayClose(t.measuredRowHeights, [38 / PX_PER_MM, 38 / PX_PER_MM, 190 / PX_PER_MM, 190 / PX_PER_MM])
     expect(t.repeatHeaderHeight).toBeCloseTo((38 + 38) / PX_PER_MM, 9)
   })
 
@@ -48,7 +53,7 @@ describe('normalizeMeasurements', () => {
 
   it('动态列表的 rowHeightsPx 写入 measuredFlowRowHeights', () => {
     const map = normalizeMeasurements([{ id: 'f', heightPx: 114, rowHeightsPx: [38, 76] }], flowTemplate)
-    expect(map.get('f')?.measuredFlowRowHeights).toEqual([38 / PX_PER_MM, 76 / PX_PER_MM])
+    expectMmArrayClose(map.get('f')?.measuredFlowRowHeights, [38 / PX_PER_MM, 76 / PX_PER_MM])
     expect(map.get('f')?.measuredRowHeights).toBeUndefined()
   })
 })

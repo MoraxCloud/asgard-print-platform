@@ -10,9 +10,10 @@
 // 自适应档用整数倍而非任意倍：非整数倍会重采样出半像素边，正是「抗锯齿」观感的来源。
 
 import { getPaperDimensions, isContinuousPaperSize } from './default-config.js'
+import { PX_PER_MM } from '../../unit-system.js'
 
 /** CSS 绝对单位：1in = 96px */
-export const MM_TO_PX = 96 / 25.4
+export const MM_TO_PX = PX_PER_MM
 /** 缩放上下限：下限 1 倍不缩小纸面，上限防止长模板把容器撑到不可用 */
 export const ZOOM_MIN = 1
 export const ZOOM_MAX = 8
