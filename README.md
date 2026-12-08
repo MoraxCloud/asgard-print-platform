@@ -371,6 +371,7 @@ CI 发布走 `.github/workflows/publish-npm.yml`，认证优先 Trusted Publishi
 | <img src="./docs/images/wechat.svg" width="18" alt="微信" /> | l\*\*\*\*n | 赞赏 |
 | <img src="./docs/images/wechat.svg" width="18" alt="微信" /> | 蚂\*\*\*\*象 | 赞赏 |
 | <img src="./docs/images/wechat.svg" width="18" alt="微信" /> | \*\*\*\*\*\*里 | 赞赏 |
+| <img src="./docs/images/wechat.svg" width="18" alt="微信" /> | B\*\*\*\*i | 赞赏 |
 
 ## License
 
