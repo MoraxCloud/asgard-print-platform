@@ -12,6 +12,7 @@ import ConfigDialog from './components/ConfigDialog'
 import PrintOutputDialog from './components/PrintOutputDialog'
 import { createPreviewZoom, renderInBrowser, writeHtmlToFrame } from './browser-render'
 import { createTemplateSession } from './mcp-session'
+import { EXPORT_FORMATS, exportDocument } from './export-plugins'
 
 /**
  * 宿主基址：模板里的相对路径图片（/images/xxx）按它拼接。
@@ -145,6 +146,8 @@ export default function App() {
   }
 
   // ────────────────── 链路一：浏览器渲染预览 + 浏览器打印 ──────────────────
+  // 导出插件：Excel / PDF / OFD（import 即注册，见 src/export-plugins.js）
+  const [exportingFormat, setExportingFormat] = useState('')
   const [previewVisible, setPreviewVisible] = useState(false)
   const [previewPages, setPreviewPages] = useState(0)
   const [previewLoading, setPreviewLoading] = useState(false)
@@ -265,6 +268,25 @@ export default function App() {
   }, [assertTilingValid, openPreview])
 
   // ────────────────── 顶栏：模板导入 / 导出 / 清空 ──────────────────
+  /** 走导出插件链路：同一份模板与数据，按格式交给已注册插件生成文件并下载 */
+  async function onExportFile(format) {
+    if (exportingFormat) return
+    const json = designerRef.current?.getTemplateJson?.()
+    if (!json) {
+      alert('当前没有可导出的模板')
+      return
+    }
+    setExportingFormat(format)
+    try {
+      const result = await exportDocument(format, JSON.parse(json), printData, BASE_URL)
+      console.log('[demo] 导出完成：', result.filename)
+    } catch (error) {
+      alert(error.message)
+    } finally {
+      setExportingFormat('')
+    }
+  }
+
   function onExportTemplate() {
     if (!assertTilingValid()) return
     const json = designerRef.current?.getTemplateJson?.()
@@ -440,6 +462,16 @@ export default function App() {
         <span className="demo-ou" data-overflow-unit="custom"><button type="button" className="demo-print-btn" onClick={() => setCustomDialogVisible(true)}>自定义字段与数据</button></span>
         <span className="demo-ou" data-overflow-unit="gallery"><button type="button" className="demo-print-btn" onClick={() => setGalleryVisible(true)}>加载示例</button></span>
         <span className="demo-ou" data-overflow-unit="export"><button type="button" className="demo-print-btn" onClick={onExportTemplate}>导出模板</button></span>
+        <span className="demo-ou" data-overflow-unit="export-plugin">{EXPORT_FORMATS.map(item => (
+          <button
+            key={item.format}
+            type="button"
+            className="demo-print-btn"
+            disabled={!!exportingFormat}
+            title={`通过 @worm-print-platform/plugin-export-${item.format} 生成文件`}
+            onClick={() => onExportFile(item.format)}
+          >{exportingFormat === item.format ? '导出中…' : item.label}</button>
+        ))}</span>
         <span className="demo-ou" data-overflow-unit="import"><button type="button" className="demo-print-btn" onClick={() => fileInputRef.current?.click()}>导入模板</button></span>
         <span className="demo-ou" data-overflow-unit="clear"><button type="button" className="demo-print-btn" onClick={onClearTemplate}>清空</button></span>
         <span className="demo-ou" data-overflow-unit="batch"><label
@@ -462,6 +494,7 @@ export default function App() {
           <div className="demo-more-item" data-unit="clear"><span className="demo-more-slot" data-overflow-slot="clear"></span></div>
           <div className="demo-more-item" data-unit="import"><span className="demo-more-slot" data-overflow-slot="import"></span></div>
           <div className="demo-more-item" data-unit="export"><span className="demo-more-slot" data-overflow-slot="export"></span></div>
+          <div className="demo-more-item" data-unit="export-plugin"><span className="demo-more-slot" data-overflow-slot="export-plugin"></span></div>
           <div className="demo-more-item" data-unit="custom"><span className="demo-more-slot" data-overflow-slot="custom"></span></div>
           <div className="demo-more-item" data-unit="batch"><span className="demo-more-slot" data-overflow-slot="batch"></span></div>
           <div className="demo-more-item" data-unit="gallery"><span className="demo-more-slot" data-overflow-slot="gallery"></span></div>

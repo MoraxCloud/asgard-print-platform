@@ -11,9 +11,12 @@
     "postbuild": "node ../../scripts/gen-sample-entries.mjs . dist/index.html dist"
   },
   "dependencies": {
-    "@worm-print-platform/core": "file:../../../packages/core",
     "@worm-print-platform/canvas": "file:../../../packages/canvas",
+    "@worm-print-platform/core": "file:../../../packages/core",
     "@worm-print-platform/echarts": "file:../../../packages/echarts",
+    "@worm-print-platform/plugin-export-ofd": "file:../../../marketplace/plugins/export-ofd",
+    "@worm-print-platform/plugin-export-pdf": "file:../../../marketplace/plugins/export-pdf",
+    "@worm-print-platform/plugin-export-xlsx": "file:../../../marketplace/plugins/export-xlsx",
     "vue": "2.7.16"
   },
   "devDependencies": {

@@ -17,8 +17,11 @@
     "@worm-print-platform/canvas": "file:../../../packages/canvas",
     "@worm-print-platform/core": "file:../../../packages/core",
     "@worm-print-platform/echarts": "file:../../../packages/echarts",
-    "@worm-print-platform/plugin-kit": "file:../../../packages/plugin-kit",
     "@worm-print-platform/plugin-data-preview": "file:../../../marketplace/plugins/data-preview",
+    "@worm-print-platform/plugin-export-ofd": "file:../../../marketplace/plugins/export-ofd",
+    "@worm-print-platform/plugin-export-pdf": "file:../../../marketplace/plugins/export-pdf",
+    "@worm-print-platform/plugin-export-xlsx": "file:../../../marketplace/plugins/export-xlsx",
+    "@worm-print-platform/plugin-kit": "file:../../../packages/plugin-kit",
     "vue": "^3.5.13"
   },
   "devDependencies": {

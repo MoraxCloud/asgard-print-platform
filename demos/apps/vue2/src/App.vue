@@ -10,6 +10,7 @@ import { pinDocumentBase, sampleIdFromPath, syncSampleUrl } from './sample-url'
 import SampleThumb from './SampleThumb.vue'
 import { checkRenderHealth, openPdfBlob, requestServerPdf } from './render-client'
 import { createPreviewZoom, renderInBrowser, writeHtmlToFrame } from './browser-render'
+import { EXPORT_FORMATS, exportDocument } from './export-plugins.js'
 import { initTopbarOverflow } from './topbar-overflow.js'
 import { createTemplateSession } from './mcp-session'
 
@@ -114,6 +115,9 @@ export default {
       dataText: '',
       fieldsError: '',
       dataError: '',
+      // 导出插件：Excel / PDF / OFD（import 即注册，见 src/export-plugins.js）
+      exportingFormat: '',
+      exportFormats: EXPORT_FORMATS,
       // 打印输出弹窗：服务端 PDF
       printDialogVisible: false,
       renderStatus: 'checking',
@@ -319,6 +323,25 @@ export default {
     onDblclickCell(event) {
       // detail 为 { elementId, r, c, cellId } 对象（画布单元格与属性台单元格两条入口同形）
       console.log('[demo] @dblclick-cell 触发：', event.detail)
+    },
+    // ────────────────── 顶栏：导出为 Excel / PDF / OFD ──────────────────
+    /** 走导出插件链路：同一份模板与数据，按格式交给已注册插件生成文件并下载 */
+    async onExportFile(format) {
+      if (this.exportingFormat) return
+      const templateJson = this.$refs.designer && this.$refs.designer.getTemplateJson()
+      if (!templateJson) {
+        alert('当前没有可导出的模板')
+        return
+      }
+      this.exportingFormat = format
+      try {
+        const result = await exportDocument(format, JSON.parse(templateJson), this.printData, BASE_URL)
+        console.log('[demo] 导出完成：', result.filename)
+      } catch (error) {
+        alert(error.message)
+      } finally {
+        this.exportingFormat = ''
+      }
     },
     // ────────────────── 顶栏：模板导入 / 导出 / 清空 ──────────────────
     onExportTemplate() {
@@ -649,6 +672,13 @@ export default {
       <span class="demo-ou" data-overflow-unit="custom"><button type="button" class="demo-print-btn" @click="customDialogVisible = true">自定义字段与数据</button></span>
       <span class="demo-ou" data-overflow-unit="gallery"><button type="button" class="demo-print-btn" @click="galleryVisible = true">加载示例</button></span>
       <span class="demo-ou" data-overflow-unit="export"><button type="button" class="demo-print-btn" @click="onExportTemplate">导出模板</button></span>
+      <span class="demo-ou" data-overflow-unit="export-plugin"><button
+        v-for="item in exportFormats" :key="item.format"
+        type="button" class="demo-print-btn"
+        :disabled="!!exportingFormat"
+        :title="'通过 @worm-print-platform/plugin-export-' + item.format + ' 生成文件'"
+        @click="onExportFile(item.format)"
+      >{{ exportingFormat === item.format ? '导出中…' : item.label }}</button></span>
       <span class="demo-ou" data-overflow-unit="import"><button type="button" class="demo-print-btn" @click="$refs.fileInput.click()">导入模板</button></span>
       <span class="demo-ou" data-overflow-unit="clear"><button type="button" class="demo-print-btn" @click="onClearTemplate">清空</button></span>
       <span class="demo-ou" data-overflow-unit="batch"><label class="demo-batch-switch" :class="{ on: batchEnabled }" :title="'开启后浏览器预览/打印、客户端静默打印、服务端 PDF 均传入 ' + batchDataList.length + ' 份数据数组，由打印插件合并为一个作业'">
@@ -668,6 +698,7 @@ export default {
           <div class="demo-more-item" data-unit="clear"><span class="demo-more-slot" data-overflow-slot="clear"></span></div>
           <div class="demo-more-item" data-unit="import"><span class="demo-more-slot" data-overflow-slot="import"></span></div>
           <div class="demo-more-item" data-unit="export"><span class="demo-more-slot" data-overflow-slot="export"></span></div>
+          <div class="demo-more-item" data-unit="export-plugin"><span class="demo-more-slot" data-overflow-slot="export-plugin"></span></div>
           <div class="demo-more-item" data-unit="custom"><span class="demo-more-slot" data-overflow-slot="custom"></span></div>
           <div class="demo-more-item" data-unit="batch"><span class="demo-more-slot" data-overflow-slot="batch"></span></div>
           <div class="demo-more-item" data-unit="gallery"><span class="demo-more-slot" data-overflow-slot="gallery"></span></div>

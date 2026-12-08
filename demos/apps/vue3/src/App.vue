@@ -22,6 +22,13 @@
       <span class="demo-ou" data-overflow-unit="custom"><button type="button" class="demo-print-btn" @click="customDialogVisible = true">自定义字段与数据</button></span>
       <span class="demo-ou" data-overflow-unit="gallery"><button type="button" class="demo-print-btn" @click="galleryVisible = true">加载示例</button></span>
       <span class="demo-ou" data-overflow-unit="export"><button type="button" class="demo-print-btn" @click="onExportTemplate">导出模板</button></span>
+      <span class="demo-ou" data-overflow-unit="export-plugin"><button
+        v-for="item in EXPORT_FORMATS" :key="item.format"
+        type="button" class="demo-print-btn"
+        :disabled="!!exportingFormat"
+        :title="`通过 @worm-print-platform/plugin-export-${item.format} 生成文件`"
+        @click="onExportFile(item.format)"
+      >{{ exportingFormat === item.format ? '导出中…' : item.label }}</button></span>
       <span class="demo-ou" data-overflow-unit="import"><button type="button" class="demo-print-btn" @click="fileInputRef?.click()">导入模板</button></span>
       <span class="demo-ou" data-overflow-unit="clear"><button type="button" class="demo-print-btn" @click="onClearTemplate">清空</button></span>
       <span class="demo-ou" data-overflow-unit="batch"><label class="demo-batch-switch" :class="{ on: batchEnabled }" :title="`开启后浏览器预览/打印、客户端静默打印、服务端 PDF 均传入 ${batchDataList.length} 份数据数组，由打印插件合并为一个作业`">
@@ -41,6 +48,7 @@
           <div class="demo-more-item" data-unit="clear"><span class="demo-more-slot" data-overflow-slot="clear"></span></div>
           <div class="demo-more-item" data-unit="import"><span class="demo-more-slot" data-overflow-slot="import"></span></div>
           <div class="demo-more-item" data-unit="export"><span class="demo-more-slot" data-overflow-slot="export"></span></div>
+          <div class="demo-more-item" data-unit="export-plugin"><span class="demo-more-slot" data-overflow-slot="export-plugin"></span></div>
           <div class="demo-more-item" data-unit="custom"><span class="demo-more-slot" data-overflow-slot="custom"></span></div>
           <div class="demo-more-item" data-unit="batch"><span class="demo-more-slot" data-overflow-slot="batch"></span></div>
           <div class="demo-more-item" data-unit="gallery"><span class="demo-more-slot" data-overflow-slot="gallery"></span></div>
@@ -333,6 +341,7 @@
 // 版式与 ./demo（Vue 3 设计器示例）完全一致：样式由 sync-demo-styles.mjs 从 demo 逐字抽取生成，
 // 本文件不写任何私有样式；事件不走侧栏面板，而是与 demo 同口径写控制台 + 下载 + alert。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { EXPORT_FORMATS, exportDocument } from './export-plugins.js'
 import { initTopbarOverflow } from './topbar-overflow.js'
 import { createDefaultTemplate } from '@worm-print-platform/canvas'
 import { openDataPreview } from '@worm-print-platform/plugin-data-preview'
@@ -543,6 +552,26 @@ function onExportTemplate() {
   const json = designerRef.value?.getTemplateJson?.()
   if (!json) return
   downloadTemplateFile(json, `template-${Date.now()}.json`)
+}
+
+/** 导出插件链路：同一份模板与数据，按格式交给已注册插件生成文件并下载 */
+const exportingFormat = ref('')
+async function onExportFile(format) {
+  if (exportingFormat.value) return
+  const json = designerRef.value?.getTemplateJson?.()
+  if (!json) {
+    alert('当前没有可导出的模板')
+    return
+  }
+  exportingFormat.value = format
+  try {
+    const result = await exportDocument(format, JSON.parse(json), printData.value, BASE_URL)
+    console.log('[demo] 导出完成：', result.filename)
+  } catch (error) {
+    alert(error.message)
+  } finally {
+    exportingFormat.value = ''
+  }
 }
 
 /** 轻量结构校验：接受单页模板，或多页面 wrapper（{ pages: [...] }，每页为完整单页模板） */
