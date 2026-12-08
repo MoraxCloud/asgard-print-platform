@@ -100,16 +100,8 @@ const safeDynamicSetSchema = z.record(z.string(), z.unknown()).superRefine((reco
   }
 })
 
+/** 元素级与表格行/单元格级共用的声明式规则契约 */
 const dynamicRuleSchema = z.object({
-  id: z.string().optional(),
-  name: z.string().optional(),
-  enabled: z.boolean().optional(),
-  when: ruleConditionSchema,
-  set: safeDynamicSetSchema,
-  stopOnMatch: z.boolean().optional(),
-})
-
-const scopedDynamicRuleSchema = z.object({
   id: z.string().optional(),
   name: z.string().optional(),
   enabled: z.boolean().optional(),
@@ -127,7 +119,7 @@ export const tableCellSchema = z.object({
   merged: z.boolean().optional(),
   mergeSameValue: z.boolean().optional(),
   dynamic: z.record(z.string(), z.string()).optional(),
-  rules: z.array(scopedDynamicRuleSchema).max(MAX_RULES_PER_ELEMENT).optional(),
+  rules: z.array(dynamicRuleSchema).max(MAX_RULES_PER_ELEMENT).optional(),
 }).catchall(z.unknown())
 
 export const tableRowSchema = z.object({
@@ -137,7 +129,7 @@ export const tableRowSchema = z.object({
   repeatOnPage: z.boolean().optional(),
   cells: z.array(tableCellSchema),
   dynamic: z.record(z.string(), z.string()).optional(),
-  rules: z.array(scopedDynamicRuleSchema).max(MAX_RULES_PER_ELEMENT).optional(),
+  rules: z.array(dynamicRuleSchema).max(MAX_RULES_PER_ELEMENT).optional(),
 }).catchall(z.unknown())
 
 /** 元素分边边框（types.ts:261-268/308）：四边各自 { width pt, style, color } */

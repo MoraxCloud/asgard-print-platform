@@ -366,8 +366,8 @@ function withPageNumbers(template: TemplateData, vars: PageVars): TemplateData {
           } else {
             applyDynamicPatchValue(opts, key, val)
           }
-        } catch {
-          // 保持原值，不阻断出纸
+        } catch (err) {
+          console.warn(`[post-layout] el=${el.id} key=${key}: ${err instanceof Error ? err.message : String(err)}`)
         }
       }
     }
@@ -383,8 +383,8 @@ function withPageNumbers(template: TemplateData, vars: PageVars): TemplateData {
           } else {
             applyDynamicPatchValue(opts, p.key, p.value)
           }
-        } catch {
-          // 保持原值
+        } catch (err) {
+          console.warn(`[post-layout] el=${el.id} key=${p.key}: ${err instanceof Error ? err.message : String(err)}`)
         }
       }
     }

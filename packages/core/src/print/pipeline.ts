@@ -313,6 +313,9 @@ async function prepareMultiCopy(
     throw new Error('打印模板为空，无法执行渲染')
   }
   const visibleTemplates = allTemplates.filter(t => isPageTemplateVisible(t, data))
+  if (visibleTemplates.length === 0) {
+    console.warn('[print-pipeline] 所有页面模板均被动态规则隐藏，已回退为空白页输出')
+  }
   const templates = visibleTemplates.length > 0 ? visibleTemplates : [{ ...allTemplates[0]!, elements: [] }]
   const boundPages: TemplateData[] = []
   const layoutsPerPage: PageLayout[][] = []

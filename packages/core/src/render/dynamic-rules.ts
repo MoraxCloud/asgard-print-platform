@@ -377,6 +377,9 @@ export function evaluateRuleCondition(
     throw new Error(`非法条件字段：${cond.field}`)
   }
   const actual = getByPath(data, cond.field)
+  if (typeof actual === 'function') {
+    throw new Error(`非法条件字段（解析到函数引用）：${cond.field}`)
+  }
   const expected = cond.value
   switch (cond.op) {
     case 'eq': return looseEquals(actual, expected)

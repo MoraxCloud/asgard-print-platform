@@ -109,25 +109,44 @@ function previewEvalText(ctx: ShellCtx, expr: string, data: Record<string, any> 
   }
 }
 
-/** 将 RuleCondition 归一化为可编辑的条件列表与逻辑组合 */
-function unpackWhen(when: RuleCondition, defaultField: string): { logic: 'and' | 'or'; leaves: RuleConditionLeaf[] } {
+/** 将 RuleCondition 归一化为可编辑的条件列表与逻辑组合，保留嵌套子组/表达式节点避免编辑回写时数据丢失 */
+function unpackWhen(
+  when: RuleCondition,
+  defaultField: string,
+): { logic: 'and' | 'or'; leaves: RuleConditionLeaf[]; preserved: RuleCondition[]; not?: boolean } {
   if (typeof when === 'object' && when && 'logic' in when) {
-    const leaves = (when as RuleConditionGroup).conditions
-      .filter((c): c is RuleConditionLeaf => typeof c === 'object' && c !== null && 'field' in c)
+    const group = when as RuleConditionGroup
+    const leaves: RuleConditionLeaf[] = []
+    const preserved: RuleCondition[] = []
+    for (const c of group.conditions) {
+      if (typeof c === 'object' && c !== null && 'field' in c) leaves.push(c)
+      else preserved.push(c)
+    }
     return {
-      logic: when.logic,
+      logic: group.logic,
       leaves: leaves.length > 0 ? leaves : [{ field: defaultField, op: 'eq', value: '' }],
+      preserved,
+      not: group.not,
     }
   }
   if (typeof when === 'object' && when && 'field' in when) {
-    return { logic: 'and', leaves: [when] }
+    return { logic: 'and', leaves: [when], preserved: [] }
   }
-  return { logic: 'and', leaves: [{ field: defaultField, op: 'eq', value: '' }] }
+  if (typeof when === 'string') {
+    return { logic: 'and', leaves: [{ field: defaultField, op: 'eq', value: '' }], preserved: [when] }
+  }
+  return { logic: 'and', leaves: [{ field: defaultField, op: 'eq', value: '' }], preserved: [] }
 }
 
-function packWhen(logic: 'and' | 'or', leaves: RuleConditionLeaf[]): RuleCondition {
-  if (leaves.length === 1) return leaves[0]!
-  return { logic, conditions: leaves }
+function packWhen(
+  logic: 'and' | 'or',
+  leaves: RuleConditionLeaf[],
+  preserved: RuleCondition[] = [],
+  not?: boolean,
+): RuleCondition {
+  const merged: RuleCondition[] = [...leaves, ...preserved]
+  if (merged.length === 1 && !not) return merged[0]!
+  return { logic, ...(not ? { not: true } : {}), conditions: merged }
 }
 
 let datalistSeq = 0
@@ -247,14 +266,14 @@ export function renderVisualRulesEditor(ctx: ShellCtx, opts: {
   }
 
   const cards = list.map((rule, idx) => {
-    const { logic, leaves } = unpackWhen(rule.when, defaultField)
+    const { logic, leaves, preserved, not } = unpackWhen(rule.when, defaultField)
     const setEntries = Object.entries(rule.set ?? {})
     const actions: Array<[string, unknown]> = setEntries.length > 0
       ? setEntries
       : [[targetProps[0]?.value ?? 'color', '#dc2626']]
 
     const updateLeaves = (nextLogic: 'and' | 'or', nextLeaves: RuleConditionLeaf[]) => {
-      updateAt(idx, { ...rule, when: packWhen(nextLogic, nextLeaves) })
+      updateAt(idx, { ...rule, when: packWhen(nextLogic, nextLeaves, preserved, not) })
     }
 
     const updateActions = (nextActions: Array<[string, unknown]>) => {
