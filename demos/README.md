@@ -14,6 +14,8 @@
 样式收敛在各自 `apps/<宿主>/src/styles/demo-ui.css`（四份同源产物，以 vue3 的为唯一源，其余三份不要手改），
 示例库在各自 `apps/<宿主>/src/templates.js`（同样以 vue3 的为唯一源）。
 
+> demos 默认关闭桌面客户端鉴权仅为本地测试便利，不作为生产范例；生产接入必须开启安全开关，见 `worm-print-platform-security` 技能。
+
 > 这里刻意不做逻辑抽象：demo 的价值在于读者能在一个文件里看完「注册元素 → 注入模板与字段 → 听事件 → 出纸」，
 > 而不是跳到某个 shared 包里去看封装。四个宿主工程的重复是有意为之；样式与示例库是两份同源产物，
 > 改动 vue3 的这两份文件后分别运行 `npm run styles:demos` / `npm run samples:demos` 同步到其余三宿主。

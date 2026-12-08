@@ -211,6 +211,7 @@ npm run pack:client:dir
   - 首次开启自动生成 32 字节配对 token；SDK 连接 URL 需携带 `?token=<token>`（或 `client.pair(token)` 后重连）。
   - Origin 白名单非空时，握手同时校验浏览器 `Origin`；留空则只校验 token。
 - token 不明文进日志。
+- 生产部署推荐开启安全开关；配置项与体检方法见 `worm-print-platform-security` 技能（demos 不开启仅为测试便利）。
 
 ## AI 助手（本地 MCP）
 
