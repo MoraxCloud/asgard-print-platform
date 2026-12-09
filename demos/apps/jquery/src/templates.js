@@ -11494,3 +11494,82 @@ export const SAMPLES = [
     },
   },
 ]
+
+// ───────────────────────── 示例8：统一字体 + 绝对 URL 资源 + PDF 分页导出 ─────────────────────────
+// 以综合示例为基底：全部文字统一为站酷快乐体，字体与明细图片都以绝对 URL 直连静态站点
+// （前缀由 SAMPLE_ASSET_BASE 统一声明）；明细保持 20 行以触发跨页分页，用于演示在线字体加载与 PDF 导出。
+const UNIFIED_FONT_FAMILY = 'ZCOOL KuaiLe'
+// 绝对资源前缀：字体与图片同源，跨域 / 服务端导出时不再依赖宿主 baseUrl 拼接
+const SAMPLE_ASSET_BASE = 'http://127.0.0.1:9333'
+const UNIFIED_FONT_URL = `${SAMPLE_ASSET_BASE}/fonts/ZCOOLKuaiLe-Regular.ttf`
+
+const unifiedFontSampleSource = SAMPLES.find((sample) => sample.id === 'comprehensive-showcase')
+
+if (unifiedFontSampleSource) {
+  const template = JSON.parse(JSON.stringify(unifiedFontSampleSource.template))
+
+  // 递归改写字体引用：元素 fontFamily、表格默认字体（表格单元格沿用默认）
+  const retargetFonts = (node) => {
+    if (Array.isArray(node)) {
+      node.forEach(retargetFonts)
+      return
+    }
+    if (!node || typeof node !== 'object') return
+    if (typeof node.fontFamily === 'string') node.fontFamily = UNIFIED_FONT_FAMILY
+    if (typeof node.tableDefaultFontFamily === 'string') node.tableDefaultFontFamily = UNIFIED_FONT_FAMILY
+    Object.values(node).forEach(retargetFonts)
+  }
+  retargetFonts(template.elements)
+  retargetFonts(template.header?.elements)
+  retargetFonts(template.footer?.elements)
+
+  // 顶部原三栏是「不同在线字体」对照，统一字体后改为说明文案
+  const headerCopy = {
+    font1: '统一字体 · 站酷快乐体',
+    font2: '绝对路径 · 127.0.0.1:9333',
+    font3: 'PDF 矢量嵌入 · 分页导出',
+  }
+  for (const element of [...(template.header?.elements ?? []), ...(template.elements ?? [])]) {
+    if (headerCopy[element.id]) element.options.formatter = headerCopy[element.id]
+  }
+
+  template.fonts = [
+    {
+      family: UNIFIED_FONT_FAMILY,
+      label: '站酷快乐体（绝对路径）',
+      files: [{ weight: 400, url: UNIFIED_FONT_URL }],
+    },
+  ]
+
+  // 明细图片数据保持项目内路径（真实业务数据形态），前缀在模板侧补：图片单元格 formatter 包一层 CONCAT
+  const data = JSON.parse(JSON.stringify(unifiedFontSampleSource.data))
+  for (const item of data.items ?? []) {
+    if (typeof item.image === 'string' && item.image && !/^(?:[a-z]+:|\/|\/\/)/i.test(item.image)) {
+      item.image = `/${item.image}`
+    }
+  }
+
+  const retargetImages = (node) => {
+    if (Array.isArray(node)) {
+      node.forEach(retargetImages)
+      return
+    }
+    if (!node || typeof node !== 'object') return
+    if (node.cellType === 'image' && node.formatter === '{image}') {
+      node.formatter = `{CONCAT('${SAMPLE_ASSET_BASE}', image)}`
+    }
+    Object.values(node).forEach(retargetImages)
+  }
+  retargetImages(template.elements)
+
+  SAMPLES.push({
+    id: 'unified-font-pagination',
+    name: '统一字体分页导出',
+    group: '字体',
+    desc: 'A4 横向：以综合示例为基底，全部文字统一使用绝对 URL 字体（http://127.0.0.1:9333/fonts/…），明细图片同样按该前缀拼接；明细跨多页，演示在线字体加载、分页重复表头与 PDF 导出。',
+    paper: 'A4 横向 · 277mm 版心',
+    fields: JSON.parse(JSON.stringify(unifiedFontSampleSource.fields)),
+    data,
+    template,
+  })
+}
