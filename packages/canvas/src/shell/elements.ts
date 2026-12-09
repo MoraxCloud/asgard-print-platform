@@ -20,6 +20,7 @@ import {
 } from '@worm-print-platform/core/designer'
 import type { RuntimeElement } from '@worm-print-platform/core/designer'
 import { resolveCanvasFontFamily, safeEval } from '@worm-print-platform/core'
+import type { PrintFontDeclaration } from '@worm-print-platform/core'
 import { h } from '../core/h'
 import { getPluginElement } from '../core/plugin'
 import {
@@ -77,7 +78,7 @@ function rotateStyleRecord(el: RuntimeElement): Record<string, string> {
 }
 
 /** 文本与长文本共用的行内样式：与 Vue 3 轨的 TextElement / LongTextElement 逐项一致（差异按类型分支） */
-export function textLikeStyle(el: RuntimeElement) {
+export function textLikeStyle(el: RuntimeElement, fonts?: readonly PrintFontDeclaration[]) {
   const o = el.options
   const isLong = el.printElementType.type === 'longText'
   const fit = resolveElementTextFit(el.printElementType.type, o)
@@ -86,7 +87,7 @@ export function textLikeStyle(el: RuntimeElement) {
   const style: Record<string, string> = {
     fontSize: `${base}pt`,
     fontWeight: o.fontWeight || 'normal',
-    fontFamily: resolveCanvasFontFamily(o.fontFamily),
+    fontFamily: resolveCanvasFontFamily(o.fontFamily, fonts),
     color: o.color || '#333',
     backgroundColor: o.backgroundColor || 'transparent',
     textAlign: o.textAlign || 'left',
@@ -186,8 +187,8 @@ export type ContentHost = ElementContentHost
  * 分派路径；第三方可覆盖同 type 的渲染器，注销后自动回落到本表。
  */
 const BUILTIN_CONTENT_RENDERERS: Readonly<Record<string, ElementContentRenderer>> = {
-  text: (el) => {
-    const { style } = textLikeStyle(el)
+  text: (el, _designMode, host) => {
+    const { style } = textLikeStyle(el, host?.fonts)
     const o = el.options
     // 设计态显示原始表达式（与 Vue 3 轨的 displayText 口径一致），不做数据求值
     return h('div', {
@@ -195,8 +196,8 @@ const BUILTIN_CONTENT_RENDERERS: Readonly<Record<string, ElementContentRenderer>
       text: String(o.testData || o.formatter || '') || trG( 'elements.k41'),
     })
   },
-  longText: (el) => {
-    const { style } = textLikeStyle(el)
+  longText: (el, _designMode, host) => {
+    const { style } = textLikeStyle(el, host?.fonts)
     const o = el.options
     return h('div', {
       class: 'print-longtext', style, dataset: fitDataset(el),
@@ -232,14 +233,14 @@ const BUILTIN_CONTENT_RENDERERS: Readonly<Record<string, ElementContentRenderer>
       : '<div style="background:#e0e0e0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:10pt;color:#999">HTML</div>'
     return h('div', { class: 'print-html', html })
   },
-  pageNumber: (el, designMode) => {
+  pageNumber: (el, designMode, host) => {
     const o = el.options
     return h('div', {
       class: 'page-number-element',
       style: {
         fontSize: `${o.fontSize || 12}pt`,
         fontWeight: o.fontWeight || 'normal',
-        fontFamily: resolveCanvasFontFamily(o.fontFamily),
+        fontFamily: resolveCanvasFontFamily(o.fontFamily, host?.fonts),
         color: o.color || '#333',
         textAlign: o.textAlign || 'left',
         ...(o.textAlign === 'justify' ? { textAlignLast: 'justify' } : {}),
@@ -248,8 +249,8 @@ const BUILTIN_CONTENT_RENDERERS: Readonly<Record<string, ElementContentRenderer>
     })
   },
   table: (el, _designMode, host) =>
-    host ? renderTable(el, host.store, host.fire, host.designData) : h('div', { class: 'print-table' }),
-  flowList: (el, _designMode, host) => renderFlowListElement(el, undefined, host?.store),
+    host ? renderTable(el, host.store, host.fire, host.designData, host.fonts) : h('div', { class: 'print-table' }),
+  flowList: (el, _designMode, host) => renderFlowListElement(el, undefined, host?.store, host?.fonts),
 }
 
 // 模块加载即注入内置渲染器；重复加载（多打包副本）按 type 幂等覆盖，结果一致。
@@ -316,6 +317,7 @@ export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement) {
     store: s,
     fire: ctx.fire,
     designData: ctx.host.designData,
+    fonts: ctx.host.fonts,
   })]
   // Vue 3 轨 BaseElement：拖拽中元素变淡（.drag-ghost）并叠加虚线副本框（.drag-preview）
   if (s.draggingIds.has(el.id)) children.push(h('div', { class: 'drag-preview' }))

@@ -11,7 +11,13 @@ import type {
   CodeRenderer,
   ElementRenderers,
 } from './types.js'
-import { escapeInlineStyleValue, toFontFamilyStack } from '../print/fonts.js'
+import {
+  buildFontFaceCss,
+  escapeInlineStyleValue,
+  resolveFontDeclaration,
+  toFontFamilyStack,
+  type PrintFontDeclaration,
+} from '../print/fonts.js'
 import { getPaperDimensions, isContinuousPaper, getOutputRotationAngle } from './types.js'
 import { buildPageCss, elementPositionStyle, mm } from './css-builder.js'
 import { elementMarginCss, resolveElementBoxes, resolveElementMargins } from './element-margin.js'
@@ -28,7 +34,6 @@ import {
   roundFontSize,
   type CellFitRowKind,
 } from './text-fit.js'
-import { buildFontFaceCss } from '../print/fonts.js'
 import { ELEMENT_BORDER_SIDES, resolveElementBorder } from './element-border.js'
 import {
   flowGridStyle,
@@ -65,6 +70,8 @@ export interface RenderCtx {
   pageHeightMm?: number
   /** 本页页码上下文：绑定阶段页码未知，最终趟据此对引用页码的表达式求值 */
   pageVars?: PageVars
+  /** 模板字体声明：用于将元素/单元格上的别名归一化到声明主 family */
+  fonts?: readonly PrintFontDeclaration[]
 }
 
 /** 页码上下文：pageIndex 为 1 起的页码 */
@@ -120,6 +127,7 @@ export function generateHtml(
     codeRenderer: options?.codeRenderer,
     renderers: options?.renderers,
     pageHeightMm: options?.pageHeightMm,
+    fonts: template.fonts,
   }
 
   if (isMeasure) {
@@ -198,9 +206,10 @@ export function renderFinalPages(
 ): string {
   const pageOffset = options?.pageOffset ?? 0
   const totalPages = options?.totalPages ?? pageLayouts.length
+  const effectiveCtx: RenderCtx = ctx.fonts ? ctx : { ...ctx, fonts: template.fonts }
   const pagesHtml = pageLayouts.map(page => {
     const pageNum = page.pageIndex + 1 + pageOffset
-    return renderPage(template, page, pageNum, totalPages, ctx, printData, options?.pageClass)
+    return renderPage(template, page, pageNum, totalPages, effectiveCtx, printData, options?.pageClass)
   }).join('\n')
   return injectSystemVariables(pagesHtml)
 }
@@ -378,13 +387,20 @@ const H_ALIGN_FLEX: Record<string, string> = { left: 'flex-start', center: 'cent
  *  defaultLineHeight 给「未显式设 lineHeight」时用的无单位倍率——仅 longText 传 1.5，
  *  与画布 LongTextElement / 本包 textLikeStyle 的缺省一致（此前只有出纸落回 UA normal）。
  */
-function textStyle(opts: Record<string, any>, defaultLineHeight?: string): string {
+function textStyle(
+  opts: Record<string, any>,
+  defaultLineHeight?: string,
+  fonts?: readonly PrintFontDeclaration[],
+): string {
   const parts: string[] = []
   // 自动缩小求得字号优先：测量趟算出后回写 _fitFontSize，最终趟据此渲染。
   // 仅缩放结果取整（与写入 DOM 的字符串逐字一致），未配置缩放时字号原样输出。
   const fontSize = opts._fitFontSize === undefined ? opts.fontSize : roundFontSize(opts._fitFontSize)
   if (fontSize) parts.push(`font-size:${fontSize}pt`)
-  if (opts.fontFamily) parts.push(`font-family:${escapeInlineStyleValue(toFontFamilyStack(opts.fontFamily))}`)
+  if (opts.fontFamily) {
+    const canonicalFamily = resolveFontDeclaration(opts.fontFamily, fonts)?.family ?? opts.fontFamily
+    parts.push(`font-family:${escapeInlineStyleValue(toFontFamilyStack(canonicalFamily))}`)
+  }
   if (opts.fontWeight) parts.push(`font-weight:${opts.fontWeight}`)
   // 字段元素的下划线/删除线（格式工具栏写入 textDecoration）：设计态由 textLikeStyle 输出，
   // 出纸必须同步落声明，否则预览/打印丢失装饰线。
@@ -531,7 +547,7 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
     case 'oval':
       return `<div class="print-element" style="${style};border:${opts.borderWidth || 1}pt ${opts.borderStyle || 'solid'} ${opts.borderColor || '#333'};border-radius:50%;"${measureAttr}></div>`
     case 'longText':
-      return `<div class="print-element" style="${style}${textStyle(opts, '1.5')}${indentStyle(opts)}${whiteSpaceStyle(opts)}${elementFitStyle(fit, opts)}"${measureAttr}${fitAttr}>${esc(opts.formatter ?? opts.testData ?? '')}</div>`
+      return `<div class="print-element" style="${style}${textStyle(opts, '1.5', ctx?.fonts)}${indentStyle(opts)}${whiteSpaceStyle(opts)}${elementFitStyle(fit, opts)}"${measureAttr}${fitAttr}>${esc(opts.formatter ?? opts.testData ?? '')}</div>`
     case 'flowList': {
       const columns = resolveFlowColumns(opts.flowColumns)
       const gapX = resolveFlowGapX(opts.flowGapX)
@@ -553,7 +569,7 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
         const rows: FlowRow[] = Array.isArray(opts._flowRows)
           ? opts._flowRows
           : layoutFlowList(items, { ...cfg, width: flowContentWidthMm(width, padding) })
-        return `<div class="print-element" style="${style}${textStyle(opts)}display:block;box-sizing:border-box;height:auto;overflow:visible;padding:${flowMm(padding.top)} ${flowMm(padding.right)} ${flowMm(padding.bottom)} ${flowMm(padding.left)};"${measureAttr}${fitAttr}>
+        return `<div class="print-element" style="${style}${textStyle(opts, undefined, ctx?.fonts)}display:block;box-sizing:border-box;height:auto;overflow:visible;padding:${flowMm(padding.top)} ${flowMm(padding.right)} ${flowMm(padding.bottom)} ${flowMm(padding.left)};"${measureAttr}${fitAttr}>
   ${flowRowsHtml(rows, columns, gapX, rowHeight)}
 </div>`
       }
@@ -562,7 +578,7 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
         .flatMap(row => row.cells)
         .map(c => `<div class="print-flow-cell"${c.span > 1 ? ` style="grid-column:span ${c.span};"` : ''}>${esc(c.text)}</div>`)
         .join('\n  ')
-      return `<div class="print-element" style="${style}${textStyle(opts)}overflow:hidden;${flowGridStyle(cfg)};"${measureAttr}${fitAttr}>
+      return `<div class="print-element" style="${style}${textStyle(opts, undefined, ctx?.fonts)}overflow:hidden;${flowGridStyle(cfg)};"${measureAttr}${fitAttr}>
   ${cells}
 </div>`
     }
@@ -595,7 +611,7 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
         }
       }
       // 普通文本（text）与未单列的类型都走这里：判据只在显式打开新档时出声明，缺省逐字不变
-      return `<div class="print-element" style="${style}${textStyle(opts)}${whiteSpaceStyle(opts)}${elementFitStyle(fit, opts)}"${measureAttr}${fitAttr}>${esc(opts.formatter ?? opts.testData ?? '')}</div>`
+      return `<div class="print-element" style="${style}${textStyle(opts, undefined, ctx?.fonts)}${whiteSpaceStyle(opts)}${elementFitStyle(fit, opts)}"${measureAttr}${fitAttr}>${esc(opts.formatter ?? opts.testData ?? '')}</div>`
     }
   }
 }
@@ -644,7 +660,11 @@ function flowRowsHtml(
  * 高度由本片行、内边距和边框撑开（不写死 height、不走 overflow:hidden 裁切）。
  * 保证每片独立闭合。
  */
-function flowSliceChromeStyle(type: string, opts: Record<string, any>): string {
+function flowSliceChromeStyle(
+  type: string,
+  opts: Record<string, any>,
+  fonts?: readonly PrintFontDeclaration[],
+): string {
   let style = ''
   const elBorders = resolveElementBorder(type, opts)
   if (elBorders?.all) {
@@ -657,7 +677,7 @@ function flowSliceChromeStyle(type: string, opts: Record<string, any>): string {
     }
   }
   const padding = resolveFlowPadding(opts)
-  style += `${textStyle(opts)}display:block;box-sizing:border-box;height:auto;overflow:visible;padding:${flowMm(padding.top)} ${flowMm(padding.right)} ${flowMm(padding.bottom)} ${flowMm(padding.left)};`
+  style += `${textStyle(opts, undefined, fonts)}display:block;box-sizing:border-box;height:auto;overflow:visible;padding:${flowMm(padding.top)} ${flowMm(padding.right)} ${flowMm(padding.bottom)} ${flowMm(padding.left)};`
   return style
 }
 
@@ -666,7 +686,7 @@ function flowSliceChromeStyle(type: string, opts: Record<string, any>): string {
  * 复用元素定位、边框、背景与文字样式及四边内边距，但不写死 height、
  * 也不走 `.print-element` 的 overflow:hidden 裁切——容器高度由本片行撑开。
  */
-function renderFlowListSlice(el: TemplateElement, section: PageSection, _ctx?: RenderCtx): string {
+function renderFlowListSlice(el: TemplateElement, section: PageSection, ctx?: RenderCtx): string {
   const opts = el.options ?? {}
   const rows: FlowRow[] = Array.isArray(opts._flowRows) ? opts._flowRows : []
   const startFlowRow = section.startFlowRow ?? 0
@@ -686,7 +706,7 @@ function renderFlowListSlice(el: TemplateElement, section: PageSection, _ctx?: R
   const columns = resolveFlowColumns(opts.flowColumns)
   const gapX = resolveFlowGapX(opts.flowGapX)
   const rowHeight = resolveFlowRowHeight(opts.flowRowHeight)
-  return `<div class="print-flowlist-slice" style="${style}${flowSliceChromeStyle(type, opts)}">
+  return `<div class="print-flowlist-slice" style="${style}${flowSliceChromeStyle(type, opts, ctx?.fonts)}">
   ${flowRowsHtml(rows.slice(startFlowRow, endFlowRow), columns, gapX, rowHeight, startFlowRow)}
 </div>`
 }
@@ -784,15 +804,22 @@ function inlineCodeSvgHtml(svg: string): string {
 }
 
 /** 单元格内联样式：逐格样式 + 元素级默认值兜底 */
-function matrixCellStyle(cell: RenderCell, opts: Record<string, any>): string {
+function matrixCellStyle(
+  cell: RenderCell,
+  opts: Record<string, any>,
+  fonts?: readonly PrintFontDeclaration[],
+): string {
   const parts: string[] = []
   // 自动缩小求得字号优先：测量趟算出后回写 fittedFontSize，最终趟据此渲染
   const fontSize = cell.fittedFontSize ?? cell.fontSize ?? opts.tableDefaultFontSize
   const color = cell.color ?? opts.tableDefaultColor
   const padding = cell.padding ?? opts.tableDefaultPadding ?? 1
-  const fontFamily = cell.fontFamily ?? opts.tableDefaultFontFamily
+  const rawFontFamily = cell.fontFamily ?? opts.tableDefaultFontFamily
   if (fontSize) parts.push(`font-size:${fontSize}pt`)
-  if (fontFamily) parts.push(`font-family:${escapeInlineStyleValue(toFontFamilyStack(fontFamily))}`)
+  if (rawFontFamily) {
+    const canonicalFamily = resolveFontDeclaration(rawFontFamily, fonts)?.family ?? rawFontFamily
+    parts.push(`font-family:${escapeInlineStyleValue(toFontFamilyStack(canonicalFamily))}`)
+  }
   if (cell.fontWeight) parts.push(`font-weight:${cell.fontWeight}`)
   if (color) parts.push(`color:${color}`)
   if (cell.backgroundColor) parts.push(`background-color:${cell.backgroundColor}`)
@@ -883,7 +910,7 @@ function renderMatrixRows(
         } else {
           inner = renderTextCellInner(renderRows, r, colIndex, ec, opts, fitOwner, defaultPadding, ctx)
         }
-        return `<td${span} style="${matrixCellStyle(cell, opts)}">${inner}</td>`
+        return `<td${span} style="${matrixCellStyle(cell, opts, ctx?.fonts)}">${inner}</td>`
       })
       .join('')
     trs.push(`<tr${idxAttr} style="height:${row.height}mm;">${tds}</tr>`)

@@ -11,6 +11,28 @@ import {
 import { MM_TO_PT, exportToPdf } from '../index.js'
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../..')
+const DEMO_TTF_BYTES = new Uint8Array(
+  readFileSync(resolve(REPO_ROOT, 'demos/assets/fonts/ZCOOLQingKeHuangYou-Regular.ttf')),
+)
+
+function attachTestOnlineFont(tpl: PrintTemplateData): void {
+  tpl.fonts = [{
+    family: 'TestFont',
+    files: [{ url: 'https://cdn.example.com/fonts/TestFont.ttf', weight: 400 }],
+  }]
+  const patch = (els?: PrintTemplateData['elements']) => {
+    for (const el of els ?? []) {
+      const o = el.options as Record<string, any>
+      if (el.type === 'table') o.tableDefaultFontFamily = 'TestFont'
+      else if (['text', 'longText', 'pageNumber', 'barcode', 'qrcode'].includes(el.type)) {
+        o.fontFamily = 'TestFont'
+      }
+    }
+  }
+  patch(tpl.header?.elements)
+  patch(tpl.elements)
+  patch(tpl.footer?.elements)
+}
 
 /**
  * 与 Render 服务 / core 同构分页的一致性校验用例（CI 可标记为 slow）：
@@ -27,6 +49,7 @@ describe('export-pdf parity (slow)', () => {
   for (const relPath of templates) {
     it(`与同构分页管线尺寸与页数一致：${relPath}`, async () => {
       const tpl = JSON.parse(readFileSync(resolve(REPO_ROOT, relPath), 'utf8')) as PrintTemplateData
+      attachTestOnlineFont(tpl)
       const printData = {
         supplier: { name: 'Parity Supplier', address: 'No.1 Road' },
         items: Array.from({ length: 25 }, (_, i) => ({
@@ -58,7 +81,10 @@ describe('export-pdf parity (slow)', () => {
       const expectedLayouts = paginate(bound, measured)
       const expectedDim = getPaperDimensions(bound)
 
-      const res = await exportToPdf({ pages: [], template: tpl, printData })
+      const res = await exportToPdf(
+        { pages: [], template: tpl, printData },
+        { fontLoader: async () => DEMO_TTF_BYTES },
+      )
       expect(res.pageCount).toBe(expectedLayouts.length)
 
       const loaded = await PDFDocument.load(await res.blob.arrayBuffer())

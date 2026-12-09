@@ -5,7 +5,19 @@ import {
   calcResizeRect, computeFitScale, computeAdsorb, findMainCell, FIT_SCALE_MIN_PERCENT,
   generateId, getPaperDimensions, MIN_SCALE_PERCENT, mmToPx, nextWheelScale, pxToMm, resolveElementBoxes,
 } from '@worm-print-platform/core/designer'
-import { buildFontFaceCss, filterFontDeclarations, mergeFontDeclarations, normalizeFontCatalog, normalizeFontQuery, normalizeTemplate, validateTiling, collectPrintWarnings } from '@worm-print-platform/core'
+import {
+  buildFontFaceCss,
+  collectFontIssues,
+  collectPrintWarnings,
+  filterFontDeclarations,
+  mergeFontDeclarations,
+  mergeHostAndTemplateFonts,
+  normalizeFontCatalog,
+  normalizeFontQuery,
+  normalizeTemplate,
+  resolveFontDeclaration,
+  validateTiling,
+} from '@worm-print-platform/core'
 import { detectInstalledFontFamilies, fitTextNode } from '@worm-print-platform/core/browser'
 import { getElementUIEntries, subscribeElementUIRegistry } from '@worm-print-platform/plugin-kit'
 import {
@@ -14,7 +26,7 @@ import {
 } from '@worm-print-platform/core/i18n'
 import type { CustomLocaleMessages } from '@worm-print-platform/core/i18n'
 import type { AlignLine, ElementType, MultiPageTemplateData, ResizePoint, RuntimeElement, TemplateData, UploadDesignBackgroundFn, UploadImageFn } from '@worm-print-platform/core/designer'
-import type { PrintFontDeclaration } from '@worm-print-platform/core'
+import type { FontIssue, PrintFontDeclaration } from '@worm-print-platform/core'
 import { clear, h, render } from './core/h'
 import { DesignerStore } from './core/store'
 import type { DesignerOptions } from './core/store'
@@ -420,13 +432,15 @@ export class PrintDesignerElement extends HTMLElement {
     // HTML 声明式 attribute 在升级前就可能挂上：attributeChangedCallback 通常已写入，这里兜住解析顺序差异
     if (d && this._designData === undefined) this._designData = normalizeDesignData(d)
     this.store = new DesignerStore(opts)
-    // 格式刷只传播模板/宿主已声明的字体（catalog-only）：旧模板里未声明的族名不得通过刷取扩散
+    // 格式刷只传播模板/宿主已声明的字体（含 aliases，catalog-only）：旧模板里未声明的族名不得通过刷取扩散
     this.format = new FormatToolbar(this.store, {
       isFontAllowed: family => {
         const key = family?.trim()
         if (!key) return true
+        const effective = this.effectiveFonts()
+        if (resolveFontDeclaration(key, effective)) return true
         const query = normalizeFontQuery(key)
-        return normalizeFontCatalog(this.effectiveFonts())
+        return normalizeFontCatalog(effective)
           .some(item => normalizeFontQuery(item.family) === query)
       },
     })
@@ -554,18 +568,20 @@ export class PrintDesignerElement extends HTMLElement {
 
   /**
    * effective fonts：设计期真正生效的字体声明。
-   * 宿主注入 `fonts`（含显式空数组）时以宿主为准；未注入时回退当前模板的 `fonts[]`
-   * ——单页取该页声明，多页按 family 合并；两者都没有即空数组（走全局兜底字体栈）。
+   * 宿主注入的 `fonts` 与模板自身的 `fonts` 按 `family` 合并（宿主覆盖同 family，
+   * 模板独有保留，aliases 取并集），不再互相吞并。
    */
   private effectiveFonts(): readonly PrintFontDeclaration[] {
-    if (this._fonts !== undefined) return this._fonts
     const pages = this.store?.pages ?? []
-    if (!pages.length) return []
-    if (pages.length === 1) return pages[0]!.fonts ?? []
-    // mergeFontDeclarations 只读取 pages[].fonts；designer 与 render 两端的 TemplateData 元素类型不同，
-    // 这里按「字体声明页」收窄后交给 core 的合并实现，保持单一合并口径。
-    const declaredPages = pages.map(page => ({ fonts: page.fonts }))
-    return mergeFontDeclarations(declaredPages as unknown as Parameters<typeof mergeFontDeclarations>[0])
+    let tplFonts: readonly PrintFontDeclaration[] = []
+    if (pages.length === 1) {
+      tplFonts = pages[0]!.fonts ?? []
+    } else if (pages.length > 1) {
+      const declaredPages = pages.map(page => ({ fonts: page.fonts }))
+      tplFonts = mergeFontDeclarations(declaredPages as unknown as Parameters<typeof mergeFontDeclarations>[0])
+    }
+    if (!this._fonts?.length) return tplFonts
+    return mergeHostAndTemplateFonts(tplFonts, this._fonts)
   }
 
   /** 最近一次注入 @font-face 所用的字体声明签名（字体未变时不重注） */
@@ -660,20 +676,17 @@ export class PrintDesignerElement extends HTMLElement {
   }
 
   // ─── 宿主 API ───
-  /** 与 Vue 3 轨的 templateJsonWithFonts 同口径：宿主字体声明随保存/导出一起出图 */
-  private templateJsonWithFonts(): TemplateData | MultiPageTemplateData {
-    const json = JSON.parse(this.store.getTemplateJson()) as TemplateData | MultiPageTemplateData
-    const fonts = this.fonts
-    if (!fonts?.length) return json
-    if (Array.isArray((json as MultiPageTemplateData).pages)) {
-      const mp = json as MultiPageTemplateData
-      return { ...mp, pages: mp.pages.map(p => ({ ...p, fonts: [...fonts] })) }
-    }
-    return { ...(json as TemplateData), fonts: [...fonts] }
+  /** 返回模板自身 JSON：宿主注入的 fonts 不写回模板 JSON（§5.7 宿主与模板字体解耦） */
+  private currentTemplateJson(): TemplateData | MultiPageTemplateData {
+    return JSON.parse(this.store.getTemplateJson()) as TemplateData | MultiPageTemplateData
   }
 
-  getTemplateJson(): string { return JSON.stringify(this.templateJsonWithFonts()) }
+  getTemplateJson(): string { return this.store.getTemplateJson() }
   loadTemplate(input: unknown) { this.applyTemplate(input) }
+  /** 检查当前模板的字体声明问题（不阻断编辑与保存，供宿主与 UI 提示） */
+  getFontIssues(): FontIssue[] {
+    return collectFontIssues(this.currentTemplateJson() as never, { hostFonts: this._fonts })
+  }
   save() {
     // 与 Vue 3 轨的 handleSave 同口径：非法拼版先提示并带到「页面属性」，不落盘
     const issues = this.validateTemplate()
@@ -683,7 +696,7 @@ export class PrintDesignerElement extends HTMLElement {
       this.repaint()
       return
     }
-    const json = this.templateJsonWithFonts()
+    const json = this.currentTemplateJson()
     if (Array.isArray((json as MultiPageTemplateData).pages)) {
       try { normalizeTemplate(json as never) }
       catch (e) { window.alert(e instanceof Error ? e.message : String(e)); return }

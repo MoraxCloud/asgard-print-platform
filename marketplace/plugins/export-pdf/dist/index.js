@@ -10,115 +10,498 @@ import {
 } from "@worm-print-platform/core";
 
 // src/exporter.ts
-import { PDFDocument, rgb as rgb2 } from "pdf-lib";
+import { PDFDocument } from "pdf-lib";
 import {
   bindData,
-  composeContinuousHeight,
-  evaluateTemplate,
+  collectFontIssues,
+  generateHtml,
   getPaperDimensions,
-  isContinuousPaper,
-  isMultiPageTemplate,
-  mmToPoints,
+  isBlockingFontIssue,
+  mergeFontDeclarations,
+  mergeHostAndTemplateFonts,
+  normalizeTemplate,
   paginate
 } from "@worm-print-platform/core";
 
-// src/fonts.ts
-import { StandardFonts } from "pdf-lib";
-import fontkit from "@pdf-lib/fontkit";
-var WIN_ANSI_SAFE = /^[\x20-\x7E\xA0-\xFF\r\n\t]*$/;
-function isWinAnsiSafe(text) {
-  return WIN_ANSI_SAFE.test(text);
+// src/units.ts
+import {
+  mmToPixels,
+  mmToPoints,
+  pixelsToMm,
+  pointsToMm
+} from "@worm-print-platform/core";
+var MM_TO_PT = mmToPoints(1);
+var mmToPt = mmToPoints;
+var ptToMm = pointsToMm;
+var pxToMm = pixelsToMm;
+var mmToPx = mmToPixels;
+function pxToPt(px) {
+  return mmToPoints(pixelsToMm(px));
 }
-function toUint8Array(data) {
-  return data instanceof Uint8Array ? data : new Uint8Array(data);
-}
-async function defaultFetchFont(url) {
-  if (typeof fetch !== "function") return null;
-  if (!/^https?:\/\/|^data:/i.test(url)) return null;
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    return new Uint8Array(await res.arrayBuffer());
-  } catch {
-    return null;
+
+// src/dom-probe.ts
+function parseCssColor(raw) {
+  if (!raw) return void 0;
+  const c = raw.trim().toLowerCase();
+  if (!c || c === "transparent" || c === "none") return void 0;
+  if (c === "black") return { r: 0, g: 0, b: 0, a: 1 };
+  if (c === "white") return { r: 1, g: 1, b: 1, a: 1 };
+  const rgbaMatch = c.match(
+    /^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/
+  );
+  if (rgbaMatch) {
+    const r = Math.min(255, Math.max(0, Number(rgbaMatch[1]))) / 255;
+    const g = Math.min(255, Math.max(0, Number(rgbaMatch[2]))) / 255;
+    const b = Math.min(255, Math.max(0, Number(rgbaMatch[3]))) / 255;
+    let a = 1;
+    if (rgbaMatch[4] !== void 0) {
+      a = rgbaMatch[4].endsWith("%") ? Number(rgbaMatch[4].slice(0, -1)) / 100 : Number(rgbaMatch[4]);
+    }
+    if (!Number.isFinite(a) || a <= 1e-3) return void 0;
+    return { r, g, b, a: Math.min(1, a) };
   }
-}
-async function prepareFontBank(pdfDoc, template, options, emitWarning) {
-  pdfDoc.registerFontkit(fontkit);
-  const defaultFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
-  const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-  const customFonts = /* @__PURE__ */ new Map();
-  for (const [family, rawBytes] of Object.entries(options.fonts ?? {})) {
-    const key = family.trim().toLowerCase();
-    if (!key) continue;
-    try {
-      const embedded = await pdfDoc.embedFont(toUint8Array(rawBytes), { subset: true });
-      customFonts.set(key, embedded);
-    } catch (err) {
-      emitWarning({
-        code: "FONT_LOAD_FAILED",
-        fontFamily: family,
-        message: `\u5D4C\u5165\u5B57\u4F53\u300C${family}\u300D\u5931\u8D25\uFF1A${err instanceof Error ? err.message : String(err)}`
-      });
+  if (c.startsWith("#")) {
+    const hex = c.slice(1);
+    if (/^[0-9a-f]{3}$/.test(hex)) {
+      return {
+        r: parseInt(hex[0] + hex[0], 16) / 255,
+        g: parseInt(hex[1] + hex[1], 16) / 255,
+        b: parseInt(hex[2] + hex[2], 16) / 255,
+        a: 1
+      };
+    }
+    if (/^[0-9a-f]{6}$/.test(hex)) {
+      return {
+        r: parseInt(hex.slice(0, 2), 16) / 255,
+        g: parseInt(hex.slice(2, 4), 16) / 255,
+        b: parseInt(hex.slice(4, 6), 16) / 255,
+        a: 1
+      };
+    }
+    if (/^[0-9a-f]{8}$/.test(hex)) {
+      const a = parseInt(hex.slice(6, 8), 16) / 255;
+      if (a <= 1e-3) return void 0;
+      return {
+        r: parseInt(hex.slice(0, 2), 16) / 255,
+        g: parseInt(hex.slice(2, 4), 16) / 255,
+        b: parseInt(hex.slice(4, 6), 16) / 255,
+        a
+      };
     }
   }
-  const loader = options.fontLoader ?? ((url) => defaultFetchFont(url));
-  for (const decl of template.fonts ?? []) {
-    const family = decl.family?.trim();
-    if (!family) continue;
-    const key = family.toLowerCase();
-    if (customFonts.has(key)) continue;
-    const firstFile = decl.files?.find((f) => f?.url?.trim());
-    if (!firstFile) continue;
+  return void 0;
+}
+function parseCssPx(raw) {
+  if (!raw) return 0;
+  const m = raw.trim().match(/^(-?[\d.]+)(px|pt|mm)?$/i);
+  if (!m) return 0;
+  const val = Number(m[1]);
+  if (!Number.isFinite(val)) return 0;
+  const unit = (m[2] ?? "px").toLowerCase();
+  if (unit === "mm") return mmToPx(val);
+  if (unit === "pt") return val * (96 / 72);
+  return val;
+}
+function parseCssMm(raw) {
+  if (!raw) return void 0;
+  const m = raw.trim().match(/^(-?[\d.]+)(mm|px|pt)$/i);
+  if (!m) return void 0;
+  const val = Number(m[1]);
+  if (!Number.isFinite(val)) return void 0;
+  const unit = m[2].toLowerCase();
+  if (unit === "mm") return val;
+  if (unit === "pt") return val * (25.4 / 72);
+  return pxToMm(val);
+}
+function parseFontWeight(raw) {
+  if (!raw) return 400;
+  const lower = raw.trim().toLowerCase();
+  if (lower === "bold" || lower === "bolder") return 700;
+  if (lower === "normal") return 400;
+  const n = Number(lower);
+  return Number.isFinite(n) && n > 0 ? n : 400;
+}
+function parseRotationDeg(transform, rotateProp) {
+  if (rotateProp && rotateProp !== "none") {
+    const m = rotateProp.trim().match(/^(-?[\d.]+)deg$/i);
+    if (m) {
+      const deg = Number(m[1]);
+      if (Number.isFinite(deg) && Math.abs(deg) > 0.01) return deg;
+    }
+  }
+  if (!transform || transform === "none") return void 0;
+  const rot = transform.match(/rotate\(\s*(-?[\d.]+)deg\s*\)/i);
+  if (rot) {
+    const deg = Number(rot[1]);
+    if (Number.isFinite(deg) && Math.abs(deg) > 0.01) return deg;
+  }
+  const mat = transform.match(/matrix\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)/i);
+  if (mat) {
+    const a = Number(mat[1]);
+    const b = Number(mat[2]);
+    if (Number.isFinite(a) && Number.isFinite(b)) {
+      const deg = Math.atan2(b, a) * 180 / Math.PI;
+      if (Math.abs(deg) > 0.01) return deg;
+    }
+  }
+  return void 0;
+}
+function extractTextLineBoxes(textNode, doc, parentRect) {
+  const raw = textNode.nodeValue ?? "";
+  if (!raw.trim()) return [];
+  const canRange = typeof doc.createRange === "function";
+  if (canRange) {
     try {
-      const loaded = await loader(firstFile.url, family);
-      if (loaded) {
-        const embedded = await pdfDoc.embedFont(toUint8Array(loaded), { subset: true });
-        customFonts.set(key, embedded);
+      const fullRange = doc.createRange();
+      fullRange.selectNodeContents(textNode);
+      const fullRect = fullRange.getBoundingClientRect();
+      if (fullRect && fullRect.width > 0 && fullRect.height > 0) {
+        const lines = [];
+        const len = raw.length;
+        const charRectAt = (idx) => {
+          const r = doc.createRange();
+          r.setStart(textNode, idx);
+          r.setEnd(textNode, Math.min(len, idx + 1));
+          return r.getBoundingClientRect();
+        };
+        const spanRect = (start, end) => {
+          const r = doc.createRange();
+          r.setStart(textNode, start);
+          r.setEnd(textNode, end);
+          return r.getBoundingClientRect();
+        };
+        let pos = 0;
+        while (pos < len) {
+          if (raw[pos] === "\n" || raw[pos] === "\r") {
+            pos++;
+            continue;
+          }
+          const startRect = charRectAt(pos);
+          const lineTop = startRect.top;
+          const tol = Math.max(2, startRect.height * 0.45);
+          let end = pos + 1;
+          const nextNl = raw.indexOf("\n", pos);
+          const segmentLimit = nextNl >= 0 ? nextNl : len;
+          if (segmentLimit - pos > 64) {
+            let lo = pos + 1;
+            let hi = segmentLimit;
+            while (lo < hi) {
+              const mid = lo + hi + 1 >> 1;
+              const cr = charRectAt(mid - 1);
+              if (cr.height === 0 || Math.abs(cr.top - lineTop) <= tol) {
+                lo = mid;
+              } else {
+                hi = mid - 1;
+              }
+            }
+            end = lo;
+          } else {
+            while (end < segmentLimit) {
+              const cr = charRectAt(end);
+              if (cr.height > 0 && Math.abs(cr.top - lineTop) > tol) break;
+              end++;
+            }
+          }
+          const lineText = raw.slice(pos, end).replace(/\r+$/g, "");
+          if (lineText.trim().length > 0) {
+            const box = spanRect(pos, end);
+            if (box.width > 0 && box.height > 0) {
+              lines.push({
+                text: lineText,
+                leftPx: box.left,
+                topPx: box.top,
+                widthPx: box.width,
+                heightPx: box.height
+              });
+            }
+          }
+          pos = Math.max(end, pos + 1);
+        }
+        if (lines.length > 0) return lines;
       }
-    } catch (err) {
-      emitWarning({
-        code: "FONT_LOAD_FAILED",
-        fontFamily: family,
-        message: `\u52A0\u8F7D\u6A21\u677F\u5B57\u4F53\u300C${family}\u300D(${firstFile.url}) \u5931\u8D25\uFF1A${err instanceof Error ? err.message : String(err)}`
-      });
+    } catch {
     }
   }
+  const hardLines = raw.split(/\r?\n/).map((s) => s.trimEnd()).filter((s) => s.trim().length > 0);
+  if (hardLines.length === 0) return [];
+  const lineH = parentRect.height > 0 ? parentRect.height / hardLines.length : 16;
+  return hardLines.map((text, idx) => ({
+    text,
+    leftPx: parentRect.left,
+    topPx: parentRect.top + idx * lineH,
+    widthPx: parentRect.width,
+    heightPx: lineH
+  }));
+}
+function getElementRectPx(el, pageOrigin) {
+  const r = el.getBoundingClientRect();
+  if (r && (r.width > 0 || r.height > 0)) {
+    return { left: r.left, top: r.top, width: r.width, height: r.height };
+  }
+  const hEl = el;
+  const st = hEl.style;
+  const leftMm = parseCssMm(st?.left) ?? 0;
+  const topMm = parseCssMm(st?.top) ?? 0;
+  const widthMm = parseCssMm(st?.width) ?? 0;
+  const heightMm = parseCssMm(st?.height) ?? 0;
   return {
-    defaultFont,
-    boldFont,
-    customFonts,
-    hasCustomFont: customFonts.size > 0
+    left: pageOrigin.left + mmToPx(leftMm),
+    top: pageOrigin.top + mmToPx(topMm),
+    width: mmToPx(widthMm),
+    height: mmToPx(heightMm)
   };
 }
-function resolveFontForText(bank, text, fontFamily, isBold, context, emitWarning, warnedFonts) {
-  const familyKey = fontFamily?.trim().toLowerCase();
-  const exact = familyKey ? bank.customFonts.get(familyKey) : void 0;
-  if (exact) {
-    return { font: exact, safeText: text, hasMissingGlyphs: false };
+function extractBorders(cs) {
+  const out = {};
+  const sides = [
+    ["top", cs.borderTopWidth, cs.borderTopStyle, cs.borderTopColor],
+    ["right", cs.borderRightWidth, cs.borderRightStyle, cs.borderRightColor],
+    ["bottom", cs.borderBottomWidth, cs.borderBottomStyle, cs.borderBottomColor],
+    ["left", cs.borderLeftWidth, cs.borderLeftStyle, cs.borderLeftColor]
+  ];
+  let any = false;
+  for (const [side, wRaw, sRaw, cRaw] of sides) {
+    const style = (sRaw ?? "").trim().toLowerCase();
+    if (!style || style === "none" || style === "hidden") continue;
+    const widthPx = parseCssPx(wRaw);
+    if (widthPx <= 0.05) continue;
+    const color = parseCssColor(cRaw);
+    if (!color) continue;
+    out[side] = { widthPt: pxToPt(widthPx), style, color };
+    any = true;
   }
-  if (!isWinAnsiSafe(text) && bank.hasCustomFont) {
-    const firstCustom = bank.customFonts.values().next().value;
-    return { font: firstCustom, safeText: text, hasMissingGlyphs: false };
-  }
-  const standard = isBold ? bank.boldFont : bank.defaultFont;
-  if (isWinAnsiSafe(text)) {
-    return { font: standard, safeText: text, hasMissingGlyphs: false };
-  }
-  const warnKey = `${familyKey || "default"}@${context.pageIndex}`;
-  if (!warnedFonts.has(warnKey)) {
-    warnedFonts.add(warnKey);
-    emitWarning({
-      code: "MISSING_FONT_GLYPHS",
-      fontFamily: fontFamily || "default",
-      elementId: context.elementId,
-      pageIndex: context.pageIndex,
-      message: `\u5B57\u4F53\u300C${fontFamily || "\u9ED8\u8BA4"}\u300D\u7F3A\u5C11\u53EF\u5D4C\u5165\u7684 Unicode \u5B57\u5E93\uFF0C\u975E ASCII \u6587\u672C\u65E0\u6CD5\u4EE5\u77E2\u91CF\u5B57\u5F62\u5B8C\u6574\u8F93\u51FA\uFF0C\u8BF7\u901A\u8FC7 template.fonts \u6216 options.fonts \u6CE8\u5165 TTF/OTF \u5B57\u4F53`
-    });
-  }
-  const safeText = text.replace(/[^\x20-\x7E\xA0-\xFF]/g, "?");
-  return { font: standard, safeText, hasMissingGlyphs: true };
+  return any ? out : void 0;
 }
+function probeDocument(doc, options) {
+  const win = doc.defaultView;
+  const getStyle = (el) => {
+    if (win && typeof win.getComputedStyle === "function") {
+      return win.getComputedStyle(el);
+    }
+    return el.style;
+  };
+  const sheets = Array.from(doc.querySelectorAll(".print-sheet"));
+  const roots = sheets.length > 0 ? sheets : Array.from(doc.querySelectorAll(".print-page"));
+  const pages = [];
+  const warnedStyleKeys = /* @__PURE__ */ new Set();
+  const warnStyle = (pageIndex, elementId, prop) => {
+    const key = `${pageIndex}|${elementId ?? ""}|${prop}`;
+    if (warnedStyleKeys.has(key)) return;
+    warnedStyleKeys.add(key);
+    options?.emitWarning?.({
+      code: "UNSUPPORTED_STYLE",
+      pageIndex,
+      elementId,
+      message: `\u5143\u7D20${elementId ? `\u300C${elementId}\u300D` : ""}\u5305\u542B\u6682\u4E0D\u652F\u6301\u77E2\u91CF\u8FD8\u539F\u7684\u6837\u5F0F\u300C${prop}\u300D\uFF0C\u5DF2\u8DF3\u8FC7\u8BE5\u6548\u679C`
+    });
+  };
+  for (let pageIndex = 0; pageIndex < roots.length; pageIndex++) {
+    const root = roots[pageIndex];
+    const rootRect = root.getBoundingClientRect();
+    const rootStyle = getStyle(root);
+    const fallbackPaper = options?.pagePaperMm?.[pageIndex];
+    const widthMm = fallbackPaper?.widthMm ?? (rootRect.width > 0 ? pxToMm(rootRect.width) : parseCssMm(root.style?.width) ?? parseCssMm(rootStyle.width) ?? 210);
+    const heightMm = fallbackPaper?.heightMm ?? (rootRect.height > 0 ? pxToMm(rootRect.height) : parseCssMm(root.style?.height) ?? parseCssMm(rootStyle.height) ?? 297);
+    const pageOrigin = { left: rootRect.left || 0, top: rootRect.top || 0 };
+    const commands = [];
+    const walk = (node, inheritedElementId, inheritedOpacity) => {
+      if (node.nodeType === 1) {
+        const el = node;
+        const tag = el.tagName.toLowerCase();
+        if (tag === "script" || tag === "style" || tag === "meta" || tag === "link") return;
+        const cs = getStyle(el);
+        if (cs.display === "none" || cs.visibility === "hidden") return;
+        const localOpacity = cs.opacity === "" || cs.opacity === void 0 ? 1 : Number(cs.opacity);
+        const opacity = Number.isFinite(localOpacity) ? inheritedOpacity * localOpacity : inheritedOpacity;
+        if (opacity <= 1e-3) return;
+        const elementId = el.getAttribute("data-element-id") || inheritedElementId;
+        const isPageRoot = el === root;
+        if (!isPageRoot) {
+          if (cs.boxShadow && cs.boxShadow !== "none") warnStyle(pageIndex, elementId, "box-shadow");
+          if (cs.filter && cs.filter !== "none") warnStyle(pageIndex, elementId, "filter");
+          const backdrop = cs.backdropFilter;
+          if (backdrop && backdrop !== "none") warnStyle(pageIndex, elementId, "backdrop-filter");
+          if (cs.backgroundImage && /gradient\(/i.test(cs.backgroundImage)) {
+            warnStyle(pageIndex, elementId, "gradient");
+          }
+        }
+        const rect = getElementRectPx(el, pageOrigin);
+        const xMm = pxToMm(rect.left - pageOrigin.left);
+        const yMm = pxToMm(rect.top - pageOrigin.top);
+        const wMm = pxToMm(rect.width);
+        const hMm = pxToMm(rect.height);
+        const rotationDeg = parseRotationDeg(
+          cs.transform,
+          cs.rotate
+        );
+        if (tag === "svg") {
+          if (wMm > 0 && hMm > 0) {
+            commands.push({
+              kind: "svg",
+              svgHtml: el.outerHTML,
+              xMm,
+              yMm,
+              widthMm: wMm,
+              heightMm: hMm,
+              opacity,
+              rotationDeg,
+              elementId
+            });
+          }
+          return;
+        }
+        if (tag === "img") {
+          const src = el.getAttribute("src") ?? "";
+          if (src && wMm > 0 && hMm > 0) {
+            commands.push({
+              kind: "image",
+              src,
+              xMm,
+              yMm,
+              widthMm: wMm,
+              heightMm: hMm,
+              objectFit: cs.objectFit || "contain",
+              opacity,
+              rotationDeg,
+              elementId
+            });
+          }
+          return;
+        }
+        if (!isPageRoot && (wMm > 0 || hMm > 0)) {
+          const fillColor = parseCssColor(cs.backgroundColor);
+          const borders = extractBorders(cs);
+          const radiusPx = parseCssPx(cs.borderTopLeftRadius);
+          if (fillColor || borders) {
+            commands.push({
+              kind: "rect",
+              xMm,
+              yMm,
+              widthMm: wMm,
+              heightMm: hMm,
+              fillColor,
+              borders,
+              borderRadiusMm: radiusPx > 0 ? pxToMm(radiusPx) : void 0,
+              opacity,
+              rotationDeg,
+              elementId
+            });
+          }
+        }
+        for (const child of Array.from(el.childNodes)) {
+          if (child.nodeType === 3) {
+            const textNode = child;
+            if (!(textNode.nodeValue ?? "").trim()) continue;
+            const lines = extractTextLineBoxes(textNode, doc, rect);
+            const fontSizePx = parseCssPx(cs.fontSize) || 16;
+            const fontSizePt = pxToPt(fontSizePx);
+            const fontWeight = parseFontWeight(cs.fontWeight);
+            const fontStyle = cs.fontStyle === "italic" || cs.fontStyle === "oblique" ? "italic" : "normal";
+            const color = parseCssColor(cs.color) ?? { r: 0.2, g: 0.2, b: 0.2, a: 1 };
+            const letterSpacingPx = parseCssPx(cs.letterSpacing);
+            for (const line of lines) {
+              commands.push({
+                kind: "textLine",
+                text: line.text,
+                xMm: pxToMm(line.leftPx - pageOrigin.left),
+                yMm: pxToMm(line.topPx - pageOrigin.top),
+                widthMm: pxToMm(line.widthPx),
+                heightMm: pxToMm(line.heightPx),
+                fontFamily: cs.fontFamily || "",
+                fontSizePt,
+                fontWeight,
+                fontStyle,
+                color,
+                letterSpacingPt: letterSpacingPx !== 0 ? pxToPt(letterSpacingPx) : void 0,
+                textDecoration: cs.textDecorationLine || cs.textDecoration || void 0,
+                textAlign: cs.textAlign || void 0,
+                opacity,
+                rotationDeg,
+                elementId
+              });
+            }
+          } else {
+            walk(child, elementId, opacity);
+          }
+        }
+      }
+    };
+    walk(root, void 0, 1);
+    pages.push({ pageIndex, widthMm, heightMm, commands });
+  }
+  return pages;
+}
+async function mountHiddenIframe(html, viewportWidthMm, fontFaceCss) {
+  if (typeof document === "undefined" || !document.body) {
+    throw new Error("\u5F53\u524D\u73AF\u5883\u4E0D\u5B58\u5728\u6D4F\u89C8\u5668 DOM\uFF0C\u65E0\u6CD5\u6302\u8F7D\u9690\u85CF iframe");
+  }
+  const iframe = document.createElement("iframe");
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.style.position = "fixed";
+  iframe.style.left = "-10000px";
+  iframe.style.top = "0";
+  iframe.style.width = `${Math.max(viewportWidthMm, 50)}mm`;
+  iframe.style.height = "1000mm";
+  iframe.style.visibility = "hidden";
+  iframe.style.pointerEvents = "none";
+  iframe.style.border = "0";
+  const injectedStyle = fontFaceCss ? `<style data-worm-pdf-fonts="1">${fontFaceCss}</style>` : "";
+  const patchedHtml = injectedStyle ? html.includes("</head>") ? html.replace("</head>", `${injectedStyle}</head>`) : `${injectedStyle}${html}` : html;
+  const loaded = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("\u9690\u85CF iframe \u8F7D\u5165\u8D85\u65F6")), 15e3);
+    iframe.onload = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    iframe.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error("\u9690\u85CF iframe \u8F7D\u5165\u5931\u8D25"));
+    };
+  });
+  document.body.appendChild(iframe);
+  iframe.srcdoc = patchedHtml;
+  await loaded;
+  const doc = iframe.contentDocument;
+  if (!doc) {
+    iframe.remove();
+    throw new Error("\u65E0\u6CD5\u8BFB\u53D6\u9690\u85CF iframe \u7684 contentDocument");
+  }
+  try {
+    if (doc.fonts && typeof doc.fonts.ready?.then === "function") {
+      await Promise.race([
+        doc.fonts.ready,
+        new Promise((resolve) => setTimeout(resolve, 5e3))
+      ]);
+    }
+  } catch {
+  }
+  const imgs = Array.from(doc.querySelectorAll("img"));
+  if (imgs.length > 0) {
+    await Promise.all(
+      imgs.map(
+        (img) => new Promise((resolve) => {
+          if (img.complete) return resolve();
+          const done = () => resolve();
+          img.addEventListener("load", done, { once: true });
+          img.addEventListener("error", done, { once: true });
+          setTimeout(done, 3e3);
+        })
+      )
+    );
+  }
+  return {
+    doc,
+    cleanup: () => {
+      iframe.remove();
+    }
+  };
+}
+
+// src/draw-pdf.ts
+import {
+  degrees,
+  rgb as rgb2
+} from "pdf-lib";
 
 // src/svg-vector.ts
 import { rgb } from "pdf-lib";
@@ -232,475 +615,724 @@ function drawSvgVectorOnPdfPage(page, svg, boxXPt, boxTopFromBottomPt, boxWidthP
   return true;
 }
 
-// src/exporter.ts
-import { PT_PER_MM } from "@worm-print-platform/core";
+// src/draw-pdf.ts
 var A4_WIDTH_MM = 210;
 var A4_HEIGHT_MM = 297;
-var PDF_MIME = "application/pdf";
-var TEMPLATE_EVAL_FAILED_MARKER = "\0worm-template-eval-failed\0";
-var ChunkYielder = class {
-  constructor(budgetMs) {
-    __publicField(this, "budgetMs", budgetMs);
-    __publicField(this, "lastYield", Date.now());
+function toPdfRgb(c) {
+  return rgb2(c.r, c.g, c.b);
+}
+function maybeYield(lastYield, budgetMs) {
+  const now = Date.now();
+  if (now - lastYield.t < budgetMs) return;
+  lastYield.t = now;
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+function decodeBase64(b64) {
+  if (typeof Buffer !== "undefined") {
+    return new Uint8Array(Buffer.from(b64, "base64"));
   }
-  async maybeYield() {
-    if (this.budgetMs <= 0) return;
-    const now = Date.now();
-    if (now - this.lastYield >= this.budgetMs) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      this.lastYield = Date.now();
-    }
-  }
-};
-var mmToPt = mmToPoints;
-function evaluatePdfTemplate(rawFormatter, variables, context, emitWarning) {
-  let errorMessage = "\u8868\u8FBE\u5F0F\u6C42\u503C\u5931\u8D25\uFF08\u5B57\u6BB5\u7F3A\u5931\u6216\u8BED\u6CD5\u9519\u8BEF\uFF09";
-  let result;
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function resolveMediaUrl(src, baseUrl) {
+  const trimmed = src.trim();
+  if (/^https?:\/\/|^data:|^blob:/i.test(trimmed)) return trimmed;
+  if (!baseUrl?.trim()) return trimmed;
   try {
-    result = evaluateTemplate(rawFormatter, variables, TEMPLATE_EVAL_FAILED_MARKER);
-  } catch (error) {
-    result = TEMPLATE_EVAL_FAILED_MARKER;
-    errorMessage = error instanceof Error ? error.message : String(error);
-  }
-  if (result !== TEMPLATE_EVAL_FAILED_MARKER) return result;
-  emitWarning({
-    code: "TEMPLATE_EVAL_FAILED",
-    elementId: context.elementId,
-    elementType: context.elementType,
-    pageIndex: context.pageIndex,
-    rawFormatter,
-    error: errorMessage,
-    message: `\u5143\u7D20\uFF08${context.elementType ?? "element"}#${context.elementId ?? "unknown"}\uFF09\u8868\u8FBE\u5F0F\u300C${rawFormatter}\u300D\u6C42\u503C\u5931\u8D25\uFF1A${errorMessage}\uFF1B\u5DF2\u8F93\u51FA\u7A7A\u6587\u672C`
-  });
-  return "";
-}
-function detectUnsupportedCssReason(el) {
-  const opts = el.options ?? {};
-  const bg = String(opts.backgroundColor ?? opts.background ?? "");
-  if (/gradient\(/i.test(bg)) return "CSS gradient";
-  if (opts.filter && String(opts.filter).trim() !== "none") return "CSS filter";
-  if (opts.backdropFilter && String(opts.backdropFilter).trim() !== "none") return "CSS backdrop-filter";
-  if (opts.boxShadow && String(opts.boxShadow).trim() !== "none") return "CSS box-shadow";
-  return null;
-}
-function decodeDataUrlImage(src) {
-  if (!src || typeof src !== "string") return null;
-  const match = src.match(/^data:image\/(png|jpe?g);base64,([A-Za-z0-9+/=\s]+)$/i);
-  if (!match) return null;
-  const format = match[1].toLowerCase().startsWith("jp") ? "jpeg" : "png";
-  const b64 = match[2].replace(/\s+/g, "");
-  const bytes = typeof Buffer !== "undefined" ? new Uint8Array(Buffer.from(b64, "base64")) : Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
-  return { bytes, format };
-}
-function drawTextInBox(page, bank, text, box, style, pageHeightMm, context, emitWarning, warnedFonts) {
-  const content = String(text ?? "");
-  if (!content) return;
-  const fontSize = Math.max(4, Number(style.fontSizePt ?? 10));
-  const isBold = style.fontWeight === "bold" || Number(style.fontWeight) >= 600;
-  const { font, safeText } = resolveFontForText(bank, content, style.fontFamily, isBold, context, emitWarning, warnedFonts);
-  const colorVal = parseHexRgb(style.color ?? "#000000") ?? { r: 0, g: 0, b: 0 };
-  const padPt = mmToPt(style.paddingMm ?? 0);
-  const lines = safeText.split(/\r?\n/);
-  const lineHeightPt = fontSize * 1.25;
-  const totalTextHeightPt = lines.length * lineHeightPt;
-  const boxHeightPt = mmToPt(box.heightMm);
-  const boxWidthPt = mmToPt(box.widthMm);
-  const boxXPt = mmToPt(box.xMm);
-  const boxTopFromBottomPt = mmToPt(pageHeightMm - box.topMm);
-  let startYOffsetPt = padPt + fontSize;
-  if (style.valign === "middle") {
-    startYOffsetPt = Math.max(fontSize, (boxHeightPt - totalTextHeightPt) / 2 + fontSize * 0.85);
-  } else if (style.valign === "bottom") {
-    startYOffsetPt = Math.max(fontSize, boxHeightPt - totalTextHeightPt - padPt + fontSize * 0.85);
-  }
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (!line) continue;
-    let textWidthPt = 0;
-    try {
-      textWidthPt = font.widthOfTextAtSize(line, fontSize);
-    } catch {
-      textWidthPt = line.length * fontSize * 0.55;
-    }
-    let drawX = boxXPt + padPt;
-    if (style.align === "center") {
-      drawX = boxXPt + Math.max(padPt, (boxWidthPt - textWidthPt) / 2);
-    } else if (style.align === "right") {
-      drawX = boxXPt + Math.max(padPt, boxWidthPt - textWidthPt - padPt);
-    }
-    const drawY = boxTopFromBottomPt - startYOffsetPt - i * lineHeightPt;
-    page.drawText(line, {
-      x: drawX,
-      y: drawY,
-      size: fontSize,
-      font,
-      color: rgb2(colorVal.r, colorVal.g, colorVal.b)
-    });
+    return new URL(trimmed, baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`).toString();
+  } catch {
+    return trimmed;
   }
 }
-async function drawElement(pdfDoc, page, bank, el, originXMm, originYMm, pageHeightMm, pageVars, options, emitWarning, warnedFonts) {
-  const opts = el.options ?? {};
-  const elType = el.type || el.printElementType?.type || "text";
-  const xMm = originXMm + Number(opts.left ?? 0);
-  const topMm = originYMm + Number(opts.top ?? 0);
-  const widthMm = Number(opts.width ?? 40);
-  const heightMm = Number(opts.height ?? 10);
-  const xPt = mmToPt(xMm);
-  const wPt = mmToPt(widthMm);
-  const hPt = mmToPt(heightMm);
-  const yBottomPt = mmToPt(pageHeightMm - topMm - heightMm);
-  const yTopPt = mmToPt(pageHeightMm - topMm);
-  const unsupportedReason = detectUnsupportedCssReason(el);
-  if (unsupportedReason) {
-    emitWarning({
-      code: "RASTERIZED_ELEMENT",
-      elementId: el.id,
-      elementType: elType,
-      pageIndex: pageVars.pageIndex,
-      message: `\u5143\u7D20\uFF08${elType}#${el.id}\uFF09\u5305\u542B\u4E0D\u652F\u6301\u7684\u77E2\u91CF CSS \u7279\u6027\uFF08${unsupportedReason}\uFF09\uFF0C\u89E6\u53D1\u5C40\u90E8\u6805\u683C\u5316`
-    });
-    if (options.rasterizeElement) {
-      const raster = await options.rasterizeElement(el, {
-        pageIndex: pageVars.pageIndex,
-        reason: unsupportedReason,
-        widthMm,
-        heightMm
-      });
-      if (raster) {
-        const img = raster.format === "jpeg" ? await pdfDoc.embedJpg(raster.bytes) : await pdfDoc.embedPng(raster.bytes);
-        page.drawImage(img, { x: xPt, y: yBottomPt, width: wPt, height: hPt });
-        return;
+async function decodeImageOrSvg(pdfDoc, rawSrc, baseUrl, cache) {
+  const key = rawSrc.trim();
+  if (!key) return null;
+  if (cache.has(key)) return cache.get(key);
+  let result = null;
+  try {
+    if (/^data:image\/svg\+xml/i.test(key)) {
+      const comma = key.indexOf(",");
+      if (comma >= 0) {
+        const header = key.slice(0, comma);
+        const body = key.slice(comma + 1);
+        const svgHtml = /;base64/i.test(header) ? new TextDecoder().decode(decodeBase64(body)) : decodeURIComponent(body);
+        result = { kind: "svg", svgHtml };
       }
-    }
-  }
-  const bg = parseHexRgb(opts.backgroundColor);
-  const borderWidthPt = Number(opts.borderWidth ?? 0);
-  const borderColor = parseHexRgb(opts.borderColor ?? "#333333");
-  if (bg || borderWidthPt > 0) {
-    page.drawRectangle({
-      x: xPt,
-      y: yBottomPt,
-      width: wPt,
-      height: hPt,
-      color: bg ? rgb2(bg.r, bg.g, bg.b) : void 0,
-      borderColor: borderWidthPt > 0 && borderColor ? rgb2(borderColor.r, borderColor.g, borderColor.b) : void 0,
-      borderWidth: borderWidthPt > 0 ? borderWidthPt : void 0
-    });
-  }
-  if (elType === "hline" || elType === "line") {
-    const stroke = parseHexRgb(opts.borderColor ?? opts.color ?? "#000000") ?? { r: 0, g: 0, b: 0 };
-    const midY = yBottomPt + hPt / 2;
-    page.drawLine({
-      start: { x: xPt, y: midY },
-      end: { x: xPt + wPt, y: midY },
-      thickness: Math.max(0.5, mmToPt(Number(opts.lineWidth ?? opts.borderWidth ?? 0.3))),
-      color: rgb2(stroke.r, stroke.g, stroke.b)
-    });
-    return;
-  }
-  if (elType === "vline") {
-    const stroke = parseHexRgb(opts.borderColor ?? opts.color ?? "#000000") ?? { r: 0, g: 0, b: 0 };
-    const midX = xPt + wPt / 2;
-    page.drawLine({
-      start: { x: midX, y: yBottomPt },
-      end: { x: midX, y: yTopPt },
-      thickness: Math.max(0.5, mmToPt(Number(opts.lineWidth ?? opts.borderWidth ?? 0.3))),
-      color: rgb2(stroke.r, stroke.g, stroke.b)
-    });
-    return;
-  }
-  if (elType === "rect") {
-    return;
-  }
-  if (elType === "barcode" || elType === "qrcode") {
-    const rawVal = String(opts._renderedValue ?? opts.value ?? opts.formatter ?? "");
-    const codeVal = rawVal.includes("{") ? evaluatePdfTemplate(
-      rawVal,
-      { ...pageVars.printData, pageIndex: pageVars.pageIndex, totalPages: pageVars.totalPages },
-      { elementId: el.id, elementType: elType, pageIndex: pageVars.pageIndex },
-      emitWarning
-    ) : rawVal;
-    if (options.codeRenderer && codeVal) {
-      try {
-        const svg = options.codeRenderer.render(codeVal, elType, {
-          barcodeType: opts.barcodeType,
-          qrCodeLevel: opts.qrCodeLevel,
-          targetWidthMm: widthMm,
-          targetHeightMm: heightMm
-        });
-        if (drawSvgVectorOnPdfPage(page, svg, xPt, yTopPt, wPt, hPt)) {
-          return;
+    } else if (/^data:image\/(png|jpe?g)/i.test(key)) {
+      const comma = key.indexOf(",");
+      if (comma >= 0) {
+        const header = key.slice(0, comma).toLowerCase();
+        const bytes = decodeBase64(key.slice(comma + 1));
+        const image = header.includes("png") ? await pdfDoc.embedPng(bytes) : await pdfDoc.embedJpg(bytes);
+        result = { kind: "pdf-image", image };
+      }
+    } else if (typeof fetch === "function") {
+      const url = resolveMediaUrl(key, baseUrl);
+      if (/^https?:\/\//i.test(url)) {
+        const resp = await fetch(url);
+        if (resp.ok) {
+          const ct = (resp.headers.get("content-type") ?? "").toLowerCase();
+          const buf = new Uint8Array(await resp.arrayBuffer());
+          if (ct.includes("svg")) {
+            result = { kind: "svg", svgHtml: new TextDecoder().decode(buf) };
+          } else if (ct.includes("png") || buf[0] === 137 && buf[1] === 80) {
+            result = { kind: "pdf-image", image: await pdfDoc.embedPng(buf) };
+          } else if (ct.includes("jpeg") || ct.includes("jpg") || buf[0] === 255 && buf[1] === 216) {
+            result = { kind: "pdf-image", image: await pdfDoc.embedJpg(buf) };
+          }
         }
-      } catch {
       }
     }
-    drawTextInBox(
-      page,
-      bank,
-      codeVal,
-      { xMm, topMm, widthMm, heightMm },
-      { fontSizePt: 8, align: "center", valign: "middle", color: "#000000" },
-      pageHeightMm,
-      { elementId: el.id, pageIndex: pageVars.pageIndex },
-      emitWarning,
-      warnedFonts
-    );
-    return;
+  } catch {
+    result = null;
   }
-  if (elType === "image") {
-    const decoded = decodeDataUrlImage(opts.src);
-    if (decoded) {
-      const img = decoded.format === "jpeg" ? await pdfDoc.embedJpg(decoded.bytes) : await pdfDoc.embedPng(decoded.bytes);
-      page.drawImage(img, { x: xPt, y: yBottomPt, width: wPt, height: hPt });
-    } else if (opts.src) {
-      emitWarning({
-        code: "IMAGE_UNSUPPORTED",
-        elementId: el.id,
-        elementType: elType,
-        pageIndex: pageVars.pageIndex,
-        message: `\u56FE\u7247\u5143\u7D20\uFF08${el.id}\uFF09\u975E\u5185\u8054 PNG/JPEG dataURL\uFF0C\u5DF2\u8DF3\u8FC7\u7ED8\u5236`
-      });
+  cache.set(key, result);
+  return result;
+}
+function drawCropMarks(pdfPage, xPt, yBottomPt, wPt, hPt) {
+  const len = mmToPt(3);
+  const gap = mmToPt(1);
+  const color = rgb2(0.35, 0.35, 0.35);
+  const thickness = 0.5;
+  const x2 = xPt + wPt;
+  const yTop = yBottomPt + hPt;
+  const segs = [
+    // 左上
+    [xPt - gap - len, yTop, xPt - gap, yTop],
+    [xPt, yTop + gap, xPt, yTop + gap + len],
+    // 右上
+    [x2 + gap, yTop, x2 + gap + len, yTop],
+    [x2, yTop + gap, x2, yTop + gap + len],
+    // 左下
+    [xPt - gap - len, yBottomPt, xPt - gap, yBottomPt],
+    [xPt, yBottomPt - gap - len, xPt, yBottomPt - gap],
+    // 右下
+    [x2 + gap, yBottomPt, x2 + gap + len, yBottomPt],
+    [x2, yBottomPt - gap - len, x2, yBottomPt - gap]
+  ];
+  for (const [x1, y1, tx, ty] of segs) {
+    pdfPage.drawLine({
+      start: { x: x1, y: y1 },
+      end: { x: tx, y: ty },
+      thickness,
+      color
+    });
+  }
+}
+async function drawCommandsOntoRect(pdfDoc, pdfPage, commands, pageIndex, originXPt, originTopPt, scale, fontRegistry, mediaCache, opts, lastYield) {
+  const toX = (xMm) => originXPt + mmToPt(xMm) * scale;
+  const toYTop = (yMm) => originTopPt - mmToPt(yMm) * scale;
+  for (const cmd of commands) {
+    const p = maybeYield(lastYield, opts.chunkBudgetMs);
+    if (p) await p;
+    if (cmd.kind === "rect") {
+      const x = toX(cmd.xMm);
+      const w = mmToPt(cmd.widthMm) * scale;
+      const h = mmToPt(cmd.heightMm) * scale;
+      const yBottom = toYTop(cmd.yMm) - h;
+      if (cmd.fillColor && w > 0 && h > 0) {
+        pdfPage.drawRectangle({
+          x,
+          y: yBottom,
+          width: w,
+          height: h,
+          color: toPdfRgb(cmd.fillColor),
+          opacity: cmd.fillColor.a * cmd.opacity
+        });
+      }
+      if (cmd.borders) {
+        const yTop = yBottom + h;
+        const drawEdge = (side, x1, y1, x2, y2) => {
+          const edge = cmd.borders?.[side];
+          if (!edge || edge.widthPt <= 0) return;
+          const dashArray = edge.style === "dashed" ? [4 * scale, 3 * scale] : edge.style === "dotted" ? [1.5 * scale, 2 * scale] : void 0;
+          pdfPage.drawLine({
+            start: { x: x1, y: y1 },
+            end: { x: x2, y: y2 },
+            thickness: edge.widthPt * scale,
+            color: toPdfRgb(edge.color),
+            opacity: edge.color.a * cmd.opacity,
+            dashArray
+          });
+        };
+        drawEdge("top", x, yTop, x + w, yTop);
+        drawEdge("bottom", x, yBottom, x + w, yBottom);
+        drawEdge("left", x, yBottom, x, yTop);
+        drawEdge("right", x + w, yBottom, x + w, yTop);
+      }
+      continue;
     }
-    return;
-  }
-  let text = String(opts._renderedText ?? opts.formatter ?? opts.text ?? opts.title ?? "");
-  if (text.includes("{")) {
-    text = evaluatePdfTemplate(
-      text,
-      {
-        ...pageVars.printData,
-        pageIndex: pageVars.pageIndex,
-        totalPages: pageVars.totalPages
-      },
-      { elementId: el.id, elementType: elType, pageIndex: pageVars.pageIndex },
-      emitWarning
-    );
-  }
-  drawTextInBox(
-    page,
-    bank,
-    text,
-    { xMm, topMm, widthMm, heightMm },
-    {
-      fontSizePt: opts.fontSize,
-      fontFamily: opts.fontFamily,
-      fontWeight: opts.fontWeight,
-      color: opts.color,
-      align: opts.textAlign ?? opts.align,
-      valign: opts.verticalAlign ?? opts.valign
-    },
-    pageHeightMm,
-    { elementId: el.id, pageIndex: pageVars.pageIndex },
-    emitWarning,
-    warnedFonts
-  );
-}
-function resolveTableRowsForSection(el, section, pageIndex, totalPages, printData, emitWarning) {
-  const allRows = Array.isArray(el.options?._renderRows) ? el.options._renderRows : [];
-  const repeatHeaderCount = Number(el.options?._repeatHeaderCount ?? 0);
-  const subtotalRows = Array.isArray(el.options?._subtotalTemplates) ? el.options._subtotalTemplates : [];
-  const footerRows = Array.isArray(el.options?._footerRows) ? el.options._footerRows : [];
-  const summaryRows = Array.isArray(el.options?._summaryRows) ? el.options._summaryRows : [];
-  const start = section.startRow ?? 0;
-  const end = section.endRow ?? allRows.length;
-  const out = [];
-  if (section.repeatHeader && repeatHeaderCount > 0) {
-    out.push(...allRows.slice(0, repeatHeaderCount));
-  }
-  out.push(...allRows.slice(start, end));
-  if (section.subtotal) out.push(...subtotalRows);
-  if (section.footer) out.push(...footerRows);
-  if (section.summary) out.push(...summaryRows);
-  const ctx = { ...printData, pageIndex, totalPages };
-  return out.map((row) => ({
-    ...row,
-    cells: row.cells.map((c) => {
-      if (!c.rawFormatter) return c;
-      return {
-        ...c,
-        content: evaluatePdfTemplate(
-          c.rawFormatter,
-          ctx,
-          { elementId: el.id, elementType: el.type || el.printElementType?.type, pageIndex },
-          emitWarning
-        )
-      };
-    })
-  }));
-}
-async function drawTableSlice(page, bank, el, section, originXMm, originYMm, pageHeightMm, pageVars, yielder, emitWarning, warnedFonts) {
-  const rows = resolveTableRowsForSection(
-    el,
-    section,
-    pageVars.pageIndex,
-    pageVars.totalPages,
-    pageVars.printData,
-    emitWarning
-  );
-  if (rows.length === 0) return;
-  const colWidthsMm = Array.isArray(el.options?.tableColWidths) && el.options.tableColWidths.length > 0 ? el.options.tableColWidths : Array.from({ length: rows[0].cells.length }, () => Number(el.options?.width ?? 180) / Math.max(1, rows[0].cells.length));
-  const tableLeftMm = originXMm + Number(el.options?.left ?? 0);
-  let currentTopMm = originYMm + (section.renderTop ?? Number(el.options?.top ?? 0));
-  const rowTopsMm = [];
-  let accTop = currentTopMm;
-  for (const r of rows) {
-    rowTopsMm.push(accTop);
-    accTop += Math.max(4, Number(r.height ?? 8));
-  }
-  for (let rIdx = 0; rIdx < rows.length; rIdx++) {
-    await yielder.maybeYield();
-    const row = rows[rIdx];
-    const rowTopMm = rowTopsMm[rIdx];
-    let cellLeftMm = tableLeftMm;
-    for (let cIdx = 0; cIdx < row.cells.length; cIdx++) {
-      const cell = row.cells[cIdx];
-      const colW = colWidthsMm[cIdx] ?? 20;
-      if (cell.merged) {
-        cellLeftMm += colW;
+    if (cmd.kind === "textLine") {
+      if (!cmd.text) continue;
+      const entry = fontRegistry.resolveForDraw(cmd.fontFamily, cmd.fontWeight, cmd.fontStyle);
+      fontRegistry.checkGlyphCoverage(entry, cmd.text, {
+        elementId: cmd.elementId,
+        pageIndex
+      });
+      const fontSize = Math.max(1, cmd.fontSizePt * scale);
+      const x = toX(cmd.xMm);
+      const boxH = mmToPt(cmd.heightMm) * scale;
+      const baselineOffset = boxH > 0 ? Math.min(boxH * 0.82, fontSize * 0.88) : fontSize * 0.85;
+      const yBaseline = toYTop(cmd.yMm) - baselineOffset;
+      pdfPage.drawText(cmd.text, {
+        x,
+        y: yBaseline,
+        size: fontSize,
+        font: entry.pdfFont,
+        color: toPdfRgb(cmd.color),
+        opacity: cmd.color.a * cmd.opacity,
+        rotate: cmd.rotationDeg ? degrees(-cmd.rotationDeg) : void 0
+      });
+      if (cmd.textDecoration && /underline|line-through/i.test(cmd.textDecoration)) {
+        let textW = mmToPt(cmd.widthMm) * scale;
+        if (textW <= 0) {
+          try {
+            textW = entry.pdfFont.widthOfTextAtSize(cmd.text, fontSize);
+          } catch {
+            textW = fontSize * cmd.text.length * 0.5;
+          }
+        }
+        if (cmd.textDecoration.includes("underline")) {
+          pdfPage.drawLine({
+            start: { x, y: yBaseline - fontSize * 0.12 },
+            end: { x: x + textW, y: yBaseline - fontSize * 0.12 },
+            thickness: Math.max(0.5, fontSize * 0.06),
+            color: toPdfRgb(cmd.color),
+            opacity: cmd.color.a * cmd.opacity
+          });
+        }
+        if (cmd.textDecoration.includes("line-through")) {
+          pdfPage.drawLine({
+            start: { x, y: yBaseline + fontSize * 0.3 },
+            end: { x: x + textW, y: yBaseline + fontSize * 0.3 },
+            thickness: Math.max(0.5, fontSize * 0.06),
+            color: toPdfRgb(cmd.color),
+            opacity: cmd.color.a * cmd.opacity
+          });
+        }
+      }
+      continue;
+    }
+    if (cmd.kind === "svg") {
+      const w = mmToPt(cmd.widthMm) * scale;
+      const h = mmToPt(cmd.heightMm) * scale;
+      const x = toX(cmd.xMm);
+      const yTop = toYTop(cmd.yMm);
+      drawSvgVectorOnPdfPage(pdfPage, cmd.svgHtml, x, yTop, w, h);
+      continue;
+    }
+    if (cmd.kind === "image") {
+      const media = await decodeImageOrSvg(pdfDoc, cmd.src, opts.baseUrl, mediaCache);
+      if (!media) {
+        opts.emitWarning({
+          code: "IMAGE_UNSUPPORTED",
+          elementId: cmd.elementId,
+          pageIndex,
+          message: `\u56FE\u7247\u5143\u7D20${cmd.elementId ? `\uFF08${cmd.elementId}\uFF09` : ""}\u65E0\u6CD5\u89E3\u6790\u4E3A PNG/JPEG/SVG\uFF0C\u5DF2\u8DF3\u8FC7`
+        });
         continue;
       }
-      const colspan = Math.max(1, cell.colspan || 1);
-      const rowspan = Math.max(1, cell.rowspan || 1);
-      let spanWidthMm = 0;
-      for (let k = 0; k < colspan; k++) spanWidthMm += colWidthsMm[cIdx + k] ?? 20;
-      let spanHeightMm = 0;
-      for (let k = 0; k < rowspan && rIdx + k < rows.length; k++) {
-        spanHeightMm += Math.max(4, Number(rows[rIdx + k].height ?? 8));
-      }
-      const xPt = mmToPt(cellLeftMm);
-      const wPt = mmToPt(spanWidthMm);
-      const hPt = mmToPt(spanHeightMm);
-      const yBottomPt = mmToPt(pageHeightMm - rowTopMm - spanHeightMm);
-      const bg = parseHexRgb(cell.backgroundColor);
-      if (bg) {
-        page.drawRectangle({
-          x: xPt,
-          y: yBottomPt,
-          width: wPt,
-          height: hPt,
-          color: rgb2(bg.r, bg.g, bg.b)
+      const w = mmToPt(cmd.widthMm) * scale;
+      const h = mmToPt(cmd.heightMm) * scale;
+      const x = toX(cmd.xMm);
+      const yTop = toYTop(cmd.yMm);
+      const yBottom = yTop - h;
+      if (media.kind === "svg") {
+        drawSvgVectorOnPdfPage(pdfPage, media.svgHtml, x, yTop, w, h);
+      } else {
+        pdfPage.drawImage(media.image, {
+          x,
+          y: yBottom,
+          width: w,
+          height: h,
+          opacity: cmd.opacity
         });
       }
-      const drawBorderSide = (side, start, end) => {
-        if (!side || side.style === "none" || !(side.width > 0)) return;
-        const col = parseHexRgb(side.color ?? "#333333") ?? { r: 0.2, g: 0.2, b: 0.2 };
-        page.drawLine({
-          start,
-          end,
-          thickness: side.width,
-          color: rgb2(col.r, col.g, col.b)
-        });
-      };
-      if (cell.borders) {
-        const yTopPt = yBottomPt + hPt;
-        drawBorderSide(cell.borders.top, { x: xPt, y: yTopPt }, { x: xPt + wPt, y: yTopPt });
-        drawBorderSide(cell.borders.right, { x: xPt + wPt, y: yBottomPt }, { x: xPt + wPt, y: yTopPt });
-        drawBorderSide(cell.borders.bottom, { x: xPt, y: yBottomPt }, { x: xPt + wPt, y: yBottomPt });
-        drawBorderSide(cell.borders.left, { x: xPt, y: yBottomPt }, { x: xPt, y: yTopPt });
-      }
-      if (cell.content) {
-        drawTextInBox(
-          page,
-          bank,
-          cell.content,
-          { xMm: cellLeftMm, topMm: rowTopMm, widthMm: spanWidthMm, heightMm: spanHeightMm },
-          {
-            fontSizePt: cell.fontSize ?? 9,
-            fontFamily: cell.fontFamily,
-            fontWeight: cell.fontWeight ?? (row.type === "header" ? "bold" : "normal"),
-            color: cell.color ?? "#000000",
-            align: cell.align ?? "left",
-            valign: cell.valign ?? "middle",
-            paddingMm: cell.padding ?? 1
-          },
-          pageHeightMm,
-          { elementId: el.id, pageIndex: pageVars.pageIndex },
-          emitWarning,
-          warnedFonts
-        );
-      }
-      cellLeftMm += colW;
     }
   }
 }
-async function composeA4TiledDocument(sourceDoc, pageSizesMm, gapMm, showCropMarks) {
-  const tiledDoc = await PDFDocument.create();
-  const a4WPt = mmToPt(A4_WIDTH_MM);
-  const a4HPt = mmToPt(A4_HEIGHT_MM);
-  const marginMm = 8;
-  const embeddedPages = await tiledDoc.embedPages(sourceDoc.getPages());
-  const finalSizesMm = [];
-  const firstSize = pageSizesMm[0] ?? { widthMm: A4_WIDTH_MM, heightMm: A4_HEIGHT_MM };
-  const gridWidthMm = pageSizesMm.reduce((max, size) => Math.max(max, size.widthMm), firstSize.widthMm);
-  const gridHeightMm = pageSizesMm.reduce((max, size) => Math.max(max, size.heightMm), firstSize.heightMm);
-  const originXMm = Math.min(marginMm, Math.max(0, A4_WIDTH_MM - gridWidthMm));
-  const originYMm = Math.min(marginMm, Math.max(0, A4_HEIGHT_MM - gridHeightMm));
-  const cols = Math.max(1, Math.floor((A4_WIDTH_MM - originXMm * 2 + gapMm) / (gridWidthMm + gapMm)));
-  const rows = Math.max(1, Math.floor((A4_HEIGHT_MM - originYMm * 2 + gapMm) / (gridHeightMm + gapMm)));
-  const perSheet = cols * rows;
-  for (let i = 0; i < embeddedPages.length; i += perSheet) {
-    const sheet = tiledDoc.addPage([a4WPt, a4HPt]);
-    finalSizesMm.push({ widthMm: A4_WIDTH_MM, heightMm: A4_HEIGHT_MM });
-    const batch = embeddedPages.slice(i, i + perSheet);
-    batch.forEach((emb, idx) => {
-      const size = pageSizesMm[i + idx] ?? firstSize;
-      const col = idx % cols;
-      const row = Math.floor(idx / cols);
-      const xMm = originXMm + col * (gridWidthMm + gapMm);
-      const topMm = originYMm + row * (gridHeightMm + gapMm);
-      const xPt = mmToPt(xMm);
-      const yBottomPt = mmToPt(A4_HEIGHT_MM - topMm - size.heightMm);
-      const wPt = mmToPt(size.widthMm);
-      const hPt = mmToPt(size.heightMm);
-      sheet.drawPage(emb, { x: xPt, y: yBottomPt, width: wPt, height: hPt });
-      if (showCropMarks) {
-        const markLen = mmToPt(3);
-        const markColor = rgb2(0.55, 0.55, 0.55);
-        sheet.drawLine({ start: { x: xPt - markLen, y: yBottomPt }, end: { x: xPt, y: yBottomPt }, thickness: 0.4, color: markColor });
-        sheet.drawLine({ start: { x: xPt, y: yBottomPt - markLen }, end: { x: xPt, y: yBottomPt }, thickness: 0.4, color: markColor });
-        sheet.drawLine({ start: { x: xPt + wPt, y: yBottomPt + hPt }, end: { x: xPt + wPt + markLen, y: yBottomPt + hPt }, thickness: 0.4, color: markColor });
-        sheet.drawLine({ start: { x: xPt + wPt, y: yBottomPt + hPt }, end: { x: xPt + wPt, y: yBottomPt + hPt + markLen }, thickness: 0.4, color: markColor });
-      }
+async function drawProbedPages(pdfDoc, pages, fontRegistry, opts) {
+  const mediaCache = /* @__PURE__ */ new Map();
+  const lastYield = { t: Date.now() };
+  const outPageSizesMm = [];
+  if (pages.length === 0) return outPageSizesMm;
+  if (opts.layoutMode === "crop") {
+    for (const page of pages) {
+      const wPt = mmToPt(page.widthMm);
+      const hPt = mmToPt(page.heightMm);
+      const pdfPage = pdfDoc.addPage([wPt, hPt]);
+      outPageSizesMm.push({ widthMm: page.widthMm, heightMm: page.heightMm });
+      await drawCommandsOntoRect(
+        pdfDoc,
+        pdfPage,
+        page.commands,
+        page.pageIndex,
+        0,
+        hPt,
+        1,
+        fontRegistry,
+        mediaCache,
+        opts,
+        lastYield
+      );
+    }
+    return outPageSizesMm;
+  }
+  const firstW = pages[0].widthMm;
+  const firstH = pages[0].heightMm;
+  const hasMixed = pages.some(
+    (p) => Math.abs(p.widthMm - firstW) > 0.5 || Math.abs(p.heightMm - firstH) > 0.5
+  );
+  if (hasMixed) {
+    opts.emitWarning({
+      code: "MIXED_PAGE_SIZES_TILED",
+      message: "a4-tile \u62FC\u7248\u9047\u5230\u4E0D\u540C\u5C3A\u5BF8\u9875\u9762\uFF0C\u5C06\u6309\u5404\u9875\u6700\u5927\u5C3A\u5BF8\u7EDF\u4E00\u6392\u5E03"
     });
   }
-  return { doc: tiledDoc, finalSizesMm };
-}
-function getTemplatesList(template) {
-  if (isMultiPageTemplate(template)) {
-    return template.pages;
+  const maxCellW = Math.max(...pages.map((p) => p.widthMm));
+  const maxCellH = Math.max(...pages.map((p) => p.heightMm));
+  const marginMm = 10;
+  const usableW = A4_WIDTH_MM - marginMm * 2;
+  const usableH = A4_HEIGHT_MM - marginMm * 2;
+  const gapMm = Math.max(0, opts.tileGapMm);
+  let scale = 1;
+  if (maxCellW > usableW || maxCellH > usableH) {
+    scale = Math.min(usableW / maxCellW, usableH / maxCellH);
+    opts.emitWarning({
+      code: "PAGE_EXCEEDS_A4",
+      message: `\u5355\u9875\u5C3A\u5BF8\uFF08${maxCellW.toFixed(1)}\xD7${maxCellH.toFixed(1)}mm\uFF09\u8D85\u51FA A4 \u53EF\u7528\u533A\uFF0C\u5DF2\u6309 ${(scale * 100).toFixed(1)}% \u7B49\u6BD4\u7F29\u653E`
+    });
   }
-  return [template];
+  const cellW = maxCellW * scale;
+  const cellH = maxCellH * scale;
+  const cols = Math.max(1, Math.floor((usableW + gapMm) / (cellW + gapMm)));
+  const rows = Math.max(1, Math.floor((usableH + gapMm) / (cellH + gapMm)));
+  const perSheet = cols * rows;
+  const a4WPt = mmToPt(A4_WIDTH_MM);
+  const a4HPt = mmToPt(A4_HEIGHT_MM);
+  for (let start = 0; start < pages.length; start += perSheet) {
+    const slice = pages.slice(start, start + perSheet);
+    const pdfPage = pdfDoc.addPage([a4WPt, a4HPt]);
+    outPageSizesMm.push({ widthMm: A4_WIDTH_MM, heightMm: A4_HEIGHT_MM });
+    for (let idx = 0; idx < slice.length; idx++) {
+      const page = slice[idx];
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const tileXMm = marginMm + col * (cellW + gapMm);
+      const tileYMm = marginMm + row * (cellH + gapMm);
+      const originXPt = mmToPt(tileXMm);
+      const originTopPt = a4HPt - mmToPt(tileYMm);
+      const tileWPt = mmToPt(page.widthMm * scale);
+      const tileHPt = mmToPt(page.heightMm * scale);
+      await drawCommandsOntoRect(
+        pdfDoc,
+        pdfPage,
+        page.commands,
+        page.pageIndex,
+        originXPt,
+        originTopPt,
+        scale,
+        fontRegistry,
+        mediaCache,
+        opts,
+        lastYield
+      );
+      if (opts.showCropMarks) {
+        drawCropMarks(pdfPage, originXPt, originTopPt - tileHPt, tileWPt, tileHPt);
+      }
+    }
+  }
+  return outPageSizesMm;
 }
-function resolveFilename(options, template) {
-  const base = options.filename?.trim() || template.name?.trim() || "export";
+
+// src/fonts.ts
+import fontkit from "@pdf-lib/fontkit";
+import {
+  normalizeFontQuery,
+  resolveFontDeclaration,
+  selectNearestFontFile
+} from "@worm-print-platform/core";
+
+// src/types.ts
+var PdfFontValidationError = class extends Error {
+  constructor(issues, message) {
+    super(
+      message ?? `PDF \u5BFC\u51FA\u5B57\u4F53\u6821\u9A8C\u5931\u8D25\uFF08${issues.length} \u9879\uFF09\uFF1A${issues.map((i) => `[${i.code}] ${i.message}`).join("\uFF1B")}`
+    );
+    __publicField(this, "code", "PDF_FONT_VALIDATION_ERROR");
+    __publicField(this, "issues");
+    this.name = "PdfFontValidationError";
+    this.issues = issues;
+  }
+};
+
+// src/fonts.ts
+function resolveFontUrl(url, fontBaseUrl, baseUrl) {
+  const trimmed = url.trim();
+  if (/^https?:\/\/|^data:|^blob:/i.test(trimmed)) return trimmed;
+  const base = (fontBaseUrl ?? baseUrl ?? "").trim();
+  if (!base) return trimmed;
+  try {
+    return new URL(trimmed, base.endsWith("/") ? base : `${base}/`).toString();
+  } catch {
+    return trimmed;
+  }
+}
+function toUint8Array(data) {
+  return data instanceof Uint8Array ? data : new Uint8Array(data);
+}
+async function defaultFetchFontBytes(url) {
+  if (/^data:/i.test(url)) {
+    const commaIdx = url.indexOf(",");
+    if (commaIdx < 0) return null;
+    const header = url.slice(0, commaIdx);
+    const body = url.slice(commaIdx + 1);
+    if (/;base64/i.test(header)) {
+      if (typeof Buffer !== "undefined") {
+        return new Uint8Array(Buffer.from(body, "base64"));
+      }
+      const bin = atob(body);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    return new TextEncoder().encode(decodeURIComponent(body));
+  }
+  if (typeof fetch !== "function") return null;
+  const resp = await fetch(url);
+  if (!resp.ok) {
+    throw new Error(`HTTP ${resp.status} ${resp.statusText || ""}`.trim());
+  }
+  return new Uint8Array(await resp.arrayBuffer());
+}
+function bytesToBase64(bytes) {
+  if (typeof Buffer !== "undefined") {
+    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64");
+  }
+  let bin = "";
+  const chunk = 32768;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+function buildHostFontDeclarations(hostBytes) {
+  if (!hostBytes) return [];
+  const out = [];
+  for (const [family, data] of Object.entries(hostBytes)) {
+    const trimmed = family.trim();
+    if (!trimmed || !data) continue;
+    const bytes = toUint8Array(data);
+    if (bytes.byteLength === 0) continue;
+    out.push({
+      family: trimmed,
+      files: [{ url: "data:font/ttf;base64,HOST_INJECTED", weight: 400, style: "normal" }]
+    });
+  }
+  return out;
+}
+var PdfFontRegistry = class _PdfFontRegistry {
+  constructor(declarations, entries, strictGlyphs, emitWarning) {
+    __publicField(this, "declarations");
+    __publicField(this, "entries", []);
+    __publicField(this, "strictGlyphs");
+    __publicField(this, "warnedGlyphKeys", /* @__PURE__ */ new Set());
+    __publicField(this, "emitWarning");
+    this.declarations = declarations;
+    this.entries = entries;
+    this.strictGlyphs = strictGlyphs;
+    this.emitWarning = emitWarning;
+  }
+  static async load(pdfDoc, declarations, requestedFamilies, options, emitWarning) {
+    pdfDoc.registerFontkit(fontkit);
+    const hostMap = /* @__PURE__ */ new Map();
+    for (const [k, v] of Object.entries(options.fonts ?? {})) {
+      const key = normalizeFontQuery(k);
+      if (key && v) hostMap.set(key, toUint8Array(v));
+    }
+    const effectiveBase = options.fontBaseUrl ?? options.baseUrl;
+    const entries = [];
+    const loadedKeys = /* @__PURE__ */ new Set();
+    const failedIssues = [];
+    const targets = [];
+    const seenTargetKeys = /* @__PURE__ */ new Set();
+    const addTarget = (decl, weight, style) => {
+      const file = selectNearestFontFile(decl, weight, style, effectiveBase);
+      const actualWeight = Number.isFinite(file?.weight) ? Number(file.weight) : weight;
+      const actualStyle = file?.style === "italic" ? "italic" : style;
+      const key = `${normalizeFontQuery(decl.family)}|${actualWeight}|${actualStyle}`;
+      if (seenTargetKeys.has(key)) return;
+      seenTargetKeys.add(key);
+      targets.push({ decl, file, weight: actualWeight, style: actualStyle });
+    };
+    for (const req of requestedFamilies) {
+      const decl = resolveFontDeclaration(req.family, declarations);
+      if (!decl) continue;
+      addTarget(decl, req.weight ?? 400, req.style ?? "normal");
+    }
+    if (targets.length === 0) {
+      for (const decl of declarations) {
+        addTarget(decl, 400, "normal");
+      }
+    }
+    for (const target of targets) {
+      const canonical = target.decl.family;
+      const normKey = normalizeFontQuery(canonical);
+      const dedupKey = `${normKey}|${target.weight}|${target.style}`;
+      if (loadedKeys.has(dedupKey)) continue;
+      loadedKeys.add(dedupKey);
+      let bytes = hostMap.get(normKey) ?? null;
+      let resolvedUrl;
+      if (!bytes) {
+        const rawUrl = target.file?.url?.trim();
+        if (!rawUrl) {
+          failedIssues.push({
+            code: "FONT_NO_ONLINE_URL",
+            severity: "error",
+            fontFamily: canonical,
+            message: `\u5B57\u4F53\u300C${canonical}\u300D\u7F3A\u5C11\u53EF\u52A0\u8F7D\u7684\u5728\u7EBF URL`
+          });
+          continue;
+        }
+        resolvedUrl = resolveFontUrl(rawUrl, options.fontBaseUrl, options.baseUrl);
+        try {
+          const loaded = options.fontLoader ? await options.fontLoader(resolvedUrl, canonical) : await defaultFetchFontBytes(resolvedUrl);
+          if (loaded) bytes = toUint8Array(loaded);
+        } catch (err) {
+          failedIssues.push({
+            code: "FONT_LOAD_FAILED",
+            severity: "error",
+            fontFamily: canonical,
+            message: `\u5728\u7EBF\u5B57\u4F53\u300C${canonical}\u300D\u52A0\u8F7D\u5931\u8D25\uFF08${resolvedUrl}\uFF09\uFF1A${err instanceof Error ? err.message : String(err)}`
+          });
+          continue;
+        }
+      }
+      if (!bytes || bytes.byteLength === 0) {
+        failedIssues.push({
+          code: "FONT_LOAD_FAILED",
+          severity: "error",
+          fontFamily: canonical,
+          message: `\u5728\u7EBF\u5B57\u4F53\u300C${canonical}\u300D\u8FD4\u56DE\u7A7A\u5B57\u8282\uFF08${resolvedUrl ?? "host-bytes"}\uFF09`
+        });
+        continue;
+      }
+      try {
+        const pdfFont = await pdfDoc.embedFont(bytes, { subset: true });
+        entries.push({
+          family: canonical,
+          weight: target.weight,
+          style: target.style,
+          url: resolvedUrl,
+          bytes,
+          pdfFont
+        });
+      } catch (err) {
+        failedIssues.push({
+          code: "FONT_LOAD_FAILED",
+          severity: "error",
+          fontFamily: canonical,
+          message: `\u5B57\u4F53\u300C${canonical}\u300D\u5D4C\u5165 PDF \u5931\u8D25\uFF08\u53EF\u80FD\u4E3A CFF-OTF \u6216\u635F\u574F\u6587\u4EF6\uFF09\uFF1A${err instanceof Error ? err.message : String(err)}`
+        });
+      }
+    }
+    if (failedIssues.length > 0) {
+      throw new PdfFontValidationError(failedIssues);
+    }
+    return new _PdfFontRegistry(declarations, entries, options.strictGlyphs === true, emitWarning);
+  }
+  /** 按 family（含 aliases）、weight、style 解析已嵌入字体；绝不借用其他家族字体 */
+  resolveForDraw(family, weight = 400, style = "normal") {
+    const cleaned = family.split(",")[0]?.replace(/^["']|["']$/g, "").trim() ?? "";
+    const decl = resolveFontDeclaration(cleaned, this.declarations);
+    const canonical = decl?.family ?? cleaned;
+    const key = normalizeFontQuery(canonical);
+    const sameFamily = this.entries.filter((e) => normalizeFontQuery(e.family) === key);
+    if (sameFamily.length === 0) {
+      throw new PdfFontValidationError([
+        {
+          code: "FONT_UNDECLARED",
+          severity: "error",
+          fontFamily: cleaned || void 0,
+          message: `\u7ED8\u5236\u6587\u672C\u65F6\u672A\u627E\u5230\u5DF2\u58F0\u660E\u4E14\u5DF2\u52A0\u8F7D\u7684\u5B57\u4F53\u300C${cleaned || "(\u672A\u6307\u5B9A)"}\u300D`
+        }
+      ]);
+    }
+    let best = sameFamily[0];
+    let bestScore = Infinity;
+    for (const entry of sameFamily) {
+      const stylePenalty = entry.style === style ? 0 : 1e3;
+      const weightDiff = Math.abs(entry.weight - weight);
+      const score = stylePenalty + weightDiff;
+      if (score < bestScore) {
+        bestScore = score;
+        best = entry;
+      }
+    }
+    return best;
+  }
+  /** 检查文本中的字符是否均在已嵌入字体字形表中；缺字时告警或（strictGlyphs）阻断 */
+  checkGlyphCoverage(entry, text, ctx) {
+    if (!text) return;
+    const missing = /* @__PURE__ */ new Set();
+    const embedder = entry.pdfFont.embedder;
+    for (const ch of text) {
+      const cp = ch.codePointAt(0);
+      if (cp === void 0 || cp <= 32) continue;
+      if (typeof embedder?.font?.hasGlyphForCodePoint === "function") {
+        if (!embedder.font.hasGlyphForCodePoint(cp)) missing.add(ch);
+        continue;
+      }
+      try {
+        entry.pdfFont.encodeText(ch);
+      } catch {
+        missing.add(ch);
+      }
+    }
+    if (missing.size === 0) return;
+    const sample = Array.from(missing).slice(0, 8).join("");
+    const msg = `\u5B57\u4F53\u300C${entry.family}\u300D\u7F3A\u5C11\u5B57\u5F62\uFF08${missing.size} \u4E2A\u5B57\u7B26\uFF0C\u5982\uFF1A${sample}\uFF09`;
+    if (this.strictGlyphs) {
+      throw new PdfFontValidationError([
+        {
+          code: "FONT_GLYPH_MISSING",
+          severity: "error",
+          fontFamily: entry.family,
+          elementId: ctx?.elementId,
+          pageIndex: ctx?.pageIndex,
+          message: msg
+        }
+      ]);
+    }
+    const dedup = `${entry.family}|${ctx?.elementId ?? ""}`;
+    if (this.warnedGlyphKeys.has(dedup)) return;
+    this.warnedGlyphKeys.add(dedup);
+    this.emitWarning({
+      code: "FONT_GLYPH_MISSING",
+      fontFamily: entry.family,
+      elementId: ctx?.elementId,
+      pageIndex: ctx?.pageIndex,
+      message: msg
+    });
+  }
+  /** 将已嵌入的同一份字体字节组装成 iframe @font-face CSS（测量与落盘同源） */
+  buildIframeFontFaceCss() {
+    const rules = [];
+    const blobUrls = [];
+    const canBlob = typeof URL !== "undefined" && typeof URL.createObjectURL === "function" && typeof Blob !== "undefined";
+    for (const entry of this.entries) {
+      let srcUrl;
+      if (canBlob) {
+        const copy = new Uint8Array(entry.bytes.byteLength);
+        copy.set(entry.bytes);
+        const url = URL.createObjectURL(new Blob([copy], { type: "font/ttf" }));
+        blobUrls.push(url);
+        srcUrl = url;
+      } else {
+        srcUrl = `data:font/ttf;base64,${bytesToBase64(entry.bytes)}`;
+      }
+      const safeFamily = entry.family.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      rules.push(
+        `@font-face{font-family:"${safeFamily}";src:url("${srcUrl}");font-weight:${entry.weight};font-style:${entry.style};font-display:block;}`
+      );
+    }
+    return {
+      css: rules.join("\n"),
+      revoke: () => {
+        for (const u of blobUrls) {
+          try {
+            URL.revokeObjectURL(u);
+          } catch {
+          }
+        }
+      }
+    };
+  }
+  getEntries() {
+    return this.entries;
+  }
+};
+
+// src/exporter.ts
+function normalizeFilename(raw, templateName) {
+  const base = (raw?.trim() || templateName?.trim() || "print-document").replace(/[\\/:*?"<>|]/g, "_");
   return base.toLowerCase().endsWith(".pdf") ? base : `${base}.pdf`;
 }
-async function exportToPdf(input, options = {}) {
-  const warnings = [];
-  const warnedFonts = /* @__PURE__ */ new Set();
-  const emitWarning = (w) => {
-    warnings.push(w);
-    options.onWarning?.(w);
+function parseWeightNum(raw) {
+  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+  if (typeof raw === "string") {
+    const l = raw.trim().toLowerCase();
+    if (l === "bold" || l === "bolder") return 700;
+    const n = Number(l);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return 400;
+}
+function collectRequestedFonts(pages) {
+  const out = [];
+  const push = (family, weight, style) => {
+    if (typeof family !== "string" || !family.trim()) return;
+    const s = style === "italic" || style === "oblique" ? "italic" : "normal";
+    out.push({ family: family.trim(), weight: parseWeightNum(weight), style: s });
   };
-  const yielder = new ChunkYielder(options.chunkBudgetMs ?? 16);
-  const pdfDoc = await PDFDocument.create();
-  if (options.title) pdfDoc.setTitle(options.title);
-  pdfDoc.setCreator(options.author ?? "worm-print-platform");
-  const templates = getTemplatesList(input.template);
-  const printData = input.printData ?? {};
-  const providedLayouts = (input.pages ?? []).map((p) => p.pageLayout).filter((l) => Boolean(l && Array.isArray(l.sections)));
-  const bank = await prepareFontBank(pdfDoc, templates[0], options, emitWarning);
-  const plannedPages = [];
-  let pageCursor = 0;
-  for (const rawTpl of templates) {
-    const bound = bindData(rawTpl, printData);
-    const dim = getPaperDimensions(bound);
+  const scanElements = (els) => {
+    for (const el of els ?? []) {
+      const o = el.options ?? {};
+      if (o.visible === false) continue;
+      const type = String(el.type ?? el.printElementType?.type ?? "");
+      if (type === "table") {
+        const defFam = o.tableDefaultFontFamily ?? o.fontFamily;
+        push(defFam, o.fontWeight, o.fontStyle);
+        for (const row of o.tableRows ?? []) {
+          for (const cell of row?.cells ?? []) {
+            if (!cell || cell.merged) continue;
+            push(cell.fontFamily ?? defFam, cell.fontWeight ?? o.fontWeight, cell.fontStyle ?? o.fontStyle);
+          }
+        }
+      } else {
+        push(o.fontFamily, o.fontWeight, o.fontStyle);
+      }
+    }
+  };
+  for (const page of pages) {
+    scanElements(page.header?.elements);
+    scanElements(page.elements);
+    scanElements(page.footer?.elements);
+  }
+  return out;
+}
+function combineHostPagesHtml(pages) {
+  const htmls = pages.map((p) => p.html?.trim() ?? "").filter(Boolean);
+  if (htmls.length === 0) return "";
+  if (htmls.length === 1) {
+    const one = htmls[0];
+    if (/<html\b|<!doctype\b/i.test(one)) return one;
+    return `<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>${one}</body></html>`;
+  }
+  const firstHeadMatch = htmls[0].match(/<head\b[^>]*>([\s\S]*?)<\/head>/i);
+  const headInner = firstHeadMatch ? firstHeadMatch[1] : '<meta charset="UTF-8">';
+  const bodies = htmls.map((h) => {
+    const m = h.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i);
+    return m ? m[1] : h;
+  });
+  return `<!DOCTYPE html><html><head>${headInner}</head><body>${bodies.join("\n")}</body></html>`;
+}
+function renderViaCoreFallback(template, data, options) {
+  const templates = normalizeTemplate(template);
+  const htmlParts = [];
+  const pageSizesMm = [];
+  const boundPages = [];
+  for (const tpl of templates) {
+    const bound = bindData(tpl, data, options.baseUrl, options.fontBaseUrl);
     const measured = /* @__PURE__ */ new Map();
-    for (const el of bound.elements) {
-      const renderRows = Array.isArray(el.options?._renderRows) ? el.options._renderRows : void 0;
+    for (const el of bound.elements ?? []) {
+      const opts = el.options ?? {};
+      const renderRows = Array.isArray(opts._renderRows) ? opts._renderRows : void 0;
       if (renderRows && renderRows.length > 0) {
         const measuredRowHeights = renderRows.map((r) => Math.max(4, Number(r.height ?? 8)));
-        const repeatCount = Number(el.options?._repeatHeaderCount ?? 0);
+        const repeatCount = Number(opts._repeatHeaderCount ?? 0);
         measured.set(el.id, {
           id: el.id,
           measuredHeight: measuredRowHeights.reduce((s, h) => s + h, 0),
@@ -708,91 +1340,372 @@ async function exportToPdf(input, options = {}) {
           repeatHeaderHeight: measuredRowHeights.slice(0, repeatCount).reduce((s, h) => s + h, 0)
         });
       } else {
-        measured.set(el.id, { id: el.id, measuredHeight: Math.max(1, Number(el.options?.height ?? 10)) });
+        measured.set(el.id, { id: el.id, measuredHeight: Math.max(1, Number(opts.height ?? 10)) });
       }
     }
-    const layouts = templates.length === 1 && providedLayouts.length > 0 ? providedLayouts : paginate(bound, measured);
-    for (const layout of layouts) {
-      const sourcePage = input.pages?.[pageCursor];
-      const widthMm = typeof sourcePage?.widthMm === "number" && sourcePage.widthMm > 0 ? sourcePage.widthMm : dim.width;
-      let heightMm = typeof sourcePage?.heightMm === "number" && sourcePage.heightMm > 0 ? sourcePage.heightMm : dim.height;
-      if (isContinuousPaper(bound) && !(typeof sourcePage?.heightMm === "number" && sourcePage.heightMm > 0)) {
-        const contentBottom = bound.elements.reduce((max, el) => {
-          const top = Number(el.options?.top ?? 0);
-          const h = Number(el.options?.height ?? 10);
-          return Math.max(max, top + h);
-        }, 20);
-        heightMm = composeContinuousHeight(bound, contentBottom);
+    const layouts = paginate(bound, measured);
+    const paper = getPaperDimensions(bound);
+    const html = generateHtml(bound, layouts, data, {
+      codeRenderer: options.codeRenderer
+    });
+    htmlParts.push(html);
+    for (let i = 0; i < layouts.length; i++) {
+      pageSizesMm.push({ widthMm: paper.width, heightMm: paper.height });
+    }
+    boundPages.push({ bound, layouts, widthMm: paper.width, heightMm: paper.height });
+  }
+  return {
+    html: combineHostPagesHtml(htmlParts.map((html) => ({ html }))),
+    pageSizesMm,
+    boundPages
+  };
+}
+function buildNodeFallbackPages(artifact, options, emitWarning) {
+  const out = [];
+  let globalPageIndex = 0;
+  for (const item of artifact.boundPages) {
+    const { bound, layouts, widthMm, heightMm } = item;
+    const margins = bound.margins ?? { top: 0, right: 0, bottom: 0, left: 0 };
+    const headerH = bound.header?.height ?? 0;
+    const footerH = bound.footer?.height ?? 0;
+    const elMap = /* @__PURE__ */ new Map();
+    for (const el of bound.elements ?? []) elMap.set(el.id, el);
+    const pushElementCommands = (el, offsetXMm, offsetYMm, commands, pageIndex) => {
+      const o = el.options ?? {};
+      if (o.visible === false) return;
+      const type = String(el.type ?? el.printElementType?.type ?? "");
+      const xMm = offsetXMm + Number(o.left ?? 0);
+      const yMm = offsetYMm + Number(o.top ?? 0);
+      const wMm = Number(o.width ?? 0);
+      const hMm = Number(o.height ?? 0);
+      const opacity = typeof o.opacity === "number" ? o.opacity : 1;
+      const rotationDeg = typeof o.rotation === "number" ? o.rotation : void 0;
+      if (type === "hline" || type === "vline" || type === "rect" || type === "oval") {
+        const bw = Number(o.borderWidth ?? (type === "rect" || type === "oval" ? 1 : 0.75));
+        const bs = String(o.borderStyle ?? "solid");
+        const bc = parseCssColor(o.borderColor) ?? { r: 0.2, g: 0.2, b: 0.2, a: 1 };
+        const edge = { widthPt: bw, style: bs, color: bc };
+        const borders = type === "hline" ? { top: edge } : type === "vline" ? { left: edge } : { top: edge, right: edge, bottom: edge, left: edge };
+        commands.push({
+          kind: "rect",
+          xMm,
+          yMm,
+          widthMm: type === "vline" ? 0 : wMm,
+          heightMm: type === "hline" ? 0 : hMm,
+          fillColor: parseCssColor(o.backgroundColor),
+          borders,
+          opacity,
+          rotationDeg,
+          elementId: el.id
+        });
+        return;
       }
-      plannedPages.push({ bound, layout, widthMm, heightMm });
-      pageCursor++;
+      if (type === "image") {
+        const src = String(o.src ?? o.formatter ?? o.testData ?? "").trim();
+        if (src) {
+          commands.push({
+            kind: "image",
+            src,
+            xMm,
+            yMm,
+            widthMm: wMm,
+            heightMm: hMm,
+            opacity,
+            rotationDeg,
+            elementId: el.id
+          });
+        }
+        return;
+      }
+      if (type === "barcode" || type === "qrcode") {
+        const value = String(o.formatter ?? o.testData ?? "").trim();
+        if (value && options.codeRenderer) {
+          try {
+            const svg = options.codeRenderer.render(value, type, o);
+            if (svg && svg.includes("<svg")) {
+              commands.push({
+                kind: "svg",
+                svgHtml: svg,
+                xMm,
+                yMm,
+                widthMm: wMm,
+                heightMm: hMm,
+                opacity,
+                rotationDeg,
+                elementId: el.id
+              });
+              return;
+            }
+          } catch (err) {
+            emitWarning({
+              code: "CODE_RENDER_FAILED",
+              elementId: el.id,
+              elementType: type,
+              pageIndex,
+              error: err instanceof Error ? err.message : String(err),
+              message: `\u7801\u503C\u5143\u7D20\uFF08${el.id}\uFF09\u6E32\u67D3\u5931\u8D25\uFF1A${err instanceof Error ? err.message : String(err)}`
+            });
+          }
+        }
+        if (value) {
+          commands.push({
+            kind: "textLine",
+            text: value,
+            xMm,
+            yMm,
+            widthMm: wMm,
+            heightMm: hMm,
+            fontFamily: String(o.fontFamily ?? ""),
+            fontSizePt: Number(o.fontSize ?? 10),
+            fontWeight: parseWeightNum(o.fontWeight),
+            fontStyle: o.fontStyle === "italic" ? "italic" : "normal",
+            color: parseCssColor(o.color) ?? { r: 0.2, g: 0.2, b: 0.2, a: 1 },
+            opacity,
+            rotationDeg,
+            elementId: el.id
+          });
+        }
+        return;
+      }
+      if (type === "table") {
+        const colWidths = Array.isArray(o.tableColWidths) ? o.tableColWidths : [];
+        const rows = Array.isArray(o.tableRows) ? o.tableRows : [];
+        const defFam = String(o.tableDefaultFontFamily ?? o.fontFamily ?? "");
+        const defSize = Number(o.tableDefaultFontSize ?? o.fontSize ?? 10);
+        const defColor = parseCssColor(o.tableDefaultColor ?? o.color) ?? { r: 0.2, g: 0.2, b: 0.2, a: 1 };
+        const defPad = Number(o.tableDefaultPadding ?? 1);
+        let curY = yMm;
+        for (const row of rows) {
+          const rh = Number(row?.height ?? 8);
+          let curX = xMm;
+          const cells = Array.isArray(row?.cells) ? row.cells : [];
+          for (let ci = 0; ci < cells.length; ci++) {
+            const cw = Number(colWidths[ci] ?? 20);
+            const cell = cells[ci];
+            if (cell && !cell.merged) {
+              const spanCols = Math.max(1, Number(cell.colspan ?? 1));
+              const cellW = colWidths.slice(ci, ci + spanCols).reduce((s, v) => s + Number(v || 0), 0) || cw;
+              const edge = {
+                widthPt: 0.75,
+                style: "solid",
+                color: { r: 0.8, g: 0.8, b: 0.8, a: 1 }
+              };
+              commands.push({
+                kind: "rect",
+                xMm: curX,
+                yMm: curY,
+                widthMm: cellW,
+                heightMm: rh,
+                fillColor: parseCssColor(cell.backgroundColor),
+                borders: { top: edge, right: edge, bottom: edge, left: edge },
+                opacity,
+                elementId: el.id
+              });
+              const txt = String(cell.formatter ?? cell.content ?? "").trim();
+              if (txt) {
+                commands.push({
+                  kind: "textLine",
+                  text: txt,
+                  xMm: curX + defPad,
+                  yMm: curY + defPad,
+                  widthMm: Math.max(0, cellW - defPad * 2),
+                  heightMm: Math.max(0, rh - defPad * 2),
+                  fontFamily: String(cell.fontFamily ?? defFam),
+                  fontSizePt: Number(cell.fittedFontSize ?? cell.fontSize ?? defSize),
+                  fontWeight: parseWeightNum(cell.fontWeight ?? o.fontWeight),
+                  fontStyle: cell.fontStyle === "italic" ? "italic" : "normal",
+                  color: parseCssColor(cell.color) ?? defColor,
+                  opacity,
+                  elementId: el.id
+                });
+              }
+            }
+            curX += cw;
+          }
+          curY += rh;
+        }
+        return;
+      }
+      const fill = parseCssColor(o.backgroundColor);
+      if (fill) {
+        commands.push({
+          kind: "rect",
+          xMm,
+          yMm,
+          widthMm: wMm,
+          heightMm: hMm,
+          fillColor: fill,
+          opacity,
+          rotationDeg,
+          elementId: el.id
+        });
+      }
+      const rawText = String(o.formatter ?? o.testData ?? o.title ?? "").replace(/\{pageIndex\}/g, String(pageIndex + 1)).replace(/\{totalPages\}/g, String(layouts.length));
+      const lines = rawText.split(/\r?\n/).filter((l) => l.trim().length > 0);
+      const fontSizePt = Number(o._fitFontSize ?? o.fontSize ?? 12);
+      const lineStepMm = Number(o.lineHeight ? o.lineHeight * (25.4 / 72) : fontSizePt * (25.4 / 72) * 1.35);
+      for (let li = 0; li < lines.length; li++) {
+        commands.push({
+          kind: "textLine",
+          text: lines[li],
+          xMm,
+          yMm: yMm + li * lineStepMm,
+          widthMm: wMm,
+          heightMm: lineStepMm,
+          fontFamily: String(o.fontFamily ?? ""),
+          fontSizePt,
+          fontWeight: parseWeightNum(o.fontWeight),
+          fontStyle: o.fontStyle === "italic" ? "italic" : "normal",
+          color: parseCssColor(o.color) ?? { r: 0.2, g: 0.2, b: 0.2, a: 1 },
+          textDecoration: typeof o.textDecoration === "string" ? o.textDecoration : void 0,
+          opacity,
+          rotationDeg,
+          elementId: el.id
+        });
+      }
+    };
+    for (const layout of layouts) {
+      const pageIndex = globalPageIndex++;
+      const commands = [];
+      for (const hEl of bound.header?.elements ?? []) {
+        pushElementCommands(hEl, margins.left, margins.top, commands, pageIndex);
+      }
+      const contentTopMm = margins.top + headerH;
+      for (const sec of layout.sections) {
+        const el = elMap.get(sec.elementId);
+        if (!el) continue;
+        const topOverride = sec.renderTop !== void 0 ? sec.renderTop - Number(el.options?.top ?? 0) : 0;
+        pushElementCommands(el, margins.left, contentTopMm + topOverride, commands, pageIndex);
+      }
+      const footerTopMm = heightMm - margins.bottom - footerH;
+      for (const fEl of bound.footer?.elements ?? []) {
+        pushElementCommands(fEl, margins.left, footerTopMm, commands, pageIndex);
+      }
+      out.push({ pageIndex, widthMm, heightMm, commands });
     }
   }
-  const totalPages = plannedPages.length;
-  const pageSizesMm = [];
-  for (let idx = 0; idx < plannedPages.length; idx++) {
-    await yielder.maybeYield();
-    const { bound, layout, widthMm, heightMm } = plannedPages[idx];
-    const pageIndex = idx + 1;
-    const page = pdfDoc.addPage([mmToPt(widthMm), mmToPt(heightMm)]);
-    pageSizesMm.push({ widthMm, heightMm });
-    const pageBg = parseHexRgb(bound.pageBackground);
-    if (pageBg) {
-      page.drawRectangle({
-        x: 0,
-        y: 0,
-        width: mmToPt(widthMm),
-        height: mmToPt(heightMm),
-        color: rgb2(pageBg.r, pageBg.g, pageBg.b)
+  return out;
+}
+async function exportToPdf(input, options = {}) {
+  const warnings = [];
+  const emitWarning = (w) => {
+    warnings.push(w);
+    options.onWarning?.(w);
+  };
+  const template = input.template;
+  const effectiveFontBaseUrl = options.fontBaseUrl ?? options.baseUrl;
+  const hostFontDecls = buildHostFontDeclarations(options.fonts);
+  const fontIssues = collectFontIssues(template, {
+    hostFonts: hostFontDecls,
+    fontBaseUrl: effectiveFontBaseUrl,
+    strictWeights: options.strictWeights
+  });
+  const blockingIssues = fontIssues.filter(isBlockingFontIssue);
+  if (blockingIssues.length > 0) {
+    throw new PdfFontValidationError(blockingIssues);
+  }
+  for (const issue of fontIssues) {
+    if (issue.code === "FONT_WEIGHT_MISSING" || issue.code === "FONT_ALIAS_CONFLICT") {
+      emitWarning({
+        code: issue.code,
+        fontFamily: issue.fontFamily,
+        elementId: issue.elementId,
+        pageIndex: issue.pageIndex,
+        message: issue.message
       });
     }
-    const margins = bound.margins ?? { top: 10, right: 10, bottom: 10, left: 10 };
-    const headerHeightMm = Number(bound.header?.height ?? 0);
-    const footerHeightMm = Number(bound.footer?.height ?? 0);
-    const bodyOriginYMm = margins.top + headerHeightMm;
-    const footerOriginYMm = heightMm - margins.bottom - footerHeightMm;
-    const pageVars = { pageIndex, totalPages, printData };
-    for (const hEl of bound.header?.elements ?? []) {
-      await drawElement(pdfDoc, page, bank, hEl, margins.left, margins.top, heightMm, pageVars, options, emitWarning, warnedFonts);
-    }
-    const elMap = /* @__PURE__ */ new Map();
-    for (const el of bound.elements) elMap.set(el.id, el);
-    for (const section of layout.sections) {
-      await yielder.maybeYield();
-      const el = elMap.get(section.elementId);
-      if (!el) continue;
-      const isTable = el.type === "table" || el.printElementType?.type === "table";
-      if (isTable) {
-        await drawTableSlice(page, bank, el, section, margins.left, bodyOriginYMm, heightMm, pageVars, yielder, emitWarning, warnedFonts);
-      } else {
-        const renderTopOverride = section.renderTop !== void 0 ? { ...el, options: { ...el.options, top: section.renderTop } } : el;
-        await drawElement(pdfDoc, page, bank, renderTopOverride, margins.left, bodyOriginYMm, heightMm, pageVars, options, emitWarning, warnedFonts);
-      }
-    }
-    for (const fEl of bound.footer?.elements ?? []) {
-      await drawElement(pdfDoc, page, bank, fEl, margins.left, footerOriginYMm, heightMm, pageVars, options, emitWarning, warnedFonts);
-    }
   }
-  let finalDoc = pdfDoc;
-  let finalSizesMm = pageSizesMm;
-  if (options.layoutMode === "a4-tile" && pdfDoc.getPageCount() > 0) {
-    const tiled = await composeA4TiledDocument(
-      pdfDoc,
-      pageSizesMm,
-      options.tileGapMm ?? 4,
-      options.showCropMarks !== false
+  const templates = normalizeTemplate(template);
+  const hasHostHtml = Array.isArray(input.pages) && input.pages.length > 0 && input.pages.some((p) => typeof p.html === "string" && p.html.trim().length > 0);
+  let html = "";
+  let pageSizesMm = [];
+  let fallbackArtifact;
+  if (hasHostHtml) {
+    html = combineHostPagesHtml(input.pages);
+    const defaultPaper = getPaperDimensions(templates[0]);
+    pageSizesMm = input.pages.map((p) => ({
+      widthMm: typeof p.widthMm === "number" && p.widthMm > 0 ? p.widthMm : defaultPaper.width,
+      heightMm: typeof p.heightMm === "number" && p.heightMm > 0 ? p.heightMm : defaultPaper.height
+    }));
+  } else {
+    fallbackArtifact = renderViaCoreFallback(
+      template,
+      input.printData ?? {},
+      options
     );
-    finalDoc = tiled.doc;
-    finalSizesMm = tiled.finalSizesMm;
+    html = fallbackArtifact.html;
+    pageSizesMm = fallbackArtifact.pageSizesMm;
   }
-  const pdfBytes = await finalDoc.save();
-  const blob = new Blob([new Uint8Array(pdfBytes)], { type: PDF_MIME });
-  const filename = resolveFilename(options, templates[0]);
+  const filename = normalizeFilename(options.filename, templates[0]?.name);
+  if (typeof options.htmlToPdf === "function") {
+    const raw = await options.htmlToPdf({ html, pageSizesMm, template });
+    const bytes2 = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+    const copy2 = new Uint8Array(bytes2.byteLength);
+    copy2.set(bytes2);
+    return {
+      filename,
+      blob: new Blob([copy2], { type: "application/pdf" }),
+      pageCount: pageSizesMm.length,
+      pageSizesMm,
+      warnings
+    };
+  }
+  const pdfDoc = await PDFDocument.create();
+  if (options.title) pdfDoc.setTitle(options.title);
+  if (options.author) pdfDoc.setAuthor(options.author);
+  const tplFonts = templates.length > 1 ? mergeFontDeclarations(templates) : templates[0]?.fonts ?? [];
+  const mergedDeclarations = mergeHostAndTemplateFonts(tplFonts, hostFontDecls);
+  const requestedFonts = collectRequestedFonts(templates);
+  const fontRegistry = await PdfFontRegistry.load(
+    pdfDoc,
+    mergedDeclarations,
+    requestedFonts,
+    {
+      baseUrl: options.baseUrl,
+      fontBaseUrl: options.fontBaseUrl,
+      fonts: options.fonts,
+      fontLoader: options.fontLoader,
+      strictGlyphs: options.strictGlyphs
+    },
+    emitWarning
+  );
+  let probedPages = [];
+  const hasDom = typeof document !== "undefined" && Boolean(document.body);
+  if (hasDom) {
+    const { css: iframeFontCss, revoke } = fontRegistry.buildIframeFontFaceCss();
+    const maxWidthMm = pageSizesMm.length > 0 ? Math.max(...pageSizesMm.map((p) => p.widthMm)) : 210;
+    let cleanupIframe;
+    try {
+      const mounted = await mountHiddenIframe(html, maxWidthMm, iframeFontCss);
+      cleanupIframe = mounted.cleanup;
+      probedPages = probeDocument(mounted.doc, {
+        pagePaperMm: pageSizesMm,
+        emitWarning
+      });
+    } finally {
+      cleanupIframe?.();
+      revoke();
+    }
+  } else {
+    const artifact = fallbackArtifact ?? renderViaCoreFallback(template, input.printData ?? {}, options);
+    probedPages = buildNodeFallbackPages(artifact, options, emitWarning);
+  }
+  const outPageSizesMm = await drawProbedPages(pdfDoc, probedPages, fontRegistry, {
+    layoutMode: options.layoutMode ?? "crop",
+    tileGapMm: options.tileGapMm ?? 4,
+    showCropMarks: options.showCropMarks !== false,
+    chunkBudgetMs: options.chunkBudgetMs ?? 16,
+    baseUrl: options.baseUrl,
+    emitWarning
+  });
+  const bytes = await pdfDoc.save({ useObjectStreams: false });
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
   return {
     filename,
-    blob,
-    pageCount: finalDoc.getPageCount(),
-    pageSizesMm: finalSizesMm,
+    blob: new Blob([copy], { type: "application/pdf" }),
+    pageCount: outPageSizesMm.length,
+    pageSizesMm: outPageSizesMm,
     warnings
   };
 }
@@ -801,10 +1714,12 @@ async function exportToPdf(input, options = {}) {
 var zh_CN_default = {
   "export-pdf": {
     "export-pdf.name": "PDF \u5BFC\u51FA\u63D2\u4EF6",
-    "export-pdf.description": "\u7EAF\u524D\u7AEF\u77E2\u91CF PDF \u5BFC\u51FA\uFF0C\u652F\u6301\u5B57\u4F53\u5B50\u96C6\u5D4C\u5165\u3001\u77E2\u91CF\u6761\u7801/\u4E8C\u7EF4\u7801\u3001\u88C1\u5207\u4E0E A4 \u62FC\u7248\u6A21\u5F0F",
-    "export-pdf.warning.missingFont": "\u5B57\u4F53\u300C{family}\u300D\u672A\u63D0\u4F9B\u53EF\u5D4C\u5165\u5B57\u8282\uFF0C\u975E ASCII \u6587\u672C\u5DF2\u8BB0\u5F55\u7F3A\u5B57\u544A\u8B66",
-    "export-pdf.warning.rasterized": "\u5143\u7D20\uFF08{type}#{id}\uFF09\u5305\u542B\u590D\u6742 CSS \u7279\u6027\uFF08{reason}\uFF09\uFF0C\u5DF2\u89E6\u53D1\u5C40\u90E8\u6805\u683C\u5316",
-    "export-pdf.warning.imageUnsupported": "\u56FE\u7247\u5143\u7D20\uFF08{id}\uFF09\u65E0\u6CD5\u89E3\u6790\u4E3A PNG/JPEG\uFF0C\u5DF2\u8DF3\u8FC7"
+    "export-pdf.description": "\u57FA\u4E8E\u5BBF\u4E3B HTML \u5B9E\u6D4B\u5E03\u5C40\u4E0E\u5728\u7EBF\u5B57\u4F53\u5F3A\u6821\u9A8C\u7684\u7EAF\u524D\u7AEF\u77E2\u91CF PDF \u5BFC\u51FA\u63D2\u4EF6\uFF0C\u652F\u6301\u5B57\u4F53\u5B50\u96C6\u5D4C\u5165\u3001\u77E2\u91CF\u6761\u7801/\u4E8C\u7EF4\u7801\u3001\u88C1\u5207\u4E0E A4 \u62FC\u7248\u6A21\u5F0F",
+    "export-pdf.warning.unsupportedStyle": "\u5143\u7D20\uFF08{id}\uFF09\u5305\u542B\u6682\u4E0D\u652F\u6301\u77E2\u91CF\u8FD8\u539F\u7684\u6837\u5F0F\uFF08{reason}\uFF09\uFF0C\u5DF2\u8DF3\u8FC7\u8BE5\u6548\u679C",
+    "export-pdf.warning.fontWeightMissing": "\u5B57\u4F53\u300C{family}\u300D\u7F3A\u5C11\u76EE\u6807\u5B57\u91CD\uFF0C\u5DF2\u56DE\u843D\u81F3\u6700\u8FD1\u5DF2\u58F0\u660E\u5B57\u91CD",
+    "export-pdf.warning.fontAliasConflict": "\u5B57\u4F53\u522B\u540D\u5B58\u5728\u58F0\u660E\u51B2\u7A81\uFF0C\u6309\u58F0\u660E\u987A\u5E8F\u53D6\u5148\u58F0\u660E\u9879",
+    "export-pdf.warning.fontGlyphMissing": "\u5B57\u4F53\u300C{family}\u300D\u7F3A\u5C11\u90E8\u5206\u5B57\u7B26\u5B57\u5F62",
+    "export-pdf.warning.imageUnsupported": "\u56FE\u7247\u5143\u7D20\uFF08{id}\uFF09\u65E0\u6CD5\u89E3\u6790\u4E3A PNG/JPEG/SVG\uFF0C\u5DF2\u8DF3\u8FC7"
   }
 };
 
@@ -812,16 +1727,18 @@ var zh_CN_default = {
 var en_US_default = {
   "export-pdf": {
     "export-pdf.name": "PDF Export Plugin",
-    "export-pdf.description": "Pure frontend vector PDF export with font subsetting, vector barcodes/QR codes, crop and A4 tiling modes",
-    "export-pdf.warning.missingFont": 'Font "{family}" has no embeddable bytes; non-ASCII text recorded as missing glyph warning',
-    "export-pdf.warning.rasterized": "Element ({type}#{id}) uses unsupported CSS ({reason}); locally rasterized",
-    "export-pdf.warning.imageUnsupported": "Image element ({id}) could not be decoded as PNG/JPEG and was skipped"
+    "export-pdf.description": "Pure frontend vector PDF export using host HTML DOM layout probing and strict online font declaration validation, with font subsetting, vector barcodes/QR codes, crop and A4 tiling modes",
+    "export-pdf.warning.unsupportedStyle": "Element ({id}) uses unsupported CSS ({reason}); skipped",
+    "export-pdf.warning.fontWeightMissing": 'Font "{family}" is missing the requested weight; fell back to nearest declared weight',
+    "export-pdf.warning.fontAliasConflict": "Conflicting font alias declarations detected; first declaration wins",
+    "export-pdf.warning.fontGlyphMissing": 'Font "{family}" is missing glyphs for some characters',
+    "export-pdf.warning.imageUnsupported": "Image element ({id}) could not be decoded as PNG/JPEG/SVG and was skipped"
   }
 };
 
 // src/index.ts
 var PLUGIN_ID = "export-pdf";
-var PLUGIN_VERSION = "0.1.0";
+var PLUGIN_VERSION = "0.2.0";
 registerPluginMessages("zh-CN", PLUGIN_ID, zh_CN_default[PLUGIN_ID]);
 registerPluginMessages("en-US", PLUGIN_ID, en_US_default[PLUGIN_ID]);
 var exportPdfPlugin = defineExportPlugin({
@@ -834,15 +1751,22 @@ var exportPdfPlugin = defineExportPlugin({
 });
 var disposeExportPdfPlugin = registerExportPlugin(exportPdfPlugin);
 export {
-  PT_PER_MM as MM_TO_PT,
+  MM_TO_PT,
   PLUGIN_ID,
   PLUGIN_VERSION,
-  detectUnsupportedCssReason,
+  PdfFontValidationError,
   disposeExportPdfPlugin,
   drawSvgVectorOnPdfPage,
   exportPdfPlugin,
   exportToPdf,
-  isWinAnsiSafe,
+  extractTextLineBoxes,
+  mmToPt,
+  mmToPx,
+  parseCssColor,
   parseHexRgb,
-  parseSvgVector
+  parseSvgVector,
+  probeDocument,
+  ptToMm,
+  pxToMm,
+  pxToPt
 };

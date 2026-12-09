@@ -14,6 +14,8 @@ import {
   resolveFlowRowHeight,
 } from '@worm-print-platform/core/designer'
 import type { RuntimeElement } from '@worm-print-platform/core/designer'
+import { resolveCanvasFontFamily } from '@worm-print-platform/core'
+import type { PrintFontDeclaration } from '@worm-print-platform/core'
 import { h } from '../core/h'
 import type { DesignerStore } from '../core/store'
 
@@ -105,7 +107,10 @@ function measureProbe(store: DesignerStore, elId: string): Node {
 }
 
 export function renderFlowListElement(
-  el: RuntimeElement, data?: Record<string, any>[], store?: DesignerStore,
+  el: RuntimeElement,
+  data?: Record<string, any>[],
+  store?: DesignerStore,
+  fonts?: readonly PrintFontDeclaration[],
 ) {
   const o = el.options
   const columns = resolveFlowColumns(o.flowColumns)
@@ -131,7 +136,7 @@ export function renderFlowListElement(
     color: o.color || '#333',
     boxSizing: 'border-box',
   }
-  if (o.fontFamily) style.fontFamily = String(o.fontFamily)
+  if (o.fontFamily) style.fontFamily = resolveCanvasFontFamily(String(o.fontFamily), fonts)
   if (o.backgroundColor) style.backgroundColor = String(o.backgroundColor)
   const children = flowListCells(el, data).map(text =>
     h('div', { class: 'print-flow-cell', text }),

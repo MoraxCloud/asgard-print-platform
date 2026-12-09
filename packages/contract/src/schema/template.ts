@@ -84,6 +84,7 @@ const fontFileSchema = z.object({
 const fontDeclarationSchema = z.object({
   family: z.string(),
   label: z.string().optional(),
+  aliases: z.array(z.string()).optional(),
   files: z.array(fontFileSchema).optional(),
 }).catchall(z.unknown())
 
