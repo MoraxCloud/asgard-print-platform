@@ -3,6 +3,8 @@
 // 纸面口径与 core 渲染管线一致：单位 mm，tableColWidths 之和 = 表格元素宽度，
 // tableRows 行高之和 = 表格元素高度，明细行用 rowType 'data' + '{goods.xxx}' 表达式绑定列表。
 
+import samplingFormTemplate from '../../../templates/template-sampling-form.json' with { type: 'json' }
+
 /** 全部示例：单据 / 标签 / 小票（group/paper/desc 供示例库卡片展示，口径同 demo） */
 export const SAMPLES = [
   // ───────────────────────── 示例1：采购收货单（A5 横向 · 190mm 版心） ─────────────────────────
@@ -11555,3 +11557,17 @@ if (unifiedFontSampleSource) {
     template,
   })
 }
+
+// ───────────────────────── 示例：采样登记表（A4 纵向 · 静态版式基线） ─────────────────────────
+// 按 docs/print-template-requirements/sample-registration-form.pdf 复刻；
+// 目前复选框用 □ 占位，样品表按 14 行静态落位，动态续页与 checkbox 单元格留待 P2。
+SAMPLES.push({
+  id: 'sampling-form',
+  name: '采样登记表',
+  group: '单据',
+  desc: 'A4 纵向：分类勾选、14 行样品明细与表尾签名，按纸质样张复刻；复选框暂以 □ 占位。',
+  paper: 'A4 纵向 · 176mm 版心',
+  fields: [],
+  data: {},
+  template: samplingFormTemplate,
+})
