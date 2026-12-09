@@ -1536,7 +1536,8 @@ function renderViaCoreFallback(template, data, options) {
     const layouts = paginate(bound, measured);
     const paper = getPaperDimensions(bound);
     const html = generateHtml(bound, layouts, data, {
-      codeRenderer: options.codeRenderer
+      codeRenderer: options.codeRenderer,
+      baseUrl: options.baseUrl
     });
     htmlParts.push(html);
     for (let i = 0; i < layouts.length; i++) {

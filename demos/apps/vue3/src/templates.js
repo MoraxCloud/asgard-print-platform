@@ -4920,7 +4920,7 @@ export const SAMPLES = [
       items: [
         {
           seq: 1,
-          image: 'images/goods-1.png',
+          image: '/images/goods-1.png',
           name: '蓝牙降噪头戴耳机',
           spec: 'WH-900 / 曜石黑',
           unit: '副',
@@ -4932,7 +4932,7 @@ export const SAMPLES = [
         },
         {
           seq: 2,
-          image: 'images/goods-2.png',
+          image: '/images/goods-2.png',
           name: '机械键盘（青轴）',
           spec: 'KB-104 / RGB 背光',
           unit: '把',
@@ -4944,7 +4944,7 @@ export const SAMPLES = [
         },
         {
           seq: 3,
-          image: 'images/goods-3.png',
+          image: '/images/goods-3.png',
           name: '无线双模鼠标',
           spec: 'M-620 / 2.4G+蓝牙',
           unit: '个',
@@ -4956,7 +4956,7 @@ export const SAMPLES = [
         },
         {
           seq: 4,
-          image: 'images/goods-4.png',
+          image: '/images/goods-4.png',
           name: '高速 U 盘',
           spec: 'U3-128G / USB3.2',
           unit: '个',
@@ -4968,7 +4968,7 @@ export const SAMPLES = [
         },
         {
           seq: 5,
-          image: 'images/goods-1.png',
+          image: '/images/goods-1.png',
           name: '27 英寸 4K 显示器',
           spec: 'MN-27U / IPS',
           unit: '台',
@@ -4980,7 +4980,7 @@ export const SAMPLES = [
         },
         {
           seq: 6,
-          image: 'images/goods-2.png',
+          image: '/images/goods-2.png',
           name: 'Type-C 扩展坞',
           spec: 'DK-09 / 九合一',
           unit: '个',
@@ -4992,7 +4992,7 @@ export const SAMPLES = [
         },
         {
           seq: 7,
-          image: 'images/goods-3.png',
+          image: '/images/goods-3.png',
           name: '便携充电宝',
           spec: 'PB-20K / 20000mAh',
           unit: '个',
@@ -5004,7 +5004,7 @@ export const SAMPLES = [
         },
         {
           seq: 8,
-          image: 'images/goods-4.png',
+          image: '/images/goods-4.png',
           name: '高清网络摄像头',
           spec: 'CAM-1080 / 自动对焦',
           unit: '个',
@@ -5016,7 +5016,7 @@ export const SAMPLES = [
         },
         {
           seq: 9,
-          image: 'images/goods-1.png',
+          image: '/images/goods-1.png',
           name: '桌面立体声音箱',
           spec: 'SP-S5 / 蓝牙 5.3',
           unit: '对',
@@ -5028,7 +5028,7 @@ export const SAMPLES = [
         },
         {
           seq: 10,
-          image: 'images/goods-2.png',
+          image: '/images/goods-2.png',
           name: '无线充电板',
           spec: 'WC-15 / 15W 快充',
           unit: '个',
@@ -5040,7 +5040,7 @@ export const SAMPLES = [
         },
         {
           seq: 11,
-          image: 'images/goods-3.png',
+          image: '/images/goods-3.png',
           name: 'M.2 固态硬盘盒',
           spec: 'EN-NV3 / USB3.2',
           unit: '个',
@@ -5052,7 +5052,7 @@ export const SAMPLES = [
         },
         {
           seq: 12,
-          image: 'images/goods-4.png',
+          image: '/images/goods-4.png',
           name: '铝合金笔记本支架',
           spec: 'ST-AL / 六档可调',
           unit: '个',
@@ -5064,7 +5064,7 @@ export const SAMPLES = [
         },
         {
           seq: 13,
-          image: 'images/goods-1.png',
+          image: '/images/goods-1.png',
           name: 'USB-C 数据线（2 米）',
           spec: 'CB-C2 / 100W',
           unit: '条',
@@ -5076,7 +5076,7 @@ export const SAMPLES = [
         },
         {
           seq: 14,
-          image: 'images/goods-2.png',
+          image: '/images/goods-2.png',
           name: '磁吸防蓝光窥膜',
           spec: 'PF-14 / 14 英寸',
           unit: '片',
@@ -5088,7 +5088,7 @@ export const SAMPLES = [
         },
         {
           seq: 15,
-          image: 'images/goods-3.png',
+          image: '/images/goods-3.png',
           name: '无线演示翻页笔',
           spec: 'PP-R2 / 红光',
           unit: '支',
@@ -5100,7 +5100,7 @@ export const SAMPLES = [
         },
         {
           seq: 16,
-          image: 'images/goods-4.png',
+          image: '/images/goods-4.png',
           name: '移动硬盘（1TB）',
           spec: 'HD-1T / 2.5 英寸',
           unit: '块',
@@ -5112,7 +5112,7 @@ export const SAMPLES = [
         },
         {
           seq: 17,
-          image: 'images/goods-1.png',
+          image: '/images/goods-1.png',
           name: 'USB 电容麦克风',
           spec: 'MIC-C / 心形指向',
           unit: '套',
@@ -5124,7 +5124,7 @@ export const SAMPLES = [
         },
         {
           seq: 18,
-          image: 'images/goods-2.png',
+          image: '/images/goods-2.png',
           name: '平板触控笔',
           spec: 'PEN-T / 防误触磁吸',
           unit: '支',
@@ -5136,7 +5136,7 @@ export const SAMPLES = [
         },
         {
           seq: 19,
-          image: 'images/goods-3.png',
+          image: '/images/goods-3.png',
           name: '桌面理线器套装',
           spec: 'CX-06 / 硅胶 6 件',
           unit: '套',
@@ -5148,7 +5148,7 @@ export const SAMPLES = [
         },
         {
           seq: 20,
-          image: 'images/goods-4.png',
+          image: '/images/goods-4.png',
           name: 'WiFi6 千兆路由器',
           spec: 'RT-AX6 / 3000M',
           unit: '台',
@@ -5500,7 +5500,7 @@ export const SAMPLES = [
         items: [
           {
             seq: 1,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '蓝牙降噪头戴耳机',
             spec: 'WH-900 / 曜石黑',
             unit: '副',
@@ -5512,7 +5512,7 @@ export const SAMPLES = [
           },
           {
             seq: 2,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '机械键盘（青轴）',
             spec: 'KB-104 / RGB 背光',
             unit: '把',
@@ -5524,7 +5524,7 @@ export const SAMPLES = [
           },
           {
             seq: 3,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '无线双模鼠标',
             spec: 'M-620 / 2.4G+蓝牙',
             unit: '个',
@@ -5536,7 +5536,7 @@ export const SAMPLES = [
           },
           {
             seq: 4,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '高速 U 盘',
             spec: 'U3-128G / USB3.2',
             unit: '个',
@@ -5548,7 +5548,7 @@ export const SAMPLES = [
           },
           {
             seq: 5,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '27 英寸 4K 显示器',
             spec: 'MN-27U / IPS',
             unit: '台',
@@ -5560,7 +5560,7 @@ export const SAMPLES = [
           },
           {
             seq: 6,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: 'Type-C 扩展坞',
             spec: 'DK-09 / 九合一',
             unit: '个',
@@ -5572,7 +5572,7 @@ export const SAMPLES = [
           },
           {
             seq: 7,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '便携充电宝',
             spec: 'PB-20K / 20000mAh',
             unit: '个',
@@ -5584,7 +5584,7 @@ export const SAMPLES = [
           },
           {
             seq: 8,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '高清网络摄像头',
             spec: 'CAM-1080 / 自动对焦',
             unit: '个',
@@ -5596,7 +5596,7 @@ export const SAMPLES = [
           },
           {
             seq: 9,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '桌面立体声音箱',
             spec: 'SP-S5 / 蓝牙 5.3',
             unit: '对',
@@ -5608,7 +5608,7 @@ export const SAMPLES = [
           },
           {
             seq: 10,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '无线充电板',
             spec: 'WC-15 / 15W 快充',
             unit: '个',
@@ -5620,7 +5620,7 @@ export const SAMPLES = [
           },
           {
             seq: 11,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: 'M.2 固态硬盘盒',
             spec: 'EN-NV3 / USB3.2',
             unit: '个',
@@ -5632,7 +5632,7 @@ export const SAMPLES = [
           },
           {
             seq: 12,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '铝合金笔记本支架',
             spec: 'ST-AL / 六档可调',
             unit: '个',
@@ -5644,7 +5644,7 @@ export const SAMPLES = [
           },
           {
             seq: 13,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: 'USB-C 数据线（2 米）',
             spec: 'CB-C2 / 100W',
             unit: '条',
@@ -5656,7 +5656,7 @@ export const SAMPLES = [
           },
           {
             seq: 14,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '磁吸防蓝光窥膜',
             spec: 'PF-14 / 14 英寸',
             unit: '片',
@@ -5668,7 +5668,7 @@ export const SAMPLES = [
           },
           {
             seq: 15,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '无线演示翻页笔',
             spec: 'PP-R2 / 红光',
             unit: '支',
@@ -5680,7 +5680,7 @@ export const SAMPLES = [
           },
           {
             seq: 16,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '移动硬盘（1TB）',
             spec: 'HD-1T / 2.5 英寸',
             unit: '块',
@@ -5692,7 +5692,7 @@ export const SAMPLES = [
           },
           {
             seq: 17,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: 'USB 电容麦克风',
             spec: 'MIC-C / 心形指向',
             unit: '套',
@@ -5704,7 +5704,7 @@ export const SAMPLES = [
           },
           {
             seq: 18,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '平板触控笔',
             spec: 'PEN-T / 防误触磁吸',
             unit: '支',
@@ -5716,7 +5716,7 @@ export const SAMPLES = [
           },
           {
             seq: 19,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '桌面理线器套装',
             spec: 'CX-06 / 硅胶 6 件',
             unit: '套',
@@ -5728,7 +5728,7 @@ export const SAMPLES = [
           },
           {
             seq: 20,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: 'WiFi6 千兆路由器',
             spec: 'RT-AX6 / 3000M',
             unit: '台',
@@ -5745,7 +5745,7 @@ export const SAMPLES = [
         items: [
           {
             seq: 1,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '蓝牙降噪头戴耳机',
             spec: 'WH-900 / 曜石黑',
             unit: '副',
@@ -5757,7 +5757,7 @@ export const SAMPLES = [
           },
           {
             seq: 2,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '机械键盘（青轴）',
             spec: 'KB-104 / RGB 背光',
             unit: '把',
@@ -5769,7 +5769,7 @@ export const SAMPLES = [
           },
           {
             seq: 3,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '无线双模鼠标',
             spec: 'M-620 / 2.4G+蓝牙',
             unit: '个',
@@ -5781,7 +5781,7 @@ export const SAMPLES = [
           },
           {
             seq: 4,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '高速 U 盘',
             spec: 'U3-128G / USB3.2',
             unit: '个',
@@ -5793,7 +5793,7 @@ export const SAMPLES = [
           },
           {
             seq: 5,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '27 英寸 4K 显示器',
             spec: 'MN-27U / IPS',
             unit: '台',
@@ -5805,7 +5805,7 @@ export const SAMPLES = [
           },
           {
             seq: 6,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: 'Type-C 扩展坞',
             spec: 'DK-09 / 九合一',
             unit: '个',
@@ -5817,7 +5817,7 @@ export const SAMPLES = [
           },
           {
             seq: 7,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '便携充电宝',
             spec: 'PB-20K / 20000mAh',
             unit: '个',
@@ -5829,7 +5829,7 @@ export const SAMPLES = [
           },
           {
             seq: 8,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '高清网络摄像头',
             spec: 'CAM-1080 / 自动对焦',
             unit: '个',
@@ -5841,7 +5841,7 @@ export const SAMPLES = [
           },
           {
             seq: 9,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '桌面立体声音箱',
             spec: 'SP-S5 / 蓝牙 5.3',
             unit: '对',
@@ -5853,7 +5853,7 @@ export const SAMPLES = [
           },
           {
             seq: 10,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '无线充电板',
             spec: 'WC-15 / 15W 快充',
             unit: '个',
@@ -5865,7 +5865,7 @@ export const SAMPLES = [
           },
           {
             seq: 11,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: 'M.2 固态硬盘盒',
             spec: 'EN-NV3 / USB3.2',
             unit: '个',
@@ -5877,7 +5877,7 @@ export const SAMPLES = [
           },
           {
             seq: 12,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '铝合金笔记本支架',
             spec: 'ST-AL / 六档可调',
             unit: '个',
@@ -5889,7 +5889,7 @@ export const SAMPLES = [
           },
           {
             seq: 13,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: 'USB-C 数据线（2 米）',
             spec: 'CB-C2 / 100W',
             unit: '条',
@@ -5901,7 +5901,7 @@ export const SAMPLES = [
           },
           {
             seq: 14,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '磁吸防蓝光窥膜',
             spec: 'PF-14 / 14 英寸',
             unit: '片',
@@ -5913,7 +5913,7 @@ export const SAMPLES = [
           },
           {
             seq: 15,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '无线演示翻页笔',
             spec: 'PP-R2 / 红光',
             unit: '支',
@@ -5925,7 +5925,7 @@ export const SAMPLES = [
           },
           {
             seq: 16,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '移动硬盘（1TB）',
             spec: 'HD-1T / 2.5 英寸',
             unit: '块',
@@ -5937,7 +5937,7 @@ export const SAMPLES = [
           },
           {
             seq: 17,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: 'USB 电容麦克风',
             spec: 'MIC-C / 心形指向',
             unit: '套',
@@ -5949,7 +5949,7 @@ export const SAMPLES = [
           },
           {
             seq: 18,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '平板触控笔',
             spec: 'PEN-T / 防误触磁吸',
             unit: '支',
@@ -5961,7 +5961,7 @@ export const SAMPLES = [
           },
           {
             seq: 19,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '桌面理线器套装',
             spec: 'CX-06 / 硅胶 6 件',
             unit: '套',
@@ -5973,7 +5973,7 @@ export const SAMPLES = [
           },
           {
             seq: 20,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: 'WiFi6 千兆路由器',
             spec: 'RT-AX6 / 3000M',
             unit: '台',
@@ -5990,7 +5990,7 @@ export const SAMPLES = [
         items: [
           {
             seq: 1,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '蓝牙降噪头戴耳机',
             spec: 'WH-900 / 曜石黑',
             unit: '副',
@@ -6002,7 +6002,7 @@ export const SAMPLES = [
           },
           {
             seq: 2,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '机械键盘（青轴）',
             spec: 'KB-104 / RGB 背光',
             unit: '把',
@@ -6014,7 +6014,7 @@ export const SAMPLES = [
           },
           {
             seq: 3,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '无线双模鼠标',
             spec: 'M-620 / 2.4G+蓝牙',
             unit: '个',
@@ -6026,7 +6026,7 @@ export const SAMPLES = [
           },
           {
             seq: 4,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '高速 U 盘',
             spec: 'U3-128G / USB3.2',
             unit: '个',
@@ -6038,7 +6038,7 @@ export const SAMPLES = [
           },
           {
             seq: 5,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '27 英寸 4K 显示器',
             spec: 'MN-27U / IPS',
             unit: '台',
@@ -6050,7 +6050,7 @@ export const SAMPLES = [
           },
           {
             seq: 6,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: 'Type-C 扩展坞',
             spec: 'DK-09 / 九合一',
             unit: '个',
@@ -6062,7 +6062,7 @@ export const SAMPLES = [
           },
           {
             seq: 7,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '便携充电宝',
             spec: 'PB-20K / 20000mAh',
             unit: '个',
@@ -6074,7 +6074,7 @@ export const SAMPLES = [
           },
           {
             seq: 8,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '高清网络摄像头',
             spec: 'CAM-1080 / 自动对焦',
             unit: '个',
@@ -6086,7 +6086,7 @@ export const SAMPLES = [
           },
           {
             seq: 9,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '桌面立体声音箱',
             spec: 'SP-S5 / 蓝牙 5.3',
             unit: '对',
@@ -6098,7 +6098,7 @@ export const SAMPLES = [
           },
           {
             seq: 10,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '无线充电板',
             spec: 'WC-15 / 15W 快充',
             unit: '个',
@@ -6110,7 +6110,7 @@ export const SAMPLES = [
           },
           {
             seq: 11,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: 'M.2 固态硬盘盒',
             spec: 'EN-NV3 / USB3.2',
             unit: '个',
@@ -6122,7 +6122,7 @@ export const SAMPLES = [
           },
           {
             seq: 12,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '铝合金笔记本支架',
             spec: 'ST-AL / 六档可调',
             unit: '个',
@@ -6134,7 +6134,7 @@ export const SAMPLES = [
           },
           {
             seq: 13,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: 'USB-C 数据线（2 米）',
             spec: 'CB-C2 / 100W',
             unit: '条',
@@ -6146,7 +6146,7 @@ export const SAMPLES = [
           },
           {
             seq: 14,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '磁吸防蓝光窥膜',
             spec: 'PF-14 / 14 英寸',
             unit: '片',
@@ -6158,7 +6158,7 @@ export const SAMPLES = [
           },
           {
             seq: 15,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '无线演示翻页笔',
             spec: 'PP-R2 / 红光',
             unit: '支',
@@ -6170,7 +6170,7 @@ export const SAMPLES = [
           },
           {
             seq: 16,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '移动硬盘（1TB）',
             spec: 'HD-1T / 2.5 英寸',
             unit: '块',
@@ -6182,7 +6182,7 @@ export const SAMPLES = [
           },
           {
             seq: 17,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: 'USB 电容麦克风',
             spec: 'MIC-C / 心形指向',
             unit: '套',
@@ -6194,7 +6194,7 @@ export const SAMPLES = [
           },
           {
             seq: 18,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '平板触控笔',
             spec: 'PEN-T / 防误触磁吸',
             unit: '支',
@@ -6206,7 +6206,7 @@ export const SAMPLES = [
           },
           {
             seq: 19,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '桌面理线器套装',
             spec: 'CX-06 / 硅胶 6 件',
             unit: '套',
@@ -6218,7 +6218,7 @@ export const SAMPLES = [
           },
           {
             seq: 20,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: 'WiFi6 千兆路由器',
             spec: 'RT-AX6 / 3000M',
             unit: '台',
@@ -11495,13 +11495,12 @@ export const SAMPLES = [
   },
 ]
 
-// ───────────────────────── 示例8：统一字体 + 绝对 URL 资源 + PDF 分页导出 ─────────────────────────
-// 以综合示例为基底：全部文字统一为站酷快乐体，字体与明细图片都以绝对 URL 直连静态站点
-// （前缀由 SAMPLE_ASSET_BASE 统一声明）；明细保持 20 行以触发跨页分页，用于演示在线字体加载与 PDF 导出。
+// ───────────────────────── 示例8：统一字体 + 站点路径资源 + PDF 分页导出 ─────────────────────────
+// 以综合示例为基底：全部文字统一为站酷快乐体，字体声明与明细图片都使用站点路径（/fonts/…、/images/…）；
+// 渲染端（浏览器 / 服务端 PDF / 桌面客户端）通过 baseUrl 统一解析，模板不固化 origin。
+// 明细保持 20 行以触发跨页分页，用于演示在线字体加载与 PDF 导出。
 const UNIFIED_FONT_FAMILY = 'ZCOOL KuaiLe'
-// 绝对资源前缀：字体与图片同源，跨域 / 服务端导出时不再依赖宿主 baseUrl 拼接
-const SAMPLE_ASSET_BASE = 'http://127.0.0.1:9333'
-const UNIFIED_FONT_URL = `${SAMPLE_ASSET_BASE}/fonts/ZCOOLKuaiLe-Regular.ttf`
+const UNIFIED_FONT_URL = '/fonts/ZCOOLKuaiLe-Regular.ttf'
 
 const unifiedFontSampleSource = SAMPLES.find((sample) => sample.id === 'comprehensive-showcase')
 
@@ -11523,10 +11522,10 @@ if (unifiedFontSampleSource) {
   retargetFonts(template.header?.elements)
   retargetFonts(template.footer?.elements)
 
-  // 顶部原三栏是「不同在线字体」对照，统一字体后改为说明文案
+  // 顶部原三栏是「不同在线字体」对照，统一字体后改为说明文案（第二栏展示字体路径）
   const headerCopy = {
     font1: '统一字体 · 站酷快乐体',
-    font2: '绝对路径 · 127.0.0.1:9333',
+    font2: '站点路径 · /fonts/…',
     font3: 'PDF 矢量嵌入 · 分页导出',
   }
   for (const element of [...(template.header?.elements ?? []), ...(template.elements ?? [])]) {
@@ -11536,37 +11535,20 @@ if (unifiedFontSampleSource) {
   template.fonts = [
     {
       family: UNIFIED_FONT_FAMILY,
-      label: '站酷快乐体（绝对路径）',
+      label: '站酷快乐体（站点路径）',
       files: [{ weight: 400, url: UNIFIED_FONT_URL }],
     },
   ]
 
-  // 明细图片数据保持项目内路径（真实业务数据形态），前缀在模板侧补：图片单元格 formatter 包一层 CONCAT
+  // 明细图片数据保持站点路径（真实业务数据形态）。表格图片单元格与普通图片元素一样，
+  // 在渲染阶段按 baseUrl 解析，模板 formatter 保持 {image} 即可。
   const data = JSON.parse(JSON.stringify(unifiedFontSampleSource.data))
-  for (const item of data.items ?? []) {
-    if (typeof item.image === 'string' && item.image && !/^(?:[a-z]+:|\/|\/\/)/i.test(item.image)) {
-      item.image = `/${item.image}`
-    }
-  }
-
-  const retargetImages = (node) => {
-    if (Array.isArray(node)) {
-      node.forEach(retargetImages)
-      return
-    }
-    if (!node || typeof node !== 'object') return
-    if (node.cellType === 'image' && node.formatter === '{image}') {
-      node.formatter = `{CONCAT('${SAMPLE_ASSET_BASE}', image)}`
-    }
-    Object.values(node).forEach(retargetImages)
-  }
-  retargetImages(template.elements)
 
   SAMPLES.push({
     id: 'unified-font-pagination',
     name: '统一字体分页导出',
     group: '字体',
-    desc: 'A4 横向：以综合示例为基底，全部文字统一使用绝对 URL 字体（http://127.0.0.1:9333/fonts/…），明细图片同样按该前缀拼接；明细跨多页，演示在线字体加载、分页重复表头与 PDF 导出。',
+    desc: 'A4 横向：以综合示例为基底，全部文字统一使用站点路径字体（/fonts/…），与明细图片路径风格一致；明细跨多页，演示在线字体加载、分页重复表头与 PDF 导出。',
     paper: 'A4 横向 · 277mm 版心',
     fields: JSON.parse(JSON.stringify(unifiedFontSampleSource.fields)),
     data,

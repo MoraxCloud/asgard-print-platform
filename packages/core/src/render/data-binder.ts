@@ -5,6 +5,7 @@ import type { TemplateData, TemplateElement, RenderRow, RenderCell, DynamicDiagn
 import { evaluateTemplate, safeEval } from './expression-eval.js'
 import { expressionReferencesPageNumbers, isDynamicOptionKey, assertDynamicOptionValue } from './dynamic-rules.js'
 import { getDefaultExampleValue } from '../designer/element-capabilities.js'
+import { resolveAssetUrl } from './asset-url.js'
 import {
   detectFlowListKey,
   flowContentWidthMm,
@@ -193,10 +194,8 @@ function bindElement(
       const example = typeof cloned.options.exampleValue === 'string' ? cloned.options.exampleValue : ''
       src = evaluateTemplate(src, data, example)
     }
-    if (src && baseUrl && !/^([a-z][a-z\d+\-.]*:|\/\/)/i.test(src)) {
-      // 完整 URL（http/协议相对/data/blob 等）原样；站点绝对路径与相对路径都拼进图片基址
-      src = baseUrl.replace(/\/+$/, '') + (src.startsWith('/') ? src : `/${src}`)
-    }
+    // 完整 URL（http/协议相对/data/blob 等）原样；站点绝对路径与相对路径都拼进图片基址
+    src = resolveAssetUrl(src, baseUrl)
     cloned.options.src = src
   }
   // 表格数据绑定

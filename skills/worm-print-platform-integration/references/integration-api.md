@@ -57,7 +57,7 @@ el.addEventListener('preview', e => openPreview(e.detail)) // detail 已是当�
 | --- | --- |
 | `template` | 写入模板（对象 / JSON 串）；getter 读回当前画布 JSON 字符串 |
 | `fields` | 业务字段数组（或 JSON 串）；**只有 setter**，读回用 `el.store.fields` |
-| `fonts` | 模板级字体声明数组 `{ family, label?, files? }`，注入 `@font-face` 并随保存写回模板；`files` 可缺省——只声明族名时不生成 `@font-face`，直接落设计器所在机器已装的同名体（没装走兜底栈）。不注入时回退模板 `fonts[]` |
+| `fonts` | 模板级字体声明数组 `{ family, label?, files? }`，注入 `@font-face` 并随保存写回模板；`files` 可缺省——只声明族名时不生成 `@font-face`，直接落设计器所在机器已装的同名体（没装走兜底栈）。`files[].url` 可写相对路径，渲染时由 `fontBaseUrl`（缺省回落 `baseUrl`）解析；绝对 URL、`data:`、`//host/...` 原样使用。不注入时回退模板 `fonts[]`；三链路传递方式见 [打印链路的资源基址](printing.md) |
 | `designData` | 设计态示例数据（单对象 / 数组信封 / JSON 串），供插件按真实数据预览 |
 | `isEdit` / `showHelp` | 布尔开关，同时写 `is-edit` / `show-help` attribute |
 | `showPreview` / `showSave` | 工具栏「预览 / 保存」按钮显隐，默认显示，置 `false` 隐藏；同时写 `show-preview` / `show-save` attribute。隐藏只影响按钮出图，`save()` 方法与 `save` / `preview` 事件照常可用（宿主自定义打印/预览业务的旁路） |
@@ -241,9 +241,18 @@ const printData = {
 import { renderHtmlPages, browserCodeRenderer } from '@worm-print-platform/core/browser'
 import type { PrintTemplateData } from '@worm-print-platform/core'
 
-const rendered = await renderHtmlPages(templateJson as PrintTemplateData, printData, baseUrl, browserCodeRenderer)
+const fontBaseUrl = 'https://cdn.example.com/fonts' // 与图片同源时可省略，渲染时回落 baseUrl
+const rendered = await renderHtmlPages(
+  templateJson as PrintTemplateData,
+  printData,
+  baseUrl,
+  browserCodeRenderer,
+  { fontBaseUrl: fontBaseUrl ?? baseUrl }, // 相对字体路径的基址；只影响字体，不影响图片
+)
 // rendered: { html, paperMm, continuous, pageCount, warnings }
 ```
+
+`baseUrl` 只作用于图片；字体基址必须通过 `fontBaseUrl` 传入。浏览器同源预览可省略（默认 `''`，保留 `/fonts/...` 由文档 origin 解析），但把这份 HTML 交给 `printHtml`/客户端 `file://` 加载时必须显式传 `fontBaseUrl: fontBaseUrl ?? baseUrl`。设计器上传图片由 `uploadImage` 返回可访问 URL；已有数据可直接写相对路径，由 `baseUrl` 解析。三条链路的完整对照见 [打印链路的资源基址](printing.md)。
 
 服务端/纯 Node 侧用 `bindData` → `measureElements` → `paginate` → `generateHtml`（见 `core` 主入口导出）。三端测量共用 core 的 DOM 执行器（服务端经 Playwright driver 执行）。
 

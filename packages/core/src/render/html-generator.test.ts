@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import { generateHtml, renderFinalPages, wrapHtmlDocument } from './html-generator.js'
 import { paginate } from './pagination-engine.js'
+import { bindData } from './data-binder.js'
 import type { TemplateData, PageLayout, CodeRenderer, CodeRenderOptions } from './types.js'
 
 /** 测试用 CodeRenderer：返回可识别 SVG；EAN13 非数字码值抛错模拟非法码 */
@@ -85,6 +86,54 @@ function matrixOptions() {
 function pageWith(sections: PageLayout['sections']): PageLayout[] {
   return [{ pageIndex: 0, sections }]
 }
+
+function imageTableTemplate(): TemplateData {
+  return makeTemplate({
+    tableMode: 'dynamic',
+    tableColWidths: [100],
+    fields: [{ dataSource: 'items' }],
+    tableRows: [{
+      type: 'data',
+      height: 8,
+      cells: [{ ...baseCell, cellType: 'image', formatter: '{image}' }],
+    }],
+  })
+}
+
+const imageTableLayout = pageWith([
+  { elementId: 'tbl-1', type: 'table-slice', startRow: 0, endRow: 1 },
+])
+
+describe('表格图片单元格资源基址', () => {
+  it('站点路径与相对路径按 baseUrl 解析（formatter 端到端）', () => {
+    for (const image of ['/images/a.png', 'images/a.png']) {
+      const data = { items: [{ image }] }
+      const bound = bindData(imageTableTemplate(), data, 'https://cdn.example.com/site')
+      const html = generateHtml(bound, imageTableLayout, data, { baseUrl: 'https://cdn.example.com/site' })
+      expect(html).toContain('src="https://cdn.example.com/site/images/a.png"')
+    }
+  })
+
+  it('绝对 URL、data URL 与协议相对地址原样输出', () => {
+    for (const image of [
+      'https://other.example.com/a.png',
+      'data:image/png;base64,AA',
+      '//cdn.example.com/a.png',
+    ]) {
+      const data = { items: [{ image }] }
+      const bound = bindData(imageTableTemplate(), data, 'https://cdn.example.com/site')
+      const html = generateHtml(bound, imageTableLayout, data, { baseUrl: 'https://cdn.example.com/site' })
+      expect(html).toContain(`src="${image}"`)
+    }
+  })
+
+  it('未传 baseUrl 时保持原样（兼容旧调用）', () => {
+    const data = { items: [{ image: '/images/a.png' }] }
+    const bound = bindData(imageTableTemplate(), data)
+    const html = generateHtml(bound, imageTableLayout, data)
+    expect(html).toContain('src="/images/a.png"')
+  })
+})
 
 describe('renderTableSlice 矩阵输出', () => {
   it('colgroup 按 mm 列宽输出，border-collapse 生效', () => {

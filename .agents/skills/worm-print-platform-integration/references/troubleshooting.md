@@ -79,6 +79,19 @@
 2. 图片上传必须由宿主实现 `uploadImage` 并返回可访问 URL。
 3. 服务端渲染确认 `baseUrl` 对渲染进程可访问，图片服务允许被读取。
 
+## 客户端 printHtml 字体不生效（预览正常、出纸回退字体）
+
+1. 现象：浏览器预览与浏览器打印字体正确，`printHtml` 静默出纸却用了回退字体或方块。
+2. 根因：`printHtml` 只接收最终 HTML，不接收 `baseUrl`/`fontBaseUrl`；客户端把 HTML 落到临时文件后用 `file://` 加载。`renderHtmlPages` 的 `fontBaseUrl` 缺省是 `''`，会保留 `/fonts/...`，在客户端就变成 `file:///fonts/...`。
+3. 修复：预渲染时显式传字体基址，通常与图片一致：
+   ```ts
+   const rendered = await renderHtmlPages(template, data, baseUrl, browserCodeRenderer, {
+     fontBaseUrl: fontBaseUrl ?? baseUrl,
+   })
+   ```
+   或用 `client.print(template, data, { baseUrl })` 让客户端自渲染（客户端按 `fontBaseUrl ?? baseUrl` 回落）。
+4. 字体与站点不同源时，还要确保字体服务返回 `Access-Control-Allow-Origin`，否则 `file://` 页面加载远程字体会被 CORS 拦截。
+
 ## 水印在预览/PDF 正常，打印到纸上被放大/错位/平铺错乱
 
 1. 现象：画布、浏览器预览、服务端 PDF 都正常，只有**打印出纸**后水印异常（放大约 3 倍、位置偏移、只铺零星几块）。

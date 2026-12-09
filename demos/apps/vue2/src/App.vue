@@ -617,7 +617,7 @@ export default {
       this.clientMessage = ''
       this.clientMessageKind = ''
       try {
-        const rendered = await renderInBrowser(templateJson, this.printData, BASE_URL)
+        const rendered = await renderInBrowser(templateJson, this.printData, BASE_URL, { fontBaseUrl: BASE_URL })
         const res = await this.client.printHtml(rendered, {
           printerName: this.selectedPrinter || undefined,
         }, (this.currentSample && this.currentSample.name) || '打印模板')

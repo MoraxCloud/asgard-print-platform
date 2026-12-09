@@ -155,6 +155,7 @@ function renderViaCoreFallback(
     const paper = getPaperDimensions(bound)
     const html = generateHtml(bound, layouts, data, {
       codeRenderer: options.codeRenderer,
+      baseUrl: options.baseUrl,
     })
     htmlParts.push(html)
     for (let i = 0; i < layouts.length; i++) {

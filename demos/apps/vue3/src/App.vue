@@ -953,7 +953,7 @@ async function onClientPrint() {
   clientMessage.value = ''
   clientMessageKind.value = ''
   try {
-    const rendered = await renderInBrowser(templateJson, printData.value, BASE_URL)
+    const rendered = await renderInBrowser(templateJson, printData.value, BASE_URL, { fontBaseUrl: BASE_URL })
     const res = await client.printHtml(rendered, {
       printerName: selectedPrinter.value || undefined,
     }, currentSample.value?.name ?? '打印模板')

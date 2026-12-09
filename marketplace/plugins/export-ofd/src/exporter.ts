@@ -405,7 +405,11 @@ function renderViaCoreFallback(
           bound.elements.reduce((m, el) => Math.max(m, Number((el.options as any)?.top ?? 0) + Number((el.options as any)?.height ?? 0)), 0),
         )
       : paper.height
-    const html = generateHtml(bound, layouts, data, { codeRenderer: options.codeRenderer, pageHeightMm: continuous ? pageHeightMm : undefined })
+    const html = generateHtml(bound, layouts, data, {
+      codeRenderer: options.codeRenderer,
+      pageHeightMm: continuous ? pageHeightMm : undefined,
+      baseUrl: options.baseUrl,
+    })
     htmlParts.push(html)
     for (let i = 0; i < layouts.length; i++) {
       pageSizesMm.push({ widthMm: paper.width, heightMm: pageHeightMm })

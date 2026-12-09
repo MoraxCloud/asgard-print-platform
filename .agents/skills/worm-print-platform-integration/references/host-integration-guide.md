@@ -237,8 +237,11 @@ async function handlePrint() {
 import { renderHtmlPages, browserCodeRenderer } from '@worm-print-platform/core/browser'
 import { PrintClient } from '@worm-print-platform/core/client'
 
-async function buildPreview({ templateJson, printData, baseUrl }) {
-  const rendered = await renderHtmlPages(templateJson, printData, baseUrl, browserCodeRenderer)
+async function buildPreview({ templateJson, printData, baseUrl, fontBaseUrl }) {
+  // 预览与 printHtml 共用这份 HTML；字体基址缺省跟图片一致，不同源时单独传 fontBaseUrl
+  const rendered = await renderHtmlPages(templateJson, printData, baseUrl, browserCodeRenderer, {
+    fontBaseUrl: fontBaseUrl ?? baseUrl,
+  })
   writeHtmlToFrame(previewIframe, rendered.html) // 含 warnings 可展示
   return rendered
 }
@@ -280,7 +283,8 @@ async function printSilent(rendered) {
 - 明细表格：`fieldType:'list'` 字段（如 `goods`）在 printData 中必须是**数组**；表格行 `dataSource` 指向该字段名；明细列表达式写完整路径 `{goods.name}`。
 - 无点且作为前缀的字段记录（如 `goods` 与 `goods.name`）用于字段树分组，需一并返回。
 - 图片字段给可访问 URL；相对路径配合 `baseUrl`。
-- 一次打印多份：传对象数组，每份独立分页（SVG 字体基址另可用 `fontBaseUrl`）。
+- 一次打印多份：传对象数组，每份独立分页。
+- 字体与图片不同源时单独传 `fontBaseUrl`；`printHtml` 前必须让字体地址绝对化，规则见 [打印链路的资源基址](printing.md)。
 
 ## 7. 落地顺序建议
 

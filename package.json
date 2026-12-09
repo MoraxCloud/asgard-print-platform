@@ -22,6 +22,7 @@
     "dev:render": "npm run dev -w @worm-print-platform/render",
     "predev:client": "npm install && npm run build -w @worm-print-platform/core && npm run build -w @worm-print-platform/contract && npm run build -w @worm-print-platform/mcp && npm run build -w @worm-print-platform/echarts",
     "dev:client": "npm run dev -w @worm-print-platform/client",
+    "dev:demos:build": "node scripts/build-workspace-chain.mjs --changed-only",
     "dev:demos:all": "node demos/scripts/dev-all.mjs",
     "dev:demos:nav": "node demos/scripts/serve-nav.mjs",
     "dev:demos:vue3": "npm run dev --prefix demos/apps/vue3",

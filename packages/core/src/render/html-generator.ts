@@ -59,6 +59,7 @@ import { barcodeAvailableBoxMm } from './barcode-dot.js'
 import { resolveElementRotation } from './rotation.js'
 import { assetSpecKey } from '../print/assets.js'
 import { getElementPlugin } from '../designer/element-plugin-registry.js'
+import { resolveAssetUrl } from './asset-url.js'
 
 /** 渲染上下文：贯穿两遍渲染的可选依赖 */
 export interface RenderCtx {
@@ -72,6 +73,8 @@ export interface RenderCtx {
   pageVars?: PageVars
   /** 模板字体声明：用于将元素/单元格上的别名归一化到声明主 family */
   fonts?: readonly PrintFontDeclaration[]
+  /** 表格图片单元格的站点/相对资源基址；绝对 URL 与协议相对地址不拼接 */
+  baseUrl?: string
 }
 
 /** 页码上下文：pageIndex 为 1 起的页码 */
@@ -105,6 +108,8 @@ export interface GenerateOptions {
   totalPageCount?: number
   /** 生成文档的 lang 属性；默认 zh-CN，不随 UI 语言自动变化（内容语言属于模板数据） */
   documentLang?: string
+  /** 表格图片单元格的站点/相对资源基址；普通图片元素在数据绑定阶段已按同一 baseUrl 解析 */
+  baseUrl?: string
 }
 
 /**
@@ -128,6 +133,7 @@ export function generateHtml(
     renderers: options?.renderers,
     pageHeightMm: options?.pageHeightMm,
     fonts: template.fonts,
+    baseUrl: options?.baseUrl,
   }
 
   if (isMeasure) {
@@ -914,7 +920,8 @@ function renderMatrixRows(
           const boxMm = cellImageBoxMm(fit, cellFitCapMm(renderRows, r, ec, defaultPadding))
           const boxHeight = boxMm === undefined ? 'height:100%' : `height:${boxMm}mm`
           const imgBox = boxMm === undefined ? '' : 'width:100%;height:100%;'
-          inner = `<div style="width:100%;${boxHeight};display:flex;align-items:center;justify-content:center;overflow:hidden;"><img src="${esc(resolveCellContent(cell, ctx))}" style="${imgBox}object-fit:${fit};${cropStyle(fit, cell.fitScale, cell.objectPosition)}${maxWidth}${maxHeight}display:block;" /></div>`
+          const src = resolveAssetUrl(resolveCellContent(cell, ctx), ctx?.baseUrl)
+          inner = `<div style="width:100%;${boxHeight};display:flex;align-items:center;justify-content:center;overflow:hidden;"><img src="${esc(src)}" style="${imgBox}object-fit:${fit};${cropStyle(fit, cell.fitScale, cell.objectPosition)}${maxWidth}${maxHeight}display:block;" /></div>`
         } else {
           inner = renderTextCellInner(renderRows, r, colIndex, ec, opts, fitOwner, defaultPadding, ctx)
         }

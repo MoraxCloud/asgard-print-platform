@@ -112,6 +112,8 @@ export interface MultiPageCopyInput {
   /** 各页面模板的图表渲染器（顺序与模板一致）；缺省降级占位 */
   /** 各页面模板的通用扩展元素渲染器（P2，顺序与模板一致） */
   renderersPerPage?: Array<ElementRenderers | undefined>
+  /** 表格图片单元格的站点/相对资源基址 */
+  baseUrl?: string
 }
 
 export interface MultiPageDocument {
@@ -164,7 +166,7 @@ export function composeMultiPageDocument(
           copy.boundPages[i]!,
           layouts,
           copy.data,
-          { codeRenderer: copy.codeRenderers?.[i], renderers: copy.renderersPerPage?.[i] },
+          { codeRenderer: copy.codeRenderers?.[i], renderers: copy.renderersPerPage?.[i], baseUrl: copy.baseUrl },
           {
             pageOffset: offset,
             totalPages,

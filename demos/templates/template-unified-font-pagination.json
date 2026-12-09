@@ -61,11 +61,11 @@
   "fonts": [
     {
       "family": "ZCOOL KuaiLe",
-      "label": "站酷快乐体（绝对路径）",
+      "label": "站酷快乐体（站点路径）",
       "files": [
         {
           "weight": 400,
-          "url": "http://127.0.0.1:9333/fonts/ZCOOLKuaiLe-Regular.ttf"
+          "url": "/fonts/ZCOOLKuaiLe-Regular.ttf"
         }
       ]
     }
@@ -98,7 +98,7 @@
         "top": 2,
         "width": 92.3,
         "height": 8,
-        "formatter": "绝对路径 · 127.0.0.1:9333",
+        "formatter": "站点路径 · /fonts/…",
         "fontFamily": "ZCOOL KuaiLe",
         "fontSize": 15,
         "textAlign": "center",
@@ -411,7 +411,7 @@
               {
                 "id": "c30",
                 "cellType": "image",
-                "formatter": "{CONCAT('http://127.0.0.1:9333', image)}",
+                "formatter": "{image}",
                 "align": "center",
                 "valign": "middle"
               },

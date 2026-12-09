@@ -138,6 +138,7 @@ async function prepareWithSession(job: PrintJob, session: PrintSession): Promise
         derivedHeightMm: single.derivedHeightMm,
         paperMm: single.paperMm,
         heightSource: single.heightSource,
+        baseUrl: job.baseUrl,
       }])
     }
     return toPreparedDocument(single)
@@ -157,6 +158,7 @@ async function prepareWithSession(job: PrintJob, session: PrintSession): Promise
         derivedHeightMm: single.derivedHeightMm,
         paperMm: single.paperMm,
         heightSource: single.heightSource,
+        baseUrl: job.baseUrl,
       })
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err)
@@ -225,6 +227,7 @@ function composeTiledPrepared(job: PrintJob, copies: BatchCopyInput[]): Prepared
       data: c.data,
       codeRenderer: c.codeRenderer,
       renderers: c.renderers,
+      baseUrl: c.baseUrl,
     })),
     layout,
   })
@@ -286,6 +289,7 @@ async function prepareSingleWithSession(
       codeRenderer: finalBuild.codeRenderer,
       renderers: finalBuild.renderers,
       pageHeightMm: derivedHeightMm,
+      baseUrl: job.baseUrl,
     })
   }
 
@@ -352,7 +356,7 @@ async function prepareMultiCopy(
     codeRenderers.push(final.codeRenderer)
     renderersPerPage.push(final.renderers)
   }
-  return { boundPages, layoutsPerPage, data, codeRenderers, renderersPerPage }
+  return { boundPages, layoutsPerPage, data, codeRenderers, renderersPerPage, baseUrl: job.baseUrl }
 }
 
 interface BuildHtmlInput {
@@ -392,6 +396,7 @@ async function buildHtmlWithAssets(input: BuildHtmlInput): Promise<{
       isMeasurementPass: input.isMeasurementPass,
       codeRenderer: job.codeRenderer,
       renderers: hostRenderers,
+      baseUrl: job.baseUrl,
     })
     return {
       html, codeRenderer: job.codeRenderer,
@@ -407,6 +412,7 @@ async function buildHtmlWithAssets(input: BuildHtmlInput): Promise<{
     isMeasurementPass: input.isMeasurementPass,
     codeRenderer: codeRendererInput,
     renderers: draftRenderers,
+    baseUrl: job.baseUrl,
   })
   const extraCodes = job.codeRenderer ? [] : codeCollector.takeSpecs()
   const extraAssets = hostRenderers ? [] : assetCollector.takeSpecs()
@@ -426,6 +432,7 @@ async function buildHtmlWithAssets(input: BuildHtmlInput): Promise<{
     isMeasurementPass: input.isMeasurementPass,
     codeRenderer,
     renderers,
+    baseUrl: job.baseUrl,
   })
   return { html, codeRenderer, renderers, codeMap, assetMap }
 }

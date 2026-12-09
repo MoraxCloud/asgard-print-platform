@@ -71,7 +71,7 @@ async function onServerPdf() {
   setNotice('#render-error', '')
   refreshServerButtons()
   try {
-    const pdf = await requestServerPdf(templateJson, host.printData(), window.location.origin)
+    const pdf = await requestServerPdf(templateJson, host.printData(), host.baseUrl || window.location.origin)
     openPdfBlob(pdf, `print-${Date.now()}.pdf`)
     await refreshRenderStatus()
   } catch (err) {
@@ -171,7 +171,8 @@ async function onClientPrint() {
   refreshClientButtons()
   showClientMessage('')
   try {
-    const rendered = await renderInBrowser(templateJson, host.printData(), window.location.origin)
+    const baseUrl = host.baseUrl || window.location.origin
+    const rendered = await renderInBrowser(templateJson, host.printData(), baseUrl, { fontBaseUrl: baseUrl })
     const res = await client.printHtml(rendered, {
       printerName: state.selectedPrinter || undefined,
     }, host.currentSampleName() || '打印模板')

@@ -121,7 +121,7 @@ description: 用于在各类宿主中集成 @worm-print-platform/canvas（零框
 - 原生宿主：对象与函数赋 property，不写进 attribute；`fields` 只有 setter，读回看 `el.store.fields`。
 - 原生事件：`save`/`preview` 的 `event.detail` 是模板 JSON 字符串；`dblclick-element` 的 detail 是元素 id 字符串，`dblclick-cell` 是 `{ elementId, r, c, cellId }` 对象，后两者不做 `JSON.parse`。这与门面组件 `@save` 首参为 json 字符串、`@preview` 无载荷的口径不同，按所用形态对齐。
 - 模板 JSON 与宿主元信息分离；列表/详情能正确回填 elements。
-- 链路 A 预览与打印用同一份 `templateJson + printData + baseUrl`。
+- 链路 A 预览与打印用同一份 `templateJson + printData + baseUrl`；字体基址另用 `fontBaseUrl`，图片/字体在三链路的传递方式见 [打印链路的资源基址](references/printing.md)。
 - 链路 B：密钥只在服务端/代理层，不进前端 bundle；render 服务 `/health` 可达，Linux 已装中文字体。
 - 链路 C：`PrintClient.connect()` 握手成功、`listPrinters()` 能枚举、`print()`/`printHtml()` 指定打印机/份数出纸；`BUSY` 时由宿主侧重试，客户端不排队；生产鉴权与体检见「安全配对」和 `worm-print-platform-security` 技能。
 - 表格数据：明细 `fieldType:'list'`、列表达式用完整路径（如 `{goods.name}`）、printData 对应字段为数组。
@@ -142,4 +142,5 @@ description: 用于在各类宿主中集成 @worm-print-platform/canvas（零框
 - 宿主 MCP 实时画布使用 `@worm-print-platform/core/client` 的 `PrintClient`，写回必须校验 `baseRevision`；`demos/shared/template-session.ts` 是参考实现，不是库公开 API。
 - 静默打印客户端是 monorepo 内 `clients/client`（Electron，private，不发布 npm），浏览器侧 SDK 为 core 子路径 `@worm-print-platform/core/client`（无需单独安装）；协议消息类型与错误码定义在该子路径内，两端永不漂移。
 - 客户端仅绑定 `127.0.0.1`、单任务串行：并发任务返回 `BUSY`，由宿主端排队重试，客户端不做离线队列与失败补打。
+- `baseUrl` 与 `fontBaseUrl` 分开建模：图片用 `baseUrl`，字体用 `fontBaseUrl`；服务端/客户端自渲染回落到 `baseUrl`，浏览器 `renderHtmlPages` 默认保留 `/fonts/...` 由文档 origin 解析。`printHtml` 前必须显式传 `fontBaseUrl` 绝对化，否则客户端以 `file://` 加载时找不到字体。三条链路的图片/字体传递方式见 [打印链路的资源基址](references/printing.md)。
 - 连续纸（模板 `paperSize: 'CONTINUOUS'`）模板无需传纸高，出纸高度由客户端按渲染内容自动推导；普通纸始终使用模板纸张，`print.paperSize`/`paperName` 仅作覆盖项。
