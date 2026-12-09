@@ -7,6 +7,15 @@ export type LocalizedText = string | ({ 'zh-CN': string } & Record<string, strin
 /** 插件类型：元素插件 / 功能插件 / 导出插件 */
 export type PluginType = 'element' | 'functional' | 'export'
 
+/** 插件作者：name 必填，其余为可选展示/联系信息；URL 仅作展示，读取端不校验可达性 */
+export interface PluginAuthor {
+  name: string
+  /** 作者主页或仓库地址（如 Gitee/GitHub 个人页） */
+  url?: string
+  /** 联系邮箱 */
+  email?: string
+}
+
 /** 索引里的精简版本条目 */
 export interface MarketVersionEntry {
   version: string
@@ -36,6 +45,8 @@ export interface MarketIndexEntry {
   name: string
   version: string
   npmName: string
+  /** 插件作者；缺省表示未声明，读取端须兼容 */
+  author?: PluginAuthor
   path: string
   entry: string
   kinds: readonly string[]
@@ -73,6 +84,7 @@ export interface PluginJsonEntry {
   version: string
   name: string
   npmName: string
+  author?: PluginAuthor
   entry: string
   kinds: readonly { type: string; label: string }[] | readonly string[]
   exportFormats: readonly string[]
@@ -85,6 +97,7 @@ export interface WormPrintMeta {
   id: string
   version: string
   entry: string
+  author?: PluginAuthor
   kinds: readonly string[]
   exportFormats: readonly string[]
   peerDeps?: Record<string, string>

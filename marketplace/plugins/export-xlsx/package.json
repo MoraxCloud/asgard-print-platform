@@ -22,12 +22,20 @@
     "id": "export-xlsx",
     "version": "0.1.0",
     "entry": "dist/index.js",
+    "author": {
+      "name": "廖毅能",
+      "url": "https://gitee.com/allyn0303"
+    },
     "i18n": {
       "dir": "dist/i18n",
       "base": "zh-CN"
     },
-    "kinds": ["export"],
-    "exportFormats": ["xlsx"],
+    "kinds": [
+      "export"
+    ],
+    "exportFormats": [
+      "xlsx"
+    ],
     "peerDeps": {
       "@worm-print-platform/core": "^1.7.0"
     }

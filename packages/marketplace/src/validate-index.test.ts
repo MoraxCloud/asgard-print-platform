@@ -75,4 +75,21 @@ describe('validateIndex 索引校验', () => {
     const index = baseIndex(); index.plugins[0].engines = { core: '' }
     expect(validateIndex(index).some((i: IndexIssue) => i.path === 'plugins[0].engines.core')).toBe(true)
   })
+
+  it('author 缺省不报错，合法 author 无问题', () => {
+    expect(validateIndex(baseIndex())).toEqual([])
+    const index = baseIndex()
+    index.plugins[0].author = { name: '廖毅能', url: 'https://gitee.com/allyn0303' }
+    expect(validateIndex(index)).toEqual([])
+  })
+
+  it('author.name 为空报错', () => {
+    const index = baseIndex(); index.plugins[0].author = { name: '' }
+    expect(validateIndex(index).some((i: IndexIssue) => i.path === 'plugins[0].author.name')).toBe(true)
+  })
+
+  it('author.url 非 http(s) 报错', () => {
+    const index = baseIndex(); index.plugins[0].author = { name: '廖毅能', url: 'gitee.com/allyn0303' }
+    expect(validateIndex(index).some((i: IndexIssue) => i.path === 'plugins[0].author.url')).toBe(true)
+  })
 })

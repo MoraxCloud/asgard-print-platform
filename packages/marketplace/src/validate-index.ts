@@ -52,6 +52,14 @@ export function validateIndex(index: MarketIndex): IndexIssue[] {
     checkLocalized(plugin.title, `${base}.title`)
     checkLocalized(plugin.description, `${base}.description`)
 
+    if (plugin.author !== undefined) {
+      const authorPath = `${base}.author`
+      if (!plugin.author.name) add(`${authorPath}.name`, '作者 name 不能为空')
+      if (plugin.author.url !== undefined && !/^https?:\/\//.test(plugin.author.url)) {
+        add(`${authorPath}.url`, `作者 url 须为 http(s) 地址：${plugin.author.url}`)
+      }
+    }
+
     const meta = plugin.metadata
     if (meta) {
       if (meta.category !== undefined && !categories.has(meta.category)) {

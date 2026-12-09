@@ -4,9 +4,17 @@
   "version": "0.1.0",
   "name": "Excel 导出插件",
   "npmName": "@worm-print-platform/plugin-export-xlsx",
+  "author": {
+    "name": "廖毅能",
+    "url": "https://gitee.com/allyn0303"
+  },
   "entry": "dist/index.js",
-  "kinds": ["export"],
-  "exportFormats": ["xlsx"],
+  "kinds": [
+    "export"
+  ],
+  "exportFormats": [
+    "xlsx"
+  ],
   "peerDeps": {
     "@worm-print-platform/core": "^1.7.0"
   },

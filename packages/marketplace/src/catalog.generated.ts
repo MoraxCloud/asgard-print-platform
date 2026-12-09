@@ -172,6 +172,10 @@ export const BUNDLED_CATALOG: MarketIndex = {
       },
       "version": "0.1.0",
       "npmName": "@worm-print-platform/plugin-export-xlsx",
+      "author": {
+        "name": "廖毅能",
+        "url": "https://gitee.com/allyn0303"
+      },
       "path": "plugins/export-xlsx",
       "entry": "dist/index.js",
       "kinds": [
@@ -221,6 +225,10 @@ export const BUNDLED_CATALOG: MarketIndex = {
       },
       "version": "0.1.0",
       "npmName": "@worm-print-platform/plugin-export-pdf",
+      "author": {
+        "name": "廖毅能",
+        "url": "https://gitee.com/allyn0303"
+      },
       "path": "plugins/export-pdf",
       "entry": "dist/index.js",
       "kinds": [
@@ -270,6 +278,10 @@ export const BUNDLED_CATALOG: MarketIndex = {
       },
       "version": "0.1.0",
       "npmName": "@worm-print-platform/plugin-export-ofd",
+      "author": {
+        "name": "廖毅能",
+        "url": "https://gitee.com/allyn0303"
+      },
       "path": "plugins/export-ofd",
       "entry": "dist/index.js",
       "kinds": [
