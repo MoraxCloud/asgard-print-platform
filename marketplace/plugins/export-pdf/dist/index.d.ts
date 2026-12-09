@@ -210,6 +210,9 @@ interface ParsedSvgPath {
     fill?: string;
     stroke?: string;
     strokeWidth?: number;
+    /** 父级 <g transform> 累积的平移（SVG 用户坐标） */
+    translateX?: number;
+    translateY?: number;
 }
 interface ParsedSvgVector {
     viewBoxWidth: number;
@@ -224,6 +227,9 @@ declare function parseHexRgb(color?: string): {
 } | undefined;
 /**
  * 轻量解析条码/二维码产出的 SVG（<rect> / <path>），避免引入 DOM 依赖，支持 Worker 运行。
+ * 逐标签扫描以继承 <g transform="translate"> 的偏移：jsbarcode 把左右静区写在外层 <g> 上，
+ * 不继承会把条区整体画到 SVG 左边缘（实测比浏览器打印左移一个静区）。仅 <g> 层级生效，
+ * rect/path 自身的 transform 维持既有忽略行为，避免影响图表等其它 SVG 产物的既有导出结果。
  */
 declare function parseSvgVector(svg: string): ParsedSvgVector | null;
 /** 将解析出的 SVG 矢量绘制到指定 PDF 矩形框（PDF 左下角坐标系） */

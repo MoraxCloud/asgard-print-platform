@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { PDFDocument } from 'pdf-lib'
+import { PDFArray, PDFContentStream, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from 'pdf-lib'
 import {
   getExportPluginByFormat,
   getExportPluginById,
@@ -12,6 +12,7 @@ import {
 import {
   MM_TO_PT,
   PdfFontValidationError,
+  drawSvgVectorOnPdfPage,
   exportPdfPlugin,
   exportToPdf,
   parseSvgVector,
@@ -35,6 +36,23 @@ const TEST_FONT_DECL: PrintFontDeclaration = {
 }
 
 const mockFontLoader = async () => DEMO_TTF_BYTES
+
+/** 读取页面内容流文本，用于断言矢量绘制位置 */
+function readPageContentText(doc: PDFDocument, pageIndex = 0): string {
+  const contents = doc.getPage(pageIndex).node.lookup(PDFName.of('Contents'))
+  const refs = contents instanceof PDFArray ? contents.asArray() : contents ? [contents] : []
+  return refs
+    .map((ref) => {
+      const stream = doc.context.lookup(ref)
+      if (stream instanceof PDFContentStream) {
+        return Buffer.from(stream.getUnencodedContents()).toString('latin1')
+      }
+      return stream instanceof PDFRawStream
+        ? Buffer.from(decodePDFRawStream(stream).decode()).toString('latin1')
+        : ''
+    })
+    .join('\n')
+}
 
 function makeLabelTemplate(): PrintTemplateData {
   return {
@@ -323,6 +341,52 @@ describe('plugin-export-pdf', () => {
     expect(parsed).not.toBeNull()
     expect(parsed!.rects).toHaveLength(1)
     expect(parsed!.paths).toHaveLength(1)
+  })
+
+  it('parseSvgVector 应用 <g transform="translate"> 的静区偏移（jsbarcode 输出形态）', () => {
+    const svg =
+      '<svg viewBox="0 0 143 32"><rect x="0" y="0" width="143" height="32" fill="#ffffff"/>' +
+      '<g transform="translate(10, 0)" fill="#000000"><rect x="0" y="0" width="2" height="30"/><rect x="3" y="0" width="1" height="30"/></g></svg>'
+    const parsed = parseSvgVector(svg)!
+    expect(parsed.rects.map((r) => r.x)).toEqual([0, 10, 13])
+    expect(parsed.rects.map((r) => r.fill)).toEqual(['#ffffff', undefined, undefined])
+  })
+
+  it('parseSvgVector 累加嵌套 <g translate> 且在 </g> 之后复原', () => {
+    const svg =
+      '<svg viewBox="0 0 100 100"><g transform="translate(5, 2)">' +
+      '<g transform="translate(3, 4)"><rect x="1" y="1" width="2" height="2"/></g>' +
+      '<rect x="1" y="1" width="2" height="2"/></g>' +
+      '<rect x="1" y="1" width="2" height="2"/></svg>'
+    const rects = parseSvgVector(svg)!.rects
+    expect(rects.map((r) => [r.x, r.y])).toEqual([
+      [9, 7],
+      [6, 3],
+      [1, 1],
+    ])
+  })
+
+  it('parseSvgVector 只继承 <g> 平移，元素自身的 transform 仍忽略（不影响图表既有导出）', () => {
+    const svg =
+      '<svg viewBox="0 0 100 100">' +
+      '<rect x="5" y="6" width="2" height="2" transform="translate(50, 50)"/>' +
+      '<g transform="translate(10, 0)"><path d="M0 0 L1 1" transform="translate(7, 7)"/></g></svg>'
+    const parsed = parseSvgVector(svg)!
+    expect([parsed.rects[0]!.x, parsed.rects[0]!.y]).toEqual([5, 6])
+    expect([parsed.paths[0]!.translateX, parsed.paths[0]!.translateY]).toEqual([10, 0])
+  })
+
+  it('drawSvgVectorOnPdfPage 按 translate 偏移绘制条区，不压在左静区上', async () => {
+    const doc = await PDFDocument.create()
+    const page = doc.addPage([200, 60])
+    const svg =
+      '<svg viewBox="0 0 100 40"><rect x="0" y="0" width="100" height="40" fill="#ffffff"/>' +
+      '<g transform="translate(10, 0)"><rect x="0" y="0" width="4" height="30"/></g></svg>'
+    drawSvgVectorOnPdfPage(page, svg, 20, 50, 100, 40)
+    const text = readPageContentText(doc)
+    // 白底：x=20, y=50-40=10；条区：x=20+10=30, y=50-30=20
+    expect(text).toMatch(/1 0 0 1 20 10 cm/)
+    expect(text).toMatch(/1 0 0 1 30 20 cm/)
   })
 
   it('大表格（200 行）导出正常分页且通过时间片让出避免长阻塞', async () => {
