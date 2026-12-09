@@ -55,6 +55,7 @@ export type DrawCommand =
       widthMm: number
       heightMm: number
       objectFit?: string
+      fontFamily?: string
       opacity: number
       rotationDeg?: number
       elementId?: string
@@ -66,6 +67,7 @@ export type DrawCommand =
       yMm: number
       widthMm: number
       heightMm: number
+      fontFamily?: string
       opacity: number
       rotationDeg?: number
       elementId?: string
@@ -460,6 +462,7 @@ export function probeDocument(
               yMm,
               widthMm: wMm,
               heightMm: hMm,
+              fontFamily: cs.fontFamily || undefined,
               opacity,
               rotationDeg,
               elementId,
@@ -479,6 +482,7 @@ export function probeDocument(
               widthMm: wMm,
               heightMm: hMm,
               objectFit: cs.objectFit || 'contain',
+              fontFamily: cs.fontFamily || undefined,
               opacity,
               rotationDeg,
               elementId,

@@ -343,6 +343,7 @@ function probeDocument(doc, options) {
               yMm,
               widthMm: wMm,
               heightMm: hMm,
+              fontFamily: cs.fontFamily || void 0,
               opacity,
               rotationDeg,
               elementId
@@ -361,6 +362,7 @@ function probeDocument(doc, options) {
               widthMm: wMm,
               heightMm: hMm,
               objectFit: cs.objectFit || "contain",
+              fontFamily: cs.fontFamily || void 0,
               opacity,
               rotationDeg,
               elementId
@@ -501,6 +503,7 @@ async function mountHiddenIframe(html, viewportWidthMm, fontFaceCss) {
 
 // src/draw-pdf.ts
 import {
+  StandardFonts,
   degrees,
   rgb as rgb2
 } from "pdf-lib";
@@ -509,7 +512,27 @@ import {
 import { rgb } from "pdf-lib";
 function getAttr(tag, name) {
   const re = new RegExp(`\\b${name}\\s*=\\s*["']([^"']*)["']`, "i");
-  return tag.match(re)?.[1];
+  const raw = tag.match(re)?.[1];
+  return raw === void 0 ? void 0 : decodeXmlEntities(raw);
+}
+function parseStyleProp(style, prop) {
+  if (!style) return void 0;
+  const re = new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`, "i");
+  return style.match(re)?.[1]?.trim();
+}
+function parseCssFontShorthand(fontDecl) {
+  if (!fontDecl) return {};
+  const m = fontDecl.match(/([\d.]+)\s*(?:px|pt)?(?:\s*\/\s*[\d.]+(?:px|pt)?)?\s+(.+)$/i);
+  if (!m) return {};
+  const size = Number(m[1]);
+  const rawFamily = m[2].split(",")[0]?.replace(/^["']|["']$/g, "").trim();
+  return {
+    fontSize: Number.isFinite(size) && size > 0 ? size : void 0,
+    fontFamily: rawFamily || void 0
+  };
+}
+function decodeXmlEntities(raw) {
+  return raw.replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16))).replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10))).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 }
 function parseHexRgb(color) {
   if (!color) return void 0;
@@ -569,28 +592,55 @@ function parseSvgVector(svg) {
   if (viewBoxWidth <= 0 || viewBoxHeight <= 0) return null;
   const rects = [];
   const paths = [];
+  const texts = [];
   const stack = [];
-  let offset = { x: 0, y: 0 };
-  for (const match of svg.matchAll(/<\/(g)\s*>|<(g|rect|path)\b([^>]*)>/gi)) {
+  let ctxState = { x: 0, y: 0, fill: void 0 };
+  const tokenRe = /<\/(g)\s*>|<(text)\b([^>]*)>([\s\S]*?)<\/text\s*>|<(g|rect|path)\b([^>]*)>/gi;
+  for (const match of svg.matchAll(tokenRe)) {
     if (match[1]) {
-      offset = stack.pop() ?? { x: 0, y: 0 };
+      ctxState = stack.pop() ?? { x: 0, y: 0, fill: void 0 };
       continue;
     }
-    const name = match[2].toLowerCase();
-    const attrs = match[3] ?? "";
+    if (match[2]) {
+      const attrs2 = match[3] ?? "";
+      const content = decodeXmlEntities((match[4] ?? "").replace(/<[^>]+>/g, "")).trim();
+      if (!content) continue;
+      const styleAttr2 = getAttr(attrs2, "style");
+      const shorthand = parseCssFontShorthand(parseStyleProp(styleAttr2, "font"));
+      const rawSize = getAttr(attrs2, "font-size") ?? parseStyleProp(styleAttr2, "font-size");
+      const parsedSize = rawSize ? Number(rawSize.replace(/[^\d.]/g, "")) : NaN;
+      const fontSize = Number.isFinite(parsedSize) && parsedSize > 0 ? parsedSize : shorthand.fontSize ?? 10;
+      const rawFamily = getAttr(attrs2, "font-family") ?? parseStyleProp(styleAttr2, "font-family") ?? shorthand.fontFamily;
+      const fontFamily = rawFamily?.split(",")[0]?.replace(/^["']|["']$/g, "").trim() || void 0;
+      const anchorRaw = (getAttr(attrs2, "text-anchor") ?? parseStyleProp(styleAttr2, "text-anchor") ?? "").toLowerCase();
+      const textAnchor = anchorRaw === "middle" || anchorRaw === "end" || anchorRaw === "start" ? anchorRaw : void 0;
+      const fill2 = getAttr(attrs2, "fill") ?? parseStyleProp(styleAttr2, "fill") ?? ctxState.fill;
+      const x = Number(getAttr(attrs2, "x") ?? 0) + ctxState.x;
+      const y = Number(getAttr(attrs2, "y") ?? 0) + ctxState.y;
+      texts.push({ x, y, text: content, fontSize, fontFamily, textAnchor, fill: fill2 });
+      continue;
+    }
+    const name = match[5].toLowerCase();
+    const attrs = match[6] ?? "";
+    const styleAttr = getAttr(attrs, "style");
     if (name === "g") {
       if (/\/\s*$/.test(attrs)) continue;
       const shift = parseTranslate(attrs);
-      stack.push(offset);
-      offset = { x: offset.x + shift.x, y: offset.y + shift.y };
+      const gFill = getAttr(attrs, "fill") ?? parseStyleProp(styleAttr, "fill");
+      stack.push(ctxState);
+      ctxState = {
+        x: ctxState.x + shift.x,
+        y: ctxState.y + shift.y,
+        fill: gFill ?? ctxState.fill
+      };
       continue;
     }
     if (name === "rect") {
-      const x = Number(getAttr(attrs, "x") ?? 0) + offset.x;
-      const y = Number(getAttr(attrs, "y") ?? 0) + offset.y;
+      const x = Number(getAttr(attrs, "x") ?? 0) + ctxState.x;
+      const y = Number(getAttr(attrs, "y") ?? 0) + ctxState.y;
       const width = Number(getAttr(attrs, "width") ?? 0);
       const height = Number(getAttr(attrs, "height") ?? 0);
-      const fill2 = getAttr(attrs, "fill");
+      const fill2 = getAttr(attrs, "fill") ?? parseStyleProp(styleAttr, "fill") ?? ctxState.fill;
       if (width > 0 && height > 0) {
         rects.push({ x, y, width, height, fill: fill2 });
       }
@@ -598,23 +648,25 @@ function parseSvgVector(svg) {
     }
     const d = getAttr(attrs, "d");
     if (!d) continue;
-    const fill = getAttr(attrs, "fill");
-    const stroke = getAttr(attrs, "stroke");
+    const fill = getAttr(attrs, "fill") ?? parseStyleProp(styleAttr, "fill") ?? ctxState.fill;
+    const stroke = getAttr(attrs, "stroke") ?? parseStyleProp(styleAttr, "stroke");
     const sw = Number(getAttr(attrs, "stroke-width") ?? 0);
     paths.push({
       d,
       fill,
       stroke,
       strokeWidth: sw > 0 ? sw : void 0,
-      translateX: offset.x,
-      translateY: offset.y
+      translateX: ctxState.x,
+      translateY: ctxState.y
     });
   }
-  return { viewBoxWidth, viewBoxHeight, rects, paths };
+  return { viewBoxWidth, viewBoxHeight, rects, paths, texts };
 }
-function drawSvgVectorOnPdfPage(page, svg, boxXPt, boxTopFromBottomPt, boxWidthPt, boxHeightPt) {
+function drawSvgVectorOnPdfPage(page, svg, boxXPt, boxTopFromBottomPt, boxWidthPt, boxHeightPt, options) {
   const parsed = parseSvgVector(svg);
-  if (!parsed || parsed.rects.length === 0 && parsed.paths.length === 0) return false;
+  if (!parsed || parsed.rects.length === 0 && parsed.paths.length === 0 && parsed.texts.length === 0) {
+    return false;
+  }
   const scaleX = boxWidthPt / parsed.viewBoxWidth;
   const scaleY = boxHeightPt / parsed.viewBoxHeight;
   for (const rect of parsed.rects) {
@@ -646,12 +698,44 @@ function drawSvgVectorOnPdfPage(page, svg, boxXPt, boxTopFromBottomPt, boxWidthP
       borderWidth: p.strokeWidth ? p.strokeWidth * uniformScale : void 0
     });
   }
+  for (const t of parsed.texts) {
+    const color = parseHexRgb(t.fill ?? "#000000");
+    if (!color) continue;
+    const font = options?.resolveTextFont?.(t.fontFamily, t.text);
+    if (!font) continue;
+    const fontSizePt = Math.max(1, t.fontSize * scaleY);
+    let xPt = boxXPt + t.x * scaleX;
+    if (t.textAnchor === "middle" || t.textAnchor === "end") {
+      try {
+        const tw = font.widthOfTextAtSize(t.text, fontSizePt);
+        xPt -= t.textAnchor === "middle" ? tw / 2 : tw;
+      } catch {
+      }
+    }
+    const yBaselinePt = boxTopFromBottomPt - t.y * scaleY;
+    page.drawText(t.text, {
+      x: xPt,
+      y: yBaselinePt,
+      size: fontSizePt,
+      font,
+      color: rgb(color.r, color.g, color.b)
+    });
+  }
   return true;
 }
 
 // src/draw-pdf.ts
 var A4_WIDTH_MM = 210;
 var A4_HEIGHT_MM = 297;
+var CSS_GENERIC_FAMILIES = /* @__PURE__ */ new Set([
+  "monospace",
+  "sans-serif",
+  "serif",
+  "cursive",
+  "fantasy",
+  "system-ui"
+]);
+var WINANSI_ASCII_RE = /^[\x20-\x7E]*$/;
 function toPdfRgb(c) {
   return rgb2(c.r, c.g, c.b);
 }
@@ -755,9 +839,39 @@ function drawCropMarks(pdfPage, xPt, yBottomPt, wPt, hPt) {
     });
   }
 }
-async function drawCommandsOntoRect(pdfDoc, pdfPage, commands, pageIndex, originXPt, originTopPt, scale, fontRegistry, mediaCache, opts, lastYield) {
+async function drawCommandsOntoRect(pdfDoc, pdfPage, commands, pageIndex, originXPt, originTopPt, scale, fontRegistry, mediaCache, courierCache, opts, lastYield) {
   const toX = (xMm) => originXPt + mmToPt(xMm) * scale;
   const toYTop = (yMm) => originTopPt - mmToPt(yMm) * scale;
+  const ensureCourier = async () => {
+    if (!courierCache.font) {
+      courierCache.font = await pdfDoc.embedFont(StandardFonts.Courier);
+    }
+    return courierCache.font;
+  };
+  const makeSvgTextFontResolver = async (svgHtml, elementFamily, elementId) => {
+    if (!/<text\b/i.test(svgHtml)) return void 0;
+    const courier = await ensureCourier();
+    return (svgFontFamily, text) => {
+      const candidates = [svgFontFamily, elementFamily].map((f) => f?.split(",")[0]?.replace(/^["']|["']$/g, "").trim()).filter((f) => Boolean(f) && !CSS_GENERIC_FAMILIES.has(f.toLowerCase()));
+      for (const fam of candidates) {
+        try {
+          const entry = fontRegistry.resolveForDraw(fam, 400, "normal");
+          fontRegistry.checkGlyphCoverage(entry, text, { elementId, pageIndex });
+          return entry.pdfFont;
+        } catch {
+        }
+      }
+      if (WINANSI_ASCII_RE.test(text)) {
+        return courier;
+      }
+      const firstEntry = fontRegistry.getEntries()[0];
+      if (firstEntry) {
+        fontRegistry.checkGlyphCoverage(firstEntry, text, { elementId, pageIndex });
+        return firstEntry.pdfFont;
+      }
+      return courier;
+    };
+  };
   for (const cmd of commands) {
     const p = maybeYield(lastYield, opts.chunkBudgetMs);
     if (p) await p;
@@ -854,7 +968,8 @@ async function drawCommandsOntoRect(pdfDoc, pdfPage, commands, pageIndex, origin
       const h = mmToPt(cmd.heightMm) * scale;
       const x = toX(cmd.xMm);
       const yTop = toYTop(cmd.yMm);
-      drawSvgVectorOnPdfPage(pdfPage, cmd.svgHtml, x, yTop, w, h);
+      const resolveTextFont = await makeSvgTextFontResolver(cmd.svgHtml, cmd.fontFamily, cmd.elementId);
+      drawSvgVectorOnPdfPage(pdfPage, cmd.svgHtml, x, yTop, w, h, resolveTextFont ? { resolveTextFont } : void 0);
       continue;
     }
     if (cmd.kind === "image") {
@@ -874,7 +989,8 @@ async function drawCommandsOntoRect(pdfDoc, pdfPage, commands, pageIndex, origin
       const yTop = toYTop(cmd.yMm);
       const yBottom = yTop - h;
       if (media.kind === "svg") {
-        drawSvgVectorOnPdfPage(pdfPage, media.svgHtml, x, yTop, w, h);
+        const resolveTextFont = await makeSvgTextFontResolver(media.svgHtml, cmd.fontFamily, cmd.elementId);
+        drawSvgVectorOnPdfPage(pdfPage, media.svgHtml, x, yTop, w, h, resolveTextFont ? { resolveTextFont } : void 0);
       } else {
         pdfPage.drawImage(media.image, {
           x,
@@ -889,6 +1005,7 @@ async function drawCommandsOntoRect(pdfDoc, pdfPage, commands, pageIndex, origin
 }
 async function drawProbedPages(pdfDoc, pages, fontRegistry, opts) {
   const mediaCache = /* @__PURE__ */ new Map();
+  const courierCache = {};
   const lastYield = { t: Date.now() };
   const outPageSizesMm = [];
   if (pages.length === 0) return outPageSizesMm;
@@ -908,6 +1025,7 @@ async function drawProbedPages(pdfDoc, pages, fontRegistry, opts) {
         1,
         fontRegistry,
         mediaCache,
+        courierCache,
         opts,
         lastYield
       );
@@ -970,6 +1088,7 @@ async function drawProbedPages(pdfDoc, pages, fontRegistry, opts) {
         scale,
         fontRegistry,
         mediaCache,
+        courierCache,
         opts,
         lastYield
       );
@@ -1501,6 +1620,7 @@ function buildNodeFallbackPages(artifact, options, emitWarning) {
                 yMm,
                 widthMm: wMm,
                 heightMm: hMm,
+                fontFamily: typeof o.fontFamily === "string" ? o.fontFamily : void 0,
                 opacity,
                 rotationDeg,
                 elementId: el.id
