@@ -23,7 +23,7 @@
 
 ## 三、编码原则
 
-- **编码前准备（强制）**：根据任务类型加载对应技能或包内规范；搜索项目中相似功能代码，参考实现模式与错误处理。
+- **编码前准备（强制）**：根据任务类型加载对应技能或包内规范（技能清单见「七、技能索引」）；搜索项目中相似功能代码，参考实现模式与错误处理。
 - **思考先于编码**：不确定就问，不默默假设；有更简单方案直接指出；多义场景先列多种解释。
 - **单位铁律（强制）**：模板数据与输出纸面的样式一律禁止 `px`——布局、元素位置与几何用 `mm`，字号与边框宽度用 `pt`。CSS px 仅允许出现在设计器交互层的 DOM 量测值与面板 UI 样式中，且量测值必须经 `packages/core/src/unit-system.ts` 换算回 `mm` 才可写回模型。守卫测试 `packages/core/src/unit-system.px-rule.test.ts`；细则见 `.agents/skills/worm-print-units-standards/SKILL.md`。
 - **最小实现**：只写需求必需代码，不做超出需求的扩展，不为一次性代码提前抽象；每行改动都应能追溯到用户请求。
@@ -67,6 +67,47 @@
 - 提交信息、PR、Issue 一律使用中文书写。
 - 如本文件与更细粒度的包内文档（如各包 README）冲突，以更细粒度的文档为准，但语言、编码原则与专家态度要求始终有效。
 - 与 Vue 3 组件轨（`worm-vue3-print` 仓库）的关系：两仓库同源分叉，canvas 侧的逐字 parity 测试留在主仓；本仓库 `canvas` 即权威实现。
+
+## 七、技能索引
+
+技能真源在 `.agents/skills/<name>/SKILL.md`（用户分发子集另在 `skills/`）。按任务命中加载相关项，不要整包加载。
+
+**编码与架构（改动前加载）**
+
+| 技能 | 触发场景 |
+| --- | --- |
+| `worm-print-units-standards` | 涉及 mm / pt / px / μm / 英寸 / DPI、纸张尺寸、条码模块、PDF/OFD/XLSX 输出或任何单位换算 |
+| `worm-print-typescript-standards` | 新增、修改或评审 TS：any/unknown 建模、跨包导出、类型检查失败 |
+| `worm-print-architecture-standards` | 新增包/模块/子路径、跨包改动、调整依赖、插件设计、分层与包边界评审 |
+| `worm-print-web-component-standards` | 改 `<print-designer>`、Custom Elements 生命周期、Shadow DOM 样式与可访问性 |
+| `worm-print-vue3-standards` | 改 `demos/apps/vue3` 或 `packages/canvas/src/vue3` 门面 |
+
+**交付与验收**
+
+| 技能 | 触发场景 |
+| --- | --- |
+| `worm-print-acceptance` | 任何改动提交前/合并前验收；命中分页、服务端渲染与字体、设计器交互、交付链路时必加载 |
+| `releasing-official-version` | 发布正式版、打 tag、npm 发布、GitHub/Gitee Release 与 Pages |
+| `making-douyin-videos` | 抖音讲解视频、口播剧本、字幕、封面与发布文案（与代码交付无关的图片工作不适用） |
+
+**外部集成与排查**
+
+| 技能 | 触发场景 |
+| --- | --- |
+| `worm-print-platform-integration` | 宿主接入 canvas/core，浏览器打印 / 服务端 PDF / 桌面静默打印三条链路、全栈宿主清单与故障排查 |
+| `worm-print-platform-mcp` | 经设计器 + 桌面客户端 + Agent 的 MCP 链路生成、校验或修改正在编辑的模板 |
+| `worm-print-platform-i18n` | 生成/补齐/校验语言包，接入设计器并验证语言切换 |
+| `worm-print-platform-security` | 对接入工程或本仓做只读安全体检（默认静态，回环探测需显式确认） |
+
+**协作与通用**
+
+| 技能 | 触发场景 |
+| --- | --- |
+| `multi-agent-requirements` | 需求讨论期用多席位发散与对抗，收敛需求设计与实施计划文档 |
+| `grilling` | 用户要求压测方案、决策或设计 |
+| `frontend-design` | 新建或重塑 UI 时需要视觉方向与排版取舍 |
+
+`grill-me` 仅由用户手动调用，代理不得自行加载。
 
 ## 验收清单
 
