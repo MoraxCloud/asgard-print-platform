@@ -9,12 +9,19 @@ import type {
 /** 输出纸张模式：按模板纸张裁切 / 按 A4 拼版 */
 export type PdfLayoutMode = 'crop' | 'a4-tile'
 
+/** 插件额外的字体问题码：核心只负责声明校验，加载/字形覆盖失败由导出阶段产生 */
+export type PdfFontIssueCode = FontIssue['code'] | 'FONT_LOAD_FAILED' | 'FONT_GLYPH_MISSING'
+
+export interface PdfFontIssue extends Omit<FontIssue, 'code'> {
+  code: PdfFontIssueCode
+}
+
 /** 字体声明校验失败或在线字体加载失败时抛出的结构化错误（阻断导出，不产出半成品 PDF） */
 export class PdfFontValidationError extends Error {
   readonly code = 'PDF_FONT_VALIDATION_ERROR' as const
-  readonly issues: readonly FontIssue[]
+  readonly issues: readonly PdfFontIssue[]
 
-  constructor(issues: readonly FontIssue[], message?: string) {
+  constructor(issues: readonly PdfFontIssue[], message?: string) {
     super(
       message ??
         `PDF 导出字体校验失败（${issues.length} 项）：${issues.map(i => `[${i.code}] ${i.message}`).join('；')}`,

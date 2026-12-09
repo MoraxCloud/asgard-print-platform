@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { PDFDocument } from 'pdf-lib'
 import type { PrintTemplateData } from '@worm-print-platform/core'
 import { exportToPdf, probeDocument } from '../index.js'
+import { mountHiddenIframe } from '../dom-probe.js'
 import type { PdfExportWarning } from '../types.js'
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../..')
@@ -41,6 +42,28 @@ describe('dom-probe (happy-dom)', () => {
     expect(cmds.some(c => c.kind === 'svg' && c.elementId === 'el-svg')).toBe(true)
     expect(cmds.some(c => c.kind === 'image' && c.elementId === 'el-img')).toBe(true)
     expect(warnings.some(w => w.code === 'UNSUPPORTED_STYLE' && w.elementId === 'el-text')).toBe(true)
+  })
+
+  it('挂载隐藏 iframe 时先写入 srcdoc 再插入 DOM，避免首次 load 命中 about:blank', async () => {
+    const original = document.body.appendChild.bind(document.body)
+    let srcdocAtAppend = ''
+    document.body.appendChild = ((node: Node) => {
+      if (node instanceof HTMLIFrameElement) srcdocAtAppend = node.srcdoc
+      return original(node)
+    }) as typeof document.body.appendChild
+
+    try {
+      const { doc, cleanup } = await mountHiddenIframe(
+        '<!DOCTYPE html><html><body><section class="print-page">SRCDOC-READY</section></body></html>',
+        80,
+        '',
+      )
+      expect(srcdocAtAppend).toContain('print-page')
+      expect(doc.querySelector('.print-page')?.textContent).toBe('SRCDOC-READY')
+      cleanup()
+    } finally {
+      document.body.appendChild = original
+    }
   })
 
   it('拼版文档存在 .print-sheet 时优先按 .print-sheet 切页而非 .print-page', () => {

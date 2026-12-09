@@ -36,7 +36,7 @@ import {
   type PdfExportResult,
   type PdfExportWarning,
 } from './types.js'
-import { MM_TO_PT } from './units.js'
+import { MM_TO_PT, ptToMm } from './units.js'
 
 export { MM_TO_PT }
 
@@ -383,7 +383,7 @@ function buildNodeFallbackPages(
         .replace(/\{totalPages\}/g, String(layouts.length))
       const lines = rawText.split(/\r?\n/).filter(l => l.trim().length > 0)
       const fontSizePt = Number(o._fitFontSize ?? o.fontSize ?? 12)
-      const lineStepMm = Number(o.lineHeight ? o.lineHeight * (25.4 / 72) : fontSizePt * (25.4 / 72) * 1.35)
+      const lineStepMm = Number(o.lineHeight ? ptToMm(o.lineHeight) : ptToMm(fontSizePt) * 1.35)
       for (let li = 0; li < lines.length; li++) {
         commands.push({
           kind: 'textLine',

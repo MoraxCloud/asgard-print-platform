@@ -1,10 +1,9 @@
-import fontkit from '@pdf-lib/fontkit'
 import type { PDFDocument, PDFFont } from 'pdf-lib'
+import { createPdfLibFontkit } from './fontkit-adapter.js'
 import {
   normalizeFontQuery,
   resolveFontDeclaration,
   selectNearestFontFile,
-  type FontIssue,
   type PrintFontDeclaration,
   type PrintFontFile,
 } from '@worm-print-platform/core'
@@ -12,6 +11,7 @@ import {
   PdfFontValidationError,
   type FontBytesLoader,
   type PdfExportWarning,
+  type PdfFontIssue,
 } from './types.js'
 
 export interface LoadedFontEntry {
@@ -136,7 +136,7 @@ export class PdfFontRegistry {
     options: LoadFontsOptions,
     emitWarning: (w: PdfExportWarning) => void,
   ): Promise<PdfFontRegistry> {
-    pdfDoc.registerFontkit(fontkit)
+    pdfDoc.registerFontkit(createPdfLibFontkit())
 
     const hostMap = new Map<string, Uint8Array>()
     for (const [k, v] of Object.entries(options.fonts ?? {})) {
@@ -147,7 +147,7 @@ export class PdfFontRegistry {
     const effectiveBase = options.fontBaseUrl ?? options.baseUrl
     const entries: LoadedFontEntry[] = []
     const loadedKeys = new Set<string>()
-    const failedIssues: FontIssue[] = []
+    const failedIssues: PdfFontIssue[] = []
 
     const targets: Array<{ decl: PrintFontDeclaration; file?: PrintFontFile; weight: number; style: 'normal' | 'italic' }> = []
     const seenTargetKeys = new Set<string>()

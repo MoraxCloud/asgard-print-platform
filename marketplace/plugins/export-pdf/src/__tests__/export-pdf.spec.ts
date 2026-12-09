@@ -16,6 +16,7 @@ import {
   exportToPdf,
   parseSvgVector,
 } from '../index.js'
+import { resolveFontUrl } from '../fonts.js'
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../..')
 const DEMO_TTF_BYTES = new Uint8Array(
@@ -116,6 +117,24 @@ describe('plugin-export-pdf', () => {
       { pages: [], template: tpl, printData: { orderNo: 'REL-1' } },
       { fontBaseUrl: 'https://cdn.example.com', fontLoader: mockFontLoader },
     )
+    expect(res.pageCount).toBe(1)
+  })
+
+  it('相对字体仅传 baseUrl 时按 baseUrl 拼接后加载', async () => {
+    const tpl = makeLabelTemplate()
+    tpl.fonts = [{ family: 'TestFont', files: [{ url: 'fonts/test.ttf', weight: 400 }] }]
+    const loadedUrls: string[] = []
+    const fontLoader = async (url: string) => {
+      loadedUrls.push(url)
+      return DEMO_TTF_BYTES
+    }
+
+    const res = await exportToPdf(
+      { pages: [], template: tpl, printData: { orderNo: 'REL-2' } },
+      { baseUrl: 'https://cdn.example.com/app', fontLoader },
+    )
+
+    expect(loadedUrls).toContain('https://cdn.example.com/app/fonts/test.ttf')
     expect(res.pageCount).toBe(1)
   })
 
@@ -337,5 +356,26 @@ describe('plugin-export-pdf', () => {
     )
     expect(res.pageCount).toBeGreaterThan(1)
     expect(res.blob.size).toBeGreaterThan(1000)
+  })
+})
+
+describe('resolveFontUrl 相对字体基址拼接', () => {
+  it('按 baseUrl 拼接相对地址，根路径相对地址落到 origin', () => {
+    expect(resolveFontUrl('fonts/a.ttf', undefined, 'https://cdn.example.com/app')).toBe(
+      'https://cdn.example.com/app/fonts/a.ttf',
+    )
+    expect(resolveFontUrl('/fonts/a.ttf', undefined, 'https://cdn.example.com/app')).toBe(
+      'https://cdn.example.com/fonts/a.ttf',
+    )
+  })
+
+  it('fontBaseUrl 优先于 baseUrl，绝对地址与无基址时原样保留', () => {
+    expect(resolveFontUrl('fonts/a.ttf', 'https://font.example.com/x/', 'https://cdn.example.com')).toBe(
+      'https://font.example.com/x/fonts/a.ttf',
+    )
+    expect(resolveFontUrl('https://cdn.example.com/a.ttf', undefined, 'https://other.example.com')).toBe(
+      'https://cdn.example.com/a.ttf',
+    )
+    expect(resolveFontUrl('/fonts/a.ttf')).toBe('/fonts/a.ttf')
   })
 })

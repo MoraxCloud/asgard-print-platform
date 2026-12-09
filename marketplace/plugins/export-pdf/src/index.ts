@@ -37,6 +37,8 @@ export type {
   PdfExportOptions,
   PdfExportResult,
   PdfExportWarning,
+  PdfFontIssue,
+  PdfFontIssueCode,
   PdfLayoutMode,
   FontBytesLoader,
   HtmlToPdfHookInput,

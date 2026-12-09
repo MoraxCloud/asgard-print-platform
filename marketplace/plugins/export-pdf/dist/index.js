@@ -110,7 +110,7 @@ function parseCssMm(raw) {
   if (!Number.isFinite(val)) return void 0;
   const unit = m[2].toLowerCase();
   if (unit === "mm") return val;
-  if (unit === "pt") return val * (25.4 / 72);
+  if (unit === "pt") return ptToMm(val);
   return pxToMm(val);
 }
 function parseFontWeight(raw) {
@@ -438,7 +438,7 @@ async function mountHiddenIframe(html, viewportWidthMm, fontFaceCss) {
   const iframe = document.createElement("iframe");
   iframe.setAttribute("aria-hidden", "true");
   iframe.style.position = "fixed";
-  iframe.style.left = "-10000px";
+  iframe.style.left = "-10000mm";
   iframe.style.top = "0";
   iframe.style.width = `${Math.max(viewportWidthMm, 50)}mm`;
   iframe.style.height = "1000mm";
@@ -450,16 +450,18 @@ async function mountHiddenIframe(html, viewportWidthMm, fontFaceCss) {
   const loaded = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("\u9690\u85CF iframe \u8F7D\u5165\u8D85\u65F6")), 15e3);
     iframe.onload = () => {
-      clearTimeout(timer);
-      resolve();
+      if (iframe.contentDocument?.querySelector(".print-page, .print-sheet")) {
+        clearTimeout(timer);
+        resolve();
+      }
     };
     iframe.onerror = () => {
       clearTimeout(timer);
       reject(new Error("\u9690\u85CF iframe \u8F7D\u5165\u5931\u8D25"));
     };
   });
-  document.body.appendChild(iframe);
   iframe.srcdoc = patchedHtml;
+  document.body.appendChild(iframe);
   await loaded;
   const doc = iframe.contentDocument;
   if (!doc) {
@@ -947,8 +949,45 @@ async function drawProbedPages(pdfDoc, pages, fontRegistry, opts) {
   return outPageSizesMm;
 }
 
+// src/fontkit-adapter.ts
+import { create as createFontkitFont } from "fontkit";
+function createSubsetStream(bytes) {
+  const handlers = {
+    data: [],
+    end: [],
+    error: []
+  };
+  const stream = {
+    on(eventType, callback) {
+      const list = handlers[eventType];
+      if (list) list.push(callback);
+      return stream;
+    }
+  };
+  queueMicrotask(() => {
+    for (const handler of handlers.data) handler(bytes);
+    for (const handler of handlers.end) handler(bytes);
+  });
+  return stream;
+}
+function createPdfLibFontkit() {
+  return {
+    create(buffer, postscriptName) {
+      const font = createFontkitFont(buffer, postscriptName);
+      const subsetFactory = font.createSubset.bind(font);
+      font.createSubset = () => {
+        const subset = subsetFactory();
+        if (typeof subset.encodeStream !== "function") {
+          subset.encodeStream = () => createSubsetStream(subset.encode());
+        }
+        return subset;
+      };
+      return font;
+    }
+  };
+}
+
 // src/fonts.ts
-import fontkit from "@pdf-lib/fontkit";
 import {
   normalizeFontQuery,
   resolveFontDeclaration,
@@ -1046,7 +1085,7 @@ var PdfFontRegistry = class _PdfFontRegistry {
     this.emitWarning = emitWarning;
   }
   static async load(pdfDoc, declarations, requestedFamilies, options, emitWarning) {
-    pdfDoc.registerFontkit(fontkit);
+    pdfDoc.registerFontkit(createPdfLibFontkit());
     const hostMap = /* @__PURE__ */ new Map();
     for (const [k, v] of Object.entries(options.fonts ?? {})) {
       const key = normalizeFontQuery(k);
@@ -1543,7 +1582,7 @@ function buildNodeFallbackPages(artifact, options, emitWarning) {
       const rawText = String(o.formatter ?? o.testData ?? o.title ?? "").replace(/\{pageIndex\}/g, String(pageIndex + 1)).replace(/\{totalPages\}/g, String(layouts.length));
       const lines = rawText.split(/\r?\n/).filter((l) => l.trim().length > 0);
       const fontSizePt = Number(o._fitFontSize ?? o.fontSize ?? 12);
-      const lineStepMm = Number(o.lineHeight ? o.lineHeight * (25.4 / 72) : fontSizePt * (25.4 / 72) * 1.35);
+      const lineStepMm = Number(o.lineHeight ? ptToMm(o.lineHeight) : ptToMm(fontSizePt) * 1.35);
       for (let li = 0; li < lines.length; li++) {
         commands.push({
           kind: "textLine",

@@ -1,4 +1,4 @@
-import { mmToPx, pxToMm, pxToPt } from './units.js'
+import { mmToPx, pxToMm, pxToPt, ptToMm } from './units.js'
 import type { PdfExportWarning } from './types.js'
 
 export interface RgbaColor {
@@ -161,7 +161,7 @@ function parseCssMm(raw?: string | null): number | undefined {
   if (!Number.isFinite(val)) return undefined
   const unit = m[2]!.toLowerCase()
   if (unit === 'mm') return val
-  if (unit === 'pt') return val * (25.4 / 72)
+  if (unit === 'pt') return ptToMm(val)
   return pxToMm(val)
 }
 
@@ -560,6 +560,9 @@ export function probeDocument(
 
 /**
  * 在浏览器环境挂载离屏隐藏 iframe，将已加载的同一份字体字节以 @font-face 注入后等待排版与字体就绪。
+ *
+ * 注意：必须先写 `srcdoc` 再插入 DOM。若先 append，iframe 会先触发一次 about:blank 的 load，
+ * 异步拿到的那次 load 可能对应空白文档，导致探测结果为 0 页、导出空白 PDF。
  */
 export async function mountHiddenIframe(
   html: string,
@@ -573,7 +576,8 @@ export async function mountHiddenIframe(
   const iframe = document.createElement('iframe')
   iframe.setAttribute('aria-hidden', 'true')
   iframe.style.position = 'fixed'
-  iframe.style.left = '-10000px'
+  // 离屏定位：用 mm 表达，避免纸面/插件源码出现 px 单位
+  iframe.style.left = '-10000mm'
   iframe.style.top = '0'
   iframe.style.width = `${Math.max(viewportWidthMm, 50)}mm`
   iframe.style.height = '1000mm'
@@ -592,8 +596,11 @@ export async function mountHiddenIframe(
   const loaded = new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('隐藏 iframe 载入超时')), 15_000)
     iframe.onload = () => {
-      clearTimeout(timer)
-      resolve()
+      // about:blank 也可能触发 load；只有出现打印页面根节点才算真正载入
+      if (iframe.contentDocument?.querySelector('.print-page, .print-sheet')) {
+        clearTimeout(timer)
+        resolve()
+      }
     }
     iframe.onerror = () => {
       clearTimeout(timer)
@@ -601,8 +608,8 @@ export async function mountHiddenIframe(
     }
   })
 
-  document.body.appendChild(iframe)
   iframe.srcdoc = patchedHtml
+  document.body.appendChild(iframe)
   await loaded
 
   const doc = iframe.contentDocument

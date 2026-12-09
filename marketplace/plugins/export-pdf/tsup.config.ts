@@ -6,5 +6,5 @@ export default defineConfig({
   dts: true,
   clean: true,
   target: 'es2020',
-  external: ['@worm-print-platform/core', '@worm-print-platform/core/browser', 'pdf-lib', '@pdf-lib/fontkit'],
+  external: ['@worm-print-platform/core', '@worm-print-platform/core/browser', 'pdf-lib', 'fontkit'],
 })

@@ -3,11 +3,16 @@ import { PDFPage } from 'pdf-lib';
 
 /** 输出纸张模式：按模板纸张裁切 / 按 A4 拼版 */
 type PdfLayoutMode = 'crop' | 'a4-tile';
+/** 插件额外的字体问题码：核心只负责声明校验，加载/字形覆盖失败由导出阶段产生 */
+type PdfFontIssueCode = FontIssue['code'] | 'FONT_LOAD_FAILED' | 'FONT_GLYPH_MISSING';
+interface PdfFontIssue extends Omit<FontIssue, 'code'> {
+    code: PdfFontIssueCode;
+}
 /** 字体声明校验失败或在线字体加载失败时抛出的结构化错误（阻断导出，不产出半成品 PDF） */
 declare class PdfFontValidationError extends Error {
     readonly code: "PDF_FONT_VALIDATION_ERROR";
-    readonly issues: readonly FontIssue[];
-    constructor(issues: readonly FontIssue[], message?: string);
+    readonly issues: readonly PdfFontIssue[];
+    constructor(issues: readonly PdfFontIssue[], message?: string);
 }
 interface PdfExportWarning {
     code: 'UNSUPPORTED_STYLE' | 'FONT_WEIGHT_MISSING' | 'FONT_ALIAS_CONFLICT' | 'FONT_GLYPH_MISSING' | 'CODE_RENDER_FAILED' | 'IMAGE_UNSUPPORTED' | 'TEMPLATE_EVAL_FAILED' | 'MIXED_PAGE_SIZES_TILED' | 'PAGE_EXCEEDS_A4';
@@ -230,4 +235,4 @@ declare const exportPdfPlugin: PrintExportPlugin;
 /** 模块加载时自动注册到 core 全局导出插件注册表 */
 declare const disposeExportPdfPlugin: () => void;
 
-export { type DrawCommand, type FontBytesLoader, type HtmlToPdfHookInput, MM_TO_PT, PLUGIN_ID, PLUGIN_VERSION, type PdfExportOptions, type PdfExportResult, type PdfExportWarning, PdfFontValidationError, type PdfLayoutMode, type ProbedBorderEdge, type ProbedPage, type RgbaColor, disposeExportPdfPlugin, drawSvgVectorOnPdfPage, exportPdfPlugin, exportToPdf, extractTextLineBoxes, mmToPt, mmToPx, parseCssColor, parseHexRgb, parseSvgVector, probeDocument, ptToMm, pxToMm, pxToPt };
+export { type DrawCommand, type FontBytesLoader, type HtmlToPdfHookInput, MM_TO_PT, PLUGIN_ID, PLUGIN_VERSION, type PdfExportOptions, type PdfExportResult, type PdfExportWarning, type PdfFontIssue, type PdfFontIssueCode, PdfFontValidationError, type PdfLayoutMode, type ProbedBorderEdge, type ProbedPage, type RgbaColor, disposeExportPdfPlugin, drawSvgVectorOnPdfPage, exportPdfPlugin, exportToPdf, extractTextLineBoxes, mmToPt, mmToPx, parseCssColor, parseHexRgb, parseSvgVector, probeDocument, ptToMm, pxToMm, pxToPt };
