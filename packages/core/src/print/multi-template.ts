@@ -89,7 +89,7 @@ export function mergeFontDeclarations(pages: TemplateData[]): PrintFontDeclarati
       const existing = byKey.get(key)
       if (!existing) {
         order.push(key)
-        byKey.set(key, { ...f })
+        byKey.set(key, f)
       } else if (f.aliases?.length) {
         const union = Array.from(new Set([...(existing.aliases ?? []), ...f.aliases]))
         byKey.set(key, { ...existing, aliases: union })
