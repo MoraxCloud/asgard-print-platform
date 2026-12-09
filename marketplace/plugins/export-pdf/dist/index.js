@@ -1620,6 +1620,7 @@ async function exportToPdf(input, options = {}) {
   let html = "";
   let pageSizesMm = [];
   let fallbackArtifact;
+  const hasDom = typeof document !== "undefined" && Boolean(document.body);
   if (hasHostHtml) {
     html = combineHostPagesHtml(input.pages);
     const defaultPaper = getPaperDimensions(templates[0]);
@@ -1627,6 +1628,30 @@ async function exportToPdf(input, options = {}) {
       widthMm: typeof p.widthMm === "number" && p.widthMm > 0 ? p.widthMm : defaultPaper.width,
       heightMm: typeof p.heightMm === "number" && p.heightMm > 0 ? p.heightMm : defaultPaper.height
     }));
+  } else if (hasDom) {
+    try {
+      const browserCore = await import("@worm-print-platform/core/browser");
+      const rendered = await browserCore.renderHtmlPages(
+        template,
+        input.printData ?? {},
+        options.baseUrl,
+        options.codeRenderer ?? browserCore.browserCodeRenderer,
+        { fontBaseUrl: options.fontBaseUrl }
+      );
+      html = rendered.html;
+      pageSizesMm = Array.from({ length: rendered.pageCount }, (_, idx) => {
+        const paper = rendered.pagePaperMm?.[idx] ?? rendered.paperMm;
+        return { widthMm: paper.width, heightMm: paper.height };
+      });
+    } catch {
+      fallbackArtifact = renderViaCoreFallback(
+        template,
+        input.printData ?? {},
+        options
+      );
+      html = fallbackArtifact.html;
+      pageSizesMm = fallbackArtifact.pageSizesMm;
+    }
   } else {
     fallbackArtifact = renderViaCoreFallback(
       template,
@@ -1670,7 +1695,6 @@ async function exportToPdf(input, options = {}) {
     emitWarning
   );
   let probedPages = [];
-  const hasDom = typeof document !== "undefined" && Boolean(document.body);
   if (hasDom) {
     const { css: iframeFontCss, revoke } = fontRegistry.buildIframeFontFaceCss();
     const maxWidthMm = pageSizesMm.length > 0 ? Math.max(...pageSizesMm.map((p) => p.widthMm)) : 210;

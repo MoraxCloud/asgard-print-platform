@@ -107,4 +107,52 @@ describe('dom-probe (happy-dom)', () => {
     const loaded = await PDFDocument.load(await res.blob.arrayBuffer())
     expect(loaded.getPageCount()).toBe(1)
   })
+
+  it('直接复用宿主单文档多页 HTML（pages[0].html + 各页尺寸）且不重复渲染', async () => {
+    const tpl: PrintTemplateData = {
+      name: '宿主多页复用',
+      paperSize: 'A4',
+      orientation: 'portrait',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      fonts: [{ family: 'TestFont', files: [{ url: 'https://cdn.example.com/test.ttf', weight: 400 }] }],
+      header: { height: 0, elements: [] },
+      footer: { height: 0, elements: [] },
+      elements: [
+        {
+          id: 't1',
+          type: 'text',
+          options: { left: 10, top: 10, width: 80, height: 10, fontFamily: 'TestFont', formatter: 'TEMPLATE-FALLBACK' },
+        },
+      ],
+    }
+
+    const multiPageHostHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>
+      <section class="print-page" style="width:210mm;height:297mm;position:relative;">
+        <div data-element-id="p1" style="position:absolute;left:10mm;top:10mm;width:80mm;height:10mm;font-family:&quot;TestFont&quot;;font-size:12pt;">HOST-PAGE-1</div>
+      </section>
+      <section class="print-page" style="width:297mm;height:210mm;position:relative;">
+        <div data-element-id="p2" style="position:absolute;left:10mm;top:10mm;width:80mm;height:10mm;font-family:&quot;TestFont&quot;;font-size:12pt;">HOST-PAGE-2</div>
+      </section>
+    </body></html>`
+
+    const res = await exportToPdf(
+      {
+        pages: [
+          { html: multiPageHostHtml, widthMm: 210, heightMm: 297 },
+          { html: '', widthMm: 297, heightMm: 210 },
+        ],
+        template: tpl,
+        printData: {},
+      },
+      { fontLoader: async () => DEMO_TTF_BYTES },
+    )
+
+    expect(res.pageCount).toBe(2)
+    expect(res.pageSizesMm).toEqual([
+      { widthMm: 210, heightMm: 297 },
+      { widthMm: 297, heightMm: 210 },
+    ])
+    const loaded = await PDFDocument.load(await res.blob.arrayBuffer())
+    expect(loaded.getPageCount()).toBe(2)
+  })
 })

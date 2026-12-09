@@ -489,13 +489,43 @@ export async function exportToPdf(
   let pageSizesMm: Array<{ widthMm: number; heightMm: number }> = []
   let fallbackArtifact: CoreFallbackArtifact | undefined
 
+  const hasDom = typeof document !== 'undefined' && Boolean(document.body)
+
   if (hasHostHtml) {
+    // 优先直接复用宿主已渲染的 HTML，绝不重复执行 core HTML 渲染管线
     html = combineHostPagesHtml(input.pages)
     const defaultPaper = getPaperDimensions(templates[0]!)
     pageSizesMm = input.pages.map(p => ({
       widthMm: typeof p.widthMm === 'number' && p.widthMm > 0 ? p.widthMm : defaultPaper.width,
       heightMm: typeof p.heightMm === 'number' && p.heightMm > 0 ? p.heightMm : defaultPaper.height,
     }))
+  } else if (hasDom) {
+    // 浏览器环境且宿主未传 HTML：复用 @worm-print-platform/core/browser 的两遍实测 HTML 管线，
+    // 保证与预览/打印走同一套分页、自动缩小、连续纸测高与码值渲染，不另起炉灶。
+    try {
+      const browserCore = await import('@worm-print-platform/core/browser')
+      const rendered = await browserCore.renderHtmlPages(
+        template,
+        (input.printData ?? {}) as Record<string, unknown>,
+        options.baseUrl,
+        options.codeRenderer ?? browserCore.browserCodeRenderer,
+        { fontBaseUrl: options.fontBaseUrl },
+      )
+      html = rendered.html
+      pageSizesMm = Array.from({ length: rendered.pageCount }, (_, idx) => {
+        const paper = rendered.pagePaperMm?.[idx] ?? rendered.paperMm
+        return { widthMm: paper.width, heightMm: paper.height }
+      })
+    } catch {
+      // 无完整浏览器布局引擎的轻量 DOM 环境（如 happy-dom）回退到 core 同构管线
+      fallbackArtifact = renderViaCoreFallback(
+        template,
+        (input.printData ?? {}) as Record<string, unknown>,
+        options,
+      )
+      html = fallbackArtifact.html
+      pageSizesMm = fallbackArtifact.pageSizesMm
+    }
   } else {
     fallbackArtifact = renderViaCoreFallback(
       template,
@@ -549,7 +579,6 @@ export async function exportToPdf(
 
   // 5. 浏览器环境走隐藏 iframe DOM 实测布局；纯 Node 无 DOM 环境走结构化回退
   let probedPages: ProbedPage[] = []
-  const hasDom = typeof document !== 'undefined' && Boolean(document.body)
 
   if (hasDom) {
     const { css: iframeFontCss, revoke } = fontRegistry.buildIframeFontFaceCss()
