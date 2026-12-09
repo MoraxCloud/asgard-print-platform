@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PrintFontDeclaration } from '@worm-print-platform/core'
 import { definePrintDesigner, type PrintDesignerElement } from '../print-designer'
 import { createDefaultTemplate } from '../core/default-template'
 
@@ -45,11 +46,11 @@ function font(family: string, url = `/fonts/${family.toLowerCase().replace(/\s+/
   return { family, files: [{ url }] }
 }
 
-function templateWith(fonts: ReturnType<typeof font>[]) {
+function templateWith(fonts: PrintFontDeclaration[]) {
   return { ...createDefaultTemplate(), fonts }
 }
 
-function multiTemplate(pages: ReturnType<typeof font>[][]) {
+function multiTemplate(pages: PrintFontDeclaration[][]) {
   return { version: 1, pages: pages.map(fonts => ({ ...createDefaultTemplate(), fonts })) }
 }
 
@@ -130,26 +131,54 @@ describe('print-designer 模板字体回退（effective fonts）', () => {
     expect(labels).toEqual(expect.arrayContaining(['Page One', 'Page Two', 'Shared']))
   })
 
-  it('显式注入 fonts 时覆盖模板声明：@font-face 与候选都只含宿主值', async () => {
+  it('显式注入 fonts 时与模板声明按 family 合并：宿主覆盖同 family、保留模板独有、aliases 取并集，且不写回模板 JSON', async () => {
     const el = mount()
-    el.template = templateWith([font('Template Serif', '/fonts/tpl-serif.woff2')])
-    el.fonts = [font('Host Sans', '/fonts/host-sans.woff2')]
+    el.template = templateWith([
+      font('Template Serif', '/fonts/tpl-serif.woff2'),
+      { family: 'Shared', label: '模板共享', aliases: ['OldAlias'], files: [{ url: '/fonts/tpl-shared.woff2' }] },
+    ])
+    el.fonts = [
+      font('Host Sans', '/fonts/host-sans.woff2'),
+      { family: 'Shared', label: '宿主共享', aliases: ['HostAlias'], files: [{ url: '/fonts/host-shared.woff2' }] },
+    ]
     const css = fontCss(el)
     expect(css).toContain('/fonts/host-sans.woff2')
-    expect(css).not.toContain('/fonts/tpl-serif.woff2')
+    expect(css).toContain('/fonts/tpl-serif.woff2')
+    expect(css).toContain('/fonts/host-shared.woff2')
+    expect(css).not.toContain('/fonts/tpl-shared.woff2')
     const labels = await openFontList(el)
     expect(labels).toContain('Host Sans')
-    expect(labels).not.toContain('Template Serif')
+    expect(labels).toContain('Template Serif')
+    expect(labels.some(l => l.includes('宿主共享'))).toBe(true)
     // 宿主契约不变：get fonts() 仍返回注入值
-    expect(el.fonts?.map(f => f.family)).toEqual(['Host Sans'])
+    expect(el.fonts?.map(f => f.family)).toEqual(['Host Sans', 'Shared'])
+    // §5.7：宿主 fonts 不写回模板 JSON
+    const saved = JSON.parse(el.getTemplateJson())
+    expect(saved.fonts.map((f: any) => f.family)).toEqual(['Template Serif', 'Shared'])
   })
 
-  it('宿主注入空数组同样优先：不再回退模板字体', () => {
+  it('宿主注入空数组时保留模板字体声明（不再吞并模板字体）', () => {
     const el = mount()
     el.template = templateWith([font('Template Serif', '/fonts/tpl-serif.woff2')])
     el.fonts = []
-    expect(fontCss(el)).toBe('')
-    expect(hostCss(el)).toBe('')
+    expect(fontCss(el)).toContain('/fonts/tpl-serif.woff2')
+  })
+
+  it('getFontIssues() 返回字体声明校验结果且不阻断编辑与保存', () => {
+    const el = mount()
+    el.template = {
+      paper: 'A4',
+      orientation: 'portrait',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      fonts: [{ family: 'OnlineFont', aliases: ['微软雅黑'], files: [{ url: 'https://cdn.example.com/a.ttf', weight: 400 }] }],
+      elements: [
+        { id: 't1', type: 'text', options: { left: 10, top: 10, width: 40, height: 10, fontFamily: '微软雅黑', testData: 'OK' } },
+        { id: 't2', type: 'text', options: { left: 10, top: 25, width: 40, height: 10, fontFamily: 'UndeclaredFont', testData: 'Bad' } },
+      ],
+    }
+    const issues = el.getFontIssues()
+    expect(issues.some(i => i.code === 'FONT_UNDECLARED' && i.elementId === 't2')).toBe(true)
+    expect(issues.some(i => i.elementId === 't1')).toBe(false)
   })
 
   it('preferInstalledFonts 探测按模板回退字体进行（与 @font-face 同源）', () => {

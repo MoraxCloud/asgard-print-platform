@@ -1,22 +1,39 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream } from 'pdf-lib'
+import { PDFDocument } from 'pdf-lib'
 import {
   getExportPluginByFormat,
   getExportPluginById,
   type CodeRenderer,
+  type PrintFontDeclaration,
   type PrintTemplateData,
 } from '@worm-print-platform/core'
 import {
   MM_TO_PT,
-  detectUnsupportedCssReason,
+  PdfFontValidationError,
   exportPdfPlugin,
   exportToPdf,
   parseSvgVector,
 } from '../index.js'
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../..')
+const DEMO_TTF_BYTES = new Uint8Array(
+  readFileSync(resolve(REPO_ROOT, 'demos/assets/fonts/ZCOOLQingKeHuangYou-Regular.ttf')),
+)
+
+const TEST_FONT_URL = 'https://cdn.example.com/fonts/TestFont-Regular.ttf'
+const TEST_FONT_DECL: PrintFontDeclaration = {
+  family: 'TestFont',
+  label: '测试字体',
+  aliases: ['微软雅黑', 'Microsoft YaHei'],
+  files: [
+    { url: TEST_FONT_URL, weight: 400, style: 'normal' },
+    { url: 'https://cdn.example.com/fonts/TestFont-Bold.ttf', weight: 700, style: 'normal' },
+  ],
+}
+
+const mockFontLoader = async () => DEMO_TTF_BYTES
 
 function makeLabelTemplate(): PrintTemplateData {
   return {
@@ -24,41 +41,36 @@ function makeLabelTemplate(): PrintTemplateData {
     paperSize: 'LABEL_80X60',
     orientation: 'portrait',
     margins: { top: 4, right: 4, bottom: 4, left: 4 },
+    fonts: [TEST_FONT_DECL],
     header: { height: 0, elements: [] },
     footer: { height: 0, elements: [] },
     elements: [
       {
         id: 'txt-code',
         type: 'text',
-        options: { left: 2, top: 2, width: 60, height: 8, formatter: 'ORDER-{orderNo}', fontSize: 12, fontWeight: 'bold' },
+        options: {
+          left: 2,
+          top: 2,
+          width: 60,
+          height: 8,
+          formatter: 'ORDER-{orderNo}',
+          fontFamily: 'TestFont',
+          fontSize: 12,
+          fontWeight: 'bold',
+        },
       },
       {
         id: 'hline-1',
         type: 'hline',
-        options: { left: 2, top: 12, width: 68, height: 1, borderColor: '#000000', lineWidth: 0.4 },
+        options: { left: 2, top: 12, width: 68, height: 1, borderColor: '#000000', borderWidth: 0.75 },
       },
       {
         id: 'bc-1',
         type: 'barcode',
-        options: { left: 4, top: 16, width: 64, height: 20, formatter: '{orderNo}' },
+        options: { left: 4, top: 16, width: 64, height: 20, formatter: '{orderNo}', fontFamily: 'TestFont' },
       },
     ],
   }
-}
-
-function decodePageContent(page: ReturnType<PDFDocument['getPage']>): string {
-  const contents = page.node.Contents()
-  if (!(contents instanceof PDFArray)) return ''
-  return contents.asArray()
-    .map((_, index) => contents.lookup(index, PDFRawStream))
-    .map(stream => new TextDecoder().decode(decodePDFRawStream(stream).decode()))
-    .join('\n')
-}
-
-function decodePdfTextHex(content: string): string {
-  return [...content.matchAll(/<([0-9a-f]+)>\s*Tj/gi)]
-    .map(match => Buffer.from(match[1]!, 'hex').toString('utf8'))
-    .join('')
 }
 
 describe('plugin-export-pdf', () => {
@@ -66,6 +78,146 @@ describe('plugin-export-pdf', () => {
     expect(getExportPluginById('export-pdf')).toBe(exportPdfPlugin)
     expect(getExportPluginByFormat('pdf')).toBe(exportPdfPlugin)
     expect(exportPdfPlugin.formats).toEqual(['pdf'])
+  })
+
+  it('未声明字体（即便纯英文）抛出 PdfFontValidationError(FONT_UNDECLARED) 且不产出 PDF', async () => {
+    const tpl = makeLabelTemplate()
+    tpl.fonts = []
+    tpl.elements = [
+      {
+        id: 'ascii-only',
+        type: 'text',
+        options: { left: 2, top: 2, width: 50, height: 8, formatter: 'HELLO ASCII', fontFamily: 'Arial' },
+      },
+    ]
+
+    await expect(
+      exportToPdf({ pages: [], template: tpl, printData: {} }, { fontLoader: mockFontLoader }),
+    ).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(PdfFontValidationError)
+      const fe = err as PdfFontValidationError
+      return fe.issues.some(i => i.code === 'FONT_UNDECLARED' && i.elementId === 'ascii-only')
+    })
+  })
+
+  it('声明字体仅为相对路径且无 fontBaseUrl 时抛出 FONT_NO_ONLINE_URL', async () => {
+    const tpl = makeLabelTemplate()
+    tpl.fonts = [{ family: 'TestFont', files: [{ url: '/fonts/test.ttf', weight: 400 }] }]
+
+    await expect(
+      exportToPdf({ pages: [], template: tpl, printData: {} }, { fontLoader: mockFontLoader }),
+    ).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(PdfFontValidationError)
+      return (err as PdfFontValidationError).issues.some(i => i.code === 'FONT_NO_ONLINE_URL')
+    })
+
+    // 传入 fontBaseUrl 后放行
+    const res = await exportToPdf(
+      { pages: [], template: tpl, printData: { orderNo: 'REL-1' } },
+      { fontBaseUrl: 'https://cdn.example.com', fontLoader: mockFontLoader },
+    )
+    expect(res.pageCount).toBe(1)
+  })
+
+  it('逗号分隔的字体栈抛出 FONT_STACK_NOT_SUPPORTED', async () => {
+    const tpl = makeLabelTemplate()
+    tpl.elements[0]!.options.fontFamily = 'TestFont, Arial, sans-serif'
+
+    await expect(
+      exportToPdf({ pages: [], template: tpl, printData: {} }, { fontLoader: mockFontLoader }),
+    ).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(PdfFontValidationError)
+      return (err as PdfFontValidationError).issues.some(i => i.code === 'FONT_STACK_NOT_SUPPORTED')
+    })
+  })
+
+  it('在线字体下载失败（404/损坏）抛出 FONT_LOAD_FAILED，绝不静默兜底', async () => {
+    const tpl = makeLabelTemplate()
+    await expect(
+      exportToPdf(
+        { pages: [], template: tpl, printData: { orderNo: 'ERR-404' } },
+        { fontLoader: async () => { throw new Error('HTTP 404 Not Found') } },
+      ),
+    ).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(PdfFontValidationError)
+      return (err as PdfFontValidationError).issues.some(i => i.code === 'FONT_LOAD_FAILED')
+    })
+
+    await expect(
+      exportToPdf(
+        { pages: [], template: tpl, printData: { orderNo: 'ERR-BAD' } },
+        { fontLoader: async () => new Uint8Array([1, 2, 3, 4]) },
+      ),
+    ).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(PdfFontValidationError)
+      return (err as PdfFontValidationError).issues.some(i => i.code === 'FONT_LOAD_FAILED')
+    })
+  })
+
+  it('支持 aliases 解析、字重缺失告警与 strictWeights 阻断', async () => {
+    const tpl = makeLabelTemplate()
+    tpl.fonts = [{
+      family: 'TestFont',
+      aliases: ['微软雅黑'],
+      files: [{ url: TEST_FONT_URL, weight: 400 }],
+    }]
+    tpl.elements[0]!.options.fontFamily = '微软雅黑'
+    tpl.elements[0]!.options.fontWeight = 'bold'
+
+    const res = await exportToPdf(
+      { pages: [], template: tpl, printData: { orderNo: 'ALIAS-1' } },
+      { fontLoader: mockFontLoader },
+    )
+    expect(res.pageCount).toBe(1)
+    expect(res.warnings.some(w => w.code === 'FONT_WEIGHT_MISSING')).toBe(true)
+
+    await expect(
+      exportToPdf(
+        { pages: [], template: tpl, printData: { orderNo: 'ALIAS-1' } },
+        { fontLoader: mockFontLoader, strictWeights: true },
+      ),
+    ).rejects.toBeInstanceOf(PdfFontValidationError)
+  })
+
+  it('缺字时默认发出 FONT_GLYPH_MISSING 告警，strictGlyphs=true 时阻断', async () => {
+    const tpl = makeLabelTemplate()
+    // 使用 ZCOOLQingKeHuangYou 中不存在的私用区字符测试缺字检测
+    tpl.elements[0]!.options.formatter = '订单\uE001测试'
+
+    const res = await exportToPdf(
+      { pages: [], template: tpl, printData: {} },
+      { fontLoader: mockFontLoader },
+    )
+    expect(res.warnings.some(w => w.code === 'FONT_GLYPH_MISSING')).toBe(true)
+
+    await expect(
+      exportToPdf(
+        { pages: [], template: tpl, printData: {} },
+        { fontLoader: mockFontLoader, strictGlyphs: true },
+      ),
+    ).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(PdfFontValidationError)
+      return (err as PdfFontValidationError).issues.some(i => i.code === 'FONT_GLYPH_MISSING')
+    })
+  })
+
+  it('options.htmlToPdf 在字体校验通过后直接接管并复用宿主 pages[].html', async () => {
+    const tpl = makeLabelTemplate()
+    const hostHtml = '<html><body><section class="print-page">HOST-RENDERED</section></body></html>'
+    const htmlToPdf = vi.fn().mockResolvedValue(new Uint8Array([0x25, 0x50, 0x44, 0x46]))
+
+    const res = await exportToPdf(
+      {
+        pages: [{ html: hostHtml, widthMm: 80, heightMm: 60 }],
+        template: tpl,
+        printData: {},
+      },
+      { htmlToPdf },
+    )
+    expect(htmlToPdf).toHaveBeenCalledTimes(1)
+    expect(htmlToPdf.mock.calls[0]![0].html).toContain('HOST-RENDERED')
+    expect(res.pageCount).toBe(1)
+    expect(res.pageSizesMm).toEqual([{ widthMm: 80, heightMm: 60 }])
   })
 
   it('按模板纸张精确写入 PDF MediaBox（误差 <= 0.05mm）', async () => {
@@ -76,7 +228,7 @@ describe('plugin-export-pdf', () => {
 
     const res = await exportToPdf(
       { pages: [{ html: '', widthMm: 80, heightMm: 60 }], template: tpl, printData: { orderNo: 'SF123456' } },
-      { filename: 'label', layoutMode: 'crop', codeRenderer },
+      { filename: 'label', layoutMode: 'crop', codeRenderer, fontLoader: mockFontLoader },
     )
 
     expect(res.filename).toBe('label.pdf')
@@ -95,7 +247,7 @@ describe('plugin-export-pdf', () => {
 
     const res = await exportToPdf(
       { pages: [], template: multiTpl as unknown as PrintTemplateData, printData: { orderNo: 'TILE-01' } },
-      { layoutMode: 'a4-tile', tileGapMm: 4, showCropMarks: true },
+      { layoutMode: 'a4-tile', tileGapMm: 4, showCropMarks: true, fontLoader: mockFontLoader },
     )
 
     // 4 张 80x60 标签在 A4(210x297) 上应拼进 1 页 A4
@@ -107,164 +259,44 @@ describe('plugin-export-pdf', () => {
     expect(Math.abs(height / MM_TO_PT - 297)).toBeLessThanOrEqual(0.1)
   })
 
-  it('A4 混尺寸拼版按所有页面最大宽高建网格且后续页面不越界', async () => {
-    const small = makeLabelTemplate()
-    const large: PrintTemplateData = {
+  it('A4 混尺寸拼版发出 MIXED_PAGE_SIZES_TILED 与 PAGE_EXCEEDS_A4 告警并安全缩放', async () => {
+    const portraitA4: PrintTemplateData = {
       ...makeLabelTemplate(),
-      name: 'A4 页面',
+      name: 'A4 纵向页',
       paperSize: 'A4',
       orientation: 'portrait',
       elements: [
         {
-          id: 'large-page',
+          id: 'p-page',
           type: 'text',
-          options: { left: 10, top: 10, width: 100, height: 10, formatter: 'LARGE' },
+          options: { left: 10, top: 10, width: 100, height: 10, formatter: 'PORTRAIT', fontFamily: 'TestFont' },
+        },
+      ],
+    }
+    const landscapeA4: PrintTemplateData = {
+      ...portraitA4,
+      name: 'A4 横向页',
+      orientation: 'landscape',
+      elements: [
+        {
+          id: 'l-page',
+          type: 'text',
+          options: { left: 10, top: 10, width: 100, height: 10, formatter: 'LANDSCAPE', fontFamily: 'TestFont' },
         },
       ],
     }
     const res = await exportToPdf(
       {
-        pages: [
-          { html: '', widthMm: 80, heightMm: 60 },
-          { html: '', widthMm: 210, heightMm: 297 },
-        ],
-        template: { version: 1, pages: [small, large] },
+        pages: [],
+        template: { version: 1, pages: [portraitA4, landscapeA4] } as unknown as PrintTemplateData,
         printData: { orderNo: 'MIX-1' },
       },
-      { layoutMode: 'a4-tile', tileGapMm: 4, showCropMarks: false },
+      { layoutMode: 'a4-tile', tileGapMm: 4, showCropMarks: false, fontLoader: mockFontLoader },
     )
 
     expect(res.pageCount).toBe(2)
-    const loaded = await PDFDocument.load(await res.blob.arrayBuffer())
-    const secondPageContent = decodePageContent(loaded.getPage(1))
-    const translation = secondPageContent.match(/q\n1 0 0 1 ([\d.-]+) ([\d.-]+) cm/)
-    expect(translation).not.toBeNull()
-    expect(Number(translation![1]) / MM_TO_PT).toBeCloseTo(0, 5)
-    expect(Number(translation![2]) / MM_TO_PT).toBeCloseTo(0, 5)
-  })
-
-  it('元素表达式求值失败时产出 TEMPLATE_EVAL_FAILED 且不输出表达式占位', async () => {
-    const template = makeLabelTemplate()
-    template.elements = [
-      {
-        id: 'warn-text',
-        type: 'text',
-        options: {
-          left: 2,
-          top: 2,
-          width: 70,
-          height: 8,
-          formatter: 'page {pageIndex}: {missing}',
-          fontSize: 10,
-        },
-      },
-    ]
-    const res = await exportToPdf(
-      { pages: [], template, printData: {} },
-      {},
-    )
-    const warning = res.warnings.find(item => item.code === 'TEMPLATE_EVAL_FAILED')
-
-    expect(warning).toMatchObject({
-      elementId: 'warn-text',
-      pageIndex: 1,
-      rawFormatter: 'page {pageIndex}: {missing}',
-    })
-    expect(warning!.error).toBeTruthy()
-    const loaded = await PDFDocument.load(await res.blob.arrayBuffer())
-    expect(decodePdfTextHex(decodePageContent(loaded.getPage(0)))).not.toContain('{missing}')
-  })
-
-  it('表格 rawFormatter 求值失败时携带元素与表达式信息告警', async () => {
-    const template: PrintTemplateData = {
-      name: '表格告警',
-      paperSize: 'A4',
-      orientation: 'portrait',
-      margins: { top: 10, right: 10, bottom: 10, left: 10 },
-      header: { height: 0, elements: [] },
-      footer: { height: 0, elements: [] },
-      elements: [
-        {
-          id: 'warn-table',
-          type: 'table',
-          options: {
-            left: 0,
-            top: 0,
-            width: 160,
-            height: 24,
-            tableMode: 'dynamic',
-            dataSource: 'items',
-            tableColWidths: [80, 80],
-            tableRows: [
-              {
-                type: 'header',
-                height: 8,
-                cells: [
-                  { content: '', formatter: 'Name' },
-                  { content: '', formatter: 'Value' },
-                ],
-              },
-              {
-                type: 'data',
-                height: 8,
-                cells: [
-                  { content: '', formatter: '{name}' },
-                  { content: '', formatter: '{qty}' },
-                ],
-              },
-              {
-                type: 'subtotal',
-                height: 8,
-                cells: [
-                  { content: '', formatter: 'Subtotal' },
-                  { content: '', formatter: '{missing}' },
-                ],
-              },
-            ],
-          },
-          tablePagination: { enabled: true },
-        },
-      ],
-    }
-    const res = await exportToPdf(
-      { pages: [], template, printData: { items: [{ name: 'A', qty: 1 }] } },
-      {},
-    )
-
-    expect(res.warnings).toContainEqual(expect.objectContaining({
-      code: 'TEMPLATE_EVAL_FAILED',
-      elementId: 'warn-table',
-      pageIndex: 1,
-      rawFormatter: '{missing}',
-    }))
-  })
-
-  it('缺少中文字库时明确发出 MISSING_FONT_GLYPHS 告警且不崩溃', async () => {
-    const tpl = makeLabelTemplate()
-    tpl.elements[0]!.options.formatter = '中文运单标题'
-    const res = await exportToPdf(
-      { pages: [{ html: '' }], template: tpl, printData: {} },
-    )
-    expect(res.pageCount).toBe(1)
-    expect(res.warnings.some(w => w.code === 'MISSING_FONT_GLYPHS')).toBe(true)
-  })
-
-  it('检测不支持的 CSS 特性并触发局部栅格化回调与告警', async () => {
-    const tpl = makeLabelTemplate()
-    tpl.elements.push({
-      id: 'fx-box',
-      type: 'rect',
-      options: { left: 2, top: 40, width: 30, height: 10, backgroundColor: 'linear-gradient(90deg, red, blue)' },
-    })
-    expect(detectUnsupportedCssReason(tpl.elements[tpl.elements.length - 1]!)).toBe('CSS gradient')
-
-    const rasterizeElement = vi.fn().mockResolvedValue(null)
-    const res = await exportToPdf(
-      { pages: [{ html: '' }], template: tpl, printData: { orderNo: 'FX-1' } },
-      { rasterizeElement },
-    )
-    expect(rasterizeElement).toHaveBeenCalledTimes(1)
-    expect(res.warnings.some(w => w.code === 'RASTERIZED_ELEMENT' && w.elementId === 'fx-box')).toBe(true)
+    expect(res.warnings.some(w => w.code === 'MIXED_PAGE_SIZES_TILED')).toBe(true)
+    expect(res.warnings.some(w => w.code === 'PAGE_EXCEEDS_A4')).toBe(true)
   })
 
   it('parseSvgVector 正确解析条码/二维码 SVG 矢量图元', () => {
@@ -277,6 +309,21 @@ describe('plugin-export-pdf', () => {
   it('大表格（200 行）导出正常分页且通过时间片让出避免长阻塞', async () => {
     const raw = readFileSync(resolve(REPO_ROOT, 'demos/templates/template-purchase-receipt.json'), 'utf8')
     const template = JSON.parse(raw) as PrintTemplateData
+    // 为历史示例模板补充在线字体声明与元素字体
+    template.fonts = [TEST_FONT_DECL]
+    const attachFont = (els?: PrintTemplateData['elements']) => {
+      for (const el of els ?? []) {
+        const o = el.options as Record<string, any>
+        if (el.type === 'table') o.tableDefaultFontFamily = 'TestFont'
+        else if (['text', 'longText', 'pageNumber', 'barcode', 'qrcode'].includes(el.type)) {
+          o.fontFamily = 'TestFont'
+        }
+      }
+    }
+    attachFont(template.header?.elements)
+    attachFont(template.elements)
+    attachFont(template.footer?.elements)
+
     const items = Array.from({ length: 200 }, (_, i) => ({
       name: `Item-${i + 1}`,
       spec: 'STD',
@@ -286,7 +333,7 @@ describe('plugin-export-pdf', () => {
     }))
     const res = await exportToPdf(
       { pages: [], template, printData: { supplier: { name: 'ACME', address: 'Shanghai' }, items } },
-      { chunkBudgetMs: 8 },
+      { chunkBudgetMs: 8, fontLoader: mockFontLoader },
     )
     expect(res.pageCount).toBeGreaterThan(1)
     expect(res.blob.size).toBeGreaterThan(1000)

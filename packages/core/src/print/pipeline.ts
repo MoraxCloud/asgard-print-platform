@@ -1,5 +1,10 @@
 import { bindData } from '../render/data-binder.js'
-import { filterFontDeclarations } from './fonts.js'
+import {
+  collectFontIssues,
+  filterFontDeclarations,
+  isBlockingFontIssue,
+  mergeHostAndTemplateFonts,
+} from './fonts.js'
 import { generateHtml } from '../render/html-generator.js'
 import { paginate } from '../render/pagination-engine.js'
 import { compactDynamicLayout } from '../render/dynamic-layout.js'
@@ -35,8 +40,22 @@ import { computeTileLayout } from './tiling.js'
 import { composeMultiPageDocument, normalizeTemplate } from './multi-template.js'
 import type { MultiPageCopyInput } from './multi-template.js'
 
-/** 宿主开启本机字体优先时，剔除已装同名体的声明；测量趟与最终趟共用同一份 bound */
+/** 合并宿主字体声明、执行字体校验，并在开启本机字体优先时剔除已装同名体 */
 function applyFontPreference(bound: TemplateData, job: PrintJob): void {
+  if (job.fonts?.length) {
+    bound.fonts = mergeHostAndTemplateFonts(bound.fonts, job.fonts)
+  }
+  const issues = collectFontIssues(bound, {
+    fontBaseUrl: job.fontBaseUrl ?? job.baseUrl,
+  })
+  const blocking = issues.filter(i => isBlockingFontIssue(i))
+  if (blocking.length > 0) {
+    const summary = blocking.map(i => `[${i.code}] ${i.message}`).join('; ')
+    if (job.strictFonts === true) {
+      throw new Error(`字体声明校验失败：${summary}`)
+    }
+    console.warn(`[worm-print] 字体声明告警：${summary}`)
+  }
   if (job.preferInstalledFonts !== true) return
   bound.fonts = filterFontDeclarations(bound.fonts, job.installedFontFamilies ?? [])
 }

@@ -18,7 +18,7 @@ import {
   buildPageRuleCss,
   COPY_BREAK_CSS,
 } from '../render/css-builder.js'
-import { buildFontFaceCss } from './fonts.js'
+import { buildFontFaceCss, normalizeFontQuery } from './fonts.js'
 import type { PrintFontDeclaration } from './fonts.js'
 
 /** 页面名用于错误上下文：`第 N 页「封面」` */
@@ -76,21 +76,27 @@ export function isMultiPageTemplate(
 }
 
 /**
- * 合并各页模板的字体声明：按 font-family 名去重，保留首个。
+ * 合并各页模板的字体声明：按 normalizeFontQuery(family) 去重，保留首个声明的主配置并合并 aliases 并集。
  * 三端据此生成同一份 @font-face，不依赖各端系统字体。
  */
 export function mergeFontDeclarations(pages: TemplateData[]): PrintFontDeclaration[] {
-  const seen = new Set<string>()
-  const merged: PrintFontDeclaration[] = []
+  const byKey = new Map<string, PrintFontDeclaration>()
+  const order: string[] = []
   for (const p of pages) {
     for (const f of p.fonts ?? []) {
-      const key = f.family
-      if (seen.has(key)) continue
-      seen.add(key)
-      merged.push(f)
+      const key = normalizeFontQuery(f.family)
+      if (!key) continue
+      const existing = byKey.get(key)
+      if (!existing) {
+        order.push(key)
+        byKey.set(key, { ...f })
+      } else if (f.aliases?.length) {
+        const union = Array.from(new Set([...(existing.aliases ?? []), ...f.aliases]))
+        byKey.set(key, { ...existing, aliases: union })
+      }
     }
   }
-  return merged
+  return order.map(k => byKey.get(k)!)
 }
 
 /** 多页面模板单份产物（对应一份业务数据） */

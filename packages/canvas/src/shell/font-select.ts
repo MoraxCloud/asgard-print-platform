@@ -12,7 +12,7 @@
 //   永远不会成为可提交行；空清单、无匹配、未知旧值只出不可提交提示，不改写 options.fontFamily。
 import { trG } from './controls.js'
 import {
-  filterFontOptions, findFontOption, fontOptionLabel, normalizeFontCatalog,
+  filterFontOptions, findFontOption, fontOptionLabel, normalizeFontCatalog, resolveFontDeclaration,
 } from '@worm-print-platform/core'
 import type { FontCatalogOption, PrintFontDeclaration } from '@worm-print-platform/core'
 import { resolveOverlayPlacement } from '@worm-print-platform/core/designer'
@@ -71,21 +71,32 @@ export function renderFontSelect(opts: FontSelectOptions): HTMLElement {
   const placeholder = opts.placeholder ?? trG( 'fontSelect.k51')
   const listId = `font-select-list-${opts.id}`
 
+  /** 若当前值是某声明字体的别名，归一化到主 family（下拉仍只列主 family，回写始终用主 family） */
+  const canonicalOf = (family?: string): string => {
+    const key = family?.trim()
+    if (!key) return ''
+    const decls = (opts.fonts ?? []).filter(
+      (f): f is PrintFontDeclaration => Boolean(f && typeof f === 'object' && 'files' in f),
+    )
+    return resolveFontDeclaration(key, decls)?.family ?? key
+  }
+
   /** 展示名：宿主声明了 label 的字体在输入框里显示 label，写入模板的始终是族名 */
   const toDisplayName = (family?: string): string => {
-    const key = family?.trim()
+    const key = canonicalOf(family)
     if (!key) return ''
     return findFontOption(catalog, key)?.label ?? key
   }
   /** 当前值不在声明字体内时（如导入旧模板）保留一行提示，避免误以为被清掉 */
   const unknownFamily = (): string => {
-    const current = opts.value?.trim()
-    if (!current) return ''
-    return findFontOption(catalog, current) ? '' : current
+    const raw = opts.value?.trim()
+    if (!raw) return ''
+    const key = canonicalOf(raw)
+    return findFontOption(catalog, key) ? '' : raw
   }
 
   const rows = (query: string): FontRow[] => {
-    const current = (opts.value ?? '').trim()
+    const current = canonicalOf(opts.value)
     const make = (kind: FontRowKind, key: string, label: string, value?: string): FontRow => ({
       kind, key, label, value,
       // 提示行不参与选中态：它们不可提交，标成 selected 会误导读屏

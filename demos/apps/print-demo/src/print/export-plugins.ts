@@ -55,13 +55,13 @@ export function resolveExportPlugin(format: ExportFormat): PrintExportPlugin {
   return plugin
 }
 
-/** 按浏览器链路渲染一次，拿到逐物理页纸面尺寸，作为导出插件的 pages 输入 */
+/** 按浏览器链路渲染一次，拿到完整 HTML 与逐物理页纸面尺寸，供导出插件直接复用（不重复渲染 HTML） */
 export async function renderPagesForExport(
   template: PrintTemplateData,
   printData: Record<string, unknown> | Record<string, unknown>[],
   baseUrl?: string,
 ): Promise<RenderedPage[]> {
-  const { pageCount, paperMm, pagePaperMm } = await renderHtmlPages(
+  const { html, pageCount, paperMm, pagePaperMm } = await renderHtmlPages(
     template,
     printData,
     baseUrl,
@@ -69,7 +69,7 @@ export async function renderPagesForExport(
   )
   return Array.from({ length: pageCount }, (_, index) => {
     const paper = pagePaperMm?.[index] ?? paperMm
-    return { html: '', widthMm: paper.width, heightMm: paper.height }
+    return { html: index === 0 ? html : '', widthMm: paper.width, heightMm: paper.height }
   })
 }
 
@@ -118,7 +118,11 @@ function buildPluginOptions(
     }
   }
   if (format === 'pdf') {
-    return { ...base, ...(options.layoutMode ? { layoutMode: options.layoutMode } : {}) }
+    return {
+      ...base,
+      ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}),
+      ...(options.layoutMode ? { layoutMode: options.layoutMode } : {}),
+    }
   }
   return {
     ...base,

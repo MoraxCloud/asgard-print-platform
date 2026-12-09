@@ -1,9 +1,11 @@
 {
   "export-pdf": {
     "export-pdf.name": "PDF Export Plugin",
-    "export-pdf.description": "Pure frontend vector PDF export with font subsetting, vector barcodes/QR codes, crop and A4 tiling modes",
-    "export-pdf.warning.missingFont": "Font \"{family}\" has no embeddable bytes; non-ASCII text recorded as missing glyph warning",
-    "export-pdf.warning.rasterized": "Element ({type}#{id}) uses unsupported CSS ({reason}); locally rasterized",
-    "export-pdf.warning.imageUnsupported": "Image element ({id}) could not be decoded as PNG/JPEG and was skipped"
+    "export-pdf.description": "Pure frontend vector PDF export using host HTML DOM layout probing and strict online font declaration validation, with font subsetting, vector barcodes/QR codes, crop and A4 tiling modes",
+    "export-pdf.warning.unsupportedStyle": "Element ({id}) uses unsupported CSS ({reason}); skipped",
+    "export-pdf.warning.fontWeightMissing": "Font \"{family}\" is missing the requested weight; fell back to nearest declared weight",
+    "export-pdf.warning.fontAliasConflict": "Conflicting font alias declarations detected; first declaration wins",
+    "export-pdf.warning.fontGlyphMissing": "Font \"{family}\" is missing glyphs for some characters",
+    "export-pdf.warning.imageUnsupported": "Image element ({id}) could not be decoded as PNG/JPEG/SVG and was skipped"
   }
 }

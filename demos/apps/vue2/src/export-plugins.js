@@ -15,24 +15,25 @@ export const EXPORT_FORMATS = [
 ]
 
 /**
- * 渲染一次拿到逐物理页纸面尺寸，作为导出插件的 pages 输入。
- * 插件的 html 字段不参与解析，只需纸面宽高就能与预览/打印同口径。
+ * 渲染一次拿到完整 HTML 与逐物理页纸面尺寸，作为导出插件的 pages 输入；
+ * PDF 插件直接复用该 HTML 实测排版，避免二次渲染导致与预览不一致。
  */
 async function resolveExportPages(templateJson, printData, baseUrl) {
-  const { pageCount, paperMm, pagePaperMm } = await renderHtmlPages(
+  const { html, pageCount, paperMm, pagePaperMm } = await renderHtmlPages(
     templateJson, printData, baseUrl, browserCodeRenderer,
   )
   return Array.from({ length: pageCount }, (_, index) => {
     const paper = pagePaperMm?.[index] ?? paperMm
-    return { html: '', widthMm: paper.width, heightMm: paper.height }
+    return { html: index === 0 ? html : '', widthMm: paper.width, heightMm: paper.height }
   })
 }
 
 /** 只透传当前格式关心的选项，避免把无关键塞给插件 */
-function buildPluginOptions(format, filename) {
+function buildPluginOptions(format, filename, baseUrl) {
   const options = {}
   if (filename) options.filename = filename
   if (format === 'xlsx') options.nonTableStrategy = 'warn'
+  if (format === 'pdf' && baseUrl) options.baseUrl = baseUrl
   return options
 }
 
@@ -51,7 +52,7 @@ export async function exportDocument(format, templateJson, printData, baseUrl) {
     const data = Array.isArray(printData) ? (printData[0] ?? {}) : printData
     const result = await plugin.export(
       { pages, template: templateJson, printData: data },
-      buildPluginOptions(format),
+      buildPluginOptions(format, undefined, baseUrl),
     )
     downloadBlob(result.filename, result.blob)
     return result

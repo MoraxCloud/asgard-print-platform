@@ -3,6 +3,7 @@
 
 // type-only：仅借用批量数据联合类型，编译后擦除，无运行时模块依赖
 import type { PrintDataInput } from '../print/normalize-print-data.js'
+import type { PrintFontDeclaration } from '../print/fonts.js'
 
 // ─── 纸张 ───
 
@@ -321,6 +322,10 @@ export interface RenderRequest {
   baseUrl?: string
   /** 相对路径字体基址；缺省回落 `baseUrl`（缺省时二者同域），传空串表示不拼接 */
   fontBaseUrl?: string
+  /** 宿主字体声明（与模板 fonts 按 family 合并） */
+  fonts?: readonly PrintFontDeclaration[]
+  /** 严格字体校验：true 时命中阻断级 FontIssue 直接抛错；缺省 false 仅警告 */
+  strictFonts?: boolean
   /** 是否启用本机已装同名体优先；缺省 false */
   preferInstalledFonts?: boolean
   /** 宿主探测到的本机已装字体族名；为空表示全部保留 URL 字体 */

@@ -8,6 +8,7 @@ import type {
   TemplateData,
 } from '../render/types.js'
 import type { PrintDataInput } from './normalize-print-data.js'
+import type { PrintFontDeclaration } from './fonts.js'
 
 /** 物理尺寸（毫米）；三端与协议的公共纸尺寸表示 */
 export interface PaperMm {
@@ -63,11 +64,14 @@ export interface PrintJob {
   printData?: PrintDataInput
   /** 相对路径图片基址 */
   baseUrl?: string
-  /**
-   * 相对路径字体基址；缺省回落 `baseUrl`，传空串表示不拼接（浏览器端按文档 origin 解析）。
+  /** 相对路径字体基址；缺省回落 `baseUrl`，传空串表示不拼接（浏览器端按文档 origin 解析）。
    * 出图端必须能访问解析后的字体地址，否则声明字体会静默回退到系统字体。
    */
   fontBaseUrl?: string
+  /** 宿主字体声明（与模板 fonts 按 family 合并，宿主覆盖同名 family、保留模板独有、aliases 取并集） */
+  fonts?: readonly PrintFontDeclaration[]
+  /** 严格字体校验：true 时命中阻断级 FontIssue（缺声明/无在线 URL/字体栈）直接抛错；缺省 false 仅 console.warn */
+  strictFonts?: boolean
   /** 是否启用本机已装同名体优先；缺省 false，存量行为不变 */
   preferInstalledFonts?: boolean
   /** 宿主探测到的本机已装字体族名；为空表示本机无已装字体，全部保留 URL 字体 */
