@@ -1,4 +1,4 @@
-// 端到端：分页表格末片没有压住下方签名时，签名在续页仍按设计 top 落位。
+// 端到端：分页表格末片低于设计底边时，签名在续页贴合实底并保持设计间隙。
 // 用真实 Chromium 跑完整测量→分页→HTML 链路，同时核对元素 section 与 DOM 几何。
 import { describe, it, expect } from 'vitest'
 import { createDomHostRuntime, prepareDocument } from '@worm-print-platform/core'
@@ -72,12 +72,14 @@ async function openPrintPage(page: Page, html: string): Promise<void> {
 }
 
 describe('分页表格下方签名位置', () => {
-  it('末片未压住签名时，签名在续页保持设计 top', async () => {
+  it('末片低于设计底边时，签名贴合实底并保持设计间隙', async () => {
     const prepared = await prepareDocument({ templateJson: tailTemplate(), printData: DATA }, runtime)
     expect(prepared.pageCount).toBe(2)
 
     const signSection = prepared.pageLayouts[1]!.sections.find(s => s.elementId === 'sign')
-    expect(signSection).toMatchObject({ type: 'element', renderTop: SIGN_TOP })
+    // 设计间隙 44.21（100.21 − 表格设计底 56），末片实底 18（重复表头 8 + 1 行 10）→ 62.21
+    expect(signSection).toMatchObject({ type: 'element' })
+    expect(signSection!.renderTop).toBeCloseTo(62.21, 1)
     expect(prepared.pageLayouts[1]!.sections.some(s => s.elementId === 'goods' && s.type === 'table-slice')).toBe(true)
 
     const page = await pool.acquire()
@@ -100,7 +102,7 @@ describe('分页表格下方签名位置', () => {
       })
       expect(dom).not.toBeNull()
       expect(dom!.pageIndex).toBe(1)
-      expect(dom!.styleTop).toBe(`${SIGN_TOP}mm`)
+      expect(Number.parseFloat(dom!.styleTop)).toBeCloseTo(62.21, 1)
       expect(dom!.signTop).toBeGreaterThan(dom!.tableBottom)
     } finally {
       await pool.release(page)

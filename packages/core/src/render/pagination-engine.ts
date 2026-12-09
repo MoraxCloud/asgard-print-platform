@@ -593,8 +593,9 @@ export function paginate(
 
   /**
    * designTailIds：设计上位于锚点下方、且能完整落在内容区内的普通元素/编组。
-   * 它们在续页仍按设计 top 落位，不论是否与锚点横向相交。
-   * anchorTailIds：其中与锚点横向相交的子集；只有这些元素会触发表格末片的行组回退。
+   * 续页上，与锚点横向相交的尾元素贴合锚点末片实底并保持设计间隙；
+   * 不相交的尾元素仍按设计 top 落位（避免不同列的页底签名被拉走）。
+   * anchorTailIds：与锚点横向相交的子集；只有这些元素会触发表格末片的行组回退与实底贴合。
    * fixed / repeatOnEveryPage 已被 flowSorted 排除，天然不参与这两个集合。
    */
   const anchorTailIds = new Map<string, Set<string>>()
@@ -604,6 +605,11 @@ export function paginate(
    * 只记录本次分页内已经判定安全的位移；续页与放不下的场景仍走末页预检回退行组。
    */
   const pageShiftById = new Map<string, number>()
+  /**
+   * 锚点收尾时的页内实底（mm）与所在页序号：跨页表格末片行数较少时，
+   * 其实际底边高于按整表设计高度推出的设计底边；尾元素据此贴合实底，避免留下大段空白。
+   */
+  const anchorRenderedBottom = new Map<string, { page: number; bottom: number }>()
   const flowIndex = new Map(flowSorted.map((el, index) => [el.id, index]))
   for (const anchor of flowSorted) {
     if (!isSplittableEl(anchor)) continue
@@ -640,6 +646,11 @@ export function paginate(
       }
     }
     if (tails.size > 0) anchorTailIds.set(anchor.id, tails)
+  }
+  /** 尾元素 id → 归属锚点 id（与 anchorTailIds 互逆；尾元素只归属上方最近的锚点） */
+  const tailAnchorOf = new Map<string, string>()
+  for (const [anchorId, ids] of anchorTailIds) {
+    for (const id of ids) tailAnchorOf.set(id, anchorId)
   }
 
   /** 锚点尾元素的最小设计 top（含已登记的首屏统一下推）；无尾元素时返回 +∞ */
@@ -955,16 +966,29 @@ export function paginate(
     const elHeight = settle.outerHeight
     const designTop = el.options?.top ?? 0
     const isTail = designTailIds.has(el.id)
-    const keepDesignTop = isTail
+    // 续页上锚点实际底边低于设计底边（末片行数少）：尾元素贴合实底并保持设计间隙，
+    // 而不是按整表设计高度推出的设计 top 落位，避免表格与尾元素之间出现大段空白。
+    const anchorId = isTail ? tailAnchorOf.get(el.id) : undefined
+    const anchorPageBottom = anchorId ? anchorRenderedBottom.get(anchorId) : undefined
+    const followsAnchorBottom = isTail && pageBroken
+      && !!anchorPageBottom && anchorPageBottom.page === pages.length
+    const anchorBottomDelta = followsAnchorBottom
+      ? anchorPageBottom!.bottom
+        - splittableDesignBottom(elById.get(anchorId!)!)
+        - resolveElementMargins(elById.get(anchorId!)!.options).bottom
+      : 0
+    const keepDesignTop = isTail && !followsAnchorBottom
       && settle.outerBottom <= contentHeight + 0.01
       && (!pageBroken || designTop >= repeatBottom - 0.01)
     // 分页位移：首页为 planSuffixShift 的整体下推量；续页为表格顺排尾元素（dropTailBelow）的增量
     const pageShift = pageShiftById.get(el.id) ?? 0
-    const renderTopOf = () => (pageBroken && !keepDesignTop
-      ? sectionTop(el, x) + settle.shift + pageShift
-      : designTop + pageShift)
+    const renderTopOf = () => (followsAnchorBottom
+      ? designTop + anchorBottomDelta
+      : pageBroken && !keepDesignTop
+        ? sectionTop(el, x) + settle.shift + pageShift
+        : designTop + pageShift)
 
-    /** 锚点尾元素在续页仍按设计 top 落位；其他元素沿用续页光标流式排布。
+    /** 锚点尾元素在续页按「末片实底 + 设计间隙」落位；其余元素沿用续页光标流式排布。
      *  settle.top/height 均为设计坐标：页内坐标 = settle.top + (renderTop − 设计 top) 的整体平移 */
     const place = (): void => {
       const renderTop = renderTopOf()
@@ -994,7 +1018,7 @@ export function paginate(
     const fitsByOwnBottom = !pageBroken
       && settle.outerBottom <= contentHeight
       && inflatedByDisjointColumns(x)
-    if (fitsByOwnBottom || keepDesignTop || elHeight <= remainingIn(x)) {
+    if (fitsByOwnBottom || keepDesignTop || (followsAnchorBottom && settle.outerBottom + anchorBottomDelta <= contentHeight + 0.01) || elHeight <= remainingIn(x)) {
       // 放得下
       place()
 
@@ -1048,19 +1072,31 @@ export function paginate(
     const unitHeight = Math.max(maxBottom - minTop, 0)
     const band = unit.band
     const isTail = unit.ids.some(id => designTailIds.has(id))
-    const keepDesignTop = isTail
+    // 续页上锚点末片实底低于设计底边：整组贴合实底并保持设计间隙（组内同位移）
+    const unitAnchorId = unit.ids.map(id => tailAnchorOf.get(id)).find((id): id is string => !!id)
+    const unitAnchorPageBottom = unitAnchorId ? anchorRenderedBottom.get(unitAnchorId) : undefined
+    const followsAnchorBottom = isTail && pageBroken
+      && !!unitAnchorPageBottom && unitAnchorPageBottom.page === pages.length
+    const anchorBottomDelta = followsAnchorBottom
+      ? unitAnchorPageBottom!.bottom
+        - splittableDesignBottom(elById.get(unitAnchorId!)!)
+        - resolveElementMargins(elById.get(unitAnchorId!)!.options).bottom
+      : 0
+    const keepDesignTop = isTail && !followsAnchorBottom
       && maxBottom <= contentHeight + 0.01
       && (!pageBroken || minTop >= repeatBottom - 0.01)
     // 分页位移：首页为 planSuffixShift 的整体下推量；续页为表格顺排尾元素的增量（同组同位移）
     const pageShift = unit.ids.map(id => pageShiftById.get(id)).find(v => v !== undefined) ?? 0
     // 本组当前落位 top（供放不下换页后重算流式光标）
-    const unitTop = () => (keepDesignTop
-      ? minTop + pageShift
-      : (pageBroken ? pageCursorTop(band) + pageShift : minTop))
+    const unitTop = () => (followsAnchorBottom
+      ? minTop + anchorBottomDelta
+      : keepDesignTop
+        ? minTop + pageShift
+        : (pageBroken ? pageCursorTop(band) + pageShift : minTop))
 
     const place = (): void => {
-      const offset = keepDesignTop ? pageShift : unitTop() - minTop
-      const renderTop = keepDesignTop ? minTop : unitTop()
+      const offset = followsAnchorBottom ? anchorBottomDelta : keepDesignTop ? pageShift : unitTop() - minTop
+      const renderTop = followsAnchorBottom ? minTop + anchorBottomDelta : keepDesignTop ? minTop : unitTop()
       noteOverflow(renderTop + unitHeight)
       if (rotatedAnchor) {
         noteTopWarning(rotatedAnchor.el, rotatedAnchor.rot, -renderTop)
@@ -1080,7 +1116,7 @@ export function paginate(
       recordFlowUnit(band, minTop + offset + unitHeight, designBottom + pageShift)
     }
 
-    if (keepDesignTop || unitHeight <= remainingIn(band)) {
+    if (keepDesignTop || (followsAnchorBottom && maxBottom + anchorBottomDelta <= contentHeight + 0.01) || unitHeight <= remainingIn(band)) {
       place()
       return idx + 1
     }
@@ -1148,6 +1184,7 @@ export function paginate(
       const anchorBottom = splittableDesignBottom(el) + resolveElementMargins(opts).bottom
         + (pageBroken ? 0 : (pageShiftById.get(el.id) ?? 0))
       recordFlowUnit(tb, lastSliceTop + lastSliceH, anchorBottom)
+      anchorRenderedBottom.set(el.id, { page: pages.length, bottom: lastSliceTop + lastSliceH })
       return idx + 1
     }
 

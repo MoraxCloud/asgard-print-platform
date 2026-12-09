@@ -246,7 +246,7 @@ function makeBelowTable(): Record<string, any> {
 }
 
 describe('表格下方元素：设计坐标 + 末页预检', () => {
-  it('表格跨页且末片能压住下方签名时，尾元素顺排到表格底部，不拆出近空续页', () => {
+  it('表格跨页且末片压住下方签名时，尾元素贴合末片实际底部并保持设计间隙', () => {
     const tpl: TemplateData = {
       paperSize: 'A4', orientation: 'portrait',
       margins: { top: 10, right: 10, bottom: 10, left: 10 },
@@ -271,12 +271,12 @@ describe('表格下方元素：设计坐标 + 末页预检', () => {
     expect(pages).toHaveLength(2)
     const slices = pages.flatMap(p => p.sections).filter(s => s.type === 'table-slice')
     expect(slices[slices.length - 1]).toMatchObject({ elementId: 'tbl-1', endRow: 30 })
-    // 签名顺排到表格底部 40（续页重复表头 10 + 2 行 20 + 设计间隙 10）
+    // 末片实际底部 40（重复表头 10 + 3 行 30），叠加设计间隙 5（签名 39 − 表格设计底部 34）
     const sign = pages[1].sections.find(s => s.elementId === 'sign')!
-    expect(sign).toMatchObject({ type: 'element', renderTop: 40 })
+    expect(sign).toMatchObject({ type: 'element', renderTop: 45 })
   })
 
-  it('表格续页末片能压住尾元素时，尾元素顺排到表格底部而不是拆出近空续页', () => {
+  it('表格续页末片能压住尾元素时，尾元素贴合实际底部而不是拆出近空续页', () => {
     const tpl: TemplateData = {
       paperSize: 'A4', orientation: 'portrait',
       margins: { top: 10, right: 10, bottom: 10, left: 10 },
@@ -301,9 +301,9 @@ describe('表格下方元素：设计坐标 + 末页预检', () => {
     expect(pages).toHaveLength(2)
     const slices = pages.flatMap(p => p.sections).filter(s => s.type === 'table-slice')
     expect(slices[slices.length - 1]).toMatchObject({ elementId: 'tbl-1', endRow: 30 })
-    // 顺排：表格底部（重复表头 10 + 2 行 20 + 设计间隙 10）落在 40
+    // 贴合：末片实际底部 40（重复表头 10 + 3 行 30）+ 设计间隙 5 = 45
     expect(pages[1]!.sections.find(s => s.elementId === 'sign')).toMatchObject({
-      type: 'element', renderTop: 40,
+      type: 'element', renderTop: 45,
     })
   })
 
@@ -357,7 +357,7 @@ describe('表格下方元素：设计坐标 + 末页预检', () => {
     })
   })
 
-  it('A5 横向：末片未压住签名时，签名续页仍保持设计 top', () => {
+  it('A5 横向：末片低于设计底部时，签名随实底上移并保持设计间隙', () => {
     const renderRows = [
       { type: 'header', height: 8, cells: [] },
       ...Array.from({ length: 10 }, () => ({ type: 'data', height: 10, cells: [] })),
@@ -395,10 +395,10 @@ describe('表格下方元素：设计坐标 + 末页预检', () => {
     ])
     const pages = paginate(tpl, measured)
     expect(pages).toHaveLength(2)
-    expect(pages[1]!.sections.find(s => s.elementId === 'sign')).toMatchObject({
-      type: 'element',
-      renderTop: 100.21,
-    })
+    // 末片实际底部 18（重复表头 8 + 1 行 10），设计间隙 44.21（100.21 − 设计底部 56）→ 62.21
+    const sign = pages[1]!.sections.find(s => s.elementId === 'sign')!
+    expect(sign).toMatchObject({ type: 'element' })
+    expect(sign.renderTop).toBeCloseTo(62.21, 6)
   })
 
   it('与表格横向不相交、但设计上位于表格下方的签名，续页同样保持设计 top', () => {
