@@ -1,0 +1,97 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from 'vitest'
+import { strFromU8, unzipSync } from 'fflate'
+import type { PrintTemplateData } from '@worm-print-platform/core'
+import { OfdFontValidationError, exportToOfd, probeDocument, parseSvgVector } from '../index.js'
+
+const FAKE_TTF = new Uint8Array([0, 1, 0, 0, 1, 2, 3, 4])
+
+describe('export-ofd DOM 探测与严格字体校验 (happy-dom)', () => {
+  it('未声明字体时抛出 OfdFontValidationError(FONT_UNDECLARED) 阻断导出', async () => {
+    const tpl: PrintTemplateData = {
+      name: '缺字体模板',
+      paperSize: 'A5',
+      orientation: 'landscape',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      header: { height: 0, elements: [] },
+      footer: { height: 0, elements: [] },
+      elements: [
+        { id: 't1', type: 'text', options: { left: 10, top: 10, width: 50, height: 10, formatter: 'Hello', fontFamily: 'Undeclared' } },
+      ],
+    }
+    await expect(exportToOfd({ pages: [], template: tpl, printData: {} })).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(OfdFontValidationError)
+      return (err as OfdFontValidationError).issues.some(i => i.code === 'FONT_UNDECLARED')
+    })
+  })
+
+  it('parseSvgVector 继承 <g translate + fill> 并解析 <text> 实体', () => {
+    const parsed = parseSvgVector(
+      `<svg viewBox="0 0 120 40"><g transform="translate(8, 2)" fill="#112233"><rect x="0" y="0" width="4" height="20"/><text style="font: 10px &quot;TestFont&quot;" text-anchor="middle" x="50" y="34">A&amp;B</text></g></svg>`,
+    )
+    expect(parsed).not.toBeNull()
+    expect(parsed!.rects[0]).toEqual({ x: 8, y: 2, width: 4, height: 20, fill: '#112233' })
+    expect(parsed!.texts[0]).toMatchObject({ x: 58, y: 36, text: 'A&B', fontFamily: 'TestFont', fill: '#112233' })
+  })
+
+  it('直接复用宿主多页 HTML（pages[0].html + 各页尺寸）探测并生成标准矢量 OFD', async () => {
+    const tpl: PrintTemplateData = {
+      name: '宿主HTML直出OFD',
+      paperSize: 'A5',
+      orientation: 'landscape',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      fonts: [{ family: 'TestFont', files: [{ url: 'https://cdn.example.com/test.ttf', weight: 400 }] }],
+      header: { height: 0, elements: [] },
+      footer: { height: 0, elements: [] },
+      elements: [
+        { id: 't1', type: 'text', options: { left: 10, top: 10, width: 60, height: 10, fontFamily: 'TestFont', formatter: 'TEMPLATE' } },
+      ],
+    }
+
+    const hostHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>
+      <section class="print-page" style="width:210mm;height:148mm;position:relative;">
+        <div data-element-id="t1" style="position:absolute;left:10mm;top:10mm;width:60mm;height:10mm;font-family:&quot;TestFont&quot;;font-size:12pt;box-shadow:0 2px 4px #000;">宿主第一页</div>
+        <div data-element-id="bc1" style="position:absolute;left:10mm;top:30mm;width:50mm;height:15mm;font-family:&quot;TestFont&quot;;">
+          <svg viewBox="0 0 100 30" style="width:50mm;height:15mm;"><g transform="translate(5, 0)" fill="#000000"><rect x="0" y="0" width="4" height="20"/><text style="font: 8px TestFont" text-anchor="middle" x="45" y="28">BAR-001</text></g></svg>
+        </div>
+      </section>
+      <section class="print-page" style="width:210mm;height:148mm;position:relative;">
+        <div data-element-id="t2" style="position:absolute;left:10mm;top:10mm;width:60mm;height:10mm;font-family:&quot;TestFont&quot;;font-size:12pt;">宿主第二页</div>
+      </section>
+    </body></html>`
+
+    const res = await exportToOfd(
+      {
+        pages: [
+          { html: hostHtml, widthMm: 210, heightMm: 148 },
+          { html: '', widthMm: 210, heightMm: 148 },
+        ],
+        template: tpl,
+        printData: {},
+      },
+      { fontLoader: async () => FAKE_TTF },
+    )
+
+    expect(res.pageCount).toBe(2)
+    expect(res.warnings.some(w => w.code === 'UNSUPPORTED_STYLE')).toBe(true)
+
+    const files = unzipSync(new Uint8Array(await res.blob.arrayBuffer()))
+    const page0 = strFromU8(files['Doc_0/Pages/Page_0/Content.xml']!)
+    const page1 = strFromU8(files['Doc_0/Pages/Page_1/Content.xml']!)
+    expect(page0).toContain('宿主第一页')
+    expect(page0).toContain('BAR-001')
+    expect(page0).toContain('<ofd:PathObject')
+    expect(page1).toContain('宿主第二页')
+    expect(strFromU8(files['Doc_0/PublicRes.xml']!)).toContain('TestFont')
+  })
+
+  it('probeDocument 优先按 .print-sheet 切页', () => {
+    const doc = new DOMParser().parseFromString(
+      `<!DOCTYPE html><html><body><div class="print-sheet" style="width:210mm;height:297mm;"><section class="print-page"><div data-element-id="a" style="width:20mm;height:10mm;">S1</div></section></div></body></html>`,
+      'text/html',
+    )
+    const pages = probeDocument(doc)
+    expect(pages).toHaveLength(1)
+    expect(pages[0]!.widthMm).toBeCloseTo(210, 1)
+  })
+})

@@ -57,6 +57,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.2",
+    "happy-dom": "^15.11.7",
     "tsup": "^8.0.0",
     "typescript": "~5.9.3",
     "vitest": "^1.6.0"

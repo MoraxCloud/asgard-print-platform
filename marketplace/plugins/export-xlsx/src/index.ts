@@ -30,6 +30,7 @@ export const disposeExportXlsxPlugin = registerExportPlugin(exportXlsxPlugin)
 
 export { exportToXlsx, resolveCellValue, sanitizeSheetName } from './exporter.js'
 export { resolveExportPages } from './layout.js'
+export { extractPagesFromHostHtml } from './html-extract.js'
 export type {
   XlsxExportOptions,
   XlsxExportResult,

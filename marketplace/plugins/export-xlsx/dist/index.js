@@ -7,13 +7,208 @@ import {
 
 // src/exporter.ts
 import ExcelJS from "exceljs";
-import { millimetersToInches, mmToPoints } from "@worm-print-platform/core";
+import {
+  mergeFontDeclarations as mergeFontDeclarations2,
+  millimetersToInches,
+  mmToPoints,
+  normalizeTemplate as normalizeTemplate2,
+  resolveFontDeclaration as resolveFontDeclaration2
+} from "@worm-print-platform/core";
+
+// src/html-extract.ts
+import {
+  getPaperDimensions,
+  mergeFontDeclarations,
+  normalizeTemplate,
+  resolveFontDeclaration
+} from "@worm-print-platform/core";
+function parseMmAttr(raw) {
+  if (!raw) return void 0;
+  const m = raw.trim().match(/^([\d.]+)\s*mm$/i);
+  if (!m) return void 0;
+  const v = Number(m[1]);
+  return Number.isFinite(v) && v > 0 ? v : void 0;
+}
+function parsePtAttr(raw) {
+  if (!raw) return void 0;
+  const m = raw.trim().match(/^([\d.]+)\s*pt$/i);
+  if (!m) return void 0;
+  const v = Number(m[1]);
+  return Number.isFinite(v) && v > 0 ? v : void 0;
+}
+function parseBorderSide(raw) {
+  if (!raw) return void 0;
+  const trimmed = raw.trim();
+  if (!trimmed || /^none$/i.test(trimmed)) return void 0;
+  const m = trimmed.match(/^([\d.]+)(pt|px|mm)?\s+(solid|dashed|dotted|double)\s+(.+)$/i);
+  if (!m) return void 0;
+  const val = Number(m[1]);
+  if (!Number.isFinite(val) || val <= 0) return void 0;
+  const unit = (m[2] ?? "pt").toLowerCase();
+  const widthPt = unit === "px" ? val * 0.75 : unit === "mm" ? val * (72 / 25.4) : val;
+  return { width: widthPt, style: m[3].toLowerCase(), color: m[4].trim() };
+}
+function combineHostPagesHtml(pages) {
+  const htmls = pages.map((p) => p.html?.trim() ?? "").filter(Boolean);
+  if (htmls.length === 0) return "";
+  if (htmls.length === 1) {
+    const one = htmls[0];
+    if (/<html\b|<!doctype\b/i.test(one)) return one;
+    return `<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>${one}</body></html>`;
+  }
+  const firstHead = htmls[0].match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? '<meta charset="UTF-8">';
+  const bodies = htmls.map((h) => h.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? h);
+  return `<!DOCTYPE html><html><head>${firstHead}</head><body>${bodies.join("\n")}</body></html>`;
+}
+function extractTableSliceFromElement(tableEl, elementId, templateEl, fonts, isContinuation) {
+  const colEls = Array.from(tableEl.querySelectorAll("colgroup > col"));
+  const colWidthsMm = colEls.map((col) => parseMmAttr(col.style?.width)).filter((w) => w !== void 0);
+  const trEls = Array.from(tableEl.querySelectorAll("tr"));
+  const rows = [];
+  const occupied = /* @__PURE__ */ new Set();
+  for (let ri = 0; ri < trEls.length; ri++) {
+    const tr = trEls[ri];
+    const inThead = Boolean(tr.closest("thead"));
+    const rowKindAttr = tr.getAttribute("data-row-kind") ?? tr.getAttribute("data-row-type") ?? "";
+    const rowType = rowKindAttr === "subtotal" || rowKindAttr === "summary" || rowKindAttr === "footer" || rowKindAttr === "header" ? rowKindAttr : inThead ? "header" : "data";
+    const heightMm = parseMmAttr(tr.style?.height) ?? 8;
+    const cells = [];
+    let colCursor = 0;
+    const domCells = Array.from(tr.children).filter(
+      (el) => el.tagName.toLowerCase() === "td" || el.tagName.toLowerCase() === "th"
+    );
+    for (const td of domCells) {
+      while (occupied.has(`${ri}:${colCursor}`)) {
+        cells.push({ content: "", rowspan: 1, colspan: 1, merged: true });
+        colCursor++;
+      }
+      const colspan = Math.max(1, Number(td.getAttribute("colspan") ?? 1) || 1);
+      const rowspan = Math.max(1, Number(td.getAttribute("rowspan") ?? 1) || 1);
+      const st = td.style;
+      const rawFam = st?.fontFamily?.split(",")[0]?.replace(/^["']|["']$/g, "").trim();
+      const fontFamily = rawFam ? resolveFontDeclaration(rawFam, fonts)?.family ?? rawFam : void 0;
+      const borders = {};
+      const topB = parseBorderSide(st?.borderTop || st?.border);
+      const rightB = parseBorderSide(st?.borderRight || st?.border);
+      const bottomB = parseBorderSide(st?.borderBottom || st?.border);
+      const leftB = parseBorderSide(st?.borderLeft || st?.border);
+      if (topB) borders.top = topB;
+      if (rightB) borders.right = rightB;
+      if (bottomB) borders.bottom = bottomB;
+      if (leftB) borders.left = leftB;
+      const cell = {
+        content: (td.textContent ?? "").trim(),
+        colspan,
+        rowspan,
+        merged: false,
+        align: st?.textAlign || void 0,
+        valign: st?.verticalAlign || void 0,
+        fontSize: parsePtAttr(st?.fontSize),
+        fontFamily,
+        fontWeight: st?.fontWeight || void 0,
+        color: st?.color || void 0,
+        backgroundColor: st?.backgroundColor || void 0,
+        borders: Object.keys(borders).length > 0 ? borders : void 0
+      };
+      cells.push(cell);
+      for (let dr = 0; dr < rowspan; dr++) {
+        for (let dc = 0; dc < colspan; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          occupied.add(`${ri + dr}:${colCursor + dc}`);
+          if (dr === 0) {
+            cells.push({ content: "", rowspan: 1, colspan: 1, merged: true });
+          }
+        }
+      }
+      colCursor += colspan;
+    }
+    while (occupied.has(`${ri}:${colCursor}`)) {
+      cells.push({ content: "", rowspan: 1, colspan: 1, merged: true });
+      colCursor++;
+    }
+    rows.push({ type: rowType, height: heightMm, cells });
+  }
+  const fallbackEl = templateEl ?? {
+    id: elementId,
+    type: "table",
+    options: { left: 0, top: 0, width: colWidthsMm.reduce((s, w) => s + w, 0) || 180, height: 30, tableColWidths: colWidthsMm }
+  };
+  return {
+    element: fallbackEl,
+    colWidthsMm: colWidthsMm.length > 0 ? colWidthsMm : Array.isArray(fallbackEl.options?.tableColWidths) ? fallbackEl.options.tableColWidths : [],
+    rows,
+    isContinuation
+  };
+}
+function extractPagesFromHostHtml(pages, template) {
+  if (typeof DOMParser === "undefined") return [];
+  const html = combineHostPagesHtml(pages);
+  if (!html) return [];
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(html, "text/html");
+  const sheets = Array.from(doc.querySelectorAll(".print-sheet"));
+  const roots = sheets.length > 0 ? sheets : Array.from(doc.querySelectorAll(".print-page"));
+  if (roots.length === 0) return [];
+  const templates = normalizeTemplate(template);
+  const primaryTpl = templates[0];
+  const fonts = templates.length > 1 ? mergeFontDeclarations(templates) : primaryTpl.fonts ?? [];
+  const tplElById = /* @__PURE__ */ new Map();
+  for (const t of templates) {
+    for (const el of [...t.header?.elements ?? [], ...t.elements ?? [], ...t.footer?.elements ?? []]) {
+      tplElById.set(el.id, el);
+    }
+  }
+  const seenTableIds = /* @__PURE__ */ new Set();
+  const totalPages = roots.length;
+  const defPaper = getPaperDimensions(primaryTpl);
+  const out = [];
+  for (let i = 0; i < roots.length; i++) {
+    const root = roots[i];
+    const srcPage = pages[i];
+    const widthMm = typeof srcPage?.widthMm === "number" && srcPage.widthMm > 0 ? srcPage.widthMm : defPaper.width;
+    const heightMm = typeof srcPage?.heightMm === "number" && srcPage.heightMm > 0 ? srcPage.heightMm : defPaper.height;
+    const tableSlices = [];
+    const nonTableElements = [];
+    const tableEls = Array.from(root.querySelectorAll("table"));
+    for (let ti = 0; ti < tableEls.length; ti++) {
+      const tableEl = tableEls[ti];
+      const ownerEl = tableEl.closest("[data-element-id]");
+      const elId = ownerEl?.getAttribute("data-element-id") || `table-${i}-${ti}`;
+      const isCont = seenTableIds.has(elId);
+      seenTableIds.add(elId);
+      tableSlices.push(extractTableSliceFromElement(tableEl, elId, tplElById.get(elId), fonts, isCont));
+    }
+    const taggedEls = Array.from(root.querySelectorAll("[data-element-id]"));
+    const seenNonTable = /* @__PURE__ */ new Set();
+    for (const el of taggedEls) {
+      if (el.querySelector("table") || el.closest("table")) continue;
+      const elId = el.getAttribute("data-element-id");
+      if (!elId || seenNonTable.has(elId)) continue;
+      seenNonTable.add(elId);
+      const matched = tplElById.get(elId);
+      if (matched) {
+        nonTableElements.push(matched);
+      }
+    }
+    out.push({
+      pageIndex: i + 1,
+      totalPages,
+      widthMm,
+      heightMm,
+      template: templates[Math.min(i, templates.length - 1)] ?? primaryTpl,
+      sourcePage: srcPage,
+      tableSlices,
+      nonTableElements
+    });
+  }
+  return out;
+}
 
 // src/layout.ts
 import {
   bindData,
   evaluateTemplate,
-  getPaperDimensions,
+  getPaperDimensions as getPaperDimensions2,
   isMultiPageTemplate,
   paginate
 } from "@worm-print-platform/core";
@@ -121,7 +316,7 @@ function resolveExportPages(pages, template, printData) {
   for (let tIdx = 0; tIdx < templates.length; tIdx++) {
     const rawTpl = templates[tIdx];
     const bound = bindData(rawTpl, printData);
-    const dim = getPaperDimensions(bound);
+    const dim = getPaperDimensions2(bound);
     const layouts = templates.length === 1 && providedLayouts.length > 0 ? providedLayouts : resolveLayoutsForTemplate(bound);
     const elementMap = /* @__PURE__ */ new Map();
     for (const el of bound.elements) elementMap.set(el.id, el);
@@ -483,7 +678,47 @@ async function exportToXlsx(input, options = {}) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = options.creator ?? "worm-print-platform";
   workbook.created = /* @__PURE__ */ new Date();
-  const resolvedPages = resolveExportPages(input.pages ?? [], input.template, input.printData ?? {});
+  const hasHostHtml = Array.isArray(input.pages) && input.pages.length > 0 && input.pages.some((p) => typeof p.html === "string" && p.html.trim().length > 0);
+  const hasDom = typeof document !== "undefined" && Boolean(document.body);
+  let resolvedPages = [];
+  if (hasHostHtml && typeof DOMParser !== "undefined") {
+    resolvedPages = extractPagesFromHostHtml(input.pages, input.template);
+  } else if (!hasHostHtml && hasDom && typeof DOMParser !== "undefined") {
+    try {
+      const browserCore = await import("@worm-print-platform/core/browser");
+      const rendered = await browserCore.renderHtmlPages(
+        input.template,
+        input.printData ?? {},
+        options.baseUrl,
+        browserCore.browserCodeRenderer
+      );
+      const syntheticPages = Array.from({ length: rendered.pageCount }, (_, idx) => {
+        const paper = rendered.pagePaperMm?.[idx] ?? rendered.paperMm;
+        return { html: idx === 0 ? rendered.html : "", widthMm: paper.width, heightMm: paper.height };
+      });
+      resolvedPages = extractPagesFromHostHtml(syntheticPages, input.template);
+    } catch {
+      resolvedPages = resolveExportPages(input.pages ?? [], input.template, input.printData ?? {});
+    }
+  }
+  if (resolvedPages.length === 0) {
+    resolvedPages = resolveExportPages(input.pages ?? [], input.template, input.printData ?? {});
+  }
+  const tplPages = normalizeTemplate2(input.template);
+  const declaredFonts = tplPages.length > 1 ? mergeFontDeclarations2(tplPages) : tplPages[0]?.fonts ?? [];
+  if (declaredFonts.length > 0) {
+    for (const page of resolvedPages) {
+      for (const slice of page.tableSlices) {
+        for (const row of slice.rows) {
+          for (const cell of row.cells) {
+            if (cell.fontFamily) {
+              cell.fontFamily = resolveFontDeclaration2(cell.fontFamily, declaredFonts)?.family ?? cell.fontFamily;
+            }
+          }
+        }
+      }
+    }
+  }
   const usedSheetNames = /* @__PURE__ */ new Set();
   const mode = options.multiPageMode ?? "sheet-per-page";
   if (resolvedPages.length === 0) {
@@ -591,6 +826,7 @@ export {
   disposeExportXlsxPlugin,
   exportToXlsx,
   exportXlsxPlugin,
+  extractPagesFromHostHtml,
   resolveCellValue,
   resolveExportPages,
   sanitizeSheetName

@@ -32,8 +32,8 @@ async function resolveExportPages(templateJson, printData, baseUrl) {
 function buildPluginOptions(format, filename, baseUrl) {
   const options = {}
   if (filename) options.filename = filename
+  if (baseUrl) options.baseUrl = baseUrl
   if (format === 'xlsx') options.nonTableStrategy = 'warn'
-  if (format === 'pdf' && baseUrl) options.baseUrl = baseUrl
   return options
 }
 

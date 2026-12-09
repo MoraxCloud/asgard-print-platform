@@ -5,13 +5,13 @@ import {
   type ExportInput,
   type PrintExportPlugin,
 } from '@worm-print-platform/core'
-import { exportToOfd } from './exporter.js'
-import type { OfdExportOptions, OfdExportResult } from './types.js'
+import { exportToOfd, resolveFontUrl } from './exporter.js'
+import { OfdFontValidationError, type OfdExportOptions, type OfdExportResult } from './types.js'
 import zhCN from './i18n/zh-CN.json'
 import enUS from './i18n/en-US.json'
 
 export const PLUGIN_ID = 'export-ofd'
-export const PLUGIN_VERSION = '0.1.0'
+export const PLUGIN_VERSION = '0.2.0'
 
 registerPluginMessages('zh-CN', PLUGIN_ID, zhCN[PLUGIN_ID])
 registerPluginMessages('en-US', PLUGIN_ID, enUS[PLUGIN_ID])
@@ -28,7 +28,10 @@ export const exportOfdPlugin: PrintExportPlugin = defineExportPlugin({
 /** 模块加载时自动注册到 core 全局导出插件注册表 */
 export const disposeExportOfdPlugin = registerExportPlugin(exportOfdPlugin)
 
-export { exportToOfd } from './exporter.js'
+export { exportToOfd, resolveFontUrl }
+export { OfdFontValidationError }
+export { probeDocument, parseCssColor } from './dom-probe.js'
+export { parseSvgVector, svgToOfdObjects } from './svg-vector.js'
 export {
   OFD_NS,
   fmtMm,
@@ -51,3 +54,4 @@ export type {
   PageBitmapRenderer,
   FontGlyphChecker,
 } from './types.js'
+export type { DrawCommand, ProbedPage } from './dom-probe.js'

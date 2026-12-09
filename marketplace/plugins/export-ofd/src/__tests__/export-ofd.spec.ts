@@ -6,9 +6,15 @@ import {
   getExportPluginByFormat,
   getExportPluginById,
   type CodeRenderer,
+  type PrintFontDeclaration,
   type PrintTemplateData,
 } from '@worm-print-platform/core'
-import { exportOfdPlugin, exportToOfd } from '../index.js'
+import {
+  OfdFontValidationError,
+  exportOfdPlugin,
+  exportToOfd,
+  parseSvgVector,
+} from '../index.js'
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../..')
 
@@ -19,12 +25,26 @@ const TINY_PNG = new Uint8Array([
   0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89,
 ])
 
-function makeSampleTemplate(): PrintTemplateData {
+const FAKE_TTF_BYTES = new Uint8Array([0, 1, 0, 0, 1, 2, 3, 4])
+
+const TEST_FONT_DECL: PrintFontDeclaration = {
+  family: 'SimSun',
+  label: '宋体',
+  aliases: ['宋体', '微软雅黑'],
+  files: [
+    { url: 'https://cdn.example.com/fonts/SimSun-Regular.ttf', weight: 400, style: 'normal' },
+  ],
+}
+
+const mockFontLoader = async () => FAKE_TTF_BYTES
+
+function makeSampleTemplate(withFonts = true): PrintTemplateData {
   return {
     name: '电子凭证',
     paperSize: 'A5',
     orientation: 'landscape',
     margins: { top: 10, right: 10, bottom: 10, left: 10 },
+    fonts: withFonts ? [TEST_FONT_DECL] : [],
     header: {
       height: 10,
       elements: [
@@ -50,7 +70,7 @@ function makeSampleTemplate(): PrintTemplateData {
       {
         id: 'qr-1',
         type: 'qrcode',
-        options: { left: 150, top: 15, width: 25, height: 25, formatter: '{orderNo}' },
+        options: { left: 150, top: 15, width: 25, height: 25, formatter: '{orderNo}', fontFamily: 'SimSun' },
       },
     ],
   }
@@ -90,13 +110,12 @@ describe('plugin-export-ofd', () => {
     const codeRenderer: CodeRenderer = {
       render: () => '<svg viewBox="0 0 20 20"><rect x="0" y="0" width="5" height="5" fill="#000"/><rect x="10" y="10" width="5" height="5" fill="#000"/></svg>',
     }
-    const fakeFontBytes = new Uint8Array([0, 1, 0, 0, 1, 2, 3, 4])
 
     const res = await exportToOfd(
       { pages: [{ html: '', widthMm: 210, heightMm: 148 }], template: tpl, printData: { orderNo: 'OFD-2026-001' } },
       {
         filename: '电子凭证',
-        fonts: { SimSun: { bytes: fakeFontBytes, format: 'ttf' } },
+        fonts: { SimSun: { bytes: FAKE_TTF_BYTES, format: 'ttf' } },
         codeRenderer,
       },
     )
@@ -129,15 +148,57 @@ describe('plugin-export-ofd', () => {
     expect(pageXml).toContain('<ofd:PathObject')
   })
 
-  it('缺字告警分支：字体缺少字形时必须产出 MISSING_GLYPH 告警且不静默替换', async () => {
-    const tpl = makeSampleTemplate()
+  it('严格字体声明校验：未声明字体抛出 OfdFontValidationError(FONT_UNDECLARED) 且不产出 OFD', async () => {
+    const tpl = makeSampleTemplate(false)
+    await expect(
+      exportToOfd({ pages: [{ html: '' }], template: tpl, printData: { orderNo: 'X1' } }),
+    ).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(OfdFontValidationError)
+      const fe = err as OfdFontValidationError
+      return fe.issues.some(i => i.code === 'FONT_UNDECLARED' && i.elementId === 'h-1')
+    })
+  })
+
+  it('严格字体声明校验：在线字体加载失败抛出 OfdFontValidationError(FONT_LOAD_FAILED)', async () => {
+    const tpl = makeSampleTemplate(true)
+    await expect(
+      exportToOfd(
+        { pages: [{ html: '' }], template: tpl, printData: { orderNo: 'ERR-1' } },
+        {
+          fontLoader: async () => {
+            throw new Error('404 Not Found')
+          },
+        },
+      ),
+    ).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(OfdFontValidationError)
+      const fe = err as OfdFontValidationError
+      return fe.issues.some(i => i.code === 'FONT_LOAD_FAILED' && i.fontFamily === 'SimSun')
+    })
+  })
+
+  it('字体别名 aliases 映射解析与自动在线加载嵌入', async () => {
+    const tpl = makeSampleTemplate(true)
+    tpl.elements[0]!.options.fontFamily = '微软雅黑'
+    const res = await exportToOfd(
+      { pages: [{ html: '' }], template: tpl, printData: { orderNo: 'ALIAS-1' } },
+      { fontLoader: mockFontLoader },
+    )
+    const files = await unzipOfd(res.blob)
+    const pubRes = strFromU8(files['Doc_0/PublicRes.xml']!)
+    expect(pubRes).toContain('FontName="SimSun"')
+    expect(strFromU8(files['Doc_0/Pages/Page_0/Content.xml']!)).toContain('单号：ALIAS-1')
+  })
+
+  it('缺字告警分支：字体缺少字形时必须产出 MISSING_GLYPH 告警且不静默替换；strictGlyphs=true 时阻断', async () => {
+    const tpl = makeSampleTemplate(true)
     const supported = new Set(['电', '子', '报', '销', '单', '号', '：', 'A', '1'])
 
     const res = await exportToOfd(
       { pages: [{ html: '' }], template: tpl, printData: { orderNo: 'A1' } },
       {
         fonts: {
-          SimSun: { bytes: new Uint8Array([1, 2, 3]), format: 'ttf', supportedChars: supported },
+          SimSun: { bytes: FAKE_TTF_BYTES, format: 'ttf', supportedChars: supported },
         },
       },
     )
@@ -145,24 +206,54 @@ describe('plugin-export-ofd', () => {
     const missing = res.warnings.find(w => w.code === 'MISSING_GLYPH')
     expect(missing).toBeDefined()
     expect(missing!.fontFamily).toBe('SimSun')
-    // 「凭证」不在 supportedChars 中
     expect(missing!.missingChars).toContain('凭')
     expect(missing!.missingChars).toContain('证')
+
+    await expect(
+      exportToOfd(
+        { pages: [{ html: '' }], template: tpl, printData: { orderNo: 'A1' } },
+        {
+          strictGlyphs: true,
+          fonts: {
+            SimSun: { bytes: FAKE_TTF_BYTES, format: 'ttf', supportedChars: supported },
+          },
+        },
+      ),
+    ).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(OfdFontValidationError)
+      return (err as OfdFontValidationError).issues.some(i => i.code === 'FONT_GLYPH_MISSING')
+    })
   })
 
-  it('未嵌入中文字体时产出 FONT_NOT_EMBEDDED 告警', async () => {
-    const tpl = makeSampleTemplate()
+  it('方案 A+ SVG 子集矢量化：支持 <g transform="translate"> 继承与 <text> 条码数字写入 OFD', async () => {
+    const barcodeSvg = `<svg viewBox="0 0 120 40"><g transform="translate(10, 4)" fill="#111111"><rect x="0" y="0" width="4" height="24"/><rect x="8" y="0" width="2" height="24"/><text x="50" y="34" font-size="10" text-anchor="middle">690123456</text></g></svg>`
+    const parsed = parseSvgVector(barcodeSvg)
+    expect(parsed).not.toBeNull()
+    expect(parsed!.rects).toHaveLength(2)
+    expect(parsed!.rects[0]).toMatchObject({ x: 10, y: 4, width: 4, height: 24 })
+    expect(parsed!.texts).toHaveLength(1)
+    expect(parsed!.texts[0]).toMatchObject({ text: '690123456', x: 60, y: 38, textAnchor: 'middle' })
+
+    const tpl = makeSampleTemplate(true)
     const res = await exportToOfd(
-      { pages: [{ html: '' }], template: tpl, printData: { orderNo: 'X1' } },
+      { pages: [{ html: '' }], template: tpl, printData: { orderNo: '690123456' } },
+      {
+        fontLoader: mockFontLoader,
+        codeRenderer: { render: () => barcodeSvg },
+      },
     )
-    expect(res.warnings.some(w => w.code === 'FONT_NOT_EMBEDDED' && w.fontFamily === 'SimSun')).toBe(true)
+    const files = await unzipOfd(res.blob)
+    const pageXml = strFromU8(files['Doc_0/Pages/Page_0/Content.xml']!)
+    expect(pageXml).toContain('690123456')
+    expect(pageXml).toContain('<ofd:PathObject')
   })
 
   it('整页位图回退开关：启用 fallbackToBitmap 后写入整页 ImageObject', async () => {
-    const tpl = makeSampleTemplate()
+    const tpl = makeSampleTemplate(true)
     const res = await exportToOfd(
       { pages: [{ html: '<div>complex css</div>', widthMm: 210, heightMm: 148 }], template: tpl, printData: { orderNo: 'BMP-1' } },
       {
+        fontLoader: mockFontLoader,
         fallbackToBitmap: true,
         renderPageToBitmap: () => ({ bytes: TINY_PNG, format: 'png' }),
       },
@@ -216,27 +307,20 @@ describe('plugin-export-ofd', () => {
     expect(lineWidths).toEqual(['3.528', '3.528'])
   })
 
-  it('混纸型文档的 CommonData 页区按最大页面尺寸写入', async () => {
-    const template = {
-      version: 1 as const,
-      pages: [
-        makeBlankTemplate(),
-        makeBlankTemplate({
-          name: '第二页',
-          paperSize: 'A4',
-          customWidth: undefined,
-          customHeight: undefined,
-        }),
-      ],
-    }
+  it('混纸型宿主分页结果的 CommonData 页区按最大页面尺寸写入', async () => {
+    const template = makeBlankTemplate()
     const res = await exportToOfd(
       {
         pages: [
-          { html: '', widthMm: 100, heightMm: 100 },
-          { html: '', widthMm: 210, heightMm: 297 },
+          { html: '<div class="print-page"></div>', widthMm: 100, heightMm: 100 },
+          { html: '<div class="print-page"></div>', widthMm: 210, heightMm: 297 },
         ],
         template,
         printData: {},
+      },
+      {
+        fallbackToBitmap: true,
+        renderPageToBitmap: () => ({ bytes: TINY_PNG, format: 'png' }),
       },
     )
     const files = await unzipOfd(res.blob)
@@ -250,9 +334,10 @@ describe('plugin-export-ofd', () => {
   })
 
   it('Document 的 MaxUnitID 等于容器内实际分配的最大 ID', async () => {
-    const template = makeSampleTemplate()
+    const template = makeSampleTemplate(true)
     const res = await exportToOfd(
       { pages: [{ html: '', widthMm: 210, heightMm: 148 }], template, printData: { orderNo: 'ID-1' } },
+      { fontLoader: mockFontLoader },
     )
     const files = await unzipOfd(res.blob)
     const documentXml = strFromU8(files['Doc_0/Document.xml']!)
@@ -264,9 +349,15 @@ describe('plugin-export-ofd', () => {
     expect(declaredMax).toBe(Math.max(...allocatedIds))
   })
 
-  it('真实模板 demos/templates/template-purchase-receipt.json 导出 OFD 验证', async () => {
+  it('真实模板 demos/templates/template-purchase-receipt.json 绑定在线字体后导出 OFD 验证', async () => {
     const raw = readFileSync(resolve(REPO_ROOT, 'demos/templates/template-purchase-receipt.json'), 'utf8')
     const template = JSON.parse(raw) as PrintTemplateData
+    template.fonts = [TEST_FONT_DECL]
+    for (const group of [template.header?.elements ?? [], template.elements ?? [], template.footer?.elements ?? []]) {
+      for (const el of group) {
+        if (!el.options.fontFamily) el.options.fontFamily = 'SimSun'
+      }
+    }
     const printData = {
       supplier: { name: '测试供应商', address: '北京海淀' },
       items: [
@@ -274,7 +365,10 @@ describe('plugin-export-ofd', () => {
       ],
     }
 
-    const res = await exportToOfd({ pages: [], template, printData }, { filename: '采购收货单' })
+    const res = await exportToOfd(
+      { pages: [], template, printData },
+      { filename: '采购收货单', fontLoader: mockFontLoader },
+    )
     expect(res.filename).toBe('采购收货单.ofd')
     expect(res.pageCount).toBeGreaterThanOrEqual(1)
     expect(res.pageSizesMm[0]).toEqual({ widthMm: 210, heightMm: 148 })

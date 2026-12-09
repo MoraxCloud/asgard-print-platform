@@ -25,6 +25,8 @@ type ElementImageRenderer = (element: PrintTemplateElement, context: {
     printData: Record<string, unknown>;
 }) => Promise<EmbeddedImagePayload | null | undefined> | EmbeddedImagePayload | null | undefined;
 interface XlsxExportOptions {
+    /** 相对路径图片/资源基址 */
+    baseUrl?: string;
     /** 输出文件名；缺省按模板名或默认名生成（自动补齐 .xlsx 后缀） */
     filename?: string;
     /** 多页输出模式，默认 'sheet-per-page' */
@@ -82,10 +84,16 @@ interface ResolvedExportPage {
  */
 declare function resolveExportPages(pages: readonly RenderedPage[], template: PrintTemplateData | MultiPageTemplateData, printData: Record<string, unknown>): ResolvedExportPage[];
 
+/**
+ * 直接从宿主已渲染的 HTML 提取分页表格与非表格元素，避免二次调用 core 分页/求值管线（与 export-pdf 同源）。
+ * 仅在存在 DOMParser 的环境（浏览器 / happy-dom）中调用。
+ */
+declare function extractPagesFromHostHtml(pages: readonly RenderedPage[], template: PrintTemplateData | MultiPageTemplateData): ResolvedExportPage[];
+
 declare const PLUGIN_ID = "export-xlsx";
 declare const PLUGIN_VERSION = "0.1.0";
 declare const exportXlsxPlugin: PrintExportPlugin;
 /** 模块加载时自动注册到 core 全局导出插件注册表 */
 declare const disposeExportXlsxPlugin: () => void;
 
-export { type ElementImageRenderer, type EmbeddedImagePayload, type MultiPageMode, type NonTableElementStrategy, PLUGIN_ID, PLUGIN_VERSION, type XlsxExportOptions, type XlsxExportResult, type XlsxExportWarning, disposeExportXlsxPlugin, exportToXlsx, exportXlsxPlugin, resolveCellValue, resolveExportPages, sanitizeSheetName };
+export { type ElementImageRenderer, type EmbeddedImagePayload, type MultiPageMode, type NonTableElementStrategy, PLUGIN_ID, PLUGIN_VERSION, type XlsxExportOptions, type XlsxExportResult, type XlsxExportWarning, disposeExportXlsxPlugin, exportToXlsx, exportXlsxPlugin, extractPagesFromHostHtml, resolveCellValue, resolveExportPages, sanitizeSheetName };

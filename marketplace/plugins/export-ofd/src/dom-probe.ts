@@ -1,0 +1,446 @@
+import { mmToPx, pxToMm, pxToPt } from './units.js'
+import type { OfdExportWarning } from './types.js'
+
+export interface RgbaColor {
+  r: number
+  g: number
+  b: number
+  a: number
+}
+
+export interface ProbedBorderEdge {
+  widthPt: number
+  style: string
+  color: RgbaColor
+}
+
+export type DrawCommand =
+  | {
+      kind: 'rect'
+      xMm: number
+      yMm: number
+      widthMm: number
+      heightMm: number
+      fillColor?: RgbaColor
+      borders?: Partial<Record<'top' | 'right' | 'bottom' | 'left', ProbedBorderEdge>>
+      opacity: number
+      elementId?: string
+    }
+  | {
+      kind: 'textLine'
+      text: string
+      xMm: number
+      yMm: number
+      widthMm: number
+      heightMm: number
+      fontFamily: string
+      fontSizePt: number
+      fontWeight: number
+      color: RgbaColor
+      opacity: number
+      elementId?: string
+    }
+  | {
+      kind: 'image'
+      src: string
+      xMm: number
+      yMm: number
+      widthMm: number
+      heightMm: number
+      fontFamily?: string
+      opacity: number
+      elementId?: string
+    }
+  | {
+      kind: 'svg'
+      svgHtml: string
+      xMm: number
+      yMm: number
+      widthMm: number
+      heightMm: number
+      fontFamily?: string
+      opacity: number
+      elementId?: string
+    }
+
+export interface ProbedPage {
+  pageIndex: number
+  widthMm: number
+  heightMm: number
+  commands: DrawCommand[]
+}
+
+export interface ProbeDocumentOptions {
+  pagePaperMm?: ReadonlyArray<{ widthMm: number; heightMm: number }>
+  emitWarning?: (w: OfdExportWarning) => void
+}
+
+export function parseCssColor(raw?: string | null): RgbaColor | undefined {
+  if (!raw) return undefined
+  const c = raw.trim().toLowerCase()
+  if (!c || c === 'transparent' || c === 'none') return undefined
+  if (c === 'black') return { r: 0, g: 0, b: 0, a: 1 }
+  if (c === 'white') return { r: 255, g: 255, b: 255, a: 1 }
+
+  const rgbaMatch = c.match(
+    /^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/,
+  )
+  if (rgbaMatch) {
+    const r = Math.min(255, Math.max(0, Math.round(Number(rgbaMatch[1]))))
+    const g = Math.min(255, Math.max(0, Math.round(Number(rgbaMatch[2]))))
+    const b = Math.min(255, Math.max(0, Math.round(Number(rgbaMatch[3]))))
+    let a = 1
+    if (rgbaMatch[4] !== undefined) {
+      a = rgbaMatch[4].endsWith('%') ? Number(rgbaMatch[4].slice(0, -1)) / 100 : Number(rgbaMatch[4])
+    }
+    if (!Number.isFinite(a) || a <= 0.001) return undefined
+    return { r, g, b, a: Math.min(1, a) }
+  }
+
+  if (c.startsWith('#')) {
+    const hex = c.slice(1)
+    if (/^[0-9a-f]{3}$/.test(hex)) {
+      return {
+        r: parseInt(hex[0]! + hex[0]!, 16),
+        g: parseInt(hex[1]! + hex[1]!, 16),
+        b: parseInt(hex[2]! + hex[2]!, 16),
+        a: 1,
+      }
+    }
+    if (/^[0-9a-f]{6}$/.test(hex)) {
+      return {
+        r: parseInt(hex.slice(0, 2), 16),
+        g: parseInt(hex.slice(2, 4), 16),
+        b: parseInt(hex.slice(4, 6), 16),
+        a: 1,
+      }
+    }
+  }
+  return undefined
+}
+
+function parseCssPx(raw?: string | null): number {
+  if (!raw) return 0
+  const m = raw.trim().match(/^(-?[\d.]+)(px|pt|mm)?$/i)
+  if (!m) return 0
+  const val = Number(m[1])
+  if (!Number.isFinite(val)) return 0
+  const unit = (m[2] ?? 'px').toLowerCase()
+  if (unit === 'mm') return mmToPx(val)
+  if (unit === 'pt') return val * (96 / 72)
+  return val
+}
+
+function parseCssMm(raw?: string | null): number | undefined {
+  if (!raw) return undefined
+  const m = raw.trim().match(/^(-?[\d.]+)(mm|px|pt)$/i)
+  if (!m) return undefined
+  const val = Number(m[1])
+  if (!Number.isFinite(val)) return undefined
+  const unit = m[2]!.toLowerCase()
+  if (unit === 'mm') return val
+  if (unit === 'pt') return val * (25.4 / 72)
+  return pxToMm(val)
+}
+
+function parseFontWeight(raw?: string | null): number {
+  if (!raw) return 400
+  const lower = raw.trim().toLowerCase()
+  if (lower === 'bold' || lower === 'bolder') return 700
+  const n = Number(lower)
+  return Number.isFinite(n) && n > 0 ? n : 400
+}
+
+function getElementRectPx(
+  el: Element,
+  pageOrigin: { left: number; top: number },
+): { left: number; top: number; width: number; height: number } {
+  const r = el.getBoundingClientRect()
+  if (r && (r.width > 0 || r.height > 0)) {
+    return { left: r.left, top: r.top, width: r.width, height: r.height }
+  }
+  const st = (el as HTMLElement).style
+  return {
+    left: pageOrigin.left + mmToPx(parseCssMm(st?.left) ?? 0),
+    top: pageOrigin.top + mmToPx(parseCssMm(st?.top) ?? 0),
+    width: mmToPx(parseCssMm(st?.width) ?? 0),
+    height: mmToPx(parseCssMm(st?.height) ?? 0),
+  }
+}
+
+function extractBorders(
+  cs: CSSStyleDeclaration,
+): Partial<Record<'top' | 'right' | 'bottom' | 'left', ProbedBorderEdge>> | undefined {
+  const out: Partial<Record<'top' | 'right' | 'bottom' | 'left', ProbedBorderEdge>> = {}
+  const sides = [
+    ['top', cs.borderTopWidth, cs.borderTopStyle, cs.borderTopColor],
+    ['right', cs.borderRightWidth, cs.borderRightStyle, cs.borderRightColor],
+    ['bottom', cs.borderBottomWidth, cs.borderBottomStyle, cs.borderBottomColor],
+    ['left', cs.borderLeftWidth, cs.borderLeftStyle, cs.borderLeftColor],
+  ] as const
+  let any = false
+  for (const [side, wRaw, sRaw, cRaw] of sides) {
+    const style = (sRaw ?? '').trim().toLowerCase()
+    if (!style || style === 'none' || style === 'hidden') continue
+    const widthPx = parseCssPx(wRaw)
+    if (widthPx <= 0.05) continue
+    const color = parseCssColor(cRaw)
+    if (!color) continue
+    out[side] = { widthPt: pxToPt(widthPx), style, color }
+    any = true
+  }
+  return any ? out : undefined
+}
+
+function extractTextLineBoxes(
+  textNode: Text,
+  doc: Document,
+  parentRect: { left: number; top: number; width: number; height: number },
+): Array<{ text: string; leftPx: number; topPx: number; widthPx: number; heightPx: number }> {
+  const raw = textNode.nodeValue ?? ''
+  if (!raw.trim()) return []
+
+  if (typeof doc.createRange === 'function') {
+    try {
+      const fullRange = doc.createRange()
+      fullRange.selectNodeContents(textNode)
+      const fullRect = fullRange.getBoundingClientRect()
+      if (fullRect && fullRect.width > 0 && fullRect.height > 0) {
+        const lines: Array<{ text: string; leftPx: number; topPx: number; widthPx: number; heightPx: number }> = []
+        const len = raw.length
+        const charRectAt = (idx: number) => {
+          const r = doc.createRange()
+          r.setStart(textNode, idx)
+          r.setEnd(textNode, Math.min(len, idx + 1))
+          return r.getBoundingClientRect()
+        }
+        const spanRect = (start: number, end: number) => {
+          const r = doc.createRange()
+          r.setStart(textNode, start)
+          r.setEnd(textNode, end)
+          return r.getBoundingClientRect()
+        }
+        let pos = 0
+        while (pos < len) {
+          if (raw[pos] === '\n' || raw[pos] === '\r') { pos++; continue }
+          const startRect = charRectAt(pos)
+          const lineTop = startRect.top
+          const tol = Math.max(2, startRect.height * 0.45)
+          const nextNl = raw.indexOf('\n', pos)
+          const segmentLimit = nextNl >= 0 ? nextNl : len
+          let end = pos + 1
+          if (segmentLimit - pos > 64) {
+            let lo = pos + 1
+            let hi = segmentLimit
+            while (lo < hi) {
+              const mid = (lo + hi + 1) >> 1
+              const cr = charRectAt(mid - 1)
+              if (cr.height === 0 || Math.abs(cr.top - lineTop) <= tol) lo = mid
+              else hi = mid - 1
+            }
+            end = lo
+          } else {
+            while (end < segmentLimit) {
+              const cr = charRectAt(end)
+              if (cr.height > 0 && Math.abs(cr.top - lineTop) > tol) break
+              end++
+            }
+          }
+          const lineText = raw.slice(pos, end).replace(/\r+$/g, '')
+          if (lineText.trim().length > 0) {
+            const box = spanRect(pos, end)
+            if (box.width > 0 && box.height > 0) {
+              lines.push({ text: lineText, leftPx: box.left, topPx: box.top, widthPx: box.width, heightPx: box.height })
+            }
+          }
+          pos = Math.max(end, pos + 1)
+        }
+        if (lines.length > 0) return lines
+      }
+    } catch {
+      // 无完整 Range 布局能力时走父盒回退
+    }
+  }
+
+  const hardLines = raw.split(/\r?\n/).map(s => s.trimEnd()).filter(s => s.trim().length > 0)
+  if (hardLines.length === 0) return []
+  const lineH = parentRect.height > 0 ? parentRect.height / hardLines.length : 16
+  return hardLines.map((text, idx) => ({
+    text,
+    leftPx: parentRect.left,
+    topPx: parentRect.top + idx * lineH,
+    widthPx: parentRect.width,
+    heightPx: lineH,
+  }))
+}
+
+/** 探测宿主渲染的 HTML Document，提取逐页 OFD 矢量绘制指令（与 export-pdf 同口径） */
+export function probeDocument(doc: Document, options?: ProbeDocumentOptions): ProbedPage[] {
+  const win = doc.defaultView
+  const getStyle = (el: Element): CSSStyleDeclaration =>
+    win && typeof win.getComputedStyle === 'function' ? win.getComputedStyle(el) : (el as HTMLElement).style
+
+  const sheets = Array.from(doc.querySelectorAll('.print-sheet'))
+  const roots = sheets.length > 0 ? sheets : Array.from(doc.querySelectorAll('.print-page'))
+  const pages: ProbedPage[] = []
+  const warnedStyleKeys = new Set<string>()
+
+  const warnStyle = (pageIndex: number, elementId: string | undefined, prop: string) => {
+    const key = `${pageIndex}|${elementId ?? ''}|${prop}`
+    if (warnedStyleKeys.has(key)) return
+    warnedStyleKeys.add(key)
+    options?.emitWarning?.({
+      code: 'UNSUPPORTED_STYLE',
+      pageIndex,
+      elementId,
+      message: `元素${elementId ? `「${elementId}」` : ''}包含暂不支持矢量还原的样式「${prop}」，已跳过该效果`,
+    })
+  }
+
+  for (let pageIndex = 0; pageIndex < roots.length; pageIndex++) {
+    const root = roots[pageIndex]!
+    const rootRect = root.getBoundingClientRect()
+    const rootStyle = getStyle(root)
+    const fallbackPaper = options?.pagePaperMm?.[pageIndex]
+    const widthMm =
+      fallbackPaper?.widthMm ??
+      (rootRect.width > 0 ? pxToMm(rootRect.width) : parseCssMm((root as HTMLElement).style?.width) ?? parseCssMm(rootStyle.width) ?? 210)
+    const heightMm =
+      fallbackPaper?.heightMm ??
+      (rootRect.height > 0 ? pxToMm(rootRect.height) : parseCssMm((root as HTMLElement).style?.height) ?? parseCssMm(rootStyle.height) ?? 297)
+
+    const pageOrigin = { left: rootRect.left || 0, top: rootRect.top || 0 }
+    const commands: DrawCommand[] = []
+
+    const walk = (node: Node, inheritedElementId: string | undefined, inheritedOpacity: number) => {
+      if (node.nodeType !== 1) return
+      const el = node as Element
+      const tag = el.tagName.toLowerCase()
+      if (tag === 'script' || tag === 'style' || tag === 'meta' || tag === 'link') return
+
+      const cs = getStyle(el)
+      if (cs.display === 'none' || cs.visibility === 'hidden') return
+      const localOpacity = cs.opacity === '' || cs.opacity === undefined ? 1 : Number(cs.opacity)
+      const opacity = Number.isFinite(localOpacity) ? inheritedOpacity * localOpacity : inheritedOpacity
+      if (opacity <= 0.001) return
+
+      const elementId = el.getAttribute('data-element-id') || inheritedElementId
+      const isPageRoot = el === root
+      if (!isPageRoot) {
+        if (cs.boxShadow && cs.boxShadow !== 'none') warnStyle(pageIndex, elementId, 'box-shadow')
+        if (cs.filter && cs.filter !== 'none') warnStyle(pageIndex, elementId, 'filter')
+        if (cs.backgroundImage && /gradient\(/i.test(cs.backgroundImage)) warnStyle(pageIndex, elementId, 'gradient')
+      }
+
+      const rect = getElementRectPx(el, pageOrigin)
+      const xMm = pxToMm(rect.left - pageOrigin.left)
+      const yMm = pxToMm(rect.top - pageOrigin.top)
+      const wMm = pxToMm(rect.width)
+      const hMm = pxToMm(rect.height)
+
+      if (tag === 'svg') {
+        if (wMm > 0 && hMm > 0) {
+          commands.push({ kind: 'svg', svgHtml: el.outerHTML, xMm, yMm, widthMm: wMm, heightMm: hMm, fontFamily: cs.fontFamily || undefined, opacity, elementId })
+        }
+        return
+      }
+
+      if (tag === 'img') {
+        const src = el.getAttribute('src') ?? ''
+        if (src && wMm > 0 && hMm > 0) {
+          commands.push({ kind: 'image', src, xMm, yMm, widthMm: wMm, heightMm: hMm, fontFamily: cs.fontFamily || undefined, opacity, elementId })
+        }
+        return
+      }
+
+      if (!isPageRoot && (wMm > 0 || hMm > 0)) {
+        const fillColor = parseCssColor(cs.backgroundColor)
+        const borders = extractBorders(cs)
+        if (fillColor || borders) {
+          commands.push({ kind: 'rect', xMm, yMm, widthMm: wMm, heightMm: hMm, fillColor, borders, opacity, elementId })
+        }
+      }
+
+      for (const child of Array.from(el.childNodes)) {
+        if (child.nodeType === 3) {
+          const textNode = child as Text
+          if (!(textNode.nodeValue ?? '').trim()) continue
+          const lines = extractTextLineBoxes(textNode, doc, rect)
+          const fontSizePx = parseCssPx(cs.fontSize) || 16
+          const fontSizePt = pxToPt(fontSizePx)
+          const fontWeight = parseFontWeight(cs.fontWeight)
+          const color = parseCssColor(cs.color) ?? { r: 51, g: 51, b: 51, a: 1 }
+          for (const line of lines) {
+            commands.push({
+              kind: 'textLine',
+              text: line.text,
+              xMm: pxToMm(line.leftPx - pageOrigin.left),
+              yMm: pxToMm(line.topPx - pageOrigin.top),
+              widthMm: pxToMm(line.widthPx),
+              heightMm: pxToMm(line.heightPx),
+              fontFamily: cs.fontFamily || '',
+              fontSizePt,
+              fontWeight,
+              color,
+              opacity,
+              elementId,
+            })
+          }
+        } else {
+          walk(child, elementId, opacity)
+        }
+      }
+    }
+
+    walk(root, undefined, 1)
+    pages.push({ pageIndex, widthMm, heightMm, commands })
+  }
+
+  return pages
+}
+
+/** 挂载离屏隐藏 iframe，注入同源 @font-face 字节并等待排版就绪 */
+export async function mountHiddenIframe(
+  html: string,
+  viewportWidthMm: number,
+  fontFaceCss: string,
+): Promise<{ doc: Document; cleanup: () => void }> {
+  if (typeof document === 'undefined' || !document.body) {
+    throw new Error('当前环境不存在浏览器 DOM，无法挂载隐藏 iframe')
+  }
+  const iframe = document.createElement('iframe')
+  iframe.setAttribute('aria-hidden', 'true')
+  iframe.style.position = 'fixed'
+  iframe.style.left = '-10000px'
+  iframe.style.top = '0'
+  iframe.style.width = `${Math.max(viewportWidthMm, 50)}mm`
+  iframe.style.height = '1000mm'
+  iframe.style.visibility = 'hidden'
+  iframe.style.pointerEvents = 'none'
+  iframe.style.border = '0'
+
+  const injectedStyle = fontFaceCss ? `<style data-worm-ofd-fonts="1">${fontFaceCss}</style>` : ''
+  const patchedHtml = injectedStyle
+    ? (html.includes('</head>') ? html.replace('</head>', `${injectedStyle}</head>`) : `${injectedStyle}${html}`)
+    : html
+
+  const loaded = new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('隐藏 iframe 载入超时')), 15_000)
+    iframe.onload = () => { clearTimeout(timer); resolve() }
+    iframe.onerror = () => { clearTimeout(timer); reject(new Error('隐藏 iframe 载入失败')) }
+  })
+
+  document.body.appendChild(iframe)
+  iframe.srcdoc = patchedHtml
+  await loaded
+
+  const doc = iframe.contentDocument
+  if (!doc) { iframe.remove(); throw new Error('无法读取隐藏 iframe 的 contentDocument') }
+  try {
+    if (doc.fonts && typeof doc.fonts.ready?.then === 'function') {
+      await Promise.race([doc.fonts.ready, new Promise<void>(r => setTimeout(r, 5_000))])
+    }
+  } catch { /* ignore */ }
+
+  return { doc, cleanup: () => iframe.remove() }
+}

@@ -109,7 +109,10 @@ function buildPluginOptions(
   format: ExportFormat,
   options: HostExportOptions,
 ): Record<string, unknown> {
-  const base = options.filename ? { filename: options.filename } : {}
+  const base = {
+    ...(options.filename ? { filename: options.filename } : {}),
+    ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}),
+  }
   if (format === 'xlsx') {
     return {
       ...base,
@@ -120,7 +123,6 @@ function buildPluginOptions(
   if (format === 'pdf') {
     return {
       ...base,
-      ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}),
       ...(options.layoutMode ? { layoutMode: options.layoutMode } : {}),
     }
   }

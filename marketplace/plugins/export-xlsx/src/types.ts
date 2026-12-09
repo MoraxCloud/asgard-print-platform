@@ -30,6 +30,8 @@ export type ElementImageRenderer = (
 ) => Promise<EmbeddedImagePayload | null | undefined> | EmbeddedImagePayload | null | undefined
 
 export interface XlsxExportOptions {
+  /** 相对路径图片/资源基址 */
+  baseUrl?: string
   /** 输出文件名；缺省按模板名或默认名生成（自动补齐 .xlsx 后缀） */
   filename?: string
   /** 多页输出模式，默认 'sheet-per-page' */

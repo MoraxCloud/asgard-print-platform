@@ -1,22 +1,35 @@
 import { strToU8, zipSync, type Zippable } from 'fflate'
 import {
   bindData,
+  collectFontIssues,
   composeContinuousHeight,
-  evaluateTemplate,
+  generateHtml,
   getPaperDimensions,
+  isBlockingFontIssue,
   isContinuousPaper,
-  isMultiPageTemplate,
-  pointsToMm as ptToMm,
+  mergeFontDeclarations,
+  mergeHostAndTemplateFonts,
+  normalizeFontQuery,
+  normalizeTemplate,
   paginate,
+  resolveFontDeclaration,
+  selectNearestFontFile,
   type ExportInput,
+  type FontIssue,
   type MultiPageTemplateData,
   type PageLayout,
-  type PageSection,
+  type PrintFontDeclaration,
   type PrintTemplateData,
   type PrintTemplateElement,
-  type RenderCell,
-  type RenderRow,
 } from '@worm-print-platform/core'
+import {
+  mountHiddenIframe,
+  parseCssColor,
+  probeDocument,
+  type DrawCommand,
+  type ProbedBorderEdge,
+  type ProbedPage,
+} from './dom-probe.js'
 import {
   buildDocumentResXml,
   buildDocumentXml,
@@ -25,24 +38,109 @@ import {
   buildPublicResXml,
   buildSignaturesXml,
   fmtMm,
-  parseCssColorToRgb,
   type OfdFontDef,
   type OfdMediaDef,
   type OfdPageModel,
   type OfdPageObject,
 } from './ofd-xml.js'
-import type {
-  OfdExportOptions,
-  OfdExportResult,
-  OfdExportWarning,
-  OfdFontAsset,
+import { svgToOfdObjects } from './svg-vector.js'
+import {
+  OfdFontValidationError,
+  type OfdExportOptions,
+  type OfdExportResult,
+  type OfdExportWarning,
+  type OfdFontAsset,
+  type OfdFontIssue,
 } from './types.js'
+import { ptToMm } from './units.js'
 
 const OFD_MIME = 'application/ofd'
 
-interface FontRegistryEntry {
+function normalizeFilename(raw?: string, templateName?: string): string {
+  const base = (raw?.trim() || templateName?.trim() || 'document').replace(/[\\/:*?"<>|]/g, '_')
+  return base.toLowerCase().endsWith('.ofd') ? base : `${base}.ofd`
+}
+
+function toUint8Array(data: Uint8Array | ArrayBuffer): Uint8Array {
+  return data instanceof Uint8Array ? data : new Uint8Array(data)
+}
+
+function decodeBase64(b64: string): Uint8Array {
+  if (typeof Buffer !== 'undefined') {
+    return new Uint8Array(Buffer.from(b64, 'base64'))
+  }
+  const bin = atob(b64)
+  const out = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+  return out
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  if (typeof Buffer !== 'undefined') {
+    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64')
+  }
+  let bin = ''
+  const chunk = 0x8000
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk))
+  }
+  return btoa(bin)
+}
+
+export function resolveFontUrl(url: string, fontBaseUrl?: string, baseUrl?: string): string {
+  const trimmed = url.trim()
+  if (/^https?:\/\/|^data:|^blob:/i.test(trimmed)) return trimmed
+  const base = (fontBaseUrl ?? baseUrl ?? '').trim()
+  if (!base) return trimmed
+  try {
+    return new URL(trimmed, base.endsWith('/') ? base : `${base}/`).toString()
+  } catch {
+    return trimmed
+  }
+}
+
+async function defaultFetchFontBytes(url: string): Promise<Uint8Array | null> {
+  if (/^data:/i.test(url)) {
+    const comma = url.indexOf(',')
+    if (comma < 0) return null
+    const header = url.slice(0, comma)
+    const body = url.slice(comma + 1)
+    return /;base64/i.test(header) ? decodeBase64(body) : new TextEncoder().encode(decodeURIComponent(body))
+  }
+  if (typeof fetch !== 'function') return null
+  const resp = await fetch(url)
+  if (!resp.ok) throw new Error(`HTTP ${resp.status} ${resp.statusText || ''}`.trim())
+  return new Uint8Array(await resp.arrayBuffer())
+}
+
+function normalizeHostFontAsset(raw: Uint8Array | ArrayBuffer | OfdFontAsset): OfdFontAsset {
+  if (raw instanceof Uint8Array || raw instanceof ArrayBuffer) {
+    return { bytes: toUint8Array(raw), format: 'ttf' }
+  }
+  return { ...raw, bytes: toUint8Array(raw.bytes) }
+}
+
+function buildHostFontDeclarations(
+  hostFonts?: Record<string, Uint8Array | ArrayBuffer | OfdFontAsset>,
+): PrintFontDeclaration[] {
+  if (!hostFonts) return []
+  const out: PrintFontDeclaration[] = []
+  for (const [family, raw] of Object.entries(hostFonts)) {
+    const trimmed = family.trim()
+    if (!trimmed || !raw) continue
+    const asset = normalizeHostFontAsset(raw)
+    if (asset.bytes.byteLength === 0) continue
+    out.push({
+      family: trimmed,
+      files: [{ url: 'data:font/ttf;base64,HOST_INJECTED', weight: 400, style: 'normal' }],
+    })
+  }
+  return out
+}
+
+interface LoadedOfdFont {
   def: OfdFontDef
-  embedded: boolean
+  bytes: Uint8Array
   supportedChars?: ReadonlySet<string>
 }
 
@@ -51,8 +149,14 @@ class OfdResourceContext {
   readonly fonts: OfdFontDef[] = []
   readonly medias: OfdMediaDef[] = []
   readonly resFiles: Record<string, Uint8Array> = {}
-  private readonly fontMap = new Map<string, FontRegistryEntry>()
+  private readonly loadedByKey = new Map<string, LoadedOfdFont>()
+  private readonly declarations: readonly PrintFontDeclaration[]
   private readonly warnedGlyphKeys = new Set<string>()
+  private readonly mediaCache = new Map<string, { kind: 'image'; def: OfdMediaDef } | { kind: 'svg'; svgHtml: string } | null>()
+
+  constructor(declarations: readonly PrintFontDeclaration[]) {
+    this.declarations = declarations
+  }
 
   allocId(): number {
     return this.nextId++
@@ -62,32 +166,19 @@ class OfdResourceContext {
     return this.nextId - 1
   }
 
-  registerFont(family: string, asset?: OfdFontAsset): FontRegistryEntry {
-    const clean = family.trim() || 'SimSun'
-    const key = clean.toLowerCase()
-    const existing = this.fontMap.get(key)
+  registerLoadedFont(family: string, asset: OfdFontAsset): LoadedOfdFont {
+    const key = normalizeFontQuery(family)
+    const existing = this.loadedByKey.get(key)
     if (existing) return existing
 
     const id = this.allocId()
-    let fontFile: string | undefined
-    if (asset?.bytes && asset.bytes.length > 0) {
-      const ext = asset.format ?? 'ttf'
-      fontFile = `font_${id}.${ext}`
-      this.resFiles[`Doc_0/Res/${fontFile}`] = asset.bytes
-    }
-    const def: OfdFontDef = {
-      id,
-      fontName: clean,
-      familyName: clean,
-      fontFile,
-    }
+    const ext = asset.format ?? 'ttf'
+    const fontFile = `font_${id}.${ext}`
+    this.resFiles[`Doc_0/Res/${fontFile}`] = asset.bytes
+    const def: OfdFontDef = { id, fontName: family, familyName: family, fontFile }
     this.fonts.push(def)
-    const entry: FontRegistryEntry = {
-      def,
-      embedded: Boolean(fontFile),
-      supportedChars: asset?.supportedChars,
-    }
-    this.fontMap.set(key, entry)
+    const entry: LoadedOfdFont = { def, bytes: asset.bytes, supportedChars: asset.supportedChars }
+    this.loadedByKey.set(key, entry)
     return entry
   }
 
@@ -96,514 +187,205 @@ class OfdResourceContext {
     const ext = format === 'jpeg' ? 'jpg' : 'png'
     const mediaFile = `img_${id}.${ext}`
     this.resFiles[`Doc_0/Res/${mediaFile}`] = bytes
-    const def: OfdMediaDef = {
-      id,
-      format: format === 'jpeg' ? 'JPG' : 'PNG',
-      mediaFile,
-    }
+    const def: OfdMediaDef = { id, format: format === 'jpeg' ? 'JPG' : 'PNG', mediaFile }
     this.medias.push(def)
     return def
   }
 
-  /**
-   * 校验字体嵌入与字形覆盖（与 Render 离线字体策略一致：不静默替换字形，缺字必须明确告警）。
-   */
-  resolveFontAndCheckGlyphs(
-    family: string | undefined,
+  async decodeImageOrSvg(
+    rawSrc: string,
+    baseUrl?: string,
+  ): Promise<{ kind: 'image'; def: OfdMediaDef } | { kind: 'svg'; svgHtml: string } | null> {
+    const key = rawSrc.trim()
+    if (!key) return null
+    if (this.mediaCache.has(key)) return this.mediaCache.get(key)!
+
+    let result: { kind: 'image'; def: OfdMediaDef } | { kind: 'svg'; svgHtml: string } | null = null
+    try {
+      if (/^data:image\/svg\+xml/i.test(key)) {
+        const comma = key.indexOf(',')
+        if (comma >= 0) {
+          const header = key.slice(0, comma)
+          const body = key.slice(comma + 1)
+          const svgHtml = /;base64/i.test(header)
+            ? new TextDecoder().decode(decodeBase64(body))
+            : decodeURIComponent(body)
+          result = { kind: 'svg', svgHtml }
+        }
+      } else if (/^data:image\/(png|jpe?g)/i.test(key)) {
+        const comma = key.indexOf(',')
+        if (comma >= 0) {
+          const header = key.slice(0, comma).toLowerCase()
+          const bytes = decodeBase64(key.slice(comma + 1))
+          const def = this.addImage(bytes, header.includes('png') ? 'png' : 'jpeg')
+          result = { kind: 'image', def }
+        }
+      } else if (typeof fetch === 'function') {
+        const url = resolveFontUrl(key, undefined, baseUrl)
+        if (/^https?:\/\//i.test(url)) {
+          const resp = await fetch(url)
+          if (resp.ok) {
+            const ct = (resp.headers.get('content-type') ?? '').toLowerCase()
+            const buf = new Uint8Array(await resp.arrayBuffer())
+            if (ct.includes('svg')) {
+              result = { kind: 'svg', svgHtml: new TextDecoder().decode(buf) }
+            } else if (ct.includes('png') || (buf[0] === 0x89 && buf[1] === 0x50)) {
+              result = { kind: 'image', def: this.addImage(buf, 'png') }
+            } else if (ct.includes('jpeg') || ct.includes('jpg') || (buf[0] === 0xff && buf[1] === 0xd8)) {
+              result = { kind: 'image', def: this.addImage(buf, 'jpeg') }
+            }
+          }
+        }
+      }
+    } catch {
+      result = null
+    }
+    this.mediaCache.set(key, result)
+    return result
+  }
+
+  resolveFontForDraw(
+    rawFamily: string | undefined,
     text: string,
-    context: { elementId?: string; pageIndex: number },
+    ctx: { elementId?: string; pageIndex: number },
     options: OfdExportOptions,
     emitWarning: (w: OfdExportWarning) => void,
   ): number {
-    const targetFamily = family?.trim() || this.fonts[0]?.familyName || 'SimSun'
-    const entry = this.registerFont(targetFamily)
+    const cleaned = (rawFamily ?? '').split(',')[0]?.replace(/^["']|["']$/g, '').trim() ?? ''
+    const decl = resolveFontDeclaration(cleaned, this.declarations)
+    const canonical = decl?.family ?? cleaned
+    let entry = this.loadedByKey.get(normalizeFontQuery(canonical))
+    if (!entry) {
+      // SVG <text font-family="monospace"> 兜底使用文档内已嵌入的首个声明字体（不虚构未声明字体）
+      entry = this.loadedByKey.values().next().value
+    }
+    if (!entry) {
+      throw new OfdFontValidationError([
+        {
+          code: 'FONT_UNDECLARED',
+          severity: 'error',
+          fontFamily: cleaned || undefined,
+          elementId: ctx.elementId,
+          pageIndex: ctx.pageIndex,
+          message: `绘制 OFD 文本时未找到已声明且已嵌入的字体「${cleaned || '(未指定)'}」`,
+        },
+      ])
+    }
 
-    // 1. 若提供了自定义缺字检测器或字体自带 supportedChars 集合，逐字检查
-    const missingChars = new Set<string>()
+    const missing = new Set<string>()
     if (options.fontGlyphChecker) {
-      for (const ch of options.fontGlyphChecker(targetFamily, text)) {
-        missingChars.add(ch)
-      }
+      for (const ch of options.fontGlyphChecker(entry.def.familyName, text)) missing.add(ch)
     } else if (entry.supportedChars) {
       for (const ch of text) {
-        if (!/\s/.test(ch) && !entry.supportedChars.has(ch)) {
-          missingChars.add(ch)
-        }
+        if (!/\s/.test(ch) && !entry.supportedChars.has(ch)) missing.add(ch)
       }
     }
 
-    if (missingChars.size > 0) {
-      const list = [...missingChars]
-      const warnKey = `glyph:${targetFamily}:${context.pageIndex}:${list.join('')}`
+    if (missing.size > 0) {
+      const list = [...missing]
+      const msg = `字体「${entry.def.familyName}」缺少字形（${list.length} 个字符，如：${list.slice(0, 8).join('')}）`
+      if (options.strictGlyphs) {
+        throw new OfdFontValidationError([
+          {
+            code: 'FONT_GLYPH_MISSING',
+            severity: 'error',
+            fontFamily: entry.def.familyName,
+            elementId: ctx.elementId,
+            pageIndex: ctx.pageIndex,
+            message: msg,
+          },
+        ])
+      }
+      const warnKey = `${entry.def.familyName}|${ctx.elementId ?? ''}|${list.join('')}`
       if (!this.warnedGlyphKeys.has(warnKey)) {
         this.warnedGlyphKeys.add(warnKey)
         emitWarning({
           code: 'MISSING_GLYPH',
-          fontFamily: targetFamily,
+          fontFamily: entry.def.familyName,
           missingChars: list,
-          elementId: context.elementId,
-          pageIndex: context.pageIndex,
-          message: `字体「${targetFamily}」缺少字形（${list.slice(0, 12).join('')}），未静默替换字形`,
-        })
-      }
-    } else if (!entry.embedded && /[^\x20-\x7E\s]/.test(text)) {
-      // 非 ASCII 文本使用了未嵌入的字体文件：发明确告警提醒嵌入离线字体
-      const warnKey = `unembedded:${targetFamily}:${context.pageIndex}`
-      if (!this.warnedGlyphKeys.has(warnKey)) {
-        this.warnedGlyphKeys.add(warnKey)
-        emitWarning({
-          code: 'FONT_NOT_EMBEDDED',
-          fontFamily: targetFamily,
-          elementId: context.elementId,
-          pageIndex: context.pageIndex,
-          message: `字体「${targetFamily}」未嵌入字体文件，跨端 OFD 阅读器可能出现缺字或字形漂移`,
+          elementId: ctx.elementId,
+          pageIndex: ctx.pageIndex,
+          message: msg,
         })
       }
     }
 
     return entry.def.id
   }
-}
 
-function normalizeFontAsset(raw: Uint8Array | OfdFontAsset): OfdFontAsset {
-  return raw instanceof Uint8Array ? { bytes: raw, format: 'ttf' } : raw
-}
+  buildIframeFontFaceCss(): { css: string; revoke: () => void } {
+    const rules: string[] = []
+    const blobUrls: string[] = []
+    const canBlob = typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && typeof Blob !== 'undefined'
 
-function decodeDataUrlImage(src?: string): { bytes: Uint8Array; format: 'png' | 'jpeg' } | null {
-  if (!src || typeof src !== 'string') return null
-  const match = src.match(/^data:image\/(png|jpe?g);base64,([A-Za-z0-9+/=\s]+)$/i)
-  if (!match) return null
-  const format = match[1]!.toLowerCase().startsWith('jp') ? 'jpeg' : 'png'
-  const b64 = match[2]!.replace(/\s+/g, '')
-  const bytes = typeof Buffer !== 'undefined'
-    ? new Uint8Array(Buffer.from(b64, 'base64'))
-    : Uint8Array.from(atob(b64), ch => ch.charCodeAt(0))
-  return { bytes, format }
-}
-
-/** 将条码/二维码 SVG 内的 <rect> 转为 OFD PathObject 矢量路径 */
-function svgRectsToOfdPath(
-  svg: string,
-  boxW: number,
-  boxH: number,
-): string | null {
-  if (!svg || !svg.includes('<svg')) return null
-  const svgTag = svg.match(/<svg\b[^>]*>/i)?.[0] ?? ''
-  const vb = svgTag.match(/\bviewBox\s*=\s*["']([^"']*)["']/i)?.[1]
-  let vbW = Number(svgTag.match(/\bwidth\s*=\s*["']([\d.]+)/i)?.[1] ?? 0)
-  let vbH = Number(svgTag.match(/\bheight\s*=\s*["']([\d.]+)/i)?.[1] ?? 0)
-  if (vb) {
-    const parts = vb.trim().split(/[\s,]+/).map(Number)
-    if (parts.length === 4 && parts[2]! > 0 && parts[3]! > 0) {
-      vbW = parts[2]!
-      vbH = parts[3]!
+    for (const entry of this.loadedByKey.values()) {
+      let srcUrl: string
+      if (canBlob) {
+        const copy = new Uint8Array(entry.bytes.byteLength)
+        copy.set(entry.bytes)
+        const u = URL.createObjectURL(new Blob([copy], { type: 'font/ttf' }))
+        blobUrls.push(u)
+        srcUrl = u
+      } else {
+        srcUrl = `data:font/ttf;base64,${bytesToBase64(entry.bytes)}`
+      }
+      const safeFam = entry.def.familyName.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+      rules.push(`@font-face{font-family:"${safeFam}";src:url("${srcUrl}");font-display:block;}`)
     }
-  }
-  if (vbW <= 0 || vbH <= 0) return null
 
-  const sx = boxW / vbW
-  const sy = boxH / vbH
-  const cmds: string[] = []
-  for (const m of svg.matchAll(/<rect\b[^>]*>/gi)) {
-    const tag = m[0]
-    const fill = tag.match(/\bfill\s*=\s*["']([^"']*)["']/i)?.[1]?.toLowerCase()
-    if (fill === 'none' || fill === 'white' || fill === '#fff' || fill === '#ffffff') continue
-    const x = Number(tag.match(/\bx\s*=\s*["']([^"']*)["']/i)?.[1] ?? 0) * sx
-    const y = Number(tag.match(/\by\s*=\s*["']([^"']*)["']/i)?.[1] ?? 0) * sy
-    const w = Number(tag.match(/\bwidth\s*=\s*["']([^"']*)["']/i)?.[1] ?? 0) * sx
-    const h = Number(tag.match(/\bheight\s*=\s*["']([^"']*)["']/i)?.[1] ?? 0) * sy
-    if (w <= 0 || h <= 0) continue
-    cmds.push(`M ${fmtMm(x)} ${fmtMm(y)} L ${fmtMm(x + w)} ${fmtMm(y)} L ${fmtMm(x + w)} ${fmtMm(y + h)} L ${fmtMm(x)} ${fmtMm(y + h)} C`)
-  }
-  return cmds.length > 0 ? cmds.join(' ') : null
-}
-
-function pushTextObject(
-  objects: OfdPageObject[],
-  resCtx: OfdResourceContext,
-  text: string,
-  box: { x: number; y: number; w: number; h: number },
-  style: {
-    fontSizePt?: number
-    fontFamily?: string
-    fontWeight?: string
-    color?: string
-  },
-  context: { elementId?: string; pageIndex: number },
-  options: OfdExportOptions,
-  emitWarning: (w: OfdExportWarning) => void,
-): void {
-  const clean = String(text ?? '')
-  if (!clean) return
-  const fontId = resCtx.resolveFontAndCheckGlyphs(style.fontFamily, clean, context, options, emitWarning)
-  const sizeMm = Math.max(1.5, ptToMm(Number(style.fontSizePt ?? 10)))
-  const weight = style.fontWeight === 'bold' || Number(style.fontWeight) >= 600 ? 700 : 400
-  const fillColorRgb = parseCssColorToRgb(style.color ?? '#000000') ?? [0, 0, 0]
-
-  const lines = clean.split(/\r?\n/)
-  const lineStepMm = sizeMm * 1.25
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!
-    if (!line) continue
-    const baselineY = Math.min(box.h, sizeMm + i * lineStepMm)
-    objects.push({
-      kind: 'text',
-      id: resCtx.allocId(),
-      boundary: [box.x, box.y, box.w, box.h],
-      fontId,
-      sizeMm,
-      weight,
-      fillColorRgb,
-      textX: 0.8,
-      textY: baselineY,
-      text: line,
-    })
-  }
-}
-
-function appendElementObjects(
-  objects: OfdPageObject[],
-  resCtx: OfdResourceContext,
-  el: PrintTemplateElement,
-  originXMm: number,
-  originYMm: number,
-  pageVars: { pageIndex: number; totalPages: number; printData: Record<string, unknown> },
-  options: OfdExportOptions,
-  emitWarning: (w: OfdExportWarning) => void,
-): void {
-  const opts = el.options ?? {}
-  const elType = el.type || el.printElementType?.type || 'text'
-  const x = originXMm + Number(opts.left ?? 0)
-  const y = originYMm + Number(opts.top ?? 0)
-  const w = Math.max(0.5, Number(opts.width ?? 40))
-  const h = Math.max(0.5, Number(opts.height ?? 10))
-
-  // 背景与边框作为矢量 PathObject
-  const bg = parseCssColorToRgb(opts.backgroundColor)
-  const borderWidthMm = Math.max(0, ptToMm(Number(opts.borderWidth ?? 0)))
-  const borderRgb = parseCssColorToRgb(opts.borderColor ?? '#333333')
-  if (bg || borderWidthMm > 0) {
-    objects.push({
-      kind: 'path',
-      id: resCtx.allocId(),
-      boundary: [x, y, w, h],
-      abbreviatedData: `M 0 0 L ${fmtMm(w)} 0 L ${fmtMm(w)} ${fmtMm(h)} L 0 ${fmtMm(h)} C`,
-      fill: Boolean(bg),
-      fillColorRgb: bg,
-      stroke: borderWidthMm > 0,
-      strokeColorRgb: borderWidthMm > 0 ? (borderRgb ?? [51, 51, 51]) : undefined,
-      lineWidthMm: borderWidthMm > 0 ? borderWidthMm : undefined,
-    })
-  }
-
-  if (elType === 'hline' || elType === 'line') {
-    const strokeRgb = parseCssColorToRgb(opts.borderColor ?? opts.color ?? '#000000') ?? [0, 0, 0]
-    objects.push({
-      kind: 'path',
-      id: resCtx.allocId(),
-      boundary: [x, y, w, h],
-      abbreviatedData: `M 0 ${fmtMm(h / 2)} L ${fmtMm(w)} ${fmtMm(h / 2)}`,
-      stroke: true,
-      fill: false,
-      strokeColorRgb: strokeRgb,
-      lineWidthMm: Math.max(0.2, ptToMm(Number(opts.lineWidth ?? opts.borderWidth ?? 0.3))),
-    })
-    return
-  }
-
-  if (elType === 'vline') {
-    const strokeRgb = parseCssColorToRgb(opts.borderColor ?? opts.color ?? '#000000') ?? [0, 0, 0]
-    objects.push({
-      kind: 'path',
-      id: resCtx.allocId(),
-      boundary: [x, y, w, h],
-      abbreviatedData: `M ${fmtMm(w / 2)} 0 L ${fmtMm(w / 2)} ${fmtMm(h)}`,
-      stroke: true,
-      fill: false,
-      strokeColorRgb: strokeRgb,
-      lineWidthMm: Math.max(0.2, ptToMm(Number(opts.lineWidth ?? opts.borderWidth ?? 0.3))),
-    })
-    return
-  }
-
-  if (elType === 'rect') return
-
-  if (elType === 'barcode' || elType === 'qrcode') {
-    const rawVal = String(opts._renderedValue ?? opts.value ?? opts.formatter ?? '')
-    const codeVal = rawVal.includes('{')
-      ? evaluateTemplate(rawVal, { ...pageVars.printData, pageIndex: pageVars.pageIndex, totalPages: pageVars.totalPages })
-      : rawVal
-    if (options.codeRenderer && codeVal) {
-      try {
-        const svg = options.codeRenderer.render(codeVal, elType, {
-          barcodeType: opts.barcodeType,
-          qrCodeLevel: opts.qrCodeLevel,
-          targetWidthMm: w,
-          targetHeightMm: h,
-        })
-        const pathData = svgRectsToOfdPath(svg, w, h)
-        if (pathData) {
-          objects.push({
-            kind: 'path',
-            id: resCtx.allocId(),
-            boundary: [x, y, w, h],
-            abbreviatedData: pathData,
-            fill: true,
-            stroke: false,
-            fillColorRgb: [0, 0, 0],
-          })
-          return
+    return {
+      css: rules.join('\n'),
+      revoke: () => {
+        for (const u of blobUrls) {
+          try { URL.revokeObjectURL(u) } catch { /* ignore */ }
         }
-      } catch {
-        // 降级为文本对象
-      }
-    }
-    pushTextObject(objects, resCtx, codeVal, { x, y, w, h }, { fontSizePt: 8 }, { elementId: el.id, pageIndex: pageVars.pageIndex }, options, emitWarning)
-    return
-  }
-
-  if (elType === 'image') {
-    const decoded = decodeDataUrlImage(opts.src)
-    if (decoded) {
-      const media = resCtx.addImage(decoded.bytes, decoded.format)
-      objects.push({
-        kind: 'image',
-        id: resCtx.allocId(),
-        boundary: [x, y, w, h],
-        resourceId: media.id,
-        ctm: [w, 0, 0, h, 0, 0],
-      })
-    } else if (opts.src) {
-      emitWarning({
-        code: 'IMAGE_SKIPPED',
-        elementId: el.id,
-        pageIndex: pageVars.pageIndex,
-        message: `图片元素（${el.id}）非内联 PNG/JPEG dataURL，已跳过`,
-      })
-    }
-    return
-  }
-
-  let text = String(opts._renderedText ?? opts.formatter ?? opts.text ?? opts.title ?? '')
-  if (text.includes('{')) {
-    try {
-      text = evaluateTemplate(text, { ...pageVars.printData, pageIndex: pageVars.pageIndex, totalPages: pageVars.totalPages })
-    } catch {
-      // 保留原值
+      },
     }
   }
-  pushTextObject(
-    objects,
-    resCtx,
-    text,
-    { x, y, w, h },
-    {
-      fontSizePt: opts.fontSize,
-      fontFamily: opts.fontFamily,
-      fontWeight: opts.fontWeight,
-      color: opts.color,
-    },
-    { elementId: el.id, pageIndex: pageVars.pageIndex },
-    options,
-    emitWarning,
-  )
 }
 
-function appendTableSliceObjects(
-  objects: OfdPageObject[],
-  resCtx: OfdResourceContext,
-  el: PrintTemplateElement,
-  section: PageSection,
-  originXMm: number,
-  originYMm: number,
-  pageVars: { pageIndex: number; totalPages: number; printData: Record<string, unknown> },
+function combineHostPagesHtml(pages: ReadonlyArray<{ html?: string }>): string {
+  const htmls = pages.map(p => p.html?.trim() ?? '').filter(Boolean)
+  if (htmls.length === 0) return ''
+  if (htmls.length === 1) {
+    const one = htmls[0]!
+    if (/<html\b|<!doctype\b/i.test(one)) return one
+    return `<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>${one}</body></html>`
+  }
+  const firstHeadMatch = htmls[0]!.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)
+  const headInner = firstHeadMatch ? firstHeadMatch[1]! : '<meta charset="UTF-8">'
+  const bodies = htmls.map(h => {
+    const m = h.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)
+    return m ? m[1]! : h
+  })
+  return `<!DOCTYPE html><html><head>${headInner}</head><body>${bodies.join('\n')}</body></html>`
+}
+
+interface CoreFallbackArtifact {
+  html: string
+  pageSizesMm: Array<{ widthMm: number; heightMm: number }>
+  boundPages: Array<{ bound: PrintTemplateData; layouts: PageLayout[]; widthMm: number; heightMm: number }>
+}
+
+function renderViaCoreFallback(
+  template: PrintTemplateData | MultiPageTemplateData,
+  data: Record<string, unknown>,
   options: OfdExportOptions,
-  emitWarning: (w: OfdExportWarning) => void,
-): void {
-  const allRows: RenderRow[] = Array.isArray(el.options?._renderRows)
-    ? (el.options._renderRows as RenderRow[])
-    : []
-  if (allRows.length === 0) return
+): CoreFallbackArtifact {
+  const templates = normalizeTemplate(template)
+  const htmlParts: string[] = []
+  const pageSizesMm: Array<{ widthMm: number; heightMm: number }> = []
+  const boundPages: CoreFallbackArtifact['boundPages'] = []
 
-  const repeatHeaderCount = Number(el.options?._repeatHeaderCount ?? 0)
-  const subtotalRows: RenderRow[] = Array.isArray(el.options?._subtotalTemplates) ? (el.options._subtotalTemplates as RenderRow[]) : []
-  const footerRows: RenderRow[] = Array.isArray(el.options?._footerRows) ? (el.options._footerRows as RenderRow[]) : []
-  const summaryRows: RenderRow[] = Array.isArray(el.options?._summaryRows) ? (el.options._summaryRows as RenderRow[]) : []
-
-  const start = section.startRow ?? 0
-  const end = section.endRow ?? allRows.length
-  const rawRows: RenderRow[] = []
-  if (section.repeatHeader && repeatHeaderCount > 0) rawRows.push(...allRows.slice(0, repeatHeaderCount))
-  rawRows.push(...allRows.slice(start, end))
-  if (section.subtotal) rawRows.push(...subtotalRows)
-  if (section.footer) rawRows.push(...footerRows)
-  if (section.summary) rawRows.push(...summaryRows)
-
-  const ctx = { ...pageVars.printData, pageIndex: pageVars.pageIndex, totalPages: pageVars.totalPages }
-  const rows = rawRows.map(r => ({
-    ...r,
-    cells: r.cells.map((c): RenderCell => {
-      if (!c.rawFormatter) return c
-      try {
-        return { ...c, content: evaluateTemplate(c.rawFormatter, ctx) }
-      } catch {
-        return c
-      }
-    }),
-  }))
-  if (rows.length === 0) return
-
-  const colWidthsMm: number[] = Array.isArray(el.options?.tableColWidths) && el.options.tableColWidths.length > 0
-    ? (el.options.tableColWidths as number[])
-    : Array.from({ length: rows[0]!.cells.length }, () => Number(el.options?.width ?? 180) / Math.max(1, rows[0]!.cells.length))
-
-  const tableLeftMm = originXMm + Number(el.options?.left ?? 0)
-  let accY = originYMm + (section.renderTop ?? Number(el.options?.top ?? 0))
-  const rowTops: number[] = []
-  for (const r of rows) {
-    rowTops.push(accY)
-    accY += Math.max(4, Number(r.height ?? 8))
-  }
-
-  for (let rIdx = 0; rIdx < rows.length; rIdx++) {
-    const row = rows[rIdx]!
-    const y = rowTops[rIdx]!
-    let cellX = tableLeftMm
-
-    for (let cIdx = 0; cIdx < row.cells.length; cIdx++) {
-      const cell = row.cells[cIdx]!
-      const colW = colWidthsMm[cIdx] ?? 20
-      if (cell.merged) {
-        cellX += colW
-        continue
-      }
-
-      const colspan = Math.max(1, cell.colspan || 1)
-      const rowspan = Math.max(1, cell.rowspan || 1)
-      let spanW = 0
-      for (let k = 0; k < colspan; k++) spanW += colWidthsMm[cIdx + k] ?? 20
-      let spanH = 0
-      for (let k = 0; k < rowspan && rIdx + k < rows.length; k++) {
-        spanH += Math.max(4, Number(rows[rIdx + k]!.height ?? 8))
-      }
-
-      const bg = parseCssColorToRgb(cell.backgroundColor)
-      const strokeRgb = parseCssColorToRgb(cell.borders?.bottom?.color ?? cell.borders?.top?.color ?? '#333333') ?? [51, 51, 51]
-      const lineWidthMm = Math.max(0.18, ptToMm(Number(cell.borders?.bottom?.width ?? 0.5)))
-
-      objects.push({
-        kind: 'path',
-        id: resCtx.allocId(),
-        boundary: [cellX, y, spanW, spanH],
-        abbreviatedData: `M 0 0 L ${fmtMm(spanW)} 0 L ${fmtMm(spanW)} ${fmtMm(spanH)} L 0 ${fmtMm(spanH)} C`,
-        stroke: true,
-        fill: Boolean(bg),
-        strokeColorRgb: strokeRgb,
-        fillColorRgb: bg,
-        lineWidthMm,
-      })
-
-      if (cell.content) {
-        pushTextObject(
-          objects,
-          resCtx,
-          cell.content,
-          { x: cellX, y, w: spanW, h: spanH },
-          {
-            fontSizePt: cell.fontSize ?? 9,
-            fontFamily: cell.fontFamily,
-            fontWeight: cell.fontWeight ?? (row.type === 'header' ? 'bold' : 'normal'),
-            color: cell.color ?? '#000000',
-          },
-          { elementId: el.id, pageIndex: pageVars.pageIndex },
-          options,
-          emitWarning,
-        )
-      }
-
-      cellX += colW
-    }
-  }
-}
-
-function getTemplatesList(template: PrintTemplateData | MultiPageTemplateData): PrintTemplateData[] {
-  if (isMultiPageTemplate(template as unknown as MultiPageTemplateData)) {
-    return (template as unknown as MultiPageTemplateData).pages
-  }
-  return [template as PrintTemplateData]
-}
-
-function resolveFilename(options: OfdExportOptions, template: PrintTemplateData): string {
-  const base = options.filename?.trim() || template.name?.trim() || 'export'
-  return base.toLowerCase().endsWith('.ofd') ? base : `${base}.ofd`
-}
-
-export async function exportToOfd(
-  input: ExportInput,
-  options: OfdExportOptions = {},
-): Promise<OfdExportResult> {
-  const warnings: OfdExportWarning[] = []
-  const emitWarning = (w: OfdExportWarning): void => {
-    warnings.push(w)
-    options.onWarning?.(w)
-  }
-
-  const resCtx = new OfdResourceContext()
-  const templates = getTemplatesList(input.template)
-  const printData = input.printData ?? {}
-
-  // 1. 预注册 options.fonts 中显式传入的字体
-  for (const [family, raw] of Object.entries(options.fonts ?? {})) {
-    resCtx.registerFont(family, normalizeFontAsset(raw))
-  }
-
-  // 2. 加载模板级 template.fonts 声明
-  for (const decl of templates[0]?.fonts ?? []) {
-    const family = decl.family?.trim()
-    if (!family) continue
-    const fileUrl = decl.files?.find(f => f?.url?.trim())?.url
-    let bytes: Uint8Array | undefined
-    if (fileUrl && options.fontLoader) {
-      const loaded = await options.fontLoader(fileUrl, family)
-      if (loaded) bytes = loaded
-    } else if (fileUrl && typeof fetch === 'function' && /^https?:\/\/|^data:/i.test(fileUrl)) {
-      try {
-        const resp = await fetch(fileUrl)
-        if (resp.ok) bytes = new Uint8Array(await resp.arrayBuffer())
-      } catch {
-        // 加载失败时由缺字/未嵌入检查分支告警
-      }
-    }
-    resCtx.registerFont(family, bytes ? { bytes, format: fileUrl?.toLowerCase().endsWith('.otf') ? 'otf' : 'ttf' } : undefined)
-  }
-
-  // 确保至少注册一个默认字体定义
-  if (resCtx.fonts.length === 0) {
-    resCtx.registerFont('SimSun')
-  }
-
-  const providedLayouts = (input.pages ?? [])
-    .map(p => p.pageLayout as PageLayout | undefined)
-    .filter((l): l is PageLayout => Boolean(l && Array.isArray(l.sections)))
-
-  const plannedPages: Array<{
-    bound: PrintTemplateData
-    layout: PageLayout
-    widthMm: number
-    heightMm: number
-    sourcePage?: ExportInput['pages'][number]
-  }> = []
-
-  let cursor = 0
-  for (const rawTpl of templates) {
-    const bound = bindData(rawTpl, printData)
-    const dim = getPaperDimensions(bound)
+  for (const tpl of templates) {
+    const bound = bindData(tpl, data, options.baseUrl, options.fontBaseUrl)
     const measured = new Map<string, { id: string; measuredHeight: number; measuredRowHeights?: number[]; repeatHeaderHeight?: number }>()
-    for (const el of bound.elements) {
-      const renderRows = Array.isArray(el.options?._renderRows) ? (el.options._renderRows as RenderRow[]) : undefined
+    for (const el of bound.elements ?? []) {
+      const o = (el.options ?? {}) as Record<string, any>
+      const renderRows = Array.isArray(o._renderRows) ? (o._renderRows as Array<{ height?: number }>) : undefined
       if (renderRows && renderRows.length > 0) {
         const measuredRowHeights = renderRows.map(r => Math.max(4, Number(r.height ?? 8)))
-        const repeatCount = Number(el.options?._repeatHeaderCount ?? 0)
+        const repeatCount = Number(o._repeatHeaderCount ?? 0)
         measured.set(el.id, {
           id: el.id,
           measuredHeight: measuredRowHeights.reduce((s, h) => s + h, 0),
@@ -611,162 +393,575 @@ export async function exportToOfd(
           repeatHeaderHeight: measuredRowHeights.slice(0, repeatCount).reduce((s, h) => s + h, 0),
         })
       } else {
-        measured.set(el.id, { id: el.id, measuredHeight: Math.max(1, Number(el.options?.height ?? 10)) })
+        measured.set(el.id, { id: el.id, measuredHeight: Math.max(1, Number(o.height ?? 10)) })
       }
     }
-    const layouts = templates.length === 1 && providedLayouts.length > 0
-      ? providedLayouts
-      : paginate(bound, measured)
+    const layouts = paginate(bound, measured)
+    const paper = getPaperDimensions(bound)
+    const continuous = isContinuousPaper(bound)
+    const pageHeightMm = continuous
+      ? composeContinuousHeight(
+          bound,
+          bound.elements.reduce((m, el) => Math.max(m, Number((el.options as any)?.top ?? 0) + Number((el.options as any)?.height ?? 0)), 0),
+        )
+      : paper.height
+    const html = generateHtml(bound, layouts, data, { codeRenderer: options.codeRenderer, pageHeightMm: continuous ? pageHeightMm : undefined })
+    htmlParts.push(html)
+    for (let i = 0; i < layouts.length; i++) {
+      pageSizesMm.push({ widthMm: paper.width, heightMm: pageHeightMm })
+    }
+    boundPages.push({ bound, layouts, widthMm: paper.width, heightMm: pageHeightMm })
+  }
 
-    for (const layout of layouts) {
-      const sourcePage = input.pages?.[cursor]
-      const widthMm = typeof sourcePage?.widthMm === 'number' && sourcePage.widthMm > 0
-        ? sourcePage.widthMm
-        : dim.width
-      let heightMm = typeof sourcePage?.heightMm === 'number' && sourcePage.heightMm > 0
-        ? sourcePage.heightMm
-        : dim.height
+  return {
+    html: combineHostPagesHtml(htmlParts.map(html => ({ html }))),
+    pageSizesMm,
+    boundPages,
+  }
+}
 
-      if (isContinuousPaper(bound) && !(typeof sourcePage?.heightMm === 'number' && sourcePage.heightMm > 0)) {
-        const contentBottom = bound.elements.reduce((max, el) => {
-          return Math.max(max, Number(el.options?.top ?? 0) + Number(el.options?.height ?? 10))
-        }, 20)
-        heightMm = composeContinuousHeight(bound, contentBottom)
+function buildNodeFallbackPages(artifact: CoreFallbackArtifact, options: OfdExportOptions): ProbedPage[] {
+  const out: ProbedPage[] = []
+  let globalPageIndex = 0
+
+  for (const item of artifact.boundPages) {
+    const { bound, layouts, widthMm, heightMm } = item
+    const margins = bound.margins ?? { top: 0, right: 0, bottom: 0, left: 0 }
+    const headerH = bound.header?.height ?? 0
+    const footerH = bound.footer?.height ?? 0
+    const elMap = new Map<string, PrintTemplateElement>()
+    for (const el of bound.elements ?? []) elMap.set(el.id, el)
+
+    const pushEl = (el: PrintTemplateElement, ox: number, oy: number, commands: DrawCommand[], pageIndex: number) => {
+      const o = (el.options ?? {}) as Record<string, any>
+      if (o.visible === false) return
+      const type = String(el.type ?? (el as any).printElementType?.type ?? '')
+      const xMm = ox + Number(o.left ?? 0)
+      const yMm = oy + Number(o.top ?? 0)
+      const wMm = Number(o.width ?? 0)
+      const hMm = Number(o.height ?? 0)
+
+      if (type === 'hline' || type === 'vline' || type === 'rect' || type === 'oval') {
+        const bw = Number(o.borderWidth ?? o.lineWidth ?? (type === 'rect' || type === 'oval' ? 1 : 0.75))
+        const bc = parseCssColor(o.borderColor) ?? { r: 51, g: 51, b: 51, a: 1 }
+        const edge: ProbedBorderEdge = { widthPt: bw, style: String(o.borderStyle ?? 'solid'), color: bc }
+        const borders: Partial<Record<'top' | 'right' | 'bottom' | 'left', ProbedBorderEdge>> =
+          type === 'hline' ? { top: edge } : type === 'vline' ? { left: edge } : { top: edge, right: edge, bottom: edge, left: edge }
+        commands.push({
+          kind: 'rect', xMm, yMm,
+          widthMm: type === 'vline' ? 0 : wMm,
+          heightMm: type === 'hline' ? 0 : hMm,
+          fillColor: parseCssColor(o.backgroundColor),
+          borders, opacity: 1, elementId: el.id,
+        })
+        return
       }
 
-      plannedPages.push({ bound, layout, widthMm, heightMm, sourcePage })
-      cursor++
+      if (type === 'image') {
+        const src = String(o.src ?? o.formatter ?? o.testData ?? '').trim()
+        if (src) commands.push({ kind: 'image', src, xMm, yMm, widthMm: wMm, heightMm: hMm, opacity: 1, elementId: el.id })
+        return
+      }
+
+      if (type === 'barcode' || type === 'qrcode') {
+        const val = String(o.formatter ?? o.testData ?? '').trim()
+        if (val && options.codeRenderer) {
+          try {
+            const svg = options.codeRenderer.render(val, type, o as any)
+            if (svg && svg.includes('<svg')) {
+              commands.push({
+                kind: 'svg', svgHtml: svg, xMm, yMm, widthMm: wMm, heightMm: hMm,
+                fontFamily: typeof o.fontFamily === 'string' ? o.fontFamily : undefined,
+                opacity: 1, elementId: el.id,
+              })
+              return
+            }
+          } catch { /* fall through to text */ }
+        }
+        if (val) {
+          commands.push({
+            kind: 'textLine', text: val, xMm, yMm, widthMm: wMm, heightMm: hMm,
+            fontFamily: String(o.fontFamily ?? ''), fontSizePt: Number(o.fontSize ?? 10),
+            fontWeight: 400, color: parseCssColor(o.color) ?? { r: 51, g: 51, b: 51, a: 1 },
+            opacity: 1, elementId: el.id,
+          })
+        }
+        return
+      }
+
+      if (type === 'table') {
+        const colWidths: number[] = Array.isArray(o.tableColWidths) ? o.tableColWidths : []
+        const rows: any[] = Array.isArray(o._renderRows ?? o.tableRows) ? (o._renderRows ?? o.tableRows) : []
+        const defFam = String(o.tableDefaultFontFamily ?? o.fontFamily ?? '')
+        const defSize = Number(o.tableDefaultFontSize ?? o.fontSize ?? 10)
+        const defPad = Number(o.tableDefaultPadding ?? 1)
+        let curY = yMm
+        for (const row of rows) {
+          const rh = Number(row?.height ?? 8)
+          let curX = xMm
+          const cells: any[] = Array.isArray(row?.cells) ? row.cells : []
+          for (let ci = 0; ci < cells.length; ci++) {
+            const cw = Number(colWidths[ci] ?? 20)
+            const cell = cells[ci]
+            if (cell && !cell.merged) {
+              const spanCols = Math.max(1, Number(cell.colspan ?? 1))
+              const cellW = colWidths.slice(ci, ci + spanCols).reduce((s, v) => s + Number(v || 0), 0) || cw
+              const edge: ProbedBorderEdge = { widthPt: 0.75, style: 'solid', color: { r: 204, g: 204, b: 204, a: 1 } }
+              commands.push({
+                kind: 'rect', xMm: curX, yMm: curY, widthMm: cellW, heightMm: rh,
+                fillColor: parseCssColor(cell.backgroundColor),
+                borders: { top: edge, right: edge, bottom: edge, left: edge },
+                opacity: 1, elementId: el.id,
+              })
+              const txt = String(cell.content ?? cell.formatter ?? '').trim()
+              if (txt) {
+                commands.push({
+                  kind: 'textLine', text: txt, xMm: curX + defPad, yMm: curY + defPad,
+                  widthMm: Math.max(0, cellW - defPad * 2), heightMm: Math.max(0, rh - defPad * 2),
+                  fontFamily: String(cell.fontFamily ?? defFam),
+                  fontSizePt: Number(cell.fittedFontSize ?? cell.fontSize ?? defSize),
+                  fontWeight: cell.fontWeight === 'bold' ? 700 : 400,
+                  color: parseCssColor(cell.color) ?? { r: 51, g: 51, b: 51, a: 1 },
+                  opacity: 1, elementId: el.id,
+                })
+              }
+            }
+            curX += cw
+          }
+          curY += rh
+        }
+        return
+      }
+
+      const rawText = String(o.formatter ?? o.testData ?? o.title ?? '')
+        .replace(/\{pageIndex\}/g, String(pageIndex + 1))
+        .replace(/\{totalPages\}/g, String(layouts.length))
+      const lines = rawText.split(/\r?\n/).filter(l => l.trim().length > 0)
+      const fontSizePt = Number(o._fitFontSize ?? o.fontSize ?? 12)
+      const stepMm = ptToMm(fontSizePt) * 1.35
+      for (let li = 0; li < lines.length; li++) {
+        commands.push({
+          kind: 'textLine', text: lines[li]!, xMm, yMm: yMm + li * stepMm,
+          widthMm: wMm, heightMm: stepMm, fontFamily: String(o.fontFamily ?? ''),
+          fontSizePt, fontWeight: o.fontWeight === 'bold' ? 700 : 400,
+          color: parseCssColor(o.color) ?? { r: 51, g: 51, b: 51, a: 1 },
+          opacity: 1, elementId: el.id,
+        })
+      }
+    }
+
+    for (const layout of layouts) {
+      const pageIndex = globalPageIndex++
+      const commands: DrawCommand[] = []
+      for (const hEl of bound.header?.elements ?? []) pushEl(hEl, margins.left, margins.top, commands, pageIndex)
+      const contentTop = margins.top + headerH
+      for (const sec of layout.sections) {
+        const el = elMap.get(sec.elementId)
+        if (!el) continue
+        const topOffset = sec.renderTop !== undefined ? sec.renderTop - Number((el.options as any)?.top ?? 0) : 0
+        pushEl(el, margins.left, contentTop + topOffset, commands, pageIndex)
+      }
+      const footerTop = heightMm - margins.bottom - footerH
+      for (const fEl of bound.footer?.elements ?? []) pushEl(fEl, margins.left, footerTop, commands, pageIndex)
+      out.push({ pageIndex, widthMm, heightMm, commands })
     }
   }
 
-  const totalPages = plannedPages.length
-  const useBitmapMode = options.renderMode === 'bitmap' || options.fallbackToBitmap === true
+  return out
+}
+
+async function renderProbedPageToOfdObjects(
+  page: ProbedPage,
+  resCtx: OfdResourceContext,
+  options: OfdExportOptions,
+  emitWarning: (w: OfdExportWarning) => void,
+): Promise<OfdPageObject[]> {
+  const objects: OfdPageObject[] = []
+
+  for (const cmd of page.commands) {
+    if (cmd.kind === 'rect') {
+      if (cmd.fillColor && cmd.widthMm > 0 && cmd.heightMm > 0) {
+        objects.push({
+          kind: 'path',
+          id: resCtx.allocId(),
+          boundary: [cmd.xMm, cmd.yMm, cmd.widthMm, cmd.heightMm],
+          abbreviatedData: `M 0 0 L ${fmtMm(cmd.widthMm)} 0 L ${fmtMm(cmd.widthMm)} ${fmtMm(cmd.heightMm)} L 0 ${fmtMm(cmd.heightMm)} C`,
+          fill: true,
+          stroke: false,
+          fillColorRgb: [cmd.fillColor.r, cmd.fillColor.g, cmd.fillColor.b],
+        })
+      }
+      if (cmd.borders) {
+        const b = cmd.borders
+        const uniformRect =
+          cmd.widthMm > 0 &&
+          cmd.heightMm > 0 &&
+          b.top &&
+          b.right &&
+          b.bottom &&
+          b.left &&
+          b.top.widthPt === b.right.widthPt &&
+          b.top.widthPt === b.bottom.widthPt &&
+          b.top.widthPt === b.left.widthPt &&
+          b.top.color.r === b.right.color.r &&
+          b.top.color.g === b.right.color.g &&
+          b.top.color.b === b.right.color.b &&
+          b.top.color.r === b.bottom.color.r &&
+          b.top.color.g === b.bottom.color.g &&
+          b.top.color.b === b.bottom.color.b &&
+          b.top.color.r === b.left.color.r &&
+          b.top.color.g === b.left.color.g &&
+          b.top.color.b === b.left.color.b
+
+        if (uniformRect) {
+          objects.push({
+            kind: 'path',
+            id: resCtx.allocId(),
+            boundary: [cmd.xMm, cmd.yMm, cmd.widthMm, cmd.heightMm],
+            abbreviatedData: `M 0 0 L ${fmtMm(cmd.widthMm)} 0 L ${fmtMm(cmd.widthMm)} ${fmtMm(cmd.heightMm)} L 0 ${fmtMm(cmd.heightMm)} C`,
+            lineWidthMm: ptToMm(b.top!.widthPt),
+            stroke: true,
+            fill: false,
+            strokeColorRgb: [b.top!.color.r, b.top!.color.g, b.top!.color.b],
+          })
+        } else {
+          const pushLine = (x1: number, y1: number, x2: number, y2: number, widthPt: number, rgb: [number, number, number]) => {
+            const minX = Math.min(x1, x2)
+            const minY = Math.min(y1, y2)
+            const bw = Math.max(0.1, Math.abs(x2 - x1))
+            const bh = Math.max(0.1, Math.abs(y2 - y1))
+            objects.push({
+              kind: 'path',
+              id: resCtx.allocId(),
+              boundary: [minX, minY, bw, bh],
+              abbreviatedData: `M ${fmtMm(x1 - minX)} ${fmtMm(y1 - minY)} L ${fmtMm(x2 - minX)} ${fmtMm(y2 - minY)}`,
+              lineWidthMm: ptToMm(widthPt),
+              stroke: true,
+              fill: false,
+              strokeColorRgb: rgb,
+            })
+          }
+          if (b.top) pushLine(cmd.xMm, cmd.yMm, cmd.xMm + cmd.widthMm, cmd.yMm, b.top.widthPt, [b.top.color.r, b.top.color.g, b.top.color.b])
+          if (b.bottom) pushLine(cmd.xMm, cmd.yMm + cmd.heightMm, cmd.xMm + cmd.widthMm, cmd.yMm + cmd.heightMm, b.bottom.widthPt, [b.bottom.color.r, b.bottom.color.g, b.bottom.color.b])
+          if (b.left) pushLine(cmd.xMm, cmd.yMm, cmd.xMm, cmd.yMm + cmd.heightMm, b.left.widthPt, [b.left.color.r, b.left.color.g, b.left.color.b])
+          if (b.right) pushLine(cmd.xMm + cmd.widthMm, cmd.yMm, cmd.xMm + cmd.widthMm, cmd.yMm + cmd.heightMm, b.right.widthPt, [b.right.color.r, b.right.color.g, b.right.color.b])
+        }
+      }
+      continue
+    }
+
+    if (cmd.kind === 'textLine') {
+      const fontId = resCtx.resolveFontForDraw(
+        cmd.fontFamily,
+        cmd.text,
+        { elementId: cmd.elementId, pageIndex: page.pageIndex },
+        options,
+        emitWarning,
+      )
+      const sizeMm = ptToMm(cmd.fontSizePt)
+      const baselineMm = cmd.heightMm > 0 ? Math.min(cmd.heightMm * 0.82, sizeMm * 0.88) : sizeMm * 0.85
+      objects.push({
+        kind: 'text',
+        id: resCtx.allocId(),
+        boundary: [cmd.xMm, cmd.yMm, Math.max(cmd.widthMm, 1), Math.max(cmd.heightMm, sizeMm)],
+        fontId,
+        sizeMm,
+        weight: cmd.fontWeight >= 600 ? cmd.fontWeight : undefined,
+        fillColorRgb: [cmd.color.r, cmd.color.g, cmd.color.b],
+        textX: 0,
+        textY: baselineMm,
+        text: cmd.text,
+      })
+      continue
+    }
+
+    if (cmd.kind === 'svg') {
+      const svgObjs = svgToOfdObjects(
+        cmd.svgHtml,
+        { xMm: cmd.xMm, yMm: cmd.yMm, widthMm: cmd.widthMm, heightMm: cmd.heightMm },
+        () => resCtx.allocId(),
+        (svgFam, text) => resCtx.resolveFontForDraw(svgFam || cmd.fontFamily, text, { elementId: cmd.elementId, pageIndex: page.pageIndex }, options, emitWarning),
+      )
+      objects.push(...svgObjs)
+      continue
+    }
+
+    if (cmd.kind === 'image') {
+      const media = await resCtx.decodeImageOrSvg(cmd.src, options.baseUrl)
+      if (!media) {
+        emitWarning({
+          code: 'IMAGE_SKIPPED',
+          elementId: cmd.elementId,
+          pageIndex: page.pageIndex,
+          message: `图片元素${cmd.elementId ? `（${cmd.elementId}）` : ''}无法解析为 PNG/JPEG/SVG，已跳过`,
+        })
+        continue
+      }
+      if (media.kind === 'svg') {
+        const svgObjs = svgToOfdObjects(
+          media.svgHtml,
+          { xMm: cmd.xMm, yMm: cmd.yMm, widthMm: cmd.widthMm, heightMm: cmd.heightMm },
+          () => resCtx.allocId(),
+          (svgFam, text) => resCtx.resolveFontForDraw(svgFam || cmd.fontFamily, text, { elementId: cmd.elementId, pageIndex: page.pageIndex }, options, emitWarning),
+        )
+        objects.push(...svgObjs)
+      } else {
+        objects.push({
+          kind: 'image',
+          id: resCtx.allocId(),
+          boundary: [cmd.xMm, cmd.yMm, cmd.widthMm, cmd.heightMm],
+          resourceId: media.def.id,
+          ctm: [cmd.widthMm, 0, 0, cmd.heightMm, 0, 0],
+        })
+      }
+    }
+  }
+
+  return objects
+}
+
+/**
+ * OFD（GB/T 33190）导出主入口（与 export-pdf 架构全面对齐）：
+ * 1. 强校验字体声明（collectFontIssues → OfdFontValidationError）
+ * 2. 优先复用宿主 input.pages[].html，浏览器缺省复用 core/browser renderHtmlPages，绝不二次渲染
+ * 3. 加载并嵌入已声明的在线字体到 Doc_0/Res/，同源字节注入离屏 iframe 实测布局
+ * 4. 输出标准 GB/T 33190 矢量 OFD 容器（支持整页位图回退与 SVG 条码/二维码矢量化）
+ */
+export async function exportToOfd(
+  input: ExportInput,
+  options: OfdExportOptions = {},
+): Promise<OfdExportResult> {
+  const warnings: OfdExportWarning[] = []
+  const emitWarning = (w: OfdExportWarning) => {
+    warnings.push(w)
+    options.onWarning?.(w)
+  }
+
+  const template = input.template
+  const effectiveFontBaseUrl = options.fontBaseUrl ?? options.baseUrl
+  const hostFontDecls = buildHostFontDeclarations(options.fonts)
+
+  // 1. 严格字体声明校验（与 export-pdf 同口径）
+  const fontIssues = collectFontIssues(template, {
+    hostFonts: hostFontDecls,
+    fontBaseUrl: effectiveFontBaseUrl,
+    strictWeights: options.strictWeights,
+  })
+  const blocking = fontIssues.filter(isBlockingFontIssue)
+  if (blocking.length > 0) {
+    throw new OfdFontValidationError(blocking)
+  }
+  for (const issue of fontIssues) {
+    if (issue.code === 'FONT_WEIGHT_MISSING' || issue.code === 'FONT_ALIAS_CONFLICT') {
+      emitWarning({
+        code: issue.code,
+        fontFamily: issue.fontFamily,
+        elementId: issue.elementId,
+        pageIndex: issue.pageIndex,
+        message: issue.message,
+      })
+    }
+  }
+
+  const templates = normalizeTemplate(template)
+  const hasDom = typeof document !== 'undefined' && Boolean(document.body)
+  const hasHostHtml =
+    Array.isArray(input.pages) &&
+    input.pages.length > 0 &&
+    input.pages.some(p => typeof p.html === 'string' && p.html.trim().length > 0)
+
+  // 2. 优先复用宿主 HTML；浏览器缺省复用 core/browser renderHtmlPages；纯 Node 回退同构管线
+  let html = ''
+  let pageSizesMm: Array<{ widthMm: number; heightMm: number }> = []
+  let fallbackArtifact: CoreFallbackArtifact | undefined
+
+  if (hasHostHtml) {
+    html = combineHostPagesHtml(input.pages)
+    const defPaper = getPaperDimensions(templates[0]!)
+    pageSizesMm = input.pages.map(p => ({
+      widthMm: typeof p.widthMm === 'number' && p.widthMm > 0 ? p.widthMm : defPaper.width,
+      heightMm: typeof p.heightMm === 'number' && p.heightMm > 0 ? p.heightMm : defPaper.height,
+    }))
+  } else if (hasDom) {
+    try {
+      const browserCore = await import('@worm-print-platform/core/browser')
+      const rendered = await browserCore.renderHtmlPages(
+        template,
+        (input.printData ?? {}) as Record<string, unknown>,
+        options.baseUrl,
+        options.codeRenderer ?? browserCore.browserCodeRenderer,
+        { fontBaseUrl: options.fontBaseUrl },
+      )
+      html = rendered.html
+      pageSizesMm = Array.from({ length: rendered.pageCount }, (_, idx) => {
+        const paper = rendered.pagePaperMm?.[idx] ?? rendered.paperMm
+        return { widthMm: paper.width, heightMm: paper.height }
+      })
+    } catch {
+      fallbackArtifact = renderViaCoreFallback(template, (input.printData ?? {}) as Record<string, unknown>, options)
+      html = fallbackArtifact.html
+      pageSizesMm = fallbackArtifact.pageSizesMm
+    }
+  } else {
+    fallbackArtifact = renderViaCoreFallback(template, (input.printData ?? {}) as Record<string, unknown>, options)
+    html = fallbackArtifact.html
+    pageSizesMm = fallbackArtifact.pageSizesMm
+  }
+
+  // 3. 加载并嵌入全部已声明字体
+  const tplFonts = templates.length > 1 ? mergeFontDeclarations(templates) : (templates[0]?.fonts ?? [])
+  const mergedDecls = mergeHostAndTemplateFonts(tplFonts, hostFontDecls)
+  const resCtx = new OfdResourceContext(mergedDecls)
+
+  const hostMap = new Map<string, OfdFontAsset>()
+  for (const [k, v] of Object.entries(options.fonts ?? {})) {
+    const key = normalizeFontQuery(k)
+    if (key && v) hostMap.set(key, normalizeHostFontAsset(v))
+  }
+
+  const loadFailures: OfdFontIssue[] = []
+  for (const decl of mergedDecls) {
+    const normKey = normalizeFontQuery(decl.family)
+    const hostAsset = hostMap.get(normKey)
+    if (hostAsset) {
+      resCtx.registerLoadedFont(decl.family, hostAsset)
+      continue
+    }
+    const file = selectNearestFontFile(decl, 400, 'normal', effectiveFontBaseUrl)
+    if (!file?.url?.trim()) continue
+    const resolvedUrl = resolveFontUrl(file.url, options.fontBaseUrl, options.baseUrl)
+    try {
+      const raw = options.fontLoader
+        ? await options.fontLoader(resolvedUrl, decl.family)
+        : await defaultFetchFontBytes(resolvedUrl)
+      if (!raw) throw new Error('返回空字节')
+      const bytes = toUint8Array(raw)
+      if (bytes.byteLength === 0) throw new Error('返回空字节')
+      const format: 'ttf' | 'otf' = /\.otf(\?|$)/i.test(resolvedUrl) ? 'otf' : 'ttf'
+      resCtx.registerLoadedFont(decl.family, { bytes, format })
+    } catch (err) {
+      loadFailures.push({
+        code: 'FONT_LOAD_FAILED',
+        severity: 'error',
+        fontFamily: decl.family,
+        message: `在线字体「${decl.family}」加载失败（${resolvedUrl}）：${err instanceof Error ? err.message : String(err)}`,
+      })
+    }
+  }
+  if (loadFailures.length > 0) {
+    throw new OfdFontValidationError(loadFailures)
+  }
+
+  // 4. 整页位图模式 vs 矢量模式（DOM 实测 / Node 回退）
+  const useBitmap = options.renderMode === 'bitmap' || options.fallbackToBitmap === true
   const ofdPages: OfdPageModel[] = []
-  const pageSizesMm: Array<{ widthMm: number; heightMm: number }> = []
 
-  for (let i = 0; i < plannedPages.length; i++) {
-    const { bound, layout, widthMm, heightMm, sourcePage } = plannedPages[i]!
-    const pageIndex = i + 1
-    const pageId = resCtx.allocId()
-    const layerId = resCtx.allocId()
-    const objects: OfdPageObject[] = []
-    pageSizesMm.push({ widthMm, heightMm })
-
-    let renderedAsBitmap = false
-    if (useBitmapMode) {
-      const bitmap = options.renderPageToBitmap
-        ? await options.renderPageToBitmap(
-            sourcePage ?? { html: '', widthMm, heightMm },
-            { pageIndex, widthMm, heightMm },
-          )
-        : null
-
-      if (bitmap && bitmap.bytes.length > 0) {
-        const media = resCtx.addImage(bitmap.bytes, bitmap.format)
+  if (useBitmap) {
+    for (let i = 0; i < pageSizesMm.length; i++) {
+      const { widthMm, heightMm } = pageSizesMm[i]!
+      const pageId = resCtx.allocId()
+      const layerId = resCtx.allocId()
+      const objects: OfdPageObject[] = []
+      const payload = await options.renderPageToBitmap?.(
+        input.pages?.[i] ?? { html, widthMm, heightMm },
+        { pageIndex: i, widthMm, heightMm },
+      )
+      if (payload && payload.bytes.byteLength > 0) {
+        const mediaDef = resCtx.addImage(payload.bytes, payload.format)
         objects.push({
           kind: 'image',
           id: resCtx.allocId(),
           boundary: [0, 0, widthMm, heightMm],
-          resourceId: media.id,
+          resourceId: mediaDef.id,
           ctm: [widthMm, 0, 0, heightMm, 0, 0],
         })
-        renderedAsBitmap = true
         emitWarning({
           code: 'BITMAP_FALLBACK_USED',
-          pageIndex,
-          message: `第 ${pageIndex} 页已启用整页位图回退模式输出`,
+          pageIndex: i,
+          message: `第 ${i + 1} 页已使用整页位图回退模式`,
         })
       } else {
         emitWarning({
           code: 'BITMAP_RENDER_MISSING',
-          pageIndex,
-          message: `第 ${pageIndex} 页启用了整页位图模式，但未提供有效位图输出，已回退矢量模式`,
+          pageIndex: i,
+          message: `第 ${i + 1} 页开启了位图回退但未提供 renderPageToBitmap 回调或返回空图`,
         })
       }
+      ofdPages.push({ id: pageId, index: i, widthMm, heightMm, layerId, objects })
+    }
+  } else {
+    let probedPages: ProbedPage[] = []
+    if (hasDom) {
+      const { css: iframeFontCss, revoke } = resCtx.buildIframeFontFaceCss()
+      const maxW = pageSizesMm.length > 0 ? Math.max(...pageSizesMm.map(p => p.widthMm)) : 210
+      let cleanupIframe: (() => void) | undefined
+      try {
+        const mounted = await mountHiddenIframe(html, maxW, iframeFontCss)
+        cleanupIframe = mounted.cleanup
+        probedPages = probeDocument(mounted.doc, { pagePaperMm: pageSizesMm, emitWarning })
+      } finally {
+        cleanupIframe?.()
+        revoke()
+      }
+    } else {
+      const artifact = fallbackArtifact ?? renderViaCoreFallback(template, (input.printData ?? {}) as Record<string, unknown>, options)
+      probedPages = buildNodeFallbackPages(artifact, options)
     }
 
-    if (!renderedAsBitmap) {
-      const margins = bound.margins ?? { top: 10, right: 10, bottom: 10, left: 10 }
-      const headerHeightMm = Number(bound.header?.height ?? 0)
-      const footerHeightMm = Number(bound.footer?.height ?? 0)
-      const bodyOriginYMm = margins.top + headerHeightMm
-      const footerOriginYMm = heightMm - margins.bottom - footerHeightMm
-      const pageVars = { pageIndex, totalPages, printData }
-
-      for (const hEl of bound.header?.elements ?? []) {
-        appendElementObjects(objects, resCtx, hEl, margins.left, margins.top, pageVars, options, emitWarning)
-      }
-
-      const elMap = new Map<string, PrintTemplateElement>()
-      for (const el of bound.elements) elMap.set(el.id, el)
-
-      for (const section of layout.sections) {
-        const el = elMap.get(section.elementId)
-        if (!el) continue
-        const isTable = el.type === 'table' || el.printElementType?.type === 'table'
-        if (isTable) {
-          appendTableSliceObjects(objects, resCtx, el, section, margins.left, bodyOriginYMm, pageVars, options, emitWarning)
-        } else {
-          const override = section.renderTop !== undefined
-            ? { ...el, options: { ...el.options, top: section.renderTop } }
-            : el
-          appendElementObjects(objects, resCtx, override, margins.left, bodyOriginYMm, pageVars, options, emitWarning)
-        }
-      }
-
-      for (const fEl of bound.footer?.elements ?? []) {
-        appendElementObjects(objects, resCtx, fEl, margins.left, footerOriginYMm, pageVars, options, emitWarning)
-      }
+    for (const p of probedPages) {
+      const pageId = resCtx.allocId()
+      const layerId = resCtx.allocId()
+      const objects = await renderProbedPageToOfdObjects(p, resCtx, options, emitWarning)
+      ofdPages.push({
+        id: pageId,
+        index: p.pageIndex,
+        widthMm: p.widthMm,
+        heightMm: p.heightMm,
+        layerId,
+        objects,
+      })
     }
-
-    ofdPages.push({
-      id: pageId,
-      index: i,
-      widthMm,
-      heightMm,
-      layerId,
-      objects,
-    })
   }
 
-  const defaultW = ofdPages[0]?.widthMm ?? 210
-  const defaultH = ofdPages[0]?.heightMm ?? 297
-  const includeSigns = options.includeSignaturesManifest !== false
-  const today = new Date().toISOString().slice(0, 10)
+  // 5. 打包标准 GB/T 33190 OFD ZIP 容器
+  const includeSig = options.includeSignaturesManifest !== false
+  const defWidthMm = ofdPages[0]?.widthMm ?? 210
+  const defHeightMm = ofdPages[0]?.heightMm ?? 297
+  const nowDate = new Date().toISOString().slice(0, 10)
   const docId = `worm-${Date.now().toString(16)}`
 
-  const zipEntries: Zippable = {
+  const zipFiles: Zippable = {
     'OFD.xml': strToU8(buildOfdRootXml({
       docId,
       title: options.title ?? templates[0]?.name,
       author: options.author,
-      creator: options.creator ?? 'worm-print-platform/plugin-export-ofd',
-      creationDate: today,
-      hasSignatures: includeSigns,
+      creator: options.creator ?? 'worm-print-platform',
+      creationDate: nowDate,
+      hasSignatures: includeSig,
     })),
-    'Doc_0/Document.xml': strToU8(buildDocumentXml(resCtx.maxUnitId, defaultW, defaultH, ofdPages)),
+    'Doc_0/Document.xml': strToU8(buildDocumentXml(resCtx.maxUnitId, defWidthMm, defHeightMm, ofdPages)),
     'Doc_0/PublicRes.xml': strToU8(buildPublicResXml(resCtx.fonts)),
     'Doc_0/DocumentRes.xml': strToU8(buildDocumentResXml(resCtx.medias)),
-    ...resCtx.resFiles,
+  }
+  if (includeSig) {
+    zipFiles['Doc_0/Signs/Signatures.xml'] = strToU8(buildSignaturesXml())
+  }
+  for (const [path, bytes] of Object.entries(resCtx.resFiles)) {
+    zipFiles[path] = bytes
+  }
+  for (const p of ofdPages) {
+    zipFiles[`Doc_0/Pages/Page_${p.index}/Content.xml`] = strToU8(buildPageContentXml(p))
   }
 
-  if (includeSigns) {
-    zipEntries['Doc_0/Signs/Signatures.xml'] = strToU8(buildSignaturesXml())
-  }
-
-  for (const page of ofdPages) {
-    zipEntries[`Doc_0/Pages/Page_${page.index}/Content.xml`] = strToU8(buildPageContentXml(page))
-  }
-
-  const zipped = zipSync(zipEntries, { level: 6 })
-  const blob = new Blob([new Uint8Array(zipped)], { type: OFD_MIME })
-  const filename = resolveFilename(options, templates[0]!)
+  const zipped = zipSync(zipFiles, { level: 6 })
+  const copy = new Uint8Array(zipped.byteLength)
+  copy.set(zipped)
 
   return {
-    filename,
-    blob,
+    filename: normalizeFilename(options.filename, templates[0]?.name),
+    blob: new Blob([copy], { type: OFD_MIME }),
     pageCount: ofdPages.length,
-    pageSizesMm,
+    pageSizesMm: ofdPages.map(p => ({ widthMm: p.widthMm, heightMm: p.heightMm })),
     warnings,
   }
 }

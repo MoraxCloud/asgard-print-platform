@@ -6,5 +6,5 @@ export default defineConfig({
   dts: true,
   clean: true,
   target: 'es2020',
-  external: ['@worm-print-platform/core', 'exceljs'],
+  external: ['@worm-print-platform/core', '@worm-print-platform/core/browser', 'exceljs'],
 })

@@ -1,8 +1,15 @@
 import ExcelJS from 'exceljs'
-import { millimetersToInches, mmToPoints } from '@worm-print-platform/core'
+import {
+  mergeFontDeclarations,
+  millimetersToInches,
+  mmToPoints,
+  normalizeTemplate,
+  resolveFontDeclaration,
+} from '@worm-print-platform/core'
 import type {
   ExportInput,
   PaperSize,
+  PrintFontDeclaration,
   PrintTemplateData,
   PrintTemplateElement,
   RenderCell,
@@ -10,6 +17,7 @@ import type {
 } from '@worm-print-platform/core'
 
 type RenderCellBorder = NonNullable<NonNullable<RenderCell['borders']>['top']>
+import { extractPagesFromHostHtml } from './html-extract.js'
 import { resolveExportPages, type ResolvedExportPage, type ResolvedTableSlice } from './layout.js'
 import type {
   EmbeddedImagePayload,
@@ -439,7 +447,56 @@ export async function exportToXlsx(
   workbook.creator = options.creator ?? 'worm-print-platform'
   workbook.created = new Date()
 
-  const resolvedPages = resolveExportPages(input.pages ?? [], input.template, input.printData ?? {})
+  // 优先直接消费宿主已渲染的 input.pages[].html，避免二次渲染偏差（与 export-pdf 同源）；
+  // 浏览器环境且宿主未传 html 时复用 core/browser 的 renderHtmlPages；纯 Node 回退 resolveExportPages。
+  const hasHostHtml =
+    Array.isArray(input.pages) &&
+    input.pages.length > 0 &&
+    input.pages.some(p => typeof p.html === 'string' && p.html.trim().length > 0)
+  const hasDom = typeof document !== 'undefined' && Boolean(document.body)
+
+  let resolvedPages: ResolvedExportPage[] = []
+  if (hasHostHtml && typeof DOMParser !== 'undefined') {
+    resolvedPages = extractPagesFromHostHtml(input.pages, input.template)
+  } else if (!hasHostHtml && hasDom && typeof DOMParser !== 'undefined') {
+    try {
+      const browserCore = await import('@worm-print-platform/core/browser')
+      const rendered = await browserCore.renderHtmlPages(
+        input.template,
+        (input.printData ?? {}) as Record<string, unknown>,
+        options.baseUrl,
+        browserCore.browserCodeRenderer,
+      )
+      const syntheticPages = Array.from({ length: rendered.pageCount }, (_, idx) => {
+        const paper = rendered.pagePaperMm?.[idx] ?? rendered.paperMm
+        return { html: idx === 0 ? rendered.html : '', widthMm: paper.width, heightMm: paper.height }
+      })
+      resolvedPages = extractPagesFromHostHtml(syntheticPages, input.template)
+    } catch {
+      resolvedPages = resolveExportPages(input.pages ?? [], input.template, input.printData ?? {})
+    }
+  }
+  if (resolvedPages.length === 0) {
+    resolvedPages = resolveExportPages(input.pages ?? [], input.template, input.printData ?? {})
+  }
+
+  // 归一化单元格字体名（支持 aliases → 主 family）
+  const tplPages = normalizeTemplate(input.template)
+  const declaredFonts: readonly PrintFontDeclaration[] =
+    tplPages.length > 1 ? mergeFontDeclarations(tplPages) : (tplPages[0]?.fonts ?? [])
+  if (declaredFonts.length > 0) {
+    for (const page of resolvedPages) {
+      for (const slice of page.tableSlices) {
+        for (const row of slice.rows) {
+          for (const cell of row.cells) {
+            if (cell.fontFamily) {
+              cell.fontFamily = resolveFontDeclaration(cell.fontFamily, declaredFonts)?.family ?? cell.fontFamily
+            }
+          }
+        }
+      }
+    }
+  }
   const usedSheetNames = new Set<string>()
   const mode = options.multiPageMode ?? 'sheet-per-page'
 

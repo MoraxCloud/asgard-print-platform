@@ -13,14 +13,364 @@ import {
 import { strToU8, zipSync } from "fflate";
 import {
   bindData,
+  collectFontIssues,
   composeContinuousHeight,
-  evaluateTemplate,
+  generateHtml,
   getPaperDimensions,
+  isBlockingFontIssue,
   isContinuousPaper,
-  isMultiPageTemplate,
-  pointsToMm as ptToMm,
-  paginate
+  mergeFontDeclarations,
+  mergeHostAndTemplateFonts,
+  normalizeFontQuery,
+  normalizeTemplate,
+  paginate,
+  resolveFontDeclaration,
+  selectNearestFontFile
 } from "@worm-print-platform/core";
+
+// src/units.ts
+import {
+  mmToPixels,
+  mmToPoints,
+  pixelsToMm,
+  pointsToMm
+} from "@worm-print-platform/core";
+var ptToMm = pointsToMm;
+var pxToMm = pixelsToMm;
+var mmToPx = mmToPixels;
+function pxToPt(px) {
+  return mmToPoints(pixelsToMm(px));
+}
+
+// src/dom-probe.ts
+function parseCssColor(raw) {
+  if (!raw) return void 0;
+  const c = raw.trim().toLowerCase();
+  if (!c || c === "transparent" || c === "none") return void 0;
+  if (c === "black") return { r: 0, g: 0, b: 0, a: 1 };
+  if (c === "white") return { r: 255, g: 255, b: 255, a: 1 };
+  const rgbaMatch = c.match(
+    /^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/
+  );
+  if (rgbaMatch) {
+    const r = Math.min(255, Math.max(0, Math.round(Number(rgbaMatch[1]))));
+    const g = Math.min(255, Math.max(0, Math.round(Number(rgbaMatch[2]))));
+    const b = Math.min(255, Math.max(0, Math.round(Number(rgbaMatch[3]))));
+    let a = 1;
+    if (rgbaMatch[4] !== void 0) {
+      a = rgbaMatch[4].endsWith("%") ? Number(rgbaMatch[4].slice(0, -1)) / 100 : Number(rgbaMatch[4]);
+    }
+    if (!Number.isFinite(a) || a <= 1e-3) return void 0;
+    return { r, g, b, a: Math.min(1, a) };
+  }
+  if (c.startsWith("#")) {
+    const hex = c.slice(1);
+    if (/^[0-9a-f]{3}$/.test(hex)) {
+      return {
+        r: parseInt(hex[0] + hex[0], 16),
+        g: parseInt(hex[1] + hex[1], 16),
+        b: parseInt(hex[2] + hex[2], 16),
+        a: 1
+      };
+    }
+    if (/^[0-9a-f]{6}$/.test(hex)) {
+      return {
+        r: parseInt(hex.slice(0, 2), 16),
+        g: parseInt(hex.slice(2, 4), 16),
+        b: parseInt(hex.slice(4, 6), 16),
+        a: 1
+      };
+    }
+  }
+  return void 0;
+}
+function parseCssPx(raw) {
+  if (!raw) return 0;
+  const m = raw.trim().match(/^(-?[\d.]+)(px|pt|mm)?$/i);
+  if (!m) return 0;
+  const val = Number(m[1]);
+  if (!Number.isFinite(val)) return 0;
+  const unit = (m[2] ?? "px").toLowerCase();
+  if (unit === "mm") return mmToPx(val);
+  if (unit === "pt") return val * (96 / 72);
+  return val;
+}
+function parseCssMm(raw) {
+  if (!raw) return void 0;
+  const m = raw.trim().match(/^(-?[\d.]+)(mm|px|pt)$/i);
+  if (!m) return void 0;
+  const val = Number(m[1]);
+  if (!Number.isFinite(val)) return void 0;
+  const unit = m[2].toLowerCase();
+  if (unit === "mm") return val;
+  if (unit === "pt") return val * (25.4 / 72);
+  return pxToMm(val);
+}
+function parseFontWeight(raw) {
+  if (!raw) return 400;
+  const lower = raw.trim().toLowerCase();
+  if (lower === "bold" || lower === "bolder") return 700;
+  const n = Number(lower);
+  return Number.isFinite(n) && n > 0 ? n : 400;
+}
+function getElementRectPx(el, pageOrigin) {
+  const r = el.getBoundingClientRect();
+  if (r && (r.width > 0 || r.height > 0)) {
+    return { left: r.left, top: r.top, width: r.width, height: r.height };
+  }
+  const st = el.style;
+  return {
+    left: pageOrigin.left + mmToPx(parseCssMm(st?.left) ?? 0),
+    top: pageOrigin.top + mmToPx(parseCssMm(st?.top) ?? 0),
+    width: mmToPx(parseCssMm(st?.width) ?? 0),
+    height: mmToPx(parseCssMm(st?.height) ?? 0)
+  };
+}
+function extractBorders(cs) {
+  const out = {};
+  const sides = [
+    ["top", cs.borderTopWidth, cs.borderTopStyle, cs.borderTopColor],
+    ["right", cs.borderRightWidth, cs.borderRightStyle, cs.borderRightColor],
+    ["bottom", cs.borderBottomWidth, cs.borderBottomStyle, cs.borderBottomColor],
+    ["left", cs.borderLeftWidth, cs.borderLeftStyle, cs.borderLeftColor]
+  ];
+  let any = false;
+  for (const [side, wRaw, sRaw, cRaw] of sides) {
+    const style = (sRaw ?? "").trim().toLowerCase();
+    if (!style || style === "none" || style === "hidden") continue;
+    const widthPx = parseCssPx(wRaw);
+    if (widthPx <= 0.05) continue;
+    const color = parseCssColor(cRaw);
+    if (!color) continue;
+    out[side] = { widthPt: pxToPt(widthPx), style, color };
+    any = true;
+  }
+  return any ? out : void 0;
+}
+function extractTextLineBoxes(textNode, doc, parentRect) {
+  const raw = textNode.nodeValue ?? "";
+  if (!raw.trim()) return [];
+  if (typeof doc.createRange === "function") {
+    try {
+      const fullRange = doc.createRange();
+      fullRange.selectNodeContents(textNode);
+      const fullRect = fullRange.getBoundingClientRect();
+      if (fullRect && fullRect.width > 0 && fullRect.height > 0) {
+        const lines = [];
+        const len = raw.length;
+        const charRectAt = (idx) => {
+          const r = doc.createRange();
+          r.setStart(textNode, idx);
+          r.setEnd(textNode, Math.min(len, idx + 1));
+          return r.getBoundingClientRect();
+        };
+        const spanRect = (start, end) => {
+          const r = doc.createRange();
+          r.setStart(textNode, start);
+          r.setEnd(textNode, end);
+          return r.getBoundingClientRect();
+        };
+        let pos = 0;
+        while (pos < len) {
+          if (raw[pos] === "\n" || raw[pos] === "\r") {
+            pos++;
+            continue;
+          }
+          const startRect = charRectAt(pos);
+          const lineTop = startRect.top;
+          const tol = Math.max(2, startRect.height * 0.45);
+          const nextNl = raw.indexOf("\n", pos);
+          const segmentLimit = nextNl >= 0 ? nextNl : len;
+          let end = pos + 1;
+          if (segmentLimit - pos > 64) {
+            let lo = pos + 1;
+            let hi = segmentLimit;
+            while (lo < hi) {
+              const mid = lo + hi + 1 >> 1;
+              const cr = charRectAt(mid - 1);
+              if (cr.height === 0 || Math.abs(cr.top - lineTop) <= tol) lo = mid;
+              else hi = mid - 1;
+            }
+            end = lo;
+          } else {
+            while (end < segmentLimit) {
+              const cr = charRectAt(end);
+              if (cr.height > 0 && Math.abs(cr.top - lineTop) > tol) break;
+              end++;
+            }
+          }
+          const lineText = raw.slice(pos, end).replace(/\r+$/g, "");
+          if (lineText.trim().length > 0) {
+            const box = spanRect(pos, end);
+            if (box.width > 0 && box.height > 0) {
+              lines.push({ text: lineText, leftPx: box.left, topPx: box.top, widthPx: box.width, heightPx: box.height });
+            }
+          }
+          pos = Math.max(end, pos + 1);
+        }
+        if (lines.length > 0) return lines;
+      }
+    } catch {
+    }
+  }
+  const hardLines = raw.split(/\r?\n/).map((s) => s.trimEnd()).filter((s) => s.trim().length > 0);
+  if (hardLines.length === 0) return [];
+  const lineH = parentRect.height > 0 ? parentRect.height / hardLines.length : 16;
+  return hardLines.map((text, idx) => ({
+    text,
+    leftPx: parentRect.left,
+    topPx: parentRect.top + idx * lineH,
+    widthPx: parentRect.width,
+    heightPx: lineH
+  }));
+}
+function probeDocument(doc, options) {
+  const win = doc.defaultView;
+  const getStyle = (el) => win && typeof win.getComputedStyle === "function" ? win.getComputedStyle(el) : el.style;
+  const sheets = Array.from(doc.querySelectorAll(".print-sheet"));
+  const roots = sheets.length > 0 ? sheets : Array.from(doc.querySelectorAll(".print-page"));
+  const pages = [];
+  const warnedStyleKeys = /* @__PURE__ */ new Set();
+  const warnStyle = (pageIndex, elementId, prop) => {
+    const key = `${pageIndex}|${elementId ?? ""}|${prop}`;
+    if (warnedStyleKeys.has(key)) return;
+    warnedStyleKeys.add(key);
+    options?.emitWarning?.({
+      code: "UNSUPPORTED_STYLE",
+      pageIndex,
+      elementId,
+      message: `\u5143\u7D20${elementId ? `\u300C${elementId}\u300D` : ""}\u5305\u542B\u6682\u4E0D\u652F\u6301\u77E2\u91CF\u8FD8\u539F\u7684\u6837\u5F0F\u300C${prop}\u300D\uFF0C\u5DF2\u8DF3\u8FC7\u8BE5\u6548\u679C`
+    });
+  };
+  for (let pageIndex = 0; pageIndex < roots.length; pageIndex++) {
+    const root = roots[pageIndex];
+    const rootRect = root.getBoundingClientRect();
+    const rootStyle = getStyle(root);
+    const fallbackPaper = options?.pagePaperMm?.[pageIndex];
+    const widthMm = fallbackPaper?.widthMm ?? (rootRect.width > 0 ? pxToMm(rootRect.width) : parseCssMm(root.style?.width) ?? parseCssMm(rootStyle.width) ?? 210);
+    const heightMm = fallbackPaper?.heightMm ?? (rootRect.height > 0 ? pxToMm(rootRect.height) : parseCssMm(root.style?.height) ?? parseCssMm(rootStyle.height) ?? 297);
+    const pageOrigin = { left: rootRect.left || 0, top: rootRect.top || 0 };
+    const commands = [];
+    const walk = (node, inheritedElementId, inheritedOpacity) => {
+      if (node.nodeType !== 1) return;
+      const el = node;
+      const tag = el.tagName.toLowerCase();
+      if (tag === "script" || tag === "style" || tag === "meta" || tag === "link") return;
+      const cs = getStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden") return;
+      const localOpacity = cs.opacity === "" || cs.opacity === void 0 ? 1 : Number(cs.opacity);
+      const opacity = Number.isFinite(localOpacity) ? inheritedOpacity * localOpacity : inheritedOpacity;
+      if (opacity <= 1e-3) return;
+      const elementId = el.getAttribute("data-element-id") || inheritedElementId;
+      const isPageRoot = el === root;
+      if (!isPageRoot) {
+        if (cs.boxShadow && cs.boxShadow !== "none") warnStyle(pageIndex, elementId, "box-shadow");
+        if (cs.filter && cs.filter !== "none") warnStyle(pageIndex, elementId, "filter");
+        if (cs.backgroundImage && /gradient\(/i.test(cs.backgroundImage)) warnStyle(pageIndex, elementId, "gradient");
+      }
+      const rect = getElementRectPx(el, pageOrigin);
+      const xMm = pxToMm(rect.left - pageOrigin.left);
+      const yMm = pxToMm(rect.top - pageOrigin.top);
+      const wMm = pxToMm(rect.width);
+      const hMm = pxToMm(rect.height);
+      if (tag === "svg") {
+        if (wMm > 0 && hMm > 0) {
+          commands.push({ kind: "svg", svgHtml: el.outerHTML, xMm, yMm, widthMm: wMm, heightMm: hMm, fontFamily: cs.fontFamily || void 0, opacity, elementId });
+        }
+        return;
+      }
+      if (tag === "img") {
+        const src = el.getAttribute("src") ?? "";
+        if (src && wMm > 0 && hMm > 0) {
+          commands.push({ kind: "image", src, xMm, yMm, widthMm: wMm, heightMm: hMm, fontFamily: cs.fontFamily || void 0, opacity, elementId });
+        }
+        return;
+      }
+      if (!isPageRoot && (wMm > 0 || hMm > 0)) {
+        const fillColor = parseCssColor(cs.backgroundColor);
+        const borders = extractBorders(cs);
+        if (fillColor || borders) {
+          commands.push({ kind: "rect", xMm, yMm, widthMm: wMm, heightMm: hMm, fillColor, borders, opacity, elementId });
+        }
+      }
+      for (const child of Array.from(el.childNodes)) {
+        if (child.nodeType === 3) {
+          const textNode = child;
+          if (!(textNode.nodeValue ?? "").trim()) continue;
+          const lines = extractTextLineBoxes(textNode, doc, rect);
+          const fontSizePx = parseCssPx(cs.fontSize) || 16;
+          const fontSizePt = pxToPt(fontSizePx);
+          const fontWeight = parseFontWeight(cs.fontWeight);
+          const color = parseCssColor(cs.color) ?? { r: 51, g: 51, b: 51, a: 1 };
+          for (const line of lines) {
+            commands.push({
+              kind: "textLine",
+              text: line.text,
+              xMm: pxToMm(line.leftPx - pageOrigin.left),
+              yMm: pxToMm(line.topPx - pageOrigin.top),
+              widthMm: pxToMm(line.widthPx),
+              heightMm: pxToMm(line.heightPx),
+              fontFamily: cs.fontFamily || "",
+              fontSizePt,
+              fontWeight,
+              color,
+              opacity,
+              elementId
+            });
+          }
+        } else {
+          walk(child, elementId, opacity);
+        }
+      }
+    };
+    walk(root, void 0, 1);
+    pages.push({ pageIndex, widthMm, heightMm, commands });
+  }
+  return pages;
+}
+async function mountHiddenIframe(html, viewportWidthMm, fontFaceCss) {
+  if (typeof document === "undefined" || !document.body) {
+    throw new Error("\u5F53\u524D\u73AF\u5883\u4E0D\u5B58\u5728\u6D4F\u89C8\u5668 DOM\uFF0C\u65E0\u6CD5\u6302\u8F7D\u9690\u85CF iframe");
+  }
+  const iframe = document.createElement("iframe");
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.style.position = "fixed";
+  iframe.style.left = "-10000px";
+  iframe.style.top = "0";
+  iframe.style.width = `${Math.max(viewportWidthMm, 50)}mm`;
+  iframe.style.height = "1000mm";
+  iframe.style.visibility = "hidden";
+  iframe.style.pointerEvents = "none";
+  iframe.style.border = "0";
+  const injectedStyle = fontFaceCss ? `<style data-worm-ofd-fonts="1">${fontFaceCss}</style>` : "";
+  const patchedHtml = injectedStyle ? html.includes("</head>") ? html.replace("</head>", `${injectedStyle}</head>`) : `${injectedStyle}${html}` : html;
+  const loaded = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("\u9690\u85CF iframe \u8F7D\u5165\u8D85\u65F6")), 15e3);
+    iframe.onload = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    iframe.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error("\u9690\u85CF iframe \u8F7D\u5165\u5931\u8D25"));
+    };
+  });
+  document.body.appendChild(iframe);
+  iframe.srcdoc = patchedHtml;
+  await loaded;
+  const doc = iframe.contentDocument;
+  if (!doc) {
+    iframe.remove();
+    throw new Error("\u65E0\u6CD5\u8BFB\u53D6\u9690\u85CF iframe \u7684 contentDocument");
+  }
+  try {
+    if (doc.fonts && typeof doc.fonts.ready?.then === "function") {
+      await Promise.race([doc.fonts.ready, new Promise((r) => setTimeout(r, 5e3))]);
+    }
+  } catch {
+  }
+  return { doc, cleanup: () => iframe.remove() };
+}
 
 // src/ofd-xml.ts
 var OFD_NS = "http://www.ofdspec.org/2016";
@@ -173,16 +523,286 @@ ${objectLines}
 `;
 }
 
+// src/svg-vector.ts
+function decodeXmlEntities(raw) {
+  return raw.replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16))).replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10))).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+}
+function getAttr(tag, name) {
+  const re = new RegExp(`\\b${name}\\s*=\\s*["']([^"']*)["']`, "i");
+  const raw = tag.match(re)?.[1];
+  return raw === void 0 ? void 0 : decodeXmlEntities(raw);
+}
+function parseStyleProp(style, prop) {
+  if (!style) return void 0;
+  const re = new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`, "i");
+  return style.match(re)?.[1]?.trim();
+}
+function parseCssFontShorthand(fontDecl) {
+  if (!fontDecl) return {};
+  const m = fontDecl.match(/([\d.]+)\s*(?:px|pt)?(?:\s*\/\s*[\d.]+(?:px|pt)?)?\s+(.+)$/i);
+  if (!m) return {};
+  const size = Number(m[1]);
+  const rawFamily = m[2].split(",")[0]?.replace(/^["']|["']$/g, "").trim();
+  return {
+    fontSize: Number.isFinite(size) && size > 0 ? size : void 0,
+    fontFamily: rawFamily || void 0
+  };
+}
+function parseTranslate(attrs) {
+  const transform = getAttr(attrs, "transform");
+  if (!transform) return { x: 0, y: 0 };
+  let x = 0;
+  let y = 0;
+  for (const match of transform.matchAll(/translate\s*\(\s*(-?[\d.eE+]+)(?:[\s,]+(-?[\d.eE+]+))?\s*\)/gi)) {
+    x += Number(match[1] ?? 0);
+    y += Number(match[2] ?? 0);
+  }
+  return { x, y };
+}
+function parseSvgVector(svg) {
+  if (!svg || !svg.includes("<svg")) return null;
+  const svgTag = svg.match(/<svg\b[^>]*>/i)?.[0] ?? "";
+  const viewBox = getAttr(svgTag, "viewBox");
+  let viewBoxWidth = Number(getAttr(svgTag, "width")?.replace(/[^\d.]/g, "") ?? 0);
+  let viewBoxHeight = Number(getAttr(svgTag, "height")?.replace(/[^\d.]/g, "") ?? 0);
+  if (viewBox) {
+    const parts = viewBox.trim().split(/[\s,]+/).map(Number);
+    if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+      viewBoxWidth = parts[2];
+      viewBoxHeight = parts[3];
+    }
+  }
+  if (viewBoxWidth <= 0 || viewBoxHeight <= 0) return null;
+  const rects = [];
+  const paths = [];
+  const texts = [];
+  const stack = [];
+  let state = { x: 0, y: 0, fill: void 0 };
+  const tokenRe = /<\/(g)\s*>|<(text)\b([^>]*)>([\s\S]*?)<\/text\s*>|<(g|rect|path)\b([^>]*)>/gi;
+  for (const match of svg.matchAll(tokenRe)) {
+    if (match[1]) {
+      state = stack.pop() ?? { x: 0, y: 0, fill: void 0 };
+      continue;
+    }
+    if (match[2]) {
+      const attrs2 = match[3] ?? "";
+      const content = decodeXmlEntities((match[4] ?? "").replace(/<[^>]+>/g, "")).trim();
+      if (!content) continue;
+      const styleAttr2 = getAttr(attrs2, "style");
+      const shorthand = parseCssFontShorthand(parseStyleProp(styleAttr2, "font"));
+      const rawSize = getAttr(attrs2, "font-size") ?? parseStyleProp(styleAttr2, "font-size");
+      const parsedSize = rawSize ? Number(rawSize.replace(/[^\d.]/g, "")) : NaN;
+      const fontSize = Number.isFinite(parsedSize) && parsedSize > 0 ? parsedSize : shorthand.fontSize ?? 10;
+      const rawFamily = getAttr(attrs2, "font-family") ?? parseStyleProp(styleAttr2, "font-family") ?? shorthand.fontFamily;
+      const fontFamily = rawFamily?.split(",")[0]?.replace(/^["']|["']$/g, "").trim() || void 0;
+      const anchorRaw = (getAttr(attrs2, "text-anchor") ?? parseStyleProp(styleAttr2, "text-anchor") ?? "").toLowerCase();
+      const textAnchor = anchorRaw === "middle" || anchorRaw === "end" || anchorRaw === "start" ? anchorRaw : void 0;
+      const fill2 = getAttr(attrs2, "fill") ?? parseStyleProp(styleAttr2, "fill") ?? state.fill;
+      const x = Number(getAttr(attrs2, "x") ?? 0) + state.x;
+      const y = Number(getAttr(attrs2, "y") ?? 0) + state.y;
+      texts.push({ x, y, text: content, fontSize, fontFamily, textAnchor, fill: fill2 });
+      continue;
+    }
+    const name = match[5].toLowerCase();
+    const attrs = match[6] ?? "";
+    const styleAttr = getAttr(attrs, "style");
+    if (name === "g") {
+      if (/\/\s*$/.test(attrs)) continue;
+      const shift = parseTranslate(attrs);
+      const gFill = getAttr(attrs, "fill") ?? parseStyleProp(styleAttr, "fill");
+      stack.push(state);
+      state = {
+        x: state.x + shift.x,
+        y: state.y + shift.y,
+        fill: gFill ?? state.fill
+      };
+      continue;
+    }
+    if (name === "rect") {
+      const x = Number(getAttr(attrs, "x") ?? 0) + state.x;
+      const y = Number(getAttr(attrs, "y") ?? 0) + state.y;
+      const width = Number(getAttr(attrs, "width") ?? 0);
+      const height = Number(getAttr(attrs, "height") ?? 0);
+      const fill2 = getAttr(attrs, "fill") ?? parseStyleProp(styleAttr, "fill") ?? state.fill;
+      if (width > 0 && height > 0) {
+        rects.push({ x, y, width, height, fill: fill2 });
+      }
+      continue;
+    }
+    const d = getAttr(attrs, "d");
+    if (!d) continue;
+    const fill = getAttr(attrs, "fill") ?? parseStyleProp(styleAttr, "fill") ?? state.fill;
+    const stroke = getAttr(attrs, "stroke") ?? parseStyleProp(styleAttr, "stroke");
+    const sw = Number(getAttr(attrs, "stroke-width") ?? 0);
+    paths.push({
+      d,
+      fill,
+      stroke,
+      strokeWidth: sw > 0 ? sw : void 0,
+      translateX: state.x,
+      translateY: state.y
+    });
+  }
+  return { viewBoxWidth, viewBoxHeight, rects, paths, texts };
+}
+function svgToOfdObjects(svg, box, allocId, resolveTextFontId) {
+  const parsed = parseSvgVector(svg);
+  if (!parsed) return [];
+  const scaleX = box.widthMm / parsed.viewBoxWidth;
+  const scaleY = box.heightMm / parsed.viewBoxHeight;
+  const out = [];
+  const rectByColor = /* @__PURE__ */ new Map();
+  for (const r of parsed.rects) {
+    const rgb = parseCssColorToRgb(r.fill ?? "#000000");
+    if (!rgb) continue;
+    const key = rgb.join(",");
+    let bucket = rectByColor.get(key);
+    if (!bucket) {
+      bucket = { rgb, segs: [] };
+      rectByColor.set(key, bucket);
+    }
+    const rx = r.x * scaleX;
+    const ry = r.y * scaleY;
+    const rw = r.width * scaleX;
+    const rh = r.height * scaleY;
+    bucket.segs.push(
+      `M ${fmtMm(rx)} ${fmtMm(ry)} L ${fmtMm(rx + rw)} ${fmtMm(ry)} L ${fmtMm(rx + rw)} ${fmtMm(ry + rh)} L ${fmtMm(rx)} ${fmtMm(ry + rh)} C`
+    );
+  }
+  for (const bucket of rectByColor.values()) {
+    out.push({
+      kind: "path",
+      id: allocId(),
+      boundary: [box.xMm, box.yMm, box.widthMm, box.heightMm],
+      abbreviatedData: bucket.segs.join(" "),
+      fill: true,
+      stroke: false,
+      fillColorRgb: bucket.rgb
+    });
+  }
+  for (const t of parsed.texts) {
+    if (!resolveTextFontId) continue;
+    const rgb = parseCssColorToRgb(t.fill ?? "#000000") ?? [0, 0, 0];
+    const sizeMm = Math.max(0.5, t.fontSize * scaleY);
+    const fontId = resolveTextFontId(t.fontFamily, t.text);
+    const approxTextW = t.text.length * sizeMm * 0.55;
+    let textX = t.x * scaleX;
+    if (t.textAnchor === "middle") textX = Math.max(0, textX - approxTextW / 2);
+    else if (t.textAnchor === "end") textX = Math.max(0, textX - approxTextW);
+    const textY = t.y * scaleY;
+    out.push({
+      kind: "text",
+      id: allocId(),
+      boundary: [box.xMm, box.yMm, box.widthMm, box.heightMm],
+      fontId,
+      sizeMm,
+      fillColorRgb: rgb,
+      textX,
+      textY,
+      text: t.text
+    });
+  }
+  return out;
+}
+
+// src/types.ts
+var OfdFontValidationError = class extends Error {
+  constructor(issues, message) {
+    super(
+      message ?? `OFD \u5BFC\u51FA\u5B57\u4F53\u6821\u9A8C\u5931\u8D25\uFF08${issues.length} \u9879\uFF09\uFF1A${issues.map((i) => `[${i.code}] ${i.message}`).join("\uFF1B")}`
+    );
+    __publicField(this, "code", "OFD_FONT_VALIDATION_ERROR");
+    __publicField(this, "issues");
+    this.name = "OfdFontValidationError";
+    this.issues = issues;
+  }
+};
+
 // src/exporter.ts
 var OFD_MIME = "application/ofd";
+function normalizeFilename(raw, templateName) {
+  const base = (raw?.trim() || templateName?.trim() || "document").replace(/[\\/:*?"<>|]/g, "_");
+  return base.toLowerCase().endsWith(".ofd") ? base : `${base}.ofd`;
+}
+function toUint8Array(data) {
+  return data instanceof Uint8Array ? data : new Uint8Array(data);
+}
+function decodeBase64(b64) {
+  if (typeof Buffer !== "undefined") {
+    return new Uint8Array(Buffer.from(b64, "base64"));
+  }
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function bytesToBase64(bytes) {
+  if (typeof Buffer !== "undefined") {
+    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64");
+  }
+  let bin = "";
+  const chunk = 32768;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+function resolveFontUrl(url, fontBaseUrl, baseUrl) {
+  const trimmed = url.trim();
+  if (/^https?:\/\/|^data:|^blob:/i.test(trimmed)) return trimmed;
+  const base = (fontBaseUrl ?? baseUrl ?? "").trim();
+  if (!base) return trimmed;
+  try {
+    return new URL(trimmed, base.endsWith("/") ? base : `${base}/`).toString();
+  } catch {
+    return trimmed;
+  }
+}
+async function defaultFetchFontBytes(url) {
+  if (/^data:/i.test(url)) {
+    const comma = url.indexOf(",");
+    if (comma < 0) return null;
+    const header = url.slice(0, comma);
+    const body = url.slice(comma + 1);
+    return /;base64/i.test(header) ? decodeBase64(body) : new TextEncoder().encode(decodeURIComponent(body));
+  }
+  if (typeof fetch !== "function") return null;
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status} ${resp.statusText || ""}`.trim());
+  return new Uint8Array(await resp.arrayBuffer());
+}
+function normalizeHostFontAsset(raw) {
+  if (raw instanceof Uint8Array || raw instanceof ArrayBuffer) {
+    return { bytes: toUint8Array(raw), format: "ttf" };
+  }
+  return { ...raw, bytes: toUint8Array(raw.bytes) };
+}
+function buildHostFontDeclarations(hostFonts) {
+  if (!hostFonts) return [];
+  const out = [];
+  for (const [family, raw] of Object.entries(hostFonts)) {
+    const trimmed = family.trim();
+    if (!trimmed || !raw) continue;
+    const asset = normalizeHostFontAsset(raw);
+    if (asset.bytes.byteLength === 0) continue;
+    out.push({
+      family: trimmed,
+      files: [{ url: "data:font/ttf;base64,HOST_INJECTED", weight: 400, style: "normal" }]
+    });
+  }
+  return out;
+}
 var OfdResourceContext = class {
-  constructor() {
+  constructor(declarations) {
     __publicField(this, "nextId", 1);
     __publicField(this, "fonts", []);
     __publicField(this, "medias", []);
     __publicField(this, "resFiles", {});
-    __publicField(this, "fontMap", /* @__PURE__ */ new Map());
+    __publicField(this, "loadedByKey", /* @__PURE__ */ new Map());
+    __publicField(this, "declarations");
     __publicField(this, "warnedGlyphKeys", /* @__PURE__ */ new Set());
+    __publicField(this, "mediaCache", /* @__PURE__ */ new Map());
+    this.declarations = declarations;
   }
   allocId() {
     return this.nextId++;
@@ -190,31 +810,18 @@ var OfdResourceContext = class {
   get maxUnitId() {
     return this.nextId - 1;
   }
-  registerFont(family, asset) {
-    const clean = family.trim() || "SimSun";
-    const key = clean.toLowerCase();
-    const existing = this.fontMap.get(key);
+  registerLoadedFont(family, asset) {
+    const key = normalizeFontQuery(family);
+    const existing = this.loadedByKey.get(key);
     if (existing) return existing;
     const id = this.allocId();
-    let fontFile;
-    if (asset?.bytes && asset.bytes.length > 0) {
-      const ext = asset.format ?? "ttf";
-      fontFile = `font_${id}.${ext}`;
-      this.resFiles[`Doc_0/Res/${fontFile}`] = asset.bytes;
-    }
-    const def = {
-      id,
-      fontName: clean,
-      familyName: clean,
-      fontFile
-    };
+    const ext = asset.format ?? "ttf";
+    const fontFile = `font_${id}.${ext}`;
+    this.resFiles[`Doc_0/Res/${fontFile}`] = asset.bytes;
+    const def = { id, fontName: family, familyName: family, fontFile };
     this.fonts.push(def);
-    const entry = {
-      def,
-      embedded: Boolean(fontFile),
-      supportedChars: asset?.supportedChars
-    };
-    this.fontMap.set(key, entry);
+    const entry = { def, bytes: asset.bytes, supportedChars: asset.supportedChars };
+    this.loadedByKey.set(key, entry);
     return entry;
   }
   addImage(bytes, format) {
@@ -222,401 +829,174 @@ var OfdResourceContext = class {
     const ext = format === "jpeg" ? "jpg" : "png";
     const mediaFile = `img_${id}.${ext}`;
     this.resFiles[`Doc_0/Res/${mediaFile}`] = bytes;
-    const def = {
-      id,
-      format: format === "jpeg" ? "JPG" : "PNG",
-      mediaFile
-    };
+    const def = { id, format: format === "jpeg" ? "JPG" : "PNG", mediaFile };
     this.medias.push(def);
     return def;
   }
-  /**
-   * 校验字体嵌入与字形覆盖（与 Render 离线字体策略一致：不静默替换字形，缺字必须明确告警）。
-   */
-  resolveFontAndCheckGlyphs(family, text, context, options, emitWarning) {
-    const targetFamily = family?.trim() || this.fonts[0]?.familyName || "SimSun";
-    const entry = this.registerFont(targetFamily);
-    const missingChars = /* @__PURE__ */ new Set();
-    if (options.fontGlyphChecker) {
-      for (const ch of options.fontGlyphChecker(targetFamily, text)) {
-        missingChars.add(ch);
-      }
-    } else if (entry.supportedChars) {
-      for (const ch of text) {
-        if (!/\s/.test(ch) && !entry.supportedChars.has(ch)) {
-          missingChars.add(ch);
+  async decodeImageOrSvg(rawSrc, baseUrl) {
+    const key = rawSrc.trim();
+    if (!key) return null;
+    if (this.mediaCache.has(key)) return this.mediaCache.get(key);
+    let result = null;
+    try {
+      if (/^data:image\/svg\+xml/i.test(key)) {
+        const comma = key.indexOf(",");
+        if (comma >= 0) {
+          const header = key.slice(0, comma);
+          const body = key.slice(comma + 1);
+          const svgHtml = /;base64/i.test(header) ? new TextDecoder().decode(decodeBase64(body)) : decodeURIComponent(body);
+          result = { kind: "svg", svgHtml };
+        }
+      } else if (/^data:image\/(png|jpe?g)/i.test(key)) {
+        const comma = key.indexOf(",");
+        if (comma >= 0) {
+          const header = key.slice(0, comma).toLowerCase();
+          const bytes = decodeBase64(key.slice(comma + 1));
+          const def = this.addImage(bytes, header.includes("png") ? "png" : "jpeg");
+          result = { kind: "image", def };
+        }
+      } else if (typeof fetch === "function") {
+        const url = resolveFontUrl(key, void 0, baseUrl);
+        if (/^https?:\/\//i.test(url)) {
+          const resp = await fetch(url);
+          if (resp.ok) {
+            const ct = (resp.headers.get("content-type") ?? "").toLowerCase();
+            const buf = new Uint8Array(await resp.arrayBuffer());
+            if (ct.includes("svg")) {
+              result = { kind: "svg", svgHtml: new TextDecoder().decode(buf) };
+            } else if (ct.includes("png") || buf[0] === 137 && buf[1] === 80) {
+              result = { kind: "image", def: this.addImage(buf, "png") };
+            } else if (ct.includes("jpeg") || ct.includes("jpg") || buf[0] === 255 && buf[1] === 216) {
+              result = { kind: "image", def: this.addImage(buf, "jpeg") };
+            }
+          }
         }
       }
+    } catch {
+      result = null;
     }
-    if (missingChars.size > 0) {
-      const list = [...missingChars];
-      const warnKey = `glyph:${targetFamily}:${context.pageIndex}:${list.join("")}`;
+    this.mediaCache.set(key, result);
+    return result;
+  }
+  resolveFontForDraw(rawFamily, text, ctx, options, emitWarning) {
+    const cleaned = (rawFamily ?? "").split(",")[0]?.replace(/^["']|["']$/g, "").trim() ?? "";
+    const decl = resolveFontDeclaration(cleaned, this.declarations);
+    const canonical = decl?.family ?? cleaned;
+    let entry = this.loadedByKey.get(normalizeFontQuery(canonical));
+    if (!entry) {
+      entry = this.loadedByKey.values().next().value;
+    }
+    if (!entry) {
+      throw new OfdFontValidationError([
+        {
+          code: "FONT_UNDECLARED",
+          severity: "error",
+          fontFamily: cleaned || void 0,
+          elementId: ctx.elementId,
+          pageIndex: ctx.pageIndex,
+          message: `\u7ED8\u5236 OFD \u6587\u672C\u65F6\u672A\u627E\u5230\u5DF2\u58F0\u660E\u4E14\u5DF2\u5D4C\u5165\u7684\u5B57\u4F53\u300C${cleaned || "(\u672A\u6307\u5B9A)"}\u300D`
+        }
+      ]);
+    }
+    const missing = /* @__PURE__ */ new Set();
+    if (options.fontGlyphChecker) {
+      for (const ch of options.fontGlyphChecker(entry.def.familyName, text)) missing.add(ch);
+    } else if (entry.supportedChars) {
+      for (const ch of text) {
+        if (!/\s/.test(ch) && !entry.supportedChars.has(ch)) missing.add(ch);
+      }
+    }
+    if (missing.size > 0) {
+      const list = [...missing];
+      const msg = `\u5B57\u4F53\u300C${entry.def.familyName}\u300D\u7F3A\u5C11\u5B57\u5F62\uFF08${list.length} \u4E2A\u5B57\u7B26\uFF0C\u5982\uFF1A${list.slice(0, 8).join("")}\uFF09`;
+      if (options.strictGlyphs) {
+        throw new OfdFontValidationError([
+          {
+            code: "FONT_GLYPH_MISSING",
+            severity: "error",
+            fontFamily: entry.def.familyName,
+            elementId: ctx.elementId,
+            pageIndex: ctx.pageIndex,
+            message: msg
+          }
+        ]);
+      }
+      const warnKey = `${entry.def.familyName}|${ctx.elementId ?? ""}|${list.join("")}`;
       if (!this.warnedGlyphKeys.has(warnKey)) {
         this.warnedGlyphKeys.add(warnKey);
         emitWarning({
           code: "MISSING_GLYPH",
-          fontFamily: targetFamily,
+          fontFamily: entry.def.familyName,
           missingChars: list,
-          elementId: context.elementId,
-          pageIndex: context.pageIndex,
-          message: `\u5B57\u4F53\u300C${targetFamily}\u300D\u7F3A\u5C11\u5B57\u5F62\uFF08${list.slice(0, 12).join("")}\uFF09\uFF0C\u672A\u9759\u9ED8\u66FF\u6362\u5B57\u5F62`
-        });
-      }
-    } else if (!entry.embedded && /[^\x20-\x7E\s]/.test(text)) {
-      const warnKey = `unembedded:${targetFamily}:${context.pageIndex}`;
-      if (!this.warnedGlyphKeys.has(warnKey)) {
-        this.warnedGlyphKeys.add(warnKey);
-        emitWarning({
-          code: "FONT_NOT_EMBEDDED",
-          fontFamily: targetFamily,
-          elementId: context.elementId,
-          pageIndex: context.pageIndex,
-          message: `\u5B57\u4F53\u300C${targetFamily}\u300D\u672A\u5D4C\u5165\u5B57\u4F53\u6587\u4EF6\uFF0C\u8DE8\u7AEF OFD \u9605\u8BFB\u5668\u53EF\u80FD\u51FA\u73B0\u7F3A\u5B57\u6216\u5B57\u5F62\u6F02\u79FB`
+          elementId: ctx.elementId,
+          pageIndex: ctx.pageIndex,
+          message: msg
         });
       }
     }
     return entry.def.id;
   }
-};
-function normalizeFontAsset(raw) {
-  return raw instanceof Uint8Array ? { bytes: raw, format: "ttf" } : raw;
-}
-function decodeDataUrlImage(src) {
-  if (!src || typeof src !== "string") return null;
-  const match = src.match(/^data:image\/(png|jpe?g);base64,([A-Za-z0-9+/=\s]+)$/i);
-  if (!match) return null;
-  const format = match[1].toLowerCase().startsWith("jp") ? "jpeg" : "png";
-  const b64 = match[2].replace(/\s+/g, "");
-  const bytes = typeof Buffer !== "undefined" ? new Uint8Array(Buffer.from(b64, "base64")) : Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
-  return { bytes, format };
-}
-function svgRectsToOfdPath(svg, boxW, boxH) {
-  if (!svg || !svg.includes("<svg")) return null;
-  const svgTag = svg.match(/<svg\b[^>]*>/i)?.[0] ?? "";
-  const vb = svgTag.match(/\bviewBox\s*=\s*["']([^"']*)["']/i)?.[1];
-  let vbW = Number(svgTag.match(/\bwidth\s*=\s*["']([\d.]+)/i)?.[1] ?? 0);
-  let vbH = Number(svgTag.match(/\bheight\s*=\s*["']([\d.]+)/i)?.[1] ?? 0);
-  if (vb) {
-    const parts = vb.trim().split(/[\s,]+/).map(Number);
-    if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
-      vbW = parts[2];
-      vbH = parts[3];
+  buildIframeFontFaceCss() {
+    const rules = [];
+    const blobUrls = [];
+    const canBlob = typeof URL !== "undefined" && typeof URL.createObjectURL === "function" && typeof Blob !== "undefined";
+    for (const entry of this.loadedByKey.values()) {
+      let srcUrl;
+      if (canBlob) {
+        const copy = new Uint8Array(entry.bytes.byteLength);
+        copy.set(entry.bytes);
+        const u = URL.createObjectURL(new Blob([copy], { type: "font/ttf" }));
+        blobUrls.push(u);
+        srcUrl = u;
+      } else {
+        srcUrl = `data:font/ttf;base64,${bytesToBase64(entry.bytes)}`;
+      }
+      const safeFam = entry.def.familyName.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      rules.push(`@font-face{font-family:"${safeFam}";src:url("${srcUrl}");font-display:block;}`);
     }
-  }
-  if (vbW <= 0 || vbH <= 0) return null;
-  const sx = boxW / vbW;
-  const sy = boxH / vbH;
-  const cmds = [];
-  for (const m of svg.matchAll(/<rect\b[^>]*>/gi)) {
-    const tag = m[0];
-    const fill = tag.match(/\bfill\s*=\s*["']([^"']*)["']/i)?.[1]?.toLowerCase();
-    if (fill === "none" || fill === "white" || fill === "#fff" || fill === "#ffffff") continue;
-    const x = Number(tag.match(/\bx\s*=\s*["']([^"']*)["']/i)?.[1] ?? 0) * sx;
-    const y = Number(tag.match(/\by\s*=\s*["']([^"']*)["']/i)?.[1] ?? 0) * sy;
-    const w = Number(tag.match(/\bwidth\s*=\s*["']([^"']*)["']/i)?.[1] ?? 0) * sx;
-    const h = Number(tag.match(/\bheight\s*=\s*["']([^"']*)["']/i)?.[1] ?? 0) * sy;
-    if (w <= 0 || h <= 0) continue;
-    cmds.push(`M ${fmtMm(x)} ${fmtMm(y)} L ${fmtMm(x + w)} ${fmtMm(y)} L ${fmtMm(x + w)} ${fmtMm(y + h)} L ${fmtMm(x)} ${fmtMm(y + h)} C`);
-  }
-  return cmds.length > 0 ? cmds.join(" ") : null;
-}
-function pushTextObject(objects, resCtx, text, box, style, context, options, emitWarning) {
-  const clean = String(text ?? "");
-  if (!clean) return;
-  const fontId = resCtx.resolveFontAndCheckGlyphs(style.fontFamily, clean, context, options, emitWarning);
-  const sizeMm = Math.max(1.5, ptToMm(Number(style.fontSizePt ?? 10)));
-  const weight = style.fontWeight === "bold" || Number(style.fontWeight) >= 600 ? 700 : 400;
-  const fillColorRgb = parseCssColorToRgb(style.color ?? "#000000") ?? [0, 0, 0];
-  const lines = clean.split(/\r?\n/);
-  const lineStepMm = sizeMm * 1.25;
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (!line) continue;
-    const baselineY = Math.min(box.h, sizeMm + i * lineStepMm);
-    objects.push({
-      kind: "text",
-      id: resCtx.allocId(),
-      boundary: [box.x, box.y, box.w, box.h],
-      fontId,
-      sizeMm,
-      weight,
-      fillColorRgb,
-      textX: 0.8,
-      textY: baselineY,
-      text: line
-    });
-  }
-}
-function appendElementObjects(objects, resCtx, el, originXMm, originYMm, pageVars, options, emitWarning) {
-  const opts = el.options ?? {};
-  const elType = el.type || el.printElementType?.type || "text";
-  const x = originXMm + Number(opts.left ?? 0);
-  const y = originYMm + Number(opts.top ?? 0);
-  const w = Math.max(0.5, Number(opts.width ?? 40));
-  const h = Math.max(0.5, Number(opts.height ?? 10));
-  const bg = parseCssColorToRgb(opts.backgroundColor);
-  const borderWidthMm = Math.max(0, ptToMm(Number(opts.borderWidth ?? 0)));
-  const borderRgb = parseCssColorToRgb(opts.borderColor ?? "#333333");
-  if (bg || borderWidthMm > 0) {
-    objects.push({
-      kind: "path",
-      id: resCtx.allocId(),
-      boundary: [x, y, w, h],
-      abbreviatedData: `M 0 0 L ${fmtMm(w)} 0 L ${fmtMm(w)} ${fmtMm(h)} L 0 ${fmtMm(h)} C`,
-      fill: Boolean(bg),
-      fillColorRgb: bg,
-      stroke: borderWidthMm > 0,
-      strokeColorRgb: borderWidthMm > 0 ? borderRgb ?? [51, 51, 51] : void 0,
-      lineWidthMm: borderWidthMm > 0 ? borderWidthMm : void 0
-    });
-  }
-  if (elType === "hline" || elType === "line") {
-    const strokeRgb = parseCssColorToRgb(opts.borderColor ?? opts.color ?? "#000000") ?? [0, 0, 0];
-    objects.push({
-      kind: "path",
-      id: resCtx.allocId(),
-      boundary: [x, y, w, h],
-      abbreviatedData: `M 0 ${fmtMm(h / 2)} L ${fmtMm(w)} ${fmtMm(h / 2)}`,
-      stroke: true,
-      fill: false,
-      strokeColorRgb: strokeRgb,
-      lineWidthMm: Math.max(0.2, ptToMm(Number(opts.lineWidth ?? opts.borderWidth ?? 0.3)))
-    });
-    return;
-  }
-  if (elType === "vline") {
-    const strokeRgb = parseCssColorToRgb(opts.borderColor ?? opts.color ?? "#000000") ?? [0, 0, 0];
-    objects.push({
-      kind: "path",
-      id: resCtx.allocId(),
-      boundary: [x, y, w, h],
-      abbreviatedData: `M ${fmtMm(w / 2)} 0 L ${fmtMm(w / 2)} ${fmtMm(h)}`,
-      stroke: true,
-      fill: false,
-      strokeColorRgb: strokeRgb,
-      lineWidthMm: Math.max(0.2, ptToMm(Number(opts.lineWidth ?? opts.borderWidth ?? 0.3)))
-    });
-    return;
-  }
-  if (elType === "rect") return;
-  if (elType === "barcode" || elType === "qrcode") {
-    const rawVal = String(opts._renderedValue ?? opts.value ?? opts.formatter ?? "");
-    const codeVal = rawVal.includes("{") ? evaluateTemplate(rawVal, { ...pageVars.printData, pageIndex: pageVars.pageIndex, totalPages: pageVars.totalPages }) : rawVal;
-    if (options.codeRenderer && codeVal) {
-      try {
-        const svg = options.codeRenderer.render(codeVal, elType, {
-          barcodeType: opts.barcodeType,
-          qrCodeLevel: opts.qrCodeLevel,
-          targetWidthMm: w,
-          targetHeightMm: h
-        });
-        const pathData = svgRectsToOfdPath(svg, w, h);
-        if (pathData) {
-          objects.push({
-            kind: "path",
-            id: resCtx.allocId(),
-            boundary: [x, y, w, h],
-            abbreviatedData: pathData,
-            fill: true,
-            stroke: false,
-            fillColorRgb: [0, 0, 0]
-          });
-          return;
+    return {
+      css: rules.join("\n"),
+      revoke: () => {
+        for (const u of blobUrls) {
+          try {
+            URL.revokeObjectURL(u);
+          } catch {
+          }
         }
-      } catch {
       }
-    }
-    pushTextObject(objects, resCtx, codeVal, { x, y, w, h }, { fontSizePt: 8 }, { elementId: el.id, pageIndex: pageVars.pageIndex }, options, emitWarning);
-    return;
+    };
   }
-  if (elType === "image") {
-    const decoded = decodeDataUrlImage(opts.src);
-    if (decoded) {
-      const media = resCtx.addImage(decoded.bytes, decoded.format);
-      objects.push({
-        kind: "image",
-        id: resCtx.allocId(),
-        boundary: [x, y, w, h],
-        resourceId: media.id,
-        ctm: [w, 0, 0, h, 0, 0]
-      });
-    } else if (opts.src) {
-      emitWarning({
-        code: "IMAGE_SKIPPED",
-        elementId: el.id,
-        pageIndex: pageVars.pageIndex,
-        message: `\u56FE\u7247\u5143\u7D20\uFF08${el.id}\uFF09\u975E\u5185\u8054 PNG/JPEG dataURL\uFF0C\u5DF2\u8DF3\u8FC7`
-      });
-    }
-    return;
+};
+function combineHostPagesHtml(pages) {
+  const htmls = pages.map((p) => p.html?.trim() ?? "").filter(Boolean);
+  if (htmls.length === 0) return "";
+  if (htmls.length === 1) {
+    const one = htmls[0];
+    if (/<html\b|<!doctype\b/i.test(one)) return one;
+    return `<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>${one}</body></html>`;
   }
-  let text = String(opts._renderedText ?? opts.formatter ?? opts.text ?? opts.title ?? "");
-  if (text.includes("{")) {
-    try {
-      text = evaluateTemplate(text, { ...pageVars.printData, pageIndex: pageVars.pageIndex, totalPages: pageVars.totalPages });
-    } catch {
-    }
-  }
-  pushTextObject(
-    objects,
-    resCtx,
-    text,
-    { x, y, w, h },
-    {
-      fontSizePt: opts.fontSize,
-      fontFamily: opts.fontFamily,
-      fontWeight: opts.fontWeight,
-      color: opts.color
-    },
-    { elementId: el.id, pageIndex: pageVars.pageIndex },
-    options,
-    emitWarning
-  );
+  const firstHeadMatch = htmls[0].match(/<head\b[^>]*>([\s\S]*?)<\/head>/i);
+  const headInner = firstHeadMatch ? firstHeadMatch[1] : '<meta charset="UTF-8">';
+  const bodies = htmls.map((h) => {
+    const m = h.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i);
+    return m ? m[1] : h;
+  });
+  return `<!DOCTYPE html><html><head>${headInner}</head><body>${bodies.join("\n")}</body></html>`;
 }
-function appendTableSliceObjects(objects, resCtx, el, section, originXMm, originYMm, pageVars, options, emitWarning) {
-  const allRows = Array.isArray(el.options?._renderRows) ? el.options._renderRows : [];
-  if (allRows.length === 0) return;
-  const repeatHeaderCount = Number(el.options?._repeatHeaderCount ?? 0);
-  const subtotalRows = Array.isArray(el.options?._subtotalTemplates) ? el.options._subtotalTemplates : [];
-  const footerRows = Array.isArray(el.options?._footerRows) ? el.options._footerRows : [];
-  const summaryRows = Array.isArray(el.options?._summaryRows) ? el.options._summaryRows : [];
-  const start = section.startRow ?? 0;
-  const end = section.endRow ?? allRows.length;
-  const rawRows = [];
-  if (section.repeatHeader && repeatHeaderCount > 0) rawRows.push(...allRows.slice(0, repeatHeaderCount));
-  rawRows.push(...allRows.slice(start, end));
-  if (section.subtotal) rawRows.push(...subtotalRows);
-  if (section.footer) rawRows.push(...footerRows);
-  if (section.summary) rawRows.push(...summaryRows);
-  const ctx = { ...pageVars.printData, pageIndex: pageVars.pageIndex, totalPages: pageVars.totalPages };
-  const rows = rawRows.map((r) => ({
-    ...r,
-    cells: r.cells.map((c) => {
-      if (!c.rawFormatter) return c;
-      try {
-        return { ...c, content: evaluateTemplate(c.rawFormatter, ctx) };
-      } catch {
-        return c;
-      }
-    })
-  }));
-  if (rows.length === 0) return;
-  const colWidthsMm = Array.isArray(el.options?.tableColWidths) && el.options.tableColWidths.length > 0 ? el.options.tableColWidths : Array.from({ length: rows[0].cells.length }, () => Number(el.options?.width ?? 180) / Math.max(1, rows[0].cells.length));
-  const tableLeftMm = originXMm + Number(el.options?.left ?? 0);
-  let accY = originYMm + (section.renderTop ?? Number(el.options?.top ?? 0));
-  const rowTops = [];
-  for (const r of rows) {
-    rowTops.push(accY);
-    accY += Math.max(4, Number(r.height ?? 8));
-  }
-  for (let rIdx = 0; rIdx < rows.length; rIdx++) {
-    const row = rows[rIdx];
-    const y = rowTops[rIdx];
-    let cellX = tableLeftMm;
-    for (let cIdx = 0; cIdx < row.cells.length; cIdx++) {
-      const cell = row.cells[cIdx];
-      const colW = colWidthsMm[cIdx] ?? 20;
-      if (cell.merged) {
-        cellX += colW;
-        continue;
-      }
-      const colspan = Math.max(1, cell.colspan || 1);
-      const rowspan = Math.max(1, cell.rowspan || 1);
-      let spanW = 0;
-      for (let k = 0; k < colspan; k++) spanW += colWidthsMm[cIdx + k] ?? 20;
-      let spanH = 0;
-      for (let k = 0; k < rowspan && rIdx + k < rows.length; k++) {
-        spanH += Math.max(4, Number(rows[rIdx + k].height ?? 8));
-      }
-      const bg = parseCssColorToRgb(cell.backgroundColor);
-      const strokeRgb = parseCssColorToRgb(cell.borders?.bottom?.color ?? cell.borders?.top?.color ?? "#333333") ?? [51, 51, 51];
-      const lineWidthMm = Math.max(0.18, ptToMm(Number(cell.borders?.bottom?.width ?? 0.5)));
-      objects.push({
-        kind: "path",
-        id: resCtx.allocId(),
-        boundary: [cellX, y, spanW, spanH],
-        abbreviatedData: `M 0 0 L ${fmtMm(spanW)} 0 L ${fmtMm(spanW)} ${fmtMm(spanH)} L 0 ${fmtMm(spanH)} C`,
-        stroke: true,
-        fill: Boolean(bg),
-        strokeColorRgb: strokeRgb,
-        fillColorRgb: bg,
-        lineWidthMm
-      });
-      if (cell.content) {
-        pushTextObject(
-          objects,
-          resCtx,
-          cell.content,
-          { x: cellX, y, w: spanW, h: spanH },
-          {
-            fontSizePt: cell.fontSize ?? 9,
-            fontFamily: cell.fontFamily,
-            fontWeight: cell.fontWeight ?? (row.type === "header" ? "bold" : "normal"),
-            color: cell.color ?? "#000000"
-          },
-          { elementId: el.id, pageIndex: pageVars.pageIndex },
-          options,
-          emitWarning
-        );
-      }
-      cellX += colW;
-    }
-  }
-}
-function getTemplatesList(template) {
-  if (isMultiPageTemplate(template)) {
-    return template.pages;
-  }
-  return [template];
-}
-function resolveFilename(options, template) {
-  const base = options.filename?.trim() || template.name?.trim() || "export";
-  return base.toLowerCase().endsWith(".ofd") ? base : `${base}.ofd`;
-}
-async function exportToOfd(input, options = {}) {
-  const warnings = [];
-  const emitWarning = (w) => {
-    warnings.push(w);
-    options.onWarning?.(w);
-  };
-  const resCtx = new OfdResourceContext();
-  const templates = getTemplatesList(input.template);
-  const printData = input.printData ?? {};
-  for (const [family, raw] of Object.entries(options.fonts ?? {})) {
-    resCtx.registerFont(family, normalizeFontAsset(raw));
-  }
-  for (const decl of templates[0]?.fonts ?? []) {
-    const family = decl.family?.trim();
-    if (!family) continue;
-    const fileUrl = decl.files?.find((f) => f?.url?.trim())?.url;
-    let bytes;
-    if (fileUrl && options.fontLoader) {
-      const loaded = await options.fontLoader(fileUrl, family);
-      if (loaded) bytes = loaded;
-    } else if (fileUrl && typeof fetch === "function" && /^https?:\/\/|^data:/i.test(fileUrl)) {
-      try {
-        const resp = await fetch(fileUrl);
-        if (resp.ok) bytes = new Uint8Array(await resp.arrayBuffer());
-      } catch {
-      }
-    }
-    resCtx.registerFont(family, bytes ? { bytes, format: fileUrl?.toLowerCase().endsWith(".otf") ? "otf" : "ttf" } : void 0);
-  }
-  if (resCtx.fonts.length === 0) {
-    resCtx.registerFont("SimSun");
-  }
-  const providedLayouts = (input.pages ?? []).map((p) => p.pageLayout).filter((l) => Boolean(l && Array.isArray(l.sections)));
-  const plannedPages = [];
-  let cursor = 0;
-  for (const rawTpl of templates) {
-    const bound = bindData(rawTpl, printData);
-    const dim = getPaperDimensions(bound);
+function renderViaCoreFallback(template, data, options) {
+  const templates = normalizeTemplate(template);
+  const htmlParts = [];
+  const pageSizesMm = [];
+  const boundPages = [];
+  for (const tpl of templates) {
+    const bound = bindData(tpl, data, options.baseUrl, options.fontBaseUrl);
     const measured = /* @__PURE__ */ new Map();
-    for (const el of bound.elements) {
-      const renderRows = Array.isArray(el.options?._renderRows) ? el.options._renderRows : void 0;
+    for (const el of bound.elements ?? []) {
+      const o = el.options ?? {};
+      const renderRows = Array.isArray(o._renderRows) ? o._renderRows : void 0;
       if (renderRows && renderRows.length > 0) {
         const measuredRowHeights = renderRows.map((r) => Math.max(4, Number(r.height ?? 8)));
-        const repeatCount = Number(el.options?._repeatHeaderCount ?? 0);
+        const repeatCount = Number(o._repeatHeaderCount ?? 0);
         measured.set(el.id, {
           id: el.id,
           measuredHeight: measuredRowHeights.reduce((s, h) => s + h, 0),
@@ -624,133 +1004,529 @@ async function exportToOfd(input, options = {}) {
           repeatHeaderHeight: measuredRowHeights.slice(0, repeatCount).reduce((s, h) => s + h, 0)
         });
       } else {
-        measured.set(el.id, { id: el.id, measuredHeight: Math.max(1, Number(el.options?.height ?? 10)) });
+        measured.set(el.id, { id: el.id, measuredHeight: Math.max(1, Number(o.height ?? 10)) });
       }
     }
-    const layouts = templates.length === 1 && providedLayouts.length > 0 ? providedLayouts : paginate(bound, measured);
-    for (const layout of layouts) {
-      const sourcePage = input.pages?.[cursor];
-      const widthMm = typeof sourcePage?.widthMm === "number" && sourcePage.widthMm > 0 ? sourcePage.widthMm : dim.width;
-      let heightMm = typeof sourcePage?.heightMm === "number" && sourcePage.heightMm > 0 ? sourcePage.heightMm : dim.height;
-      if (isContinuousPaper(bound) && !(typeof sourcePage?.heightMm === "number" && sourcePage.heightMm > 0)) {
-        const contentBottom = bound.elements.reduce((max, el) => {
-          return Math.max(max, Number(el.options?.top ?? 0) + Number(el.options?.height ?? 10));
-        }, 20);
-        heightMm = composeContinuousHeight(bound, contentBottom);
+    const layouts = paginate(bound, measured);
+    const paper = getPaperDimensions(bound);
+    const continuous = isContinuousPaper(bound);
+    const pageHeightMm = continuous ? composeContinuousHeight(
+      bound,
+      bound.elements.reduce((m, el) => Math.max(m, Number(el.options?.top ?? 0) + Number(el.options?.height ?? 0)), 0)
+    ) : paper.height;
+    const html = generateHtml(bound, layouts, data, { codeRenderer: options.codeRenderer, pageHeightMm: continuous ? pageHeightMm : void 0 });
+    htmlParts.push(html);
+    for (let i = 0; i < layouts.length; i++) {
+      pageSizesMm.push({ widthMm: paper.width, heightMm: pageHeightMm });
+    }
+    boundPages.push({ bound, layouts, widthMm: paper.width, heightMm: pageHeightMm });
+  }
+  return {
+    html: combineHostPagesHtml(htmlParts.map((html) => ({ html }))),
+    pageSizesMm,
+    boundPages
+  };
+}
+function buildNodeFallbackPages(artifact, options) {
+  const out = [];
+  let globalPageIndex = 0;
+  for (const item of artifact.boundPages) {
+    const { bound, layouts, widthMm, heightMm } = item;
+    const margins = bound.margins ?? { top: 0, right: 0, bottom: 0, left: 0 };
+    const headerH = bound.header?.height ?? 0;
+    const footerH = bound.footer?.height ?? 0;
+    const elMap = /* @__PURE__ */ new Map();
+    for (const el of bound.elements ?? []) elMap.set(el.id, el);
+    const pushEl = (el, ox, oy, commands, pageIndex) => {
+      const o = el.options ?? {};
+      if (o.visible === false) return;
+      const type = String(el.type ?? el.printElementType?.type ?? "");
+      const xMm = ox + Number(o.left ?? 0);
+      const yMm = oy + Number(o.top ?? 0);
+      const wMm = Number(o.width ?? 0);
+      const hMm = Number(o.height ?? 0);
+      if (type === "hline" || type === "vline" || type === "rect" || type === "oval") {
+        const bw = Number(o.borderWidth ?? o.lineWidth ?? (type === "rect" || type === "oval" ? 1 : 0.75));
+        const bc = parseCssColor(o.borderColor) ?? { r: 51, g: 51, b: 51, a: 1 };
+        const edge = { widthPt: bw, style: String(o.borderStyle ?? "solid"), color: bc };
+        const borders = type === "hline" ? { top: edge } : type === "vline" ? { left: edge } : { top: edge, right: edge, bottom: edge, left: edge };
+        commands.push({
+          kind: "rect",
+          xMm,
+          yMm,
+          widthMm: type === "vline" ? 0 : wMm,
+          heightMm: type === "hline" ? 0 : hMm,
+          fillColor: parseCssColor(o.backgroundColor),
+          borders,
+          opacity: 1,
+          elementId: el.id
+        });
+        return;
       }
-      plannedPages.push({ bound, layout, widthMm, heightMm, sourcePage });
-      cursor++;
+      if (type === "image") {
+        const src = String(o.src ?? o.formatter ?? o.testData ?? "").trim();
+        if (src) commands.push({ kind: "image", src, xMm, yMm, widthMm: wMm, heightMm: hMm, opacity: 1, elementId: el.id });
+        return;
+      }
+      if (type === "barcode" || type === "qrcode") {
+        const val = String(o.formatter ?? o.testData ?? "").trim();
+        if (val && options.codeRenderer) {
+          try {
+            const svg = options.codeRenderer.render(val, type, o);
+            if (svg && svg.includes("<svg")) {
+              commands.push({
+                kind: "svg",
+                svgHtml: svg,
+                xMm,
+                yMm,
+                widthMm: wMm,
+                heightMm: hMm,
+                fontFamily: typeof o.fontFamily === "string" ? o.fontFamily : void 0,
+                opacity: 1,
+                elementId: el.id
+              });
+              return;
+            }
+          } catch {
+          }
+        }
+        if (val) {
+          commands.push({
+            kind: "textLine",
+            text: val,
+            xMm,
+            yMm,
+            widthMm: wMm,
+            heightMm: hMm,
+            fontFamily: String(o.fontFamily ?? ""),
+            fontSizePt: Number(o.fontSize ?? 10),
+            fontWeight: 400,
+            color: parseCssColor(o.color) ?? { r: 51, g: 51, b: 51, a: 1 },
+            opacity: 1,
+            elementId: el.id
+          });
+        }
+        return;
+      }
+      if (type === "table") {
+        const colWidths = Array.isArray(o.tableColWidths) ? o.tableColWidths : [];
+        const rows = Array.isArray(o._renderRows ?? o.tableRows) ? o._renderRows ?? o.tableRows : [];
+        const defFam = String(o.tableDefaultFontFamily ?? o.fontFamily ?? "");
+        const defSize = Number(o.tableDefaultFontSize ?? o.fontSize ?? 10);
+        const defPad = Number(o.tableDefaultPadding ?? 1);
+        let curY = yMm;
+        for (const row of rows) {
+          const rh = Number(row?.height ?? 8);
+          let curX = xMm;
+          const cells = Array.isArray(row?.cells) ? row.cells : [];
+          for (let ci = 0; ci < cells.length; ci++) {
+            const cw = Number(colWidths[ci] ?? 20);
+            const cell = cells[ci];
+            if (cell && !cell.merged) {
+              const spanCols = Math.max(1, Number(cell.colspan ?? 1));
+              const cellW = colWidths.slice(ci, ci + spanCols).reduce((s, v) => s + Number(v || 0), 0) || cw;
+              const edge = { widthPt: 0.75, style: "solid", color: { r: 204, g: 204, b: 204, a: 1 } };
+              commands.push({
+                kind: "rect",
+                xMm: curX,
+                yMm: curY,
+                widthMm: cellW,
+                heightMm: rh,
+                fillColor: parseCssColor(cell.backgroundColor),
+                borders: { top: edge, right: edge, bottom: edge, left: edge },
+                opacity: 1,
+                elementId: el.id
+              });
+              const txt = String(cell.content ?? cell.formatter ?? "").trim();
+              if (txt) {
+                commands.push({
+                  kind: "textLine",
+                  text: txt,
+                  xMm: curX + defPad,
+                  yMm: curY + defPad,
+                  widthMm: Math.max(0, cellW - defPad * 2),
+                  heightMm: Math.max(0, rh - defPad * 2),
+                  fontFamily: String(cell.fontFamily ?? defFam),
+                  fontSizePt: Number(cell.fittedFontSize ?? cell.fontSize ?? defSize),
+                  fontWeight: cell.fontWeight === "bold" ? 700 : 400,
+                  color: parseCssColor(cell.color) ?? { r: 51, g: 51, b: 51, a: 1 },
+                  opacity: 1,
+                  elementId: el.id
+                });
+              }
+            }
+            curX += cw;
+          }
+          curY += rh;
+        }
+        return;
+      }
+      const rawText = String(o.formatter ?? o.testData ?? o.title ?? "").replace(/\{pageIndex\}/g, String(pageIndex + 1)).replace(/\{totalPages\}/g, String(layouts.length));
+      const lines = rawText.split(/\r?\n/).filter((l) => l.trim().length > 0);
+      const fontSizePt = Number(o._fitFontSize ?? o.fontSize ?? 12);
+      const stepMm = ptToMm(fontSizePt) * 1.35;
+      for (let li = 0; li < lines.length; li++) {
+        commands.push({
+          kind: "textLine",
+          text: lines[li],
+          xMm,
+          yMm: yMm + li * stepMm,
+          widthMm: wMm,
+          heightMm: stepMm,
+          fontFamily: String(o.fontFamily ?? ""),
+          fontSizePt,
+          fontWeight: o.fontWeight === "bold" ? 700 : 400,
+          color: parseCssColor(o.color) ?? { r: 51, g: 51, b: 51, a: 1 },
+          opacity: 1,
+          elementId: el.id
+        });
+      }
+    };
+    for (const layout of layouts) {
+      const pageIndex = globalPageIndex++;
+      const commands = [];
+      for (const hEl of bound.header?.elements ?? []) pushEl(hEl, margins.left, margins.top, commands, pageIndex);
+      const contentTop = margins.top + headerH;
+      for (const sec of layout.sections) {
+        const el = elMap.get(sec.elementId);
+        if (!el) continue;
+        const topOffset = sec.renderTop !== void 0 ? sec.renderTop - Number(el.options?.top ?? 0) : 0;
+        pushEl(el, margins.left, contentTop + topOffset, commands, pageIndex);
+      }
+      const footerTop = heightMm - margins.bottom - footerH;
+      for (const fEl of bound.footer?.elements ?? []) pushEl(fEl, margins.left, footerTop, commands, pageIndex);
+      out.push({ pageIndex, widthMm, heightMm, commands });
     }
   }
-  const totalPages = plannedPages.length;
-  const useBitmapMode = options.renderMode === "bitmap" || options.fallbackToBitmap === true;
+  return out;
+}
+async function renderProbedPageToOfdObjects(page, resCtx, options, emitWarning) {
+  const objects = [];
+  for (const cmd of page.commands) {
+    if (cmd.kind === "rect") {
+      if (cmd.fillColor && cmd.widthMm > 0 && cmd.heightMm > 0) {
+        objects.push({
+          kind: "path",
+          id: resCtx.allocId(),
+          boundary: [cmd.xMm, cmd.yMm, cmd.widthMm, cmd.heightMm],
+          abbreviatedData: `M 0 0 L ${fmtMm(cmd.widthMm)} 0 L ${fmtMm(cmd.widthMm)} ${fmtMm(cmd.heightMm)} L 0 ${fmtMm(cmd.heightMm)} C`,
+          fill: true,
+          stroke: false,
+          fillColorRgb: [cmd.fillColor.r, cmd.fillColor.g, cmd.fillColor.b]
+        });
+      }
+      if (cmd.borders) {
+        const b = cmd.borders;
+        const uniformRect = cmd.widthMm > 0 && cmd.heightMm > 0 && b.top && b.right && b.bottom && b.left && b.top.widthPt === b.right.widthPt && b.top.widthPt === b.bottom.widthPt && b.top.widthPt === b.left.widthPt && b.top.color.r === b.right.color.r && b.top.color.g === b.right.color.g && b.top.color.b === b.right.color.b && b.top.color.r === b.bottom.color.r && b.top.color.g === b.bottom.color.g && b.top.color.b === b.bottom.color.b && b.top.color.r === b.left.color.r && b.top.color.g === b.left.color.g && b.top.color.b === b.left.color.b;
+        if (uniformRect) {
+          objects.push({
+            kind: "path",
+            id: resCtx.allocId(),
+            boundary: [cmd.xMm, cmd.yMm, cmd.widthMm, cmd.heightMm],
+            abbreviatedData: `M 0 0 L ${fmtMm(cmd.widthMm)} 0 L ${fmtMm(cmd.widthMm)} ${fmtMm(cmd.heightMm)} L 0 ${fmtMm(cmd.heightMm)} C`,
+            lineWidthMm: ptToMm(b.top.widthPt),
+            stroke: true,
+            fill: false,
+            strokeColorRgb: [b.top.color.r, b.top.color.g, b.top.color.b]
+          });
+        } else {
+          const pushLine = (x1, y1, x2, y2, widthPt, rgb) => {
+            const minX = Math.min(x1, x2);
+            const minY = Math.min(y1, y2);
+            const bw = Math.max(0.1, Math.abs(x2 - x1));
+            const bh = Math.max(0.1, Math.abs(y2 - y1));
+            objects.push({
+              kind: "path",
+              id: resCtx.allocId(),
+              boundary: [minX, minY, bw, bh],
+              abbreviatedData: `M ${fmtMm(x1 - minX)} ${fmtMm(y1 - minY)} L ${fmtMm(x2 - minX)} ${fmtMm(y2 - minY)}`,
+              lineWidthMm: ptToMm(widthPt),
+              stroke: true,
+              fill: false,
+              strokeColorRgb: rgb
+            });
+          };
+          if (b.top) pushLine(cmd.xMm, cmd.yMm, cmd.xMm + cmd.widthMm, cmd.yMm, b.top.widthPt, [b.top.color.r, b.top.color.g, b.top.color.b]);
+          if (b.bottom) pushLine(cmd.xMm, cmd.yMm + cmd.heightMm, cmd.xMm + cmd.widthMm, cmd.yMm + cmd.heightMm, b.bottom.widthPt, [b.bottom.color.r, b.bottom.color.g, b.bottom.color.b]);
+          if (b.left) pushLine(cmd.xMm, cmd.yMm, cmd.xMm, cmd.yMm + cmd.heightMm, b.left.widthPt, [b.left.color.r, b.left.color.g, b.left.color.b]);
+          if (b.right) pushLine(cmd.xMm + cmd.widthMm, cmd.yMm, cmd.xMm + cmd.widthMm, cmd.yMm + cmd.heightMm, b.right.widthPt, [b.right.color.r, b.right.color.g, b.right.color.b]);
+        }
+      }
+      continue;
+    }
+    if (cmd.kind === "textLine") {
+      const fontId = resCtx.resolveFontForDraw(
+        cmd.fontFamily,
+        cmd.text,
+        { elementId: cmd.elementId, pageIndex: page.pageIndex },
+        options,
+        emitWarning
+      );
+      const sizeMm = ptToMm(cmd.fontSizePt);
+      const baselineMm = cmd.heightMm > 0 ? Math.min(cmd.heightMm * 0.82, sizeMm * 0.88) : sizeMm * 0.85;
+      objects.push({
+        kind: "text",
+        id: resCtx.allocId(),
+        boundary: [cmd.xMm, cmd.yMm, Math.max(cmd.widthMm, 1), Math.max(cmd.heightMm, sizeMm)],
+        fontId,
+        sizeMm,
+        weight: cmd.fontWeight >= 600 ? cmd.fontWeight : void 0,
+        fillColorRgb: [cmd.color.r, cmd.color.g, cmd.color.b],
+        textX: 0,
+        textY: baselineMm,
+        text: cmd.text
+      });
+      continue;
+    }
+    if (cmd.kind === "svg") {
+      const svgObjs = svgToOfdObjects(
+        cmd.svgHtml,
+        { xMm: cmd.xMm, yMm: cmd.yMm, widthMm: cmd.widthMm, heightMm: cmd.heightMm },
+        () => resCtx.allocId(),
+        (svgFam, text) => resCtx.resolveFontForDraw(svgFam || cmd.fontFamily, text, { elementId: cmd.elementId, pageIndex: page.pageIndex }, options, emitWarning)
+      );
+      objects.push(...svgObjs);
+      continue;
+    }
+    if (cmd.kind === "image") {
+      const media = await resCtx.decodeImageOrSvg(cmd.src, options.baseUrl);
+      if (!media) {
+        emitWarning({
+          code: "IMAGE_SKIPPED",
+          elementId: cmd.elementId,
+          pageIndex: page.pageIndex,
+          message: `\u56FE\u7247\u5143\u7D20${cmd.elementId ? `\uFF08${cmd.elementId}\uFF09` : ""}\u65E0\u6CD5\u89E3\u6790\u4E3A PNG/JPEG/SVG\uFF0C\u5DF2\u8DF3\u8FC7`
+        });
+        continue;
+      }
+      if (media.kind === "svg") {
+        const svgObjs = svgToOfdObjects(
+          media.svgHtml,
+          { xMm: cmd.xMm, yMm: cmd.yMm, widthMm: cmd.widthMm, heightMm: cmd.heightMm },
+          () => resCtx.allocId(),
+          (svgFam, text) => resCtx.resolveFontForDraw(svgFam || cmd.fontFamily, text, { elementId: cmd.elementId, pageIndex: page.pageIndex }, options, emitWarning)
+        );
+        objects.push(...svgObjs);
+      } else {
+        objects.push({
+          kind: "image",
+          id: resCtx.allocId(),
+          boundary: [cmd.xMm, cmd.yMm, cmd.widthMm, cmd.heightMm],
+          resourceId: media.def.id,
+          ctm: [cmd.widthMm, 0, 0, cmd.heightMm, 0, 0]
+        });
+      }
+    }
+  }
+  return objects;
+}
+async function exportToOfd(input, options = {}) {
+  const warnings = [];
+  const emitWarning = (w) => {
+    warnings.push(w);
+    options.onWarning?.(w);
+  };
+  const template = input.template;
+  const effectiveFontBaseUrl = options.fontBaseUrl ?? options.baseUrl;
+  const hostFontDecls = buildHostFontDeclarations(options.fonts);
+  const fontIssues = collectFontIssues(template, {
+    hostFonts: hostFontDecls,
+    fontBaseUrl: effectiveFontBaseUrl,
+    strictWeights: options.strictWeights
+  });
+  const blocking = fontIssues.filter(isBlockingFontIssue);
+  if (blocking.length > 0) {
+    throw new OfdFontValidationError(blocking);
+  }
+  for (const issue of fontIssues) {
+    if (issue.code === "FONT_WEIGHT_MISSING" || issue.code === "FONT_ALIAS_CONFLICT") {
+      emitWarning({
+        code: issue.code,
+        fontFamily: issue.fontFamily,
+        elementId: issue.elementId,
+        pageIndex: issue.pageIndex,
+        message: issue.message
+      });
+    }
+  }
+  const templates = normalizeTemplate(template);
+  const hasDom = typeof document !== "undefined" && Boolean(document.body);
+  const hasHostHtml = Array.isArray(input.pages) && input.pages.length > 0 && input.pages.some((p) => typeof p.html === "string" && p.html.trim().length > 0);
+  let html = "";
+  let pageSizesMm = [];
+  let fallbackArtifact;
+  if (hasHostHtml) {
+    html = combineHostPagesHtml(input.pages);
+    const defPaper = getPaperDimensions(templates[0]);
+    pageSizesMm = input.pages.map((p) => ({
+      widthMm: typeof p.widthMm === "number" && p.widthMm > 0 ? p.widthMm : defPaper.width,
+      heightMm: typeof p.heightMm === "number" && p.heightMm > 0 ? p.heightMm : defPaper.height
+    }));
+  } else if (hasDom) {
+    try {
+      const browserCore = await import("@worm-print-platform/core/browser");
+      const rendered = await browserCore.renderHtmlPages(
+        template,
+        input.printData ?? {},
+        options.baseUrl,
+        options.codeRenderer ?? browserCore.browserCodeRenderer,
+        { fontBaseUrl: options.fontBaseUrl }
+      );
+      html = rendered.html;
+      pageSizesMm = Array.from({ length: rendered.pageCount }, (_, idx) => {
+        const paper = rendered.pagePaperMm?.[idx] ?? rendered.paperMm;
+        return { widthMm: paper.width, heightMm: paper.height };
+      });
+    } catch {
+      fallbackArtifact = renderViaCoreFallback(template, input.printData ?? {}, options);
+      html = fallbackArtifact.html;
+      pageSizesMm = fallbackArtifact.pageSizesMm;
+    }
+  } else {
+    fallbackArtifact = renderViaCoreFallback(template, input.printData ?? {}, options);
+    html = fallbackArtifact.html;
+    pageSizesMm = fallbackArtifact.pageSizesMm;
+  }
+  const tplFonts = templates.length > 1 ? mergeFontDeclarations(templates) : templates[0]?.fonts ?? [];
+  const mergedDecls = mergeHostAndTemplateFonts(tplFonts, hostFontDecls);
+  const resCtx = new OfdResourceContext(mergedDecls);
+  const hostMap = /* @__PURE__ */ new Map();
+  for (const [k, v] of Object.entries(options.fonts ?? {})) {
+    const key = normalizeFontQuery(k);
+    if (key && v) hostMap.set(key, normalizeHostFontAsset(v));
+  }
+  const loadFailures = [];
+  for (const decl of mergedDecls) {
+    const normKey = normalizeFontQuery(decl.family);
+    const hostAsset = hostMap.get(normKey);
+    if (hostAsset) {
+      resCtx.registerLoadedFont(decl.family, hostAsset);
+      continue;
+    }
+    const file = selectNearestFontFile(decl, 400, "normal", effectiveFontBaseUrl);
+    if (!file?.url?.trim()) continue;
+    const resolvedUrl = resolveFontUrl(file.url, options.fontBaseUrl, options.baseUrl);
+    try {
+      const raw = options.fontLoader ? await options.fontLoader(resolvedUrl, decl.family) : await defaultFetchFontBytes(resolvedUrl);
+      if (!raw) throw new Error("\u8FD4\u56DE\u7A7A\u5B57\u8282");
+      const bytes = toUint8Array(raw);
+      if (bytes.byteLength === 0) throw new Error("\u8FD4\u56DE\u7A7A\u5B57\u8282");
+      const format = /\.otf(\?|$)/i.test(resolvedUrl) ? "otf" : "ttf";
+      resCtx.registerLoadedFont(decl.family, { bytes, format });
+    } catch (err) {
+      loadFailures.push({
+        code: "FONT_LOAD_FAILED",
+        severity: "error",
+        fontFamily: decl.family,
+        message: `\u5728\u7EBF\u5B57\u4F53\u300C${decl.family}\u300D\u52A0\u8F7D\u5931\u8D25\uFF08${resolvedUrl}\uFF09\uFF1A${err instanceof Error ? err.message : String(err)}`
+      });
+    }
+  }
+  if (loadFailures.length > 0) {
+    throw new OfdFontValidationError(loadFailures);
+  }
+  const useBitmap = options.renderMode === "bitmap" || options.fallbackToBitmap === true;
   const ofdPages = [];
-  const pageSizesMm = [];
-  for (let i = 0; i < plannedPages.length; i++) {
-    const { bound, layout, widthMm, heightMm, sourcePage } = plannedPages[i];
-    const pageIndex = i + 1;
-    const pageId = resCtx.allocId();
-    const layerId = resCtx.allocId();
-    const objects = [];
-    pageSizesMm.push({ widthMm, heightMm });
-    let renderedAsBitmap = false;
-    if (useBitmapMode) {
-      const bitmap = options.renderPageToBitmap ? await options.renderPageToBitmap(
-        sourcePage ?? { html: "", widthMm, heightMm },
-        { pageIndex, widthMm, heightMm }
-      ) : null;
-      if (bitmap && bitmap.bytes.length > 0) {
-        const media = resCtx.addImage(bitmap.bytes, bitmap.format);
+  if (useBitmap) {
+    for (let i = 0; i < pageSizesMm.length; i++) {
+      const { widthMm, heightMm } = pageSizesMm[i];
+      const pageId = resCtx.allocId();
+      const layerId = resCtx.allocId();
+      const objects = [];
+      const payload = await options.renderPageToBitmap?.(
+        input.pages?.[i] ?? { html, widthMm, heightMm },
+        { pageIndex: i, widthMm, heightMm }
+      );
+      if (payload && payload.bytes.byteLength > 0) {
+        const mediaDef = resCtx.addImage(payload.bytes, payload.format);
         objects.push({
           kind: "image",
           id: resCtx.allocId(),
           boundary: [0, 0, widthMm, heightMm],
-          resourceId: media.id,
+          resourceId: mediaDef.id,
           ctm: [widthMm, 0, 0, heightMm, 0, 0]
         });
-        renderedAsBitmap = true;
         emitWarning({
           code: "BITMAP_FALLBACK_USED",
-          pageIndex,
-          message: `\u7B2C ${pageIndex} \u9875\u5DF2\u542F\u7528\u6574\u9875\u4F4D\u56FE\u56DE\u9000\u6A21\u5F0F\u8F93\u51FA`
+          pageIndex: i,
+          message: `\u7B2C ${i + 1} \u9875\u5DF2\u4F7F\u7528\u6574\u9875\u4F4D\u56FE\u56DE\u9000\u6A21\u5F0F`
         });
       } else {
         emitWarning({
           code: "BITMAP_RENDER_MISSING",
-          pageIndex,
-          message: `\u7B2C ${pageIndex} \u9875\u542F\u7528\u4E86\u6574\u9875\u4F4D\u56FE\u6A21\u5F0F\uFF0C\u4F46\u672A\u63D0\u4F9B\u6709\u6548\u4F4D\u56FE\u8F93\u51FA\uFF0C\u5DF2\u56DE\u9000\u77E2\u91CF\u6A21\u5F0F`
+          pageIndex: i,
+          message: `\u7B2C ${i + 1} \u9875\u5F00\u542F\u4E86\u4F4D\u56FE\u56DE\u9000\u4F46\u672A\u63D0\u4F9B renderPageToBitmap \u56DE\u8C03\u6216\u8FD4\u56DE\u7A7A\u56FE`
         });
       }
+      ofdPages.push({ id: pageId, index: i, widthMm, heightMm, layerId, objects });
     }
-    if (!renderedAsBitmap) {
-      const margins = bound.margins ?? { top: 10, right: 10, bottom: 10, left: 10 };
-      const headerHeightMm = Number(bound.header?.height ?? 0);
-      const footerHeightMm = Number(bound.footer?.height ?? 0);
-      const bodyOriginYMm = margins.top + headerHeightMm;
-      const footerOriginYMm = heightMm - margins.bottom - footerHeightMm;
-      const pageVars = { pageIndex, totalPages, printData };
-      for (const hEl of bound.header?.elements ?? []) {
-        appendElementObjects(objects, resCtx, hEl, margins.left, margins.top, pageVars, options, emitWarning);
+  } else {
+    let probedPages = [];
+    if (hasDom) {
+      const { css: iframeFontCss, revoke } = resCtx.buildIframeFontFaceCss();
+      const maxW = pageSizesMm.length > 0 ? Math.max(...pageSizesMm.map((p) => p.widthMm)) : 210;
+      let cleanupIframe;
+      try {
+        const mounted = await mountHiddenIframe(html, maxW, iframeFontCss);
+        cleanupIframe = mounted.cleanup;
+        probedPages = probeDocument(mounted.doc, { pagePaperMm: pageSizesMm, emitWarning });
+      } finally {
+        cleanupIframe?.();
+        revoke();
       }
-      const elMap = /* @__PURE__ */ new Map();
-      for (const el of bound.elements) elMap.set(el.id, el);
-      for (const section of layout.sections) {
-        const el = elMap.get(section.elementId);
-        if (!el) continue;
-        const isTable = el.type === "table" || el.printElementType?.type === "table";
-        if (isTable) {
-          appendTableSliceObjects(objects, resCtx, el, section, margins.left, bodyOriginYMm, pageVars, options, emitWarning);
-        } else {
-          const override = section.renderTop !== void 0 ? { ...el, options: { ...el.options, top: section.renderTop } } : el;
-          appendElementObjects(objects, resCtx, override, margins.left, bodyOriginYMm, pageVars, options, emitWarning);
-        }
-      }
-      for (const fEl of bound.footer?.elements ?? []) {
-        appendElementObjects(objects, resCtx, fEl, margins.left, footerOriginYMm, pageVars, options, emitWarning);
-      }
+    } else {
+      const artifact = fallbackArtifact ?? renderViaCoreFallback(template, input.printData ?? {}, options);
+      probedPages = buildNodeFallbackPages(artifact, options);
     }
-    ofdPages.push({
-      id: pageId,
-      index: i,
-      widthMm,
-      heightMm,
-      layerId,
-      objects
-    });
+    for (const p of probedPages) {
+      const pageId = resCtx.allocId();
+      const layerId = resCtx.allocId();
+      const objects = await renderProbedPageToOfdObjects(p, resCtx, options, emitWarning);
+      ofdPages.push({
+        id: pageId,
+        index: p.pageIndex,
+        widthMm: p.widthMm,
+        heightMm: p.heightMm,
+        layerId,
+        objects
+      });
+    }
   }
-  const defaultW = ofdPages[0]?.widthMm ?? 210;
-  const defaultH = ofdPages[0]?.heightMm ?? 297;
-  const includeSigns = options.includeSignaturesManifest !== false;
-  const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const includeSig = options.includeSignaturesManifest !== false;
+  const defWidthMm = ofdPages[0]?.widthMm ?? 210;
+  const defHeightMm = ofdPages[0]?.heightMm ?? 297;
+  const nowDate = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
   const docId = `worm-${Date.now().toString(16)}`;
-  const zipEntries = {
+  const zipFiles = {
     "OFD.xml": strToU8(buildOfdRootXml({
       docId,
       title: options.title ?? templates[0]?.name,
       author: options.author,
-      creator: options.creator ?? "worm-print-platform/plugin-export-ofd",
-      creationDate: today,
-      hasSignatures: includeSigns
+      creator: options.creator ?? "worm-print-platform",
+      creationDate: nowDate,
+      hasSignatures: includeSig
     })),
-    "Doc_0/Document.xml": strToU8(buildDocumentXml(resCtx.maxUnitId, defaultW, defaultH, ofdPages)),
+    "Doc_0/Document.xml": strToU8(buildDocumentXml(resCtx.maxUnitId, defWidthMm, defHeightMm, ofdPages)),
     "Doc_0/PublicRes.xml": strToU8(buildPublicResXml(resCtx.fonts)),
-    "Doc_0/DocumentRes.xml": strToU8(buildDocumentResXml(resCtx.medias)),
-    ...resCtx.resFiles
+    "Doc_0/DocumentRes.xml": strToU8(buildDocumentResXml(resCtx.medias))
   };
-  if (includeSigns) {
-    zipEntries["Doc_0/Signs/Signatures.xml"] = strToU8(buildSignaturesXml());
+  if (includeSig) {
+    zipFiles["Doc_0/Signs/Signatures.xml"] = strToU8(buildSignaturesXml());
   }
-  for (const page of ofdPages) {
-    zipEntries[`Doc_0/Pages/Page_${page.index}/Content.xml`] = strToU8(buildPageContentXml(page));
+  for (const [path, bytes] of Object.entries(resCtx.resFiles)) {
+    zipFiles[path] = bytes;
   }
-  const zipped = zipSync(zipEntries, { level: 6 });
-  const blob = new Blob([new Uint8Array(zipped)], { type: OFD_MIME });
-  const filename = resolveFilename(options, templates[0]);
+  for (const p of ofdPages) {
+    zipFiles[`Doc_0/Pages/Page_${p.index}/Content.xml`] = strToU8(buildPageContentXml(p));
+  }
+  const zipped = zipSync(zipFiles, { level: 6 });
+  const copy = new Uint8Array(zipped.byteLength);
+  copy.set(zipped);
   return {
-    filename,
-    blob,
+    filename: normalizeFilename(options.filename, templates[0]?.name),
+    blob: new Blob([copy], { type: OFD_MIME }),
     pageCount: ofdPages.length,
-    pageSizesMm,
+    pageSizesMm: ofdPages.map((p) => ({ widthMm: p.widthMm, heightMm: p.heightMm })),
     warnings
   };
 }
@@ -779,7 +1555,7 @@ var en_US_default = {
 
 // src/index.ts
 var PLUGIN_ID = "export-ofd";
-var PLUGIN_VERSION = "0.1.0";
+var PLUGIN_VERSION = "0.2.0";
 registerPluginMessages("zh-CN", PLUGIN_ID, zh_CN_default[PLUGIN_ID]);
 registerPluginMessages("en-US", PLUGIN_ID, en_US_default[PLUGIN_ID]);
 var exportOfdPlugin = defineExportPlugin({
@@ -793,6 +1569,7 @@ var exportOfdPlugin = defineExportPlugin({
 var disposeExportOfdPlugin = registerExportPlugin(exportOfdPlugin);
 export {
   OFD_NS,
+  OfdFontValidationError,
   PLUGIN_ID,
   PLUGIN_VERSION,
   buildDocumentResXml,
@@ -806,5 +1583,10 @@ export {
   exportOfdPlugin,
   exportToOfd,
   fmtMm,
-  parseCssColorToRgb
+  parseCssColor,
+  parseCssColorToRgb,
+  parseSvgVector,
+  probeDocument,
+  resolveFontUrl,
+  svgToOfdObjects
 };
