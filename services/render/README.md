@@ -27,7 +27,8 @@
 
 - 鉴权：`/render/*` 需携带请求头 `X-Render-Key`，与环境变量 `RENDER_API_KEY` 一致（默认 `dev-render-key`）。
 - 请求体：`{ templateJson, printData, baseUrl, fontBaseUrl }`。`templateJson` 必含 `paperSize`、`orientation`、`margins`；`baseUrl` 用于把相对路径图片（如 `/docfiles/...`）拼成可访问的绝对地址；`fontBaseUrl` 用于相对路径字体（模板 `fonts[].files[].url`），缺省回落 `baseUrl`，容器部署常用环境变量 `FONT_BASE_URL` 统一指定（容器内 `localhost` 指向容器自身，模板里的相对字体地址必须指向容器可达的静态站/CDN）。
-- **字体文件必须允许跨源加载**：容器加载模板 HTML 时的 origin 为 `null`，字体站点/CDN 需返回 `Access-Control-Allow-Origin`（如 `*`），否则字体静默回退系统字体、出图与设计稿不一致。
+- **字体在出图前会被内联**：服务先用 `fetch` 把模板 `fonts[].files[].url` 的字体字节抓下来，改写成 `data:` URL 再交给 Chromium（单文件上限 32 MB、单请求超时 5s、按 URL 做进程内缓存）。因此字体站**不必**允许跨源加载，但必须能被服务端自身访问到；抓取失败时保留原 URL 并打印 `[render] 字体无法内联，保留原 URL：…` 告警，此时才会退化成「跨源 @font-face + 系统字体兜底」。
+- **仍需注意的历史约束**：若关掉内联（或内联失败）而模板直接引用 http(s) 字体，容器加载模板 HTML 时的 origin 为 `null`，字体站点/CDN 必须返回 `Access-Control-Allow-Origin`（如 `*`），否则字体静默回退系统字体、出图与设计稿不一致。宿主静态站可在 nginx 加 `add_header Access-Control-Allow-Origin "*" always;`，OSS/CDN 同理开启跨域规则。
 - `printData`：业务数据，传对象渲染单份；传非空对象数组时按数组长度批量渲染，各份数据不同、份间自动分页，合并为同一个 PDF（最多 500 份）。空数组、超过上限或数组项不是对象时返回 `400 INVALID_REQUEST`。
 - 限制：请求体上限 10MB，单请求 30s 超时。
 
