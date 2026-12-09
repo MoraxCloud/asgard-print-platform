@@ -3,7 +3,7 @@ export default {
   id: 'changelog',
   title: 'Release Notes',
   content: `
-<h2>V1.7.0<small>(2026-12-09)</small></h2>
+<h2>V1.6.8<small>(2026-12-09)</small></h2>
 
 <h3>Added</h3>
 <ul>

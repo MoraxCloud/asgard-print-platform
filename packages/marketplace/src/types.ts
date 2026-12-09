@@ -47,6 +47,8 @@ export interface MarketIndexEntry {
   npmName: string
   /** 插件作者；缺省表示未声明，读取端须兼容 */
   author?: PluginAuthor
+  /** 插件协作者；缺省表示未声明，字段语义与 author 一致 */
+  collaborators?: readonly PluginAuthor[]
   path: string
   entry: string
   kinds: readonly string[]
@@ -85,6 +87,7 @@ export interface PluginJsonEntry {
   name: string
   npmName: string
   author?: PluginAuthor
+  collaborators?: readonly PluginAuthor[]
   entry: string
   kinds: readonly { type: string; label: string }[] | readonly string[]
   exportFormats: readonly string[]
@@ -98,6 +101,7 @@ export interface WormPrintMeta {
   version: string
   entry: string
   author?: PluginAuthor
+  collaborators?: readonly PluginAuthor[]
   kinds: readonly string[]
   exportFormats: readonly string[]
   peerDeps?: Record<string, string>

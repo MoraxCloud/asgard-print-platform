@@ -46,6 +46,7 @@
 | `minCoreVersion` | 否 | 最低兼容版本，安装链路据此把关。 |
 | `publishTimestamp` | 否 | Unix 秒，排序与展示用。 |
 | `author` | 否 | 插件作者：`name`（必填）、可选 `url`（作者主页，须为 `http(s)` 地址）、可选 `email`。仅作展示与归属追溯，读取端不校验其可达性；缺省表示未声明。 |
+| `collaborators` | 否 | 插件协作者列表：出现时须为非空数组，每项字段语义与 `author` 一致（`name` 必填，`url` 须为 `http(s)` 地址，`email` 可选）。 |
 | `metadata` | 否 | `category`（单个已声明分类 id）、`labels`（已声明标签 id 数组）、`sortKeys`（已声明排序键 → 数值或 `null`）。 |
 | `versions` | 否 | 精简版本清单，见 §1.3。 |
 
@@ -61,7 +62,7 @@
 
 `worm-print-marketplace validate` 校验：根 `schemaVersion === 1`；`id`/`uniqueId` 非空且各自唯一、`uniqueId` 符合 §2.1 正则；`type` 在枚举内；`metadata` 引用的 id 在根级声明中存在；`LocalizedText` 对象含 `zh-CN`；可选字段一旦出现则校验 `versions` 非空且 `version` 可解析、`engines.core` 非空、`author.name` 非空且 `author.url` 为 `http(s)` 地址。缺失可选字段不报错。
 
-`author` 须与插件的三处元数据保持一致：市场索引 `marketplace.json`、插件目录 `plugin.json`、插件 `package.json` 的 `wormPrint.author`。第三方贡献的插件以 Pull Request 提交者为准填写（`name` 用提交者署名，`url` 用其代码托管个人主页）。
+`author` / `collaborators` 须与插件的三处元数据保持一致：市场索引 `marketplace.json`、插件目录 `plugin.json`、插件 `package.json` 的 `wormPrint.author` / `wormPrint.collaborators`。第三方贡献的插件以 Pull Request 提交者为准填写（`name` 用提交者署名，`url` 用其代码托管个人主页）。
 
 ## 2. 元信息
 

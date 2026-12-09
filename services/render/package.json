@@ -17,8 +17,8 @@
     "test:pagination": "vitest run src/table-tail-position.integration.test.ts src/flow-list-dynamic.integration.test.ts src/repeat-on-every-page.integration.test.ts src/subtotal.integration.test.ts src/continuous.integration.test.ts src/multipage.integration.test.ts"
   },
   "dependencies": {
-    "@worm-print-platform/core": "^1.7.0",
-    "@worm-print-platform/echarts": "^1.7.0",
+    "@worm-print-platform/core": "^1.6.8",
+    "@worm-print-platform/echarts": "^1.6.8",
     "express": "^4.21.0",
     "playwright": "^1.60.0"
   },

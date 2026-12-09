@@ -79,7 +79,7 @@ describe('validateIndex 索引校验', () => {
   it('author 缺省不报错，合法 author 无问题', () => {
     expect(validateIndex(baseIndex())).toEqual([])
     const index = baseIndex()
-    index.plugins[0].author = { name: '廖毅能', url: 'https://gitee.com/allyn0303' }
+    index.plugins[0].author = { name: 'allyn0303', url: 'https://gitee.com/allyn0303' }
     expect(validateIndex(index)).toEqual([])
   })
 
@@ -89,7 +89,26 @@ describe('validateIndex 索引校验', () => {
   })
 
   it('author.url 非 http(s) 报错', () => {
-    const index = baseIndex(); index.plugins[0].author = { name: '廖毅能', url: 'gitee.com/allyn0303' }
+    const index = baseIndex(); index.plugins[0].author = { name: 'allyn0303', url: 'gitee.com/allyn0303' }
     expect(validateIndex(index).some((i: IndexIssue) => i.path === 'plugins[0].author.url')).toBe(true)
+  })
+
+  it('collaborators 缺省不报错，合法协作者无问题', () => {
+    const index = baseIndex()
+    index.plugins[0].collaborators = [{ name: 'liulong_oschina', url: 'https://gitee.com/liulong_oschina' }]
+    expect(validateIndex(index)).toEqual([])
+  })
+
+  it('collaborators 为空数组报错', () => {
+    const index = baseIndex(); index.plugins[0].collaborators = []
+    expect(validateIndex(index).some((i: IndexIssue) => i.path === 'plugins[0].collaborators')).toBe(true)
+  })
+
+  it('collaborator.name 为空、url 非 http(s) 报错', () => {
+    const index = baseIndex()
+    index.plugins[0].collaborators = [{ name: '' }, { name: 'liulong_oschina', url: 'gitee.com/liulong_oschina' }]
+    const issues = validateIndex(index)
+    expect(issues.some((i: IndexIssue) => i.path === 'plugins[0].collaborators[0].name')).toBe(true)
+    expect(issues.some((i: IndexIssue) => i.path === 'plugins[0].collaborators[1].url')).toBe(true)
   })
 })

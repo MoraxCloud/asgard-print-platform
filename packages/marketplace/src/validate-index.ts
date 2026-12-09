@@ -60,6 +60,19 @@ export function validateIndex(index: MarketIndex): IndexIssue[] {
       }
     }
 
+    if (plugin.collaborators !== undefined) {
+      if (plugin.collaborators.length === 0) {
+        add(`${base}.collaborators`, '协作者列表不能为空')
+      }
+      plugin.collaborators.forEach((collaborator, ci) => {
+        const collaboratorPath = `${base}.collaborators[${ci}]`
+        if (!collaborator.name) add(`${collaboratorPath}.name`, '协作者 name 不能为空')
+        if (collaborator.url !== undefined && !/^https?:\/\//.test(collaborator.url)) {
+          add(`${collaboratorPath}.url`, `协作者 url 须为 http(s) 地址：${collaborator.url}`)
+        }
+      })
+    }
+
     const meta = plugin.metadata
     if (meta) {
       if (meta.category !== undefined && !categories.has(meta.category)) {

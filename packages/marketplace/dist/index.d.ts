@@ -1,5 +1,5 @@
-import { M as MarketIndex, a as MarketSource, R as RepoSource, d as PluginsManifest, e as ManifestEntry, L as LocalizedText, I as IndexIssue } from './install-BvPUFU_v.js';
-export { C as CommandResult, G as GitExecutor, f as InstallOptions, g as InstallResult, h as MarketError, j as MarketErrorCode, b as MarketIndexEntry, c as MarketMetadataDecl, k as MarketVersionEntry, N as NpmExecutor, l as PluginAuthor, m as PluginJsonEntry, P as PluginType, n as RemoveOptions, W as WormPrintMeta, o as defaultGitExecutor, p as defaultNpmExecutor, i as installPlugin, r as removePlugin } from './install-BvPUFU_v.js';
+import { M as MarketIndex, a as MarketSource, R as RepoSource, d as PluginsManifest, e as ManifestEntry, L as LocalizedText, I as IndexIssue } from './install-DRLI7ZIj.js';
+export { C as CommandResult, G as GitExecutor, f as InstallOptions, g as InstallResult, h as MarketError, j as MarketErrorCode, b as MarketIndexEntry, c as MarketMetadataDecl, k as MarketVersionEntry, N as NpmExecutor, l as PluginAuthor, m as PluginJsonEntry, P as PluginType, n as RemoveOptions, W as WormPrintMeta, o as defaultGitExecutor, p as defaultNpmExecutor, i as installPlugin, r as removePlugin } from './install-DRLI7ZIj.js';
 
 interface ParsedSemver {
     major: number;

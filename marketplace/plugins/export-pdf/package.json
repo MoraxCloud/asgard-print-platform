@@ -23,9 +23,15 @@
     "version": "0.1.0",
     "entry": "dist/index.js",
     "author": {
-      "name": "廖毅能",
+      "name": "allyn0303",
       "url": "https://gitee.com/allyn0303"
     },
+    "collaborators": [
+      {
+        "name": "liulong_oschina",
+        "url": "https://gitee.com/liulong_oschina"
+      }
+    ],
     "i18n": {
       "dir": "dist/i18n",
       "base": "zh-CN"
@@ -37,7 +43,7 @@
       "pdf"
     ],
     "peerDeps": {
-      "@worm-print-platform/core": "^1.7.0"
+      "@worm-print-platform/core": "^1.6.8"
     }
   },
   "scripts": {
@@ -47,7 +53,7 @@
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",
-    "@worm-print-platform/core": "^1.7.0",
+    "@worm-print-platform/core": "^1.6.8",
     "pdf-lib": "^1.17.1"
   },
   "devDependencies": {

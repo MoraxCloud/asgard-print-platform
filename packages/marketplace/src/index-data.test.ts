@@ -9,9 +9,11 @@ const indexPath = resolve(here, '../../../marketplace/marketplace.json')
 const index = JSON.parse(readFileSync(indexPath, 'utf8')) as MarketIndex
 
 describe('marketplace.json 权威索引数据', () => {
-  it('每条插件都有 worm- 前缀的唯一标识', () => {
+  it('每条插件都有符合「作者代号-插件名」的唯一标识', () => {
+    // 与 spec §2.1 同一正则：前缀取自插件 author，不再统一要求 worm-
+    const uniqueId = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/
     for (const plugin of index.plugins) {
-      expect(plugin.uniqueId).toMatch(/^worm-/)
+      expect(plugin.uniqueId).toMatch(uniqueId)
     }
   })
 

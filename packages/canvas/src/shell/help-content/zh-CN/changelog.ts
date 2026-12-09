@@ -4,7 +4,7 @@ export default {
   id: 'changelog',
   title: '更新记录',
   content: `
-<h2>V1.7.0<small>(2026-12-09)</small></h2>
+<h2>V1.6.8<small>(2026-12-09)</small></h2>
 
 <h3>新增</h3>
 <ul>

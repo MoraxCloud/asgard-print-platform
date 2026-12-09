@@ -50,6 +50,7 @@ function render(index) {
     version: p.version,
     npmName: p.npmName,
     author: p.author,
+    collaborators: p.collaborators,
     engine: p.engines?.core ?? p.minCoreVersion,
     sortKeys: p.metadata?.sortKeys ?? {},
   }))
@@ -76,7 +77,7 @@ main{max-width:1040px;margin:0 auto;padding:8px 20px 48px;display:grid;grid-temp
 .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:8px}
 .card h2{margin:0;font-size:16px}.badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#eef2ff;color:var(--accent);font-size:12px;width:fit-content}
 .card p{margin:0;color:var(--muted);font-size:13px}.meta{font-size:12px;color:var(--muted);margin-top:auto}
-.card .author{font-size:12px;color:var(--muted)}.card .author a{color:var(--accent);text-decoration:none}
+.card .author,.card .collaborators{font-size:12px;color:var(--muted)}.card .author a,.card .collaborators a{color:var(--accent);text-decoration:none}
 code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 </style>
 </head>
@@ -104,13 +105,18 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
   function render(){
     const q=(search.value||'').toLowerCase();
     const rows=data.plugins.filter(p=>(!typeSel.value||p.type===typeSel.value)&&(!catSel.value||p.category===catSel.value)&&(!q||JSON.stringify(p).toLowerCase().includes(q)));
-    list.innerHTML=rows.map(p=>'<article class="card"><span class="badge">'+esc(p.type)+'</span><h2>'+esc(loc(p.title))+'</h2><p>'+esc(loc(p.description))+'</p><p class="meta"><code>'+esc(p.npmName)+'</code> · v'+esc(p.version)+(p.engine?' · core '+esc(p.engine):'')+'</p>'+authorHtml(p.author)+'</article>').join('')||'<p>没有匹配的插件</p>';
+    list.innerHTML=rows.map(p=>'<article class="card"><span class="badge">'+esc(p.type)+'</span><h2>'+esc(loc(p.title))+'</h2><p>'+esc(loc(p.description))+'</p><p class="meta"><code>'+esc(p.npmName)+'</code> · v'+esc(p.version)+(p.engine?' · core '+esc(p.engine):'')+'</p>'+authorHtml(p.author)+collaboratorsHtml(p.collaborators)+'</article>').join('')||'<p>没有匹配的插件</p>';
   }
   function authorHtml(a){
     if(!a||!a.name)return'';
     const name=esc(a.name);
     const url=esc(a.url||'');
     return '<p class="author">作者：'+(a.url&&/^https?:\/\//.test(a.url)?'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+name+'</a>':name)+'</p>';
+  }
+  function collaboratorsHtml(list){
+    if(!Array.isArray(list)||!list.length)return'';
+    const items=list.filter(c=>c&&c.name).map(c=>c.url&&/^https?:\/\//.test(c.url)?'<a href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer">'+esc(c.name)+'</a>':esc(c.name));
+    return items.length?'<p class="collaborators">协作者：'+items.join('、')+'</p>':'';
   }
   function esc(s){return String(s==null?'':s).replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
   typeSel.addEventListener('change',render);catSel.addEventListener('change',render);search.addEventListener('input',render);render();

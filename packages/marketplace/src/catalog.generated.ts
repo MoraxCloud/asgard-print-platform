@@ -65,7 +65,7 @@ export const BUNDLED_CATALOG: MarketIndex = {
         "zh-CN": "基于 ECharts 的十类打印图表元素，浏览器与服务端同构出图。本插件通过插件市场 CLI 分发，不再单独发布 npm；兼容库 @worm-print-platform/echarts 继续独立发布。",
         "en": "Ten print chart elements based on ECharts, rendered isomorphically in browser and server. Distributed via the plugin marketplace CLI."
       },
-      "version": "1.7.0",
+      "version": "1.6.8",
       "npmName": "@worm-print-platform/plugin-echarts",
       "path": "plugins/echarts",
       "entry": "dist/marketplace.js",
@@ -100,7 +100,7 @@ export const BUNDLED_CATALOG: MarketIndex = {
       },
       "versions": [
         {
-          "version": "1.7.0",
+          "version": "1.6.8",
           "publishTimestamp": 1795530080,
           "engines": {
             "core": ">=1.5.2 <2"
@@ -159,7 +159,7 @@ export const BUNDLED_CATALOG: MarketIndex = {
     },
     {
       "id": "export-xlsx",
-      "uniqueId": "worm-export-xlsx",
+      "uniqueId": "allyn0303-export-xlsx",
       "type": "export",
       "name": "Excel 导出插件",
       "title": {
@@ -173,9 +173,15 @@ export const BUNDLED_CATALOG: MarketIndex = {
       "version": "0.1.0",
       "npmName": "@worm-print-platform/plugin-export-xlsx",
       "author": {
-        "name": "廖毅能",
+        "name": "allyn0303",
         "url": "https://gitee.com/allyn0303"
       },
+      "collaborators": [
+        {
+          "name": "liulong_oschina",
+          "url": "https://gitee.com/liulong_oschina"
+        }
+      ],
       "path": "plugins/export-xlsx",
       "entry": "dist/index.js",
       "kinds": [
@@ -186,9 +192,9 @@ export const BUNDLED_CATALOG: MarketIndex = {
       ],
       "homepage": "https://github.com/worm-longliu/worm-print-platform/tree/master/marketplace/plugins/export-xlsx",
       "license": "MIT",
-      "minCoreVersion": "1.7.0",
+      "minCoreVersion": "1.6.8",
       "engines": {
-        "core": ">=1.7.0 <2"
+        "core": ">=1.6.8 <2"
       },
       "publishTimestamp": 1796722800,
       "metadata": {
@@ -205,14 +211,14 @@ export const BUNDLED_CATALOG: MarketIndex = {
           "version": "0.1.0",
           "publishTimestamp": 1796722800,
           "engines": {
-            "core": ">=1.7.0 <2"
+            "core": ">=1.6.8 <2"
           }
         }
       ]
     },
     {
       "id": "export-pdf",
-      "uniqueId": "worm-export-pdf",
+      "uniqueId": "allyn0303-export-pdf",
       "type": "export",
       "name": "PDF 导出插件",
       "title": {
@@ -226,9 +232,15 @@ export const BUNDLED_CATALOG: MarketIndex = {
       "version": "0.1.0",
       "npmName": "@worm-print-platform/plugin-export-pdf",
       "author": {
-        "name": "廖毅能",
+        "name": "allyn0303",
         "url": "https://gitee.com/allyn0303"
       },
+      "collaborators": [
+        {
+          "name": "liulong_oschina",
+          "url": "https://gitee.com/liulong_oschina"
+        }
+      ],
       "path": "plugins/export-pdf",
       "entry": "dist/index.js",
       "kinds": [
@@ -239,9 +251,9 @@ export const BUNDLED_CATALOG: MarketIndex = {
       ],
       "homepage": "https://github.com/worm-longliu/worm-print-platform/tree/master/marketplace/plugins/export-pdf",
       "license": "MIT",
-      "minCoreVersion": "1.7.0",
+      "minCoreVersion": "1.6.8",
       "engines": {
-        "core": ">=1.7.0 <2"
+        "core": ">=1.6.8 <2"
       },
       "publishTimestamp": 1796722800,
       "metadata": {
@@ -258,14 +270,14 @@ export const BUNDLED_CATALOG: MarketIndex = {
           "version": "0.1.0",
           "publishTimestamp": 1796722800,
           "engines": {
-            "core": ">=1.7.0 <2"
+            "core": ">=1.6.8 <2"
           }
         }
       ]
     },
     {
       "id": "export-ofd",
-      "uniqueId": "worm-export-ofd",
+      "uniqueId": "allyn0303-export-ofd",
       "type": "export",
       "name": "OFD 版式文档导出插件",
       "title": {
@@ -279,9 +291,15 @@ export const BUNDLED_CATALOG: MarketIndex = {
       "version": "0.1.0",
       "npmName": "@worm-print-platform/plugin-export-ofd",
       "author": {
-        "name": "廖毅能",
+        "name": "allyn0303",
         "url": "https://gitee.com/allyn0303"
       },
+      "collaborators": [
+        {
+          "name": "liulong_oschina",
+          "url": "https://gitee.com/liulong_oschina"
+        }
+      ],
       "path": "plugins/export-ofd",
       "entry": "dist/index.js",
       "kinds": [
@@ -292,9 +310,9 @@ export const BUNDLED_CATALOG: MarketIndex = {
       ],
       "homepage": "https://github.com/worm-longliu/worm-print-platform/tree/master/marketplace/plugins/export-ofd",
       "license": "MIT",
-      "minCoreVersion": "1.7.0",
+      "minCoreVersion": "1.6.8",
       "engines": {
-        "core": ">=1.7.0 <2"
+        "core": ">=1.6.8 <2"
       },
       "publishTimestamp": 1796722800,
       "metadata": {
@@ -311,7 +329,7 @@ export const BUNDLED_CATALOG: MarketIndex = {
           "version": "0.1.0",
           "publishTimestamp": 1796722800,
           "engines": {
-            "core": ">=1.7.0 <2"
+            "core": ">=1.6.8 <2"
           }
         }
       ]

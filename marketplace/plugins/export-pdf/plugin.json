@@ -1,13 +1,19 @@
 {
   "id": "export-pdf",
-  "uniqueId": "worm-export-pdf",
+  "uniqueId": "allyn0303-export-pdf",
   "version": "0.1.0",
   "name": "PDF 导出插件",
   "npmName": "@worm-print-platform/plugin-export-pdf",
   "author": {
-    "name": "廖毅能",
+    "name": "allyn0303",
     "url": "https://gitee.com/allyn0303"
   },
+  "collaborators": [
+    {
+      "name": "liulong_oschina",
+      "url": "https://gitee.com/liulong_oschina"
+    }
+  ],
   "entry": "dist/index.js",
   "kinds": [
     "export"
@@ -16,7 +22,7 @@
     "pdf"
   ],
   "peerDeps": {
-    "@worm-print-platform/core": "^1.7.0"
+    "@worm-print-platform/core": "^1.6.8"
   },
   "files": [
     "dist",
