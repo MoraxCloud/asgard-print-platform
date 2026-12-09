@@ -1,4 +1,4 @@
-import { rgb, type PDFPage } from 'pdf-lib'
+import { rgb, type PDFFont, type PDFPage } from 'pdf-lib'
 
 export interface ParsedSvgRect {
   x: number
@@ -18,16 +18,63 @@ export interface ParsedSvgPath {
   translateY?: number
 }
 
+export interface ParsedSvgText {
+  x: number
+  y: number
+  text: string
+  fontSize: number
+  fontFamily?: string
+  textAnchor?: 'start' | 'middle' | 'end'
+  fill?: string
+}
+
 export interface ParsedSvgVector {
   viewBoxWidth: number
   viewBoxHeight: number
   rects: ParsedSvgRect[]
   paths: ParsedSvgPath[]
+  texts: ParsedSvgText[]
+}
+
+export interface DrawSvgVectorOptions {
+  /** 解析 SVG <text> 所用的 PDF 字体（已嵌入的声明字体优先，否则回落 PDF 标准等宽 Courier） */
+  resolveTextFont?: (fontFamily: string | undefined, text: string) => PDFFont | undefined
 }
 
 function getAttr(tag: string, name: string): string | undefined {
   const re = new RegExp(`\\b${name}\\s*=\\s*["']([^"']*)["']`, 'i')
-  return tag.match(re)?.[1]
+  const raw = tag.match(re)?.[1]
+  return raw === undefined ? undefined : decodeXmlEntities(raw)
+}
+
+function parseStyleProp(style: string | undefined, prop: string): string | undefined {
+  if (!style) return undefined
+  const re = new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`, 'i')
+  return style.match(re)?.[1]?.trim()
+}
+
+function parseCssFontShorthand(fontDecl: string | undefined): { fontSize?: number; fontFamily?: string } {
+  if (!fontDecl) return {}
+  // 例如 jsbarcode 输出的 `font: 20px monospace` 或 `font: bold 10px "Noto Sans SC"`
+  const m = fontDecl.match(/([\d.]+)\s*(?:px|pt)?(?:\s*\/\s*[\d.]+(?:px|pt)?)?\s+(.+)$/i)
+  if (!m) return {}
+  const size = Number(m[1])
+  const rawFamily = m[2]!.split(',')[0]?.replace(/^["']|["']$/g, '').trim()
+  return {
+    fontSize: Number.isFinite(size) && size > 0 ? size : undefined,
+    fontFamily: rawFamily || undefined,
+  }
+}
+
+function decodeXmlEntities(raw: string): string {
+  return raw
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
 }
 
 export function parseHexRgb(color?: string): { r: number; g: number; b: number } | undefined {
@@ -76,10 +123,8 @@ function parseTranslate(attrs: string): { x: number; y: number } {
 }
 
 /**
- * 轻量解析条码/二维码产出的 SVG（<rect> / <path>），避免引入 DOM 依赖，支持 Worker 运行。
- * 逐标签扫描以继承 <g transform="translate"> 的偏移：jsbarcode 把左右静区写在外层 <g> 上，
- * 不继承会把条区整体画到 SVG 左边缘（实测比浏览器打印左移一个静区）。仅 <g> 层级生效，
- * rect/path 自身的 transform 维持既有忽略行为，避免影响图表等其它 SVG 产物的既有导出结果。
+ * 轻量解析条码/二维码产出的 SVG 子集（<g> / <rect> / <path> / <text>），避免引入 DOM 依赖，支持 Worker 运行。
+ * 逐标签扫描并维护 <g> 栈，继承 <g transform="translate"> 偏移与 <g fill> 颜色（方案 A+，由 core 契约测试锁定）。
  */
 export function parseSvgVector(svg: string): ParsedSvgVector | null {
   if (!svg || !svg.includes('<svg')) return null
@@ -98,50 +143,86 @@ export function parseSvgVector(svg: string): ParsedSvgVector | null {
 
   const rects: ParsedSvgRect[] = []
   const paths: ParsedSvgPath[] = []
-  const stack: Array<{ x: number; y: number }> = []
-  let offset = { x: 0, y: 0 }
+  const texts: ParsedSvgText[] = []
+  const stack: Array<{ x: number; y: number; fill?: string }> = []
+  let ctxState: { x: number; y: number; fill?: string } = { x: 0, y: 0, fill: undefined }
 
-  for (const match of svg.matchAll(/<\/(g)\s*>|<(g|rect|path)\b([^>]*)>/gi)) {
+  const tokenRe = /<\/(g)\s*>|<(text)\b([^>]*)>([\s\S]*?)<\/text\s*>|<(g|rect|path)\b([^>]*)>/gi
+  for (const match of svg.matchAll(tokenRe)) {
     if (match[1]) {
-      offset = stack.pop() ?? { x: 0, y: 0 }
+      ctxState = stack.pop() ?? { x: 0, y: 0, fill: undefined }
       continue
     }
-    const name = match[2]!.toLowerCase()
-    const attrs = match[3] ?? ''
+
+    // <text ...>content</text>
+    if (match[2]) {
+      const attrs = match[3] ?? ''
+      const content = decodeXmlEntities((match[4] ?? '').replace(/<[^>]+>/g, '')).trim()
+      if (!content) continue
+      const styleAttr = getAttr(attrs, 'style')
+      const shorthand = parseCssFontShorthand(parseStyleProp(styleAttr, 'font'))
+      const rawSize = getAttr(attrs, 'font-size') ?? parseStyleProp(styleAttr, 'font-size')
+      const parsedSize = rawSize ? Number(rawSize.replace(/[^\d.]/g, '')) : NaN
+      const fontSize = Number.isFinite(parsedSize) && parsedSize > 0
+        ? parsedSize
+        : (shorthand.fontSize ?? 10)
+      const rawFamily = getAttr(attrs, 'font-family') ?? parseStyleProp(styleAttr, 'font-family') ?? shorthand.fontFamily
+      const fontFamily = rawFamily?.split(',')[0]?.replace(/^["']|["']$/g, '').trim() || undefined
+      const anchorRaw = (getAttr(attrs, 'text-anchor') ?? parseStyleProp(styleAttr, 'text-anchor') ?? '').toLowerCase()
+      const textAnchor: 'start' | 'middle' | 'end' | undefined =
+        anchorRaw === 'middle' || anchorRaw === 'end' || anchorRaw === 'start' ? anchorRaw : undefined
+      const fill = getAttr(attrs, 'fill') ?? parseStyleProp(styleAttr, 'fill') ?? ctxState.fill
+      const x = Number(getAttr(attrs, 'x') ?? 0) + ctxState.x
+      const y = Number(getAttr(attrs, 'y') ?? 0) + ctxState.y
+      texts.push({ x, y, text: content, fontSize, fontFamily, textAnchor, fill })
+      continue
+    }
+
+    const name = match[5]!.toLowerCase()
+    const attrs = match[6] ?? ''
+    const styleAttr = getAttr(attrs, 'style')
+
     if (name === 'g') {
       if (/\/\s*$/.test(attrs)) continue
       const shift = parseTranslate(attrs)
-      stack.push(offset)
-      offset = { x: offset.x + shift.x, y: offset.y + shift.y }
+      const gFill = getAttr(attrs, 'fill') ?? parseStyleProp(styleAttr, 'fill')
+      stack.push(ctxState)
+      ctxState = {
+        x: ctxState.x + shift.x,
+        y: ctxState.y + shift.y,
+        fill: gFill ?? ctxState.fill,
+      }
       continue
     }
+
     if (name === 'rect') {
-      const x = Number(getAttr(attrs, 'x') ?? 0) + offset.x
-      const y = Number(getAttr(attrs, 'y') ?? 0) + offset.y
+      const x = Number(getAttr(attrs, 'x') ?? 0) + ctxState.x
+      const y = Number(getAttr(attrs, 'y') ?? 0) + ctxState.y
       const width = Number(getAttr(attrs, 'width') ?? 0)
       const height = Number(getAttr(attrs, 'height') ?? 0)
-      const fill = getAttr(attrs, 'fill')
+      const fill = getAttr(attrs, 'fill') ?? parseStyleProp(styleAttr, 'fill') ?? ctxState.fill
       if (width > 0 && height > 0) {
         rects.push({ x, y, width, height, fill })
       }
       continue
     }
+
     const d = getAttr(attrs, 'd')
     if (!d) continue
-    const fill = getAttr(attrs, 'fill')
-    const stroke = getAttr(attrs, 'stroke')
+    const fill = getAttr(attrs, 'fill') ?? parseStyleProp(styleAttr, 'fill') ?? ctxState.fill
+    const stroke = getAttr(attrs, 'stroke') ?? parseStyleProp(styleAttr, 'stroke')
     const sw = Number(getAttr(attrs, 'stroke-width') ?? 0)
     paths.push({
       d,
       fill,
       stroke,
       strokeWidth: sw > 0 ? sw : undefined,
-      translateX: offset.x,
-      translateY: offset.y,
+      translateX: ctxState.x,
+      translateY: ctxState.y,
     })
   }
 
-  return { viewBoxWidth, viewBoxHeight, rects, paths }
+  return { viewBoxWidth, viewBoxHeight, rects, paths, texts }
 }
 
 /** 将解析出的 SVG 矢量绘制到指定 PDF 矩形框（PDF 左下角坐标系） */
@@ -152,9 +233,12 @@ export function drawSvgVectorOnPdfPage(
   boxTopFromBottomPt: number,
   boxWidthPt: number,
   boxHeightPt: number,
+  options?: DrawSvgVectorOptions,
 ): boolean {
   const parsed = parseSvgVector(svg)
-  if (!parsed || (parsed.rects.length === 0 && parsed.paths.length === 0)) return false
+  if (!parsed || (parsed.rects.length === 0 && parsed.paths.length === 0 && parsed.texts.length === 0)) {
+    return false
+  }
 
   const scaleX = boxWidthPt / parsed.viewBoxWidth
   const scaleY = boxHeightPt / parsed.viewBoxHeight
@@ -187,6 +271,31 @@ export function drawSvgVectorOnPdfPage(
       color: fillColor ? rgb(fillColor.r, fillColor.g, fillColor.b) : undefined,
       borderColor: strokeColor ? rgb(strokeColor.r, strokeColor.g, strokeColor.b) : undefined,
       borderWidth: p.strokeWidth ? p.strokeWidth * uniformScale : undefined,
+    })
+  }
+
+  for (const t of parsed.texts) {
+    const color = parseHexRgb(t.fill ?? '#000000')
+    if (!color) continue
+    const font = options?.resolveTextFont?.(t.fontFamily, t.text)
+    if (!font) continue
+    const fontSizePt = Math.max(1, t.fontSize * scaleY)
+    let xPt = boxXPt + t.x * scaleX
+    if (t.textAnchor === 'middle' || t.textAnchor === 'end') {
+      try {
+        const tw = font.widthOfTextAtSize(t.text, fontSizePt)
+        xPt -= t.textAnchor === 'middle' ? tw / 2 : tw
+      } catch {
+        // 字体度量不可用时退回起点对齐
+      }
+    }
+    const yBaselinePt = boxTopFromBottomPt - t.y * scaleY
+    page.drawText(t.text, {
+      x: xPt,
+      y: yBaselinePt,
+      size: fontSizePt,
+      font,
+      color: rgb(color.r, color.g, color.b),
     })
   }
 

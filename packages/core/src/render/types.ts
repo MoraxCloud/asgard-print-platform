@@ -264,6 +264,8 @@ export interface CodeRenderOptions {
   barWidth?: number
   /** 条码下方文本字号（pt） */
   fontSize?: number
+  /** 条码下方文本字体族名（缺省由 jsbarcode 使用 monospace） */
+  fontFamily?: string
   /**
    * 打印机分辨率（点/英寸）；给出时首选尺寸吸附到「每模块整数个打印点」，dpi 优先于条宽的精确毫米值。
    */

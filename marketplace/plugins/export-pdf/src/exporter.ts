@@ -264,6 +264,7 @@ function buildNodeFallbackPages(
                 yMm,
                 widthMm: wMm,
                 heightMm: hMm,
+                fontFamily: typeof o.fontFamily === 'string' ? o.fontFamily : undefined,
                 opacity,
                 rotationDeg,
                 elementId: el.id,

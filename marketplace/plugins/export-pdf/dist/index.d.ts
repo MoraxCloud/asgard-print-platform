@@ -1,5 +1,5 @@
 import { PrintTemplateData, MultiPageTemplateData, CodeRenderer, ExportResult, FontIssue, mmToPoints, mmToPixels, pointsToMm, pixelsToMm, ExportInput, PrintExportPlugin } from '@worm-print-platform/core';
-import { PDFPage } from 'pdf-lib';
+import { PDFPage, PDFFont } from 'pdf-lib';
 
 /** 输出纸张模式：按模板纸张裁切 / 按 A4 拼版 */
 type PdfLayoutMode = 'crop' | 'a4-tile';
@@ -143,6 +143,7 @@ type DrawCommand = {
     widthMm: number;
     heightMm: number;
     objectFit?: string;
+    fontFamily?: string;
     opacity: number;
     rotationDeg?: number;
     elementId?: string;
@@ -153,6 +154,7 @@ type DrawCommand = {
     yMm: number;
     widthMm: number;
     heightMm: number;
+    fontFamily?: string;
     opacity: number;
     rotationDeg?: number;
     elementId?: string;
@@ -214,11 +216,25 @@ interface ParsedSvgPath {
     translateX?: number;
     translateY?: number;
 }
+interface ParsedSvgText {
+    x: number;
+    y: number;
+    text: string;
+    fontSize: number;
+    fontFamily?: string;
+    textAnchor?: 'start' | 'middle' | 'end';
+    fill?: string;
+}
 interface ParsedSvgVector {
     viewBoxWidth: number;
     viewBoxHeight: number;
     rects: ParsedSvgRect[];
     paths: ParsedSvgPath[];
+    texts: ParsedSvgText[];
+}
+interface DrawSvgVectorOptions {
+    /** 解析 SVG <text> 所用的 PDF 字体（已嵌入的声明字体优先，否则回落 PDF 标准等宽 Courier） */
+    resolveTextFont?: (fontFamily: string | undefined, text: string) => PDFFont | undefined;
 }
 declare function parseHexRgb(color?: string): {
     r: number;
@@ -226,14 +242,12 @@ declare function parseHexRgb(color?: string): {
     b: number;
 } | undefined;
 /**
- * 轻量解析条码/二维码产出的 SVG（<rect> / <path>），避免引入 DOM 依赖，支持 Worker 运行。
- * 逐标签扫描以继承 <g transform="translate"> 的偏移：jsbarcode 把左右静区写在外层 <g> 上，
- * 不继承会把条区整体画到 SVG 左边缘（实测比浏览器打印左移一个静区）。仅 <g> 层级生效，
- * rect/path 自身的 transform 维持既有忽略行为，避免影响图表等其它 SVG 产物的既有导出结果。
+ * 轻量解析条码/二维码产出的 SVG 子集（<g> / <rect> / <path> / <text>），避免引入 DOM 依赖，支持 Worker 运行。
+ * 逐标签扫描并维护 <g> 栈，继承 <g transform="translate"> 偏移与 <g fill> 颜色（方案 A+，由 core 契约测试锁定）。
  */
 declare function parseSvgVector(svg: string): ParsedSvgVector | null;
 /** 将解析出的 SVG 矢量绘制到指定 PDF 矩形框（PDF 左下角坐标系） */
-declare function drawSvgVectorOnPdfPage(page: PDFPage, svg: string, boxXPt: number, boxTopFromBottomPt: number, boxWidthPt: number, boxHeightPt: number): boolean;
+declare function drawSvgVectorOnPdfPage(page: PDFPage, svg: string, boxXPt: number, boxTopFromBottomPt: number, boxWidthPt: number, boxHeightPt: number, options?: DrawSvgVectorOptions): boolean;
 
 declare const PLUGIN_ID = "export-pdf";
 declare const PLUGIN_VERSION = "0.2.0";

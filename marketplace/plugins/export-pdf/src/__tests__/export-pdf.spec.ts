@@ -349,7 +349,7 @@ describe('plugin-export-pdf', () => {
       '<g transform="translate(10, 0)" fill="#000000"><rect x="0" y="0" width="2" height="30"/><rect x="3" y="0" width="1" height="30"/></g></svg>'
     const parsed = parseSvgVector(svg)!
     expect(parsed.rects.map((r) => r.x)).toEqual([0, 10, 13])
-    expect(parsed.rects.map((r) => r.fill)).toEqual(['#ffffff', undefined, undefined])
+    expect(parsed.rects.map((r) => r.fill)).toEqual(['#ffffff', '#000000', '#000000'])
   })
 
   it('parseSvgVector 累加嵌套 <g translate> 且在 </g> 之后复原', () => {
@@ -441,5 +441,62 @@ describe('resolveFontUrl 相对字体基址拼接', () => {
       'https://cdn.example.com/a.ttf',
     )
     expect(resolveFontUrl('/fonts/a.ttf')).toBe('/fonts/a.ttf')
+  })
+})
+
+describe('SVG 子集解析与绘制（方案 A+：<g fill> 继承 + <text> 条码数字矢量化）', () => {
+  it('parseSvgVector 继承 <g> 的 translate 与 fill，并正确解析 <text> 属性、style 简写与 XML 实体', () => {
+    const svg = `<svg viewBox="0 0 198 44">
+      <g transform="translate(10, 2)" fill="#123456">
+        <rect x="0" y="0" width="4" height="30"/>
+        <text style="font: 10px &quot;TestFont&quot;" text-anchor="middle" x="89" y="40">221005&amp;0012</text>
+      </g>
+    </svg>`
+    const parsed = parseSvgVector(svg)
+    expect(parsed).not.toBeNull()
+    expect(parsed!.rects).toEqual([{ x: 10, y: 2, width: 4, height: 30, fill: '#123456' }])
+    expect(parsed!.texts).toEqual([
+      {
+        x: 99,
+        y: 42,
+        text: '221005&0012',
+        fontSize: 10,
+        fontFamily: 'TestFont',
+        textAnchor: 'middle',
+        fill: '#123456',
+      },
+    ])
+  })
+
+  it('带下方数字 <text> 的条码导出 PDF 时正确写入矢量文本（不丢数字）', async () => {
+    const tpl = makeLabelTemplate()
+    const barcodeSvg = `<svg viewBox="0 0 198 44" width="49.5mm" height="11mm">
+      <g transform="translate(10, 0)" fill="#000000">
+        <rect x="0" y="0" width="4" height="30"/>
+        <text style="font: 10px TestFont" text-anchor="middle" x="89" y="42">SF123456</text>
+      </g>
+    </svg>`
+    const codeRenderer: CodeRenderer = { render: () => barcodeSvg }
+
+    const res = await exportToPdf(
+      { pages: [], template: tpl, printData: { orderNo: 'SF123456' } },
+      { codeRenderer, fontLoader: mockFontLoader },
+    )
+    const pdfBytes = new Uint8Array(await res.blob.arrayBuffer())
+    const loaded = await PDFDocument.load(pdfBytes)
+    expect(loaded.getPageCount()).toBe(1)
+    // 解压 PDF 内容流，验证存在 2 处文本绘制指令（1 处标题文本 + 1 处条码下方数字 <text>）
+    const contents = loaded.getPage(0).node.Contents()
+    let streamText = ''
+    if (contents instanceof PDFRawStream) {
+      streamText = new TextDecoder('latin1').decode(decodePDFRawStream(contents).decode())
+    } else if (contents instanceof PDFArray) {
+      streamText = contents.asArray()
+        .map((_, idx) => contents.lookup(idx, PDFRawStream))
+        .map(s => new TextDecoder('latin1').decode(decodePDFRawStream(s).decode()))
+        .join('\n')
+    }
+    const tjMatches = streamText.match(/\bTj\b/g) ?? []
+    expect(tjMatches.length).toBeGreaterThanOrEqual(2)
   })
 })

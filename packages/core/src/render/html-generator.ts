@@ -535,6 +535,7 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
         printerDpi: opts.printerDpi,
         targetWidthMm: opts.width,
         targetHeightMm: opts.height,
+        fontFamily: opts.fontFamily ? (resolveFontDeclaration(opts.fontFamily, ctx?.fonts)?.family ?? opts.fontFamily) : undefined,
       })}
 </div>`
     }
@@ -732,6 +733,8 @@ interface CodeImgOptions {
   targetWidthMm?: number
   /** 目标可用高度（mm），条形码结算尺寸用 */
   targetHeightMm?: number
+  /** 已归一化的条码文本字体族名（供三端与 PDF 导出共用同源字体） */
+  fontFamily?: string
 }
 
 /**
@@ -764,6 +767,7 @@ function codeImgHtml(
       fontSize: typeof (opts.barFontSize ?? opts.fontSize) === 'number'
         ? (opts.barFontSize ?? opts.fontSize)
         : undefined,
+      fontFamily: isBarcode ? (io.fontFamily ?? (typeof opts.fontFamily === 'string' ? opts.fontFamily : undefined)) : undefined,
       printerDpi: isBarcode ? io.printerDpi : undefined,
       targetWidthMm: isBarcode ? barcodeAvailableBoxMm(io.targetWidthMm, maxWidth) : undefined,
       targetHeightMm: isBarcode ? barcodeAvailableBoxMm(io.targetHeightMm, maxHeight) : undefined,
@@ -896,6 +900,10 @@ function renderMatrixRows(
             // 可用框 = 单元格内容区（列宽/行高扣除内边距与塌陷边框）；列宽缺失时宽度为 0 → 不约束宽度
             targetWidthMm: cellFitWidthMm(opts.tableColWidths ?? [], ci, cell, defaultPadding),
             targetHeightMm: cellFitCapMm(renderRows, r, ec, defaultPadding),
+            fontFamily: (() => {
+              const raw = cell.fontFamily ?? opts.tableDefaultFontFamily
+              return raw ? (resolveFontDeclaration(raw, ctx?.fonts)?.family ?? raw) : undefined
+            })(),
           })}</div>`
         } else if (cell.cellType === 'image') {
           // 图片类型单元格：渲染 <img> 标签

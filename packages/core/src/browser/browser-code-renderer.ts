@@ -52,6 +52,7 @@ function renderBarcodeSvg(value: string, opts: CodeRenderOptions): string {
       height: barHeightModules * unitPerModule,
       displayValue: opts.showText !== false,
       fontSize: (opts.fontSize ?? BARCODE_TEXT_FONT_SIZE_MODULES) * unitPerModule,
+      ...(opts.fontFamily ? { font: opts.fontFamily } : {}),
       // 静区只留左右：上下留白会白白吃掉元素高度（jsbarcode 的 margin 是四边通配）
       margin: 0,
       marginLeft: quietModules * unitPerModule,

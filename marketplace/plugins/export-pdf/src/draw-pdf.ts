@@ -1,7 +1,9 @@
 import {
+  StandardFonts,
   degrees,
   rgb,
   type PDFDocument,
+  type PDFFont,
   type PDFImage,
   type PDFPage,
 } from 'pdf-lib'
@@ -13,6 +15,10 @@ import type { PdfExportWarning, PdfLayoutMode } from './types.js'
 
 const A4_WIDTH_MM = 210
 const A4_HEIGHT_MM = 297
+const CSS_GENERIC_FAMILIES = new Set([
+  'monospace', 'sans-serif', 'serif', 'cursive', 'fantasy', 'system-ui',
+])
+const WINANSI_ASCII_RE = /^[\x20-\x7E]*$/
 
 export interface DrawProbedPagesOptions {
   layoutMode: PdfLayoutMode
@@ -172,11 +178,55 @@ async function drawCommandsOntoRect(
   scale: number,
   fontRegistry: PdfFontRegistry,
   mediaCache: Map<string, DecodedMedia>,
+  courierCache: { font?: PDFFont },
   opts: DrawProbedPagesOptions,
   lastYield: { t: number },
 ): Promise<void> {
   const toX = (xMm: number) => originXPt + mmToPt(xMm) * scale
   const toYTop = (yMm: number) => originTopPt - mmToPt(yMm) * scale
+
+  const ensureCourier = async (): Promise<PDFFont> => {
+    if (!courierCache.font) {
+      courierCache.font = await pdfDoc.embedFont(StandardFonts.Courier)
+    }
+    return courierCache.font
+  }
+
+  const makeSvgTextFontResolver = async (
+    svgHtml: string,
+    elementFamily: string | undefined,
+    elementId: string | undefined,
+  ): Promise<((svgFontFamily: string | undefined, text: string) => PDFFont | undefined) | undefined> => {
+    if (!/<text\b/i.test(svgHtml)) return undefined
+    // 若 SVG 含 <text>，预备标准 Type1 Courier（零字节包体）供 monospace 兜底
+    const courier = await ensureCourier()
+    return (svgFontFamily: string | undefined, text: string): PDFFont | undefined => {
+      const candidates = [svgFontFamily, elementFamily]
+        .map(f => f?.split(',')[0]?.replace(/^["']|["']$/g, '').trim())
+        .filter((f): f is string => Boolean(f) && !CSS_GENERIC_FAMILIES.has(f!.toLowerCase()))
+
+      for (const fam of candidates) {
+        try {
+          const entry = fontRegistry.resolveForDraw(fam, 400, 'normal')
+          fontRegistry.checkGlyphCoverage(entry, text, { elementId, pageIndex })
+          return entry.pdfFont
+        } catch {
+          // 继续尝试下一个候选或回落
+        }
+      }
+
+      if (WINANSI_ASCII_RE.test(text)) {
+        return courier
+      }
+
+      const firstEntry = fontRegistry.getEntries()[0]
+      if (firstEntry) {
+        fontRegistry.checkGlyphCoverage(firstEntry, text, { elementId, pageIndex })
+        return firstEntry.pdfFont
+      }
+      return courier
+    }
+  }
 
   for (const cmd of commands) {
     const p = maybeYield(lastYield, opts.chunkBudgetMs)
@@ -292,7 +342,8 @@ async function drawCommandsOntoRect(
       const h = mmToPt(cmd.heightMm) * scale
       const x = toX(cmd.xMm)
       const yTop = toYTop(cmd.yMm)
-      drawSvgVectorOnPdfPage(pdfPage, cmd.svgHtml, x, yTop, w, h)
+      const resolveTextFont = await makeSvgTextFontResolver(cmd.svgHtml, cmd.fontFamily, cmd.elementId)
+      drawSvgVectorOnPdfPage(pdfPage, cmd.svgHtml, x, yTop, w, h, resolveTextFont ? { resolveTextFont } : undefined)
       continue
     }
 
@@ -313,7 +364,8 @@ async function drawCommandsOntoRect(
       const yTop = toYTop(cmd.yMm)
       const yBottom = yTop - h
       if (media.kind === 'svg') {
-        drawSvgVectorOnPdfPage(pdfPage, media.svgHtml, x, yTop, w, h)
+        const resolveTextFont = await makeSvgTextFontResolver(media.svgHtml, cmd.fontFamily, cmd.elementId)
+        drawSvgVectorOnPdfPage(pdfPage, media.svgHtml, x, yTop, w, h, resolveTextFont ? { resolveTextFont } : undefined)
       } else {
         pdfPage.drawImage(media.image, {
           x,
@@ -337,6 +389,7 @@ export async function drawProbedPages(
   opts: DrawProbedPagesOptions,
 ): Promise<Array<{ widthMm: number; heightMm: number }>> {
   const mediaCache = new Map<string, DecodedMedia>()
+  const courierCache: { font?: PDFFont } = {}
   const lastYield = { t: Date.now() }
   const outPageSizesMm: Array<{ widthMm: number; heightMm: number }> = []
 
@@ -358,6 +411,7 @@ export async function drawProbedPages(
         1,
         fontRegistry,
         mediaCache,
+        courierCache,
         opts,
         lastYield,
       )
@@ -429,6 +483,7 @@ export async function drawProbedPages(
         scale,
         fontRegistry,
         mediaCache,
+        courierCache,
         opts,
         lastYield,
       )
