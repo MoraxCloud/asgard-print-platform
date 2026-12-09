@@ -14,6 +14,7 @@ import {
   exportOfdPlugin,
   exportToOfd,
   parseSvgVector,
+  svgToOfdObjects,
 } from '../index.js'
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../..')
@@ -246,6 +247,42 @@ describe('plugin-export-ofd', () => {
     const pageXml = strFromU8(files['Doc_0/Pages/Page_0/Content.xml']!)
     expect(pageXml).toContain('690123456')
     expect(pageXml).toContain('<ofd:PathObject')
+  })
+
+  it('SVG <path> 转为 OFD PathObject：对象局部坐标、闭合 C 命令与描边', () => {
+    const svg = '<svg viewBox="0 0 100 100"><path d="M10 10 L50 10 L50 50 Z" fill="#ff0000" stroke="#000000" stroke-width="2"/></svg>'
+    let id = 1
+    const objects = svgToOfdObjects(svg, { xMm: 20, yMm: 30, widthMm: 50, heightMm: 50 }, () => id++)
+    expect(objects).toHaveLength(1)
+    const path = objects[0]!
+    expect(path.kind).toBe('path')
+    if (path.kind !== 'path') return
+    // AbbreviatedData 为对象相对 Boundary 的局部坐标：缩放 0.5，不叠加元素页面原点
+    expect(path.abbreviatedData).toContain('M 5 5')
+    expect(path.abbreviatedData).toContain('L 25 5')
+    expect(path.abbreviatedData).toContain('L 25 25')
+    expect(path.abbreviatedData.trim().endsWith('C')).toBe(true)
+    expect(path.fillColorRgb).toEqual([255, 0, 0])
+    expect(path.strokeColorRgb).toEqual([0, 0, 0])
+    expect(path.lineWidthMm).toBeCloseTo(1, 3)
+    expect(path.fill).toBe(true)
+    expect(path.stroke).toBe(true)
+  })
+
+  it('SVG 圆弧 A 指令转三次贝塞尔 B 并保留路径（不落成 A 指令）', () => {
+    const svg = '<svg viewBox="0 0 100 100"><path d="M0 50 A50 50 0 1 1 100 50" fill="none" stroke="#123456" stroke-width="1"/></svg>'
+    let id = 1
+    const objects = svgToOfdObjects(svg, { xMm: 10, yMm: 20, widthMm: 40, heightMm: 40 }, () => id++)
+    expect(objects).toHaveLength(1)
+    const path = objects[0]!
+    if (path.kind !== 'path') return
+    expect(path.fill).toBe(false)
+    expect(path.fillColorRgb).toBeUndefined()
+    expect(path.abbreviatedData).not.toMatch(/[AQ]\s/)
+    expect(path.abbreviatedData).toContain('B ')
+    expect(path.abbreviatedData).toContain('M 0 20')
+    expect(path.strokeColorRgb).toEqual([18, 52, 86])
+    expect(path.lineWidthMm).toBeCloseTo(0.4, 3)
   })
 
   it('整页位图回退开关：启用 fallbackToBitmap 后写入整页 ImageObject', async () => {

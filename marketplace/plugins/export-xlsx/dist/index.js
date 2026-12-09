@@ -10,7 +10,7 @@ import ExcelJS from "exceljs";
 import {
   mergeFontDeclarations as mergeFontDeclarations2,
   millimetersToInches,
-  mmToPoints,
+  mmToPoints as mmToPoints2,
   normalizeTemplate as normalizeTemplate2,
   resolveFontDeclaration as resolveFontDeclaration2
 } from "@worm-print-platform/core";
@@ -19,7 +19,9 @@ import {
 import {
   getPaperDimensions,
   mergeFontDeclarations,
+  mmToPoints,
   normalizeTemplate,
+  pixelsToMm,
   resolveFontDeclaration
 } from "@worm-print-platform/core";
 function parseMmAttr(raw) {
@@ -45,7 +47,7 @@ function parseBorderSide(raw) {
   const val = Number(m[1]);
   if (!Number.isFinite(val) || val <= 0) return void 0;
   const unit = (m[2] ?? "pt").toLowerCase();
-  const widthPt = unit === "px" ? val * 0.75 : unit === "mm" ? val * (72 / 25.4) : val;
+  const widthPt = unit === "px" ? mmToPoints(pixelsToMm(val)) : unit === "mm" ? mmToPoints(val) : val;
   return { width: widthPt, style: m[3].toLowerCase(), color: m[4].trim() };
 }
 function combineHostPagesHtml(pages) {
@@ -563,7 +565,7 @@ function writeTableSliceToSheet(worksheet, slice, cursor, skipHeaderRows) {
     const excelRowNum = cursor.rowOffset + rIdx + 1;
     const excelRow = worksheet.getRow(excelRowNum);
     if (renderRow.height > 0) {
-      excelRow.height = Number(mmToPoints(renderRow.height).toFixed(2));
+      excelRow.height = Number(mmToPoints2(renderRow.height).toFixed(2));
     }
     const colCount = renderRow.cells.length;
     if (colCount > cursor.maxCol) cursor.maxCol = colCount;

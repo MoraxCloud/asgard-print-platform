@@ -1,4 +1,4 @@
-import { mmToPx, pxToMm, pxToPt } from './units.js'
+import { mmToPx, pxToMm, pxToPt, ptToMm } from './units.js'
 import type { OfdExportWarning } from './types.js'
 
 export interface RgbaColor {
@@ -139,7 +139,7 @@ function parseCssMm(raw?: string | null): number | undefined {
   if (!Number.isFinite(val)) return undefined
   const unit = m[2]!.toLowerCase()
   if (unit === 'mm') return val
-  if (unit === 'pt') return val * (25.4 / 72)
+  if (unit === 'pt') return ptToMm(val)
   return pxToMm(val)
 }
 
@@ -411,7 +411,8 @@ export async function mountHiddenIframe(
   const iframe = document.createElement('iframe')
   iframe.setAttribute('aria-hidden', 'true')
   iframe.style.position = 'fixed'
-  iframe.style.left = '-10000px'
+  // 离屏定位：用 mm 表达，避免插件源码出现 px 单位
+  iframe.style.left = '-10000mm'
   iframe.style.top = '0'
   iframe.style.width = `${Math.max(viewportWidthMm, 50)}mm`
   iframe.style.height = '1000mm'

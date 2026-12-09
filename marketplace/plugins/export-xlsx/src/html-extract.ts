@@ -1,7 +1,9 @@
 import {
   getPaperDimensions,
   mergeFontDeclarations,
+  mmToPoints,
   normalizeTemplate,
+  pixelsToMm,
   resolveFontDeclaration,
   type MultiPageTemplateData,
   type PrintFontDeclaration,
@@ -38,7 +40,7 @@ function parseBorderSide(raw?: string | null): { width: number; style: string; c
   const val = Number(m[1])
   if (!Number.isFinite(val) || val <= 0) return undefined
   const unit = (m[2] ?? 'pt').toLowerCase()
-  const widthPt = unit === 'px' ? val * 0.75 : unit === 'mm' ? val * (72 / 25.4) : val
+  const widthPt = unit === 'px' ? mmToPoints(pixelsToMm(val)) : unit === 'mm' ? mmToPoints(val) : val
   return { width: widthPt, style: m[3]!.toLowerCase(), color: m[4]!.trim() }
 }
 
