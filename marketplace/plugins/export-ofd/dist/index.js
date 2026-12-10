@@ -171,9 +171,11 @@ function extractTextLineBoxes(textNode, doc, parentRect) {
         const charRectAt = (idx) => {
           const cached = rectCache.get(idx);
           if (cached) return cached;
+          const code = raw.charCodeAt(idx);
+          const step = code >= 55296 && code <= 56319 && idx + 1 < len ? 2 : 1;
           const r = doc.createRange();
           r.setStart(textNode, idx);
-          r.setEnd(textNode, Math.min(len, idx + 1));
+          r.setEnd(textNode, Math.min(len, idx + step));
           const rect = r.getBoundingClientRect();
           rectCache.set(idx, rect);
           return rect;
@@ -218,10 +220,15 @@ function extractTextLineBoxes(textNode, doc, parentRect) {
             const box = spanRect(pos, end);
             if (box.width > 0 && box.height > 0) {
               const charLeftsPx = [];
-              for (let i = pos; i < end; i++) {
+              let cpCount = 0;
+              for (let i = pos; i < end; ) {
+                const code = raw.charCodeAt(i);
+                const step = code >= 55296 && code <= 56319 && i + 1 < end ? 2 : 1;
+                cpCount++;
                 const cr = charRectAt(i);
                 if (cr.width <= 0 && cr.height <= 0) break;
                 charLeftsPx.push(cr.left);
+                i += step;
               }
               lines.push({
                 text: lineText,
@@ -229,7 +236,7 @@ function extractTextLineBoxes(textNode, doc, parentRect) {
                 topPx: box.top,
                 widthPx: box.width,
                 heightPx: box.height,
-                charLeftsPx: charLeftsPx.length === lineText.length ? charLeftsPx : void 0
+                charLeftsPx: charLeftsPx.length === cpCount ? charLeftsPx : void 0
               });
             }
           }
@@ -278,7 +285,25 @@ function probeDocument(doc, options) {
     const heightMm = fallbackPaper?.heightMm ?? (rootRect.height > 0 ? pxToMm(rootRect.height) : parseCssMm(root.style?.height) ?? parseCssMm(rootStyle.height) ?? 297);
     const pageOrigin = { left: rootRect.left || 0, top: rootRect.top || 0 };
     const commands = [];
-    const walk = (node, inheritedElementId, inheritedOpacity) => {
+    const parseRotationDeg = (transformRaw) => {
+      if (!transformRaw || transformRaw === "none") return 0;
+      const rotMatch = transformRaw.match(/rotate\(\s*(-?[\d.]+)deg\s*\)/i);
+      if (rotMatch) {
+        const deg = Number(rotMatch[1]);
+        return Number.isFinite(deg) ? deg : 0;
+      }
+      const matMatch = transformRaw.match(/matrix\(\s*(-?[\d.eE+-]+)\s*,\s*(-?[\d.eE+-]+)\s*,/);
+      if (matMatch) {
+        const a = Number(matMatch[1]);
+        const b = Number(matMatch[2]);
+        if (Number.isFinite(a) && Number.isFinite(b)) {
+          const deg = Math.atan2(b, a) * 180 / Math.PI;
+          return Math.abs(deg) < 0.05 ? 0 : deg;
+        }
+      }
+      return 0;
+    };
+    const walk = (node, inheritedElementId, inheritedOpacity, inheritedRotationDeg) => {
       if (node.nodeType !== 1) return;
       const el = node;
       const tag = el.tagName.toLowerCase();
@@ -288,6 +313,10 @@ function probeDocument(doc, options) {
       const localOpacity = cs.opacity === "" || cs.opacity === void 0 ? 1 : Number(cs.opacity);
       const opacity = Number.isFinite(localOpacity) ? inheritedOpacity * localOpacity : inheritedOpacity;
       if (opacity <= 1e-3) return;
+      const localRot = parseRotationDeg(cs.transform || el.style?.transform);
+      const rotationDeg = inheritedRotationDeg + localRot;
+      const normalizedRot = (rotationDeg % 360 + 360) % 360;
+      const effectiveRot = normalizedRot < 0.05 || Math.abs(normalizedRot - 360) < 0.05 ? void 0 : normalizedRot;
       const elementId = el.getAttribute("data-element-id") || inheritedElementId;
       const isPageRoot = el === root;
       if (!isPageRoot) {
@@ -309,15 +338,17 @@ function probeDocument(doc, options) {
       if (tag === "img") {
         const src = el.getAttribute("src") ?? "";
         if (src && wMm > 0 && hMm > 0) {
-          commands.push({ kind: "image", src, xMm, yMm, widthMm: wMm, heightMm: hMm, fontFamily: cs.fontFamily || void 0, opacity, elementId });
+          commands.push({ kind: "image", src, xMm, yMm, widthMm: wMm, heightMm: hMm, fontFamily: cs.fontFamily || void 0, rotationDeg: effectiveRot, opacity, elementId });
         }
         return;
       }
       if (!isPageRoot && (wMm > 0 || hMm > 0)) {
         const fillColor = parseCssColor(cs.backgroundColor);
         const borders = extractBorders(cs);
+        const radiusPx = parseCssPx(cs.borderTopLeftRadius);
+        const borderRadiusMm = radiusPx > 0.5 ? pxToMm(radiusPx) : void 0;
         if (fillColor || borders) {
-          commands.push({ kind: "rect", xMm, yMm, widthMm: wMm, heightMm: hMm, fillColor, borders, opacity, elementId });
+          commands.push({ kind: "rect", xMm, yMm, widthMm: wMm, heightMm: hMm, fillColor, borders, borderRadiusMm, rotationDeg: effectiveRot, opacity, elementId });
         }
       }
       for (const child of Array.from(el.childNodes)) {
@@ -341,17 +372,18 @@ function probeDocument(doc, options) {
               fontSizePt,
               fontWeight,
               color,
+              rotationDeg: effectiveRot,
               opacity,
               elementId,
               charAdvancesMm: line.charLeftsPx ? toCharAdvancesMm(line.charLeftsPx) : void 0
             });
           }
         } else {
-          walk(child, elementId, opacity);
+          walk(child, elementId, opacity, rotationDeg);
         }
       }
     };
-    walk(root, void 0, 1);
+    walk(root, void 0, 1, 0);
     pages.push({ pageIndex, widthMm, heightMm, commands });
   }
   return pages;
@@ -415,12 +447,45 @@ function isFullWidthCharCode(code) {
   return code >= 4352 && code <= 4447 || code >= 11904 && code <= 42191 || code >= 44032 && code <= 55203 || code >= 63744 && code <= 64255 || code >= 65072 && code <= 65103 || code >= 65280 && code <= 65376 || code >= 65504 && code <= 65510;
 }
 function estimateCharAdvancesMm(text, sizeMm) {
-  if (text.length < 2) return void 0;
+  const codePoints = Array.from(text);
+  if (codePoints.length < 2) return void 0;
   const advances = [];
-  for (let i = 0; i < text.length - 1; i++) {
-    advances.push(isFullWidthCharCode(text.charCodeAt(i)) ? sizeMm : sizeMm * 0.5);
+  for (let i = 0; i < codePoints.length - 1; i++) {
+    const cp = codePoints[i].codePointAt(0) ?? 0;
+    advances.push(isFullWidthCharCode(cp) || cp > 65535 ? sizeMm : sizeMm * 0.5);
   }
   return advances;
+}
+function buildRoundedRectAbbreviatedData(w, h, radiusMm) {
+  const r = Math.min(Math.max(0, radiusMm), w / 2, h / 2);
+  if (r <= 0.05) {
+    return `M 0 0 L ${fmtMm(w)} 0 L ${fmtMm(w)} ${fmtMm(h)} L 0 ${fmtMm(h)} C`;
+  }
+  const k = r * 0.55228475;
+  return [
+    `M ${fmtMm(r)} 0`,
+    `L ${fmtMm(w - r)} 0`,
+    `B ${fmtMm(w - r + k)} 0 ${fmtMm(w)} ${fmtMm(r - k)} ${fmtMm(w)} ${fmtMm(r)}`,
+    `L ${fmtMm(w)} ${fmtMm(h - r)}`,
+    `B ${fmtMm(w)} ${fmtMm(h - r + k)} ${fmtMm(w - r + k)} ${fmtMm(h)} ${fmtMm(w - r)} ${fmtMm(h)}`,
+    `L ${fmtMm(r)} ${fmtMm(h)}`,
+    `B ${fmtMm(r - k)} ${fmtMm(h)} 0 ${fmtMm(h - r + k)} 0 ${fmtMm(h - r)}`,
+    `L 0 ${fmtMm(r)}`,
+    `B 0 ${fmtMm(r - k)} ${fmtMm(r - k)} 0 ${fmtMm(r)} 0`,
+    "C"
+  ].join(" ");
+}
+function buildCenterRotationCtm(angleDeg, widthMm, heightMm) {
+  const norm = (angleDeg % 360 + 360) % 360;
+  if (norm < 0.01 || Math.abs(norm - 360) < 0.01) return void 0;
+  const rad = norm * Math.PI / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const cx = widthMm / 2;
+  const cy = heightMm / 2;
+  const e = cx - cos * cx + sin * cy;
+  const f = cy - sin * cx - cos * cy;
+  return [cos, sin, -sin, cos, e, f];
 }
 function parseCssColorToRgb(color) {
   if (!color) return void 0;
@@ -492,7 +557,7 @@ function buildPublicResXml(fonts) {
     const fileTag = f.fontFile ? `
       <ofd:FontFile>${escapeXml(f.fontFile)}</ofd:FontFile>
     ` : "";
-    return `    <ofd:Font ID="${f.id}" FontName="${escapeXml(f.fontName)}" FamilyName="${escapeXml(f.familyName)}">${fileTag}</ofd:Font>`;
+    return `    <ofd:Font ID="${f.id}" FontName="${escapeXml(f.fontName)}" FamilyName="${escapeXml(f.familyName)}" Charset="unicode">${fileTag}</ofd:Font>`;
   }).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
 <ofd:Res xmlns:ofd="${OFD_NS}" BaseLoc="Res">
@@ -525,12 +590,14 @@ function buildSignaturesXml() {
 }
 function serializePageObject(obj) {
   const boundary = obj.boundary.map(fmtMm).join(" ");
+  const alphaAttr = obj.alpha !== void 0 && obj.alpha >= 0 && obj.alpha < 255 ? ` Alpha="${Math.round(obj.alpha)}"` : "";
+  const ctmAttr = obj.ctm ? ` CTM="${obj.ctm.map(fmtMm).join(" ")}"` : "";
   if (obj.kind === "text") {
     const weightAttr = obj.weight && obj.weight !== 400 ? ` Weight="${obj.weight}"` : "";
     const fillTag = obj.fillColorRgb ? `
         <ofd:FillColor Value="${obj.fillColorRgb.join(" ")}"/>` : "";
     const deltaAttr = obj.deltaX && obj.deltaX.length > 0 ? ` DeltaX="${obj.deltaX.map(fmtMm).join(" ")}"` : "";
-    return `      <ofd:TextObject ID="${obj.id}" Boundary="${boundary}" Font="${obj.fontId}" Size="${fmtMm(obj.sizeMm)}"${weightAttr}>${fillTag}
+    return `      <ofd:TextObject ID="${obj.id}" Boundary="${boundary}" Font="${obj.fontId}" Size="${fmtMm(obj.sizeMm)}"${weightAttr}${ctmAttr}${alphaAttr}>${fillTag}
         <ofd:TextCode X="${fmtMm(obj.textX)}" Y="${fmtMm(obj.textY)}"${deltaAttr}>${escapeXml(obj.text)}</ofd:TextCode>
       </ofd:TextObject>`;
   }
@@ -538,16 +605,16 @@ function serializePageObject(obj) {
     const strokeAttr = obj.stroke !== void 0 ? ` Stroke="${obj.stroke ? "true" : "false"}"` : "";
     const fillAttr = obj.fill !== void 0 ? ` Fill="${obj.fill ? "true" : "false"}"` : "";
     const lwAttr = obj.lineWidthMm !== void 0 ? ` LineWidth="${fmtMm(obj.lineWidthMm)}"` : "";
+    const dashAttr = obj.dashPatternMm && obj.dashPatternMm.length > 0 ? ` DashPattern="${obj.dashPatternMm.map(fmtMm).join(" ")}"` : "";
     const strokeTag = obj.strokeColorRgb ? `
         <ofd:StrokeColor Value="${obj.strokeColorRgb.join(" ")}"/>` : "";
     const fillTag = obj.fillColorRgb ? `
         <ofd:FillColor Value="${obj.fillColorRgb.join(" ")}"/>` : "";
-    return `      <ofd:PathObject ID="${obj.id}" Boundary="${boundary}"${strokeAttr}${fillAttr}${lwAttr}>${strokeTag}${fillTag}
+    return `      <ofd:PathObject ID="${obj.id}" Boundary="${boundary}"${strokeAttr}${fillAttr}${lwAttr}${dashAttr}${ctmAttr}${alphaAttr}>${strokeTag}${fillTag}
         <ofd:AbbreviatedData>${escapeXml(obj.abbreviatedData)}</ofd:AbbreviatedData>
       </ofd:PathObject>`;
   }
-  const ctmAttr = obj.ctm ? ` CTM="${obj.ctm.map(fmtMm).join(" ")}"` : "";
-  return `      <ofd:ImageObject ID="${obj.id}" Boundary="${boundary}" ResourceID="${obj.resourceId}"${ctmAttr}/>`;
+  return `      <ofd:ImageObject ID="${obj.id}" Boundary="${boundary}" ResourceID="${obj.resourceId}"${ctmAttr}${alphaAttr}/>`;
 }
 function buildPageContentXml(page) {
   const objectLines = page.objects.map(serializePageObject).join("\n");
@@ -927,7 +994,7 @@ function svgToOfdObjects(svg, box, allocId, resolveTextFontId) {
     const rw = r.width * scaleX;
     const rh = r.height * scaleY;
     bucket.segs.push(
-      `M ${fmtMm(rx)} ${fmtMm(ry)} L ${fmtMm(rx + rw)} ${fmtMm(ry)} L ${fmtMm(rx + rw)} ${fmtMm(ry + rh)} L ${fmtMm(rx)} ${fmtMm(ry + rh)} B`
+      `M ${fmtMm(rx)} ${fmtMm(ry)} L ${fmtMm(rx + rw)} ${fmtMm(ry)} L ${fmtMm(rx + rw)} ${fmtMm(ry + rh)} L ${fmtMm(rx)} ${fmtMm(ry + rh)} C`
     );
   }
   for (const bucket of rectByColor.values()) {
@@ -1016,6 +1083,126 @@ function svgToOfdObjects(svg, box, allocId, resolveTextFontId) {
     });
   }
   return out;
+}
+
+// src/ttf-cmap.ts
+function findInRanges(ranges, cp) {
+  let lo = 0;
+  let hi = ranges.length - 1;
+  while (lo <= hi) {
+    const mid = lo + hi >> 1;
+    const r = ranges[mid];
+    if (cp < r.start) hi = mid - 1;
+    else if (cp > r.end) lo = mid + 1;
+    else return true;
+  }
+  return false;
+}
+function parseFormat12(view, tableOffset) {
+  if (tableOffset + 16 > view.byteLength) return null;
+  const numGroups = view.getUint32(tableOffset + 12, false);
+  if (tableOffset + 16 + numGroups * 12 > view.byteLength) return null;
+  const ranges = [];
+  let pos = tableOffset + 16;
+  for (let i = 0; i < numGroups; i++) {
+    const startCharCode = view.getUint32(pos, false);
+    const endCharCode = view.getUint32(pos + 4, false);
+    const startGlyphId = view.getUint32(pos + 8, false);
+    pos += 12;
+    if (startGlyphId !== 0 || endCharCode > startCharCode) {
+      ranges.push({ start: startCharCode, end: endCharCode });
+    }
+  }
+  ranges.sort((a, b) => a.start - b.start);
+  return { hasCodePoint: (cp) => findInRanges(ranges, cp) };
+}
+function parseFormat4(view, tableOffset) {
+  if (tableOffset + 14 > view.byteLength) return null;
+  const segCountX2 = view.getUint16(tableOffset + 6, false);
+  const segCount = segCountX2 >> 1;
+  const endCodeOffset = tableOffset + 14;
+  const startCodeOffset = endCodeOffset + segCountX2 + 2;
+  const idDeltaOffset = startCodeOffset + segCountX2;
+  const idRangeOffsetBase = idDeltaOffset + segCountX2;
+  if (idRangeOffsetBase + segCountX2 > view.byteLength) return null;
+  const segments = [];
+  for (let i = 0; i < segCount; i++) {
+    const end = view.getUint16(endCodeOffset + i * 2, false);
+    const start = view.getUint16(startCodeOffset + i * 2, false);
+    if (start === 65535 && end === 65535) continue;
+    const delta = view.getInt16(idDeltaOffset + i * 2, false);
+    const rangeOffsetPos = idRangeOffsetBase + i * 2;
+    const rangeOffset = view.getUint16(rangeOffsetPos, false);
+    segments.push({ start, end, delta, rangeOffset, rangeOffsetPos });
+  }
+  return {
+    hasCodePoint(cp) {
+      if (cp < 0 || cp > 65535) return false;
+      let lo = 0;
+      let hi = segments.length - 1;
+      while (lo <= hi) {
+        const mid = lo + hi >> 1;
+        const seg = segments[mid];
+        if (cp < seg.start) hi = mid - 1;
+        else if (cp > seg.end) lo = mid + 1;
+        else {
+          if (seg.rangeOffset === 0) {
+            return (cp + seg.delta & 65535) !== 0;
+          }
+          const glyphAddr = seg.rangeOffsetPos + seg.rangeOffset + (cp - seg.start) * 2;
+          if (glyphAddr + 2 > view.byteLength) return false;
+          const glyphIndex = view.getUint16(glyphAddr, false);
+          if (glyphIndex === 0) return false;
+          return (glyphIndex + seg.delta & 65535) !== 0;
+        }
+      }
+      return false;
+    }
+  };
+}
+function parseTtfCmap(bytes) {
+  if (!bytes || bytes.byteLength < 12) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const sfntVersion = view.getUint32(0, false);
+  if (sfntVersion !== 65536 && sfntVersion !== 1330926671 && sfntVersion !== 1953658213) {
+    return null;
+  }
+  const numTables = view.getUint16(4, false);
+  if (12 + numTables * 16 > bytes.byteLength) return null;
+  let cmapOffset = 0;
+  for (let i = 0; i < numTables; i++) {
+    const entry = 12 + i * 16;
+    const tag = view.getUint32(entry, false);
+    if (tag === 1668112752) {
+      cmapOffset = view.getUint32(entry + 8, false);
+      break;
+    }
+  }
+  if (!cmapOffset || cmapOffset + 4 > bytes.byteLength) return null;
+  const numSubtables = view.getUint16(cmapOffset + 2, false);
+  if (cmapOffset + 4 + numSubtables * 8 > bytes.byteLength) return null;
+  let format12Offset = 0;
+  let format4Offset = 0;
+  for (let i = 0; i < numSubtables; i++) {
+    const rec = cmapOffset + 4 + i * 8;
+    const platformId = view.getUint16(rec, false);
+    const encodingId = view.getUint16(rec + 2, false);
+    const subOffset = cmapOffset + view.getUint32(rec + 4, false);
+    if (subOffset + 2 > bytes.byteLength) continue;
+    const format = view.getUint16(subOffset, false);
+    const isUnicode = platformId === 0 || platformId === 3 && (encodingId === 1 || encodingId === 10);
+    if (!isUnicode) continue;
+    if (format === 12 && !format12Offset) format12Offset = subOffset;
+    else if (format === 4 && !format4Offset) format4Offset = subOffset;
+  }
+  if (format12Offset) {
+    const checker = parseFormat12(view, format12Offset);
+    if (checker) return checker;
+  }
+  if (format4Offset) {
+    return parseFormat4(view, format4Offset);
+  }
+  return null;
 }
 
 // src/types.ts
@@ -1133,7 +1320,8 @@ var OfdResourceContext = class {
     this.resFiles[`Doc_0/Res/${fontFile}`] = asset.bytes;
     const def = { id, fontName: family, familyName: family, fontFile };
     this.fonts.push(def);
-    const entry = { def, bytes: asset.bytes, supportedChars: asset.supportedChars };
+    const cmapChecker = asset.supportedChars ? null : parseTtfCmap(asset.bytes);
+    const entry = { def, bytes: asset.bytes, supportedChars: asset.supportedChars, cmapChecker };
     this.loadedByKey.set(key, entry);
     return entry;
   }
@@ -1215,8 +1403,14 @@ var OfdResourceContext = class {
     if (options.fontGlyphChecker) {
       for (const ch of options.fontGlyphChecker(entry.def.familyName, text)) missing.add(ch);
     } else if (entry.supportedChars) {
-      for (const ch of text) {
+      for (const ch of Array.from(text)) {
         if (!/\s/.test(ch) && !entry.supportedChars.has(ch)) missing.add(ch);
+      }
+    } else if (entry.cmapChecker) {
+      for (const ch of Array.from(text)) {
+        if (/\s/.test(ch)) continue;
+        const cp = ch.codePointAt(0);
+        if (cp !== void 0 && !entry.cmapChecker.hasCodePoint(cp)) missing.add(ch);
       }
     }
     if (missing.size > 0) {
@@ -1519,54 +1713,73 @@ function buildNodeFallbackPages(artifact, options) {
 }
 async function renderProbedPageToOfdObjects(page, resCtx, options, emitWarning) {
   const objects = [];
+  const borderDashPattern = (style, lineWidthMm) => {
+    const lw = Math.max(0.25, lineWidthMm);
+    if (style === "dashed") return [lw * 3, lw * 2];
+    if (style === "dotted") return [lw, lw * 1.6];
+    return void 0;
+  };
+  const toOfdAlpha = (opacity) => opacity < 0.999 ? Math.max(0, Math.min(255, Math.round(opacity * 255))) : void 0;
   for (const cmd of page.commands) {
+    const alpha = toOfdAlpha(cmd.opacity);
     if (cmd.kind === "rect") {
+      const rectPathData = buildRoundedRectAbbreviatedData(cmd.widthMm, cmd.heightMm, cmd.borderRadiusMm ?? 0);
+      const rectCtm = cmd.rotationDeg ? buildCenterRotationCtm(cmd.rotationDeg, cmd.widthMm, cmd.heightMm) : void 0;
       if (cmd.fillColor && cmd.widthMm > 0 && cmd.heightMm > 0) {
         objects.push({
           kind: "path",
           id: resCtx.allocId(),
           boundary: [cmd.xMm, cmd.yMm, cmd.widthMm, cmd.heightMm],
-          abbreviatedData: `M 0 0 L ${fmtMm(cmd.widthMm)} 0 L ${fmtMm(cmd.widthMm)} ${fmtMm(cmd.heightMm)} L 0 ${fmtMm(cmd.heightMm)} C`,
+          abbreviatedData: rectPathData,
           fill: true,
           stroke: false,
-          fillColorRgb: [cmd.fillColor.r, cmd.fillColor.g, cmd.fillColor.b]
+          fillColorRgb: [cmd.fillColor.r, cmd.fillColor.g, cmd.fillColor.b],
+          ctm: rectCtm,
+          alpha
         });
       }
       if (cmd.borders) {
         const b = cmd.borders;
-        const uniformRect = cmd.widthMm > 0 && cmd.heightMm > 0 && b.top && b.right && b.bottom && b.left && b.top.widthPt === b.right.widthPt && b.top.widthPt === b.bottom.widthPt && b.top.widthPt === b.left.widthPt && b.top.color.r === b.right.color.r && b.top.color.g === b.right.color.g && b.top.color.b === b.right.color.b && b.top.color.r === b.bottom.color.r && b.top.color.g === b.bottom.color.g && b.top.color.b === b.bottom.color.b && b.top.color.r === b.left.color.r && b.top.color.g === b.left.color.g && b.top.color.b === b.left.color.b;
+        const uniformRect = cmd.widthMm > 0 && cmd.heightMm > 0 && b.top && b.right && b.bottom && b.left && b.top.style === b.right.style && b.top.style === b.bottom.style && b.top.style === b.left.style && b.top.widthPt === b.right.widthPt && b.top.widthPt === b.bottom.widthPt && b.top.widthPt === b.left.widthPt && b.top.color.r === b.right.color.r && b.top.color.g === b.right.color.g && b.top.color.b === b.right.color.b && b.top.color.r === b.bottom.color.r && b.top.color.g === b.bottom.color.g && b.top.color.b === b.bottom.color.b && b.top.color.r === b.left.color.r && b.top.color.g === b.left.color.g && b.top.color.b === b.left.color.b;
         if (uniformRect) {
+          const lwMm = ptToMm(b.top.widthPt);
           objects.push({
             kind: "path",
             id: resCtx.allocId(),
             boundary: [cmd.xMm, cmd.yMm, cmd.widthMm, cmd.heightMm],
-            abbreviatedData: `M 0 0 L ${fmtMm(cmd.widthMm)} 0 L ${fmtMm(cmd.widthMm)} ${fmtMm(cmd.heightMm)} L 0 ${fmtMm(cmd.heightMm)} C`,
-            lineWidthMm: ptToMm(b.top.widthPt),
+            abbreviatedData: rectPathData,
+            lineWidthMm: lwMm,
+            dashPatternMm: borderDashPattern(b.top.style, lwMm),
             stroke: true,
             fill: false,
-            strokeColorRgb: [b.top.color.r, b.top.color.g, b.top.color.b]
+            strokeColorRgb: [b.top.color.r, b.top.color.g, b.top.color.b],
+            ctm: rectCtm,
+            alpha
           });
         } else {
-          const pushLine = (x1, y1, x2, y2, widthPt, rgb) => {
+          const pushLine = (x1, y1, x2, y2, edge) => {
             const minX = Math.min(x1, x2);
             const minY = Math.min(y1, y2);
             const bw = Math.max(0.1, Math.abs(x2 - x1));
             const bh = Math.max(0.1, Math.abs(y2 - y1));
+            const lwMm = ptToMm(edge.widthPt);
             objects.push({
               kind: "path",
               id: resCtx.allocId(),
               boundary: [minX, minY, bw, bh],
               abbreviatedData: `M ${fmtMm(x1 - minX)} ${fmtMm(y1 - minY)} L ${fmtMm(x2 - minX)} ${fmtMm(y2 - minY)}`,
-              lineWidthMm: ptToMm(widthPt),
+              lineWidthMm: lwMm,
+              dashPatternMm: borderDashPattern(edge.style, lwMm),
               stroke: true,
               fill: false,
-              strokeColorRgb: rgb
+              strokeColorRgb: [edge.color.r, edge.color.g, edge.color.b],
+              alpha
             });
           };
-          if (b.top) pushLine(cmd.xMm, cmd.yMm, cmd.xMm + cmd.widthMm, cmd.yMm, b.top.widthPt, [b.top.color.r, b.top.color.g, b.top.color.b]);
-          if (b.bottom) pushLine(cmd.xMm, cmd.yMm + cmd.heightMm, cmd.xMm + cmd.widthMm, cmd.yMm + cmd.heightMm, b.bottom.widthPt, [b.bottom.color.r, b.bottom.color.g, b.bottom.color.b]);
-          if (b.left) pushLine(cmd.xMm, cmd.yMm, cmd.xMm, cmd.yMm + cmd.heightMm, b.left.widthPt, [b.left.color.r, b.left.color.g, b.left.color.b]);
-          if (b.right) pushLine(cmd.xMm + cmd.widthMm, cmd.yMm, cmd.xMm + cmd.widthMm, cmd.yMm + cmd.heightMm, b.right.widthPt, [b.right.color.r, b.right.color.g, b.right.color.b]);
+          if (b.top) pushLine(cmd.xMm, cmd.yMm, cmd.xMm + cmd.widthMm, cmd.yMm, b.top);
+          if (b.bottom) pushLine(cmd.xMm, cmd.yMm + cmd.heightMm, cmd.xMm + cmd.widthMm, cmd.yMm + cmd.heightMm, b.bottom);
+          if (b.left) pushLine(cmd.xMm, cmd.yMm, cmd.xMm, cmd.yMm + cmd.heightMm, b.left);
+          if (b.right) pushLine(cmd.xMm + cmd.widthMm, cmd.yMm, cmd.xMm + cmd.widthMm, cmd.yMm + cmd.heightMm, b.right);
         }
       }
       continue;
@@ -1580,12 +1793,14 @@ async function renderProbedPageToOfdObjects(page, resCtx, options, emitWarning) 
         emitWarning
       );
       const sizeMm = ptToMm(cmd.fontSizePt);
+      const bw = Math.max(cmd.widthMm, 1);
+      const bh = Math.max(cmd.heightMm, sizeMm);
       const baselineMm = cmd.heightMm > 0 ? Math.min(cmd.heightMm * 0.82, sizeMm * 0.88) : sizeMm * 0.85;
       const deltaX = cmd.charAdvancesMm && cmd.charAdvancesMm.length > 0 ? cmd.charAdvancesMm : estimateCharAdvancesMm(cmd.text, sizeMm);
       objects.push({
         kind: "text",
         id: resCtx.allocId(),
-        boundary: [cmd.xMm, cmd.yMm, Math.max(cmd.widthMm, 1), Math.max(cmd.heightMm, sizeMm)],
+        boundary: [cmd.xMm, cmd.yMm, bw, bh],
         fontId,
         sizeMm,
         weight: cmd.fontWeight >= 600 ? cmd.fontWeight : void 0,
@@ -1593,7 +1808,9 @@ async function renderProbedPageToOfdObjects(page, resCtx, options, emitWarning) 
         textX: 0,
         textY: baselineMm,
         text: cmd.text,
-        deltaX
+        deltaX,
+        ctm: cmd.rotationDeg ? buildCenterRotationCtm(cmd.rotationDeg, bw, bh) : void 0,
+        alpha
       });
       continue;
     }
@@ -1632,7 +1849,8 @@ async function renderProbedPageToOfdObjects(page, resCtx, options, emitWarning) 
           id: resCtx.allocId(),
           boundary: [cmd.xMm, cmd.yMm, cmd.widthMm, cmd.heightMm],
           resourceId: media.def.id,
-          ctm: [cmd.widthMm, 0, 0, cmd.heightMm, 0, 0]
+          ctm: [cmd.widthMm, 0, 0, cmd.heightMm, 0, 0],
+          alpha
         });
       }
     }

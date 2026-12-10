@@ -23,6 +23,8 @@ export type DrawCommand =
       heightMm: number
       fillColor?: RgbaColor
       borders?: Partial<Record<'top' | 'right' | 'bottom' | 'left', ProbedBorderEdge>>
+      borderRadiusMm?: number
+      rotationDeg?: number
       opacity: number
       elementId?: string
     }
@@ -37,10 +39,11 @@ export type DrawCommand =
       fontSizePt: number
       fontWeight: number
       color: RgbaColor
+      rotationDeg?: number
       opacity: number
       elementId?: string
       /**
-       * 逐字符步进（mm，长度 = text.length - 1），写入 OFD TextCode 的 DeltaX。
+       * 逐码点步进（mm，长度 = 码点数 - 1），写入 OFD TextCode 的 DeltaX。
        * OFD 规范里 DeltaX 可缺省，但主流阅读器（含 ofdrw 2.3.x）缺省时按零步进绘制，
        * 多字符会挤在同一位置糊成黑块，因此必须显式给出。
        */
@@ -54,6 +57,7 @@ export type DrawCommand =
       widthMm: number
       heightMm: number
       fontFamily?: string
+      rotationDeg?: number
       opacity: number
       elementId?: string
     }
@@ -242,9 +246,11 @@ function extractTextLineBoxes(
         const charRectAt = (idx: number) => {
           const cached = rectCache.get(idx)
           if (cached) return cached
+          const code = raw.charCodeAt(idx)
+          const step = code >= 0xd800 && code <= 0xdbff && idx + 1 < len ? 2 : 1
           const r = doc.createRange()
           r.setStart(textNode, idx)
-          r.setEnd(textNode, Math.min(len, idx + 1))
+          r.setEnd(textNode, Math.min(len, idx + step))
           const rect = r.getBoundingClientRect()
           rectCache.set(idx, rect)
           return rect
@@ -286,10 +292,15 @@ function extractTextLineBoxes(
             const box = spanRect(pos, end)
             if (box.width > 0 && box.height > 0) {
               const charLeftsPx: number[] = []
-              for (let i = pos; i < end; i++) {
+              let cpCount = 0
+              for (let i = pos; i < end; ) {
+                const code = raw.charCodeAt(i)
+                const step = code >= 0xd800 && code <= 0xdbff && i + 1 < end ? 2 : 1
+                cpCount++
                 const cr = charRectAt(i)
                 if (cr.width <= 0 && cr.height <= 0) break
                 charLeftsPx.push(cr.left)
+                i += step
               }
               lines.push({
                 text: lineText,
@@ -297,7 +308,7 @@ function extractTextLineBoxes(
                 topPx: box.top,
                 widthPx: box.width,
                 heightPx: box.height,
-                charLeftsPx: charLeftsPx.length === lineText.length ? charLeftsPx : undefined,
+                charLeftsPx: charLeftsPx.length === cpCount ? charLeftsPx : undefined,
               })
             }
           }
@@ -360,7 +371,31 @@ export function probeDocument(doc: Document, options?: ProbeDocumentOptions): Pr
     const pageOrigin = { left: rootRect.left || 0, top: rootRect.top || 0 }
     const commands: DrawCommand[] = []
 
-    const walk = (node: Node, inheritedElementId: string | undefined, inheritedOpacity: number) => {
+    const parseRotationDeg = (transformRaw?: string | null): number => {
+      if (!transformRaw || transformRaw === 'none') return 0
+      const rotMatch = transformRaw.match(/rotate\(\s*(-?[\d.]+)deg\s*\)/i)
+      if (rotMatch) {
+        const deg = Number(rotMatch[1])
+        return Number.isFinite(deg) ? deg : 0
+      }
+      const matMatch = transformRaw.match(/matrix\(\s*(-?[\d.eE+-]+)\s*,\s*(-?[\d.eE+-]+)\s*,/)
+      if (matMatch) {
+        const a = Number(matMatch[1])
+        const b = Number(matMatch[2])
+        if (Number.isFinite(a) && Number.isFinite(b)) {
+          const deg = (Math.atan2(b, a) * 180) / Math.PI
+          return Math.abs(deg) < 0.05 ? 0 : deg
+        }
+      }
+      return 0
+    }
+
+    const walk = (
+      node: Node,
+      inheritedElementId: string | undefined,
+      inheritedOpacity: number,
+      inheritedRotationDeg: number,
+    ) => {
       if (node.nodeType !== 1) return
       const el = node as Element
       const tag = el.tagName.toLowerCase()
@@ -371,6 +406,10 @@ export function probeDocument(doc: Document, options?: ProbeDocumentOptions): Pr
       const localOpacity = cs.opacity === '' || cs.opacity === undefined ? 1 : Number(cs.opacity)
       const opacity = Number.isFinite(localOpacity) ? inheritedOpacity * localOpacity : inheritedOpacity
       if (opacity <= 0.001) return
+      const localRot = parseRotationDeg(cs.transform || (el as HTMLElement).style?.transform)
+      const rotationDeg = inheritedRotationDeg + localRot
+      const normalizedRot = ((rotationDeg % 360) + 360) % 360
+      const effectiveRot = normalizedRot < 0.05 || Math.abs(normalizedRot - 360) < 0.05 ? undefined : normalizedRot
 
       const elementId = el.getAttribute('data-element-id') || inheritedElementId
       const isPageRoot = el === root
@@ -396,7 +435,7 @@ export function probeDocument(doc: Document, options?: ProbeDocumentOptions): Pr
       if (tag === 'img') {
         const src = el.getAttribute('src') ?? ''
         if (src && wMm > 0 && hMm > 0) {
-          commands.push({ kind: 'image', src, xMm, yMm, widthMm: wMm, heightMm: hMm, fontFamily: cs.fontFamily || undefined, opacity, elementId })
+          commands.push({ kind: 'image', src, xMm, yMm, widthMm: wMm, heightMm: hMm, fontFamily: cs.fontFamily || undefined, rotationDeg: effectiveRot, opacity, elementId })
         }
         return
       }
@@ -404,8 +443,10 @@ export function probeDocument(doc: Document, options?: ProbeDocumentOptions): Pr
       if (!isPageRoot && (wMm > 0 || hMm > 0)) {
         const fillColor = parseCssColor(cs.backgroundColor)
         const borders = extractBorders(cs)
+        const radiusPx = parseCssPx(cs.borderTopLeftRadius)
+        const borderRadiusMm = radiusPx > 0.5 ? pxToMm(radiusPx) : undefined
         if (fillColor || borders) {
-          commands.push({ kind: 'rect', xMm, yMm, widthMm: wMm, heightMm: hMm, fillColor, borders, opacity, elementId })
+          commands.push({ kind: 'rect', xMm, yMm, widthMm: wMm, heightMm: hMm, fillColor, borders, borderRadiusMm, rotationDeg: effectiveRot, opacity, elementId })
         }
       }
 
@@ -430,18 +471,19 @@ export function probeDocument(doc: Document, options?: ProbeDocumentOptions): Pr
               fontSizePt,
               fontWeight,
               color,
+              rotationDeg: effectiveRot,
               opacity,
               elementId,
               charAdvancesMm: line.charLeftsPx ? toCharAdvancesMm(line.charLeftsPx) : undefined,
             })
           }
         } else {
-          walk(child, elementId, opacity)
+          walk(child, elementId, opacity, rotationDeg)
         }
       }
     }
 
-    walk(root, undefined, 1)
+    walk(root, undefined, 1, 0)
     pages.push({ pageIndex, widthMm, heightMm, commands })
   }
 

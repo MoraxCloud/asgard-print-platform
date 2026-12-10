@@ -434,7 +434,7 @@ export function svgToOfdObjects(
     const rw = r.width * scaleX
     const rh = r.height * scaleY
     bucket.segs.push(
-      `M ${fmtMm(rx)} ${fmtMm(ry)} L ${fmtMm(rx + rw)} ${fmtMm(ry)} L ${fmtMm(rx + rw)} ${fmtMm(ry + rh)} L ${fmtMm(rx)} ${fmtMm(ry + rh)} B`,
+      `M ${fmtMm(rx)} ${fmtMm(ry)} L ${fmtMm(rx + rw)} ${fmtMm(ry)} L ${fmtMm(rx + rw)} ${fmtMm(ry + rh)} L ${fmtMm(rx)} ${fmtMm(ry + rh)} C`,
     )
   }
 

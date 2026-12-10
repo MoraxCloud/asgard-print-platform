@@ -16,6 +16,11 @@ import {
   parseSvgVector,
   svgToOfdObjects,
 } from '../index.js'
+import {
+  buildCenterRotationCtm,
+  buildRoundedRectAbbreviatedData,
+  estimateCharAdvancesMm,
+} from '../ofd-xml.js'
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../..')
 
@@ -414,5 +419,81 @@ describe('plugin-export-ofd', () => {
     const page0 = strFromU8(files['Doc_0/Pages/Page_0/Content.xml']!)
     expect(page0).toContain('采购收货单')
     expect(page0).toContain('测试供应商')
+  })
+
+  it('回归守卫：SVG <rect> 路径闭合操作符必须为 C（严禁输出无参 B）且 PublicRes 带 Charset="unicode"', async () => {
+    const objs = svgToOfdObjects(
+      '<svg viewBox="0 0 20 10"><rect x="0" y="0" width="4" height="10" fill="#000"/><rect x="6" y="0" width="2" height="10" fill="#000"/></svg>',
+      { xMm: 0, yMm: 0, widthMm: 20, heightMm: 10 },
+      (() => { let id = 1; return () => id++ })(),
+    )
+    expect(objs).toHaveLength(1)
+    const pathObj = objs[0]!
+    expect(pathObj.kind).toBe('path')
+    if (pathObj.kind === 'path') {
+      expect(pathObj.abbreviatedData).toMatch(/\bC\b/)
+      expect(pathObj.abbreviatedData).not.toMatch(/\bB(\s+[MLQBAC]|$)/)
+    }
+
+    const tpl = makeSampleTemplate(true)
+    const res = await exportToOfd({ pages: [{ html: '' }], template: tpl, printData: { orderNo: 'CS-1' } }, { fontLoader: mockFontLoader })
+    const files = await unzipOfd(res.blob)
+    expect(strFromU8(files['Doc_0/PublicRes.xml']!)).toContain('Charset="unicode"')
+  })
+
+  it('码点级 DeltaX 与几何辅助：代理对不拆半、圆角使用 B+C、旋转生成 CTM', () => {
+    const advances = estimateCharAdvancesMm('A𠀀中', 4)
+    expect(advances).toHaveLength(2)
+    expect(advances![0]).toBe(2)
+    expect(advances![1]).toBe(4)
+
+    const rr = buildRoundedRectAbbreviatedData(20, 10, 3)
+    expect(rr).toContain(' B ')
+    expect(rr.trim().endsWith(' C')).toBe(true)
+
+    const ctm90 = buildCenterRotationCtm(90, 20, 10)
+    expect(ctm90).toBeDefined()
+    expect(Math.abs(ctm90![0])).toBeLessThan(1e-6)
+    expect(ctm90![1]).toBeCloseTo(1, 5)
+    expect(buildCenterRotationCtm(0, 20, 10)).toBeUndefined()
+  })
+
+  it('内置 TTF cmap 缺字自动检测：不传外部 fontGlyphChecker 也能检出 MISSING_GLYPH 并支持 strictGlyphs 阻断', async () => {
+    const realTtfBytes = new Uint8Array(
+      readFileSync(resolve(REPO_ROOT, 'demos/assets/fonts/ZCOOLKuaiLe-Regular.ttf')),
+    )
+    const tpl = makeBlankTemplate({
+      fonts: [
+        {
+          family: 'ZCOOL KuaiLe',
+          files: [{ url: 'https://cdn.example.com/ZCOOLKuaiLe-Regular.ttf', weight: 400 }],
+        },
+      ],
+      elements: [
+        {
+          id: 't-cmap',
+          type: 'text',
+          options: { left: 2, top: 2, width: 80, height: 10, formatter: '测试𠀀缺字', fontFamily: 'ZCOOL KuaiLe', fontSize: 12 },
+        },
+      ],
+    })
+
+    const res = await exportToOfd(
+      { pages: [], template: tpl, printData: {} },
+      { fontLoader: async () => realTtfBytes },
+    )
+    const missing = res.warnings.find(w => w.code === 'MISSING_GLYPH')
+    expect(missing).toBeDefined()
+    expect(missing!.missingChars).toContain('𠀀')
+
+    await expect(
+      exportToOfd(
+        { pages: [], template: tpl, printData: {} },
+        { fontLoader: async () => realTtfBytes, strictGlyphs: true },
+      ),
+    ).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(OfdFontValidationError)
+      return (err as OfdFontValidationError).issues.some(i => i.code === 'FONT_GLYPH_MISSING')
+    })
   })
 })
