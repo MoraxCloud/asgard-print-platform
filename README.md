@@ -49,68 +49,60 @@
 
 在宿主项目更新打印插件时，严格按照 **npm → Gitee → GitHub** 的顺序：npm 可用时不得切换到 Git 源；npm 不可用时再试 Gitee，最后才试 GitHub。默认 `npx @worm-print-platform/marketplace install <id> --force` 已按该顺序回退；需要指定单一来源时显式使用 `--source npm|gitee|github`，并在交付中记录实际命中的来源。
 
-拿到官方仓库链接、需要判断某个插件是否有更新或按宿主前端框架安装时，按官方技能 `worm-print-platform-integration` 的[插件更新判断与按框架安装](./skills/worm-print-platform-integration/references/plugin-update-flow.md)执行：只读取官方清单与宿主本地状态，逐个询问用户确认后再操作，不擅自安装或升级。
+拿到官方仓库链接、需要判断某个插件是否有更新或按宿主前端框架安装时，按统一官方技能 `worm-print` 的[插件更新判断与按框架安装](./skills/worm-print/references/topics/plugin-update-flow.md)执行：只读取官方清单与宿主本地状态，逐个询问用户确认后再操作，不擅自安装或升级。
 
 ### 快速接入
 
-把下面这整段粘给 AI Agent，它会**先只读探测技术栈并列出让你确认，再依次询问接入范围，确认后按规范装技能、读文档、最小化改动**完成接入；无需 clone 本仓。四个范围问题（图表 / 国际化 / 数据源预览 / 模板管理）原样保留，并补齐了仓库要求的门控与包名口径。
+把下面这整段粘给 AI Agent，它会**先只读探测你的项目技术栈，再逐个澄清业务需求，确认后统一通过单一官方技能 `worm-print` 按需渐进加载对应专题与插件独立文档，自动完成最小化接入与真实验收**（无需 clone 本仓）：
 
 ```
-请帮我接入 worm-print-platform（仓库：https://gitee.com/liulong_oschina/worm-print-platform）。严格按以下阶段执行，我逐项确认前不要改任何代码；提问一次只问一个问题。
+请帮我将 worm-print-platform（开源仓库：https://gitee.com/liulong_oschina/worm-print-platform）接入当前项目。
+全程遵循以下规则：先只读探测再澄清需求，未确认前不改代码；提问必须一次只问一个问题（优先使用结构化选项工具）；技能与文档按需渐进加载，严禁一次性读取无关框架或未勾选插件的文档。
 
-【第 1 步 · 只读探测当前项目技术栈（不改代码）】
-检查 package.json 的 dependencies / devDependencies、构建配置（vite / webpack / rsbuild 等）、
-源码目录与现有代码风格、是否已装 @worm-print-platform/* 及版本、现有请求封装与 UI 组件库。
-据此判断：宿主框架与版本（Vue 3 / Vue 2.7 / React 18 / jQuery 或原生 JS）、构建器、包管理器。
-探测不到标「未知」不要猜测；先把探测结果列出来让我确认，不对的地方我会纠正。
+【第 1 步 · 只读探测当前项目（不改代码、不问已知事实）】
+只读检查 package.json（及锁文件）、构建配置（Vite / Webpack / Rsbuild 等）、源码目录与代码风格、现有请求封装与 UI 组件库、是否已安装 @worm-print-platform/* 与 .worm-print/plugins.json。
+整理探测结果（宿主框架与版本、构建器、包管理器、已有打印/请求/UI 设施、已装插件），探测不到标「未知」不要猜测；先列出来用 1 个问题让我确认或纠正。
 
-【第 2 步 · 依次确认接入范围（确认前不要动手）】
-探测结果确认后，按顺序逐个问我以下四个问题：
-1) 是否需要百度图表插件，用于图表打印？
-2) 是否需要国际化配置，用于切换多语言？
-3) 是否需要数据源预览功能？
-4) 是否创建或者修改现有的打印模板管理功能（打印模板的增删改查）？
-另需一并确认打印链路：A 浏览器打印 / B 服务端 PDF / C 桌面静默打印（可多选，交互式默认 A）。
-我的回答决定后续装哪些包、技能与文档，未确认不要开始实现。
+【第 2 步 · 逐个澄清业务需求（一次只问一题，确认前不动手）】
+技术栈确认后，按顺序逐个问我以下 4 个问题（已明确的直接跳过）：
+1) 打印链路选择（可多选，默认推荐 A）：A 浏览器打印 / B 服务端 PDF / C 桌面静默打印？
+2) 需要哪些官方插件（可多选，按需加载对应独立文档）：百度图表（echarts）/ 数据源预览（data-preview）/ 纯前端 PDF 导出（export-pdf）/ OFD 版式导出（export-ofd）/ 暂不需要？
+3) 是否需要国际化配置（多语言切换）？
+4) 是否需要创建或改造打印模板管理功能（模板 CRUD 及落库方式）？
 
-【第 3 步 · 确认后装技能、读规范（门控）】
-1) 在当前项目根目录安装官方技能（默认 GitHub→Gitee 回退，npx 404 时按仓库 skills/<技能名>/ 源码回退）：
-   npx @worm-print-platform/skills worm-print-platform-integration --force
-   需要国际化再加 worm-print-platform-i18n；需要 AI 实时读写画布再加 worm-print-platform-mcp；需要安全体检再加 worm-print-platform-security。
-2) 完整阅读装好的 .agents/skills/<技能名>/SKILL.md 与 references/ 相关文档；
-   必读 docs/guide/AGENTS.md（文档地图与硬性约束）、docs/guide/01-getting-started.md（链路选型与包清单）。
-   按我的回答补读：框架篇 docs/guide/02-vue3.md / 03-vue2.md / 04-react.md / 05-jquery.md；
-   图表与数据源预览 → 07-plugin-install.md；国际化 → 06-i18n.md；
-   模板管理 → demos/apps/print-demo 的 README.md 与 PROMPT.md。
-   以上路径均在 https://gitee.com/liulong_oschina/worm-print-platform/raw/master/ 下。
-3) 先输出「已读规范确认」：逐个列出文件路径 + 与本任务相关的 3 条以上约束；
-   任一文档缺失或读不懂先提问，禁止臆测 API。
+【第 3 步 · 统一安装单一技能并按需渐进加载（门控）】
+1) 在项目根目录安装统一官方技能（默认 GitHub → Gitee 回退）：
+   npx @worm-print-platform/skills worm-print --force
+   （若远端尚未发布 worm-print，则按仓库 skills/ 目录源码回退，先读对应主技能 SKILL.md。）
+2) 严格按三层渐进式披露按需加载，不整包灌入：
+   - L0：读取主技能 SKILL.md 路由表与硬性约束；
+   - L1：只读取命中框架的专题（vue3 / vue2 / react / vanilla）与我勾选的链路/国际化/模板管理专题；
+   - L2：只为我勾选或项目已安装的插件，读取其对应的独立插件文档 references/plugins/<plugin-id>.md（未勾选的插件不要读）。
+   如本地技能缺少某份参考文档，再按需回查 https://gitee.com/liulong_oschina/worm-print-platform/raw/master/docs/guide/ 对应单篇文档。
+3) 输出简明「接入方案与已读规范确认」（命中文档列表 + 拟装包版本 + 拟改文件清单 + 验收路径）；无破坏性/基础设施变更时直接进入实施，涉及数据库迁移或新增服务先请我确认。
 
-【第 4 步 · 按选择映射依赖（注意包名口径）】
-- 必选 core + canvas + plugin-kit 同号同批安装并提交锁文件，npm ls 核对；Vue 3 优先用 @worm-print-platform/canvas/vue3 门面，其余宿主用 <print-designer> 原生元素。
-- 百度图表：装 npm 兼容镜像 @worm-print-platform/echarts 并从 @worm-print-platform/echarts/ui import 即注册；@worm-print-platform/plugin-echarts 已不在 npm 发布，不要按该名字 npm install（市场分发用 npx @worm-print-platform/marketplace install echarts）。
-- 数据源预览：市场 id 为 data-preview，但 @worm-print-platform/plugin-data-preview 未发布 npm；用 npx @worm-print-platform/marketplace install data-preview --force 安装，市场运行产物已纳入 Git。它只提供 openDataPreview() API，入口由宿主挂载。
-- 国际化：按 06-i18n.md 生成、校验语言包并三端接入。
-- 模板管理：参考 https://gitee.com/liulong_oschina/worm-print-platform/tree/master/demos/apps/print-demo。它是参考而非直接复制：其 file:../../../packages/canvas 依赖换成 npm 同号包，MSW + localStorage 模拟后端换成项目真实接口，demo 仅实现链路 A；模板 JSON（elements）与宿主元信息分开存储。
+【第 4 步 · 自动实施最小化接入（严守仓库铁律）】
+- 必选包 @worm-print-platform/core、canvas、plugin-kit 严格同版本号同批安装并更新锁文件；Vue 3 优先用 @worm-print-platform/canvas/vue3 门面，其他宿主用 <print-designer> 原生 Custom Element。
+- 插件安装与更新严格按 npm → Gitee → GitHub 优先级：
+  - 百度图表：装 npm 兼容镜像 @worm-print-platform/echarts（import '@worm-print-platform/echarts/ui' 即注册）或走市场 CLI；不要 npm install @worm-print-platform/plugin-echarts。
+  - 数据源预览 / PDF 导出 / OFD 导出：用 npx @worm-print-platform/marketplace install <data-preview|export-pdf|export-ofd> --force 安装，并按各自插件独立文档挂载。
+- 单位与边界铁律：模板数据与打印纸面一律用 mm / pt 禁 px；复用项目现有请求封装与 UI 组件库，不引额外 UI 依赖；模板 JSON（elements）与宿主业务元信息分离存储；不调用文档之外的组件方法/事件；不引入 eval / new Function。
 
-【第 5 步 · 最小化实现与验收】
-复用项目现有请求封装、UI 组件库与代码风格，不引额外 UI 依赖；库不内置业务后端，按「宿主最小清单」实现前端片段与后端契约；不使用文档之外的组件方法/事件（如 back、setTemplateMeta）。
-验收：类型检查/构建通过；设计器保存模板 JSON 后重开能回填；最小链路跑通（保存 → 预览渲染真实业务数据 → 打印）；勾选图表则图表元素可见，勾选数据源预览则入口可打开；命令标注 cwd，失败先区分环境限制与文档缺口。
+【第 5 步 · 真实链路验收（不打折扣）】
+执行构建与类型检查（命令标注 cwd）；验证设计器保存模板 JSON 后重开可完整回填；用真实业务数据跑通所选打印链路（预览 → 打印/导出）；按每个已勾选插件的独立文档逐项验证（图表可见 / 数据源预览可开 / PDF 或 OFD 导出文件非空可打开）。最后如实区分「已验证项」与「环境受限未验证项」。
 ```
 
-> 上述路径均来自 Gitee 镜像的 `master` 分支 raw 文件；如需 GitHub 源，把域名换成 `https://raw.githubusercontent.com/worm-longliu/worm-print-platform/master/`。
+> 上述路径均来自 Gitee 镜像的 `master` 分支；如需 GitHub 源，把仓库地址换成 `https://github.com/worm-longliu/worm-print-platform`。
 
-**给 AI Agent 的提示词片段**（安装官方技能版，可整段复制）：
+**给 AI Agent 的精简技能安装提示词**（一键装统一技能版）：
 
 ```
-请先在项目根目录执行以下命令安装 worm-print-platform 的官方技能规范，再开始接入开发：
+请先在项目根目录安装 worm-print-platform 的统一官方技能，再按技能中的渐进式披露流程（先只读探测 → 逐个澄清需求 → 按需加载命中专题与插件独立文档）完成接入：
 
-npx @worm-print-platform/skills worm-print-platform-integration --force
+npx @worm-print-platform/skills worm-print --force
 
-默认安装到 .agents/skills/worm-print-platform-integration/（OpenAI 规范位置）。
-默认源 GitHub 优先、失败自动回退 Gitee；需要指定 Gitee 源时加 --repo 参数；
-需要其他技能目录（如 .claude/skills / .qoder/skills）时加 --dir 指定。
-安装完成后，请完整阅读该目录下的 SKILL.md 与 references/ 中与任务相关的文档。
+默认安装到 .agents/skills/worm-print/（默认 GitHub 优先、失败自动回退 Gitee；指定其他技能目录加 --dir，如 .claude/skills）。
+按需加载命中专题与 references/plugins/<plugin-id>.md，不要一次性读取无关文档。
 ```
 
 详细说明见 [docs/guide/01-getting-started.md 的 3.3 技能安装命令](./docs/guide/01-getting-started.md)。

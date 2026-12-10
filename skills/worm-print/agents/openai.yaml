@@ -1,0 +1,3 @@
+interface:
+  display_name: "worm-print 统一接入与扩展技能"
+  short_description: "基于仓库地址只读探测、逐个澄清需求，并按 L0/L1/L2 渐进披露自动接入设计器、打印链路、插件与 MCP"

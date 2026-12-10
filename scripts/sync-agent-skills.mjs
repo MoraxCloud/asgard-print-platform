@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url'
 
 /** 官方技能白名单：只有这些目录参与同步，其余 .agents/skills 内容不受影响。 */
 export const SYNC_SKILL_NAMES = [
+  'worm-print',
   'worm-print-platform-integration',
   'worm-print-platform-mcp',
   'worm-print-platform-i18n',
