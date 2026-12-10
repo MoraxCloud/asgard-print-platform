@@ -98,10 +98,11 @@
 
 | 技能 | 触发场景 |
 | --- | --- |
-| `worm-print-platform-integration` | 宿主接入 canvas/core，浏览器打印 / 服务端 PDF / 桌面静默打印三条链路、全栈宿主清单与故障排查 |
-| `worm-print-platform-mcp` | 经设计器 + 桌面客户端 + Agent 的 MCP 链路生成、校验或修改正在编辑的模板 |
-| `worm-print-platform-i18n` | 生成/补齐/校验语言包，接入设计器并验证语言切换 |
-| `worm-print-platform-security` | 对接入工程或本仓做只读安全体检（默认静态，回环探测需显式确认） |
+| `worm-print` | **统一对外主技能**（按 L0/L1/L2 渐进式披露）：自动探测宿主与接入、三条打印链路、插件独立文档（`echarts`/`data-preview`/`export-pdf`/`export-ofd`）、MCP、国际化与只读安全体检 |
+| `worm-print-platform-integration` | 薄兼容入口（指向 `worm-print`） |
+| `worm-print-platform-mcp` | 薄兼容入口（指向 `worm-print` MCP 专题） |
+| `worm-print-platform-i18n` | 薄兼容入口（指向 `worm-print` 国际化专题） |
+| `worm-print-platform-security` | 薄兼容入口（指向 `worm-print` 安全体检专题） |
 
 **协作与通用**
 
