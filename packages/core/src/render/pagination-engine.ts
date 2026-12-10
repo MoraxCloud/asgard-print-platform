@@ -1261,9 +1261,11 @@ export function paginate(
         ...(!firstSlice && repeatHeader ? { repeatHeader: true } : {}),
         renderTop: sliceTop,
       })
-      occupy(tb, Math.max(0, sliceUsed + sliceFooterH))
+      // 小计行随每一片渲染（见 slice.subtotal），占用与实底必须计入，
+      // 否则后续尾元素会按偏小的实底上浮，压住小计行
+      occupy(tb, Math.max(0, sliceUsed + subtotalH + sliceFooterH))
       lastSliceTop = sliceTop
-      lastSliceH = Math.max(0, sliceUsed + sliceFooterH)
+      lastSliceH = Math.max(0, sliceUsed + subtotalH + sliceFooterH)
       // 本片消耗已入账，剩余改由本列记账给出（避免 avail() 重复扣同一段行高）
       sliceUsed = 0
     }

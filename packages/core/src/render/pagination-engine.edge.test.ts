@@ -266,3 +266,27 @@ describe('极限：预算边界与 keepWithNext', () => {
     expect(topOf('text') - topOf('rect')).toBeCloseTo(5.8, 6)
   })
 })
+
+describe('极限：表格尾元素与小计行记账', () => {
+  it('表格跨页时尾元素按末片实底落位：小计行高度计入实底，不压住小计/汇总行', () => {
+    // 内容区 80×50（自定义纸 70 高 − 上下边距 20）：6 个 10mm 数据行 + 6mm 小计 + 5mm 汇总
+    const t = tplCustom(70, [
+      tableEl(
+        [
+          { height: 10 }, { height: 10 }, { height: 10 }, { height: 10 }, { height: 10 }, { height: 10 },
+          { height: 6, type: 'subtotal' }, { height: 5, type: 'summary' },
+        ],
+        { width: 60, height: 21, tableColWidths: [60], _subtotalTemplates: [{}], _summaryRows: [{}] },
+      ),
+      // 尾元素：设计上位于表格设计底边（21）之下 1mm
+      el('tail', 22, 4),
+    ])
+    const m = measureTable([10, 10, 10, 10, 10, 10, 6, 5], 0)
+    m.set('tail', { id: 'tail', measuredHeight: 4 })
+    const pages = paginate(t, m)
+    const tail = pages.flatMap(p => p.sections as any[]).filter(s => s.elementId === 'tail')
+    expect(tail).toHaveLength(1)
+    // 第 2 页实底 = 2 个数据行(20) + 小计(6) + 汇总(5) = 31；尾元素保持 1mm 设计间隙 → 32
+    expect(tail[0].renderTop).toBe(32)
+  })
+})
