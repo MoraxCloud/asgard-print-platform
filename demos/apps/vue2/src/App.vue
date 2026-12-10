@@ -115,7 +115,7 @@ export default {
       dataText: '',
       fieldsError: '',
       dataError: '',
-      // 导出插件：Excel / PDF / OFD（import 即注册，见 src/export-plugins.js）
+      // 导出插件：PDF / OFD（import 即注册，见 src/export-plugins.js）
       exportingFormat: '',
       exportFormats: EXPORT_FORMATS,
       // 打印输出弹窗：服务端 PDF
@@ -324,7 +324,7 @@ export default {
       // detail 为 { elementId, r, c, cellId } 对象（画布单元格与属性台单元格两条入口同形）
       console.log('[demo] @dblclick-cell 触发：', event.detail)
     },
-    // ────────────────── 顶栏：导出为 Excel / PDF / OFD ──────────────────
+    // ────────────────── 顶栏：导出为 PDF / OFD ──────────────────
     /** 走导出插件链路：同一份模板与数据，按格式交给已注册插件生成文件并下载 */
     async onExportFile(format) {
       if (this.exportingFormat) return

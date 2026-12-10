@@ -10,8 +10,6 @@ marketplace/plugins/echarts/dist/*
 !marketplace/plugins/echarts/dist/i18n/**
 !marketplace/plugins/data-preview/dist/
 !marketplace/plugins/data-preview/dist/**
-!marketplace/plugins/export-xlsx/dist/
-!marketplace/plugins/export-xlsx/dist/**
 !marketplace/plugins/export-pdf/dist/
 !marketplace/plugins/export-pdf/dist/**
 !marketplace/plugins/export-ofd/dist/

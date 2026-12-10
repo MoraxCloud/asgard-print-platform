@@ -1,15 +1,13 @@
-// 导出插件接入：import 即注册三款官方导出插件，宿主按格式取用即可。
+// 导出插件接入：import 即注册两款官方导出插件，宿主按格式取用即可。
 // pages 由插件内部依据 template + printData 重新解析分页；这里复用与预览同一条
 // renderInBrowser 链路，取逐物理页纸面尺寸交给插件。
 import { getExportPluginByFormat } from '@worm-print-platform/core'
 import { renderHtmlPages, browserCodeRenderer } from '@worm-print-platform/core/browser'
-import '@worm-print-platform/plugin-export-xlsx'
 import '@worm-print-platform/plugin-export-pdf'
 import '@worm-print-platform/plugin-export-ofd'
 
 /** 本示例支持的导出格式 */
 export const EXPORT_FORMATS = [
-  { format: 'xlsx', label: '导出 Excel（.xlsx）' },
   { format: 'pdf', label: '导出 PDF' },
   { format: 'ofd', label: '导出 OFD' },
 ]
@@ -28,13 +26,9 @@ async function resolveExportPages(templateJson, printData, baseUrl) {
   })
 }
 
-/** 只透传当前格式关心的选项，避免把无关键塞给插件 */
-function buildPluginOptions(format, filename, baseUrl) {
-  const options = {}
-  if (filename) options.filename = filename
-  if (baseUrl) options.baseUrl = baseUrl
-  if (format === 'xlsx') options.nonTableStrategy = 'warn'
-  return options
+/** 组装插件公共选项，避免把无关键塞给插件 */
+function buildPluginOptions(baseUrl) {
+  return baseUrl ? { baseUrl } : {}
 }
 
 /**
@@ -52,7 +46,7 @@ export async function exportDocument(format, templateJson, printData, baseUrl) {
     const data = Array.isArray(printData) ? (printData[0] ?? {}) : printData
     const result = await plugin.export(
       { pages, template: templateJson, printData: data },
-      buildPluginOptions(format, undefined, baseUrl),
+      buildPluginOptions(baseUrl),
     )
     downloadBlob(result.filename, result.blob)
     return result

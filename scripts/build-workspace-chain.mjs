@@ -26,7 +26,6 @@ export const BUILD_CHAIN = [
   '@worm-print-platform/canvas',
   // 兼容镜像：源码真源是 marketplace/plugins/echarts — 插件的构建依赖
   '@worm-print-platform/echarts',
-  '@worm-print-platform/plugin-export-xlsx',
   '@worm-print-platform/plugin-export-pdf',
   '@worm-print-platform/plugin-export-ofd',
 ]

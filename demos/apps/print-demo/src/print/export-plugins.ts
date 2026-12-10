@@ -1,19 +1,18 @@
 /**
- * 导出插件接入示例：演示宿主如何接入 Excel / PDF / OFD 三款官方导出插件。
+ * 导出插件接入示例：演示宿主如何接入 PDF / OFD 两款官方导出插件。
  *
- * 三款插件都是「import 即注册」：模块导入时调用 registerExportPlugin，宿主只需按格式取用。
+ * 两款插件都是「import 即注册」：模块导入时调用 registerExportPlugin，宿主只需按格式取用。
  * 导出的 pages 由插件内部依据 template + printData 重新解析分页，宿主按浏览器链路渲染出
  * 纸面尺寸即可；这里复用与 PrintHtmlPreview 相同的 renderHtmlPages 链路取纸面尺寸。
  */
 import { getExportPluginByFormat } from '@worm-print-platform/core'
 import type { PrintExportPlugin, PrintTemplateData, RenderedPage } from '@worm-print-platform/core'
 import { browserCodeRenderer, renderHtmlPages } from '@worm-print-platform/core/browser'
-import '@worm-print-platform/plugin-export-xlsx'
 import '@worm-print-platform/plugin-export-pdf'
 import '@worm-print-platform/plugin-export-ofd'
 
 /** 本示例支持的导出格式 */
-export type ExportFormat = 'xlsx' | 'pdf' | 'ofd'
+export type ExportFormat = 'pdf' | 'ofd'
 
 /** 导出选项：各格式专属参数按需透传，未声明的键由插件自行取默认值 */
 export interface HostExportOptions {
@@ -21,10 +20,6 @@ export interface HostExportOptions {
   baseUrl?: string
   /** 文件名（不含扩展名由插件补齐） */
   filename?: string
-  /** Excel：分 sheet 或连续行 */
-  multiPageMode?: 'sheet-per-page' | 'continuous'
-  /** Excel：非表格元素策略 */
-  nonTableStrategy?: 'embed' | 'warn'
   /** PDF：裁切或按 A4 拼版 */
   layoutMode?: 'crop' | 'a4-tile'
   /** OFD：矢量或位图 */
@@ -112,13 +107,6 @@ function buildPluginOptions(
   const base = {
     ...(options.filename ? { filename: options.filename } : {}),
     ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}),
-  }
-  if (format === 'xlsx') {
-    return {
-      ...base,
-      ...(options.multiPageMode ? { multiPageMode: options.multiPageMode } : {}),
-      ...(options.nonTableStrategy ? { nonTableStrategy: options.nonTableStrategy } : {}),
-    }
   }
   if (format === 'pdf') {
     return {

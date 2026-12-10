@@ -6,7 +6,7 @@ import {
   localize,
   removePlugin,
   validateIndex
-} from "./chunk-OG2P2BDI.js";
+} from "./chunk-P2OUP3JD.js";
 
 // src/cli.ts
 import { realpathSync } from "fs";

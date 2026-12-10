@@ -100,7 +100,7 @@ registerElementUI(defineElementUI({
 
 渲染结果 `ElementUIRenderResult` = 字符串 / DOM 节点 / `{ node, dispose? }`（`dispose` 在重绘/卸载时释放监听与图表实例）。
 
-### 3.3 导出插件（core：契约已落地，官方提供 Excel / PDF / OFD 三款插件）
+### 3.3 导出插件（core：契约已落地，官方提供 PDF / OFD 两款插件）
 
 ```ts
 import { defineExportPlugin, registerExportPlugin } from '@worm-print-platform/core'
@@ -117,35 +117,9 @@ registerExportPlugin(defineExportPlugin({
 }))
 ```
 
-> **现状说明**：导出插件的注册契约（`export-plugin-registry.ts`，`Symbol.for` 全局单实例）与三款官方插件已落地，**宿主侧统一导出菜单入口**将随后续「导出菜单」一并接入；当前可通过编程式 `getExportPluginByFormat(format).export(input, options)` 直接调用。
+> **现状说明**：导出插件的注册契约（`export-plugin-registry.ts`，`Symbol.for` 全局单实例）与两款官方插件已落地，**宿主侧统一导出菜单入口**将随后续「导出菜单」一并接入；当前可通过编程式 `getExportPluginByFormat(format).export(input, options)` 直接调用。
 
-#### 3.3.1 Excel 导出插件（`plugin-export-xlsx`）
-
-- 源码真源：`marketplace/plugins/export-xlsx/`，基于 `exceljs`（MIT），`exportFormats: ["xlsx"]`。
-- 安装：`npx worm-print-marketplace install plugin-export-xlsx`
-- 用法示例：
-
-```ts
-import '@worm-print-platform/plugin-export-xlsx'
-import { getExportPluginByFormat } from '@worm-print-platform/core'
-
-const exporter = getExportPluginByFormat('xlsx')!
-const { filename, blob, warnings } = await exporter.export(
-  { pages, template, printData },
-  {
-    filename: '采购收货单.xlsx',
-    multiPageMode: 'sheet-per-page', // 默认每页一个 sheet；可选 'continuous' 纵向拼接同构表格
-    nonTableStrategy: 'embed',       // 默认作为图片嵌入锚点单元格附近；可选 'warn' 忽略并告警
-  },
-)
-```
-
-- **非表格元素处理策略**：文本、条码、二维码、图片、图表等非表格元素不允许静默丢弃：
-  - `embed`（默认）：优先调用 `options.renderElementToImage` 或直接提取 `data:image/png|jpeg` 嵌入锚点单元格附近；无法生成图片时记录 `NON_TABLE_EMBED_FALLBACK` 告警。
-  - `warn`：忽略非表格元素并逐条产出 `NON_TABLE_IGNORED` 告警。
-- **数值与格式约定**：小计/合计行输出求值后的数值而非 Excel 公式，避免不同客户端重算差异；日期、前导零编码与超长数字保留原格式串。
-
-#### 3.3.2 纯前端 PDF 导出插件（`plugin-export-pdf`）
+#### 3.3.1 纯前端 PDF 导出插件（`plugin-export-pdf`）
 
 - 源码真源：`marketplace/plugins/export-pdf/`，基于 `pdf-lib` + `@pdf-lib/fontkit`（MIT），纯前端运行，`exportFormats: ["pdf"]`。
 - 安装：`npx worm-print-marketplace install plugin-export-pdf`
@@ -174,7 +148,7 @@ const { filename, blob, pageCount, warnings } = await exporter.export(
   - 元素文本、条码及表格 `rawFormatter` 求值失败时记录 `TEMPLATE_EVAL_FAILED` 告警（含 `elementId`、`pageIndex`、`rawFormatter`、`error`），并以空文本输出，避免 `{field}` 原样进入纸面。A4 拼版按全部页面最大宽高建立网格，避免混尺寸页面越界。
   - 内置时间片让出机制（默认 `chunkBudgetMs: 16`），防止大表格阻塞主线程，同时零 DOM 强依赖，可直接运行在 Web Worker 中。
 
-#### 3.3.3 OFD 版式文档导出插件（`plugin-export-ofd`）
+#### 3.3.2 OFD 版式文档导出插件（`plugin-export-ofd`）
 
 - 源码真源：`marketplace/plugins/export-ofd/`，遵循 GB/T 33190-2016，基于 `fflate`（MIT）打包 ZIP 容器，`exportFormats: ["ofd"]`。
 - 安装：`npx worm-print-marketplace install plugin-export-ofd`

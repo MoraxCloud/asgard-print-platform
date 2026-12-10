@@ -146,7 +146,7 @@ export default function App() {
   }
 
   // ────────────────── 链路一：浏览器渲染预览 + 浏览器打印 ──────────────────
-  // 导出插件：Excel / PDF / OFD（import 即注册，见 src/export-plugins.js）
+  // 导出插件：PDF / OFD（import 即注册，见 src/export-plugins.js）
   const [exportingFormat, setExportingFormat] = useState('')
   const [previewVisible, setPreviewVisible] = useState(false)
   const [previewPages, setPreviewPages] = useState(0)

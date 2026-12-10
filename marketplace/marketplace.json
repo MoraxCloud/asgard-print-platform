@@ -155,65 +155,6 @@
       ]
     },
     {
-      "id": "export-xlsx",
-      "uniqueId": "allyn0303-export-xlsx",
-      "type": "export",
-      "name": "Excel 导出插件",
-      "title": {
-        "zh-CN": "Excel 导出插件",
-        "en": "Excel Export Plugin"
-      },
-      "description": {
-        "zh-CN": "基于 exceljs 的 .xlsx 导出插件：复用同构分页与表格模型，支持表头/表脚/小计数值输出、合并单元格、分 sheet 与连续行模式及非表格元素嵌入或告警。",
-        "en": "Excel (.xlsx) export plugin based on exceljs: reuses isomorphic pagination and table model with merged cells, numeric subtotals, sheet-per-page or continuous mode."
-      },
-      "version": "0.1.0",
-      "npmName": "@worm-print-platform/plugin-export-xlsx",
-      "author": {
-        "name": "allyn0303",
-        "url": "https://gitee.com/allyn0303"
-      },
-      "collaborators": [
-        {
-          "name": "liulong_oschina",
-          "url": "https://gitee.com/liulong_oschina"
-        }
-      ],
-      "path": "plugins/export-xlsx",
-      "entry": "dist/index.js",
-      "kinds": [
-        "export"
-      ],
-      "exportFormats": [
-        "xlsx"
-      ],
-      "homepage": "https://github.com/worm-longliu/worm-print-platform/tree/master/marketplace/plugins/export-xlsx",
-      "license": "MIT",
-      "minCoreVersion": "1.6.8",
-      "engines": {
-        "core": ">=1.6.8 <2"
-      },
-      "publishTimestamp": 1796722800,
-      "metadata": {
-        "category": "export",
-        "labels": [
-          "official"
-        ],
-        "sortKeys": {
-          "publishedAt": 1796722800
-        }
-      },
-      "versions": [
-        {
-          "version": "0.1.0",
-          "publishTimestamp": 1796722800,
-          "engines": {
-            "core": ">=1.6.8 <2"
-          }
-        }
-      ]
-    },
-    {
       "id": "export-pdf",
       "uniqueId": "allyn0303-export-pdf",
       "type": "export",

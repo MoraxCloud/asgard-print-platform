@@ -23,7 +23,6 @@
         </el-button>
         <template #dropdown>
           <el-dropdown-menu>
-            <el-dropdown-item command="xlsx" :disabled="exporting">导出 Excel（.xlsx）</el-dropdown-item>
             <el-dropdown-item command="pdf" :disabled="exporting">导出 PDF</el-dropdown-item>
             <el-dropdown-item command="ofd" :disabled="exporting">导出 OFD</el-dropdown-item>
           </el-dropdown-menu>
