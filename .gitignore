@@ -60,3 +60,7 @@ demos/dynamic-rules/test-results/*.html
 
 # 本地 dsh 插件安装目录（非本仓源码，不纳入 npm workspaces）
 /packages/superpowers/
+
+# OFD Lab 临时生成物（保留 reports/ 用于审计）
+tools/ofd-lab/out/
+tools/ofd-lab/render-ofd/target/

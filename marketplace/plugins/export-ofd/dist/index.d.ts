@@ -110,6 +110,8 @@ type DrawCommand = {
     heightMm: number;
     fillColor?: RgbaColor;
     borders?: Partial<Record<'top' | 'right' | 'bottom' | 'left', ProbedBorderEdge>>;
+    borderRadiusMm?: number;
+    rotationDeg?: number;
     opacity: number;
     elementId?: string;
 } | {
@@ -123,10 +125,11 @@ type DrawCommand = {
     fontSizePt: number;
     fontWeight: number;
     color: RgbaColor;
+    rotationDeg?: number;
     opacity: number;
     elementId?: string;
     /**
-     * 逐字符步进（mm，长度 = text.length - 1），写入 OFD TextCode 的 DeltaX。
+     * 逐码点步进（mm，长度 = 码点数 - 1），写入 OFD TextCode 的 DeltaX。
      * OFD 规范里 DeltaX 可缺省，但主流阅读器（含 ofdrw 2.3.x）缺省时按零步进绘制，
      * 多字符会挤在同一位置糊成黑块，因此必须显式给出。
      */
@@ -139,6 +142,7 @@ type DrawCommand = {
     widthMm: number;
     heightMm: number;
     fontFamily?: string;
+    rotationDeg?: number;
     opacity: number;
     elementId?: string;
 } | {
@@ -196,8 +200,12 @@ interface OfdTextObject {
     textX: number;
     textY: number;
     text: string;
-    /** 相邻字符的横向步进（mm，长度 = text 字符数 - 1）；缺省时阅读器按零步进绘制会字符重叠 */
+    /** 相邻码点的横向步进（mm，长度 = 码点数 - 1）；缺省时阅读器按零步进绘制会字符重叠 */
     deltaX?: number[];
+    /** 2D 仿射变换矩阵 [a, b, c, d, e, f]（支持旋转） */
+    ctm?: [number, number, number, number, number, number];
+    /** 不透明度 0~255（缺省 255） */
+    alpha?: number;
 }
 interface OfdPathObject {
     kind: 'path';
@@ -209,6 +217,12 @@ interface OfdPathObject {
     fill?: boolean;
     strokeColorRgb?: [number, number, number];
     fillColorRgb?: [number, number, number];
+    /** 虚线模式（mm） */
+    dashPatternMm?: number[];
+    /** 2D 仿射变换矩阵 [a, b, c, d, e, f] */
+    ctm?: [number, number, number, number, number, number];
+    /** 不透明度 0~255（缺省 255） */
+    alpha?: number;
 }
 interface OfdImageObject {
     kind: 'image';
@@ -216,6 +230,8 @@ interface OfdImageObject {
     boundary: [number, number, number, number];
     resourceId: number;
     ctm?: [number, number, number, number, number, number];
+    /** 不透明度 0~255（缺省 255） */
+    alpha?: number;
 }
 type OfdPageObject = OfdTextObject | OfdPathObject | OfdImageObject;
 interface OfdPageModel {

@@ -31,11 +31,13 @@ import {
   type ProbedPage,
 } from './dom-probe.js'
 import {
+  buildCenterRotationCtm,
   buildDocumentResXml,
   buildDocumentXml,
   buildOfdRootXml,
   buildPageContentXml,
   buildPublicResXml,
+  buildRoundedRectAbbreviatedData,
   buildSignaturesXml,
   estimateCharAdvancesMm,
   fmtMm,
@@ -45,6 +47,7 @@ import {
   type OfdPageObject,
 } from './ofd-xml.js'
 import { svgToOfdObjects } from './svg-vector.js'
+import { parseTtfCmap, type TtfCmapChecker } from './ttf-cmap.js'
 import {
   OfdFontValidationError,
   type OfdExportOptions,
@@ -143,6 +146,7 @@ interface LoadedOfdFont {
   def: OfdFontDef
   bytes: Uint8Array
   supportedChars?: ReadonlySet<string>
+  cmapChecker?: TtfCmapChecker | null
 }
 
 class OfdResourceContext {
@@ -178,7 +182,8 @@ class OfdResourceContext {
     this.resFiles[`Doc_0/Res/${fontFile}`] = asset.bytes
     const def: OfdFontDef = { id, fontName: family, familyName: family, fontFile }
     this.fonts.push(def)
-    const entry: LoadedOfdFont = { def, bytes: asset.bytes, supportedChars: asset.supportedChars }
+    const cmapChecker = asset.supportedChars ? null : parseTtfCmap(asset.bytes)
+    const entry: LoadedOfdFont = { def, bytes: asset.bytes, supportedChars: asset.supportedChars, cmapChecker }
     this.loadedByKey.set(key, entry)
     return entry
   }
@@ -277,8 +282,14 @@ class OfdResourceContext {
     if (options.fontGlyphChecker) {
       for (const ch of options.fontGlyphChecker(entry.def.familyName, text)) missing.add(ch)
     } else if (entry.supportedChars) {
-      for (const ch of text) {
+      for (const ch of Array.from(text)) {
         if (!/\s/.test(ch) && !entry.supportedChars.has(ch)) missing.add(ch)
+      }
+    } else if (entry.cmapChecker) {
+      for (const ch of Array.from(text)) {
+        if (/\s/.test(ch)) continue
+        const cp = ch.codePointAt(0)
+        if (cp !== undefined && !entry.cmapChecker.hasCodePoint(cp)) missing.add(ch)
       }
     }
 
@@ -583,17 +594,31 @@ async function renderProbedPageToOfdObjects(
 ): Promise<OfdPageObject[]> {
   const objects: OfdPageObject[] = []
 
+  const borderDashPattern = (style: string, lineWidthMm: number): number[] | undefined => {
+    const lw = Math.max(0.25, lineWidthMm)
+    if (style === 'dashed') return [lw * 3, lw * 2]
+    if (style === 'dotted') return [lw, lw * 1.6]
+    return undefined
+  }
+  const toOfdAlpha = (opacity: number): number | undefined =>
+    opacity < 0.999 ? Math.max(0, Math.min(255, Math.round(opacity * 255))) : undefined
+
   for (const cmd of page.commands) {
+    const alpha = toOfdAlpha(cmd.opacity)
     if (cmd.kind === 'rect') {
+      const rectPathData = buildRoundedRectAbbreviatedData(cmd.widthMm, cmd.heightMm, cmd.borderRadiusMm ?? 0)
+      const rectCtm = cmd.rotationDeg ? buildCenterRotationCtm(cmd.rotationDeg, cmd.widthMm, cmd.heightMm) : undefined
       if (cmd.fillColor && cmd.widthMm > 0 && cmd.heightMm > 0) {
         objects.push({
           kind: 'path',
           id: resCtx.allocId(),
           boundary: [cmd.xMm, cmd.yMm, cmd.widthMm, cmd.heightMm],
-          abbreviatedData: `M 0 0 L ${fmtMm(cmd.widthMm)} 0 L ${fmtMm(cmd.widthMm)} ${fmtMm(cmd.heightMm)} L 0 ${fmtMm(cmd.heightMm)} C`,
+          abbreviatedData: rectPathData,
           fill: true,
           stroke: false,
           fillColorRgb: [cmd.fillColor.r, cmd.fillColor.g, cmd.fillColor.b],
+          ctm: rectCtm,
+          alpha,
         })
       }
       if (cmd.borders) {
@@ -605,6 +630,9 @@ async function renderProbedPageToOfdObjects(
           b.right &&
           b.bottom &&
           b.left &&
+          b.top.style === b.right.style &&
+          b.top.style === b.bottom.style &&
+          b.top.style === b.left.style &&
           b.top.widthPt === b.right.widthPt &&
           b.top.widthPt === b.bottom.widthPt &&
           b.top.widthPt === b.left.widthPt &&
@@ -619,37 +647,44 @@ async function renderProbedPageToOfdObjects(
           b.top.color.b === b.left.color.b
 
         if (uniformRect) {
+          const lwMm = ptToMm(b.top!.widthPt)
           objects.push({
             kind: 'path',
             id: resCtx.allocId(),
             boundary: [cmd.xMm, cmd.yMm, cmd.widthMm, cmd.heightMm],
-            abbreviatedData: `M 0 0 L ${fmtMm(cmd.widthMm)} 0 L ${fmtMm(cmd.widthMm)} ${fmtMm(cmd.heightMm)} L 0 ${fmtMm(cmd.heightMm)} C`,
-            lineWidthMm: ptToMm(b.top!.widthPt),
+            abbreviatedData: rectPathData,
+            lineWidthMm: lwMm,
+            dashPatternMm: borderDashPattern(b.top!.style, lwMm),
             stroke: true,
             fill: false,
             strokeColorRgb: [b.top!.color.r, b.top!.color.g, b.top!.color.b],
+            ctm: rectCtm,
+            alpha,
           })
         } else {
-          const pushLine = (x1: number, y1: number, x2: number, y2: number, widthPt: number, rgb: [number, number, number]) => {
+          const pushLine = (x1: number, y1: number, x2: number, y2: number, edge: ProbedBorderEdge) => {
             const minX = Math.min(x1, x2)
             const minY = Math.min(y1, y2)
             const bw = Math.max(0.1, Math.abs(x2 - x1))
             const bh = Math.max(0.1, Math.abs(y2 - y1))
+            const lwMm = ptToMm(edge.widthPt)
             objects.push({
               kind: 'path',
               id: resCtx.allocId(),
               boundary: [minX, minY, bw, bh],
               abbreviatedData: `M ${fmtMm(x1 - minX)} ${fmtMm(y1 - minY)} L ${fmtMm(x2 - minX)} ${fmtMm(y2 - minY)}`,
-              lineWidthMm: ptToMm(widthPt),
+              lineWidthMm: lwMm,
+              dashPatternMm: borderDashPattern(edge.style, lwMm),
               stroke: true,
               fill: false,
-              strokeColorRgb: rgb,
+              strokeColorRgb: [edge.color.r, edge.color.g, edge.color.b],
+              alpha,
             })
           }
-          if (b.top) pushLine(cmd.xMm, cmd.yMm, cmd.xMm + cmd.widthMm, cmd.yMm, b.top.widthPt, [b.top.color.r, b.top.color.g, b.top.color.b])
-          if (b.bottom) pushLine(cmd.xMm, cmd.yMm + cmd.heightMm, cmd.xMm + cmd.widthMm, cmd.yMm + cmd.heightMm, b.bottom.widthPt, [b.bottom.color.r, b.bottom.color.g, b.bottom.color.b])
-          if (b.left) pushLine(cmd.xMm, cmd.yMm, cmd.xMm, cmd.yMm + cmd.heightMm, b.left.widthPt, [b.left.color.r, b.left.color.g, b.left.color.b])
-          if (b.right) pushLine(cmd.xMm + cmd.widthMm, cmd.yMm, cmd.xMm + cmd.widthMm, cmd.yMm + cmd.heightMm, b.right.widthPt, [b.right.color.r, b.right.color.g, b.right.color.b])
+          if (b.top) pushLine(cmd.xMm, cmd.yMm, cmd.xMm + cmd.widthMm, cmd.yMm, b.top)
+          if (b.bottom) pushLine(cmd.xMm, cmd.yMm + cmd.heightMm, cmd.xMm + cmd.widthMm, cmd.yMm + cmd.heightMm, b.bottom)
+          if (b.left) pushLine(cmd.xMm, cmd.yMm, cmd.xMm, cmd.yMm + cmd.heightMm, b.left)
+          if (b.right) pushLine(cmd.xMm + cmd.widthMm, cmd.yMm, cmd.xMm + cmd.widthMm, cmd.yMm + cmd.heightMm, b.right)
         }
       }
       continue
@@ -664,6 +699,8 @@ async function renderProbedPageToOfdObjects(
         emitWarning,
       )
       const sizeMm = ptToMm(cmd.fontSizePt)
+      const bw = Math.max(cmd.widthMm, 1)
+      const bh = Math.max(cmd.heightMm, sizeMm)
       const baselineMm = cmd.heightMm > 0 ? Math.min(cmd.heightMm * 0.82, sizeMm * 0.88) : sizeMm * 0.85
       const deltaX = cmd.charAdvancesMm && cmd.charAdvancesMm.length > 0
         ? cmd.charAdvancesMm
@@ -671,7 +708,7 @@ async function renderProbedPageToOfdObjects(
       objects.push({
         kind: 'text',
         id: resCtx.allocId(),
-        boundary: [cmd.xMm, cmd.yMm, Math.max(cmd.widthMm, 1), Math.max(cmd.heightMm, sizeMm)],
+        boundary: [cmd.xMm, cmd.yMm, bw, bh],
         fontId,
         sizeMm,
         weight: cmd.fontWeight >= 600 ? cmd.fontWeight : undefined,
@@ -680,6 +717,8 @@ async function renderProbedPageToOfdObjects(
         textY: baselineMm,
         text: cmd.text,
         deltaX,
+        ctm: cmd.rotationDeg ? buildCenterRotationCtm(cmd.rotationDeg, bw, bh) : undefined,
+        alpha,
       })
       continue
     }
@@ -721,6 +760,7 @@ async function renderProbedPageToOfdObjects(
           boundary: [cmd.xMm, cmd.yMm, cmd.widthMm, cmd.heightMm],
           resourceId: media.def.id,
           ctm: [cmd.widthMm, 0, 0, cmd.heightMm, 0, 0],
+          alpha,
         })
       }
     }

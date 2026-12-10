@@ -29,8 +29,12 @@ export interface OfdTextObject {
   textX: number
   textY: number
   text: string
-  /** 相邻字符的横向步进（mm，长度 = text 字符数 - 1）；缺省时阅读器按零步进绘制会字符重叠 */
+  /** 相邻码点的横向步进（mm，长度 = 码点数 - 1）；缺省时阅读器按零步进绘制会字符重叠 */
   deltaX?: number[]
+  /** 2D 仿射变换矩阵 [a, b, c, d, e, f]（支持旋转） */
+  ctm?: [number, number, number, number, number, number]
+  /** 不透明度 0~255（缺省 255） */
+  alpha?: number
 }
 
 export interface OfdPathObject {
@@ -43,6 +47,12 @@ export interface OfdPathObject {
   fill?: boolean
   strokeColorRgb?: [number, number, number]
   fillColorRgb?: [number, number, number]
+  /** 虚线模式（mm） */
+  dashPatternMm?: number[]
+  /** 2D 仿射变换矩阵 [a, b, c, d, e, f] */
+  ctm?: [number, number, number, number, number, number]
+  /** 不透明度 0~255（缺省 255） */
+  alpha?: number
 }
 
 export interface OfdImageObject {
@@ -51,6 +61,8 @@ export interface OfdImageObject {
   boundary: [number, number, number, number]
   resourceId: number
   ctm?: [number, number, number, number, number, number]
+  /** 不透明度 0~255（缺省 255） */
+  alpha?: number
 }
 
 export type OfdPageObject = OfdTextObject | OfdPathObject | OfdImageObject
@@ -92,16 +104,58 @@ function isFullWidthCharCode(code: number): boolean {
 }
 
 /**
- * 没有字符级布局测量时的步进估算：全角按 1 em、半角按 0.5 em。
+ * 没有字符级布局测量时的步进估算：按 Unicode 码点切分，全角按 1 em、半角按 0.5 em。
  * 浏览器路径始终使用 Range 实测步进，这里的近似只为避免 OFD 阅读器把多字符按零步进叠在一起。
  */
 export function estimateCharAdvancesMm(text: string, sizeMm: number): number[] | undefined {
-  if (text.length < 2) return undefined
+  const codePoints = Array.from(text)
+  if (codePoints.length < 2) return undefined
   const advances: number[] = []
-  for (let i = 0; i < text.length - 1; i++) {
-    advances.push(isFullWidthCharCode(text.charCodeAt(i)) ? sizeMm : sizeMm * 0.5)
+  for (let i = 0; i < codePoints.length - 1; i++) {
+    const cp = codePoints[i]!.codePointAt(0) ?? 0
+    advances.push(isFullWidthCharCode(cp) || cp > 0xffff ? sizeMm : sizeMm * 0.5)
   }
   return advances
+}
+
+/** 生成圆角矩形的 GB/T 33190 AbbreviatedData（三次贝塞尔 B + 闭合 C） */
+export function buildRoundedRectAbbreviatedData(w: number, h: number, radiusMm: number): string {
+  const r = Math.min(Math.max(0, radiusMm), w / 2, h / 2)
+  if (r <= 0.05) {
+    return `M 0 0 L ${fmtMm(w)} 0 L ${fmtMm(w)} ${fmtMm(h)} L 0 ${fmtMm(h)} C`
+  }
+  // 标准圆弧三次贝塞尔控制点系数 k = 4*(sqrt(2)-1)/3 ≈ 0.55228475
+  const k = r * 0.55228475
+  return [
+    `M ${fmtMm(r)} 0`,
+    `L ${fmtMm(w - r)} 0`,
+    `B ${fmtMm(w - r + k)} 0 ${fmtMm(w)} ${fmtMm(r - k)} ${fmtMm(w)} ${fmtMm(r)}`,
+    `L ${fmtMm(w)} ${fmtMm(h - r)}`,
+    `B ${fmtMm(w)} ${fmtMm(h - r + k)} ${fmtMm(w - r + k)} ${fmtMm(h)} ${fmtMm(w - r)} ${fmtMm(h)}`,
+    `L ${fmtMm(r)} ${fmtMm(h)}`,
+    `B ${fmtMm(r - k)} ${fmtMm(h)} 0 ${fmtMm(h - r + k)} 0 ${fmtMm(h - r)}`,
+    `L 0 ${fmtMm(r)}`,
+    `B 0 ${fmtMm(r - k)} ${fmtMm(r - k)} 0 ${fmtMm(r)} 0`,
+    'C',
+  ].join(' ')
+}
+
+/** 构造绕局部盒子中心顺时针旋转 angleDeg 的 OFD 2D 仿射 CTM [a, b, c, d, e, f] */
+export function buildCenterRotationCtm(
+  angleDeg: number,
+  widthMm: number,
+  heightMm: number,
+): [number, number, number, number, number, number] | undefined {
+  const norm = ((angleDeg % 360) + 360) % 360
+  if (norm < 0.01 || Math.abs(norm - 360) < 0.01) return undefined
+  const rad = (norm * Math.PI) / 180
+  const cos = Math.cos(rad)
+  const sin = Math.sin(rad)
+  const cx = widthMm / 2
+  const cy = heightMm / 2
+  const e = cx - cos * cx + sin * cy
+  const f = cy - sin * cx - cos * cy
+  return [cos, sin, -sin, cos, e, f]
 }
 
 export function parseCssColorToRgb(color?: string): [number, number, number] | undefined {
@@ -192,7 +246,7 @@ ${pageLines}
 export function buildPublicResXml(fonts: readonly OfdFontDef[]): string {
   const fontLines = fonts.map(f => {
     const fileTag = f.fontFile ? `\n      <ofd:FontFile>${escapeXml(f.fontFile)}</ofd:FontFile>\n    ` : ''
-    return `    <ofd:Font ID="${f.id}" FontName="${escapeXml(f.fontName)}" FamilyName="${escapeXml(f.familyName)}">${fileTag}</ofd:Font>`
+    return `    <ofd:Font ID="${f.id}" FontName="${escapeXml(f.fontName)}" FamilyName="${escapeXml(f.familyName)}" Charset="unicode">${fileTag}</ofd:Font>`
   }).join('\n')
 
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -228,6 +282,11 @@ export function buildSignaturesXml(): string {
 
 function serializePageObject(obj: OfdPageObject): string {
   const boundary = obj.boundary.map(fmtMm).join(' ')
+  const alphaAttr = obj.alpha !== undefined && obj.alpha >= 0 && obj.alpha < 255
+    ? ` Alpha="${Math.round(obj.alpha)}"`
+    : ''
+  const ctmAttr = obj.ctm ? ` CTM="${obj.ctm.map(fmtMm).join(' ')}"` : ''
+
   if (obj.kind === 'text') {
     const weightAttr = obj.weight && obj.weight !== 400 ? ` Weight="${obj.weight}"` : ''
     const fillTag = obj.fillColorRgb
@@ -236,7 +295,7 @@ function serializePageObject(obj: OfdPageObject): string {
     const deltaAttr = obj.deltaX && obj.deltaX.length > 0
       ? ` DeltaX="${obj.deltaX.map(fmtMm).join(' ')}"`
       : ''
-    return `      <ofd:TextObject ID="${obj.id}" Boundary="${boundary}" Font="${obj.fontId}" Size="${fmtMm(obj.sizeMm)}"${weightAttr}>${fillTag}
+    return `      <ofd:TextObject ID="${obj.id}" Boundary="${boundary}" Font="${obj.fontId}" Size="${fmtMm(obj.sizeMm)}"${weightAttr}${ctmAttr}${alphaAttr}>${fillTag}
         <ofd:TextCode X="${fmtMm(obj.textX)}" Y="${fmtMm(obj.textY)}"${deltaAttr}>${escapeXml(obj.text)}</ofd:TextCode>
       </ofd:TextObject>`
   }
@@ -244,18 +303,20 @@ function serializePageObject(obj: OfdPageObject): string {
     const strokeAttr = obj.stroke !== undefined ? ` Stroke="${obj.stroke ? 'true' : 'false'}"` : ''
     const fillAttr = obj.fill !== undefined ? ` Fill="${obj.fill ? 'true' : 'false'}"` : ''
     const lwAttr = obj.lineWidthMm !== undefined ? ` LineWidth="${fmtMm(obj.lineWidthMm)}"` : ''
+    const dashAttr = obj.dashPatternMm && obj.dashPatternMm.length > 0
+      ? ` DashPattern="${obj.dashPatternMm.map(fmtMm).join(' ')}"`
+      : ''
     const strokeTag = obj.strokeColorRgb
       ? `\n        <ofd:StrokeColor Value="${obj.strokeColorRgb.join(' ')}"/>`
       : ''
     const fillTag = obj.fillColorRgb
       ? `\n        <ofd:FillColor Value="${obj.fillColorRgb.join(' ')}"/>`
       : ''
-    return `      <ofd:PathObject ID="${obj.id}" Boundary="${boundary}"${strokeAttr}${fillAttr}${lwAttr}>${strokeTag}${fillTag}
+    return `      <ofd:PathObject ID="${obj.id}" Boundary="${boundary}"${strokeAttr}${fillAttr}${lwAttr}${dashAttr}${ctmAttr}${alphaAttr}>${strokeTag}${fillTag}
         <ofd:AbbreviatedData>${escapeXml(obj.abbreviatedData)}</ofd:AbbreviatedData>
       </ofd:PathObject>`
   }
-  const ctmAttr = obj.ctm ? ` CTM="${obj.ctm.map(fmtMm).join(' ')}"` : ''
-  return `      <ofd:ImageObject ID="${obj.id}" Boundary="${boundary}" ResourceID="${obj.resourceId}"${ctmAttr}/>`
+  return `      <ofd:ImageObject ID="${obj.id}" Boundary="${boundary}" ResourceID="${obj.resourceId}"${ctmAttr}${alphaAttr}/>`
 }
 
 export function buildPageContentXml(page: OfdPageModel): string {
