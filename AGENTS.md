@@ -26,6 +26,10 @@
 - **编码前准备（强制）**：根据任务类型加载对应技能或包内规范（技能清单见「七、技能索引」）；搜索项目中相似功能代码，参考实现模式与错误处理。
 - **思考先于编码**：不确定就问，不默默假设；有更简单方案直接指出；多义场景先列多种解释。
 - **单位铁律（强制）**：模板数据与输出纸面的样式一律禁止 `px`——布局、元素位置与几何用 `mm`，字号与边框宽度用 `pt`。CSS px 仅允许出现在设计器交互层的 DOM 量测值与面板 UI 样式中，且量测值必须经 `packages/core/src/unit-system.ts` 换算回 `mm` 才可写回模型。守卫测试 `packages/core/src/unit-system.px-rule.test.ts`；细则见 `.agents/skills/worm-print-units-standards/SKILL.md`。
+- **分层与边界铁律（强制）**：严格保持 `core` → `plugin-kit` → `canvas` → 宿主的单向依赖（详见 `.agents/skills/worm-print-architecture-standards/SKILL.md`）。`core`（除 `/browser` 外）与 `plugin-kit` 禁止引入 Vue/React/Lit；`canvas` 仅 `src/vue3/*` 允许 import `vue`，且内部严禁新增 `core/*` → `shell/*` 的反向依赖；跨包引用一律走 `package.json` 的 `exports` 子路径，严禁相对路径穿透到其他包的 `src/` 或 `dist/`。
+- **插件同权铁律（强制）**：新增设计器元素或扩展必须通过 `core/designer`（`defineElementPlugin`）与 `plugin-kit`（`defineElementUI`）双层注册表接入，严禁在 `canvas` 核心/外壳硬编码具体插件元素的分支逻辑。
+- **单一真源与禁改派生产物铁律（强制）**：严禁直接手改任何派生产物或兼容镜像（包括 `packages/echarts/dist`、`packages/canvas/src/styles/designer.css`、`packages/canvas/src/core/icons.ts` 以及各包 `dist/`）。改 ECharts 只能改 `marketplace/plugins/echarts/src`；改样式/图标只能改 `packages/core/src/styles/*` 并运行派生脚本；界面与插件文案必须走 `core/i18n`，禁止硬编码中英文。
+- **安全与同构铁律（强制）**：模板表达式求值与渲染管线严禁引入 `eval`、`new Function` 或未经净化的危险 HTML 注入；渲染与分页规则必须在 `core` 同构维护，确保浏览器预览、`render` 服务端与 `client` 客户端三端产出一致，禁止在单端写死破坏同构的私有渲染补丁。
 - **最小实现**：只写需求必需代码，不做超出需求的扩展，不为一次性代码提前抽象；每行改动都应能追溯到用户请求。
 - **外科手术式修改**：控制行为与影响面，不混入无关重构；新增、修改和直接相关调用链必须符合当前规范。
 - **存量问题边界**：本次触碰到的无用 import、无用变量、过期命名应清理；无关存量问题不默默重构，先提示风险并建议单独处理。
