@@ -18,7 +18,7 @@ export type PaperSize =
   | 'THERMAL_57' | 'THERMAL_80' | 'THERMAL_110'
   | 'CUSTOM' | 'CONTINUOUS'
 
-/** 元素所属区域（运行时标记，序列化时剥离；区域元素 left/top 相对所在区域左上角，单位 pt） */
+/** 元素所属区域（运行时标记，序列化时剥离；区域元素 left/top 相对所在区域左上角，单位 mm） */
 export type ElementZone = 'content' | 'header' | 'footer'
 
 /** 元素分页属性（非表格元素） */
@@ -77,6 +77,11 @@ export interface TemplateData {
   customHeight?: number
   /** 页面（纸张）背景色；未设置时默认白色 */
   pageBackground?: string
+  /**
+   * 分页安全设计余量（mm）：每页分页预算在内容区高度之外再预留的冗余，缺省 2。
+   * 仅固定纸生效（连续纸不分页）；只影响换页判定，不改变物理裁切与元素落位。
+   */
+  safetyMargin?: number
   /** 水印配置 */
   watermark?: WatermarkOptions
   /** 手动参考线（设计态辅助，序列化保留，渲染端忽略） */
@@ -184,8 +189,8 @@ export interface ElementRect {
 
 // ─── Excel 风格表格矩阵模型 ───
 
-/** 表格行类型：header 标题 / data 数据（全表唯一） / subtotal 当前页小计（每页末尾） / summary 整表汇总 */
-export type TableRowType = 'header' | 'data' | 'subtotal' | 'summary'
+/** 表格行类型：header 标题 / data 数据（全表唯一） / subtotal 当前页小计（每页末尾） / footer 表脚（整块原子） / summary 整表汇总 */
+export type TableRowType = 'header' | 'data' | 'subtotal' | 'footer' | 'summary'
 
 /** 单边边框样式 */
 export interface TableCellBorder {
@@ -269,7 +274,7 @@ export interface TableRow {
   id: string
   type: TableRowType
   height: number              // mm，min-height 语义
-  repeatOnPage?: boolean      // 仅 header 行有效
+  repeatOnPage?: boolean      // header / footer 行有效；footer 整块原子，不参与行切片
   cells: TableCell[]          // 长度恒等于列数
 }
 
@@ -297,6 +302,27 @@ export interface ElementBorderEdge {
   style?: string
   color?: string
 }
+
+export const DYNAMIC_OPTION_KEYS = [
+  'left', 'top', 'width', 'height',
+  'marginTop', 'marginRight', 'marginBottom', 'marginLeft',
+  'visible', 'fontSize', 'fontWeight', 'fontFamily', 'color',
+  'backgroundColor', 'textAlign', 'verticalAlign', 'lineHeight',
+  'letterSpacing', 'textFit', 'shrinkMinFontSize', 'wordWrap',
+  'keepLineBreaks', 'repeatOnEveryPage', 'fixed', 'zIndex',
+  'borderWidth', 'borderStyle', 'borderColor', 'borders',
+  'contentPaddingLeft', 'contentPaddingTop', 'contentPaddingRight', 'contentPaddingBottom',
+  'textDecoration', 'src', 'formatter', 'rotate',
+  'textType', 'barcodeType', 'barWidth', 'barQuietZone', 'barHeight', 'barAutoWidth',
+  'showBarcodeText', 'printerDpi', 'qrCodeLevel', 'qrQuietZone',
+  'fit', 'objectPosition', 'fitScale', 'maxWidth', 'maxHeight', 'hideTitle',
+  'longTextIndent', 'tableDefaultFontSize', 'tableDefaultFontFamily',
+  'tableDefaultColor', 'tableDefaultPadding', 'tableDefaultBorders',
+  'flowColumns', 'flowRowHeight', 'flowGapX', 'flowAutoSpan', 'flowMaxSpan',
+  'flowLayoutMode', 'flowPaddingTop', 'flowPaddingRight', 'flowPaddingBottom', 'flowPaddingLeft',
+] as const
+
+export type DynamicOptionKey = typeof DYNAMIC_OPTION_KEYS[number]
 
 /** 元素选项（序列化到 JSON） */
 export interface ElementOptions {
@@ -338,9 +364,9 @@ export interface ElementOptions {
    * 同时仍按框宽自动换行。与「自动换行」互斥让位——`wordWrap === false` 时本档不出声明（单行优先）。
    */
   keepLineBreaks?: boolean
-  /** 每页重复：首页保留设计 top；续页将整组重复元素归一到页眉底部 0 起排并保持相对间距，正文接在重复区后并扣减其预算；不参与编组或跟随区，表格/动态列表完整重复，连续纸仅输出一次 */
+  /** 每页重复：首页保留设计 top；续页将整组重复元素归一到页眉底部 0 起排并保持相对间距，正文接在重复区后并扣减其预算；不参与编组或尾元素预检，表格/动态列表完整重复，连续纸仅输出一次 */
   repeatOnEveryPage?: boolean
-  /** 固定：每页保持首页设计 top/left，不参与正文分页结算、编组或跟随区；连续纸仅输出一次。与每页重复同时开启时优先固定 */
+  /** 固定：每页保持首页设计 top/left，不参与正文分页结算、编组或尾元素预检；连续纸仅输出一次。与每页重复同时开启时优先固定 */
   fixed?: boolean
   locked?: boolean
   /** 元素可见性（图层面板切换） */
@@ -350,6 +376,7 @@ export interface ElementOptions {
   borderColor?: string
   /** 元素分边边框（pt 口径）：在整圈三字段之上逐边覆盖；未设整圈时仅这些边生效 */
   borders?: Partial<Record<ElementBorderSide, ElementBorderEdge>>
+  /** 内容内边距（mm 口径，与 option-meta 声明一致） */
   contentPaddingLeft?: number
   contentPaddingTop?: number
   contentPaddingRight?: number
@@ -408,7 +435,7 @@ export interface ElementOptions {
    * 元素级旋转角（度，围绕元素中心，归一化到 [0,360)；0/未设即不旋转）。
    * 渲染走 CSS 独立属性 rotate（不占 transform，避免与设计器拖拽冲突）。
    * 分页/连续纸按旋转后 AABB 结算（见 render/rotation.ts）。
-   * table、flowList、跟随区元素与条码非直角档（低 dpi 渲染端）忽略本值。
+   * table、flowList 与条码非直角档（低 dpi 渲染端）忽略本值。
    */
   rotate?: number
   zIndex?: number
@@ -439,6 +466,8 @@ export interface ElementOptions {
   formatter?: string
   styler?: string
   rowStyler?: string
+  /** 属性动态规则：键为允许的渲染属性，值为不带花括号的纯表达式 */
+  dynamic?: Partial<Record<DynamicOptionKey, string>>
   // 长文本特有：首行缩进，单位 em（随字号，textFit='shrink' 缩小后缩进同步变窄）
   longTextIndent?: number
   // ─── 流式列表（flowList）特有 ───
@@ -506,14 +535,18 @@ export interface WatermarkOptions {
   color?: string
   /** 透明度 */
   opacity?: number
+  /** 字号（pt，默认 12，范围 8–72；与平铺瓦片尺寸相互独立） */
+  fontSize?: number
   /** 显示时间戳 */
   timestamp?: boolean
   /** 时间格式（timestamp=true 时使用，token 支持 YYYY/MM/DD/HH/mm/ss） */
   format?: string
-  /** 平铺瓦片宽度（px，控制水印密度：越小越密，默认 260，下限 140） */
+  /** 平铺瓦片宽度（mm，控制水印密度：越小越密，默认 68.7917，下限 37.0417） */
   tileWidth?: number
-  /** 平铺瓦片高度（px，控制水印密度：越小越密，默认 180，下限 100） */
+  /** 平铺瓦片高度（mm，控制水印密度：越小越密，默认 47.625，下限 26.4583） */
   tileHeight?: number
+  /** 瓦片尺寸的单位标记；缺省按 px 解析（历史模板），迁移后写 'mm' */
+  tileUnit?: 'px' | 'mm'
 }
 
 /** 运行时元素（设计器中带状态） */

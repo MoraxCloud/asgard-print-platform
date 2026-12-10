@@ -1,4 +1,5 @@
 // 标尺刻度纯函数：步长选择与可见范围刻度生成
+import { mmToPx } from './units.js'
 
 /** 视口固定尺条厚度（px），CanvasArea 布局与左上角块共用 */
 export const RULER_THICKNESS = 22
@@ -21,7 +22,7 @@ const STEP_SEQUENCE = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000] as const
  * @param targetPx 主刻度之间的目标屏幕间距（px）
  */
 export function chooseMajorStepMM(scale: number, targetPx = 64): number {
-  const pxPerMM = scale * (96 / 25.4)
+  const pxPerMM = scale * mmToPx(1)
   for (const step of STEP_SEQUENCE) {
     if (step * pxPerMM >= targetPx) return step
   }

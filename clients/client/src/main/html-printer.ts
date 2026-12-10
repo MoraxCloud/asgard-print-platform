@@ -13,10 +13,11 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { millimetersToMicrometers } from '@worm-print-platform/core'
+import { ensurePrintCsp, millimetersToMicrometers } from '@worm-print-platform/core'
 import type { PrintOptions } from '@worm-print-platform/core/client'
 import { ProtocolFailure } from './protocol-error.js'
 import type { Logger } from './logger.js'
+import { TEMPLATE_WINDOW_WEB_PREFERENCES } from './template-window.js'
 
 /** 隐藏窗口载入 HTML 的临时目录（与 core driver 的目录分开，避免互相清理） */
 const HTML_HOST_DIR = join(tmpdir(), 'worm-print-client-html')
@@ -134,12 +135,13 @@ export async function printHtmlDocument(
   options: WebPrintOptions,
   logger?: Pick<Logger, 'info' | 'warn' | 'error' | 'debug'>,
 ): Promise<void> {
+  const safeHtml = ensurePrintCsp(html)
   mkdirSync(HTML_HOST_DIR, { recursive: true })
   const file = join(HTML_HOST_DIR, `${randomUUID()}.html`)
-  writeFileSync(file, html, 'utf8')
+  writeFileSync(file, safeHtml, 'utf8')
   const win = new BrowserWindow({
     show: false,
-    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
+    webPreferences: TEMPLATE_WINDOW_WEB_PREFERENCES,
   })
   try {
     await win.loadFile(file)

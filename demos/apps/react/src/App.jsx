@@ -4,18 +4,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createDefaultTemplate } from '@worm-print-platform/canvas'
 import { SAMPLES } from './templates'
+import { CHART_SAMPLES } from './templates-chart'
+import { pinDocumentBase, sampleIdFromPath, syncSampleUrl } from './sample-url'
 import TemplateGalleryDialog from './components/TemplateGalleryDialog'
 import CustomDataDialog from './components/CustomDataDialog'
 import ConfigDialog from './components/ConfigDialog'
 import PrintOutputDialog from './components/PrintOutputDialog'
 import { createPreviewZoom, renderInBrowser, writeHtmlToFrame } from './browser-render'
 import { createTemplateSession } from './mcp-session'
+import { EXPORT_FORMATS, exportDocument } from './export-plugins'
 
 /**
  * 宿主基址：模板里的相对路径图片（/images/xxx）按它拼接。
  * import.meta.env.BASE_URL 在 vite build 时注入正确前缀（Pages: /worm-print-platform/canvas/react/）。
  */
 const BASE_URL = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, '')
+
+/** 示例 id 表：地址末段命中其中之一即视为分享的模板，见 ./sample-url.js */
+const SAMPLE_LIBRARY = [...SAMPLES, ...CHART_SAMPLES]
+const SAMPLE_IDS = SAMPLE_LIBRARY.map(sample => sample.id)
+/** 分享地址的宿主基址：dev 为 /，Pages 为 /worm-print-platform/canvas/react/ */
+const SAMPLE_BASE = import.meta.env.BASE_URL
+pinDocumentBase(SAMPLE_BASE)
 
 /**
  * 宿主互跳链接：dev 时各宿主独立 localhost 端口，Pages 时同域不同子路径。
@@ -136,6 +146,8 @@ export default function App() {
   }
 
   // ────────────────── 链路一：浏览器渲染预览 + 浏览器打印 ──────────────────
+  // 导出插件：PDF / OFD（import 即注册，见 src/export-plugins.js）
+  const [exportingFormat, setExportingFormat] = useState('')
   const [previewVisible, setPreviewVisible] = useState(false)
   const [previewPages, setPreviewPages] = useState(0)
   const [previewLoading, setPreviewLoading] = useState(false)
@@ -256,6 +268,25 @@ export default function App() {
   }, [assertTilingValid, openPreview])
 
   // ────────────────── 顶栏：模板导入 / 导出 / 清空 ──────────────────
+  /** 走导出插件链路：同一份模板与数据，按格式交给已注册插件生成文件并下载 */
+  async function onExportFile(format) {
+    if (exportingFormat) return
+    const json = designerRef.current?.getTemplateJson?.()
+    if (!json) {
+      alert('当前没有可导出的模板')
+      return
+    }
+    setExportingFormat(format)
+    try {
+      const result = await exportDocument(format, JSON.parse(json), printData, BASE_URL)
+      console.log('[demo] 导出完成：', result.filename)
+    } catch (error) {
+      alert(error.message)
+    } finally {
+      setExportingFormat('')
+    }
+  }
+
   function onExportTemplate() {
     if (!assertTilingValid()) return
     const json = designerRef.current?.getTemplateJson?.()
@@ -394,12 +425,17 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 进入页面自动载入第一个示例，并挂上设计器事件
+  // 进入页面按地址载入示例（路径末段命中 id 时直达，否则沿用第一个示例），并挂上设计器事件
   useEffect(() => {
-    applySample(SAMPLES[0])
+    applySample(SAMPLE_LIBRARY.find(sample => sample.id === sampleIdFromPath(window.location.pathname, SAMPLE_IDS)) ?? SAMPLES[0])
     console.log('[demo] 设计器已挂载：registerAll() 在 main.jsx 调用一次，React 原生放行自定义元素')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // 地址同步：切换示例后把 id 写回路径，复制地址即可直达该模板
+  useEffect(() => {
+    if (currentSample) syncSampleUrl(SAMPLE_BASE, currentSample.id)
+  }, [currentSample])
 
   return (
     <div className="demo-app">
@@ -426,6 +462,15 @@ export default function App() {
         <span className="demo-ou" data-overflow-unit="custom"><button type="button" className="demo-print-btn" onClick={() => setCustomDialogVisible(true)}>自定义字段与数据</button></span>
         <span className="demo-ou" data-overflow-unit="gallery"><button type="button" className="demo-print-btn" onClick={() => setGalleryVisible(true)}>加载示例</button></span>
         <span className="demo-ou" data-overflow-unit="export"><button type="button" className="demo-print-btn" onClick={onExportTemplate}>导出模板</button></span>
+        {EXPORT_FORMATS.map(item => (
+          <span key={item.format} className="demo-ou" data-overflow-unit={`export-${item.format}`}><button
+            type="button"
+            className="demo-print-btn"
+            disabled={!!exportingFormat}
+            title={`通过 @worm-print-platform/plugin-export-${item.format} 生成文件`}
+            onClick={() => onExportFile(item.format)}
+          >{exportingFormat === item.format ? '导出中…' : item.label}</button></span>
+        ))}
         <span className="demo-ou" data-overflow-unit="import"><button type="button" className="demo-print-btn" onClick={() => fileInputRef.current?.click()}>导入模板</button></span>
         <span className="demo-ou" data-overflow-unit="clear"><button type="button" className="demo-print-btn" onClick={onClearTemplate}>清空</button></span>
         <span className="demo-ou" data-overflow-unit="batch"><label
@@ -448,6 +493,9 @@ export default function App() {
           <div className="demo-more-item" data-unit="clear"><span className="demo-more-slot" data-overflow-slot="clear"></span></div>
           <div className="demo-more-item" data-unit="import"><span className="demo-more-slot" data-overflow-slot="import"></span></div>
           <div className="demo-more-item" data-unit="export"><span className="demo-more-slot" data-overflow-slot="export"></span></div>
+          {EXPORT_FORMATS.map(item => (
+            <div key={item.format} className="demo-more-item" data-unit={`export-${item.format}`}><span className="demo-more-slot" data-overflow-slot={`export-${item.format}`}></span></div>
+          ))}
           <div className="demo-more-item" data-unit="custom"><span className="demo-more-slot" data-overflow-slot="custom"></span></div>
           <div className="demo-more-item" data-unit="batch"><span className="demo-more-slot" data-overflow-slot="batch"></span></div>
           <div className="demo-more-item" data-unit="gallery"><span className="demo-more-slot" data-overflow-slot="gallery"></span></div>

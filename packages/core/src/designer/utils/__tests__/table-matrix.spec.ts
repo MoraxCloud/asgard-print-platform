@@ -6,9 +6,11 @@ import {
   normalizeSelection, canMergeReason, mergeCells, splitCells,
   insertRow, deleteRow, insertCol, deleteCol, setRowType, applyBorderPreset, setCellBorderEdge, resolveCellBorderDisplay,
   syncTableElementSize, resolveCellBorderCss, GHOST_BORDER_CSS,
-  clampResizedColumnWidth, MIN_COL_WIDTH_MM, setHeaderRepeat,
+  clampResizedColumnWidth, MIN_COL_WIDTH_MM, MIN_ROW_HEIGHT_MM, scaleTableMatrix, setHeaderRepeat, setFooterRepeat,
   collectWritableCells, resolveCellGroupMode, resolveSharedCellType,
 } from '../table-matrix.js'
+import { bindData } from '../../../render/data-binder.js'
+import { paginate } from '../../../render/pagination-engine.js'
 
 /** 构造 rows×cols 全 header 矩阵 */
 function makeRows(r: number, c: number): TableRow[] {
@@ -192,6 +194,51 @@ describe('行类型约束 setRowType', () => {
     expect(setRowType(rows, 3, 'summary')).toBeNull()
     expect(rows.map(r => r.type)).toEqual(['header', 'data', 'subtotal', 'summary'])
   })
+
+  it('footer 必须在 data 之后', () => {
+    const rows = makeTypedRows(['header', 'header', 'header'], 2)
+    expect(setRowType(rows, 2, 'footer')).toContain('数据行')
+  })
+
+  it('footer 位于 data 之后可正常设置', () => {
+    const rows = makeTypedRows(['header', 'data', 'header'], 2)
+    expect(setRowType(rows, 2, 'footer')).toBeNull()
+    expect(rows[2]!.type).toBe('footer')
+  })
+
+  it('footer 行必须连续（中间夹其他类型时拒绝）', () => {
+    const rows = makeTypedRows(['header', 'data', 'footer', 'subtotal', 'footer'], 2)
+    expect(setRowType(rows, 4, 'footer')).toContain('连续')
+  })
+
+  it('subtotal 必须在 footer 之前', () => {
+    const rows = makeTypedRows(['header', 'data', 'footer', 'footer'], 2)
+    expect(setRowType(rows, 3, 'subtotal')).toContain('表脚之前')
+  })
+
+  it('summary 必须在 footer 之前', () => {
+    const rows = makeTypedRows(['header', 'data', 'footer', 'footer'], 2)
+    expect(setRowType(rows, 3, 'summary')).toContain('表脚之前')
+  })
+
+  it('footer 可以位于 summary 之后（表脚是最后一段）', () => {
+    const rows = makeTypedRows(['header', 'data', 'summary', 'summary'], 2)
+    expect(setRowType(rows, 3, 'footer')).toBeNull()
+    expect(rows.map(r => r.type)).toEqual(['header', 'data', 'summary', 'footer'])
+  })
+
+  it('footer 之后不能再有其他行', () => {
+    const rows = makeTypedRows(['header', 'data', 'summary', 'header'], 2)
+    expect(setRowType(rows, 2, 'footer')).toContain('最后一段')
+  })
+
+  it('setFooterRepeat 作用于整块 footer 行', () => {
+    const rows = makeTypedRows(['header', 'data', 'footer', 'footer'], 2)
+    setFooterRepeat(rows, true)
+    expect(rows.filter(r => r.type === 'footer').every(r => r.repeatOnPage === true)).toBe(true)
+    setFooterRepeat(rows, false)
+    expect(rows.filter(r => r.type === 'footer').every(r => r.repeatOnPage === false)).toBe(true)
+  })
 })
 
 describe('边框预设 applyBorderPreset', () => {
@@ -337,6 +384,14 @@ describe('表头区「每页重复」继承与联动', () => {
     expect(rows[3]!.repeatOnPage).toBeUndefined()
   })
 
+  it('insertRow 在表脚区插入的新行继承相邻表脚行的 repeatOnPage', () => {
+    const rows = makeTypedRows(['data', 'footer', 'footer'], 2)
+    rows[1]!.repeatOnPage = true
+    insertRow(rows, 1, 'below')
+    expect(rows[2]!.type).toBe('footer')
+    expect(rows[2]!.repeatOnPage).toBe(true)
+  })
+
   it('setRowType 改为 header 时继承相邻 header 行的设置', () => {
     const rows = makeTypedRows(['header', 'data', 'summary'], 2)
     rows[0]!.repeatOnPage = true
@@ -478,5 +533,158 @@ describe('单元格台单/多选判定：只有单个可写格才回显单格配
     expect(resolveSharedCellType(rows(['barcode', 'barcode']), rect2)).toBe('barcode')
     expect(resolveSharedCellType(rows(['barcode', undefined]), rect2)).toBeNull()
     expect(resolveSharedCellType(rows(['image', 'image']), rect2)).toBe('image')
+  })
+})
+
+describe('scaleTableMatrix 表格整体缩放', () => {
+  it('等比分摊且最大余数法保证总和精确等于量化目标（除不尽小数 3 列分 100 / 101）', () => {
+    const src = {
+      tableColWidths: [50, 50, 50],
+      tableRows: makeRows(3, 3),
+    }
+    const r100 = scaleTableMatrix(src, 100, 30)
+    expect(r100.width).toBe(100)
+    expect(Math.round(r100.tableColWidths.reduce((s, w) => s + w, 0) * 10) / 10).toBe(100)
+    expect(r100.tableColWidths).toEqual([33.4, 33.3, 33.3])
+    expect(r100.height).toBe(30)
+    expect(r100.tableRows.map(r => r.height)).toEqual([10, 10, 10])
+
+    const r101 = scaleTableMatrix(src, 101, 25)
+    expect(r101.width).toBe(101)
+    expect(Math.round(r101.tableColWidths.reduce((s, w) => s + w, 0) * 10) / 10).toBe(101)
+    expect(r101.tableColWidths).toEqual([33.7, 33.7, 33.6])
+    expect(r101.height).toBe(25)
+    expect(r101.tableRows.map(r => r.height)).toEqual([8.4, 8.3, 8.3])
+  })
+
+  it('缩小触底：目标低于下限和时返回下限和；部分列触底时未触底列保持原比例', () => {
+    const src = {
+      tableColWidths: [10, 40, 80],
+      tableRows: makeRows(4, 3),
+    }
+    // 低于 3*5=15 与 4*3=12
+    const floorRes = scaleTableMatrix(src, 8, 5)
+    expect(floorRes.tableColWidths).toEqual([MIN_COL_WIDTH_MM, MIN_COL_WIDTH_MM, MIN_COL_WIDTH_MM])
+    expect(floorRes.width).toBe(15)
+    expect(floorRes.tableRows.map(r => r.height)).toEqual([
+      MIN_ROW_HEIGHT_MM, MIN_ROW_HEIGHT_MM, MIN_ROW_HEIGHT_MM, MIN_ROW_HEIGHT_MM,
+    ])
+    expect(floorRes.height).toBe(12)
+
+    // 部分列触底（10mm 列缩到 5mm 后冻结，剩余 30mm 按 40:80 = 1:2 分配 → 10 和 20）
+    const partial = scaleTableMatrix(src, 35, 24)
+    expect(partial.width).toBe(35)
+    expect(partial.tableColWidths).toEqual([5, 10, 20])
+  })
+
+  it('存量低于下限的列/行保护为 min(标准下限, 原值)，不强行拉宽', () => {
+    const rows = makeRows(2, 2)
+    rows[0]!.height = 2
+    rows[1]!.height = 8
+    const res = scaleTableMatrix({ tableColWidths: [3, 40], tableRows: rows }, 6, 4)
+    expect(res.tableColWidths).toEqual([3, 5])
+    expect(res.width).toBe(8)
+    expect(res.tableRows.map(r => r.height)).toEqual([2, 3])
+    expect(res.height).toBe(5)
+  })
+
+  it('宽度上限：maxWidth < 当前列宽和时不强制收缩也不再增长；maxWidth >= 当前和时仅封顶增长', () => {
+    const src = { tableColWidths: [60, 60], tableRows: makeRows(2, 2) }
+    const growBlocked = scaleTableMatrix(src, 150, 16, 100)
+    expect(growBlocked.width).toBe(120)
+    expect(growBlocked.tableColWidths).toEqual([60, 60])
+
+    const shrinkAllowed = scaleTableMatrix(src, 90, 16, 100)
+    expect(shrinkAllowed.width).toBe(90)
+    expect(shrinkAllowed.tableColWidths).toEqual([45, 45])
+
+    const capped = scaleTableMatrix(src, 220, 16, 180)
+    expect(capped.width).toBe(180)
+    expect(capped.tableColWidths).toEqual([90, 90])
+  })
+
+  it('单维目标与当前和在 0.1mm 内相等时原样返回，不改写另一维；行浅拷贝且 cells 引用不变', () => {
+    const rows = makeRows(2, 2)
+    const src = { tableColWidths: [40.25, 59.75], tableRows: rows }
+    const heightOnly = scaleTableMatrix(src, 100.04, 30)
+    expect(heightOnly.tableColWidths).toEqual([40.25, 59.75])
+    expect(heightOnly.width).toBe(100)
+    expect(heightOnly.height).toBe(30)
+    expect(heightOnly.tableRows[0]).not.toBe(rows[0])
+    expect(heightOnly.tableRows[0]!.cells).toBe(rows[0]!.cells)
+    // 不修改入参
+    expect(rows[0]!.height).toBe(8)
+  })
+
+  it('空矩阵不报错；缩放后再调 syncTableElementSize 不改变 width/height', () => {
+    expect(scaleTableMatrix({}, 100, 50)).toEqual({ width: 0, height: 0, tableColWidths: [], tableRows: [] })
+    const src = { tableColWidths: [30, 40, 50], tableRows: makeRows(3, 3) }
+    const scaled = scaleTableMatrix(src, 137, 41)
+    const opts = { left: 0, top: 0, ...scaled }
+    syncTableElementSize(opts)
+    expect(opts.width).toBe(scaled.width)
+    expect(opts.height).toBe(scaled.height)
+  })
+
+  it('分页回归：行高整体放大后导致跨页续页，尾元素落位跟随变化', () => {
+    const baseTable = createDefaultTable()
+    // 构造 6 条数据，先按 8mm 行高放得下，再按整体高度放大到 120mm 触发跨页
+    const items = Array.from({ length: 6 }, (_, i) => ({ name: `物料${i + 1}` }))
+    baseTable.rows[1]!.dataSource = 'items'
+    baseTable.rows[1]!.cells[0]!.formatter = '{name}'
+    const makeTpl = (rows: TableRow[], colWidths: number[]) => ({
+      paperSize: 'CUSTOM' as const,
+      customWidth: 160,
+      customHeight: 110,
+      orientation: 'portrait' as const,
+      margins: { top: 5, right: 5, bottom: 5, left: 5 },
+      header: { height: 0, elements: [] },
+      footer: { height: 0, elements: [] },
+      elements: [
+        {
+          id: 'tbl-1',
+          type: 'table' as const,
+          options: {
+            left: 0, top: 0,
+            width: colWidths.reduce((s, w) => s + w, 0),
+            height: rows.reduce((s, r) => s + r.height, 0),
+            tableColWidths: colWidths,
+            tableRows: rows,
+          },
+        },
+        {
+          id: 'tail-1',
+          type: 'text' as const,
+          options: { left: 0, top: 45, width: 80, height: 8, formatter: '尾部签字' },
+        },
+      ],
+    })
+    const measureFromBound = (bound: ReturnType<typeof bindData>) => {
+      const m = new Map<string, { id: string; measuredHeight: number; measuredRowHeights?: number[]; repeatHeaderHeight?: number }>()
+      for (const el of bound.elements) {
+        const o = el.options as Record<string, unknown>
+        const renderRows = Array.isArray(o._renderRows) ? (o._renderRows as Array<{ height?: number }>) : undefined
+        if (renderRows?.length) {
+          const hs = renderRows.map(r => Number(r.height ?? 8))
+          m.set(el.id, { id: el.id, measuredHeight: hs.reduce((s, v) => s + v, 0), measuredRowHeights: hs, repeatHeaderHeight: hs[0] ?? 0 })
+        } else {
+          m.set(el.id, { id: el.id, measuredHeight: Number(o.height ?? 8) })
+        }
+      }
+      return m
+    }
+
+    const boundSmall = bindData(makeTpl(baseTable.rows, baseTable.colWidths), { items })
+    const pagesSmall = paginate(boundSmall, measureFromBound(boundSmall))
+
+    const scaled = scaleTableMatrix({ tableColWidths: baseTable.colWidths, tableRows: baseTable.rows }, 150, 96)
+    const boundLarge = bindData(makeTpl(scaled.tableRows, scaled.tableColWidths), { items })
+    const pagesLarge = paginate(boundLarge, measureFromBound(boundLarge))
+
+    expect(pagesSmall.length).toBe(1)
+    expect(pagesLarge.length).toBeGreaterThan(1)
+    // 尾元素跟在表格最后一页之后
+    const tailOnLast = pagesLarge[pagesLarge.length - 1]!.sections.some(s => s.elementId === 'tail-1')
+    expect(tailOnLast).toBe(true)
   })
 })

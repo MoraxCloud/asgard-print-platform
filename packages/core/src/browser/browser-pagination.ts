@@ -3,6 +3,7 @@ import { createBrowserPrintRuntime } from './browser-runtime.js'
 import { prepareDocument } from '../print/pipeline.js'
 import type {
   CodeRenderer,
+  DynamicDiagnostic,
   ElementRenderers,
   MultiPageTemplateData,
   PageLayout,
@@ -26,6 +27,7 @@ export interface BrowserRenderResult {
   copies: number
   /** 批量时每份纸张尺寸（连续纸各份高度可能不同） */
   copyPaperMm?: { width: number; height: number }[]
+  diagnostics?: DynamicDiagnostic[]
 }
 
 export interface BrowserRenderOptions {
@@ -37,6 +39,10 @@ export interface BrowserRenderOptions {
    * 传值则拼在该基址上，供字体与页面不同源的宿主使用。
    */
   fontBaseUrl?: string
+  /** 是否启用本机已装同名体优先；缺省 false */
+  preferInstalledFonts?: boolean
+  /** 宿主探测到的本机已装字体族名；为空表示全部保留 URL 字体 */
+  installedFontFamilies?: readonly string[]
   /** 调用方提供的图表渲染器（浏览器端覆盖语义）；缺省走会话注入 */
   /**
    * 通用扩展元素渲染器（按元素类型索引）：缺省由打印管线按插件注册表自动收集。
@@ -65,6 +71,8 @@ export async function renderHtmlPages(
       printData,
       baseUrl,
       fontBaseUrl: options?.fontBaseUrl ?? '',
+      preferInstalledFonts: options?.preferInstalledFonts,
+      installedFontFamilies: options?.installedFontFamilies,
       paperHeightMm: options?.paperHeightMm,
       codeRenderer,
       renderers: options?.renderers,
@@ -80,5 +88,6 @@ export async function renderHtmlPages(
     continuous: prepared.continuous,
     copies: prepared.copies,
     copyPaperMm: prepared.copyPaperMm,
+    diagnostics: prepared.diagnostics,
   }
 }

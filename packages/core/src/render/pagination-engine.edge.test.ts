@@ -90,7 +90,7 @@ describe('极限：编组单元', () => {
       el('b', 520, 20, { groupId: 'g1' }),
       el('c', 600, 10, { groupId: 'g2' }),
       el('d', 610, 15, { groupId: 'g2' }),
-      el('z', 700, 10, { groupId: 'solo' }), // 单成员组：不成为表格跟随区候选，按独立单元排布
+      el('z', 700, 10, { groupId: 'solo' }), // 单成员组：按独立单元排布
     ])
     const m = measureTable(Array(8).fill(50), 0)
     withFree(m, [['a', 10], ['b', 20], ['c', 10], ['d', 15], ['z', 10]])
@@ -129,7 +129,7 @@ describe('极限：编组单元', () => {
 })
 
 describe('极限：表格病态输入', () => {
-  it('rowspan 行组高于整页 → 溢出单页容纳，后续元素归入跟随区不丢件', () => {
+  it('rowspan 行组高于整页 → 溢出单页容纳，后续元素不丢件', () => {
     // 行 0-1 同组（rowspan=2）高 400 > 275：空页防御让其溢出留在页 0，不拆组不死循环
     const t = tpl([
       tableEl([
@@ -145,9 +145,9 @@ describe('极限：表格病态输入', () => {
     const firstSlice = pages[0].sections[0] as any
     expect(firstSlice.startRow).toBe(0)
     expect(firstSlice.endRow).toBeGreaterThanOrEqual(2)
-    // z 未丢失：作为表格跟随成员出现在某页 flow-group 的 followElementIds
+    // z 未丢失：作为普通流式元素出现在某页
     const allSections = pages.flatMap(p => p.sections as any[])
-    expect(allSections.some(s => s.followElementIds?.includes('z'))).toBe(true)
+    expect(allSections.some(s => s.elementId === 'z')).toBe(true)
   })
 
   it('重复表头恰占满预算（275）不抛错；276 抛错', () => {
@@ -172,9 +172,10 @@ describe('极限：表格病态输入', () => {
         if (s.renderTop !== undefined) expect(Number.isFinite(s.renderTop)).toBe(true)
       }
     }
-    // zero/after 归入跟随区：整组随 flow-group 出页，成员齐全不丢件
-    const follow = (pages.flatMap(p => p.sections) as any[]).find(s => s.type === 'flow-group')
-    expect(follow.followElementIds).toEqual(expect.arrayContaining(['zero', 'after']))
+    // zero/after 作为普通元素出现，不丢件
+    const all = pages.flatMap(p => p.sections) as any[]
+    expect(all.some(s => s.elementId === 'zero')).toBe(true)
+    expect(all.some(s => s.elementId === 'after')).toBe(true)
   })
 
   it('静态 summary 行按普通行参与切片（动态汇总行才抽离为页尾）', () => {
@@ -263,5 +264,29 @@ describe('极限：预算边界与 keepWithNext', () => {
     const topOf = (id: string) => second.find(s => s.elementId === id)!.renderTop
     expect(topOf('rect')).toBe(0)
     expect(topOf('text') - topOf('rect')).toBeCloseTo(5.8, 6)
+  })
+})
+
+describe('极限：表格尾元素与小计行记账', () => {
+  it('表格跨页时尾元素按末片实底落位：小计行高度计入实底，不压住小计/汇总行', () => {
+    // 内容区 80×50（自定义纸 70 高 − 上下边距 20）：6 个 10mm 数据行 + 6mm 小计 + 5mm 汇总
+    const t = tplCustom(70, [
+      tableEl(
+        [
+          { height: 10 }, { height: 10 }, { height: 10 }, { height: 10 }, { height: 10 }, { height: 10 },
+          { height: 6, type: 'subtotal' }, { height: 5, type: 'summary' },
+        ],
+        { width: 60, height: 21, tableColWidths: [60], _subtotalTemplates: [{}], _summaryRows: [{}] },
+      ),
+      // 尾元素：设计上位于表格设计底边（21）之下 1mm
+      el('tail', 22, 4),
+    ])
+    const m = measureTable([10, 10, 10, 10, 10, 10, 6, 5], 0)
+    m.set('tail', { id: 'tail', measuredHeight: 4 })
+    const pages = paginate(t, m)
+    const tail = pages.flatMap(p => p.sections as any[]).filter(s => s.elementId === 'tail')
+    expect(tail).toHaveLength(1)
+    // 第 2 页实底 = 2 个数据行(20) + 小计(6) + 汇总(5) = 31；尾元素保持 1mm 设计间隙 → 32
+    expect(tail[0].renderTop).toBe(32)
   })
 })

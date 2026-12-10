@@ -4,7 +4,7 @@ import { applyTextFit } from './text-fit-dom.js'
 import type { CodeSpec, RawMeasurement } from '../print/types.js'
 
 /** 执行器版本：注入失败时用于日志定位产物不匹配 */
-export const EXECUTOR_VERSION = '2'
+export const EXECUTOR_VERSION = '3'
 
 export { applyTextFit, fitTextNode } from './text-fit-dom.js'
 

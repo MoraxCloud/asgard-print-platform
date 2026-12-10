@@ -1,6 +1,6 @@
 {
   "name": "@worm-print-platform/demo-print",
-  "version": "1.6.5",
+  "version": "1.6.8",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,6 +14,8 @@
     "@worm-print-platform/canvas": "file:../../../packages/canvas",
     "@worm-print-platform/core": "file:../../../packages/core",
     "@worm-print-platform/echarts": "file:../../../packages/echarts",
+    "@worm-print-platform/plugin-export-ofd": "file:../../../marketplace/plugins/export-ofd",
+    "@worm-print-platform/plugin-export-pdf": "file:../../../marketplace/plugins/export-pdf",
     "@worm-print-platform/plugin-kit": "file:../../../packages/plugin-kit",
     "axios": "^1.21.0",
     "element-plus": "^2.14.0",

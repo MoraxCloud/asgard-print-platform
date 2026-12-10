@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // common 侧元素级旋转归属门禁（与 Vue 3 轨 成对实现，判据一律取 core 单点）：
-// 契约四 —— table/flowList 与表格跟随区成员：渲染不转、属性台不出「旋转」行；
+// 契约四 —— table/flowList：渲染不转、属性台不出「旋转」行；
 // 契约五 —— barcode/qrcode 无 ≥385dpi 承诺时自由角度置灰，只留 90° 步进。
 import { describe, it, expect } from 'vitest'
 import { DesignerStore } from '../../core/store'
@@ -9,7 +9,6 @@ import { render } from '../../core/h'
 import type { ShellCtx, ShellState } from '../controls'
 import { renderPropertyPanel } from '../property-panel'
 import { renderDesignElement, elementStyle } from '../elements'
-import { collectFollowMemberIds } from '@worm-print-platform/core/designer'
 import type { ElementType } from '@worm-print-platform/core/designer'
 
 /** 表格（设计底部 = top 10 + max(height 24, 行高和 16) = 34）+ 其下方的跟随成员 + 横向零交集元素 */
@@ -51,9 +50,8 @@ const hasRotateRow = (host: HTMLElement) =>
 
 function paintElement(store: DesignerStore, index: number): HTMLElement {
   const ctx = makeCtx(store)
-  const followIds = collectFollowMemberIds(store.elements)
   const host = document.createElement('div')
-  render(renderDesignElement(ctx, store.elements[index]!, followIds), host)
+  render(renderDesignElement(ctx, store.elements[index]!), host)
   return host
 }
 
@@ -62,8 +60,8 @@ describe('本包 属性台旋转行归属（契约四）', () => {
     expect(hasRotateRow(paintPanel(buildStore(), 0))).toBe(false)
   })
 
-  it('表格跟随区成员不出「旋转」行（出纸忽略其 rotate）', () => {
-    expect(hasRotateRow(paintPanel(buildStore(), 1))).toBe(false)
+  it('表格下方普通元素照常出「旋转」行', () => {
+    expect(hasRotateRow(paintPanel(buildStore(), 1))).toBe(true)
   })
 
   it('与表格横向零交集的元素照常出行', () => {
@@ -105,9 +103,9 @@ describe('本包 码类斜角置灰（契约五）', () => {
 })
 
 describe('本包 画布旋转与出纸同口径', () => {
-  it('跟随区成员不写 rotate（画布所见 = 出纸不转）', () => {
+  it('表格下方普通元素照常写 rotate', () => {
     const host = paintElement(buildStore(), 1)
-    expect(host.querySelector('.print-element')?.getAttribute('style') ?? '').not.toContain('rotate')
+    expect(host.querySelector('.print-element')?.getAttribute('style') ?? '').toContain('rotate: 45deg')
   })
 
   it('非成员元素照常写 rotate', () => {

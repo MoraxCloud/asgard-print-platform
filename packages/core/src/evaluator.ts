@@ -71,6 +71,9 @@ function evalIdent(name: string, context: Record<string, any>, functions: Record
 
 function evalBinary(node: { op: string; left: ASTNode; right: ASTNode }, context: Record<string, any>, functions: Record<string, ExprFunction>): any {
   const left = evaluate(node.left, context, functions)
+  if (node.op === '&&') return left ? evaluate(node.right, context, functions) : left
+  if (node.op === '||') return left ? left : evaluate(node.right, context, functions)
+  if (node.op === '??') return left == null ? evaluate(node.right, context, functions) : left
   const right = evaluate(node.right, context, functions)
 
   switch (node.op) {
@@ -89,8 +92,6 @@ function evalBinary(node: { op: string; left: ASTNode; right: ASTNode }, context
     case '!=': return left != right
     case '===': return left === right
     case '!==': return left !== right
-    case '&&': return left && right
-    case '||': return left || right
     default:
       throw new Error(tr('diagnostic.evaluator.unknownOperator', { op: node.op }))
   }

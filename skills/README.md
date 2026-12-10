@@ -1,51 +1,43 @@
 # worm-print-platform 使用技能
 
-仓库分发以下三个技能：
+仓库对外统一分发单一主技能 **`worm-print`**（采用 L0 路由 → L1 场景专题 → L2 插件独立文档三层渐进式披露），同时保留四个历史技能名作为薄兼容跳转入口：
 
-| 技能 | 用途 |
-| --- | --- |
-| `worm-print-platform-integration` | 全形态宿主集成：NPM 宿主的跨框架 Custom Element 契约 + **Vue 3 组件写法**（`canvas/vue3` 正式门面，兼容原 `@worm-vue3-print/canvas` 用法，迁移零业务改动）、浏览器直挂 / 无打包器（jQuery、原生 JS）与 Vue 2 / React 等非 Vue 3 宿主（`window.WormPrintCanvas` 全局、框架生命周期）、三条打印链路、全栈宿主最小清单、宿主 MCP 实时画布 |
-| `worm-print-platform-mcp` | 桌面 MCP 工具：实时画布模板生成、校验、视觉回读、参考图比对与会话写回 |
-| `worm-print-platform-i18n` | 自定义语言包：从已 npm 安装的项目导出全量骨架、翻译与 `validate`/`update` 校验，三端注入方式，并生成中文在最左、含使用位置、按模块分组的多语对照表 |
+| 技能 | 定位 | 说明 |
+| --- | --- | --- |
+| **`worm-print`**（推荐唯一入口） | 统一主技能 | 基于开源仓库地址只读探测宿主、逐个澄清需求，按需加载宿主接入、三条打印链路、MCP、国际化、安全体检专题以及每个官方插件的独立文档（`references/plugins/<plugin-id>.md`） |
+| `worm-print-platform-integration` | 薄兼容入口 | 指向 `worm-print`（不复制正文） |
+| `worm-print-platform-mcp` | 薄兼容入口 | 指向 `worm-print` 的 MCP 专题 |
+| `worm-print-platform-i18n` | 薄兼容入口 | 指向 `worm-print` 的国际化专题 |
+| `worm-print-platform-security` | 薄兼容入口 | 指向 `worm-print` 的安全体检专题 |
 
-设计器权威实现是 `@worm-print-platform/canvas`（零框架 Custom Elements + Shadow DOM），
-设计器契约的机器可读单一真源在 `packages/canvas/src/host-contract.ts`。**Vue 3 宿主是一等支持路径**：
-`@worm-print-platform/canvas/vue3` 兼容门面与原 `@worm-vue3-print/canvas` 组件同形（props / 事件 /
-ref 方法一致），原 Vue 3 项目只换依赖与 import 即可迁移，模板与业务逻辑不动。
-本仓没有 `common` 包（那是拆仓前 worm-vue3-print 的旧包），零框架 / 非 Vue 3 宿主统一消费
-canvas 主入口或其 UMD 产物。框架接入操作方法与 AI 集成提示词见 [docs](../docs/README.md)。
-
-## 规则来源与示例校准
-
-技能中的面单二维码净空（`LINE_OVER_CODE`）、动态表格展开态高度与保存往返验收等判据，取自本仓
-四宿主同源示例 `demos/apps/vue3/src/templates.js` 的 `express-waybill` 与 `thermal-receipt`。
-改动这两个示例或相关校验器时，同步核对 `worm-print-platform-mcp` 的 `SKILL.md` / `references/`
-与 `worm-print-platform-integration` 的 `SKILL.md` / `references/troubleshooting.md`，避免文档与示例漂移。
-
-## 安装
-
-在目标项目根目录用命令行安装器（`@worm-print-platform/skills`，随仓库 `packages/skills` 维护），**Gitee 优先**（国内网络快）：
+## 安装（一键安装唯一主技能）
 
 ```bash
-# Gitee 优先（推荐，国内网络快）
-npx @worm-print-platform/skills worm-print-platform-integration --repo https://gitee.com/liulong_oschina/worm-print-platform.git --force
-npx @worm-print-platform/skills worm-print-platform-mcp           --repo https://gitee.com/liulong_oschina/worm-print-platform.git --force
+# 默认 GitHub 优先、失败自动回退 Gitee
+npx @worm-print-platform/skills worm-print --force
 
-# GitHub 自动回退：不带 --repo 时默认 GitHub 优先、失败自动回退 Gitee
-npx @worm-print-platform/skills worm-print-platform-integration --force
+# 国内网络优先指定 Gitee 源
+npx @worm-print-platform/skills worm-print --repo https://gitee.com/liulong_oschina/worm-print-platform.git --force
 
-# 自定义目录：--dir 指定目标（默认 .agents/skills）
-#   Claude Code → .claude/skills · Qoder → .qoder/skills · 用户级 → ~/.agents/skills
-npx @worm-print-platform/skills worm-print-platform-integration \
-  --repo https://gitee.com/liulong_oschina/worm-print-platform.git \
-  --dir .claude/skills --force
+# 自定义目录（如 .claude/skills、.qoder/skills）
+npx @worm-print-platform/skills worm-print --dir .claude/skills --force
 ```
 
-默认装到当前项目 `.agents/skills/<技能名>/`（OpenAI 规范位置）。可用 `--repo` 指定任意
-GitHub/Gitee 仓库、`--dir` 指定技能目录、`--force` 覆盖已有目录；离线时也可直接从仓库手动下载本目录。
-完整说明见 [docs/README.md 技能安装方法](../docs/README.md#技能安装方法提示词第-0-步的通用说明)。
+## 插件独立文档（L2，1:1 对应 `marketplace/marketplace.json`）
 
-两个技能由 [worm-vue3-print](https://github.com/worm-longliu/worm-vue3-print) 的同名分发技能迁移而来
-（原 `common` 直挂技能已并入 `integration`），已按当前仓库的包名（`@worm-print-platform/*`）、
-包结构（`packages/core` / `canvas` / `contract` / `mcp` / `plugin-kit`、`services/render`、
-`clients/client`）与真实组件契约改造。随仓库源码维护，不参与 npm 发布。
+- `skills/worm-print/references/plugins/echarts.md`
+- `skills/worm-print/references/plugins/data-preview.md`
+- `skills/worm-print/references/plugins/export-pdf.md`
+- `skills/worm-print/references/plugins/export-ofd.md`
+
+新增官方插件时同步补充同名插件独立文档，并执行 `npm run test:skills-sync` 校验覆盖。
+
+## 本地 Agent 镜像同步
+
+本仓 `.agents/skills/` 中对应目录由 `skills/` 生成，**严禁直接手改镜像**；内容变更只改 `skills/` 后同步：
+
+```bash
+npm run skills:sync        # 同步镜像到 .agents/skills/
+npm run skills:sync:check  # 校验镜像一致性
+npm run test:skills-sync   # 运行同步与渐进披露/插件1:1守卫测试
+```

@@ -11,7 +11,13 @@ import type {
   CodeRenderer,
   ElementRenderers,
 } from './types.js'
-import { escapeInlineStyleValue, toFontFamilyStack } from '../print/fonts.js'
+import {
+  buildFontFaceCss,
+  escapeInlineStyleValue,
+  resolveFontDeclaration,
+  toFontFamilyStack,
+  type PrintFontDeclaration,
+} from '../print/fonts.js'
 import { getPaperDimensions, isContinuousPaper, getOutputRotationAngle } from './types.js'
 import { buildPageCss, elementPositionStyle, mm } from './css-builder.js'
 import { elementMarginCss, resolveElementBoxes, resolveElementMargins } from './element-margin.js'
@@ -28,7 +34,6 @@ import {
   roundFontSize,
   type CellFitRowKind,
 } from './text-fit.js'
-import { buildFontFaceCss } from '../print/fonts.js'
 import { ELEMENT_BORDER_SIDES, resolveElementBorder } from './element-border.js'
 import {
   flowGridStyle,
@@ -45,6 +50,7 @@ import {
 } from './flow-list.js'
 import { cropStyleDeclarations } from './crop-style.js'
 import { injectSystemVariables } from './data-binder.js'
+import { ensurePrintCsp } from './security.js'
 import { evaluateTemplate } from './expression-eval.js'
 import { renderWatermarkLayerHtml } from './watermark.js'
 import { splittableDesignBottom } from './pagination-engine.js'
@@ -53,6 +59,7 @@ import { barcodeAvailableBoxMm } from './barcode-dot.js'
 import { resolveElementRotation } from './rotation.js'
 import { assetSpecKey } from '../print/assets.js'
 import { getElementPlugin } from '../designer/element-plugin-registry.js'
+import { resolveAssetUrl } from './asset-url.js'
 
 /** 渲染上下文：贯穿两遍渲染的可选依赖 */
 export interface RenderCtx {
@@ -64,6 +71,10 @@ export interface RenderCtx {
   pageHeightMm?: number
   /** 本页页码上下文：绑定阶段页码未知，最终趟据此对引用页码的表达式求值 */
   pageVars?: PageVars
+  /** 模板字体声明：用于将元素/单元格上的别名归一化到声明主 family */
+  fonts?: readonly PrintFontDeclaration[]
+  /** 表格图片单元格的站点/相对资源基址；绝对 URL 与协议相对地址不拼接 */
+  baseUrl?: string
 }
 
 /** 页码上下文：pageIndex 为 1 起的页码 */
@@ -97,6 +108,8 @@ export interface GenerateOptions {
   totalPageCount?: number
   /** 生成文档的 lang 属性；默认 zh-CN，不随 UI 语言自动变化（内容语言属于模板数据） */
   documentLang?: string
+  /** 表格图片单元格的站点/相对资源基址；普通图片元素在数据绑定阶段已按同一 baseUrl 解析 */
+  baseUrl?: string
 }
 
 /**
@@ -119,6 +132,8 @@ export function generateHtml(
     codeRenderer: options?.codeRenderer,
     renderers: options?.renderers,
     pageHeightMm: options?.pageHeightMm,
+    fonts: template.fonts,
+    baseUrl: options?.baseUrl,
   }
 
   if (isMeasure) {
@@ -172,7 +187,7 @@ function generateMeasurementHtml(
 
   // 注入系统变量（{printDate} 等），保持与最终渲染一致
   html = injectSystemVariables(html)
-  return html
+  return ensurePrintCsp(html)
 }
 
 // ─── 第二遍：最终渲染 ───
@@ -197,9 +212,10 @@ export function renderFinalPages(
 ): string {
   const pageOffset = options?.pageOffset ?? 0
   const totalPages = options?.totalPages ?? pageLayouts.length
+  const effectiveCtx: RenderCtx = ctx.fonts ? ctx : { ...ctx, fonts: template.fonts }
   const pagesHtml = pageLayouts.map(page => {
     const pageNum = page.pageIndex + 1 + pageOffset
-    return renderPage(template, page, pageNum, totalPages, ctx, printData, options?.pageClass)
+    return renderPage(template, page, pageNum, totalPages, effectiveCtx, printData, options?.pageClass)
   }).join('\n')
   return injectSystemVariables(pagesHtml)
 }
@@ -221,7 +237,7 @@ export function wrapHtmlDocument(
 ${bodyInnerHtml}
 </body>
 </html>`
-  return injectSystemVariables(html)
+  return ensurePrintCsp(injectSystemVariables(html))
 }
 
 function generateFinalHtml(
@@ -367,9 +383,6 @@ function renderSection(section: PageSection, template: TemplateData, ctx: Render
   if (section.type === 'flow-list-slice') {
     return renderFlowListSlice(el, section, ctx)
   }
-  if (section.type === 'flow-group') {
-    return renderFlowGroup(el, section, template, ctx)
-  }
   return renderElement(el, false, undefined, section.renderTop, ctx)
 }
 
@@ -380,14 +393,24 @@ const H_ALIGN_FLEX: Record<string, string> = { left: 'flex-start', center: 'cent
  *  defaultLineHeight 给「未显式设 lineHeight」时用的无单位倍率——仅 longText 传 1.5，
  *  与画布 LongTextElement / 本包 textLikeStyle 的缺省一致（此前只有出纸落回 UA normal）。
  */
-function textStyle(opts: Record<string, any>, defaultLineHeight?: string): string {
+function textStyle(
+  opts: Record<string, any>,
+  defaultLineHeight?: string,
+  fonts?: readonly PrintFontDeclaration[],
+): string {
   const parts: string[] = []
   // 自动缩小求得字号优先：测量趟算出后回写 _fitFontSize，最终趟据此渲染。
   // 仅缩放结果取整（与写入 DOM 的字符串逐字一致），未配置缩放时字号原样输出。
   const fontSize = opts._fitFontSize === undefined ? opts.fontSize : roundFontSize(opts._fitFontSize)
   if (fontSize) parts.push(`font-size:${fontSize}pt`)
-  if (opts.fontFamily) parts.push(`font-family:${escapeInlineStyleValue(toFontFamilyStack(opts.fontFamily))}`)
+  if (opts.fontFamily) {
+    const canonicalFamily = resolveFontDeclaration(opts.fontFamily, fonts)?.family ?? opts.fontFamily
+    parts.push(`font-family:${escapeInlineStyleValue(toFontFamilyStack(canonicalFamily))}`)
+  }
   if (opts.fontWeight) parts.push(`font-weight:${opts.fontWeight}`)
+  // 字段元素的下划线/删除线（格式工具栏写入 textDecoration）：设计态由 textLikeStyle 输出，
+  // 出纸必须同步落声明，否则预览/打印丢失装饰线。
+  if (opts.textDecoration) parts.push(`text-decoration:${escapeInlineStyleValue(opts.textDecoration)}`)
   if (opts.color) parts.push(`color:${opts.color}`)
   if (opts.backgroundColor) parts.push(`background-color:${opts.backgroundColor}`)
   if (opts.lineHeight) parts.push(`line-height:${opts.lineHeight}pt`)
@@ -471,7 +494,6 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
   // 自适应行高：不写死高度（两趟一致），盒子由内容撑开——
   // 实测高度即内容高度，分页与连续纸探针才能拿到真实占位；设计高度仍作为分页下限保留
   const fitHeight = fit === 'autoHeight' || dynamicFlow ? undefined : height
-  // 方案 A+B：flow-group 内跟随元素用相对容器样式（containerStyle）覆盖绝对定位
   const baseStyle = containerStyle ?? elementPositionStyle(left, top, width, fitHeight, opts.zIndex, opts)
   // 元素级边框统一追加（rect/oval/hline/vline/table 由 resolveElementBorder 排除，不双重边框）；
   // 先整圈后逐边，CSS 后者覆盖前者
@@ -486,7 +508,7 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
       if (e) style += `border-${side}:${e.borderWidth} ${e.borderStyle} ${e.borderColor};`
     }
   }
-  // 元素级旋转：测量趟不转（实测高须是设计盒高，分页才不假溢出）；flow-group 跟随成员不转（v1 排除）。
+  // 元素级旋转：测量趟不转（实测高须是设计盒高，分页才不假溢出）。
   // 用 CSS 独立属性 rotate（绕默认 transform-origin 即盒中心），不占 style.transform——设计器拖拽写 transform，两者互不覆盖。
   // 条码/二维码的放行档由 resolveElementRotation 单点结算（低 dpi 斜角吸附直角，见 rotation.ts）。
   if (!isMeasure && containerStyle === undefined) {
@@ -519,6 +541,7 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
         printerDpi: opts.printerDpi,
         targetWidthMm: opts.width,
         targetHeightMm: opts.height,
+        fontFamily: opts.fontFamily ? (resolveFontDeclaration(opts.fontFamily, ctx?.fonts)?.family ?? opts.fontFamily) : undefined,
       })}
 </div>`
     }
@@ -531,7 +554,7 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
     case 'oval':
       return `<div class="print-element" style="${style};border:${opts.borderWidth || 1}pt ${opts.borderStyle || 'solid'} ${opts.borderColor || '#333'};border-radius:50%;"${measureAttr}></div>`
     case 'longText':
-      return `<div class="print-element" style="${style}${textStyle(opts, '1.5')}${indentStyle(opts)}${whiteSpaceStyle(opts)}${elementFitStyle(fit, opts)}"${measureAttr}${fitAttr}>${esc(opts.formatter ?? opts.testData ?? '')}</div>`
+      return `<div class="print-element" style="${style}${textStyle(opts, '1.5', ctx?.fonts)}${indentStyle(opts)}${whiteSpaceStyle(opts)}${elementFitStyle(fit, opts)}"${measureAttr}${fitAttr}>${esc(opts.formatter ?? opts.testData ?? '')}</div>`
     case 'flowList': {
       const columns = resolveFlowColumns(opts.flowColumns)
       const gapX = resolveFlowGapX(opts.flowGapX)
@@ -553,7 +576,7 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
         const rows: FlowRow[] = Array.isArray(opts._flowRows)
           ? opts._flowRows
           : layoutFlowList(items, { ...cfg, width: flowContentWidthMm(width, padding) })
-        return `<div class="print-element" style="${style}${textStyle(opts)}display:block;box-sizing:border-box;height:auto;overflow:visible;padding:${flowMm(padding.top)} ${flowMm(padding.right)} ${flowMm(padding.bottom)} ${flowMm(padding.left)};"${measureAttr}${fitAttr}>
+        return `<div class="print-element" style="${style}${textStyle(opts, undefined, ctx?.fonts)}display:block;box-sizing:border-box;height:auto;overflow:visible;padding:${flowMm(padding.top)} ${flowMm(padding.right)} ${flowMm(padding.bottom)} ${flowMm(padding.left)};"${measureAttr}${fitAttr}>
   ${flowRowsHtml(rows, columns, gapX, rowHeight)}
 </div>`
       }
@@ -562,7 +585,7 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
         .flatMap(row => row.cells)
         .map(c => `<div class="print-flow-cell"${c.span > 1 ? ` style="grid-column:span ${c.span};"` : ''}>${esc(c.text)}</div>`)
         .join('\n  ')
-      return `<div class="print-element" style="${style}${textStyle(opts)}overflow:hidden;${flowGridStyle(cfg)};"${measureAttr}${fitAttr}>
+      return `<div class="print-element" style="${style}${textStyle(opts, undefined, ctx?.fonts)}overflow:hidden;${flowGridStyle(cfg)};"${measureAttr}${fitAttr}>
   ${cells}
 </div>`
     }
@@ -595,7 +618,7 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
         }
       }
       // 普通文本（text）与未单列的类型都走这里：判据只在显式打开新档时出声明，缺省逐字不变
-      return `<div class="print-element" style="${style}${textStyle(opts)}${whiteSpaceStyle(opts)}${elementFitStyle(fit, opts)}"${measureAttr}${fitAttr}>${esc(opts.formatter ?? opts.testData ?? '')}</div>`
+      return `<div class="print-element" style="${style}${textStyle(opts, undefined, ctx?.fonts)}${whiteSpaceStyle(opts)}${elementFitStyle(fit, opts)}"${measureAttr}${fitAttr}>${esc(opts.formatter ?? opts.testData ?? '')}</div>`
     }
   }
 }
@@ -642,9 +665,13 @@ function flowRowsHtml(
 /**
  * 动态流式列表切片容器的「非定位」样式段：完整边框 + 四边内边距 + 边框闭合，
  * 高度由本片行、内边距和边框撑开（不写死 height、不走 overflow:hidden 裁切）。
- * 独立分节与 flow-group 内嵌切片共用，保证每片独立闭合。
+ * 保证每片独立闭合。
  */
-function flowSliceChromeStyle(type: string, opts: Record<string, any>): string {
+function flowSliceChromeStyle(
+  type: string,
+  opts: Record<string, any>,
+  fonts?: readonly PrintFontDeclaration[],
+): string {
   let style = ''
   const elBorders = resolveElementBorder(type, opts)
   if (elBorders?.all) {
@@ -657,7 +684,7 @@ function flowSliceChromeStyle(type: string, opts: Record<string, any>): string {
     }
   }
   const padding = resolveFlowPadding(opts)
-  style += `${textStyle(opts)}display:block;box-sizing:border-box;height:auto;overflow:visible;padding:${flowMm(padding.top)} ${flowMm(padding.right)} ${flowMm(padding.bottom)} ${flowMm(padding.left)};`
+  style += `${textStyle(opts, undefined, fonts)}display:block;box-sizing:border-box;height:auto;overflow:visible;padding:${flowMm(padding.top)} ${flowMm(padding.right)} ${flowMm(padding.bottom)} ${flowMm(padding.left)};`
   return style
 }
 
@@ -666,7 +693,7 @@ function flowSliceChromeStyle(type: string, opts: Record<string, any>): string {
  * 复用元素定位、边框、背景与文字样式及四边内边距，但不写死 height、
  * 也不走 `.print-element` 的 overflow:hidden 裁切——容器高度由本片行撑开。
  */
-function renderFlowListSlice(el: TemplateElement, section: PageSection, _ctx?: RenderCtx): string {
+function renderFlowListSlice(el: TemplateElement, section: PageSection, ctx?: RenderCtx): string {
   const opts = el.options ?? {}
   const rows: FlowRow[] = Array.isArray(opts._flowRows) ? opts._flowRows : []
   const startFlowRow = section.startFlowRow ?? 0
@@ -686,7 +713,7 @@ function renderFlowListSlice(el: TemplateElement, section: PageSection, _ctx?: R
   const columns = resolveFlowColumns(opts.flowColumns)
   const gapX = resolveFlowGapX(opts.flowGapX)
   const rowHeight = resolveFlowRowHeight(opts.flowRowHeight)
-  return `<div class="print-flowlist-slice" style="${style}${flowSliceChromeStyle(type, opts)}">
+  return `<div class="print-flowlist-slice" style="${style}${flowSliceChromeStyle(type, opts, ctx?.fonts)}">
   ${flowRowsHtml(rows.slice(startFlowRow, endFlowRow), columns, gapX, rowHeight, startFlowRow)}
 </div>`
 }
@@ -712,6 +739,8 @@ interface CodeImgOptions {
   targetWidthMm?: number
   /** 目标可用高度（mm），条形码结算尺寸用 */
   targetHeightMm?: number
+  /** 已归一化的条码文本字体族名（供三端与 PDF 导出共用同源字体） */
+  fontFamily?: string
 }
 
 /**
@@ -744,6 +773,7 @@ function codeImgHtml(
       fontSize: typeof (opts.barFontSize ?? opts.fontSize) === 'number'
         ? (opts.barFontSize ?? opts.fontSize)
         : undefined,
+      fontFamily: isBarcode ? (io.fontFamily ?? (typeof opts.fontFamily === 'string' ? opts.fontFamily : undefined)) : undefined,
       printerDpi: isBarcode ? io.printerDpi : undefined,
       targetWidthMm: isBarcode ? barcodeAvailableBoxMm(io.targetWidthMm, maxWidth) : undefined,
       targetHeightMm: isBarcode ? barcodeAvailableBoxMm(io.targetHeightMm, maxHeight) : undefined,
@@ -784,15 +814,22 @@ function inlineCodeSvgHtml(svg: string): string {
 }
 
 /** 单元格内联样式：逐格样式 + 元素级默认值兜底 */
-function matrixCellStyle(cell: RenderCell, opts: Record<string, any>): string {
+function matrixCellStyle(
+  cell: RenderCell,
+  opts: Record<string, any>,
+  fonts?: readonly PrintFontDeclaration[],
+): string {
   const parts: string[] = []
   // 自动缩小求得字号优先：测量趟算出后回写 fittedFontSize，最终趟据此渲染
   const fontSize = cell.fittedFontSize ?? cell.fontSize ?? opts.tableDefaultFontSize
   const color = cell.color ?? opts.tableDefaultColor
   const padding = cell.padding ?? opts.tableDefaultPadding ?? 1
-  const fontFamily = cell.fontFamily ?? opts.tableDefaultFontFamily
+  const rawFontFamily = cell.fontFamily ?? opts.tableDefaultFontFamily
   if (fontSize) parts.push(`font-size:${fontSize}pt`)
-  if (fontFamily) parts.push(`font-family:${escapeInlineStyleValue(toFontFamilyStack(fontFamily))}`)
+  if (rawFontFamily) {
+    const canonicalFamily = resolveFontDeclaration(rawFontFamily, fonts)?.family ?? rawFontFamily
+    parts.push(`font-family:${escapeInlineStyleValue(toFontFamilyStack(canonicalFamily))}`)
+  }
   if (cell.fontWeight) parts.push(`font-weight:${cell.fontWeight}`)
   if (color) parts.push(`color:${color}`)
   if (cell.backgroundColor) parts.push(`background-color:${cell.backgroundColor}`)
@@ -842,7 +879,7 @@ function renderMatrixRows(
   for (let r = start; r < end; r++) {
     const row = renderRows[r]
     if (!row) continue
-    const idxAttr = withRowIndex ? ` data-row-index="${r}"` : ''
+    const idxAttr = withRowIndex || opts._dynamicRowAnchors === true ? ` data-row-index="${r}"` : ''
     const tds = row.cells
       .map((cell, ci) => ({ cell, ci }))
       .filter(({ cell, ci }) => !cell.merged && !merge?.merged.has(`${r}:${ci}`))
@@ -869,6 +906,10 @@ function renderMatrixRows(
             // 可用框 = 单元格内容区（列宽/行高扣除内边距与塌陷边框）；列宽缺失时宽度为 0 → 不约束宽度
             targetWidthMm: cellFitWidthMm(opts.tableColWidths ?? [], ci, cell, defaultPadding),
             targetHeightMm: cellFitCapMm(renderRows, r, ec, defaultPadding),
+            fontFamily: (() => {
+              const raw = cell.fontFamily ?? opts.tableDefaultFontFamily
+              return raw ? (resolveFontDeclaration(raw, ctx?.fonts)?.family ?? raw) : undefined
+            })(),
           })}</div>`
         } else if (cell.cellType === 'image') {
           // 图片类型单元格：渲染 <img> 标签
@@ -879,11 +920,12 @@ function renderMatrixRows(
           const boxMm = cellImageBoxMm(fit, cellFitCapMm(renderRows, r, ec, defaultPadding))
           const boxHeight = boxMm === undefined ? 'height:100%' : `height:${boxMm}mm`
           const imgBox = boxMm === undefined ? '' : 'width:100%;height:100%;'
-          inner = `<div style="width:100%;${boxHeight};display:flex;align-items:center;justify-content:center;overflow:hidden;"><img src="${esc(resolveCellContent(cell, ctx))}" style="${imgBox}object-fit:${fit};${cropStyle(fit, cell.fitScale, cell.objectPosition)}${maxWidth}${maxHeight}display:block;" /></div>`
+          const src = resolveAssetUrl(resolveCellContent(cell, ctx), ctx?.baseUrl)
+          inner = `<div style="width:100%;${boxHeight};display:flex;align-items:center;justify-content:center;overflow:hidden;"><img src="${esc(src)}" style="${imgBox}object-fit:${fit};${cropStyle(fit, cell.fitScale, cell.objectPosition)}${maxWidth}${maxHeight}display:block;" /></div>`
         } else {
           inner = renderTextCellInner(renderRows, r, colIndex, ec, opts, fitOwner, defaultPadding, ctx)
         }
-        return `<td${span} style="${matrixCellStyle(cell, opts)}">${inner}</td>`
+        return `<td${span} style="${matrixCellStyle(cell, opts, ctx?.fonts)}">${inner}</td>`
       })
       .join('')
     trs.push(`<tr${idxAttr} style="height:${row.height}mm;">${tds}</tr>`)
@@ -968,10 +1010,11 @@ function renderTableSlice(el: TemplateElement, section: PageSection, ctx?: Rende
     : ''
   const bodyHtml = renderMatrixRows(renderRows, startRow, endRow, opts, false, ctx, { elementId: el.id, kind: 'b' })
   const subtotalHtml = section.subtotal ? renderSubtotalRows(el, section, opts, ctx) : ''
+  const footerHtml = section.footer ? renderFooterRows(el, opts, ctx) : ''
   const summaryHtml = section.summary ? renderSummaryRows(el, opts, ctx) : ''
 
   return `<div class="print-element" style="${style};overflow:visible;">
-  ${matrixTableHtml(el, `${repeatHtml}\n${bodyHtml}${subtotalHtml}${summaryHtml}`)}
+  ${matrixTableHtml(el, `${repeatHtml}\n${bodyHtml}${subtotalHtml}${summaryHtml}${footerHtml}`)}
 </div>`
 }
 
@@ -1012,128 +1055,21 @@ function renderSubtotalRows(
   return renderMatrixRows(rows, 0, rows.length, opts, false, ctx, { elementId: el.id, kind: 'st' })
 }
 
+/** 渲染表脚块（整块原子，不参与切片）：多行与 rowspan/colspan 由 renderMatrixRows 统一处理 */
+function renderFooterRows(el: TemplateElement, opts: Record<string, any>, ctx?: RenderCtx): string {
+  const footerRows: RenderRow[] = opts._footerRows ?? []
+  if (footerRows.length === 0) return ''
+  return renderMatrixRows(
+    footerRows, 0, footerRows.length, opts, false, ctx,
+    { elementId: el.id, kind: 'ft' }, footerRows.length,
+  )
+}
+
 /** 渲染整表汇总行（总计，仅最后一页） */
 function renderSummaryRows(el: TemplateElement, opts: Record<string, any>, ctx?: RenderCtx): string {
   const summaryRows: RenderRow[] = opts._summaryRows ?? []
   if (summaryRows.length === 0) return ''
   return renderMatrixRows(summaryRows, 0, summaryRows.length, opts, false, ctx, { elementId: el.id, kind: 'sm' })
-}
-
-/**
- * 方案 A+B：渲染「锚点切片 + 跟随区」相对容器（表格 / 动态 flowList 共用）。
- * 容器按 groupTop 绝对定位；容器内切片走文档流（动态切片绝不能沿用独立分节的
- * 绝对定位 + top 样式，否则容器内坐标翻倍）；跟随元素外包 position:relative 的
- * flow-follow 容器（紧随切片实际底部），成员按设计坐标绝对定位：
- * left = 设计 left − 锚点 left，top = 设计 top − 锚点设计底部。
- * 由此保留成员间设计几何与重叠（WYSIWYG）：非重叠顺序元素位置与旧文档流间隙排布一致，
- * 重叠成员不再被压缩成块级堆叠。
- */
-function renderFlowGroup(
-  el: TemplateElement,
-  section: PageSection,
-  template: TemplateData,
-  ctx?: RenderCtx,
-): string {
-  const opts = el.options ?? {}
-  const anchorType = el.type || el.printElementType?.type || 'text'
-  const isDynamicAnchor = anchorType === 'flowList' && resolveFlowLayoutMode(opts.flowLayoutMode) === 'dynamic'
-  const anchorLeft = opts.left ?? 0
-  const anchorWidth = opts.width ?? 100
-  const groupTop = section.groupTop ?? opts.top ?? 0
-  const anchorBottom = splittableDesignBottom(el) + resolveElementMargins(opts).bottom
-  const anchorMargin = elementMarginCss(opts)
-  const anchorMarginStyle = anchorMargin ? `${anchorMargin};` : ''
-  const zStyle = typeof opts.zIndex === 'number' ? `z-index:${opts.zIndex};` : ''
-  const style = `position:absolute;left:${mm(anchorLeft)};top:${mm(groupTop)};width:${mm(anchorWidth)};overflow:visible;${zStyle}`
-
-  // 本页锚点切片（跟随区整体移页时为空；小计/汇总行即使无正文行也渲染）
-  let sliceHtml = ''
-  if (isDynamicAnchor) {
-    sliceHtml = flowGroupSliceHtml(el, section)
-  } else {
-    const startRow = section.startRow ?? 0
-    const endRow = section.endRow ?? 0
-    if (endRow > startRow || section.subtotal || section.summary) {
-      const renderRows: RenderRow[] = opts._renderRows ?? []
-      const repeatCount: number = opts._repeatHeaderCount ?? 0
-      const repeatHtml = section.repeatHeader && repeatCount > 0
-        ? renderMatrixRows(renderRows, 0, repeatCount, opts, false, ctx, { elementId: el.id, kind: 'b' }, repeatCount)
-        : ''
-      const bodyHtml = renderMatrixRows(renderRows, startRow, endRow, opts, false, ctx, { elementId: el.id, kind: 'b' })
-      const subtotalHtml = section.subtotal ? renderSubtotalRows(el, section, opts, ctx) : ''
-      const summaryHtml = section.summary ? renderSummaryRows(el, opts, ctx) : ''
-      sliceHtml = `<div class="flow-slice" style="position:relative;width:${mm(anchorWidth)};overflow:visible;${anchorMarginStyle}">
-  ${matrixTableHtml(el, `${repeatHtml}\n${bodyHtml}${subtotalHtml}${summaryHtml}`)}
-</div>`
-    }
-  }
-
-  // 跟随区：flow-follow 容器（relative）高度 = 成员相对锚点设计底部的并集范围，
-  // 保证切片跨页/整体移页时容器始终紧随切片实际底部排布。
-  const followIds = section.followElementIds ?? []
-  const followExtent = followIds.reduce((maxBottom, id) => {
-    const m = findElement(template, id)
-    if (!m) return maxBottom
-    return Math.max(maxBottom, resolveElementBoxes({ width: 0, ...m.options }).margin.bottom)
-  }, anchorBottom)
-
-  const followHtml = followIds
-    .map(id => {
-      const m = findElement(template, id)
-      if (!m) return ''
-      const mTop = m.options?.top ?? 0
-      const mLeft = m.options?.left ?? 0
-      const mWidth = m.options?.width ?? anchorWidth
-      const mHeight = m.options?.height ?? 0
-      const mZ = m.options?.zIndex
-      const type = m.type || m.printElementType?.type || 'text'
-      const needsHeight = type === 'rect' || type === 'oval' || type === 'image' || type === 'vline'
-      const memberMargin = elementMarginCss(m.options)
-      const flowStyle = [
-        'position:absolute',
-        `left:${mm(mLeft - anchorLeft)}`,
-        `top:${mm(mTop - anchorBottom)}`,
-        `width:${mm(mWidth)}`,
-        ...(needsHeight && mHeight > 0 ? [`height:${mm(mHeight)}`] : []),
-        ...(typeof mZ === 'number' ? [`z-index:${mZ}`] : []),
-        'overflow:visible',
-        ...(memberMargin ? [memberMargin] : []),
-      ].join(';') + ';'
-      return renderElement(m, false, flowStyle, undefined, ctx)
-    })
-    .join('\n')
-
-  const followWrap = followIds.length > 0
-    ? `<div class="flow-follow" style="position:relative;width:${mm(anchorWidth)};height:${mm(Math.max(followExtent - anchorBottom, 0))};overflow:visible;">
-${followHtml}
-</div>`
-    : ''
-
-  return `<div class="flow-group" style="${style}">
-${sliceHtml}
-${followWrap}
-</div>`
-}
-
-/** flow-group 内的动态列表切片：相对文档流，行区间/边框/padding 与独立分节片一致 */
-function flowGroupSliceHtml(el: TemplateElement, section: PageSection): string {
-  const opts = el.options ?? {}
-  const rows: FlowRow[] = Array.isArray(opts._flowRows) ? opts._flowRows : []
-  const startFlowRow = section.startFlowRow ?? 0
-  const endFlowRow = section.endFlowRow ?? 0
-  // 空行区间（跟随区整体移页）：只渲染跟随区
-  if (startFlowRow >= endFlowRow) return ''
-  const type = el.type || el.printElementType?.type || 'flowList'
-  const columns = resolveFlowColumns(opts.flowColumns)
-  const gapX = resolveFlowGapX(opts.flowGapX)
-  const rowHeight = resolveFlowRowHeight(opts.flowRowHeight)
-  const anchorMargin = elementMarginCss(opts)
-  const anchorMarginStyle = anchorMargin ? `${anchorMargin};` : ''
-  return `<div class="flow-slice" style="position:relative;width:${mm(opts.width ?? 100)};overflow:visible;${anchorMarginStyle}">
-  <div class="print-flowlist-slice" style="position:relative;width:${mm(opts.width ?? 100)};${flowSliceChromeStyle(type, opts)}">
-  ${flowRowsHtml(rows.slice(startFlowRow, endFlowRow), columns, gapX, rowHeight, startFlowRow)}
-</div>
-</div>`
 }
 
 // ─── 区域元素渲染（页眉/页脚/叠加） ───

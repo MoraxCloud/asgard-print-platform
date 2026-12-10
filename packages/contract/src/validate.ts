@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { TemplateData, MultiPageTemplateData } from '@worm-print-platform/core/designer'
 import { getElementPluginKinds, getElementPluginById, getExportPluginById } from '@worm-print-platform/core/designer'
 import type { OptionIssue } from './units.js'
-import { DEPRECATED_OPTION_KEYS } from './option-meta.js'
+import { DEPRECATED_OPTION_KEYS, FORBIDDEN_OPTION_KEYS } from './option-meta.js'
 import {
   elementTypeSchema, createPrintElementDataSchema, KNOWN_OPTION_KEYS,
 } from './schema/element.js'
@@ -99,6 +99,7 @@ function scanKeys(
   for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
     const child = path ? `${path}.${key}` : key
     if (path === 'options' || path.endsWith('.options')) {
+      if (FORBIDDEN_OPTION_KEYS.includes(key as never)) continue
       if (DEPRECATED_OPTION_KEYS.includes(key)) hits.push(child)
       else if (!knownKeys.has(key)) unknown.push(child)
     }
@@ -256,10 +257,23 @@ export function validateTemplateJson(input: unknown): ValidationResult {
     }
   } else {
     data = parsed.data as TemplateData | MultiPageTemplateData
+    forEachElement(data, '', element => {
+      const options = element.options as Record<string, unknown>
+      delete options.script
+    })
   }
 
   const knownKeys = new Set<string>([...KNOWN_OPTION_KEYS, ...pluginOptionKeys()])
   scanKeys(input, '', deprecatedHits, unknownKeys, knownKeys)
+  forEachElement(input, '', (element, path) => {
+    if (element.options && typeof element.options === 'object' && Object.hasOwn(element.options, 'script')) {
+      issues.push({
+        path: `${path}.options.script`,
+        level: 'error',
+        message: '元素运行时脚本已移除，请改用 dynamic 表达式规则',
+      })
+    }
+  })
   scanTypeMismatch(input, '', issues)
   if (mode === 'legacy') scanUnknownTypes(input, allowed, issues)
   else scanPluginDeclarations(list, issues)

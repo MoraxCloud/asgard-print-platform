@@ -5,7 +5,7 @@ import { createThumb } from './thumb.js'
 import { setVisible } from './ui.js'
 
 const SAMPLE_LIBRARY = [...SAMPLES, ...CHART_SAMPLES]
-const GROUPS = ['全部', '单据', '标签', '小票', '图表']
+const GROUPS = ['全部', '单据', '标签', '小票', '图表', '字体']
 
 /** 宿主注入的回调：读当前示例 id、应用选中示例 */
 let host = null

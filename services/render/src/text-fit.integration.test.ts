@@ -12,6 +12,7 @@ import {
   prepareDocument,
   PX_PER_MM,
 } from '@worm-print-platform/core'
+import { mmToPixels, pointsToMm } from '@worm-print-platform/core'
 import type { PrintTemplateData } from '@worm-print-platform/core'
 import { loadExecutorBundle } from '@worm-print-platform/core/node'
 import { BrowserPool } from './browser-pool.js'
@@ -227,7 +228,7 @@ describe('长文本关自动换行（真实 Chromium 两趟）', () => {
       nowrapPx = (await session.measure(generateHtml(nowrapTpl, [], {}, { isMeasurementPass: true }), viewport))
         .measurements[0].heightPx
     })
-    const oneLinePx = 12 * 1.5 * 96 / 72 // 12pt × 1.5 行高的 CSS px
+    const oneLinePx = mmToPixels(pointsToMm(12 * 1.5)) // 12pt × 1.5 行高的 CSS px
     expect(wrapPx).toBeGreaterThan(nowrapPx * 2) // 折行 vs 单行：至少两倍
     expect(nowrapPx).toBeLessThanOrEqual(oneLinePx * 1.3) // 单行就是一行行高
     expect(wrapPx / oneLinePx).toBeGreaterThanOrEqual(3) // 折行确实是多行，不是探针假象

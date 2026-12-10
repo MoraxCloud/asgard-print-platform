@@ -1,6 +1,6 @@
 // print.submit / print.submitHtml payload 校验：边界在进入打印引擎前收敛，错误一律 INVALID_REQUEST。
 import type { PrintOptions } from '@worm-print-platform/core/client'
-import { MAX_BATCH_COPIES } from '@worm-print-platform/core'
+import { ensurePrintCsp, MAX_BATCH_COPIES } from '@worm-print-platform/core'
 import { t } from '@worm-print-platform/core/i18n'
 import { ProtocolFailure } from './protocol-error.js'
 
@@ -12,6 +12,8 @@ export interface PrintSubmitSpec {
   baseUrl?: string
   /** 相对路径字体资源基址；缺省回落 baseUrl */
   fontBaseUrl?: string
+  /** 是否启用本机已装同名体优先；名单由客户端自行探测 */
+  preferInstalledFonts?: boolean
   /** 连续纸显式纸高逃生门（mm） */
   paperHeightMm?: number
 }
@@ -166,6 +168,10 @@ export function parsePrintSubmit(raw: unknown): {
     if (typeof raw.fontBaseUrl !== 'string') invalid('fontBaseUrl 必须是字符串')
     spec.fontBaseUrl = raw.fontBaseUrl
   }
+  if (raw.preferInstalledFonts !== undefined) {
+    if (typeof raw.preferInstalledFonts !== 'boolean') invalid('preferInstalledFonts 必须是布尔值')
+    spec.preferInstalledFonts = raw.preferInstalledFonts
+  }
 
   return { spec, print, templateName: parseTemplateName(raw.templateName) }
 }
@@ -223,7 +229,7 @@ export function parsePrintSubmitHtml(raw: unknown): HtmlPrintJob {
   }
 
   return {
-    html: raw.html,
+    html: ensurePrintCsp(raw.html),
     paperMm: { width: raw.paperMm.width, height: raw.paperMm.height },
     pagePaperMm,
     continuous,

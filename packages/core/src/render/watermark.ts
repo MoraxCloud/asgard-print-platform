@@ -9,47 +9,73 @@
 // 根因与实测数据见 docs/superpowers/specs/2026-09-13-watermark-explicit-tiles-design.md。
 
 import type { WatermarkOptions } from '../designer/types.js'
+import { MM_PER_PX, PX_PER_MM } from '../unit-system.js'
 import { getByPath } from '../utils.js'
 import { evaluateTemplate, safeEval } from './expression-eval.js'
 import { resolveSystemVariables, type SystemVariableContext } from './data-binder.js'
 
-/** 96dpi 下 1mm 对应的 CSS px 数（瓦片尺寸仍以 px 配置，落纸时换算为 mm） */
-export const PX_PER_MM = 96 / 25.4
-/** 1 CSS px 对应的 mm 数 */
-export const MM_PER_PX = 25.4 / 96
+export { MM_PER_PX, PX_PER_MM } from '../unit-system.js'
 
-/** 水印默认值（与设计器 CanvasPaper 历史行为一致） */
+/** 历史模板的 px 原值：仅用于按 px 语义解析未迁移的瓦片，新模板一律写 mm */
+const WATERMARK_LEGACY_PX = {
+  tileWidth: 260,
+  tileHeight: 180,
+  minTileWidth: 140,
+  minTileHeight: 100,
+} as const
+
+/** 水印默认值（与设计器 CanvasPaper 历史行为一致；瓦片尺寸为 mm，字号为 pt） */
 export const WATERMARK_DEFAULTS = {
   color: '#cccccc',
   opacity: 0.15,
   rotate: -30,
-  /** 瓦片默认尺寸（px）：决定平铺疏密，默认 260×180 */
-  tileWidth: 260,
-  tileHeight: 180,
-  /** 瓦片下限（px），防止文字裁剪/异常平铺 */
-  minTileWidth: 140,
-  minTileHeight: 100,
-  /** 瓦片字号固定 16px：密度只改变平铺疏密，不改字体大小 */
-  fontSize: 16,
+  /** 瓦片默认尺寸（mm）：决定平铺疏密，默认 68.7917×47.625（等价历史 260×180 CSS px） */
+  tileWidth: 68.7917,
+  tileHeight: 47.625,
+  /** 瓦片下限（mm），防止文字裁剪/异常平铺 */
+  minTileWidth: 37.0417,
+  minTileHeight: 26.4583,
+  /** 字号（pt）：缺省 12pt（等价历史 16 CSS px），可在 8–72pt 内配置；密度只改变平铺疏密，不改字号 */
+  fontSize: 12,
+  /** 字号下限（pt）：过小的水印在纸面不可辨识 */
+  minFontSize: 8,
+  /** 字号上限（pt）：过大的字会在瓦片内互相裁切 */
+  maxFontSize: 72,
 } as const
 
 /** 密度预设：调大瓦片 → 更疏；调小 → 更密；显示文案走 constants 命名空间 */
 export const WATERMARK_DENSITY_PRESETS: Record<string, { width: number; height: number; labelKey: string }> = {
-  dense: { width: 200, height: 120, labelKey: 'constants.watermark.density.dense' },
-  medium: { width: 260, height: 180, labelKey: 'constants.watermark.density.medium' },
-  loose: { width: 340, height: 260, labelKey: 'constants.watermark.density.loose' },
+  dense: { width: 52.9167, height: 31.75, labelKey: 'constants.watermark.density.dense' },
+  medium: { width: 68.7917, height: 47.625, labelKey: 'constants.watermark.density.medium' },
+  loose: { width: 89.9583, height: 68.7917, labelKey: 'constants.watermark.density.loose' },
 }
 
 function clampTile(value: number | undefined, fallback: number, min: number): number {
   const n = typeof value === 'number' && Number.isFinite(value) ? value : fallback
-  return Math.max(min, Math.round(n))
+  return Math.max(min, round4(n))
 }
 
-/** 校验并输出瓦片宽高 */
+/** 字号夹取到 [minFontSize, maxFontSize]（pt）；缺省/非法值回退默认字号 */
+export function resolveFontSize(wm?: WatermarkOptions): number {
+  const raw = wm?.fontSize
+  const n = typeof raw === 'number' && Number.isFinite(raw) ? raw : WATERMARK_DEFAULTS.fontSize
+  return round4(Math.min(WATERMARK_DEFAULTS.maxFontSize, Math.max(WATERMARK_DEFAULTS.minFontSize, n)))
+}
+
+/**
+ * 校验并输出瓦片宽高（mm）。
+ * `tileUnit` 缺省视为 px（水印瓦片历史上以 CSS px 配置），因此存量模板尚未迁移时
+ * 也按原语义换算，不会把 260px 当成 260mm。
+ */
 export function resolveTileSize(wm?: WatermarkOptions): { width: number; height: number } {
+  const isMm = wm?.tileUnit === 'mm'
+  const toMm = (value: number | undefined, legacyPx: number, legacyMinPx: number, minMm: number): number => {
+    if (isMm) return clampTile(value, round4(legacyPx * MM_PER_PX), minMm)
+    return round4(clampTile(value, legacyPx, legacyMinPx) * MM_PER_PX)
+  }
   return {
-    width: clampTile(wm?.tileWidth, WATERMARK_DEFAULTS.tileWidth, WATERMARK_DEFAULTS.minTileWidth),
-    height: clampTile(wm?.tileHeight, WATERMARK_DEFAULTS.tileHeight, WATERMARK_DEFAULTS.minTileHeight),
+    width: toMm(wm?.tileWidth, WATERMARK_LEGACY_PX.tileWidth, WATERMARK_LEGACY_PX.minTileWidth, WATERMARK_DEFAULTS.minTileWidth),
+    height: toMm(wm?.tileHeight, WATERMARK_LEGACY_PX.tileHeight, WATERMARK_LEGACY_PX.minTileHeight, WATERMARK_DEFAULTS.minTileHeight),
   }
 }
 
@@ -158,11 +184,9 @@ export interface ResolvedWatermark {
   color: string
   rotate: number
   opacity: number
-  /** 瓦片内字号（px，viewBox 用户单位；不随密度变化） */
-  fontSizePx: number
-  /** 瓦片尺寸（px，viewBox 用户单位；密度配置的原值） */
-  tileWidthPx: number
-  tileHeightPx: number
+  /** 瓦片内字号（pt；不随密度变化）。同时作为 SVG viewBox 的用户单位 */
+  fontSizePt: number
+  /** 瓦片尺寸（mm）：布局与落纸的唯一口径 */
   tileWidthMm: number
   tileHeightMm: number
   columns: number
@@ -201,8 +225,8 @@ export function resolveWatermarkLayout(
   if (!text) return null
 
   const tile = resolveTileSize(wm)
-  const tileWidthMm = round4(tile.width * MM_PER_PX)
-  const tileHeightMm = round4(tile.height * MM_PER_PX)
+  const tileWidthMm = tile.width
+  const tileHeightMm = tile.height
   const paper = {
     width: Math.max(0, Number.isFinite(paperMm?.width) ? paperMm.width : 0),
     height: Math.max(0, Number.isFinite(paperMm?.height) ? paperMm.height : 0),
@@ -227,9 +251,7 @@ export function resolveWatermarkLayout(
     color: wm?.color || WATERMARK_DEFAULTS.color,
     rotate: wm?.rotate ?? WATERMARK_DEFAULTS.rotate,
     opacity: wm?.opacity ?? WATERMARK_DEFAULTS.opacity,
-    fontSizePx: WATERMARK_DEFAULTS.fontSize,
-    tileWidthPx: tile.width,
-    tileHeightPx: tile.height,
+    fontSizePt: resolveFontSize(wm),
     tileWidthMm,
     tileHeightMm,
     columns,
@@ -240,18 +262,18 @@ export function resolveWatermarkLayout(
 
 /**
  * 生成单块瓦片的 `<svg>` 标记。
- * viewBox 用瓦片 px 坐标（字号 16px 等视觉参数不变），width/height 用 mm 落纸，
- * 因此瓦片在纸面上的物理尺寸恰好等于密度配置值。
+ * viewBox 以 mm 为用户单位、字号以 pt 书写，width/height 同样用 mm 落纸，
+ * 因此瓦片在纸面上的物理尺寸恰好等于密度配置值，且全程不出现 CSS px。
  */
 export function renderWatermarkTileSvg(layout: ResolvedWatermark, tile: WatermarkTile): string {
-  const tileWidthPx = layout.tileWidthPx
-  const tileHeightPx = layout.tileHeightPx
-  const cx = tileWidthPx / 2
-  const cy = tileHeightPx / 2
+  const tileWidthMm = layout.tileWidthMm
+  const tileHeightMm = layout.tileHeightMm
+  const cx = tileWidthMm / 2
+  const cy = tileHeightMm / 2
   const style =
     `left:${tile.leftMm}mm;top:${tile.topMm}mm;width:${tile.widthMm}mm;height:${tile.heightMm}mm`
-  return `<svg class="watermark-tile" style="${style}" viewBox="0 0 ${tileWidthPx} ${tileHeightPx}" xmlns="http://www.w3.org/2000/svg">`
-    + `<text x="${cx}" y="${cy}" font-size="${layout.fontSizePx}" fill="${layout.color}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${layout.rotate},${cx},${cy})">${escXml(layout.text)}</text>`
+  return `<svg class="watermark-tile" style="${style}" viewBox="0 0 ${tileWidthMm} ${tileHeightMm}" xmlns="http://www.w3.org/2000/svg">`
+    + `<text x="${cx}" y="${cy}" font-size="${layout.fontSizePt}pt" fill="${layout.color}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${layout.rotate},${cx},${cy})">${escXml(layout.text)}</text>`
     + '</svg>'
 }
 

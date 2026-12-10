@@ -3,18 +3,31 @@
 // 类名与 print-canvas 对齐的原因见 shell/controls.ts 顶部说明。
 import {
   calcResizeRect, computeFitScale, computeAdsorb, findMainCell, FIT_SCALE_MIN_PERCENT,
-  generateId, getPaperDimensions, MIN_SCALE_PERCENT, mmToPx, nextWheelScale, pxToMm, resolveElementBoxes,
+  generateId, getPaperDimensions, getZoneRects, MIN_SCALE_PERCENT, mmToPx, nextWheelScale,
+  pxToMm, resolveElementBoxes, scaleTableMatrix,
 } from '@worm-print-platform/core/designer'
-import { buildFontFaceCss, normalizeTemplate, validateTiling, collectPrintWarnings } from '@worm-print-platform/core'
-import { fitTextNode } from '@worm-print-platform/core/browser'
+import {
+  buildFontFaceCss,
+  collectFontIssues,
+  collectPrintWarnings,
+  filterFontDeclarations,
+  mergeFontDeclarations,
+  mergeHostAndTemplateFonts,
+  normalizeFontCatalog,
+  normalizeFontQuery,
+  normalizeTemplate,
+  resolveFontDeclaration,
+  validateTiling,
+} from '@worm-print-platform/core'
+import { detectInstalledFontFamilies, fitTextNode } from '@worm-print-platform/core/browser'
 import { getElementUIEntries, subscribeElementUIRegistry } from '@worm-print-platform/plugin-kit'
 import {
   createTranslator, getLocale, normalizeLocale,
   t as globalT, subscribe as subscribeI18n,
 } from '@worm-print-platform/core/i18n'
 import type { CustomLocaleMessages } from '@worm-print-platform/core/i18n'
-import type { AlignLine, ElementType, MultiPageTemplateData, ResizePoint, RuntimeElement, TemplateData, UploadDesignBackgroundFn, UploadImageFn } from '@worm-print-platform/core/designer'
-import type { PrintFontDeclaration } from '@worm-print-platform/core'
+import type { AlignLine, ElementOptions, ElementType, MultiPageTemplateData, ResizePoint, RuntimeElement, TableRow, TemplateData, UploadDesignBackgroundFn, UploadImageFn, ZoneRectPt } from '@worm-print-platform/core/designer'
+import type { FontIssue, PrintFontDeclaration } from '@worm-print-platform/core'
 import { clear, h, render } from './core/h'
 import { DesignerStore } from './core/store'
 import type { DesignerOptions } from './core/store'
@@ -129,12 +142,20 @@ interface DragState {
   moved: boolean
 }
 
+interface TableResizeSnapshot {
+  tableColWidths: number[]
+  tableRows: TableRow[]
+  zoneRect: ZoneRectPt
+  maxWidth: number
+}
+
 interface ResizeState {
   id: string
   point: string
   startX: number
   startY: number
   origin: { left: number; top: number; width: number; height: number }
+  tableSnapshot?: TableResizeSnapshot
 }
 
 export class PrintDesignerElement extends HTMLElement {
@@ -229,10 +250,22 @@ export class PrintDesignerElement extends HTMLElement {
   private _fonts?: readonly PrintFontDeclaration[]
   set fonts(v: readonly PrintFontDeclaration[] | undefined) {
     this._fonts = v
+    this._installedFontFamilies = null
     this.applyFontFace()
     this.repaint()
   }
   get fonts() { return this._fonts }
+  /** 是否优先使用本机已装同名体；property-only，缺省 false */
+  private _preferInstalledFonts = false
+  /** 缓存的本机已装族名；候选字体变化时由 fonts setter 重置 */
+  private _installedFontFamilies: readonly string[] | null = null
+  set preferInstalledFonts(v: boolean | undefined) {
+    const next = v === true
+    if (next === this._preferInstalledFonts) return
+    this._preferInstalledFonts = next
+    this.applyFontFace()
+  }
+  get preferInstalledFonts() { return this._preferInstalledFonts }
   /** 字体声明的 @font-face 样式节点（挂在 shadow root 内，设计期所见即出图所得） */
   private fontFaceStyle: HTMLStyleElement | null = null
   private docFontFaceStyle: HTMLStyleElement | null = null
@@ -408,14 +441,29 @@ export class PrintDesignerElement extends HTMLElement {
     // HTML 声明式 attribute 在升级前就可能挂上：attributeChangedCallback 通常已写入，这里兜住解析顺序差异
     if (d && this._designData === undefined) this._designData = normalizeDesignData(d)
     this.store = new DesignerStore(opts)
-    this.format = new FormatToolbar(this.store)
+    // 格式刷只传播模板/宿主已声明的字体（含 aliases，catalog-only）：旧模板里未声明的族名不得通过刷取扩散
+    this.format = new FormatToolbar(this.store, {
+      isFontAllowed: family => {
+        const key = family?.trim()
+        if (!key) return true
+        const effective = this.effectiveFonts()
+        if (resolveFontDeclaration(key, effective)) return true
+        const query = normalizeFontQuery(key)
+        return normalizeFontCatalog(effective)
+          .some(item => normalizeFontQuery(item.family) === query)
+      },
+    })
     // 格式刷的触发点是「选中集变化」（Vue 3 轨 useFormatPainter 的 watch(selectedIds)）：
     // 单击目标元素即刷，不依赖拖拽收尾
     this.store.onSelectionChanged = () => this.format.painterSyncSelection()
     // 声明式 attribute 可能在升级前就挂上，attributeChangedCallback 兜不到时在此补读
     this.state.fieldDisplay = normalizeFieldDisplay(this.getAttribute('field-display'))
     this.readChrome()
-    this.unsub = this.store.subscribe(() => this.repaint())
+    this.unsub = this.store.subscribe(() => {
+      // 页面增/删/排序/装载都会改变 pages[].fonts：先按 effective fonts 重注 @font-face，再重绘
+      this.syncFontFace()
+      this.repaint()
+    })
     this.unsubI18n = subscribeI18n(() => {
       if (this._lang) return // 显式 lang 的实例不跟随全局
       this.repaint() // 实例用户包由 scoped translator 持有，全局切换只需重绘
@@ -528,12 +576,59 @@ export class PrintDesignerElement extends HTMLElement {
   }
 
   /**
+   * effective fonts：设计期真正生效的字体声明。
+   * 宿主注入的 `fonts` 与模板自身的 `fonts` 按 `family` 合并（宿主覆盖同 family，
+   * 模板独有保留，aliases 取并集），不再互相吞并。
+   */
+  private effectiveFonts(): readonly PrintFontDeclaration[] {
+    const pages = this.store?.pages ?? []
+    let tplFonts: readonly PrintFontDeclaration[] = []
+    if (pages.length === 1) {
+      tplFonts = pages[0]!.fonts ?? []
+    } else if (pages.length > 1) {
+      const declaredPages = pages.map(page => ({ fonts: page.fonts }))
+      tplFonts = mergeFontDeclarations(declaredPages as unknown as Parameters<typeof mergeFontDeclarations>[0])
+    }
+    if (!this._fonts?.length) return tplFonts
+    return mergeHostAndTemplateFonts(tplFonts, this._fonts)
+  }
+
+  /** 最近一次注入 @font-face 所用的字体声明签名（字体未变时不重注） */
+  private fontFaceSignature = ''
+
+  /**
+   * 字体声明同步：effective fonts 签名变化时才失效本机已装族名缓存并重注 @font-face。
+   * 覆盖页面结构变化（addPage / deletePage / duplicatePage / movePage / loadTemplate）
+   * 与宿主字体变更；字体未变的普通重绘不重建样式。
+   */
+  private syncFontFace(): void {
+    const signature = JSON.stringify(this.effectiveFonts())
+    if (signature === this.fontFaceSignature) return
+    this._installedFontFamilies = null
+    this.applyFontFace()
+  }
+
+  /**
    * 注入 @font-face：既进 shadow root（画布文档内），也进宿主文档 head。
    * 原因：`@font-face` 只在文档作用域参与字体加载，shadow 内单独声明不会触发下载，
    * 只挂 shadow 会出现「computed font-family 正确但字形回落」。Vue 3 轨本身就注到 document。
    */
   private applyFontFace() {
-    const css = buildFontFaceCss(this._fonts)
+    const fonts = this.effectiveFonts()
+    this.fontFaceSignature = JSON.stringify(fonts)
+    if (this._preferInstalledFonts && this._installedFontFamilies === null) {
+      // 不能用 ownerDocument 探测：它已被 applyFontFace 注入全量 @font-face，
+      // 量到的宽度来自 Web 字体而不是本机安装，会把「已加载」误判成「已安装」。
+      const isolated = this.ownerDocument.implementation.createHTMLDocument('worm-font-detect')
+      this._installedFontFamilies = detectInstalledFontFamilies(
+        isolated,
+        fonts.map(font => font.family),
+      )
+    }
+    const effective = this._preferInstalledFonts
+      ? filterFontDeclarations(fonts, this._installedFontFamilies ?? [])
+      : fonts
+    const css = buildFontFaceCss(effective)
     if (!css) {
       this.fontFaceStyle?.remove()
       this.fontFaceStyle = null
@@ -590,20 +685,17 @@ export class PrintDesignerElement extends HTMLElement {
   }
 
   // ─── 宿主 API ───
-  /** 与 Vue 3 轨的 templateJsonWithFonts 同口径：宿主字体声明随保存/导出一起出图 */
-  private templateJsonWithFonts(): TemplateData | MultiPageTemplateData {
-    const json = JSON.parse(this.store.getTemplateJson()) as TemplateData | MultiPageTemplateData
-    const fonts = this.fonts
-    if (!fonts?.length) return json
-    if (Array.isArray((json as MultiPageTemplateData).pages)) {
-      const mp = json as MultiPageTemplateData
-      return { ...mp, pages: mp.pages.map(p => ({ ...p, fonts: [...fonts] })) }
-    }
-    return { ...(json as TemplateData), fonts: [...fonts] }
+  /** 返回模板自身 JSON：宿主注入的 fonts 不写回模板 JSON（§5.7 宿主与模板字体解耦） */
+  private currentTemplateJson(): TemplateData | MultiPageTemplateData {
+    return JSON.parse(this.store.getTemplateJson()) as TemplateData | MultiPageTemplateData
   }
 
-  getTemplateJson(): string { return JSON.stringify(this.templateJsonWithFonts()) }
+  getTemplateJson(): string { return this.store.getTemplateJson() }
   loadTemplate(input: unknown) { this.applyTemplate(input) }
+  /** 检查当前模板的字体声明问题（不阻断编辑与保存，供宿主与 UI 提示） */
+  getFontIssues(): FontIssue[] {
+    return collectFontIssues(this.currentTemplateJson() as never, { hostFonts: this._fonts })
+  }
   save() {
     // 与 Vue 3 轨的 handleSave 同口径：非法拼版先提示并带到「页面属性」，不落盘
     const issues = this.validateTemplate()
@@ -613,7 +705,7 @@ export class PrintDesignerElement extends HTMLElement {
       this.repaint()
       return
     }
-    const json = this.templateJsonWithFonts()
+    const json = this.currentTemplateJson()
     if (Array.isArray((json as MultiPageTemplateData).pages)) {
       try { normalizeTemplate(json as never) }
       catch (e) { window.alert(e instanceof Error ? e.message : String(e)); return }
@@ -645,8 +737,10 @@ export class PrintDesignerElement extends HTMLElement {
   private applyTemplate(v: unknown) {
     if (!v) return
     const parsed = typeof v === 'string' ? JSON.parse(v) : v
-    if (this.store) this.store.loadTemplate(parsed)
-    else this.setAttribute('template', JSON.stringify(parsed))
+    if (!this.store) { this.setAttribute('template', JSON.stringify(parsed)); return }
+    this.store.loadTemplate(parsed)
+    // 模板装载后 fonts[] 可能变化：走同一套签名同步，字体未变时不重复重注
+    this.syncFontFace()
   }
 
   // ─── 表达式编辑器 ───
@@ -797,7 +891,8 @@ export class PrintDesignerElement extends HTMLElement {
       host: {
         uploadImage: this.uploadImage,
         uploadDesignBackground: this.uploadDesignBackground,
-        fonts: this.fonts,
+        // 候选与 @font-face 同源：未注入宿主字体时用模板声明，避免「模板有字体而下拉为空」
+        fonts: this.effectiveFonts(),
         designData: this.designData,
         fields: this.store.fields,
       },
@@ -991,6 +1086,23 @@ export class PrintDesignerElement extends HTMLElement {
       node.style.top = `${el.options.top}mm`
       node.style.width = `${el.options.width}mm`
       node.style.height = `${el.options.height}mm`
+      // 表格整体缩放时定点同步列宽/行高/列宽手柄，实现实时等比跟手且松手零跳变
+      if (this.resize?.id === el.id && this.resize.tableSnapshot) {
+        const widths = el.options.tableColWidths ?? []
+        widths.forEach((w, i) => {
+          const col = node.querySelector<HTMLElement>(`colgroup col:nth-child(${i + 1})`)
+          if (col) col.style.width = `${w}mm`
+        })
+        node.querySelectorAll<HTMLElement>('.col-resize-handle').forEach((handle, k) => {
+          handle.style.left = `${widths.slice(0, k + 1).reduce((s, w) => s + w, 0)}mm`
+        })
+        const rows = el.options.tableRows ?? []
+        const trs = node.querySelectorAll<HTMLElement>('table tr')
+        rows.forEach((r, i) => {
+          const tr = trs[i]
+          if (tr) tr.style.height = `${r.height}mm`
+        })
+      }
     }
     const label = this.root.querySelector<HTMLElement>('.position-label')
     const sel = this.store.selectedElement
@@ -1127,11 +1239,29 @@ export class PrintDesignerElement extends HTMLElement {
     return { left, top }
   }
 
+  /** 鼠标是否落在 .canvas-area 的滚动条上。滚动条点击的 target 即容器本身。 */
+  private isOnScrollbar(ev: MouseEvent, area: HTMLElement): boolean {
+    const rect = area.getBoundingClientRect()
+    const dx = ev.clientX - rect.left
+    const dy = ev.clientY - rect.top
+    // 经典滚动条占布局空间，命中区在 client box 之外；覆盖式滚动条（macOS）不占空间，
+    // 贴近右/下边缘的窄带兜底（两者都可与 clientWidth/clientHeight 比较）。
+    const hbar = area.offsetHeight - area.clientHeight
+    const vbar = area.offsetWidth - area.clientWidth
+    const bottom = area.clientTop + area.clientHeight
+    const right = area.clientLeft + area.clientWidth
+    return (hbar > 0 ? dy >= bottom : dy >= bottom - 12)
+      || (vbar > 0 ? dx >= right : dx >= right - 12)
+  }
+
   private onCanvasMouseDown(ev: MouseEvent) {
     const target = ev.target as HTMLElement
+    const area = this.root.querySelector<HTMLElement>('.canvas-area')
+    // 拖动滚动条走原生会话：此处若清空选中触发重绘、或启动框选，都会换掉滚动容器打断拖动。
+    if (area && target === area && this.isOnScrollbar(ev, area)) return
     // 与 Vue 3 轨的 isCanvasBackground 同口径的**白名单**（早期用「不在元素/下拉/菜单上」的黑名单，
     // 于是点标尺、参考线、设计背景也会清空选中并起框选，Vue 3 轨不会）
-    const isBg = target === this.root.querySelector<HTMLElement>('.canvas-area')
+    const isBg = target === area
       || ['canvas-scroll', 'hiprint-printPaper', 'hiprint-printPaper-content', 'zone-layer', 'grid-bg', 'watermark-layer']
         .some(c => target.classList.contains(c))
     if (!isBg) return
@@ -1198,7 +1328,21 @@ export class PrintDesignerElement extends HTMLElement {
         w: Math.abs(m.clientX - start.x),
         h: Math.abs(m.clientY - start.y),
       }
-      this.paint()
+      // 拖动滚动条时 mousedown 也会命中 .canvas-area 走到这里。此处若 paint() 整树重建，
+      // 滚动容器会在拖动途中被换掉，原生滚动条拖动会话立刻中断（表现为「有滚动条但拖不动」）。
+      // 框选浮层只需定点更新，抬起时再统一重绘。
+      const area = this.root.querySelector<HTMLElement>('.canvas-area')
+      if (!area) return
+      let node = area.querySelector<HTMLElement>('.marquee-selection')
+      if (!node) {
+        node = document.createElement('div')
+        node.className = 'marquee-selection'
+        area.appendChild(node)
+      }
+      node.style.left = `${this.marquee.x}px`
+      node.style.top = `${this.marquee.y}px`
+      node.style.width = `${this.marquee.w}px`
+      node.style.height = `${this.marquee.h}px`
     }
     const onUp = () => {
       window.removeEventListener('mousemove', onMove)
@@ -1315,9 +1459,21 @@ export class PrintDesignerElement extends HTMLElement {
     ev.stopPropagation()
     const el = this.store.elements.find(e => e.id === arg.id)
     if (!el || el.options.locked) return
+    let tableSnapshot: TableResizeSnapshot | undefined
+    if (el.printElementType.type === 'table') {
+      const zoneRects = getZoneRects(this.store.templateData)
+      const zoneRect = zoneRects[el.zone || 'content']
+      tableSnapshot = {
+        tableColWidths: [...(el.options.tableColWidths ?? [])],
+        tableRows: (el.options.tableRows ?? []).map(r => ({ ...r })),
+        zoneRect,
+        maxWidth: zoneRect.width,
+      }
+    }
     this.resize = {
       id: arg.id, point: arg.point, startX: ev.clientX, startY: ev.clientY,
       origin: { left: el.options.left, top: el.options.top, width: el.options.width, height: el.options.height },
+      tableSnapshot,
     }
     // Vue 3 轨的缩放复用同一条 drag-start/drag-stop 链：结束时也要归区
     this.store.dragStart()
@@ -1565,9 +1721,54 @@ export class PrintDesignerElement extends HTMLElement {
         if (s.adsorbGuides.length) this.paintGuidesOnly()
       } else if (this.resize) {
         const { dx, dy } = dmm(ev.clientX - this.resize.startX, ev.clientY - this.resize.startY)
+        const point = this.resize.point as ResizePoint
+        const origin = this.resize.origin
         // 与 Vue 3 轨的 useResize 同一纯函数（含 3.5mm 下限、不做取整），避免两侧落点坐标有微差
-        const rect = calcResizeRect(this.resize.point as ResizePoint, this.resize.origin, dx, dy, 3.5, 3.5)
-        s.livePatch(this.resize.id, rect as never)
+        const rect = calcResizeRect(point, origin, dx, dy, 3.5, 3.5)
+        if (this.resize.tableSnapshot) {
+          const snap = this.resize.tableSnapshot
+          const rightAnchor = origin.left + origin.width
+          const bottomAnchor = origin.top + origin.height
+          const isWest = point.includes('w')
+          const isEast = point.includes('e')
+          const isNorth = point.includes('n')
+          const isSouth = point.includes('s')
+
+          // 钳制顺序：calcResizeRect 3.5mm → 当前区边界约束（保证中心点不跨区）→ 矩阵下限 → maxWidth
+          const availW = isWest
+            ? rightAnchor
+            : isEast
+              ? snap.zoneRect.width - origin.left
+              : origin.width
+          const availH = isNorth
+            ? bottomAnchor
+            : isSouth
+              ? snap.zoneRect.height - origin.top
+              : origin.height
+          const targetW = Math.min(rect.width, Math.max(origin.width, availW))
+          const targetH = Math.min(rect.height, Math.max(origin.height, availH))
+
+          const scaled = scaleTableMatrix(snap, targetW, targetH, snap.maxWidth)
+          const left = isWest ? Math.round((rightAnchor - scaled.width) * 10) / 10 : origin.left
+          const top = isNorth ? Math.round((bottomAnchor - scaled.height) * 10) / 10 : origin.top
+          const patch: Partial<ElementOptions> = {
+            left,
+            top,
+            width: scaled.width,
+            height: scaled.height,
+            tableColWidths: scaled.tableColWidths,
+            tableRows: scaled.tableRows,
+          }
+          s.livePatch(this.resize.id, patch)
+        } else {
+          const patch: Partial<ElementOptions> = {
+            left: rect.left,
+            top: rect.top,
+            width: rect.width,
+            height: rect.height,
+          }
+          s.livePatch(this.resize.id, patch)
+        }
         this.patchElementDom()
       }
     }

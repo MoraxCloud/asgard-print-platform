@@ -16,7 +16,7 @@ export default {
 <p>可以。选中元素后，在右侧「外观」组的「旋转 (°)」里输入角度，或点两侧按钮按 90° 步进（绕元素自身中心旋转），行末图标可恢复默认值。几点口径：</p>
 <ul>
   <li>上纸时按旋转后的外接方框排版：底部放不下会自动移到下一页；越过纸面左右缘或纸头会给出「打印将被裁切」提示（Vue3 画布的预览层顶部常驻一条，点保存时再提醒一次，都不阻断出纸）</li>
-  <li>表格、流式列表，以及紧跟在表格下方的「跟随区」元素不支持旋转——这三类不显示该行，画布所见与出纸一致</li>
+  <li>表格与流式列表不支持旋转——这两类不显示该行，画布所见与出纸一致</li>
   <li>条码与二维码要任意角度需要 385dpi 以上打印头；分辨率不够时按 90° 步进出纸，模板未填写打印头分辨率时角度输入会置灰并写明原因</li>
 </ul>
 
@@ -125,6 +125,44 @@ export default {
 </ol>
 <blockquote>
   <p><strong>注意</strong>：如果存在选中的单元格，右侧面板将显示单元格属性而非表格属性。</p>
+</blockquote>
+
+<h2>如何配置在线字体和本机字体？</h2>
+<p>字体声明写在模板 JSON 的 <code>fonts[]</code> 里，每个条目是 <code>{ family, label?, files? }</code>，<code>family</code> 必须与元素 <code>fontFamily</code> 的写法完全一致。<code>files</code> 写不写决定走哪条路径：</p>
+
+<h3>在线字体（写 files）</h3>
+<p>字体文件随站点分发，设计器、桌面客户端与渲染服务各自按 URL 生成同一份 <code>@font-face</code>，三端字形一致。跨端出图要求严格时用这一种。</p>
+<pre><code>{
+  "fonts": [
+    {
+      "family": "Ma Shan Zheng",
+      "label": "马善政毛笔楷书",
+      "files": [{ "url": "/fonts/MaShanZheng-Regular.ttf", "weight": 400 }]
+    }
+  ]
+}</code></pre>
+<ul>
+  <li>相对 URL（<code>/fonts/...</code>）按各端资源基址解析：服务端渲染传 <code>fontBaseUrl</code>，浏览器按同源；绝对 URL 原样使用。</li>
+  <li><code>weight</code> 要与元素实际使用的字重对上，缺省 400；写 <code>bold</code> 却没挂对应字重文件时浏览器会合成粗体，度量变化会静默改分页。</li>
+  <li><code>files[].url</code> 一旦书写就必填；文件 404 时该族名回落到兜底字体栈。</li>
+</ul>
+
+<h3>本机字体（不写 files）</h3>
+<p>只写族名、不写 <code>files</code> 时，不生成任何 <code>@font-face</code>，出图直接用渲染那台机器上已安装的同名体；本机没装该族名就按兜底字体栈渲染，不报错也不阻塞出图。</p>
+<pre><code>{
+  "fonts": [
+    { "family": "STHeiti", "label": "黑体（本机字体）" },
+    { "family": "STKaiti", "label": "楷体（本机字体）" }
+  ]
+}</code></pre>
+<ul>
+  <li>macOS 自带 <code>STHeiti</code>（黑体）、<code>STKaiti</code>（楷体）；Windows 用 <code>SimHei</code>、<code>KaiTi</code>；Linux 渲染容器通常只有 <code>fonts-noto-cjk</code>，可在目标容器内用 <code>fc-list</code> 核对族名，并记得给容器预装字体。</li>
+  <li>三端各用各的机器字体，字形与字宽可能不同，只适合三端装了同一批字体的内网 / 受控环境。</li>
+  <li>它与「本机已装同名体优先」开关不是一回事：那个开关是有 URL 兜底的运行时探测，这里声明本身就没有字体文件，本机没装时没有 URL 可回退。</li>
+</ul>
+
+<blockquote>
+  <p><strong>提示</strong>：字体下拉只列出模板 / 宿主已声明的字体，清单外族名无法手工补录。字体文件的分发与授权由宿主负责，设计器不预置任何字体。</p>
 </blockquote>
 
 <h2>为什么部分页面有水印、部分页面没有？</h2>

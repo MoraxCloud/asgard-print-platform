@@ -1,9 +1,11 @@
 // print-core/src/render/data-binder.ts
 // 模板表达式求值 + 表格数据绑定
 
-import type { TemplateData, TemplateElement, RenderRow, RenderCell } from './types.js'
-import { evaluateTemplate } from './expression-eval.js'
+import type { TemplateData, TemplateElement, RenderRow, RenderCell, DynamicDiagnostic, DynamicLayoutMeta } from './types.js'
+import { evaluateTemplate, safeEval } from './expression-eval.js'
+import { expressionReferencesPageNumbers, isDynamicOptionKey, assertDynamicOptionValue } from './dynamic-rules.js'
 import { getDefaultExampleValue } from '../designer/element-capabilities.js'
+import { resolveAssetUrl } from './asset-url.js'
 import {
   detectFlowListKey,
   flowContentWidthMm,
@@ -38,14 +40,105 @@ export function bindData(
   // JSON 深拷贝：模板为可持久化的纯 JSON 结构；同时兼容浏览器侧 Vue reactive Proxy
   // （structuredClone 对 Proxy 抛 DataCloneError）。
   const bound = JSON.parse(JSON.stringify(template)) as TemplateData
+  const diagnostics: DynamicDiagnostic[] = []
+  const layout: DynamicLayoutMeta = { originals: {}, hiddenIds: [] }
+  let dynamicTouched = false
 
-  if (bound.header?.elements) {
-    bound.header.elements = bound.header.elements.map(el => bindElement(el, data, baseUrl))
+  const bindList = (list: TemplateElement[] | undefined, trackLayout: boolean): TemplateElement[] => {
+    if (!Array.isArray(list)) return []
+    const result: TemplateElement[] = []
+    for (const el of list) {
+      const dynamic = el.options?.dynamic
+      if (!dynamic) {
+        result.push(bindElement(el, data, baseUrl))
+        continue
+      }
+      if (trackLayout) {
+        dynamicTouched = true
+        const rowHeight = Array.isArray(el.options?.tableRows)
+          ? el.options.tableRows.reduce((sum: number, row: any) => sum + (row?.height ?? 0), 0)
+          : 0
+        layout.originals[el.id] = {
+          left: el.options?.left ?? 0,
+          top: el.options?.top ?? 0,
+          width: el.options?.width ?? 0,
+          height: Math.max(el.options?.height ?? 0, rowHeight),
+          fixed: el.options?.fixed === true,
+          repeat: el.options?.repeatOnEveryPage === true,
+        }
+        if (el.type === 'table' || el.printElementType?.type === 'table') {
+          el.options._dynamicRowAnchors = true
+        }
+      }
+      let hiddenByDynamic = false
+      if (dynamic && typeof dynamic === 'object' && !Array.isArray(dynamic)) {
+        if (typeof dynamic.visible === 'string') {
+          try {
+            if (expressionReferencesPageNumbers(dynamic.visible)) {
+              throw new Error('dynamic.visible 禁止引用 pageIndex/totalPages')
+            }
+            hiddenByDynamic = !Boolean(safeEval(dynamic.visible, data))
+            el.options.visible = !hiddenByDynamic
+          } catch (error) {
+            diagnostics.push({
+              code: 'DYNAMIC_EVAL_FAILED', elementId: el.id,
+              message: error instanceof Error ? error.message : String(error),
+            })
+          }
+        }
+        for (const [key, expression] of Object.entries(dynamic)) {
+          if (key === 'visible') continue
+          if (!isDynamicOptionKey(key) || typeof expression !== 'string') {
+            diagnostics.push({
+              code: 'DYNAMIC_EVAL_FAILED', elementId: el.id,
+              message: `非法动态属性：${key}`,
+            })
+            continue
+          }
+          try {
+            if (expressionReferencesPageNumbers(expression)) {
+              throw new Error(`dynamic.${key} 禁止引用 pageIndex/totalPages`)
+            }
+            const value = safeEval(expression, data)
+            assertDynamicOptionValue(key, value)
+            el.options[key] = value
+          } catch (error) {
+            diagnostics.push({
+              code: 'DYNAMIC_EVAL_FAILED', elementId: el.id,
+              message: error instanceof Error ? error.message : String(error),
+            })
+          }
+        }
+      }
+      if (trackLayout) {
+        const snapshot = layout.originals[el.id]!
+        snapshot.left = el.options.left ?? 0
+        snapshot.top = el.options.top ?? 0
+        snapshot.width = el.options.width ?? 0
+        snapshot.fixed = el.options.fixed === true
+        snapshot.repeat = el.options.repeatOnEveryPage === true
+        snapshot.type = el.type || el.printElementType?.type || 'text'
+        snapshot.rotate = el.options.rotate
+        snapshot.printerDpi = el.options.printerDpi
+        snapshot.marginTop = el.options.marginTop ?? 0
+        snapshot.marginRight = el.options.marginRight ?? 0
+        snapshot.marginBottom = el.options.marginBottom ?? 0
+        snapshot.marginLeft = el.options.marginLeft ?? 0
+      }
+      if (hiddenByDynamic) {
+        if (trackLayout) layout.hiddenIds.push(el.id)
+        continue
+      }
+      result.push(bindElement(el, data, baseUrl))
+    }
+    return result
   }
-  if (bound.footer?.elements) {
-    bound.footer.elements = bound.footer.elements.map(el => bindElement(el, data, baseUrl))
-  }
-  bound.elements = bound.elements.map(el => bindElement(el, data, baseUrl))
+
+  if (bound.header?.elements) bound.header.elements = bindList(bound.header.elements, false)
+  if (bound.footer?.elements) bound.footer.elements = bindList(bound.footer.elements, false)
+  bound.elements = bindList(bound.elements, true)
+  if (dynamicTouched) bound._dynamicLayout = layout
+  if (diagnostics.length > 0) bound._dynamicDiagnostics = diagnostics
 
   // 模板声明的字体：相对 URL 按字体基址解析（缺省回落图片基址），
   // 字体与图片的托管位置天然可能不同，不能硬绑在同一个 baseUrl 上
@@ -101,10 +194,8 @@ function bindElement(
       const example = typeof cloned.options.exampleValue === 'string' ? cloned.options.exampleValue : ''
       src = evaluateTemplate(src, data, example)
     }
-    if (src && baseUrl && !/^([a-z][a-z\d+\-.]*:|\/\/)/i.test(src)) {
-      // 完整 URL（http/协议相对/data/blob 等）原样；站点绝对路径与相对路径都拼进图片基址
-      src = baseUrl.replace(/\/+$/, '') + (src.startsWith('/') ? src : `/${src}`)
-    }
+    // 完整 URL（http/协议相对/data/blob 等）原样；站点绝对路径与相对路径都拼进图片基址
+    src = resolveAssetUrl(src, baseUrl)
     cloned.options.src = src
   }
   // 表格数据绑定
@@ -194,16 +285,15 @@ function bindTableData(el: TemplateElement, data: Record<string, any>): void {
 
   const mode: string = opts.tableMode ?? 'dynamic'
   const { list, key } = mode === 'dynamic' ? resolveListSource(opts, data) : { list: [], key: undefined }
-
   // 行上下文：同时暴露列表前缀（{goods.name}）与行内字段（{name}）
   const itemCtx = (item: Record<string, any>): Record<string, any> =>
     key ? { ...data, ...item, [key]: item } : { ...data, ...item }
-  // 聚合行上下文：rows 每行同样带前缀映射，使 SUM(goods.amount) 可聚合
   const summaryRows = key ? list.map(item => ({ ...item, [key]: item })) : list
 
   const renderRows: RenderRow[] = []
   const dataRowCtx: Record<string, any>[] = []
   const subtotalTemplates: RenderRow[] = []
+  const footerTemplates: RenderRow[] = []
   const summaryRenderRows: RenderRow[] = []
   // bodyRows 中 data 展开行的起始索引（= header 行数），分页按页切片后据此截取当页数据行上下文
   let dataStartIdx = -1
@@ -214,7 +304,8 @@ function bindTableData(el: TemplateElement, data: Record<string, any>): void {
       // 只清「被上方行跨行覆盖」的占位格；横向合并（colspan 主格 + 同行占位格）必须保留，
       // 否则占位格会渲染成空 td，整行多出一列。
       resetDataRowSpan(row.cells)
-      for (const item of list) {
+      for (let index = 0; index < list.length; index++) {
+        const item = list[index]!
         if (dataStartIdx < 0) dataStartIdx = renderRows.length
         const ctx = itemCtx(item)
         renderRows.push(makeRenderRow(row, cell => resolveCellText(cell, ctx)))
@@ -236,6 +327,13 @@ function bindTableData(el: TemplateElement, data: Record<string, any>): void {
       renderRows.push(summaryRow)
       continue
     }
+    if (mode === 'dynamic' && row.type === 'footer') {
+      // 表脚是整块原子：按整表上下文求值（重复时每片内容一致），保留在 _renderRows 里供测量趟量高
+      const footerRow = makeRenderRow(row, cell => resolveCellText(cell, { rows: summaryRows, ...data }))
+      footerTemplates.push(footerRow)
+      renderRows.push(footerRow)
+      continue
+    }
     renderRows.push(makeRenderRow(row, cell => resolveCellText(cell, data)))
   }
 
@@ -245,6 +343,8 @@ function bindTableData(el: TemplateElement, data: Record<string, any>): void {
   opts._dataRowCtx = dataRowCtx
   opts._dataStartIdx = dataStartIdx < 0 ? renderRows.length : dataStartIdx
   opts._subtotalTemplates = subtotalTemplates
+  opts._footerRows = footerTemplates
+  opts._repeatFooter = countRepeatFooter(rows)
   opts._summaryRows = summaryRenderRows
   opts._mainData = data
 }
@@ -346,6 +446,11 @@ function countRepeatHeader(rows: any[]): number {
   const enabled = rows.slice(0, headerCount).some((row: any) => row.repeatOnPage === true)
   if (!enabled) return 0
   return alignToRowspanBoundary(rows, headerCount)
+}
+
+/** 表脚块是否整块重复：footer 行里任意一行开启 repeatOnPage 即整块重复（与多级表头同口径） */
+function countRepeatFooter(rows: any[]): boolean {
+  return rows.some((row: any) => row?.type === 'footer' && row.repeatOnPage === true)
 }
 
 /** 表头区行数：从第 0 行起的连续 header 行数量 */

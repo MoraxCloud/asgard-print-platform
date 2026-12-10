@@ -3,7 +3,7 @@
 //   > .design-background? / .grid-bg? / .watermark-layer? / .zone-layer×3 / .adsorb-guide×n / .manual-guide×n
 // 缩放口径：wrapper 用缩放后像素尺寸占位，纸张本体 width/height 用 mm + transform: scale(s)。
 import { tr, trG } from './controls.js'
-import { getPaperDimensions, mmToPx, resolveWatermarkLayout, collectFollowMemberIds } from '@worm-print-platform/core'
+import { getPaperDimensions, mmToPx, resolveWatermarkLayout } from '@worm-print-platform/core'
 import type { AlignLine, RuntimeElement, TemplateData } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
 import { renderDesignElement } from './elements'
@@ -69,16 +69,16 @@ function watermarkLayer(t: TemplateData, paper: { width: number; height: number 
       class: 'watermark-tile',
       width: `${tile.widthMm}mm`,
       height: `${tile.heightMm}mm`,
-      viewBox: `0 0 ${layout.tileWidthPx} ${layout.tileHeightPx}`,
+      viewBox: `0 0 ${layout.tileWidthMm} ${layout.tileHeightMm}`,
       style: { left: `${tile.leftMm}mm`, top: `${tile.topMm}mm` },
     }, [h('text', {
-      x: String(layout.tileWidthPx / 2),
-      y: String(layout.tileHeightPx / 2),
-      'font-size': String(layout.fontSizePx),
+      x: String(layout.tileWidthMm / 2),
+      y: String(layout.tileHeightMm / 2),
+      'font-size': `${layout.fontSizePt}pt`,
       fill: layout.color,
       'text-anchor': 'middle',
       'dominant-baseline': 'middle',
-      transform: `rotate(${layout.rotate},${layout.tileWidthPx / 2},${layout.tileHeightPx / 2})`,
+      transform: `rotate(${layout.rotate},${layout.tileWidthMm / 2},${layout.tileHeightMm / 2})`,
       text: layout.text,
     })])))
 }
@@ -89,9 +89,7 @@ function zoneLayer(ctx: ShellCtx, ui: CanvasUI, zone: 'header' | 'content' | 'fo
   const s = ctx.store
   const children: unknown[] = []
   if (zone !== 'content') children.push(h('span', { class: 'zone-label', text: zone === 'header' ? tr(ctx, 'canvas.k11') : tr(ctx, 'canvas.k12') }))
-  // 跟随区成员（core 单点判据）：内容区一次算好下发，成员的元素级旋转出纸被忽略，画布同步不转
-  const followMemberIds = zone === 'content' ? collectFollowMemberIds(els) : undefined
-  children.push(...els.map(el => renderDesignElement(ctx, el, followMemberIds)))
+  children.push(...els.map(el => renderDesignElement(ctx, el)))
   if (zone !== 'content') {
     const dir = zone === 'header' ? 'bottom' : 'top'
     children.push(h('div', {

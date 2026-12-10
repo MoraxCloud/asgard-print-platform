@@ -32,4 +32,15 @@ export default defineConfig([
     minify: true,
     banner: { js: banner },
   },
+  {
+    // 本机字体探测产物：服务端与 Electron 隐藏窗口共用；独立 globalName，避免与 DOM 执行器冲突
+    entry: { 'font-detection.iife': 'src/browser/font-detection.iife.ts' },
+    format: ['iife'],
+    globalName: '__wormFontDetectionBundle',
+    platform: 'browser',
+    dts: false,
+    clean: false,
+    minify: true,
+    banner: { js: banner },
+  },
 ])

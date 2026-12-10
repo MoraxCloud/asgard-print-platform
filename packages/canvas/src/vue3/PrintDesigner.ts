@@ -84,6 +84,8 @@ const component = defineComponent({
       type: Array as PropType<readonly PrintFontDeclaration[]>,
       default: undefined,
     },
+    /** 是否优先使用本机已装同名体；未传时保持元素默认 false */
+    preferInstalledFonts: { type: Boolean, default: undefined },
     /** common 独有：插件 UI 的设计态业务数据，未注入时回落 DEFAULT_DEMO_DATA */
     designData: {
       type: [Object, Array] as PropType<Record<string, unknown> | readonly Record<string, unknown>[]>,
@@ -128,6 +130,7 @@ const component = defineComponent({
       applyTemplate(el)
       if (props.fields !== undefined) el.fields = props.fields
       if (props.fonts !== undefined) el.fonts = props.fonts
+      if (props.preferInstalledFonts !== undefined) el.preferInstalledFonts = props.preferInstalledFonts
       if (props.designData !== undefined) el.designData = props.designData
       el.uploadImage = props.uploadImage
       el.uploadDesignBackground = props.uploadDesignBackground
@@ -163,6 +166,7 @@ const component = defineComponent({
     watch(() => props.initialElements, () => { const el = elRef.value; if (el) applyTemplate(el) })
     watch(() => props.fields, v => { const el = elRef.value; if (el) el.fields = v ?? [] })
     watch(() => props.fonts, v => { const el = elRef.value; if (el) el.fonts = v })
+    watch(() => props.preferInstalledFonts, v => { const el = elRef.value; if (el && v !== undefined) el.preferInstalledFonts = v })
     watch(() => props.designData, v => { const el = elRef.value; if (el) el.designData = v })
     watch(() => props.uploadImage, v => { const el = elRef.value; if (el) el.uploadImage = v })
     watch(() => props.uploadDesignBackground, v => { const el = elRef.value; if (el) el.uploadDesignBackground = v })

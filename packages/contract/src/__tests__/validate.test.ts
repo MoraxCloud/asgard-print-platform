@@ -61,6 +61,18 @@ describe('validateTemplateJson 结构强化（全流程手测发现的漏判）'
     expect(good.issues.filter(i => i.level === 'error')).toEqual([])
   })
 
+  it('字体声明可不写 files：只声明族名走本机离线字体，不报错', () => {
+    const noFiles = validateTemplateJson({ ...base, fonts: [{ family: 'STHeiti' }] })
+    expect(noFiles.issues.filter(i => i.level === 'error')).toEqual([])
+
+    const emptyFiles = validateTemplateJson({ ...base, fonts: [{ family: 'STKaiti', files: [] }] })
+    expect(emptyFiles.issues.filter(i => i.level === 'error')).toEqual([])
+
+    // files 一旦书写，其内部结构仍按原规则严格校验
+    const badFile = validateTemplateJson({ ...base, fonts: [{ family: 'STHeiti', files: [{ weight: 400 }] }] })
+    expect(badFile.issues.some(i => i.path === 'fonts[0].files[0].url' && i.level === 'error')).toBe(true)
+  })
+
   it('分边边框与分页配置按结构校验，不再整块放行', () => {
     const badBorder = validateTemplateJson(withElement({
       left: 0, top: 0, width: 50, height: 8, borders: { top: { width: '1' } },
@@ -93,6 +105,29 @@ describe('validateTemplateJson 结构强化（全流程手测发现的漏判）'
       tableRows: [{ id: 'r1', type: 'data', height: 8, cells: [{ id: 'c1', cellType: 'svg' }] }],
     }, 'table'))
     expect(badCellType.issues.some(i => i.path.endsWith('cells[0].cellType'))).toBe(true)
+  })
+})
+
+describe('表格 footer 行契约', () => {
+  it('footer 行类型与 repeatOnPage 被接受', () => {
+    const table = {
+      id: 'tbl',
+      type: 'table',
+      options: {
+        left: 0, top: 0, width: 100, height: 30,
+        tableColWidths: [50, 50],
+        tableRows: [
+          { id: 'r1', type: 'header', height: 8, cells: [{ id: 'c1', formatter: 'A' }, { id: 'c2', formatter: 'B' }] },
+          { id: 'r2', type: 'data', height: 8, cells: [{ id: 'c3', formatter: '{name}' }, { id: 'c4', formatter: '{qty}' }] },
+          { id: 'r3', type: 'footer', height: 6, repeatOnPage: true, cells: [{ id: 'c5', formatter: '表脚A' }, { id: 'c6', formatter: '表脚B' }] },
+          { id: 'r4', type: 'summary', height: 8, cells: [{ id: 'c7', formatter: '总计' }, { id: 'c8', formatter: '' }] },
+        ],
+      },
+      printElementType: { type: 'table', title: '表格' },
+    }
+    const r = validateTemplateJson({ ...base, elements: [table] })
+    expect(r.ok).toBe(true)
+    expect(r.issues.some(i => i.path.includes('tableRows') && i.level === 'error')).toBe(false)
   })
 })
 
@@ -186,6 +221,14 @@ describe('validateTemplateJson', () => {
     })
     expect(r.ok).toBe(false)
     expect(r.issues.some(i => i.path.endsWith('tiling.columns'))).toBe(true)
+  })
+
+  it('分页安全余量：接受非负 mm，拒绝负数', () => {
+    expect(validateTemplateJson({ ...base, safetyMargin: 2 }).ok).toBe(true)
+    expect(validateTemplateJson({ ...base, safetyMargin: 0 }).ok).toBe(true)
+    const neg = validateTemplateJson({ ...base, safetyMargin: -1 })
+    expect(neg.ok).toBe(false)
+    expect(neg.issues.some(i => i.path.endsWith('safetyMargin'))).toBe(true)
   })
 })
 

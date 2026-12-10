@@ -1,0 +1,12 @@
+{
+  "export-pdf": {
+    "export-pdf.name": "PDF Export Plugin",
+    "export-pdf.description": "Pure frontend vector PDF export using host HTML DOM layout probing and strict online font declaration validation, with font subsetting, vector barcodes/QR codes, crop and A4 tiling modes",
+    "export-pdf.warning.unsupportedStyle": "Element ({id}) uses unsupported CSS ({reason}); skipped",
+    "export-pdf.warning.fontWeightMissing": "Font \"{family}\" is missing the requested weight; fell back to nearest declared weight",
+    "export-pdf.warning.fontAliasConflict": "Conflicting font alias declarations detected; first declaration wins",
+    "export-pdf.warning.fontGlyphMissing": "Font \"{family}\" is missing glyphs for some characters",
+    "export-pdf.warning.imageUnsupported": "Image element ({id}) could not be decoded as PNG/JPEG/SVG and was skipped",
+    "export-pdf.warning.chartUnsupported": "Chart element ({id}) is not supported for export yet; any recoverable content was kept"
+  }
+}

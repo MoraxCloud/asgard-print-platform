@@ -49,7 +49,7 @@ export const OPTION_META: Record<OptionKey, Meta> = {
     'barcodeType', 'barAutoWidth', 'src', 'objectPosition', 'axis', 'groupId', 'dataSource',
     'formatter', 'styler', 'rowStyler', 'tableDefaultFontFamily', 'tableDefaultColor'),
   ...color('color', 'backgroundColor', 'borderColor'),
-  ...obj('borders', 'pagination', 'tablePagination', 'tableRows', 'tableColWidths', 'tableDefaultBorders'),
+  ...obj('borders', 'pagination', 'tablePagination', 'tableRows', 'tableColWidths', 'tableDefaultBorders', 'dynamic'),
   // 扩展元素专属属性键不登记在主体：插件描述符的 optionMeta 是唯一来源（validate 的注册态并入）
   flowLayoutMode: { kind: 'enum', enum: ['fixed', 'dynamic'] },
   textAlign: { kind: 'enum', enum: ['left', 'center', 'right', 'justify'] },
@@ -68,6 +68,8 @@ export const OPTION_META: Record<OptionKey, Meta> = {
   title: { kind: 'text', deprecated: true },
   fields: { kind: 'object', deprecated: true },
 }
+
+export const FORBIDDEN_OPTION_KEYS = ['script'] as const
 
 export const OPTION_KEYS = Object.keys(OPTION_META) as OptionKey[]
 

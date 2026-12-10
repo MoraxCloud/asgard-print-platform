@@ -17,11 +17,12 @@
 | `09-migration-faq.md` | 迁移与排错 | 老用户 / 遇错者 | 01 | 迁移后代码 / 问题定位 | 迁移检查清单 |
 | `10-data-transform.md` | 关系型数据整形 | 后端/数据准备 | 01 | 批量打印 `printData` | 断言用例通过 |
 
-## 2. 三条任务路线（按顺序读）
+## 2. 四条任务路线（按顺序读）
 
 - **宿主接入**：`01` → `02`/`03`/`04`/`05`（按框架选一篇）→ `07`（可选装插件）→ `09`（排错）
 - **自定义插件**：`01` → `07`（安装与加载机制）→ `08`（契约/构建/发布）→ `06 §3.4.5`（插件多语言）
 - **多语言自定义**：`01` → `06`（生成→校验→三端接入）→ `02`/`07`（按接入端回看）
+- **插件更新判断**：`01` → 官方技能 `skills/worm-print-platform-integration/references/plugin-update-flow.md`（仓库链接 → 取官方清单 → 读本地状态 → 识别框架 → 逐个询问 → 确认后再执行）→ `07`（按需装插件）。该流程文件在技能包内，不在本目录。
 
 ## 3. 执行约束（硬性）
 
@@ -44,6 +45,7 @@ npm run build                                   # 宿主工程构建（cwd=项�
 npx @worm-print-platform/skills worm-print-platform-integration --force
 npx @worm-print-platform/skills worm-print-platform-mcp --force
 npx @worm-print-platform/skills worm-print-platform-i18n --force
+npx @worm-print-platform/skills worm-print-platform-security --force
 
 # 插件（cwd=项目根）；npx 404 时见 07 的本地 CLI 回退
 npx @worm-print-platform/marketplace list

@@ -1,13 +1,11 @@
 // 端到端：多页面模板 → 真实 Chromium 出 PDF → pdfjs 断言页数、页尺寸与文本归属
 import { describe, it, expect } from 'vitest'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { renderPdf as coreRenderPdf, createDomHostRuntime } from '@worm-print-platform/core'
+import { renderPdf as coreRenderPdf, createDomHostRuntime, PT_PER_MM } from '@worm-print-platform/core'
 import type { PrintTemplateData, PrintTemplateElement } from '@worm-print-platform/core'
 import { loadExecutorBundle } from '@worm-print-platform/core/node'
 import { BrowserPool } from './browser-pool.js'
 import { createPlaywrightDriverFactory } from './driver-playwright.js'
-
-const PT_PER_MM = 72 / 25.4
 
 const runtime = createDomHostRuntime(
   createPlaywrightDriverFactory(BrowserPool.getInstance()),
@@ -66,7 +64,7 @@ describe('多页面模板渲染（真实 Chromium）', () => {
     }
     expect(texts[0]).toContain('封面标题')
     expect(texts[1]).toContain('内容正文')
-  })
+  }, 60000)
 
   it('封面 1 页 + 内容 2 页 × 2 份 → 6 页 PDF，份间分页、份内页码重置', async () => {
     const { pdf } = await coreRenderPdf({
@@ -106,7 +104,7 @@ describe('多页面模板渲染（真实 Chromium）', () => {
     expect(texts[1]).toContain('内容正文一')
     expect(texts[3]).toContain('封面标题')
     expect(texts[4]).toContain('内容正文二')
-  })
+  }, 60000)
 
   it('纵封面 + 横内容 + 纵条款批量输出：各页按设计方向出纸，pagePaperMm 顺序正确', async () => {
     const cover = page('封面', [textEl('cover', 10, 30, '{title}')])

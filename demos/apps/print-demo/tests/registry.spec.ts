@@ -3,9 +3,9 @@ import { TEMPLATE_TYPE_OPTIONS, TEMPLATE_TYPE_PROFILES } from '../src/print/regi
 import { OFFICIAL_SAMPLES } from '../src/print/official-samples'
 
 describe('模板类型注册表', () => {
-  it('恰好 5 个通用类型，不含业务域值', () => {
+  it('恰好 6 个通用类型，不含业务域值', () => {
     expect(TEMPLATE_TYPE_OPTIONS.map(o => o.value)).toEqual(
-      ['express', 'label', 'receipt', 'invoice', 'healthReport'],
+      ['express', 'label', 'receipt', 'invoice', 'healthReport', 'triplicate'],
     )
     expect(TEMPLATE_TYPE_OPTIONS.some(o => /dispatch|waybill|orderInfo|tms|wms/.test(o.value))).toBe(false)
   })

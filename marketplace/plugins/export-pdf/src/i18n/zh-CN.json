@@ -1,0 +1,12 @@
+{
+  "export-pdf": {
+    "export-pdf.name": "PDF 导出插件",
+    "export-pdf.description": "基于宿主 HTML 实测布局与在线字体强校验的纯前端矢量 PDF 导出插件，支持字体子集嵌入、矢量条码/二维码、裁切与 A4 拼版模式",
+    "export-pdf.warning.unsupportedStyle": "元素（{id}）包含暂不支持矢量还原的样式（{reason}），已跳过该效果",
+    "export-pdf.warning.fontWeightMissing": "字体「{family}」缺少目标字重，已回落至最近已声明字重",
+    "export-pdf.warning.fontAliasConflict": "字体别名存在声明冲突，按声明顺序取先声明项",
+    "export-pdf.warning.fontGlyphMissing": "字体「{family}」缺少部分字符字形",
+    "export-pdf.warning.imageUnsupported": "图片元素（{id}）无法解析为 PNG/JPEG/SVG，已跳过",
+    "export-pdf.warning.chartUnsupported": "图表元素（{id}）暂不支持导出，已保留可还原的部分内容"
+  }
+}

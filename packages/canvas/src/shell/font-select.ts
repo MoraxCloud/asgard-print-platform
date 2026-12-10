@@ -8,24 +8,29 @@
 // · 输入与过滤只重写本控件的 <ul> 子树，不触发外壳重绘（Vue 3 轨 同理：状态在组件内部），
 //   因此连续输入与中文输入法组合不会被整体重绘打断。
 // · 候选整理与模糊匹配都直接调 core 的 print/fonts.ts 导出，canvas 与本包同一份实现（不再有第二套目录算法）。
+// · catalog-only：只允许选择已声明字体（随模板/宿主分发的离线字体白名单）。清单外字符串
+//   永远不会成为可提交行；空清单、无匹配、未知旧值只出不可提交提示，不改写 options.fontFamily。
 import { trG } from './controls.js'
 import {
-  filterFontOptions, findFontOption, fontOptionLabel, normalizeFontCatalog, normalizeFontQuery,
+  filterFontOptions, findFontOption, fontOptionLabel, normalizeFontCatalog, resolveFontDeclaration,
 } from '@worm-print-platform/core'
 import type { FontCatalogOption, PrintFontDeclaration } from '@worm-print-platform/core'
 import { resolveOverlayPlacement } from '@worm-print-platform/core/designer'
 import type { ShellState } from './controls'
 
-type FontRowKind = 'clear' | 'unknown' | 'font' | 'free'
+/** clear/font 可提交；notDeclared/emptyCatalog/noMatch 是提示行，点击与 Enter 都不提交 */
+type FontRowKind = 'clear' | 'font' | 'notDeclared' | 'emptyCatalog' | 'noMatch'
 
 interface FontRow {
   key: string
   kind: FontRowKind
   label: string
-  /** 提交值；clear 行为 undefined */
+  /** 提交值；clear 行为 undefined，提示行恒为 undefined */
   value?: string
   selected: boolean
 }
+
+const isCommittable = (row: FontRow): boolean => row.kind === 'clear' || row.kind === 'font'
 
 export interface FontSelectOptions {
   /** 实例标识：同一时刻只允许一个字体下拉处于展开态 */
@@ -66,46 +71,57 @@ export function renderFontSelect(opts: FontSelectOptions): HTMLElement {
   const placeholder = opts.placeholder ?? trG( 'fontSelect.k51')
   const listId = `font-select-list-${opts.id}`
 
+  /** 若当前值是某声明字体的别名，归一化到主 family（下拉仍只列主 family，回写始终用主 family） */
+  const canonicalOf = (family?: string): string => {
+    const key = family?.trim()
+    if (!key) return ''
+    const decls = (opts.fonts ?? []).filter(
+      (f): f is PrintFontDeclaration => Boolean(f && typeof f === 'object' && 'files' in f),
+    )
+    return resolveFontDeclaration(key, decls)?.family ?? key
+  }
+
   /** 展示名：宿主声明了 label 的字体在输入框里显示 label，写入模板的始终是族名 */
   const toDisplayName = (family?: string): string => {
-    const key = family?.trim()
+    const key = canonicalOf(family)
     if (!key) return ''
     return findFontOption(catalog, key)?.label ?? key
   }
-  /** 输入的是展示名时，写进模板的必须是真实族名，否则字体静默失效 */
-  const resolveTypedFamily = (typed: string): string => {
-    const key = normalizeFontQuery(typed)
-    const hit = catalog.find(font => font.label && normalizeFontQuery(font.label) === key)
-    return hit?.family ?? typed
-  }
-  /** 当前值不在声明字体内时（如导入旧模板）保留一行，避免误以为被清掉 */
+  /** 当前值不在声明字体内时（如导入旧模板）保留一行提示，避免误以为被清掉 */
   const unknownFamily = (): string => {
-    const current = opts.value?.trim()
-    if (!current) return ''
-    return findFontOption(catalog, current) ? '' : current
+    const raw = opts.value?.trim()
+    if (!raw) return ''
+    const key = canonicalOf(raw)
+    return findFontOption(catalog, key) ? '' : raw
   }
 
   const rows = (query: string): FontRow[] => {
-    const current = (opts.value ?? '').trim()
+    const current = canonicalOf(opts.value)
     const make = (kind: FontRowKind, key: string, label: string, value?: string): FontRow => ({
-      kind, key, label, value, selected: (value ?? '') === current,
+      kind, key, label, value,
+      // 提示行不参与选中态：它们不可提交，标成 selected 会误导读屏
+      selected: (kind === 'clear' || kind === 'font') && (value ?? '') === current,
     })
     const typed = query.trim()
-    // 过滤时不展示空值行与未知行：此时 Enter 应当落在命中项或用户输入的字体名上
+    // 展开后未输入：清除行 + 空清单/未知旧值提示 + 全部已声明字体
     if (!typed) {
       const out: FontRow[] = [make('clear', '__clear__', placeholder)]
+      // 空清单：模板与宿主都没给字体，只剩清除行与不可提交空态；不阻断旧模板编辑
+      if (!catalog.length) {
+        out.push(make('emptyCatalog', '__empty__', trG( 'fontSelect.emptyCatalog')))
+        return out
+      }
       const unknown = unknownFamily()
-      if (unknown) out.push(make('unknown', '__unknown__', trG( 'fontSelect.k52', { v0: unknown }), unknown))
+      if (unknown) out.push(make('notDeclared', '__unknown__', trG( 'fontSelect.notDeclared', { v0: unknown })))
       for (const font of catalog) out.push(make('font', font.family, fontOptionLabel(font), font.family))
       return out
     }
+    // 过滤时不展示清除行与未知行：候选只有已声明字体，清单外字符串永不成为可提交行
+    if (!catalog.length) return [make('emptyCatalog', '__empty__', trG( 'fontSelect.emptyCatalog'))]
     const matched = filterFontOptions(catalog, typed)
       .map(font => make('font', font.family, fontOptionLabel(font), font.family))
-    // 清单外字体名可直接录入：一条都没命中时才补「使用「xxx」」，有命中项时补只会成为噪音
-    if (!matched.length) {
-      const family = resolveTypedFamily(typed)
-      matched.push(make('free', '__free__', trG( 'fontSelect.k53', { v0: family }), family))
-    }
+    // 一条都没命中：只给不可提交提示，不再提供「使用「xxx」」的自由录入
+    if (!matched.length) return [make('noMatch', '__noMatch__', trG( 'fontSelect.noMatch'))]
     return matched
   }
 
@@ -143,7 +159,7 @@ export function renderFontSelect(opts: FontSelectOptions): HTMLElement {
 
   const currentRowIndex = (): number => {
     const current = (opts.value ?? '').trim()
-    return rows(st.query).findIndex(row => (row.value ?? '') === current)
+    return rows(st.query).findIndex(row => isCommittable(row) && (row.value ?? '') === current)
   }
 
   /** 列表已脱离文档流，这里只判「朝上还是朝下」，避免长清单贴底被截断 */
@@ -170,24 +186,28 @@ export function renderFontSelect(opts: FontSelectOptions): HTMLElement {
     if (!list.isConnected) wrap.appendChild(list)
     const items = rows(st.query)
     list.replaceChildren(...items.map((row, index) => {
+      const committable = isCommittable(row)
       const li = document.createElement('li')
       li.id = `${listId}-${index}`
       li.className = 'font-select-option'
-        + (index === st.highlighted ? ' is-active' : '')
-        + (row.kind === 'unknown' || row.kind === 'free' ? ' is-muted' : '')
+        + (index === st.highlighted && committable ? ' is-active' : '')
+        + (committable ? '' : ' is-muted')
       li.setAttribute('role', 'option')
       li.setAttribute('aria-selected', String(row.selected))
+      // 提示行：标记不可选中，点击只拦默认行为、不提交，避免清单外值或误清空
+      if (!committable) li.setAttribute('aria-disabled', 'true')
       li.textContent = row.label
       // mousedown + preventDefault：先于 blur 触发，避免收起动作吃掉点击
       li.addEventListener('mousedown', (ev) => {
         ev.preventDefault()
-        pick(row)
+        if (committable) pick(row)
       })
       return li
     }))
     input.setAttribute('aria-expanded', 'true')
+    const activeRow = st.highlighted >= 0 ? items[st.highlighted] : undefined
     input.setAttribute('aria-activedescendant',
-      st.highlighted >= 0 ? `${listId}-${st.highlighted}` : '')
+      activeRow && isCommittable(activeRow) ? `${listId}-${st.highlighted}` : '')
     applyPlacement()
   }
 
@@ -208,7 +228,8 @@ export function renderFontSelect(opts: FontSelectOptions): HTMLElement {
   const onInput = () => {
     st.open = true
     st.query = input.value
-    st.highlighted = rows(st.query).length ? 0 : -1
+    // 高亮只落在可提交行：无命中/空清单时停在 -1，Enter 不会有任何提交
+    st.highlighted = rows(st.query).findIndex(isCommittable)
     persist()
     paintList()
   }
@@ -217,26 +238,24 @@ export function renderFontSelect(opts: FontSelectOptions): HTMLElement {
       onOpen()
       return
     }
-    const last = rows(st.query).length - 1
-    if (last < 0) return
-    st.highlighted = Math.min(Math.max(st.highlighted + delta, 0), last)
-    persist()
-    paintList()
-    const el = list.children[st.highlighted] as HTMLElement | undefined
-    el?.scrollIntoView?.({ block: 'nearest' })
+    const items = rows(st.query)
+    if (!items.length) return
+    // 跳过不可提交提示行；到边界停在原地（与既有 clamp 行为一致，不回绕）
+    for (let i = st.highlighted + delta; i >= 0 && i < items.length; i += delta) {
+      if (!isCommittable(items[i]!)) continue
+      st.highlighted = i
+      persist()
+      paintList()
+      const el = list.children[i] as HTMLElement | undefined
+      el?.scrollIntoView?.({ block: 'nearest' })
+      return
+    }
   }
   const onEnter = () => {
     if (!st.open) return
     const row = rows(st.query)[st.highlighted]
-    if (row) {
-      pick(row)
-      return
-    }
-    const typed = st.query.trim()
-    if (typed) {
-      const family = resolveTypedFamily(typed)
-      pick({ kind: 'free', key: '__free__', label: family, value: family, selected: false })
-    }
+    // 只在可提交行（已声明字体 / 清除行）上生效；提示行不提交、不改写值
+    if (row && isCommittable(row)) pick(row)
   }
   const pick = (row: FontRow) => {
     st.open = false

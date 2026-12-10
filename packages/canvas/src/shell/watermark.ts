@@ -5,11 +5,11 @@
 // 文本输入用 change（失焦/回车提交）而非 input —— 无框架版每次 store 变更都会整体重绘属性台，
 // 边打边提交会把光标顶回输入框开头。
 import { tr } from './controls.js'
-import { WATERMARK_DEFAULTS, WATERMARK_DENSITY_PRESETS } from '@worm-print-platform/core'
+import { WATERMARK_DEFAULTS, WATERMARK_DENSITY_PRESETS, pixelsToMm } from '@worm-print-platform/core'
 import type { WatermarkOptions } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
 import type { El } from '../core/h'
-import { colorTrigger, divider, field, resetButton } from './controls'
+import { colorTrigger, divider, field, resetButton, stepper } from './controls'
 import type { ShellCtx } from './controls'
 
 const PRESETS = WATERMARK_DENSITY_PRESETS
@@ -33,11 +33,29 @@ export function watermarkSection(ctx: ShellCtx) {
   const wm = ctx.store.templateData.watermark
   const text = readText(wm)
   const isExpression = wm?.mode === 'binding' || (text !== '' && isExpressionText(text))
+  /** 历史模板（tileUnit 缺省）的瓦片仍是 px 语义，面板按 mm 显示时须先换算；
+   *  非有限数按缺省处理——NaN 会被 JSON 落成 null，后续读到就是「未配置」。 */
+  const tileMm = (v: number | undefined, fallback: number): number => {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return fallback
+    return wm?.tileUnit === 'mm' ? v : Number(pixelsToMm(v).toFixed(4))
+  }
+  /** 瓦片输入框落盘：空串 / 非有限数视为「没填」，保留原值不落盘；
+   *  有值时按 core 同一下限夹取并保留 4 位小数，避免面板显示合法而渲染偷改。 */
+  const commitTile = (key: 'tileWidth' | 'tileHeight', raw: string) => {
+    const text = raw.trim()
+    if (text === '') return
+    const n = Number(text)
+    if (!Number.isFinite(n)) return
+    const min = key === 'tileWidth' ? WATERMARK_DEFAULTS.minTileWidth : WATERMARK_DEFAULTS.minTileHeight
+    const next = Number(Math.max(min, n).toFixed(4))
+    if (next === tileMm(wm?.[key], WATERMARK_DEFAULTS[key])) return
+    commit({ [key]: next } as Partial<WatermarkOptions>)
+  }
   const density = (() => {
-    const w = wm?.tileWidth ?? WATERMARK_DEFAULTS.tileWidth
-    const hgt = wm?.tileHeight ?? WATERMARK_DEFAULTS.tileHeight
+    const w = tileMm(wm?.tileWidth, WATERMARK_DEFAULTS.tileWidth)
+    const hgt = tileMm(wm?.tileHeight, WATERMARK_DEFAULTS.tileHeight)
     for (const [key, preset] of Object.entries(PRESETS)) {
-      if (preset.width === w && preset.height === hgt) return key
+      if (Math.abs(preset.width - w) < 0.01 && Math.abs(preset.height - hgt) < 0.01) return key
     }
     return 'custom'
   })()
@@ -52,8 +70,10 @@ export function watermarkSection(ctx: ShellCtx) {
       rotate: wm?.rotate ?? WATERMARK_DEFAULTS.rotate,
       color: wm?.color || WATERMARK_DEFAULTS.color,
       opacity: wm?.opacity ?? WATERMARK_DEFAULTS.opacity,
-      tileWidth: wm?.tileWidth ?? WATERMARK_DEFAULTS.tileWidth,
-      tileHeight: wm?.tileHeight ?? WATERMARK_DEFAULTS.tileHeight,
+      fontSize: wm?.fontSize ?? WATERMARK_DEFAULTS.fontSize,
+      tileWidth: tileMm(wm?.tileWidth, WATERMARK_DEFAULTS.tileWidth),
+      tileHeight: tileMm(wm?.tileHeight, WATERMARK_DEFAULTS.tileHeight),
+      tileUnit: 'mm',
     }
     ctx.store.updateTemplateData({ watermark: { ...base, ...patch } })
   }
@@ -71,8 +91,9 @@ export function watermarkSection(ctx: ShellCtx) {
     rotate: wm?.rotate ?? WATERMARK_DEFAULTS.rotate,
     color: wm?.color || WATERMARK_DEFAULTS.color,
     opacity: wm?.opacity ?? WATERMARK_DEFAULTS.opacity,
-    tileWidth: wm?.tileWidth ?? WATERMARK_DEFAULTS.tileWidth,
-    tileHeight: wm?.tileHeight ?? WATERMARK_DEFAULTS.tileHeight,
+    fontSize: wm?.fontSize ?? WATERMARK_DEFAULTS.fontSize,
+    tileWidth: tileMm(wm?.tileWidth, WATERMARK_DEFAULTS.tileWidth),
+    tileHeight: tileMm(wm?.tileHeight, WATERMARK_DEFAULTS.tileHeight),
   }
   const wmReset = (key: string): El => resetButton({
     target: view, base: WATERMARK_DEFAULTS as Record<string, any>, propKey: key,
@@ -127,6 +148,13 @@ export function watermarkSection(ctx: ShellCtx) {
           text: (wm?.opacity ?? WATERMARK_DEFAULTS.opacity).toFixed(2),
         }),
       ]),
+      field(tr(ctx, 'watermark.k553'), stepper({
+        value: wm?.fontSize ?? WATERMARK_DEFAULTS.fontSize,
+        min: WATERMARK_DEFAULTS.minFontSize,
+        max: WATERMARK_DEFAULTS.maxFontSize,
+        step: 1,
+        onCommit: v => commit({ fontSize: v }),
+      }), undefined, wmReset('fontSize')),
       h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label', text: tr(ctx, 'watermark.k549') }),
         h('select', {
@@ -146,17 +174,17 @@ export function watermarkSection(ctx: ShellCtx) {
       density === 'custom' ? h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: tr(ctx, 'watermark.k551') }), wmReset('tileWidth')]),
         h('input', {
-          type: 'number', class: 'pd-input', min: WATERMARK_DEFAULTS.minTileWidth, step: 10,
-          value: String(wm?.tileWidth ?? WATERMARK_DEFAULTS.tileWidth),
-          onChange: (ev: Event) => commit({ tileWidth: Number((ev.target as HTMLInputElement).value) }),
+          type: 'number', class: 'pd-input', min: WATERMARK_DEFAULTS.minTileWidth, max: 1000, step: 0.1,
+          value: String(tileMm(wm?.tileWidth, WATERMARK_DEFAULTS.tileWidth)),
+          onChange: (ev: Event) => commitTile('tileWidth', (ev.target as HTMLInputElement).value),
         }),
       ]) : '',
       density === 'custom' ? h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: tr(ctx, 'watermark.k552') }), wmReset('tileHeight')]),
         h('input', {
-          type: 'number', class: 'pd-input', min: WATERMARK_DEFAULTS.minTileHeight, step: 10,
-          value: String(wm?.tileHeight ?? WATERMARK_DEFAULTS.tileHeight),
-          onChange: (ev: Event) => commit({ tileHeight: Number((ev.target as HTMLInputElement).value) }),
+          type: 'number', class: 'pd-input', min: WATERMARK_DEFAULTS.minTileHeight, max: 1000, step: 0.1,
+          value: String(tileMm(wm?.tileHeight, WATERMARK_DEFAULTS.tileHeight)),
+          onChange: (ev: Event) => commitTile('tileHeight', (ev.target as HTMLInputElement).value),
         }),
       ]) : '',
     ].filter(Boolean)),

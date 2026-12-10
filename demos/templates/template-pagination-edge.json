@@ -133,7 +133,7 @@
             "top": 46,
             "width": 60,
             "height": 14,
-            "title": "条形码",
+            "barHeight": 14,
             "testData": "EDGE-CASE-01",
             "barcodeType": "code128",
             "barWidth": 2,
@@ -153,7 +153,6 @@
             "top": 46,
             "width": 24,
             "height": 24,
-            "title": "二维码",
             "testData": "edge",
             "groupId": "g-edge"
           },
@@ -228,7 +227,10 @@
             "borderWidth": 0.4,
             "borderStyle": "solid",
             "borderColor": "#165DFF",
-            "groupId": "g-huge"
+            "groupId": "g-huge",
+            "pagination": {
+              "pageable": false
+            }
           },
           "printElementType": {
             "type": "rect",
@@ -567,7 +569,10 @@
             "height": 69,
             "borderWidth": 0.4,
             "borderStyle": "solid",
-            "borderColor": "#165DFF"
+            "borderColor": "#165DFF",
+            "pagination": {
+              "pageable": false
+            }
           },
           "printElementType": {
             "type": "rect",

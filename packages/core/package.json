@@ -1,6 +1,6 @@
 {
   "name": "@worm-print-platform/core",
-  "version": "1.6.5",
+  "version": "1.6.8",
   "type": "module",
   "description": "打印模板表达式引擎、同构渲染管线与框架无关的设计器内核（HTML 生成/分页/数据绑定/设计器模型与工具），无 Vue/React 依赖",
   "main": "dist/index.cjs",
@@ -23,6 +23,7 @@
       "require": "./dist/browser/index.cjs"
     },
     "./browser/dom-executor.iife": "./dist/dom-executor.iife.global.js",
+    "./browser/font-detection.iife": "./dist/font-detection.iife.global.js",
     "./node": {
       "types": "./dist/node/index.d.ts",
       "import": "./dist/node/index.js",
@@ -71,6 +72,7 @@
     "dev": "tsup --watch",
     "build": "npm run i18n:keys && tsup && node scripts/gen-i18n-json.mjs && node scripts/copy-styles.mjs && node ../../scripts/inject-license-banner.mjs dist",
     "test": "npm run i18n:check && vitest run",
+    "test:pagination": "vitest run src/render/pagination-engine.test.ts src/render/pagination-engine.2d.test.ts src/render/pagination-engine.edge.test.ts src/render/pagination-rotation.test.ts src/render/table-merge-pagination.test.ts src/render/dynamic-layout.test.ts src/render/html-generator.test.ts src/render/html-generator.dynamic.test.ts src/render/__tests__/flow-list-pagination.spec.ts",
     "i18n:keys": "node scripts/gen-locale-keys.mjs",
     "i18n:check": "node scripts/gen-locale-keys.mjs --check",
     "test:watch": "vitest"

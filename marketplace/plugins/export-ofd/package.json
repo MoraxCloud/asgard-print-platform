@@ -1,0 +1,73 @@
+{
+  "name": "@worm-print-platform/plugin-export-ofd",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "OFD 版式文档（GB/T 33190）导出插件：复用同构分页结果，优先矢量文本与路径对象，支持整页位图回退、字体嵌入与缺字告警，import 即注册。",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "plugin.json",
+    "README.md"
+  ],
+  "wormPrint": {
+    "id": "export-ofd",
+    "version": "0.1.0",
+    "entry": "dist/index.js",
+    "author": {
+      "name": "allyn0303",
+      "url": "https://gitee.com/allyn0303"
+    },
+    "collaborators": [
+      {
+        "name": "liulong_oschina",
+        "url": "https://gitee.com/liulong_oschina"
+      }
+    ],
+    "i18n": {
+      "dir": "dist/i18n",
+      "base": "zh-CN"
+    },
+    "kinds": [
+      "export"
+    ],
+    "exportFormats": [
+      "ofd"
+    ],
+    "peerDeps": {
+      "@worm-print-platform/core": "^1.6.8"
+    }
+  },
+  "scripts": {
+    "build": "tsup && node scripts/gen-i18n-dist.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@worm-print-platform/core": "^1.6.8",
+    "fflate": "^0.8.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.2",
+    "happy-dom": "^15.11.7",
+    "tsup": "^8.0.0",
+    "typescript": "~5.9.3",
+    "vitest": "^1.6.0"
+  },
+  "keywords": [
+    "print",
+    "export",
+    "ofd",
+    "gb-t-33190",
+    "plugin",
+    "worm-print-platform"
+  ]
+}

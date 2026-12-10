@@ -3,6 +3,44 @@ export default {
   id: 'changelog',
   title: 'Release Notes',
   content: `
+<h2>V1.6.8<small>(2026-12-09)</small></h2>
+
+<h3>Added</h3>
+<ul>
+  <li><strong>Watermark font size</strong>: a new font-size setting for watermarks, 8–72pt in 1pt steps, default 12pt. Density presets now control tile spacing only and no longer imply a font size; the font size is set separately and saved with the template.</li>
+  <li><strong>Three official export plugins</strong>: the plugin marketplace now offers Excel (.xlsx), PDF and OFD export plugins that reuse the isomorphic pagination result and support header/footer/subtotal/merged cells. Excel additionally supports per-sheet and continuous-row modes, with non-table elements either embedded or reported as warnings; export runs in the browser and the plugin self-registers on import.</li>
+  <li><strong>Configurable pagination safety margin</strong>: the table safety margin can be adjusted in page properties with inline hints, keeping the trailing row group off continuation pages.</li>
+</ul>
+
+<h3>Fixed</h3>
+<ul>
+  <li><strong>Trailing element on continuation pages</strong>: the last fitting trailing element is now laid out in place instead of producing a nearly empty continuation page.</li>
+  <li><strong>Custom watermark density</strong>: custom tile width/height are validated before commit — empty input no longer becomes 0, non-finite or out-of-range values are no longer written to the template, and a bad legacy value no longer pins input at the lower bound.</li>
+  <li><strong>Safety margin row</strong>: duplicate titles removed and the unit is labelled in mm.</li>
+</ul>
+
+<h3>Changed</h3>
+<ul>
+  <li><strong>Unified units</strong>: template data and paper styles now use mm (geometry) and pt (font size / border width) consistently; px remains only in the designer interaction layer. Existing templates are converted by the existing migration logic.</li>
+</ul>
+
+<h2>V1.6.7<small>(2026-12-08)</small></h2>
+
+<h3>Fixed</h3>
+<ul>
+  <li><strong>First-page table growth</strong>: when a table grows with real data and overlaps the note or signature below it, the content is pushed down while the table slice stays intact; only continuation pages, overflow or a summary that does not fit fall back to moving the trailing row group to a new page. This fixes the blank continuation page in the health-report template.</li>
+  <li><strong>Print-path hardening</strong>: the print-page CSP marker is matched against the real meta tag and forged markers are removed, the browser preview iframe is sandboxed, desktop pairing tokens are compared in constant time, and PDF open paths are constrained to the allowed directories.</li>
+</ul>
+
+<h3>Changed</h3>
+<ul>
+  <li><strong>Font list accepts declared fonts only</strong>: candidates come from the template <code>fonts[]</code> or the host <code>fonts</code> property; when the host injects nothing the designer falls back to the template declarations. Free-form family names (the old "custom" row) are gone, so a mistyped font can no longer be written into the template silently.</li>
+  <li><strong>Template fonts are the offline presets</strong>: <code>fonts[]</code> is the persisted source of truth and ships with the template; when neither template nor host declares fonts the global fallback stack applies, which does not guarantee identical glyphs everywhere — for that, provide the font files from the host (web / render service / desktop client) and declare them in the template.</li>
+  <li><strong>Old templates keep working</strong>: an existing <code>fontFamily</code> still renders and keeps its value; a family the template does not declare is flagged as "not provided by the template" instead of being cleared or rewritten. An empty catalog and a filter with no hits also show non-committable hints only.</li>
+  <li><strong>A font entry may declare the family alone</strong>: omitting <code>files</code> in <code>fonts[]</code> no longer generates <code>@font-face</code>; the machine that renders simply uses its installed font of that name (for example Heiti or Kaiti). If it is missing there, the fallback stack applies without any error or failed output. This path does not guarantee identical glyphs across the three ends, so only use it where all of them ship the same fonts.</li>
+  <li><strong>Font files and licensing belong to the host</strong>: no bundled third-party fonts and no font upload, hosting or distribution. The project also provides no browser, desktop-client or render-service font enumeration protocol, helper or HTTP endpoint.</li>
+</ul>
+
 <h2>V1.6.5<small>(2026-11-25)</small></h2>
 
 <h3>Fixed</h3>

@@ -118,13 +118,15 @@ describe('parsePrintSubmitHtml', () => {
   it('合法请求解析为直打印任务（名称 trim）', () => {
     const r = parsePrintSubmitHtml(valid)
     expect(r).toMatchObject({
-      html: valid.html,
       paperMm: { width: 80, height: 120.5 },
       continuous: true,
       pageCount: 3,
       templateName: '采购收货单',
     })
     expect(r.print).toEqual({ printerName: '热敏-80', copies: 2 })
+    expect(r.html).toContain('data-worm-print-csp="true"')
+    expect(r.html).toContain("script-src 'none'")
+    expect(r.html).toContain('<body>ok</body>')
   })
 
   it('print 缺省合法；continuous/pageCount 缺省为 false/undefined', () => {

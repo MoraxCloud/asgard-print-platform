@@ -8,7 +8,7 @@ const USAGE = `用法: npx @worm-print-platform/skills <技能名> [选项]
 从 GitHub / Gitee 仓库把官方技能安装到当前项目（默认 .agents/skills/<技能名>/）。
 
 参数:
-  <技能名>              必填，单个技能名，如 worm-print-platform-mcp
+  <技能名>              必填，单个技能名，推荐使用统一主技能 worm-print
 
 选项:
   --repo <地址>         仓库地址（GitHub/Gitee 均可），缺省时用默认双源：
@@ -21,9 +21,9 @@ const USAGE = `用法: npx @worm-print-platform/skills <技能名> [选项]
   -v, --version         显示版本
 
 示例:
-  npx @worm-print-platform/skills worm-print-platform-mcp
-  npx @worm-print-platform/skills worm-print-platform-integration --dir .qoder/skills
-  npx @worm-print-platform/skills worm-print-platform-mcp --repo https://gitee.com/liulong_oschina/worm-print-platform.git
+  npx @worm-print-platform/skills worm-print --force
+  npx @worm-print-platform/skills worm-print --dir .claude/skills --force
+  npx @worm-print-platform/skills worm-print --repo https://gitee.com/liulong_oschina/worm-print-platform.git --force
 
 退出码: 0 成功 · 2 参数错误 · 3 目标已存在 · 4 未找到技能 · 5 仓库操作失败 · 6 缺少 git`
 
@@ -111,6 +111,13 @@ async function main(): Promise<void> {
     throw new SkillError('BAD_ARGUMENT', '缺少技能名')
   }
 
+const LEGACY_SKILL_NAMES = new Set([
+  'worm-print-platform-integration',
+  'worm-print-platform-mcp',
+  'worm-print-platform-i18n',
+  'worm-print-platform-security',
+])
+
   const result = await installSkill(args.skill, {
     repo: args.repo,
     dir: args.dir,
@@ -119,6 +126,9 @@ async function main(): Promise<void> {
   console.log(`已安装技能「${result.skill}」→ ${result.target}`)
   console.log(`来源：${result.source.url}`)
   if (!result.created) console.log('提示：已覆盖原有技能目录。')
+  if (LEGACY_SKILL_NAMES.has(result.skill)) {
+    console.log('提示：该技能名现为薄兼容入口，推荐改用统一主技能：npx @worm-print-platform/skills worm-print --force')
+  }
 }
 
 main().catch(error => {

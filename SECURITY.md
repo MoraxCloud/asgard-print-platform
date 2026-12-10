@@ -26,3 +26,4 @@
 - 桌面客户端在本地 `127.0.0.1:17521` 提供静默打印服务，接入页面的来源与 MCP 配置需在客户端设置页确认，
   避免任意页面调用本机打印能力。
 - 发行版安装包当前为未签名 / 未公证构建，macOS 首次运行可能触发 Gatekeeper 提示，详见 README 客户端下载章节。
+- 接入方可使用 `worm-print-platform-security` 技能对宿主工程做只读体检（源码见 `skills/worm-print-platform-security/SKILL.md`）；demos 未开启鉴权仅为测试便利。

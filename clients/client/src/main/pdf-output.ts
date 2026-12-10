@@ -1,7 +1,7 @@
 // 生成 PDF 的落盘策略（纯逻辑，便于单测）：
 // - 默认（keep=false）：写到系统临时目录，打印完成后由调用方删除；
 // - 排查（keep=true）：写到指定目录并保留，供人工用 PDF 阅读器核对颜色/方向等问题。
-import { join } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 
 /** 不保留时的临时目录 */
@@ -18,6 +18,21 @@ export interface PdfOutputPolicy {
 export interface PdfOutputConfig {
   keepGeneratedPdf: boolean
   pdfOutputDir: string
+}
+
+/**
+ * 路径是否落在允许的 PDF 目录内（目录本身或其子路径）。
+ * 用 path.relative 而非字符串前缀，避免 `/tmp/pdf-evil` 绕过 `/tmp/pdf` 白名单。
+ * 相对路径按当前工作目录解析；调用方应传入绝对路径。
+ */
+export function isPdfPathAllowed(candidate: string, allowedDirs: readonly string[]): boolean {
+  if (typeof candidate !== 'string' || candidate.trim().length === 0) return false
+  const target = resolve(candidate)
+  return allowedDirs.some(dir => {
+    if (typeof dir !== 'string' || dir.trim().length === 0) return false
+    const rel = relative(resolve(dir), target)
+    return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+  })
 }
 
 /**

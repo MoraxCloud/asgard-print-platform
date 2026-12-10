@@ -15,8 +15,8 @@ describe('同形 API', () => {
     expect(typeof res.data.totalRow).toBe('number')
   })
 
-  it('类型字典返回 5 项', async () => {
-    expect((await listTypes()).data).toHaveLength(5)
+  it('类型字典返回 6 项', async () => {
+    expect((await listTypes()).data).toHaveLength(6)
   })
 
   it('保存返回新 id', async () => {

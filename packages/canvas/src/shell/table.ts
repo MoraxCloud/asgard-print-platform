@@ -33,6 +33,7 @@
 import { tr, trG } from './controls.js'
 import JsBarcode from 'jsbarcode'
 import { browserCodeRenderer } from '@worm-print-platform/core/browser'
+import { PX_PER_MM } from '@worm-print-platform/core/designer'
 import type {
   ElementOptions, TableCell, TableRow, TableRowType, TableSelection, RuntimeElement, TextFit,
 } from '@worm-print-platform/core/designer'
@@ -45,6 +46,7 @@ import {
   resolveShrinkMinFontSize, setRowType, splitCells, syncTableElementSize,
 } from '@worm-print-platform/core/designer'
 import { resolveCanvasFontFamily } from '@worm-print-platform/core'
+import type { PrintFontDeclaration } from '@worm-print-platform/core'
 import type { DesignerStore } from '../core/store'
 import { SVG_NS_CONST, h } from '../core/h'
 import type { El } from '../core/h'
@@ -55,7 +57,7 @@ export interface TableFire { (action: string, arg?: unknown): void }
 export interface TableMenuState { visible: boolean; x: number; y: number }
 
 const ROW_TYPE_BADGE_KEYS: Record<TableRowType, string> = {
-  header: 'table.k450', data: 'table.k451', subtotal: 'table.k452', summary: 'table.k453',
+  header: 'table.k450', data: 'table.k451', subtotal: 'table.k452', summary: 'table.k453', footer: 'table.k478',
 }
 
 const ROW_TYPES: { value: TableRowType; labelKey: string }[] = [
@@ -63,10 +65,9 @@ const ROW_TYPES: { value: TableRowType; labelKey: string }[] = [
   { value: 'data', labelKey: 'table.k455' },
   { value: 'subtotal', labelKey: 'table.k456' },
   { value: 'summary', labelKey: 'table.k457' },
+  { value: 'footer', labelKey: 'table.k479' },
 ]
 
-/** 96dpi 下 1mm ≈ 3.78px（与 Vue 3 轨 TableElement / 渲染端测量遍同一常量） */
-const PX_PER_MM = 3.7795275591
 /** 实测高度与模型高度差小于该值（mm）时不回写，避免无意义抖动 */
 const HEIGHT_EPSILON_MM = 0.1
 
@@ -112,6 +113,8 @@ interface TableCtx {
   maxTableWidth: number
   /** 宿主注入的设计态示例数据；图片等单元格表达式据此求值 */
   designData?: readonly Record<string, unknown>[]
+  /** 当前生效字体声明：用于将单元格别名归一化到主 family */
+  fonts?: readonly PrintFontDeclaration[]
   /** 当前 locale 的翻译函数（缺省走全局 t） */
   t?: import('@worm-print-platform/core/i18n').Translate
 }
@@ -132,7 +135,13 @@ function effectiveSelection(store: DesignerStore, el: RuntimeElement): TableSele
   return s
 }
 
-function makeCtx(store: DesignerStore, fire: TableFire, el: RuntimeElement, designData?: readonly Record<string, unknown>[]): TableCtx | null {
+function makeCtx(
+  store: DesignerStore,
+  fire: TableFire,
+  el: RuntimeElement,
+  designData?: readonly Record<string, unknown>[],
+  fonts?: readonly PrintFontDeclaration[],
+): TableCtx | null {
   const real = findRealElement(store, el.id)
   if (!real) return null
   const options = el.options
@@ -144,6 +153,7 @@ function makeCtx(store: DesignerStore, fire: TableFire, el: RuntimeElement, desi
     selection: effectiveSelection(store, el),
     maxTableWidth: maxTableWidthOf(store),
     designData,
+    fonts,
   }
 }
 
@@ -202,7 +212,7 @@ function cellStyle(ctx: TableCtx, cell: TableCell): Record<string, string> {
   // 设计态下无边框边补虚拟虚线（仅设计稿展示，预览/打印输出不受影响）
   const borderOpts = { designMode: true, showGhostBorder: ctx.store.showTableGhostBorder }
   return {
-    fontFamily: resolveCanvasFontFamily(cell.fontFamily ?? ctx.options.tableDefaultFontFamily),
+    fontFamily: resolveCanvasFontFamily(cell.fontFamily ?? ctx.options.tableDefaultFontFamily, ctx.fonts),
     textAlign: cell.align ?? 'left',
     // justify 不拉伸段落末行，单行单元格需显式声明才撑满列宽（与画布/出纸同策）
     ...(cell.align === 'justify' ? { textAlignLast: 'justify' } : {}),
@@ -861,8 +871,14 @@ function colBoundaryLeftMm(ctx: TableCtx, i: number): number {
   return ctx.colWidths.slice(0, i).reduce((s, w) => s + w, 0)
 }
 
-export function renderTable(el: RuntimeElement, store: DesignerStore, fire: TableFire, designData?: readonly Record<string, unknown>[]): El {
-  const ctx = makeCtx(store, fire, el, designData)
+export function renderTable(
+  el: RuntimeElement,
+  store: DesignerStore,
+  fire: TableFire,
+  designData?: readonly Record<string, unknown>[],
+  fonts?: readonly PrintFontDeclaration[],
+): El {
+  const ctx = makeCtx(store, fire, el, designData, fonts)
   if (!ctx) return h('div', { class: 'print-table' })
   const children: unknown[] = [
     h('table', { style: { fontSize: `${defaultFontSize(ctx)}pt`, color: defaultColor(ctx) } }, [

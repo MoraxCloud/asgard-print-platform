@@ -3,6 +3,8 @@
 // 纸面口径与 core 渲染管线一致：单位 mm，tableColWidths 之和 = 表格元素宽度，
 // tableRows 行高之和 = 表格元素高度，明细行用 rowType 'data' + '{goods.xxx}' 表达式绑定列表。
 
+import samplingFormTemplate from '../../../templates/template-sampling-form.json' with { type: 'json' }
+
 /** 全部示例：单据 / 标签 / 小票（group/paper/desc 供示例库卡片展示，口径同 demo） */
 export const SAMPLES = [
   // ───────────────────────── 示例1：采购收货单（A5 横向 · 190mm 版心） ─────────────────────────
@@ -257,7 +259,6 @@ export const SAMPLES = [
             top: 0,
             width: 190,
             height: 16,
-            tableMode: 'dynamic',
             tableRows: [
               {
                 id: 'row-mt45c165-1',
@@ -335,7 +336,6 @@ export const SAMPLES = [
             tableDefaultFontSize: 10,
             tableDefaultColor: '#333333',
             tableDefaultPadding: 1,
-            fields: [],
             tablePagination: { enabled: true },
           },
           printElementType: { type: 'table', title: '表格' },
@@ -348,7 +348,6 @@ export const SAMPLES = [
             top: 16,
             width: 190,
             height: 34,
-            tableMode: 'dynamic',
             tableRows: [
               {
                 id: 'row-mt45pejb-1',
@@ -597,7 +596,6 @@ export const SAMPLES = [
             tableDefaultFontSize: 10,
             tableDefaultColor: '#333333',
             tableDefaultPadding: 1,
-            fields: [],
             tablePagination: { enabled: true },
           },
           printElementType: { type: 'table', title: '表格' },
@@ -757,7 +755,6 @@ export const SAMPLES = [
             top: 0,
             width: 128,
             height: 21,
-            tableMode: 'dynamic',
             tableColWidths: [22, 42, 22, 42],
             tableDefaultFontSize: 9,
             tableDefaultPadding: 1,
@@ -808,7 +805,6 @@ export const SAMPLES = [
             top: 23,
             width: 128,
             height: 30,
-            tableMode: 'dynamic',
             dataSource: 'goods',
             tableColWidths: [50, 24, 14, 16, 12, 12],
             tableDefaultFontSize: 8.5,
@@ -877,7 +873,7 @@ export const SAMPLES = [
           type: 'text',
           options: {
             left: 0,
-            top: 56,
+            top: 100,
             width: 128,
             height: 6,
             formatter: '金额大写：{UPPER(order.total)}',
@@ -889,25 +885,25 @@ export const SAMPLES = [
         {
           id: 'so-15',
           type: 'text',
-          options: { left: 0, top: 63, width: 128, height: 6, formatter: '备注：{order.remark}', fontSize: 9, verticalAlign: 'middle' },
+          options: { left: 0, top: 107, width: 128, height: 6, formatter: '备注：{order.remark}', fontSize: 9, verticalAlign: 'middle' },
           printElementType: { type: 'text', title: '文本' },
         },
         {
           id: 'so-16',
           type: 'text',
-          options: { left: 0, top: 72, width: 42, height: 6, formatter: '制单人：{order.salesman}', fontSize: 9, verticalAlign: 'middle' },
+          options: { left: 0, top: 116, width: 42, height: 6, formatter: '制单人：{order.salesman}', fontSize: 9, verticalAlign: 'middle' },
           printElementType: { type: 'text', title: '文本' },
         },
         {
           id: 'so-17',
           type: 'text',
-          options: { left: 43, top: 72, width: 42, height: 6, formatter: '仓管员：{order.keeper}', fontSize: 9, verticalAlign: 'middle' },
+          options: { left: 43, top: 116, width: 42, height: 6, formatter: '仓管员：{order.keeper}', fontSize: 9, verticalAlign: 'middle' },
           printElementType: { type: 'text', title: '文本' },
         },
         {
           id: 'so-18',
           type: 'text',
-          options: { left: 86, top: 72, width: 42, height: 6, formatter: '收货人签字：', fontSize: 9, verticalAlign: 'middle' },
+          options: { left: 86, top: 116, width: 42, height: 6, formatter: '收货人签字：', fontSize: 9, verticalAlign: 'middle' },
           printElementType: { type: 'text', title: '文本' },
         },
       ],
@@ -2379,7 +2375,6 @@ export const SAMPLES = [
                 top: 8,
                 width: 190,
                 height: 32,
-                tableMode: 'dynamic',
                 tableColWidths: [24, 71, 24, 71],
                 tableDefaultFontSize: 9,
                 tableDefaultPadding: 1,
@@ -2596,7 +2591,6 @@ export const SAMPLES = [
                 top: 156,
                 width: 190,
                 height: 23,
-                tableMode: 'dynamic',
                 dataSource: 'abnormals',
                 tableColWidths: [22, 50, 34, 30, 54],
                 tableDefaultFontSize: 8.5,
@@ -2873,7 +2867,6 @@ export const SAMPLES = [
                 top: 8,
                 width: 190,
                 height: 16,
-                tableMode: 'dynamic',
                 dataSource: 'vitals',
                 tableColWidths: [16, 52, 30, 26, 44, 22],
                 tableDefaultFontSize: 8.5,
@@ -2993,6 +2986,7 @@ export const SAMPLES = [
                 top: 36,
                 width: 190,
                 height: 46.7,
+                pagination: { pageable: false },
                 src: 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20viewBox%3D%220%200%20700%20172%22%20preserveAspectRatio%3D%22none%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%22700%22%20height%3D%22172%22%20fill%3D%22%23ffffff%22%2F%3E%3Ctext%20x%3D%228%22%20y%3D%2214%22%20font-size%3D%2211%22%20fill%3D%22%236b7c8f%22%3E%E7%81%B0%E5%B8%A6%E4%B8%BA%E5%8F%82%E8%80%83%E5%8C%BA%E9%97%B4%EF%BC%8C%E5%9C%86%E7%82%B9%E4%B8%BA%E6%9C%AC%E6%AC%A1%E6%B5%8B%E9%87%8F%E5%80%BC%3C%2Ftext%3E%3Ctext%20x%3D%228%22%20y%3D%2244%22%20font-size%3D%2212%22%20fill%3D%22%2326364a%22%3E%E4%BD%93%E9%87%8D%E6%8C%87%E6%95%B0%20BMI%3C%2Ftext%3E%3Cline%20x1%3D%22150%22%20y1%3D%2238%22%20x2%3D%22640%22%20y2%3D%2238%22%20stroke%3D%22%23dfe6ee%22%20stroke-width%3D%2210%22%2F%3E%3Cline%20x1%3D%22280.6195965417868%22%20y1%3D%2238%22%20x2%3D%22471.25360230547557%22%20y2%3D%2238%22%20stroke%3D%22%23e9eff6%22%20stroke-width%3D%2210%22%2F%3E%3Ccircle%20cx%3D%22594.8126801152739%22%20cy%3D%2238%22%20r%3D%228%22%20fill%3D%22%23d0453b%22%2F%3E%3Ctext%20x%3D%22650%22%20y%3D%2243%22%20font-size%3D%2211%22%20fill%3D%22%23d0453b%22%3E27.4%20%E2%86%91%3C%2Ftext%3E%3Ctext%20x%3D%228%22%20y%3D%2290%22%20font-size%3D%2212%22%20fill%3D%22%2326364a%22%3E%E6%94%B6%E7%BC%A9%E5%8E%8B%20mmHg%3C%2Ftext%3E%3Cline%20x1%3D%22150%22%20y1%3D%2284%22%20x2%3D%22640%22%20y2%3D%2284%22%20stroke%3D%22%23dfe6ee%22%20stroke-width%3D%2210%22%2F%3E%3Cline%20x1%3D%22243.03797468354432%22%20y1%3D%2284%22%20x2%3D%22496.3080168776372%22%20y2%3D%2284%22%20stroke%3D%22%23e9eff6%22%20stroke-width%3D%2210%22%2F%3E%3Ccircle%20cx%3D%22491.1392405063292%22%20cy%3D%2284%22%20r%3D%228%22%20fill%3D%22%232e8b6b%22%2F%3E%3Ctext%20x%3D%22650%22%20y%3D%2289%22%20font-size%3D%2211%22%20fill%3D%22%232e8b6b%22%3E138%3C%2Ftext%3E%3Ctext%20x%3D%228%22%20y%3D%22136%22%20font-size%3D%2212%22%20fill%3D%22%2326364a%22%3E%E6%80%BB%E8%83%86%E5%9B%BA%E9%86%87%20mmol%2FL%3C%2Ftext%3E%3Cline%20x1%3D%22150%22%20y1%3D%22130%22%20x2%3D%22640%22%20y2%3D%22130%22%20stroke%3D%22%23dfe6ee%22%20stroke-width%3D%2210%22%2F%3E%3Cline%20x1%3D%22231.31691648822266%22%20y1%3D%22130%22%20x2%3D%22504.1220556745182%22%20y2%3D%22130%22%20stroke%3D%22%23e9eff6%22%20stroke-width%3D%2210%22%2F%3E%3Ccircle%20cx%3D%22648.3940042826554%22%20cy%3D%22130%22%20r%3D%228%22%20fill%3D%22%23d0453b%22%2F%3E%3Ctext%20x%3D%22650%22%20y%3D%22135%22%20font-size%3D%2211%22%20fill%3D%22%23d0453b%22%3E6.28%20%E2%86%91%3C%2Ftext%3E%3C%2Fsvg%3E',
                 borderWidth: 0.5,
                 borderColor: '#dfe6ee',
@@ -3024,7 +3018,6 @@ export const SAMPLES = [
                 top: 94,
                 width: 190,
                 height: 16,
-                tableMode: 'dynamic',
                 dataSource: 'clinical',
                 tableColWidths: [24, 36, 28, 102],
                 tableDefaultFontSize: 8.5,
@@ -3285,7 +3278,6 @@ export const SAMPLES = [
                 top: 8,
                 width: 190,
                 height: 24,
-                tableMode: 'dynamic',
                 dataSource: 'blood',
                 tableColWidths: [16, 54, 28, 22, 42, 28],
                 tableDefaultFontSize: 8.5,
@@ -3669,7 +3661,6 @@ export const SAMPLES = [
                 top: 8,
                 width: 190,
                 height: 23,
-                tableMode: 'dynamic',
                 dataSource: 'chemistry',
                 tableColWidths: [16, 58, 28, 24, 42, 22],
                 tableDefaultFontSize: 8.5,
@@ -4031,7 +4022,6 @@ export const SAMPLES = [
                 top: 8,
                 width: 190,
                 height: 16,
-                tableMode: 'dynamic',
                 dataSource: 'urine',
                 tableColWidths: [16, 58, 28, 24, 42, 22],
                 tableDefaultFontSize: 8.5,
@@ -4150,7 +4140,6 @@ export const SAMPLES = [
                 top: 36,
                 width: 190,
                 height: 16,
-                tableMode: 'dynamic',
                 dataSource: 'imaging',
                 tableColWidths: [24, 40, 32, 94],
                 tableDefaultFontSize: 8.5,
@@ -4604,6 +4593,7 @@ export const SAMPLES = [
             top: 6.5,
             width: 90,
             height: 13,
+            barHeight: 13,
             formatter: '{waybill.no}',
             barcodeType: 'code128',
             barWidth: 2,
@@ -4920,7 +4910,7 @@ export const SAMPLES = [
       items: [
         {
           seq: 1,
-          image: 'images/goods-1.png',
+          image: '/images/goods-1.png',
           name: '蓝牙降噪头戴耳机',
           spec: 'WH-900 / 曜石黑',
           unit: '副',
@@ -4932,7 +4922,7 @@ export const SAMPLES = [
         },
         {
           seq: 2,
-          image: 'images/goods-2.png',
+          image: '/images/goods-2.png',
           name: '机械键盘（青轴）',
           spec: 'KB-104 / RGB 背光',
           unit: '把',
@@ -4944,7 +4934,7 @@ export const SAMPLES = [
         },
         {
           seq: 3,
-          image: 'images/goods-3.png',
+          image: '/images/goods-3.png',
           name: '无线双模鼠标',
           spec: 'M-620 / 2.4G+蓝牙',
           unit: '个',
@@ -4956,7 +4946,7 @@ export const SAMPLES = [
         },
         {
           seq: 4,
-          image: 'images/goods-4.png',
+          image: '/images/goods-4.png',
           name: '高速 U 盘',
           spec: 'U3-128G / USB3.2',
           unit: '个',
@@ -4968,7 +4958,7 @@ export const SAMPLES = [
         },
         {
           seq: 5,
-          image: 'images/goods-1.png',
+          image: '/images/goods-1.png',
           name: '27 英寸 4K 显示器',
           spec: 'MN-27U / IPS',
           unit: '台',
@@ -4980,7 +4970,7 @@ export const SAMPLES = [
         },
         {
           seq: 6,
-          image: 'images/goods-2.png',
+          image: '/images/goods-2.png',
           name: 'Type-C 扩展坞',
           spec: 'DK-09 / 九合一',
           unit: '个',
@@ -4992,7 +4982,7 @@ export const SAMPLES = [
         },
         {
           seq: 7,
-          image: 'images/goods-3.png',
+          image: '/images/goods-3.png',
           name: '便携充电宝',
           spec: 'PB-20K / 20000mAh',
           unit: '个',
@@ -5004,7 +4994,7 @@ export const SAMPLES = [
         },
         {
           seq: 8,
-          image: 'images/goods-4.png',
+          image: '/images/goods-4.png',
           name: '高清网络摄像头',
           spec: 'CAM-1080 / 自动对焦',
           unit: '个',
@@ -5016,7 +5006,7 @@ export const SAMPLES = [
         },
         {
           seq: 9,
-          image: 'images/goods-1.png',
+          image: '/images/goods-1.png',
           name: '桌面立体声音箱',
           spec: 'SP-S5 / 蓝牙 5.3',
           unit: '对',
@@ -5028,7 +5018,7 @@ export const SAMPLES = [
         },
         {
           seq: 10,
-          image: 'images/goods-2.png',
+          image: '/images/goods-2.png',
           name: '无线充电板',
           spec: 'WC-15 / 15W 快充',
           unit: '个',
@@ -5040,7 +5030,7 @@ export const SAMPLES = [
         },
         {
           seq: 11,
-          image: 'images/goods-3.png',
+          image: '/images/goods-3.png',
           name: 'M.2 固态硬盘盒',
           spec: 'EN-NV3 / USB3.2',
           unit: '个',
@@ -5052,7 +5042,7 @@ export const SAMPLES = [
         },
         {
           seq: 12,
-          image: 'images/goods-4.png',
+          image: '/images/goods-4.png',
           name: '铝合金笔记本支架',
           spec: 'ST-AL / 六档可调',
           unit: '个',
@@ -5064,7 +5054,7 @@ export const SAMPLES = [
         },
         {
           seq: 13,
-          image: 'images/goods-1.png',
+          image: '/images/goods-1.png',
           name: 'USB-C 数据线（2 米）',
           spec: 'CB-C2 / 100W',
           unit: '条',
@@ -5076,7 +5066,7 @@ export const SAMPLES = [
         },
         {
           seq: 14,
-          image: 'images/goods-2.png',
+          image: '/images/goods-2.png',
           name: '磁吸防蓝光窥膜',
           spec: 'PF-14 / 14 英寸',
           unit: '片',
@@ -5088,7 +5078,7 @@ export const SAMPLES = [
         },
         {
           seq: 15,
-          image: 'images/goods-3.png',
+          image: '/images/goods-3.png',
           name: '无线演示翻页笔',
           spec: 'PP-R2 / 红光',
           unit: '支',
@@ -5100,7 +5090,7 @@ export const SAMPLES = [
         },
         {
           seq: 16,
-          image: 'images/goods-4.png',
+          image: '/images/goods-4.png',
           name: '移动硬盘（1TB）',
           spec: 'HD-1T / 2.5 英寸',
           unit: '块',
@@ -5112,7 +5102,7 @@ export const SAMPLES = [
         },
         {
           seq: 17,
-          image: 'images/goods-1.png',
+          image: '/images/goods-1.png',
           name: 'USB 电容麦克风',
           spec: 'MIC-C / 心形指向',
           unit: '套',
@@ -5124,7 +5114,7 @@ export const SAMPLES = [
         },
         {
           seq: 18,
-          image: 'images/goods-2.png',
+          image: '/images/goods-2.png',
           name: '平板触控笔',
           spec: 'PEN-T / 防误触磁吸',
           unit: '支',
@@ -5136,7 +5126,7 @@ export const SAMPLES = [
         },
         {
           seq: 19,
-          image: 'images/goods-3.png',
+          image: '/images/goods-3.png',
           name: '桌面理线器套装',
           spec: 'CX-06 / 硅胶 6 件',
           unit: '套',
@@ -5148,7 +5138,7 @@ export const SAMPLES = [
         },
         {
           seq: 20,
-          image: 'images/goods-4.png',
+          image: '/images/goods-4.png',
           name: 'WiFi6 千兆路由器',
           spec: 'RT-AX6 / 3000M',
           unit: '台',
@@ -5177,6 +5167,7 @@ export const SAMPLES = [
               width: 277,
               height: 10,
               formatter: '商品综合信息表',
+              fontFamily: 'Noto Sans SC',
               fontSize: 18,
               fontWeight: 'bold',
               textAlign: 'center',
@@ -5198,6 +5189,7 @@ export const SAMPLES = [
               width: 277,
               height: 8,
               formatter: '第 {ADD(pageIndex,1)} 页 / 共 {ADD(totalPages,1)} 页（起始页码自定义为 2）',
+              fontFamily: 'Noto Sans SC',
               fontSize: 10,
               textAlign: 'center',
               verticalAlign: 'middle',
@@ -5208,12 +5200,29 @@ export const SAMPLES = [
         ],
       },
       fonts: [
-        { family: 'Ma Shan Zheng', label: '马善政毛笔楷书', files: [{ weight: 400, url: '/fonts/MaShanZheng-Regular.ttf' }] },
-        { family: 'ZCOOL KuaiLe', label: '站酷快乐体', files: [{ weight: 400, url: '/fonts/ZCOOLKuaiLe-Regular.ttf' }] },
+        {
+          family: 'Noto Sans SC',
+          label: '思源黑体',
+          aliases: ['思源黑体', 'NotoSansSC', 'Microsoft YaHei', '微软雅黑'],
+          files: [
+            { weight: 400, url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf' },
+            { weight: 700, url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf' },
+          ],
+        },
+        {
+          family: 'Ma Shan Zheng',
+          label: '马善政毛笔楷书',
+          files: [{ weight: 400, url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/mashanzheng/MaShanZheng-Regular.ttf' }],
+        },
+        {
+          family: 'ZCOOL KuaiLe',
+          label: '站酷快乐体',
+          files: [{ weight: 400, url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/zcoolkuaile/ZCOOLKuaiLe-Regular.ttf' }],
+        },
         {
           family: 'ZCOOL QingKe HuangYou',
           label: '站酷庆科黄油体',
-          files: [{ weight: 400, url: '/fonts/ZCOOLQingKeHuangYou-Regular.ttf' }],
+          files: [{ weight: 400, url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/zcoolqingkehuangyou/ZCOOLQingKeHuangYou-Regular.ttf' }],
         },
       ],
       elements: [
@@ -5273,6 +5282,7 @@ export const SAMPLES = [
             top: 12,
             width: 277,
             height: 16,
+            tableDefaultFontFamily: 'Noto Sans SC',
             tableDefaultFontSize: 9,
             tableDefaultPadding: 1.2,
             tableColWidths: [22, 116.5, 22, 116.5],
@@ -5312,6 +5322,7 @@ export const SAMPLES = [
             width: 277,
             height: 53,
             dataSource: 'items',
+            tableDefaultFontFamily: 'Noto Sans SC',
             tableDefaultFontSize: 9,
             tableDefaultPadding: 1,
             tableColWidths: [8, 28, 48, 36, 12, 18, 22, 26, 51, 28],
@@ -5463,7 +5474,8 @@ export const SAMPLES = [
             top: 86,
             width: 277,
             height: 5,
-            formatter: '说明：本模板综合验证 A4 横向纸张、页眉标题、页脚自定义起始页码（ADD+1）、三款字体（同页直显字体名）、多级表头（跨列分组 + 跨行合并，跨页时每页自动重复）以及表格内图片、条形码、二维码三种内容类型的同页混排；20 条明细跨多页展示。',
+            formatter: '说明：本模板综合验证 A4 横向纸张、页眉标题、页脚自定义起始页码（ADD+1）、思源黑体及三款展示字体（同页直显字体名）、多级表头（跨列分组 + 跨行合并，跨页时每页自动重复）以及表格内图片、条形码、二维码三种内容类型的同页混排；20 条明细跨多页展示。',
+            fontFamily: 'Noto Sans SC',
             fontSize: 8,
             color: '#888888',
             verticalAlign: 'middle',
@@ -5478,7 +5490,7 @@ export const SAMPLES = [
         items: [
           {
             seq: 1,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '蓝牙降噪头戴耳机',
             spec: 'WH-900 / 曜石黑',
             unit: '副',
@@ -5490,7 +5502,7 @@ export const SAMPLES = [
           },
           {
             seq: 2,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '机械键盘（青轴）',
             spec: 'KB-104 / RGB 背光',
             unit: '把',
@@ -5502,7 +5514,7 @@ export const SAMPLES = [
           },
           {
             seq: 3,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '无线双模鼠标',
             spec: 'M-620 / 2.4G+蓝牙',
             unit: '个',
@@ -5514,7 +5526,7 @@ export const SAMPLES = [
           },
           {
             seq: 4,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '高速 U 盘',
             spec: 'U3-128G / USB3.2',
             unit: '个',
@@ -5526,7 +5538,7 @@ export const SAMPLES = [
           },
           {
             seq: 5,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '27 英寸 4K 显示器',
             spec: 'MN-27U / IPS',
             unit: '台',
@@ -5538,7 +5550,7 @@ export const SAMPLES = [
           },
           {
             seq: 6,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: 'Type-C 扩展坞',
             spec: 'DK-09 / 九合一',
             unit: '个',
@@ -5550,7 +5562,7 @@ export const SAMPLES = [
           },
           {
             seq: 7,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '便携充电宝',
             spec: 'PB-20K / 20000mAh',
             unit: '个',
@@ -5562,7 +5574,7 @@ export const SAMPLES = [
           },
           {
             seq: 8,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '高清网络摄像头',
             spec: 'CAM-1080 / 自动对焦',
             unit: '个',
@@ -5574,7 +5586,7 @@ export const SAMPLES = [
           },
           {
             seq: 9,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '桌面立体声音箱',
             spec: 'SP-S5 / 蓝牙 5.3',
             unit: '对',
@@ -5586,7 +5598,7 @@ export const SAMPLES = [
           },
           {
             seq: 10,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '无线充电板',
             spec: 'WC-15 / 15W 快充',
             unit: '个',
@@ -5598,7 +5610,7 @@ export const SAMPLES = [
           },
           {
             seq: 11,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: 'M.2 固态硬盘盒',
             spec: 'EN-NV3 / USB3.2',
             unit: '个',
@@ -5610,7 +5622,7 @@ export const SAMPLES = [
           },
           {
             seq: 12,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '铝合金笔记本支架',
             spec: 'ST-AL / 六档可调',
             unit: '个',
@@ -5622,7 +5634,7 @@ export const SAMPLES = [
           },
           {
             seq: 13,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: 'USB-C 数据线（2 米）',
             spec: 'CB-C2 / 100W',
             unit: '条',
@@ -5634,7 +5646,7 @@ export const SAMPLES = [
           },
           {
             seq: 14,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '磁吸防蓝光窥膜',
             spec: 'PF-14 / 14 英寸',
             unit: '片',
@@ -5646,7 +5658,7 @@ export const SAMPLES = [
           },
           {
             seq: 15,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '无线演示翻页笔',
             spec: 'PP-R2 / 红光',
             unit: '支',
@@ -5658,7 +5670,7 @@ export const SAMPLES = [
           },
           {
             seq: 16,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '移动硬盘（1TB）',
             spec: 'HD-1T / 2.5 英寸',
             unit: '块',
@@ -5670,7 +5682,7 @@ export const SAMPLES = [
           },
           {
             seq: 17,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: 'USB 电容麦克风',
             spec: 'MIC-C / 心形指向',
             unit: '套',
@@ -5682,7 +5694,7 @@ export const SAMPLES = [
           },
           {
             seq: 18,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '平板触控笔',
             spec: 'PEN-T / 防误触磁吸',
             unit: '支',
@@ -5694,7 +5706,7 @@ export const SAMPLES = [
           },
           {
             seq: 19,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '桌面理线器套装',
             spec: 'CX-06 / 硅胶 6 件',
             unit: '套',
@@ -5706,7 +5718,7 @@ export const SAMPLES = [
           },
           {
             seq: 20,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: 'WiFi6 千兆路由器',
             spec: 'RT-AX6 / 3000M',
             unit: '台',
@@ -5723,7 +5735,7 @@ export const SAMPLES = [
         items: [
           {
             seq: 1,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '蓝牙降噪头戴耳机',
             spec: 'WH-900 / 曜石黑',
             unit: '副',
@@ -5735,7 +5747,7 @@ export const SAMPLES = [
           },
           {
             seq: 2,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '机械键盘（青轴）',
             spec: 'KB-104 / RGB 背光',
             unit: '把',
@@ -5747,7 +5759,7 @@ export const SAMPLES = [
           },
           {
             seq: 3,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '无线双模鼠标',
             spec: 'M-620 / 2.4G+蓝牙',
             unit: '个',
@@ -5759,7 +5771,7 @@ export const SAMPLES = [
           },
           {
             seq: 4,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '高速 U 盘',
             spec: 'U3-128G / USB3.2',
             unit: '个',
@@ -5771,7 +5783,7 @@ export const SAMPLES = [
           },
           {
             seq: 5,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '27 英寸 4K 显示器',
             spec: 'MN-27U / IPS',
             unit: '台',
@@ -5783,7 +5795,7 @@ export const SAMPLES = [
           },
           {
             seq: 6,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: 'Type-C 扩展坞',
             spec: 'DK-09 / 九合一',
             unit: '个',
@@ -5795,7 +5807,7 @@ export const SAMPLES = [
           },
           {
             seq: 7,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '便携充电宝',
             spec: 'PB-20K / 20000mAh',
             unit: '个',
@@ -5807,7 +5819,7 @@ export const SAMPLES = [
           },
           {
             seq: 8,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '高清网络摄像头',
             spec: 'CAM-1080 / 自动对焦',
             unit: '个',
@@ -5819,7 +5831,7 @@ export const SAMPLES = [
           },
           {
             seq: 9,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '桌面立体声音箱',
             spec: 'SP-S5 / 蓝牙 5.3',
             unit: '对',
@@ -5831,7 +5843,7 @@ export const SAMPLES = [
           },
           {
             seq: 10,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '无线充电板',
             spec: 'WC-15 / 15W 快充',
             unit: '个',
@@ -5843,7 +5855,7 @@ export const SAMPLES = [
           },
           {
             seq: 11,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: 'M.2 固态硬盘盒',
             spec: 'EN-NV3 / USB3.2',
             unit: '个',
@@ -5855,7 +5867,7 @@ export const SAMPLES = [
           },
           {
             seq: 12,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '铝合金笔记本支架',
             spec: 'ST-AL / 六档可调',
             unit: '个',
@@ -5867,7 +5879,7 @@ export const SAMPLES = [
           },
           {
             seq: 13,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: 'USB-C 数据线（2 米）',
             spec: 'CB-C2 / 100W',
             unit: '条',
@@ -5879,7 +5891,7 @@ export const SAMPLES = [
           },
           {
             seq: 14,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '磁吸防蓝光窥膜',
             spec: 'PF-14 / 14 英寸',
             unit: '片',
@@ -5891,7 +5903,7 @@ export const SAMPLES = [
           },
           {
             seq: 15,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '无线演示翻页笔',
             spec: 'PP-R2 / 红光',
             unit: '支',
@@ -5903,7 +5915,7 @@ export const SAMPLES = [
           },
           {
             seq: 16,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '移动硬盘（1TB）',
             spec: 'HD-1T / 2.5 英寸',
             unit: '块',
@@ -5915,7 +5927,7 @@ export const SAMPLES = [
           },
           {
             seq: 17,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: 'USB 电容麦克风',
             spec: 'MIC-C / 心形指向',
             unit: '套',
@@ -5927,7 +5939,7 @@ export const SAMPLES = [
           },
           {
             seq: 18,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '平板触控笔',
             spec: 'PEN-T / 防误触磁吸',
             unit: '支',
@@ -5939,7 +5951,7 @@ export const SAMPLES = [
           },
           {
             seq: 19,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '桌面理线器套装',
             spec: 'CX-06 / 硅胶 6 件',
             unit: '套',
@@ -5951,7 +5963,7 @@ export const SAMPLES = [
           },
           {
             seq: 20,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: 'WiFi6 千兆路由器',
             spec: 'RT-AX6 / 3000M',
             unit: '台',
@@ -5968,7 +5980,7 @@ export const SAMPLES = [
         items: [
           {
             seq: 1,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '蓝牙降噪头戴耳机',
             spec: 'WH-900 / 曜石黑',
             unit: '副',
@@ -5980,7 +5992,7 @@ export const SAMPLES = [
           },
           {
             seq: 2,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '机械键盘（青轴）',
             spec: 'KB-104 / RGB 背光',
             unit: '把',
@@ -5992,7 +6004,7 @@ export const SAMPLES = [
           },
           {
             seq: 3,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '无线双模鼠标',
             spec: 'M-620 / 2.4G+蓝牙',
             unit: '个',
@@ -6004,7 +6016,7 @@ export const SAMPLES = [
           },
           {
             seq: 4,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '高速 U 盘',
             spec: 'U3-128G / USB3.2',
             unit: '个',
@@ -6016,7 +6028,7 @@ export const SAMPLES = [
           },
           {
             seq: 5,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '27 英寸 4K 显示器',
             spec: 'MN-27U / IPS',
             unit: '台',
@@ -6028,7 +6040,7 @@ export const SAMPLES = [
           },
           {
             seq: 6,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: 'Type-C 扩展坞',
             spec: 'DK-09 / 九合一',
             unit: '个',
@@ -6040,7 +6052,7 @@ export const SAMPLES = [
           },
           {
             seq: 7,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '便携充电宝',
             spec: 'PB-20K / 20000mAh',
             unit: '个',
@@ -6052,7 +6064,7 @@ export const SAMPLES = [
           },
           {
             seq: 8,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '高清网络摄像头',
             spec: 'CAM-1080 / 自动对焦',
             unit: '个',
@@ -6064,7 +6076,7 @@ export const SAMPLES = [
           },
           {
             seq: 9,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '桌面立体声音箱',
             spec: 'SP-S5 / 蓝牙 5.3',
             unit: '对',
@@ -6076,7 +6088,7 @@ export const SAMPLES = [
           },
           {
             seq: 10,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '无线充电板',
             spec: 'WC-15 / 15W 快充',
             unit: '个',
@@ -6088,7 +6100,7 @@ export const SAMPLES = [
           },
           {
             seq: 11,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: 'M.2 固态硬盘盒',
             spec: 'EN-NV3 / USB3.2',
             unit: '个',
@@ -6100,7 +6112,7 @@ export const SAMPLES = [
           },
           {
             seq: 12,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '铝合金笔记本支架',
             spec: 'ST-AL / 六档可调',
             unit: '个',
@@ -6112,7 +6124,7 @@ export const SAMPLES = [
           },
           {
             seq: 13,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: 'USB-C 数据线（2 米）',
             spec: 'CB-C2 / 100W',
             unit: '条',
@@ -6124,7 +6136,7 @@ export const SAMPLES = [
           },
           {
             seq: 14,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '磁吸防蓝光窥膜',
             spec: 'PF-14 / 14 英寸',
             unit: '片',
@@ -6136,7 +6148,7 @@ export const SAMPLES = [
           },
           {
             seq: 15,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '无线演示翻页笔',
             spec: 'PP-R2 / 红光',
             unit: '支',
@@ -6148,7 +6160,7 @@ export const SAMPLES = [
           },
           {
             seq: 16,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '移动硬盘（1TB）',
             spec: 'HD-1T / 2.5 英寸',
             unit: '块',
@@ -6160,7 +6172,7 @@ export const SAMPLES = [
           },
           {
             seq: 17,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: 'USB 电容麦克风',
             spec: 'MIC-C / 心形指向',
             unit: '套',
@@ -6172,7 +6184,7 @@ export const SAMPLES = [
           },
           {
             seq: 18,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '平板触控笔',
             spec: 'PEN-T / 防误触磁吸',
             unit: '支',
@@ -6184,7 +6196,7 @@ export const SAMPLES = [
           },
           {
             seq: 19,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '桌面理线器套装',
             spec: 'CX-06 / 硅胶 6 件',
             unit: '套',
@@ -6196,7 +6208,7 @@ export const SAMPLES = [
           },
           {
             seq: 20,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: 'WiFi6 千兆路由器',
             spec: 'RT-AX6 / 3000M',
             unit: '台',
@@ -6307,7 +6319,7 @@ export const SAMPLES = [
                 top: 46,
                 width: 60,
                 height: 14,
-                title: '条形码',
+                barHeight: 14,
                 testData: 'EDGE-CASE-01',
                 barcodeType: 'code128',
                 barWidth: 2,
@@ -6319,7 +6331,7 @@ export const SAMPLES = [
             {
               id: 'el4',
               type: 'qrcode',
-              options: { left: 70, top: 46, width: 24, height: 24, title: '二维码', testData: 'edge', groupId: 'g-edge' },
+              options: { left: 70, top: 46, width: 24, height: 24, testData: 'edge', groupId: 'g-edge' },
               printElementType: { type: 'qrcode', title: '二维码' },
             },
             {
@@ -6346,7 +6358,7 @@ export const SAMPLES = [
                 top: 0,
                 width: 190,
                 height: 12,
-                formatter: '第 2 页极限：60mm 页眉预算 215，组并集 205 > 标题后剩余 203 → 整组完整移入第 2 页（不拆分）',
+                formatter: '第 2 页极限：60mm 页眉预算 215，组并集 200 ≤ 标题后剩余 203 → 整组与标题同页（安全余量 2mm 已扣）',
                 fontSize: 11,
                 fontWeight: 'bold',
               },
@@ -6359,11 +6371,12 @@ export const SAMPLES = [
                 left: 0,
                 top: 12,
                 width: 190,
-                height: 115,
+                height: 110,
                 borderWidth: 0.4,
                 borderStyle: 'solid',
                 borderColor: '#165DFF',
                 groupId: 'g-huge',
+                pagination: { pageable: false },
               },
               printElementType: { type: 'rect', title: '矩形' },
             },
@@ -6372,10 +6385,10 @@ export const SAMPLES = [
               type: 'text',
               options: {
                 left: 0,
-                top: 127,
+                top: 122,
                 width: 190,
                 height: 90,
-                formatter: '本段与上方矩形同组（并集 205mm）。首页剩余不足时整组完整移入第 2 页：两成员必须同时出现且相对间距不变，任何「一半留上一页」即为回归。',
+                formatter: '本段与上方矩形同组（并集 200mm）。整组与标题同页：两成员必须同时出现且相对间距不变，任何「一半留上一页」即为回归。',
                 fontSize: 10,
                 groupId: 'g-huge',
               },
@@ -6512,7 +6525,7 @@ export const SAMPLES = [
                 top: 0,
                 width: 190,
                 height: 7,
-                formatter: '第 5 页极限：30mm 页眉 + keepWithNext 绑定对——标签与色块(合计110)放不下必须整体移页',
+                formatter: '第 5 页极限：30mm 页眉 + keepWithNext 绑定对——标签与色块(合计99)必须与填充段同页',
                 fontSize: 11,
                 fontWeight: 'bold',
               },
@@ -6525,8 +6538,8 @@ export const SAMPLES = [
                 left: 0,
                 top: 7,
                 width: 190,
-                height: 140,
-                formatter: '填充文本占 140mm：页眉 30 后预算 245，本行+标题后剩余 98；绑定对（30+69=99）差 1mm 放不下 → 必须整体移入第 2 页。',
+                height: 136,
+                formatter: '填充文本占 136mm：标题 7 + 本行后剩余 102；绑定对（30+69=99）可同页 → 不得拆出近空续页。',
                 fontSize: 10,
               },
               printElementType: { type: 'text', title: '文本' },
@@ -6536,7 +6549,7 @@ export const SAMPLES = [
               type: 'text',
               options: {
                 left: 0,
-                top: 147,
+                top: 143,
                 width: 190,
                 height: 30,
                 formatter: '标签（keepWithNext=绑定下方色块，两元素区间相切不重叠）',
@@ -6549,7 +6562,7 @@ export const SAMPLES = [
             {
               id: 'el4',
               type: 'rect',
-              options: { left: 0, top: 177, width: 190, height: 69, borderWidth: 0.4, borderStyle: 'solid', borderColor: '#165DFF' },
+              options: { left: 0, top: 173, width: 190, height: 69, borderWidth: 0.4, borderStyle: 'solid', borderColor: '#165DFF', pagination: { pageable: false } },
               printElementType: { type: 'rect', title: '矩形' },
             },
           ],
@@ -6615,7 +6628,7 @@ export const SAMPLES = [
     id: 'text-wrap-follow',
     name: '文本换行与跟随示例',
     group: '单据',
-    desc: '一份模板看懂 V1.3.11 的四条出纸口径：保留换行符、关自动换行的单行溢出、长文本行高、跟随区只带走与表格对齐的元素',
+    desc: '一份模板看懂文本出纸口径：保留换行符、关自动换行的单行溢出、长文本行高，以及表格下方元素按设计坐标分页',
     paper: 'A4 纵向 · 190mm 版心',
     fields: [],
     data: {},
@@ -6880,8 +6893,8 @@ export const SAMPLES = [
             left: 0,
             top: 16,
             width: 190,
-            // height 须与画布展开态一致（设计器按数据预览行回写实测高 ≈46mm）：跟随判据按
-            // max(height, 静态行高合计) 计表格设计底部，声明过小会让下方文本掉出跟随区
+            // height 须与画布展开态一致（设计器按数据预览行回写实测高 ≈46mm）：设计底部按
+            // max(height, 静态行高合计) 计算，声明过小会与下方设计元素发生位置冲突
             height: 46,
             tableRows: [
               {
@@ -6939,7 +6952,7 @@ export const SAMPLES = [
         {
           id: 'el-1763288400012-settle-sign',
           type: 'text',
-          // top 须落在明细表设计底部（62.3mm）之下，才会被认领进表格跟随区随切片移页
+          // top 落在明细表设计底部（62.3mm）之下，避免设计态重叠；实际出纸按设计坐标分页
           options: { left: 0, top: 65, width: 190, height: 6, formatter: '操作员：{系统信息.操作员姓名}（{系统信息.操作员编号}）    结算时间：{系统信息.结算时间}', fontSize: 10, textAlign: 'left' },
           printElementType: { type: 'text', title: '文本' },
         },
@@ -7168,6 +7181,7 @@ export const SAMPLES = [
             top: 19.3,
             width: 56,
             height: 7.7,
+            barHeight: 7.7,
             formatter: '{product.barcode}',
             barcodeType: 'code128',
             barWidth: 2,
@@ -7442,6 +7456,7 @@ export const SAMPLES = [
             top: 15.6,
             width: 37,
             height: 5.4,
+            barHeight: 5.4,
             formatter: '{product.barcode}',
             barcodeType: 'code128',
             barWidth: 2,
@@ -7874,6 +7889,7 @@ export const SAMPLES = [
             top: 10,
             width: 56,
             height: 8.6,
+            barHeight: 8.6,
             formatter: '{material.code}',
             barcodeType: 'code128',
             barWidth: 2,
@@ -7999,13 +8015,11 @@ export const SAMPLES = [
             top: 2.5,
             width: 85,
             height: 63.2,
-            tableMode: 'dynamic',
             tableColWidths: [21.4, 24.2, 17.9, 21.5],
             tableDefaultFontSize: 7,
             tableDefaultPadding: 1,
             tableDefaultColor: '#333333',
             tablePagination: { enabled: true },
-            fields: [],
             tableRows: [
               {
                 id: 'row-bml-1',
@@ -8381,13 +8395,11 @@ export const SAMPLES = [
             top: 2.5,
             width: 85,
             height: 63.2,
-            tableMode: 'dynamic',
             tableColWidths: [21.4, 24.2, 17.9, 21.5],
             tableDefaultFontSize: 7,
             tableDefaultPadding: 1,
             tableDefaultColor: '#333333',
             tablePagination: { enabled: true },
-            fields: [],
             tableRows: [
               {
                 id: 'row-bml-1',
@@ -8887,7 +8899,6 @@ export const SAMPLES = [
             top: 25.5,
             width: 76,
             height: 45,
-            tableMode: 'dynamic',
             dataSource: 'items',
             tableColWidths: [38, 12, 13, 13],
             tableDefaultFontSize: 8,
@@ -9458,7 +9469,6 @@ export const SAMPLES = [
                 top: 10,
                 width: 277,
                 height: 40,
-                tableMode: 'dynamic',
                 dataSource: 'items',
                 tableColWidths: [14, 63, 42, 16, 28, 36, 40, 38],
                 tableDefaultFontSize: 9,
@@ -9856,7 +9866,6 @@ export const SAMPLES = [
             "top": 88,
             "width": 128,
             "height": 52,
-            "tableMode": "dynamic",
             "tableColWidths": [
               20,
               54,
@@ -9955,6 +9964,1112 @@ export const SAMPLES = [
       ]
     }
   },
+  // ───────────────────────── 示例：三联针式发货单（241×139.7 二等分针式纸 · 3 页） ─────────────────────────
+  {
+    id: 'dot-matrix-triplicate',
+    name: '三联针式发货单',
+    group: '单据',
+    desc: '针式多联复写出纸示例：全部指标按针式档位设定（正文 10.5pt、行高 1.5 倍、线宽 0.75pt、表格内边距 1.5mm、条码 180dpi + 条宽 3）。三页结构——首页抬头与运单条码/二维码、次页明细表单独成页、末页合计与三方签收，便于逐联复写签字。',
+    paper: '241×139.7 针式二等分 · 3 页',
+    fields: [
+      {
+        "id": "tri-1",
+        "fieldKey": "company",
+        "fieldLabel": "公司信息",
+        "fieldType": "string",
+        "sortOrder": 1
+      },
+      {
+        "id": "tri-2",
+        "fieldKey": "company.name",
+        "fieldLabel": "公司名称",
+        "fieldType": "string",
+        "sortOrder": 2
+      },
+      {
+        "id": "tri-3",
+        "fieldKey": "order",
+        "fieldLabel": "单据信息",
+        "fieldType": "string",
+        "sortOrder": 3
+      },
+      {
+        "id": "tri-4",
+        "fieldKey": "order.no",
+        "fieldLabel": "单据编号",
+        "fieldType": "string",
+        "sortOrder": 4
+      },
+      {
+        "id": "tri-5",
+        "fieldKey": "order.copyLabel",
+        "fieldLabel": "联次标签",
+        "fieldType": "string",
+        "sortOrder": 5
+      },
+      {
+        "id": "tri-6",
+        "fieldKey": "order.copyNote",
+        "fieldLabel": "联次说明",
+        "fieldType": "string",
+        "sortOrder": 6
+      },
+      {
+        "id": "tri-7",
+        "fieldKey": "order.copyHint",
+        "fieldLabel": "复写提示",
+        "fieldType": "string",
+        "sortOrder": 7
+      },
+      {
+        "id": "tri-8",
+        "fieldKey": "order.customerNo",
+        "fieldLabel": "客户单号",
+        "fieldType": "string",
+        "sortOrder": 8
+      },
+      {
+        "id": "tri-9",
+        "fieldKey": "order.shippedAt",
+        "fieldLabel": "发货日期",
+        "fieldType": "date",
+        "sortOrder": 9
+      },
+      {
+        "id": "tri-10",
+        "fieldKey": "order.total",
+        "fieldLabel": "合计金额",
+        "fieldType": "number",
+        "sortOrder": 10
+      },
+      {
+        "id": "tri-11",
+        "fieldKey": "order.qrText",
+        "fieldLabel": "二维码内容",
+        "fieldType": "string",
+        "sortOrder": 11
+      },
+      {
+        "id": "tri-12",
+        "fieldKey": "order.printedAt",
+        "fieldLabel": "打印时间",
+        "fieldType": "string",
+        "sortOrder": 12
+      },
+      {
+        "id": "tri-13",
+        "fieldKey": "order.shipper",
+        "fieldLabel": "发货人",
+        "fieldType": "string",
+        "sortOrder": 13
+      },
+      {
+        "id": "tri-14",
+        "fieldKey": "order.driver",
+        "fieldLabel": "送货人",
+        "fieldType": "string",
+        "sortOrder": 14
+      },
+      {
+        "id": "tri-15",
+        "fieldKey": "receiver",
+        "fieldLabel": "收货信息",
+        "fieldType": "string",
+        "sortOrder": 15
+      },
+      {
+        "id": "tri-16",
+        "fieldKey": "receiver.name",
+        "fieldLabel": "收货单位",
+        "fieldType": "string",
+        "sortOrder": 16
+      },
+      {
+        "id": "tri-17",
+        "fieldKey": "receiver.phone",
+        "fieldLabel": "收货电话",
+        "fieldType": "string",
+        "sortOrder": 17
+      },
+      {
+        "id": "tri-18",
+        "fieldKey": "receiver.address",
+        "fieldLabel": "收货地址",
+        "fieldType": "string",
+        "sortOrder": 18
+      },
+      {
+        "id": "tri-19",
+        "fieldKey": "goods",
+        "fieldLabel": "商品明细",
+        "fieldType": "list",
+        "sortOrder": 19
+      },
+      {
+        "id": "tri-20",
+        "fieldKey": "goods.name",
+        "fieldLabel": "商品名称",
+        "fieldType": "string",
+        "sortOrder": 20
+      },
+      {
+        "id": "tri-21",
+        "fieldKey": "goods.spec",
+        "fieldLabel": "规格型号",
+        "fieldType": "string",
+        "sortOrder": 21
+      },
+      {
+        "id": "tri-22",
+        "fieldKey": "goods.unit",
+        "fieldLabel": "单位",
+        "fieldType": "string",
+        "sortOrder": 22
+      },
+      {
+        "id": "tri-23",
+        "fieldKey": "goods.qty",
+        "fieldLabel": "数量",
+        "fieldType": "number",
+        "sortOrder": 23
+      },
+      {
+        "id": "tri-24",
+        "fieldKey": "goods.amount",
+        "fieldLabel": "金额",
+        "fieldType": "number",
+        "sortOrder": 24
+      }
+    ],
+    data: {
+      "company": {
+        "name": "杭州鑫达五金制造有限公司"
+      },
+      "order": {
+        "copyLabel": "第三联 存根联",
+        "copyNote": "本联为存根联，请妥善保管，作为对账凭证。",
+        "no": "FH20261206001",
+        "customerNo": "PO20261120008",
+        "shippedAt": "2026-12-06",
+        "total": 69543.75,
+        "qrText": "https://example.com/ship/FH20261206001",
+        "copyHint": "本单共三联，白联存根 / 红联财务 / 蓝联客户",
+        "printedAt": "2026-12-06 20:30",
+        "shipper": "张伟",
+        "driver": "刘师傅"
+      },
+      "receiver": {
+        "name": "上海示例供应链有限公司",
+        "phone": "021-55667788",
+        "address": "上海市浦东新区张江路 88 号 3 号楼 1201 室"
+      },
+      "goods": [
+        {
+          "name": "碳钢螺丝 M8",
+          "spec": "M8×20",
+          "unit": "个",
+          "qty": 100,
+          "amount": 50
+        },
+        {
+          "name": "不锈钢螺母 M10",
+          "spec": "M10×1.5",
+          "unit": "套",
+          "qty": 117,
+          "amount": 87.75
+        },
+        {
+          "name": "弹簧垫圈 M12",
+          "spec": "GB/T93",
+          "unit": "盒",
+          "qty": 134,
+          "amount": 134
+        },
+        {
+          "name": "六角螺栓 M14",
+          "spec": "M14×60",
+          "unit": "支",
+          "qty": 151,
+          "amount": 188.75
+        },
+        {
+          "name": "平垫圈 M6",
+          "spec": "GB/T97.1",
+          "unit": "件",
+          "qty": 185,
+          "amount": 323.75
+        },
+        {
+          "name": "自攻螺钉 M5",
+          "spec": "ST5×25",
+          "unit": "根",
+          "qty": 202,
+          "amount": 404
+        }
+      ]
+    },
+    template: {
+        "version": 1,
+        "pages": [
+          {
+            "unit": "mm",
+            "paperSize": "DOT_HALF",
+            "orientation": "portrait",
+            "name": "抬头与条码",
+            "margins": {
+              "top": 10,
+              "right": 10,
+              "bottom": 10,
+              "left": 10
+            },
+            "header": {
+              "height": 0,
+              "elements": []
+            },
+            "footer": {
+              "height": 6,
+              "elements": [
+                {
+                  "id": "抬头与条码-foot",
+                  "type": "text",
+                  "options": {
+                    "left": 0,
+                    "top": 0,
+                    "width": 221,
+                    "height": 6,
+                    "formatter": "第 {pageIndex} 页 / 共 {totalPages} 页　{company.name}",
+                    "fontSize": 9,
+                    "lineHeight": 13.5,
+                    "color": "#000000",
+                    "textAlign": "center",
+                    "verticalAlign": "middle"
+                  },
+                  "printElementType": {
+                    "type": "text",
+                    "title": "文本"
+                  }
+                }
+              ]
+            },
+            "watermark": {},
+            "elements": [
+              {
+                "id": "dh-company",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 0,
+                  "width": 140,
+                  "height": 6,
+                  "formatter": "{company.name}",
+                  "fontSize": 12,
+                  "fontWeight": "bold",
+                  "lineHeight": 18,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-copy",
+                "type": "text",
+                "options": {
+                  "left": 140,
+                  "top": 0,
+                  "width": 81,
+                  "height": 6,
+                  "formatter": "{order.copyLabel}",
+                  "fontSize": 12,
+                  "fontWeight": "bold",
+                  "lineHeight": 18,
+                  "color": "#000000",
+                  "textAlign": "right",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-title",
+                "type": "text",
+                "options": {
+                  "left": 40,
+                  "top": 7,
+                  "width": 141,
+                  "height": 8,
+                  "formatter": "发货单",
+                  "fontSize": 14,
+                  "fontWeight": "bold",
+                  "lineHeight": 21,
+                  "color": "#000000",
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-divider",
+                "type": "hline",
+                "options": {
+                  "left": 0,
+                  "top": 16,
+                  "width": 190,
+                  "height": 0.3,
+                  "borderWidth": 0.75,
+                  "borderStyle": "solid",
+                  "borderColor": "#000000"
+                },
+                "printElementType": {
+                  "type": "hline",
+                  "title": "横线"
+                }
+              },
+              {
+                "id": "dh-barcode",
+                "type": "barcode",
+                "options": {
+                  "left": 0,
+                  "top": 17.5,
+                  "width": 120,
+                  "height": 14,
+                  "formatter": "{order.no}",
+                  "barcodeType": "CODE128",
+                  "barWidth": 3,
+                  "printerDpi": 180,
+                  "barQuietZone": 10,
+                  "barHeight": 11,
+                  "showBarcodeText": true,
+                  "fontSize": 8
+                },
+                "printElementType": {
+                  "type": "barcode",
+                  "title": "条形码"
+                }
+              },
+              {
+                "id": "dh-qrcode",
+                "type": "qrcode",
+                "options": {
+                  "left": 193,
+                  "top": 6.5,
+                  "width": 24,
+                  "height": 24,
+                  "formatter": "{order.qrText}",
+                  "qrCodeLevel": "M",
+                  "qrQuietZone": 4
+                },
+                "printElementType": {
+                  "type": "qrcode",
+                  "title": "二维码"
+                }
+              },
+              {
+                "id": "dh-no-label",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 33,
+                  "width": 36,
+                  "height": 6,
+                  "formatter": "单据编号：",
+                  "fontSize": 10.5,
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-no",
+                "type": "text",
+                "options": {
+                  "left": 36,
+                  "top": 33,
+                  "width": 80,
+                  "height": 6,
+                  "formatter": "{order.no}",
+                  "fontSize": 10.5,
+                  "fontWeight": "bold",
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-cust",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 40,
+                  "width": 120,
+                  "height": 6,
+                  "formatter": "客户单号：{order.customerNo}",
+                  "fontSize": 10.5,
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-date",
+                "type": "text",
+                "options": {
+                  "left": 120,
+                  "top": 40,
+                  "width": 73,
+                  "height": 6,
+                  "formatter": "发货日期：{order.shippedAt}",
+                  "fontSize": 10.5,
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "textAlign": "right",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-divider2",
+                "type": "hline",
+                "options": {
+                  "left": 0,
+                  "top": 47.5,
+                  "width": 221,
+                  "height": 0.3,
+                  "borderWidth": 0.75,
+                  "borderStyle": "solid",
+                  "borderColor": "#000000"
+                },
+                "printElementType": {
+                  "type": "hline",
+                  "title": "横线"
+                }
+              },
+              {
+                "id": "dh-recv",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 49,
+                  "width": 221,
+                  "height": 6,
+                  "formatter": "收货单位：{receiver.name}",
+                  "fontSize": 10.5,
+                  "fontWeight": "bold",
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-phone",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 56,
+                  "width": 221,
+                  "height": 6,
+                  "formatter": "收货电话：{receiver.phone}",
+                  "fontSize": 10.5,
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-addr",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 63,
+                  "width": 221,
+                  "height": 6,
+                  "formatter": "收货地址：{receiver.address}",
+                  "fontSize": 9,
+                  "lineHeight": 13.5,
+                  "color": "#000000",
+                  "textFit": "clip",
+                  "wordWrap": false,
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-note",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 71,
+                  "width": 221,
+                  "height": 10,
+                  "formatter": "{order.copyNote}",
+                  "fontSize": 9,
+                  "lineHeight": 13.5,
+                  "color": "#000000",
+                  "wordWrap": true,
+                  "textFit": "clip",
+                  "verticalAlign": "top"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              }
+            ]
+          },
+          {
+            "unit": "mm",
+            "paperSize": "DOT_HALF",
+            "orientation": "portrait",
+            "name": "明细表",
+            "margins": {
+              "top": 10,
+              "right": 10,
+              "bottom": 10,
+              "left": 10
+            },
+            "header": {
+              "height": 0,
+              "elements": []
+            },
+            "footer": {
+              "height": 6,
+              "elements": [
+                {
+                  "id": "明细表-foot",
+                  "type": "text",
+                  "options": {
+                    "left": 0,
+                    "top": 0,
+                    "width": 221,
+                    "height": 6,
+                    "formatter": "第 {pageIndex} 页 / 共 {totalPages} 页　明细",
+                    "fontSize": 9,
+                    "lineHeight": 13.5,
+                    "color": "#000000",
+                    "textAlign": "center",
+                    "verticalAlign": "middle"
+                  },
+                  "printElementType": {
+                    "type": "text",
+                    "title": "文本"
+                  }
+                }
+              ]
+            },
+            "watermark": {},
+            "elements": [
+              {
+                "id": "dh-table",
+                "type": "table",
+                "options": {
+                  "left": 0,
+                  "top": 0,
+                  "width": 221,
+                  "height": 35,
+                  "dataSource": "goods",
+                  "tableColWidths": [
+                    88.21,
+                    46.67,
+                    21.33,
+                    27.83,
+                    36.96
+                  ],
+                  "tableDefaultFontSize": 10.5,
+                  "tableDefaultPadding": 1.5,
+                  "tableDefaultColor": "#000000",
+                  "tableDefaultBorders": {
+                    "top": {
+                      "width": 0.75,
+                      "style": "solid",
+                      "color": "#000000"
+                    },
+                    "right": {
+                      "width": 0.75,
+                      "style": "solid",
+                      "color": "#000000"
+                    },
+                    "bottom": {
+                      "width": 0.75,
+                      "style": "solid",
+                      "color": "#000000"
+                    },
+                    "left": {
+                      "width": 0.75,
+                      "style": "solid",
+                      "color": "#000000"
+                    }
+                  },
+                  "tablePagination": {
+                    "enabled": true
+                  },
+                  "tableRows": [
+                    {
+                      "id": "r-h1",
+                      "type": "header",
+                      "height": 7,
+                      "repeatOnPage": true,
+                      "cells": [
+                        {
+                          "id": "h1-0",
+                          "formatter": "商品名称",
+                          "align": "center",
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "id": "h1-1",
+                          "formatter": "规格型号",
+                          "align": "center",
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "id": "h1-2",
+                          "formatter": "单位",
+                          "align": "center",
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "id": "h1-3",
+                          "formatter": "数量",
+                          "align": "center",
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "id": "h1-4",
+                          "formatter": "金额",
+                          "align": "center",
+                          "fontWeight": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "r-h2",
+                      "type": "header",
+                      "height": 7,
+                      "repeatOnPage": true,
+                      "cells": [
+                        {
+                          "id": "h2-0",
+                          "formatter": "收货单位",
+                          "align": "center",
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "id": "h2-1",
+                          "formatter": "{receiver.name}",
+                          "colspan": 2,
+                          "align": "left"
+                        },
+                        {
+                          "id": "h2-2",
+                          "merged": true
+                        },
+                        {
+                          "id": "h2-3",
+                          "formatter": "{order.copyLabel}",
+                          "align": "center",
+                          "fontWeight": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "r-data",
+                      "type": "data",
+                      "height": 7,
+                      "cells": [
+                        {
+                          "id": "d-0",
+                          "formatter": "{goods.name}",
+                          "align": "left"
+                        },
+                        {
+                          "id": "d-1",
+                          "formatter": "{goods.spec}",
+                          "align": "left"
+                        },
+                        {
+                          "id": "d-2",
+                          "formatter": "{goods.unit}",
+                          "align": "center"
+                        },
+                        {
+                          "id": "d-3",
+                          "formatter": "{goods.qty}",
+                          "align": "right"
+                        },
+                        {
+                          "id": "d-4",
+                          "formatter": "{MONEY(goods.amount)}",
+                          "align": "right"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "r-sub",
+                      "type": "subtotal",
+                      "height": 7,
+                      "cells": [
+                        {
+                          "id": "s-0",
+                          "formatter": "本页小计",
+                          "align": "left",
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "id": "s-1",
+                          "formatter": ""
+                        },
+                        {
+                          "id": "s-2",
+                          "formatter": ""
+                        },
+                        {
+                          "id": "s-3",
+                          "formatter": "{SUM(goods.qty)}",
+                          "align": "right",
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "id": "s-4",
+                          "formatter": "{MONEY(SUM(goods.amount))}",
+                          "align": "right",
+                          "fontWeight": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "r-sum",
+                      "type": "summary",
+                      "height": 7,
+                      "cells": [
+                        {
+                          "id": "m-0",
+                          "formatter": "合计",
+                          "align": "left",
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "id": "m-1",
+                          "formatter": ""
+                        },
+                        {
+                          "id": "m-2",
+                          "formatter": ""
+                        },
+                        {
+                          "id": "m-3",
+                          "formatter": "{SUM(goods.qty)}",
+                          "align": "right",
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "id": "m-4",
+                          "formatter": "{MONEY(SUM(goods.amount))}",
+                          "align": "right",
+                          "fontWeight": "bold"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "printElementType": {
+                  "type": "table",
+                  "title": "表格"
+                }
+              }
+            ]
+          },
+          {
+            "unit": "mm",
+            "paperSize": "DOT_HALF",
+            "orientation": "portrait",
+            "name": "合计与签收",
+            "margins": {
+              "top": 10,
+              "right": 10,
+              "bottom": 10,
+              "left": 10
+            },
+            "header": {
+              "height": 0,
+              "elements": []
+            },
+            "footer": {
+              "height": 6,
+              "elements": [
+                {
+                  "id": "合计与签收-foot",
+                  "type": "text",
+                  "options": {
+                    "left": 0,
+                    "top": 0,
+                    "width": 221,
+                    "height": 6,
+                    "formatter": "第 {pageIndex} 页 / 共 {totalPages} 页　签收",
+                    "fontSize": 9,
+                    "lineHeight": 13.5,
+                    "color": "#000000",
+                    "textAlign": "center",
+                    "verticalAlign": "middle"
+                  },
+                  "printElementType": {
+                    "type": "text",
+                    "title": "文本"
+                  }
+                }
+              ]
+            },
+            "watermark": {},
+            "elements": [
+              {
+                "id": "dh-sum-title",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 0,
+                  "width": 221,
+                  "height": 8,
+                  "formatter": "合计与签收",
+                  "fontSize": 12,
+                  "fontWeight": "bold",
+                  "lineHeight": 18,
+                  "color": "#000000",
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-divider3",
+                "type": "hline",
+                "options": {
+                  "left": 0,
+                  "top": 9,
+                  "width": 221,
+                  "height": 0.3,
+                  "borderWidth": 0.75,
+                  "borderStyle": "solid",
+                  "borderColor": "#000000"
+                },
+                "printElementType": {
+                  "type": "hline",
+                  "title": "横线"
+                }
+              },
+              {
+                "id": "dh-upper",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 11,
+                  "width": 221,
+                  "height": 7,
+                  "formatter": "合计人民币（大写）：{UPPER(order.total)}",
+                  "fontSize": 10.5,
+                  "fontWeight": "bold",
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-lower",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 19,
+                  "width": 221,
+                  "height": 7,
+                  "formatter": "小写金额：{MONEY(order.total)}",
+                  "fontSize": 10.5,
+                  "fontWeight": "bold",
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-divider4",
+                "type": "hline",
+                "options": {
+                  "left": 0,
+                  "top": 27,
+                  "width": 221,
+                  "height": 0.3,
+                  "borderWidth": 0.75,
+                  "borderStyle": "solid",
+                  "borderColor": "#000000"
+                },
+                "printElementType": {
+                  "type": "hline",
+                  "title": "横线"
+                }
+              },
+              {
+                "id": "dh-shipper",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 29,
+                  "width": 110,
+                  "height": 7,
+                  "formatter": "发货人：{order.shipper}",
+                  "fontSize": 10.5,
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-driver",
+                "type": "text",
+                "options": {
+                  "left": 110,
+                  "top": 29,
+                  "width": 111,
+                  "height": 7,
+                  "formatter": "送货人：{order.driver}",
+                  "fontSize": 10.5,
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "textAlign": "right",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-sign1",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 38,
+                  "width": 221,
+                  "height": 8,
+                  "formatter": "收货人签字：__________________　　　　日期：______年____月____日",
+                  "fontSize": 10.5,
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-sign2",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 48,
+                  "width": 221,
+                  "height": 8,
+                  "formatter": "仓库签收：____________________　　　　盖章：",
+                  "fontSize": 10.5,
+                  "lineHeight": 15.75,
+                  "color": "#000000",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-copyhint",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 60,
+                  "width": 221,
+                  "height": 6,
+                  "formatter": "{order.copyHint}",
+                  "fontSize": 9,
+                  "lineHeight": 13.5,
+                  "color": "#000000",
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              },
+              {
+                "id": "dh-printed",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 67,
+                  "width": 221,
+                  "height": 6,
+                  "formatter": "打印时间：{order.printedAt}",
+                  "fontSize": 9,
+                  "lineHeight": 13.5,
+                  "color": "#000000",
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text",
+                  "title": "文本"
+                }
+              }
+            ]
+          }
+        ]
+      },
+  },
   // ───────────────────────── 示例：图表数据标签（A5 横向 · 柱状图 + 饼图） ─────────────────────────
   {
     id: 'chart-label-demo',
@@ -10031,4 +11146,413 @@ export const SAMPLES = [
       ],
     },
   },
+  // ───────────────────────── 示例：字体测试（A5 纵向 · 在线字体 vs 系统字体 vs 404 回退） ─────────────────────────
+  {
+    id: 'font-test',
+    name: '字体测试',
+    group: '字体',
+    desc: '同一句样例文本分别用在线字体（同源 @font-face）、本机离线字体（模板只声明族名、不传 files）、以及资源缺失后的回退渲染，用于对照字体是否真正生效。',
+    paper: 'A4 纵向',
+    fields: [],
+    data: {},
+    template: {
+      version: 1,
+      unit: 'mm',
+      paperSize: 'A4',
+      orientation: 'portrait',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      fonts: [
+        { family: 'Ma Shan Zheng', label: '马善政毛笔楷书', files: [{ weight: 400, url: '/fonts/MaShanZheng-Regular.ttf' }] },
+        { family: 'ZCOOL KuaiLe', label: '站酷快乐体', files: [{ weight: 400, url: '/fonts/ZCOOLKuaiLe-Regular.ttf' }] },
+        {
+          family: 'ZCOOL QingKe HuangYou',
+          label: '站酷庆科黄油体',
+          files: [{ weight: 400, url: '/fonts/ZCOOLQingKeHuangYou-Regular.ttf' }],
+        },
+        // 族名唯一且文件不存在：@font-face 请求 404、字体无法加载，对应行落到全局兜底字体
+        // （不能用同名族 + 不同字重：宿主 fontsOf() 按 family 去重，第二条声明永远拿不到）
+        { family: 'FontMissing Demo', label: '缺失字体（404）', files: [{ weight: 400, url: '/fonts/not-exists.woff2' }] },
+        // 本机离线字体：不带 files，不生成 @font-face，直接落到渲染机已装的同名体（黑体 / 楷体）；
+        // 三端都装同一批字体才字面一致，没装的端按兜底字体栈渲染
+        { family: 'STHeiti', label: '黑体（本机离线）' },
+        { family: 'STKaiti', label: '楷体（本机离线）' },
+      ],
+      elements: [
+        {
+            id: 'ft-title',
+            type: 'text',
+            options: {
+              left: 0, top: 0, width: 190, height: 12.7,
+              formatter: '字体测试 / Font Test',
+              fontSize: 26, fontWeight: 'bold', textAlign: 'center', verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-note',
+            type: 'text',
+            options: {
+              left: 0, top: 12.7, width: 190, height: 22,
+              formatter: '在线 = 同源 @font-face 加载的字体文件；系统 = 本机已安装字体，未装则回退；失败 = 字体文件 404，整行落回兜底字体。',
+              fontSize: 9, color: '#666666', lineHeight: 5, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-0-name',
+            type: 'text',
+            options: {
+              left: 0, top: 37.7, width: 53.4, height: 7.1,
+              formatter: 'Ma Shan Zheng',
+              fontSize: 10, fontWeight: 'bold', verticalAlign: 'bottom',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-0-src',
+            type: 'text',
+            options: {
+              left: 0, top: 44.8, width: 53.4, height: 5.7,
+              formatter: '在线 · 同源 @font-face',
+              fontSize: 9, color: '#888888', lineHeight: 0, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-0-sample',
+            type: 'text',
+            options: {
+              left: 56.4, top: 47.1, width: 133.6, height: 18.4,
+              formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
+              fontFamily: "Ma Shan Zheng",
+              fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-1-name',
+            type: 'text',
+            options: {
+              left: 0, top: 56.1, width: 53.4, height: 7.1,
+              formatter: 'ZCOOL KuaiLe',
+              fontSize: 10, fontWeight: 'bold', verticalAlign: 'bottom',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-1-src',
+            type: 'text',
+            options: {
+              left: 0, top: 63.2, width: 53.4, height: 5.7,
+              formatter: '在线 · 同源 @font-face',
+              fontSize: 9, color: '#888888', lineHeight: 0, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-1-sample',
+            type: 'text',
+            options: {
+              left: 56.4, top: 65.5, width: 133.6, height: 18.4,
+              formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
+              fontFamily: "ZCOOL KuaiLe",
+              fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-2-name',
+            type: 'text',
+            options: {
+              left: 0, top: 74.5, width: 53.4, height: 7.1,
+              formatter: 'ZCOOL QingKe HuangYou',
+              fontSize: 10, fontWeight: 'bold', verticalAlign: 'bottom',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-2-src',
+            type: 'text',
+            options: {
+              left: 0, top: 81.5, width: 53.4, height: 5.7,
+              formatter: '在线 · 同源 @font-face',
+              fontSize: 9, color: '#888888', lineHeight: 0, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-2-sample',
+            type: 'text',
+            options: {
+              left: 56.4, top: 83.9, width: 133.6, height: 18.4,
+              formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
+              fontFamily: "ZCOOL QingKe HuangYou",
+              fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-3-name',
+            type: 'text',
+            options: {
+              left: 0, top: 92.9, width: 53.4, height: 7.1,
+              formatter: '黑体 Hei',
+              fontSize: 10, fontWeight: 'bold', verticalAlign: 'bottom',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-3-src',
+            type: 'text',
+            options: {
+              left: 0, top: 99.9, width: 53.4, height: 5.7,
+              formatter: '系统 · 本机已装字体',
+              fontSize: 9, color: '#888888', lineHeight: 0, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-3-sample',
+            type: 'text',
+            options: {
+              left: 56.4, top: 102.3, width: 133.6, height: 18.4,
+              formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
+              fontFamily: "'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif",
+              fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-4-name',
+            type: 'text',
+            options: {
+              left: 0, top: 111.2, width: 53.4, height: 7.1,
+              formatter: '宋体 Song',
+              fontSize: 10, fontWeight: 'bold', verticalAlign: 'bottom',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-4-src',
+            type: 'text',
+            options: {
+              left: 0, top: 118.3, width: 53.4, height: 5.7,
+              formatter: '系统 · 本机已装字体',
+              fontSize: 9, color: '#888888', lineHeight: 0, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-4-sample',
+            type: 'text',
+            options: {
+              left: 56.4, top: 120.7, width: 133.6, height: 18.4,
+              formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
+              fontFamily: "'Songti SC', 'SimSun', 'Noto Serif CJK SC', serif",
+              fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-5-name',
+            type: 'text',
+            options: {
+              left: 0, top: 129.6, width: 53.4, height: 7.1,
+              formatter: '楷体 Kai',
+              fontSize: 10, fontWeight: 'bold', verticalAlign: 'bottom',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-5-src',
+            type: 'text',
+            options: {
+              left: 0, top: 136.7, width: 53.4, height: 5.7,
+              formatter: '系统 · 本机已装字体',
+              fontSize: 9, color: '#888888', lineHeight: 0, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-5-sample',
+            type: 'text',
+            options: {
+              left: 56.4, top: 139, width: 133.6, height: 18.4,
+              formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
+              fontFamily: "'Kaiti SC', 'KaiTi', 'STKaiti', serif",
+              fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-6-name',
+            type: 'text',
+            options: {
+              left: 0, top: 148, width: 53.4, height: 7.1,
+              formatter: 'FontMissing Demo',
+              fontSize: 10, fontWeight: 'bold', verticalAlign: 'bottom',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-6-src',
+            type: 'text',
+            options: {
+              left: 0, top: 155.1, width: 53.4, height: 5.7,
+              formatter: '失败 · 字体文件 404（回退兜底）',
+              fontSize: 9, color: '#888888', lineHeight: 0, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-6-sample',
+            type: 'text',
+            options: {
+              left: 56.4, top: 157.4, width: 133.6, height: 18.4,
+              formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
+              fontFamily: "FontMissing Demo",
+              fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-7-name',
+            type: 'text',
+            options: {
+              left: 0, top: 166.4, width: 53.4, height: 7.1,
+              formatter: 'STHeiti 黑体',
+              fontSize: 10, fontWeight: 'bold', verticalAlign: 'bottom',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-7-src',
+            type: 'text',
+            options: {
+              left: 0, top: 173.5, width: 53.4, height: 5.7,
+              formatter: '本机 · 离线字体（无 files）',
+              fontSize: 9, color: '#888888', lineHeight: 0, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-7-sample',
+            type: 'text',
+            options: {
+              left: 56.4, top: 175.8, width: 133.6, height: 18.4,
+              formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
+              fontFamily: "STHeiti",
+              fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-8-name',
+            type: 'text',
+            options: {
+              left: 0, top: 184.8, width: 53.4, height: 7.1,
+              formatter: 'STKaiti 楷体',
+              fontSize: 10, fontWeight: 'bold', verticalAlign: 'bottom',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-8-src',
+            type: 'text',
+            options: {
+              left: 0, top: 191.9, width: 53.4, height: 5.7,
+              formatter: '本机 · 离线字体（无 files）',
+              fontSize: 9, color: '#888888', lineHeight: 0, verticalAlign: 'top',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+        {
+            id: 'ft-row-8-sample',
+            type: 'text',
+            options: {
+              left: 56.4, top: 194.2, width: 133.6, height: 18.4,
+              formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
+              fontFamily: "STKaiti",
+              fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
+            },
+            printElementType: { type: 'text', title: '文本' },
+          },
+      ],
+    },
+  },
 ]
+
+// ───────────────────────── 示例8：统一字体 + 站点路径资源 + PDF 分页导出 ─────────────────────────
+// 以综合示例为基底：全部文字统一为站酷快乐体，字体声明与明细图片都使用站点路径（/fonts/…、/images/…）；
+// 渲染端（浏览器 / 服务端 PDF / 桌面客户端）通过 baseUrl 统一解析，模板不固化 origin。
+// 明细保持 20 行以触发跨页分页，用于演示在线字体加载与 PDF 导出。
+const UNIFIED_FONT_FAMILY = 'ZCOOL KuaiLe'
+const UNIFIED_FONT_URL = '/fonts/ZCOOLKuaiLe-Regular.ttf'
+
+const unifiedFontSampleSource = SAMPLES.find((sample) => sample.id === 'comprehensive-showcase')
+
+if (unifiedFontSampleSource) {
+  const template = JSON.parse(JSON.stringify(unifiedFontSampleSource.template))
+
+  // 递归改写字体引用：元素 fontFamily、表格默认字体（表格单元格沿用默认）
+  const retargetFonts = (node) => {
+    if (Array.isArray(node)) {
+      node.forEach(retargetFonts)
+      return
+    }
+    if (!node || typeof node !== 'object') return
+    if (typeof node.fontFamily === 'string') node.fontFamily = UNIFIED_FONT_FAMILY
+    if (typeof node.tableDefaultFontFamily === 'string') node.tableDefaultFontFamily = UNIFIED_FONT_FAMILY
+    Object.values(node).forEach(retargetFonts)
+  }
+  retargetFonts(template.elements)
+  retargetFonts(template.header?.elements)
+  retargetFonts(template.footer?.elements)
+
+  // 顶部原三栏是「不同在线字体」对照，统一字体后改为说明文案（第二栏展示字体路径）
+  const headerCopy = {
+    font1: '统一字体 · 站酷快乐体',
+    font2: '站点路径 · /fonts/…',
+    font3: 'PDF 矢量嵌入 · 分页导出',
+  }
+  for (const element of [...(template.header?.elements ?? []), ...(template.elements ?? [])]) {
+    if (headerCopy[element.id]) element.options.formatter = headerCopy[element.id]
+  }
+
+  template.fonts = [
+    {
+      family: UNIFIED_FONT_FAMILY,
+      label: '站酷快乐体（站点路径）',
+      files: [{ weight: 400, url: UNIFIED_FONT_URL }],
+    },
+  ]
+
+  // 明细图片数据保持站点路径（真实业务数据形态）。表格图片单元格与普通图片元素一样，
+  // 在渲染阶段按 baseUrl 解析，模板 formatter 保持 {image} 即可。
+  const data = JSON.parse(JSON.stringify(unifiedFontSampleSource.data))
+
+  SAMPLES.push({
+    id: 'unified-font-pagination',
+    name: '统一字体分页导出',
+    group: '字体',
+    desc: 'A4 横向：以综合示例为基底，全部文字统一使用站点路径字体（/fonts/…），与明细图片路径风格一致；明细跨多页，演示在线字体加载、分页重复表头与 PDF 导出。',
+    paper: 'A4 横向 · 277mm 版心',
+    fields: JSON.parse(JSON.stringify(unifiedFontSampleSource.fields)),
+    data,
+    template,
+  })
+}
+
+// ───────────────────────── 示例：采样登记表（A4 纵向 · 静态版式基线） ─────────────────────────
+// 按 docs/print-template-requirements/sample-registration-form.pdf 复刻；
+// 目前复选框用 □ 占位，样品表按 14 行静态落位，动态续页与 checkbox 单元格留待 P2。
+SAMPLES.push({
+  id: 'sampling-form',
+  name: '采样登记表',
+  group: '单据',
+  desc: 'A4 纵向：分类勾选、14 行样品明细与表尾签名，按纸质样张复刻；复选框暂以 □ 占位。',
+  paper: 'A4 纵向 · 176mm 版心',
+  fields: [],
+  data: {},
+  template: samplingFormTemplate,
+})

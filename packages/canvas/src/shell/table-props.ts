@@ -11,9 +11,10 @@ import type {
 import {
   applyBorderPreset, canMergeReason, cellFitCapMm, cellFitWidthMm, findMainCell, mergeCells,
   resolveBorderEdgeStates, resolveCellBorderDisplay, collectWritableCells, resolveCellGroupMode,
-  resolveSharedCellType, resolveCellTextFit, setCellBorderEdge, setHeaderRepeat,
+  resolveSharedCellType, resolveCellTextFit, setCellBorderEdge, setHeaderRepeat, setFooterRepeat,
   BORDER_LINE_STYLES,
   DEFAULT_BORDER,
+  MIN_ROW_HEIGHT_MM,
   setRowType, splitCells, imageFitOptions, resolveDesignImageSrc, barcodeBarWidthRecommendText, createDefaultOptions,
   CELL_BORDER_APPLY_HINT_KEY, CELL_BORDER_APPLY_HINT_MULTI_KEY, CELL_BORDER_APPLY_HINT_MIXED_KEY,
 } from '@worm-print-platform/core/designer'
@@ -93,6 +94,7 @@ const ROW_TYPE_OPTIONS: KeyedOption[] = [
   { value: 'data', labelKey: 'tableProps.k332' },
   { value: 'subtotal', labelKey: 'tableProps.k333' },
   { value: 'summary', labelKey: 'tableProps.k334' },
+  { value: 'footer', labelKey: 'tableProps.k450' },
 ]
 
 const BARCODE_TYPE_OPTIONS: KeyedOption[] = [
@@ -140,7 +142,7 @@ export function tableRowGroup(ctx: ShellCtx, el: RuntimeElement): El {
       h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label', text: tr(ctx, 'tableProps.k347') }),
         stepper({
-          value: row.height, min: 3, max: 100, step: 0.5,
+          value: row.height, min: MIN_ROW_HEIGHT_MM, max: 100, step: 0.5,
           onCommit: (v) => { row.height = v; commit({ tableRows: rows }) },
         }),
       ]),
@@ -149,6 +151,12 @@ export function tableRowGroup(ctx: ShellCtx, el: RuntimeElement): El {
           setHeaderRepeat(rows, v)
           commit({ tableRows: rows })
         }, tr(ctx, HEADER_REPEAT_TIP_KEY))
+        : row.type === 'footer'
+          // 表脚是整块原子：开关状态取整块（任一脚行开启即视为开启），与 countRepeatFooter 同口径
+          ? switchRow(tr(ctx, 'tableProps.k451'), rows.some(r => r.type === 'footer' && r.repeatOnPage === true), (v) => {
+            setFooterRepeat(rows, v)
+            commit({ tableRows: rows })
+          }, tr(ctx, 'tableProps.k452'))
         : '',
     ]),
   ])

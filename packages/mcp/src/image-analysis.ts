@@ -1,6 +1,7 @@
 // 参考图几何分析：从灰度位图提取线条、文本行与表格网格。
 // 纯几何、无语义、无纸张假设——输出像素层与归一化层，毫米层由调用方给出 dpi/纸张后换算。
 // 所有检测都带像素游程依据，判不准时降级 confidence 而不是猜坐标。
+import { MM_PER_INCH } from '@worm-print-platform/core'
 
 /** 灰度位图：gray[i] 取值 0（黑）~255（白），逐行存储 */
 export interface GrayBitmap {
@@ -505,7 +506,7 @@ export function toMillimeters(geometry: AnalyzedGeometry, options: AnalyzeOption
   let pxPerMm: number | undefined
 
   if (options.dpi && options.dpi > 0) {
-    pxPerMm = options.dpi / 25.4
+    pxPerMm = options.dpi / MM_PER_INCH
   } else if (options.paper) {
     const m = options.paper.margins ?? { top: 0, right: 0, bottom: 0, left: 0 }
     const contentWmm = options.paper.widthMm - m.left - m.right

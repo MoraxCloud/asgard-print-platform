@@ -25,8 +25,8 @@ import { getElementPropertyGroup } from '../core/element-definitions'
 import { mountElementUIResult } from './plugin-ui'
 import { colorTrigger, divider, field, fieldHelp, radioGroup, resetButton, stepper } from './controls'
 import { createDefaultOptions, propertyDefault, DEFAULT_DEMO_DATA } from '@worm-print-platform/core/designer'
-import { isRotationExcludedType, isFreeAngleEditable, codeObliqueNote, collectFollowMemberIds } from '@worm-print-platform/core/designer'
-import { designBackgroundSection, tilingSection } from './page-extras'
+import { isRotationExcludedType, isFreeAngleEditable, codeObliqueNote } from '@worm-print-platform/core/designer'
+import { designBackgroundSection, safetyMarginSection, tilingSection } from './page-extras'
 import { bindingGroup } from './binding'
 import { renderFontSelect } from './font-select'
 import { gateItem, renderPropertySearch } from './property-search'
@@ -34,6 +34,7 @@ import { cropAnchorField } from './crop-anchor'
 import { group } from './prop-group'
 import { paginationGroup, tableCellGroup, tableRowGroup, tableSettingsGroup } from './table-props'
 import { watermarkSection } from './watermark'
+import { parseDynamicRules, stringifyDynamicRules } from './dynamic-editor'
 import type { ShellCtx } from './controls'
 
 /** 数字属性行：label + 步进框（undefined 透传给 stepper → 留空显示占位，与 Vue 3 轨的 v-model 未设置态一致） */
@@ -117,10 +118,10 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     rows.push(group(ctx, 'position-size', tr(ctx, 'propertyPanel.k185'), 'Location', [
       h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
         h('div', { class: 'position-grid' }, [
-          gateItem(ctx, 'ps-left', numField(ctx, 'X', o.left, v => patch({ left: v }), { min: 0 })),
-          gateItem(ctx, 'ps-top', numField(ctx, 'Y', o.top, v => patch({ top: v }), { min: 0 })),
-          gateItem(ctx, 'ps-width', numField(ctx, 'W', o.width, v => patch({ width: v }), { min: 4 })),
-          gateItem(ctx, 'ps-height', numField(ctx, 'H', o.height, v => patch({ height: v }), { min: 4 })),
+          gateItem(ctx, 'ps-left', numField(ctx, `X${tr(ctx, 'propertyPanel.k329')}`, o.left, v => patch({ left: v }), { min: 0 })),
+          gateItem(ctx, 'ps-top', numField(ctx, `Y${tr(ctx, 'propertyPanel.k329')}`, o.top, v => patch({ top: v }), { min: 0 })),
+          gateItem(ctx, 'ps-width', numField(ctx, `W${tr(ctx, 'propertyPanel.k329')}`, o.width, v => patch({ width: v }), { min: 4 })),
+          gateItem(ctx, 'ps-height', numField(ctx, `H${tr(ctx, 'propertyPanel.k329')}`, o.height, v => patch({ height: v }), { min: 4 })),
         ]),
         h('h3', { class: 'pd-divider', text: tr(ctx, 'propertyPanel.k186') }),
         h('div', { class: 'margin-grid' }, [
@@ -135,7 +136,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
 
   // Vue 3 轨的 AppearanceGroup 恒渲染：非文本元素出空态提示，表格元素只留空 form（分组标题仍在）
   /** 元素级旋转行（判据一律取 core 单点，画布所见必须等于出纸）：
-   *  排除类型与表格跟随区成员都不出行（契约四）；码类无 ≥385dpi 承诺时自由角度置灰、
+   *  排除类型（表格/流式列表）都不出行；码类无 ≥385dpi 承诺时自由角度置灰、
    *  只留 90° 步进（契约五，出纸端同门槛会把斜角吸附成直角）；
    *  数值输入复用 stepper（± 按钮由 .pd-rotate-stepper 派生样式藏掉），两侧为 90° 步进按钮；
    *  0 与未设同义（写 undefined 删键），归一口径与画布一致 */
@@ -146,7 +147,6 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     patch({ rotate: v === undefined || v === 0 ? undefined : normalizeRotationAngle(v) })
   const angleEditable = isFreeAngleEditable(type, o)
   const rotateBlocked = isRotationExcludedType(type)
-    || collectFollowMemberIds(s.elements).has(el.id)
   const rotateRow = rotateBlocked ? '' : gateItem(ctx, 'ap-rotate', fieldHelp(tr(ctx, 'propertyPanel.k191'),
     h('div', { class: 'pd-rotate-row' }, [
       h('button', {
@@ -456,6 +456,27 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         gateItem(ctx, 'ad-fixed-position', switchField(ctx, tr(ctx, 'propertyPanel.k292'), !!o.fixed, v => patch({ fixed: v }), reset('fixed', 'ad-fixed-position'))),
       ]),
       gateItem(ctx, 'ad-z-index', numField(ctx, tr(ctx, 'propertyPanel.k293'), o.zIndex, v => patch({ zIndex: v }), { min: 0, max: 999 }, reset('zIndex', 'ad-z-index'))),
+      h('div', { class: 'pd-field' }, [
+        h('label', { class: 'pd-label', text: tr(ctx, 'propertyPanel.dynamicRules') }),
+        h('textarea', {
+          class: 'pd-input', rows: 4, spellcheck: false,
+          text: stringifyDynamicRules(o.dynamic),
+          onChange: (ev: Event) => {
+            const input = ev.target as HTMLTextAreaElement
+            try {
+              patch({ dynamic: parseDynamicRules(input.value) })
+              input.removeAttribute('data-invalid')
+              const error = input.parentElement?.querySelector('.dynamic-editor-error')
+              if (error) error.textContent = tr(ctx, 'dynamicEditor.hint')
+            } catch (error) {
+              input.setAttribute('data-invalid', 'true')
+              const hint = input.parentElement?.querySelector('.dynamic-editor-error')
+              if (hint) hint.textContent = error instanceof Error ? error.message : String(error)
+            }
+          },
+        }),
+        h('p', { class: 'pd-hint dynamic-editor-error', text: tr(ctx, 'dynamicEditor.hint') }),
+      ]),
       gateItem(ctx, 'ad-delete', h('div', { class: 'pd-field' }, [
         h('button', {
           type: 'button', class: 'pd-button danger', text: tr(ctx, 'propertyPanel.k294'),
@@ -538,6 +559,7 @@ function pagePane(ctx: ShellCtx) {
     })),
     designBackgroundSection(ctx),
     s.pages.length > 1 ? '' : tilingSection(ctx),
+    !continuous ? safetyMarginSection(ctx) : '',
     divider(tr(ctx, 'propertyPanel.k312')),
     h('div', { class: 'margin-grid' }, [
       numField(ctx, tr(ctx, 'propertyPanel.k313'), t.margins.top, v => patch({ margins: { ...t.margins, top: v } }), { min: 0, max: 50 }),

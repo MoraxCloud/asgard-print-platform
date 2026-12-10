@@ -15,6 +15,11 @@ import {
   renderPdf,
 } from '@worm-print-platform/core'
 import { loadExecutorBundle } from '@worm-print-platform/core/node'
+import {
+  collectTemplateFontFamilies,
+  detectInstalledFontFamiliesForTemplate,
+  isPreferInstalledFontsEnabled,
+} from './font-detection.js'
 // 部署白名单（设计文档 D3）：只做副作用注册，插件产物由 core 按注册表收集
 import '@worm-print-platform/echarts/node'
 import type { PrintJob, PrintRuntime, PrintTemplateData } from '@worm-print-platform/core'
@@ -145,11 +150,17 @@ export class PrintEngine {
     print: PrintOptions,
     needPdf: boolean,
   ): Promise<Produced> {
+    const preferInstalledFonts = spec.preferInstalledFonts === true || isPreferInstalledFontsEnabled()
+    const installedFontFamilies = preferInstalledFonts
+      ? await detectInstalledFontFamiliesForTemplate(collectTemplateFontFamilies(spec.templateJson))
+      : []
     const job: PrintJob = {
       templateJson: spec.templateJson as unknown as PrintTemplateData,
       printData: spec.printData,
       baseUrl: spec.baseUrl,
       fontBaseUrl: spec.fontBaseUrl,
+      preferInstalledFonts,
+      installedFontFamilies,
       paperHeightMm: spec.paperHeightMm,
       paperOverride: toPaperOverride(print.paperSize),
       timeoutMs: PDF_GENERATION_TIMEOUT_MS,

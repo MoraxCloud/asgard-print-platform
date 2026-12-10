@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A 声明式属性表达式</title></head>
+<body data-scheme="a">
+<header><h1 id="title"></h1><nav><a href="/index.html">← 总览</a></nav></header>
+<main>
+  <aside>
+    <div class="panel-heading"><span>01 / 规则配置</span><strong>dynamic</strong></div>
+    <label class="editor-label" for="rule-editor">元素属性表达式</label>
+    <textarea id="rule-editor" class="rule-editor" spellcheck="false" aria-describedby="rule-help"></textarea>
+    <div class="rule-actions">
+      <button id="apply-rules" class="rule-button primary" type="button">应用规则</button>
+      <button id="reset-rules" class="rule-button" type="button">恢复默认</button>
+    </div>
+    <div class="rule-examples" aria-label="规则示例">
+      <span>示例</span>
+      <button type="button" data-example="logic">逻辑 + 三目</button>
+      <button type="button" data-example="nullish">空值合并</button>
+      <button type="button" data-example="nested">嵌套三目</button>
+    </div>
+    <p id="rule-error" class="rule-error" role="alert"></p>
+    <p id="rule-help" class="note">键为元素属性，值为表达式。支持 ? :、&&、||、!、?? 以及 and/or/not。</p>
+
+    <div class="panel-heading"><span>02 / 业务数据</span><strong>printData</strong></div>
+    <div class="controls">
+      <label><input id="urgent" type="checkbox">紧急状态 urgent</label>
+      <label><input id="negative" type="checkbox">负数金额 negative</label>
+      <label><input id="hide-row" type="checkbox" disabled>隐藏第 7 行（A 仅元素级）</label>
+    </div>
+
+    <div class="panel-heading"><span>03 / 实际结果</span><strong>live</strong></div>
+    <div id="error"></div><pre id="metrics"></pre>
+  </aside>
+  <section class="preview-shell"><div class="preview-head"><strong>实际分页预览</strong><span>core 两趟渲染</span></div><div id="preview"></div></section>
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

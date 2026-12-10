@@ -1,6 +1,8 @@
 // web/src/components/print/utils/migrate.ts
 // 存量模板元素坐标 pt → mm 迁移（旧数据无 unit 标记，默认按 pt 处理）
-import type { TemplateData, PrintElementData } from '../types.js'
+import type { TemplateData, PrintElementData, WatermarkOptions } from '../types.js'
+import { pixelsToMm } from '../../unit-system.js'
+import { WATERMARK_DEFAULTS } from '../../render/watermark.js'
 import { ptToMm } from './units.js'
 import { isBlockedElementType } from './element-factory.js'
 
@@ -45,10 +47,34 @@ function round2(n: number): number {
   return Math.round(n * 100) / 100
 }
 
+/**
+ * 水印瓦片 px → mm：只在 tileUnit 缺省（历史模板）时换算，并补写 mm 标记。
+ * 换算结果与渲染侧同口径夹到下限，并丢弃非有限值，避免落盘值与实际出图不一致。
+ */
+function migrateWatermarkTile(wm: WatermarkOptions | undefined): WatermarkOptions | undefined {
+  if (!wm || wm.tileUnit === 'mm') return wm
+  const toMm = (v: number | undefined, minMm: number): number | undefined => {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return undefined
+    return round4(Math.max(minMm, pixelsToMm(v)))
+  }
+  const next: WatermarkOptions = { ...wm, tileUnit: 'mm' }
+  next.tileWidth = toMm(wm.tileWidth, WATERMARK_DEFAULTS.minTileWidth)
+  next.tileHeight = toMm(wm.tileHeight, WATERMARK_DEFAULTS.minTileHeight)
+  if (next.tileWidth === undefined) delete next.tileWidth
+  if (next.tileHeight === undefined) delete next.tileHeight
+  return next
+}
+
+function round4(n: number): number {
+  return Math.round(n * 10000) / 10000
+}
+
 export function normalizeTemplateUnits(data: TemplateData): TemplateData {
   // 1.3.5 起首页叠加区已移除：残留该键的旧模板一律剥离，既不换算也不再进渲染
   const rest: Record<string, unknown> = { ...data }
   delete rest.firstPageOverlay
+  // 水印瓦片 px → mm 与模板 unit 标记无关：任何仍缺 tileUnit 的模板都要迁移
+  rest.watermark = migrateWatermarkTile(rest.watermark as WatermarkOptions | undefined)
   // 屏蔽元素类型（html）一律剥离：画布上能看见却永不出纸的元素，导入后不该继续留着骗人
   const stripped = stripBlockedElements(rest as unknown as TemplateData)
   if (stripped.unit === 'mm') return stripped

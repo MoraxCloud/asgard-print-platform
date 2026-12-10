@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest'
+import { validateTemplateJson } from '../validate.js'
+
+function template(options: Record<string, unknown>) {
+  return {
+    paperSize: 'A4', orientation: 'portrait',
+    margins: { top: 10, right: 10, bottom: 10, left: 10 },
+    header: { height: 0, elements: [] }, footer: { height: 0, elements: [] },
+    elements: [{ id: 'badge', type: 'text', printElementType: { type: 'text' }, options: {
+      left: 0, top: 0, width: 20, height: 10, ...options,
+    } }],
+  }
+}
+
+describe('dynamic 契约与脚本移除', () => {
+  it('接受合法表达式动态规则', () => {
+    const result = validateTemplateJson(template({
+      dynamic: { visible: 'urgent === true', color: "'#d0021b'" },
+    }))
+    expect(result.unknownKeys).not.toContain('elements[0].options.dynamic')
+    expect(result.ok).toBe(true)
+  })
+
+  it('拒绝动态规则写入结构属性', () => {
+    const result = validateTemplateJson(template({ dynamic: { tableRows: '[]' } }))
+    expect(result.ok).toBe(false)
+    expect(result.issues.some(issue => issue.path.includes('dynamic') && issue.message.includes('tableRows'))).toBe(true)
+  })
+
+  it('接受图片、码制、表格与 flowList 动态属性', () => {
+    const result = validateTemplateJson(template({
+      dynamic: {
+        barcodeType: "'CODE128'",
+        fit: "'cover'",
+        tableDefaultFontSize: '14',
+        flowColumns: '3',
+        flowLayoutMode: "'dynamic'",
+      },
+    }))
+    expect(result.ok).toBe(true)
+    expect(result.issues.filter(issue => issue.level === 'error')).toHaveLength(0)
+  })
+
+  it('拒绝元素脚本并从返回数据中剥离', () => {
+    const result = validateTemplateJson(template({ script: 'return { visible: true }' }))
+    expect(result.ok).toBe(false)
+    expect(result.issues.some(issue => issue.path === 'elements[0].options.script' && issue.level === 'error')).toBe(true)
+    const data = result.data as { elements: Array<{ options: Record<string, unknown> }> }
+    expect(data.elements[0]?.options.script).toBeUndefined()
+  })
+})

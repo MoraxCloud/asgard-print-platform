@@ -30,6 +30,9 @@ export default defineConfig({
     strictPort: true,
     host: true,
     fs: { allow: [fileURLToPath(new URL('../../..', import.meta.url))] },
+    // 静态资源允许跨源：render 微服务用 Playwright setContent 装载模板 HTML，文档 origin 是 null，
+    // 字体/图片若不带 Access-Control-Allow-Origin 会被 Chromium 按 CORS 拦掉。
+    headers: { 'Access-Control-Allow-Origin': '*' },
     proxy: {
       '/render-api': {
         target: 'http://localhost:3001',
@@ -41,4 +44,6 @@ export default defineConfig({
       },
     },
   },
+  /** 构建产物预览同口径放开跨源，防止用 preview 当静态托管时服务端取不到字体/图片 */
+  preview: { headers: { 'Access-Control-Allow-Origin': '*' } },
 })

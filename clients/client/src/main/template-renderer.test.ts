@@ -2,6 +2,7 @@
 // electron / core 管线 / withTimeout 全部替身，只验 bridge 自身的控制流。
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { existsSync } from 'node:fs'
+import { TEMPLATE_WINDOW_WEB_PREFERENCES } from './template-window.js'
 
 const env = vi.hoisted(() => ({
   failConstruct: false,
@@ -19,6 +20,7 @@ const env = vi.hoisted(() => ({
     destroy: () => void
     /** 记录构造入参尺寸与 webContents 调用历史，供窗口/截图链路断言 */
     size: { width: number; height: number }
+    webPreferences: unknown
     webContents: { executeJavaScript: { mock: { calls: Array<[unknown]> } } }
   }>,
 }))
@@ -56,14 +58,16 @@ vi.mock('electron', () => {
     webContents = new FakeWebContents()
     /** 记录构造入参（useContentSize 下的内容尺寸），供窗口尺寸断言 */
     size = { width: 0, height: 0 }
+    webPreferences: unknown
     destroyed = false
     isDestroyed = (): boolean => this.destroyed
     destroy = (): void => { this.destroyed = true }
     loadFile = vi.fn(async () => {
       if (env.failLoad) throw new Error('加载失败')
     })
-    constructor(options?: { width?: number; height?: number }) {
+    constructor(options?: { width?: number; height?: number; webPreferences?: unknown }) {
       this.size = { width: options?.width ?? 0, height: options?.height ?? 0 }
+      this.webPreferences = options?.webPreferences
       if (env.failConstruct) throw new Error('窗口创建失败')
       env.windows.push(this)
     }
@@ -71,7 +75,8 @@ vi.mock('electron', () => {
   return { BrowserWindow: FakeBrowserWindow }
 })
 
-vi.mock('@worm-print-platform/core', () => ({
+vi.mock('@worm-print-platform/core', async importOriginal => ({
+  ...(await importOriginal<typeof import('@worm-print-platform/core')>()),
   prepareDocument: vi.fn(async () => {
     if (env.prepareElapsedMs > 0) vi.advanceTimersByTime(env.prepareElapsedMs)
     if (env.prepareError !== undefined) throw env.prepareError
@@ -160,6 +165,13 @@ describe('classifyRenderError', () => {
     }
     expect(codeOf(caught)).toBe('RENDER_FAILED')
     expect((caught as Error).message).toContain('BARCODE_FAILED')
+  })
+})
+
+describe('预览窗口安全配置', () => {
+  it('使用统一的沙箱、上下文隔离和 webSecurity 配置', async () => {
+    await render()
+    expect(env.windows[0]?.webPreferences).toEqual(TEMPLATE_WINDOW_WEB_PREFERENCES)
   })
 })
 

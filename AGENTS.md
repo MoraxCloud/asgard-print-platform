@@ -23,8 +23,13 @@
 
 ## 三、编码原则
 
-- **编码前准备（强制）**：根据任务类型加载对应技能或包内规范；搜索项目中相似功能代码，参考实现模式与错误处理。
+- **编码前准备（强制）**：根据任务类型加载对应技能或包内规范（技能清单见「七、技能索引」）；搜索项目中相似功能代码，参考实现模式与错误处理。
 - **思考先于编码**：不确定就问，不默默假设；有更简单方案直接指出；多义场景先列多种解释。
+- **单位铁律（强制）**：模板数据与输出纸面的样式一律禁止 `px`——布局、元素位置与几何用 `mm`，字号与边框宽度用 `pt`。CSS px 仅允许出现在设计器交互层的 DOM 量测值与面板 UI 样式中，且量测值必须经 `packages/core/src/unit-system.ts` 换算回 `mm` 才可写回模型。守卫测试 `packages/core/src/unit-system.px-rule.test.ts`；细则见 `.agents/skills/worm-print-units-standards/SKILL.md`。
+- **分层与边界铁律（强制）**：严格保持 `core` → `plugin-kit` → `canvas` → 宿主的单向依赖（详见 `.agents/skills/worm-print-architecture-standards/SKILL.md`）。`core`（除 `/browser` 外）与 `plugin-kit` 禁止引入 Vue/React/Lit；`canvas` 仅 `src/vue3/*` 允许 import `vue`，且内部严禁新增 `core/*` → `shell/*` 的反向依赖；跨包引用一律走 `package.json` 的 `exports` 子路径，严禁相对路径穿透到其他包的 `src/` 或 `dist/`。
+- **插件同权铁律（强制）**：新增设计器元素或扩展必须通过 `core/designer`（`defineElementPlugin`）与 `plugin-kit`（`defineElementUI`）双层注册表接入，严禁在 `canvas` 核心/外壳硬编码具体插件元素的分支逻辑。
+- **单一真源与禁改派生产物铁律（强制）**：严禁直接手改任何派生产物或兼容镜像（包括 `packages/echarts/dist`、`packages/canvas/src/styles/designer.css`、`packages/canvas/src/core/icons.ts` 以及各包 `dist/`）。改 ECharts 只能改 `marketplace/plugins/echarts/src`；改样式/图标只能改 `packages/core/src/styles/*` 并运行派生脚本；界面与插件文案必须走 `core/i18n`，禁止硬编码中英文。
+- **安全与同构铁律（强制）**：模板表达式求值与渲染管线严禁引入 `eval`、`new Function` 或未经净化的危险 HTML 注入；渲染与分页规则必须在 `core` 同构维护，确保浏览器预览、`render` 服务端与 `client` 客户端三端产出一致，禁止在单端写死破坏同构的私有渲染补丁。
 - **最小实现**：只写需求必需代码，不做超出需求的扩展，不为一次性代码提前抽象；每行改动都应能追溯到用户请求。
 - **外科手术式修改**：控制行为与影响面，不混入无关重构；新增、修改和直接相关调用链必须符合当前规范。
 - **存量问题边界**：本次触碰到的无用 import、无用变量、过期命名应清理；无关存量问题不默默重构，先提示风险并建议单独处理。
@@ -67,8 +72,53 @@
 - 如本文件与更细粒度的包内文档（如各包 README）冲突，以更细粒度的文档为准，但语言、编码原则与专家态度要求始终有效。
 - 与 Vue 3 组件轨（`worm-vue3-print` 仓库）的关系：两仓库同源分叉，canvas 侧的逐字 parity 测试留在主仓；本仓库 `canvas` 即权威实现。
 
+## 七、技能索引
+
+技能真源在 `.agents/skills/<name>/SKILL.md`（用户分发子集另在 `skills/`）。按任务命中加载相关项，不要整包加载。
+
+**编码与架构（改动前加载）**
+
+| 技能 | 触发场景 |
+| --- | --- |
+| `worm-print-units-standards` | 涉及 mm / pt / px / μm / 英寸 / DPI、纸张尺寸、条码模块、PDF/OFD/XLSX 输出或任何单位换算 |
+| `worm-print-typescript-standards` | 新增、修改或评审 TS：any/unknown 建模、跨包导出、类型检查失败 |
+| `worm-print-architecture-standards` | 新增包/模块/子路径、跨包改动、调整依赖、插件设计、分层与包边界评审 |
+| `worm-print-web-component-standards` | 改 `<print-designer>`、Custom Elements 生命周期、Shadow DOM 样式与可访问性 |
+| `worm-print-vue3-standards` | 改 `demos/apps/vue3` 或 `packages/canvas/src/vue3` 门面 |
+
+**交付与验收**
+
+| 技能 | 触发场景 |
+| --- | --- |
+| `worm-print-acceptance` | 任何改动提交前/合并前验收；命中分页、服务端渲染与字体、设计器交互、交付链路时必加载 |
+| `releasing-official-version` | 发布正式版、打 tag、npm 发布、GitHub/Gitee Release 与 Pages |
+| `making-douyin-videos` | 抖音讲解视频、口播剧本、字幕、封面与发布文案（与代码交付无关的图片工作不适用） |
+
+**外部集成与排查**
+
+| 技能 | 触发场景 |
+| --- | --- |
+| `worm-print` | **统一对外主技能**（按 L0/L1/L2 渐进式披露）：自动探测宿主与接入、三条打印链路、插件独立文档（`echarts`/`data-preview`/`export-pdf`/`export-ofd`）、MCP、国际化与只读安全体检 |
+| `worm-print-platform-integration` | 薄兼容入口（指向 `worm-print`） |
+| `worm-print-platform-mcp` | 薄兼容入口（指向 `worm-print` MCP 专题） |
+| `worm-print-platform-i18n` | 薄兼容入口（指向 `worm-print` 国际化专题） |
+| `worm-print-platform-security` | 薄兼容入口（指向 `worm-print` 安全体检专题） |
+
+**协作与通用**
+
+| 技能 | 触发场景 |
+| --- | --- |
+| `multi-agent-requirements` | 需求讨论期用多席位发散与对抗，收敛需求设计与实施计划文档 |
+| `grilling` | 用户要求压测方案、决策或设计 |
+| `frontend-design` | 新建或重塑 UI 时需要视觉方向与排版取舍 |
+
+`grill-me` 仅由用户手动调用，代理不得自行加载。
+
 ## 验收清单
+
+执行验收前加载 `.agents/skills/worm-print-acceptance/SKILL.md`（按改动面选必跑矩阵、断言强度自检与失败分层）。
 
 1. 代码检查：`git diff` 审查命名、包边界、类型约定、是否外科手术式修改。
 2. 构建验证：`npm run build`；必要时按改动范围运行对应 workspace 的构建或测试。
 3. 运行验证：运行与改动直接相关的测试；涉及渲染管线时执行 `npm run test -w @worm-print-platform/render`；涉及客户端或 SDK 时运行对应 workspace 测试。
+4. 分页强制回归：改动 `packages/core/src/render/pagination-engine.ts`，或任何影响分页的行为（表格切片、尾元素落位、表脚/小计、连续纸、多页模板）时，必须执行 `npm run test:pagination` 并全绿；不得只跑单个局部用例。该脚本不含 core 全量，分页改动还要跑 `npm test -w @worm-print-platform/core`。

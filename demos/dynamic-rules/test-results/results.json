@@ -1,0 +1,92 @@
+{
+  "generatedAt": "2026-12-08T01:09:18.826Z",
+  "status": "PASS",
+  "results": [
+    {
+      "scheme": "a",
+      "case": "default",
+      "status": "PASS",
+      "snapshot": {
+        "pageCount": 2,
+        "visibleRows": 60,
+        "hiddenRowText": true,
+        "badgePresent": true,
+        "badgeColor": "rgb(208, 2, 27)",
+        "badgeFontSize": "24px",
+        "probeTop": 29.9972,
+        "diagnostics": []
+      }
+    },
+    {
+      "scheme": "b",
+      "case": "default",
+      "status": "PASS",
+      "snapshot": {
+        "pageCount": 2,
+        "visibleRows": 59,
+        "hiddenRowText": false,
+        "badgePresent": true,
+        "badgeColor": "rgb(208, 2, 27)",
+        "badgeFontSize": "24px",
+        "probeTop": 29.9972,
+        "diagnostics": []
+      }
+    },
+    {
+      "scheme": "c",
+      "case": "default",
+      "status": "PASS",
+      "snapshot": {
+        "pageCount": 2,
+        "visibleRows": 59,
+        "hiddenRowText": false,
+        "badgePresent": true,
+        "badgeColor": "rgb(208, 2, 27)",
+        "badgeFontSize": "24px",
+        "probeTop": 29.9972,
+        "diagnostics": []
+      }
+    },
+    {
+      "scheme": "e",
+      "case": "default",
+      "status": "PASS",
+      "snapshot": {
+        "pageCount": 2,
+        "visibleRows": 59,
+        "hiddenRowText": false,
+        "badgePresent": true,
+        "badgeColor": "rgb(208, 2, 27)",
+        "badgeFontSize": "24px",
+        "probeTop": 29.9972,
+        "diagnostics": []
+      }
+    },
+    {
+      "scheme": "a",
+      "case": "hidden-badge",
+      "status": "PASS",
+      "snapshot": {
+        "pageCount": 2,
+        "visibleRows": 60,
+        "hiddenRowText": true,
+        "badgePresent": false,
+        "badgeColor": null,
+        "badgeFontSize": null,
+        "probeTop": 18,
+        "diagnostics": []
+      }
+    },
+    {
+      "scheme": "a",
+      "case": "browser-hidden-pdf",
+      "status": "PASS",
+      "pdfBytes": 35083
+    },
+    {
+      "scheme": "a",
+      "case": "configurable-rules",
+      "status": "PASS"
+    }
+  ]
+}

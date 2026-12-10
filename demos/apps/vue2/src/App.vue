@@ -6,9 +6,11 @@ import { createDefaultTemplate } from '@worm-print-platform/canvas'
 import { PrintClient, WormPrintError } from '@worm-print-platform/core/client'
 import { SAMPLES } from './templates'
 import { CHART_SAMPLES } from './templates-chart'
+import { pinDocumentBase, sampleIdFromPath, syncSampleUrl } from './sample-url'
 import SampleThumb from './SampleThumb.vue'
 import { checkRenderHealth, openPdfBlob, requestServerPdf } from './render-client'
 import { createPreviewZoom, renderInBrowser, writeHtmlToFrame } from './browser-render'
+import { EXPORT_FORMATS, exportDocument } from './export-plugins.js'
 import { initTopbarOverflow } from './topbar-overflow.js'
 import { createTemplateSession } from './mcp-session'
 
@@ -17,6 +19,12 @@ import { createTemplateSession } from './mcp-session'
  * import.meta.env.BASE_URL 在 vite build 时注入正确前缀（Pages: /worm-print-platform/canvas/vue2/）。
  */
 const BASE_URL = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, '')
+
+/** 示例 id 表：地址末段命中其中之一即视为分享的模板，见 ./sample-url.js */
+const SAMPLE_IDS = [...SAMPLES, ...CHART_SAMPLES].map(sample => sample.id)
+/** 分享地址的宿主基址：dev 为 /，Pages 为 /worm-print-platform/canvas/vue2/ */
+const SAMPLE_BASE = import.meta.env.BASE_URL
+pinDocumentBase(SAMPLE_BASE)
 
 /**
  * 宿主互跳链接：dev 时各宿主独立 localhost 端口，Pages 时同域不同子路径。
@@ -76,7 +84,7 @@ export default {
       hostLinks: HOST_LINKS,
       currentHost: CURRENT_HOST,
       samples: [...SAMPLES, ...CHART_SAMPLES],
-      groups: ['全部', '单据', '标签', '小票', '图表'],
+      groups: ['全部', '单据', '标签', '小票', '图表', '字体'],
       // 设计器数据源
       fields: [],
       templateData: createDefaultTemplate(),
@@ -107,6 +115,9 @@ export default {
       dataText: '',
       fieldsError: '',
       dataError: '',
+      // 导出插件：PDF / OFD（import 即注册，见 src/export-plugins.js）
+      exportingFormat: '',
+      exportFormats: EXPORT_FORMATS,
       // 打印输出弹窗：服务端 PDF
       printDialogVisible: false,
       renderStatus: 'checking',
@@ -152,6 +163,10 @@ export default {
     },
   },
   watch: {
+    // 地址同步：切换示例后把 id 写回路径，复制地址即可直达该模板
+    currentSample(sample) {
+      if (sample) syncSampleUrl(SAMPLE_BASE, sample.id)
+    },
     // 全屏预览没有可点击的遮罩空白区，改用 Esc 关闭：打开时绑定、关闭时解绑
     previewVisible(visible) {
       if (visible) {
@@ -308,6 +323,25 @@ export default {
     onDblclickCell(event) {
       // detail 为 { elementId, r, c, cellId } 对象（画布单元格与属性台单元格两条入口同形）
       console.log('[demo] @dblclick-cell 触发：', event.detail)
+    },
+    // ────────────────── 顶栏：导出为 PDF / OFD ──────────────────
+    /** 走导出插件链路：同一份模板与数据，按格式交给已注册插件生成文件并下载 */
+    async onExportFile(format) {
+      if (this.exportingFormat) return
+      const templateJson = this.$refs.designer && this.$refs.designer.getTemplateJson()
+      if (!templateJson) {
+        alert('当前没有可导出的模板')
+        return
+      }
+      this.exportingFormat = format
+      try {
+        const result = await exportDocument(format, JSON.parse(templateJson), this.printData, BASE_URL)
+        console.log('[demo] 导出完成：', result.filename)
+      } catch (error) {
+        alert(error.message)
+      } finally {
+        this.exportingFormat = ''
+      }
     },
     // ────────────────── 顶栏：模板导入 / 导出 / 清空 ──────────────────
     onExportTemplate() {
@@ -583,7 +617,7 @@ export default {
       this.clientMessage = ''
       this.clientMessageKind = ''
       try {
-        const rendered = await renderInBrowser(templateJson, this.printData, BASE_URL)
+        const rendered = await renderInBrowser(templateJson, this.printData, BASE_URL, { fontBaseUrl: BASE_URL })
         const res = await this.client.printHtml(rendered, {
           printerName: this.selectedPrinter || undefined,
         }, (this.currentSample && this.currentSample.name) || '打印模板')
@@ -603,8 +637,8 @@ export default {
     // 上传能力同样是 property（函数无法走 attribute）
     el.uploadImage = this.uploadImage
     el.uploadDesignBackground = this.uploadImage
-    // 进入页面自动载入第一个示例（与 demo 自动载入综合示例同口径）
-    this.applySample(SAMPLES[0])
+    // 进入页面按地址载入示例（路径末段命中 id 时直达，否则沿用第一个示例）
+    this.applySample(this.samples.find(s => s.id === sampleIdFromPath(window.location.pathname, SAMPLE_IDS)) || SAMPLES[0])
     this.aiSession.onStatusChange((status, error) => {
       this.aiStatus = status
       this.aiStatusError = error || ''
@@ -638,6 +672,12 @@ export default {
       <span class="demo-ou" data-overflow-unit="custom"><button type="button" class="demo-print-btn" @click="customDialogVisible = true">自定义字段与数据</button></span>
       <span class="demo-ou" data-overflow-unit="gallery"><button type="button" class="demo-print-btn" @click="galleryVisible = true">加载示例</button></span>
       <span class="demo-ou" data-overflow-unit="export"><button type="button" class="demo-print-btn" @click="onExportTemplate">导出模板</button></span>
+      <span v-for="item in exportFormats" :key="item.format" class="demo-ou" :data-overflow-unit="'export-' + item.format"><button
+        type="button" class="demo-print-btn"
+        :disabled="!!exportingFormat"
+        :title="'通过 @worm-print-platform/plugin-export-' + item.format + ' 生成文件'"
+        @click="onExportFile(item.format)"
+      >{{ exportingFormat === item.format ? '导出中…' : item.label }}</button></span>
       <span class="demo-ou" data-overflow-unit="import"><button type="button" class="demo-print-btn" @click="$refs.fileInput.click()">导入模板</button></span>
       <span class="demo-ou" data-overflow-unit="clear"><button type="button" class="demo-print-btn" @click="onClearTemplate">清空</button></span>
       <span class="demo-ou" data-overflow-unit="batch"><label class="demo-batch-switch" :class="{ on: batchEnabled }" :title="'开启后浏览器预览/打印、客户端静默打印、服务端 PDF 均传入 ' + batchDataList.length + ' 份数据数组，由打印插件合并为一个作业'">
@@ -657,6 +697,7 @@ export default {
           <div class="demo-more-item" data-unit="clear"><span class="demo-more-slot" data-overflow-slot="clear"></span></div>
           <div class="demo-more-item" data-unit="import"><span class="demo-more-slot" data-overflow-slot="import"></span></div>
           <div class="demo-more-item" data-unit="export"><span class="demo-more-slot" data-overflow-slot="export"></span></div>
+          <div v-for="item in exportFormats" :key="item.format" class="demo-more-item" :data-unit="'export-' + item.format"><span class="demo-more-slot" :data-overflow-slot="'export-' + item.format"></span></div>
           <div class="demo-more-item" data-unit="custom"><span class="demo-more-slot" data-overflow-slot="custom"></span></div>
           <div class="demo-more-item" data-unit="batch"><span class="demo-more-slot" data-overflow-slot="batch"></span></div>
           <div class="demo-more-item" data-unit="gallery"><span class="demo-more-slot" data-overflow-slot="gallery"></span></div>

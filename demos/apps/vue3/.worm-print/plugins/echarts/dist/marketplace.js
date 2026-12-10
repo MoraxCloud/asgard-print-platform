@@ -1,5 +1,5 @@
 /*!
- * @worm-print-platform/plugin-echarts v1.6.4
+ * @worm-print-platform/plugin-echarts v1.6.8
  * Copyright (c) 2026 worm <liu_long_qqcom@qq.com>
  * SPDX-FileCopyrightText: 2026 worm <liu_long_qqcom@qq.com>
  * SPDX-License-Identifier: MIT
@@ -498,10 +498,10 @@ function applyExtraComponents() {
 }
 
 // src/units.ts
-var PX_PER_MM = 96 / 25.4;
+import { mmToPx } from "@worm-print-platform/core";
 function mmToChartPx(mm) {
   const value = Number.isFinite(mm) ? mm : 0;
-  return Math.max(1, Math.round(value * PX_PER_MM));
+  return Math.max(1, mmToPx(value));
 }
 
 // src/option-utils.ts

@@ -119,3 +119,14 @@ Before proposing changes to skill design, workflow philosophy, or architecture, 
 - One problem per PR
 - Test on at least one harness and report results in the environment table
 - Describe the problem you solved, not just what you changed
+
+## worm-print-platform 本地单位规范扩展
+
+本节是 `worm-print-platform` 仓库本地的扩展约定，不属于上游 Superpowers 核心的贡献内容。
+
+改动模板尺寸、排版、边框、DPI、条码模块、打印协议，或 PDF/OFD/XLSX 导出前：
+
+1. 先读 `.agents/skills/worm-print-units-standards/SKILL.md`。
+2. 物理单位的定义与换算只允许来自 `packages/core/src/unit-system.ts`。
+3. 保持模板字段的公共单位契约不变：几何用 mm，排版与边框用 pt，条码模块类字段为模块数，桌面打印协议长度用 μm。
+4. 不在单位系统之外重复书写 `25.4`、`72`、`96` 相关换算公式；core 的单位守卫测试对生产源码强制此约束。

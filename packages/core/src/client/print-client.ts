@@ -118,6 +118,8 @@ export class PrintClient {
    *
    * 业务页先用 @worm-print-platform/core/browser 的 renderHtmlPages 在浏览器内完成
    * 两遍渲染，再调用本方法把最终 HTML 直送客户端；客户端不再执行模板渲染。
+   * 客户端会把 HTML 落到临时文件（file://）再打印，相对字体地址需在预渲染时通过
+   * `renderHtmlPages(..., { fontBaseUrl })` 绝对化，否则 `/fonts/...` 会解析到文件系统根。
    *
    * @param rendered renderHtmlPages 返回值（html/paperMm/continuous/pageCount）
    * @param options 打印机/纸张/份数等；timeoutMs 可单独放宽大任务

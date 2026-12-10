@@ -327,3 +327,54 @@ describe('FormatToolbar：与 Vue 3 轨同口径的写入', () => {
     expect(t1.options.fontWeight).toBe('normal')
   })
 })
+
+describe('FormatToolbar：catalog-only 字体白名单（R1 BLOCK 2）', () => {
+  function painter(allow?: (family: string | undefined) => boolean) {
+    const s = makeStore()
+    const f = new FormatToolbar(s, allow ? { isFontAllowed: allow } : {})
+    const src = s.addElement('text', { left: 10, top: 10, width: 40, height: 8 })
+    const dst = s.addElement('text', { left: 60, top: 10, width: 40, height: 8 })
+    s.updateElement(dst.id, { fontFamily: 'SimHei' })
+    s.select(new Set([src.id]))
+    return { s, f, src, dst }
+  }
+
+  it('白名单拒绝的源字体不传播，目标保留原字体；其它文本字段照常复制', () => {
+    const { s, f, src, dst } = painter(fam => fam === 'SimSun')
+    s.updateElement(src.id, { fontFamily: 'Zapfino', fontSize: 18 })
+    expect(f.pickPainterSource()).toBe(true)
+    expect(f.applyPainter(dst)).toBe(true)
+    expect(dst.options.fontFamily).toBe('SimHei')
+    expect(dst.options.fontSize).toBe(18)
+  })
+
+  it('白名单允许的源字体正常传播', () => {
+    const { s, f, src, dst } = painter(fam => fam === 'SimSun')
+    s.updateElement(src.id, { fontFamily: 'SimSun' })
+    expect(f.pickPainterSource()).toBe(true)
+    f.applyPainter(dst)
+    expect(dst.options.fontFamily).toBe('SimSun')
+  })
+
+  it('白名单按 normalizeFontQuery 口径（空白与大小写不敏感）', () => {
+    const { s, f, src, dst } = painter(fam => fam?.replace(/\s+/g, '').toLowerCase() === 'simsun')
+    s.updateElement(src.id, { fontFamily: 'Sim Sun' })
+    expect(f.pickPainterSource()).toBe(true)
+    f.applyPainter(dst)
+    expect(dst.options.fontFamily).toBe('Sim Sun')
+  })
+
+  it('未提供白名单时保持既有行为：已声明/未声明都照常复制，undefined 仍清空目标字体', () => {
+    const { s, f, src, dst } = painter()
+    s.updateElement(src.id, { fontFamily: 'Zapfino' })
+    expect(f.pickPainterSource()).toBe(true)
+    f.applyPainter(dst)
+    expect(dst.options.fontFamily).toBe('Zapfino')
+
+    // 源未设置字体 ⇒ 按既有语义把 undefined 一并写回（清除目标字体）
+    s.updateElement(src.id, { fontFamily: undefined })
+    expect(f.pickPainterSource()).toBe(true)
+    f.applyPainter(dst)
+    expect(dst.options.fontFamily).toBeUndefined()
+  })
+})

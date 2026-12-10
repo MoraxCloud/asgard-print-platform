@@ -14,6 +14,7 @@
 
 import { trG } from '../shell/controls.js'
 import type { RuntimeElement } from '@worm-print-platform/core/designer'
+import type { PrintFontDeclaration } from '@worm-print-platform/core'
 import type { DesignerStore } from './store'
 import type { TableFire } from '../shell/table'
 import { getPluginElement, getPluginElements } from './plugin'
@@ -24,6 +25,8 @@ export interface ElementContentHost {
   fire: TableFire
   /** 宿主注入的设计态示例数据；缺省回落内置 demo 数据 */
   designData?: readonly Record<string, unknown>[]
+  /** 当前生效字体声明：用于将画布元素/单元格别名归一化到主 family */
+  fonts?: readonly PrintFontDeclaration[]
 }
 
 export type ElementContentRenderer = (

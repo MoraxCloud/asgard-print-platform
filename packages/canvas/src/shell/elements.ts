@@ -19,7 +19,8 @@ import {
   resolveShrinkMinFontSize,
 } from '@worm-print-platform/core/designer'
 import type { RuntimeElement } from '@worm-print-platform/core/designer'
-import { resolveCanvasFontFamily } from '@worm-print-platform/core'
+import { resolveCanvasFontFamily, safeEval } from '@worm-print-platform/core'
+import type { PrintFontDeclaration } from '@worm-print-platform/core'
 import { h } from '../core/h'
 import { getPluginElement } from '../core/plugin'
 import {
@@ -36,7 +37,7 @@ const V_ALIGN_FLEX: Record<string, string> = { top: 'flex-start', middle: 'cente
 const H_ALIGN_FLEX: Record<string, string> = { left: 'flex-start', center: 'center', right: 'flex-end' }
 
 /** 元素几何与边框（对齐 BaseElement.elementStyle） */
-export function elementStyle(el: RuntimeElement, followMemberIds?: Set<string>): Record<string, string> {
+export function elementStyle(el: RuntimeElement): Record<string, string> {
   const o = el.options
   const margin = resolveElementMargins(o)
   const borders = resolveElementBorder(el.printElementType.type, o)
@@ -65,20 +66,19 @@ export function elementStyle(el: RuntimeElement, followMemberIds?: Set<string>):
     ...(margin.left !== 0 ? { marginLeft: `${margin.left}mm` } : {}),
     zIndex: String(o.zIndex || 'auto'),
     ...borderStyles,
-    // 元素级旋转：与 BaseElement/出纸端同一 CSS 独立属性 rotate（排除类型、跟随区成员不转、码类低档吸附直角）
-    ...rotateStyleRecord(el, followMemberIds),
+    // 元素级旋转：与 BaseElement/出纸端同一 CSS 独立属性 rotate（排除类型、码类低档吸附直角）
+    ...rotateStyleRecord(el),
   }
 }
 
 /** 画布旋转声明：与出纸端同一判据（core 单点），0/不适用不出键 */
-function rotateStyleRecord(el: RuntimeElement, followMemberIds?: Set<string>): Record<string, string> {
-  if (followMemberIds?.has(el.id)) return {}
+function rotateStyleRecord(el: RuntimeElement): Record<string, string> {
   const angle = resolveElementRotation(el.printElementType.type, el.options)
   return angle === undefined ? {} : { rotate: `${angle}deg` }
 }
 
 /** 文本与长文本共用的行内样式：与 Vue 3 轨的 TextElement / LongTextElement 逐项一致（差异按类型分支） */
-export function textLikeStyle(el: RuntimeElement) {
+export function textLikeStyle(el: RuntimeElement, fonts?: readonly PrintFontDeclaration[]) {
   const o = el.options
   const isLong = el.printElementType.type === 'longText'
   const fit = resolveElementTextFit(el.printElementType.type, o)
@@ -87,7 +87,7 @@ export function textLikeStyle(el: RuntimeElement) {
   const style: Record<string, string> = {
     fontSize: `${base}pt`,
     fontWeight: o.fontWeight || 'normal',
-    fontFamily: resolveCanvasFontFamily(o.fontFamily),
+    fontFamily: resolveCanvasFontFamily(o.fontFamily, fonts),
     color: o.color || '#333',
     backgroundColor: o.backgroundColor || 'transparent',
     textAlign: o.textAlign || 'left',
@@ -104,7 +104,7 @@ export function textLikeStyle(el: RuntimeElement) {
       ? { wordBreak: 'break-all', textIndent: o.longTextIndent ? `${o.longTextIndent}em` : '0' }
       : {
           textDecoration: o.textDecoration || 'none',
-          padding: `${o.contentPaddingTop || 0}pt ${o.contentPaddingRight || 0}pt ${o.contentPaddingBottom || 0}pt ${o.contentPaddingLeft || 0}pt`,
+          padding: `${o.contentPaddingTop || 0}mm ${o.contentPaddingRight || 0}mm ${o.contentPaddingBottom || 0}mm ${o.contentPaddingLeft || 0}mm`,
         }),
   }
   if (resolveElementNowrap(o)) {
@@ -187,8 +187,8 @@ export type ContentHost = ElementContentHost
  * 分派路径；第三方可覆盖同 type 的渲染器，注销后自动回落到本表。
  */
 const BUILTIN_CONTENT_RENDERERS: Readonly<Record<string, ElementContentRenderer>> = {
-  text: (el) => {
-    const { style } = textLikeStyle(el)
+  text: (el, _designMode, host) => {
+    const { style } = textLikeStyle(el, host?.fonts)
     const o = el.options
     // 设计态显示原始表达式（与 Vue 3 轨的 displayText 口径一致），不做数据求值
     return h('div', {
@@ -196,8 +196,8 @@ const BUILTIN_CONTENT_RENDERERS: Readonly<Record<string, ElementContentRenderer>
       text: String(o.testData || o.formatter || '') || trG( 'elements.k41'),
     })
   },
-  longText: (el) => {
-    const { style } = textLikeStyle(el)
+  longText: (el, _designMode, host) => {
+    const { style } = textLikeStyle(el, host?.fonts)
     const o = el.options
     return h('div', {
       class: 'print-longtext', style, dataset: fitDataset(el),
@@ -233,14 +233,14 @@ const BUILTIN_CONTENT_RENDERERS: Readonly<Record<string, ElementContentRenderer>
       : '<div style="background:#e0e0e0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:10pt;color:#999">HTML</div>'
     return h('div', { class: 'print-html', html })
   },
-  pageNumber: (el, designMode) => {
+  pageNumber: (el, designMode, host) => {
     const o = el.options
     return h('div', {
       class: 'page-number-element',
       style: {
         fontSize: `${o.fontSize || 12}pt`,
         fontWeight: o.fontWeight || 'normal',
-        fontFamily: resolveCanvasFontFamily(o.fontFamily),
+        fontFamily: resolveCanvasFontFamily(o.fontFamily, host?.fonts),
         color: o.color || '#333',
         textAlign: o.textAlign || 'left',
         ...(o.textAlign === 'justify' ? { textAlignLast: 'justify' } : {}),
@@ -249,8 +249,8 @@ const BUILTIN_CONTENT_RENDERERS: Readonly<Record<string, ElementContentRenderer>
     })
   },
   table: (el, _designMode, host) =>
-    host ? renderTable(el, host.store, host.fire, host.designData) : h('div', { class: 'print-table' }),
-  flowList: (el, _designMode, host) => renderFlowListElement(el, undefined, host?.store),
+    host ? renderTable(el, host.store, host.fire, host.designData, host.fonts) : h('div', { class: 'print-table' }),
+  flowList: (el, _designMode, host) => renderFlowListElement(el, undefined, host?.store, host?.fonts),
 }
 
 // 模块加载即注入内置渲染器；重复加载（多打包副本）按 type 幂等覆盖，结果一致。
@@ -286,16 +286,38 @@ export function positionLabel(o: { left: number; top: number; width: number; hei
   return `x:${Math.round(o.left)} y:${Math.round(o.top)} ${Math.round(o.width)}×${Math.round(o.height)}mm`
 }
 
-export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement, followMemberIds?: Set<string>) {
+function resolveDynamicDesignElement(el: RuntimeElement, data: Record<string, any>) {
+  const dynamic = el.options.dynamic
+  if (!dynamic || typeof dynamic !== 'object') return { el, hidden: false }
+  const options = { ...el.options }
+  let hidden = false
+  for (const [key, expression] of Object.entries(dynamic)) {
+    if (typeof expression !== 'string') continue
+    try {
+      const value = safeEval(expression, data)
+      if (key === 'visible') hidden = !Boolean(value)
+      else (options as Record<string, unknown>)[key] = value
+    } catch {
+      // 设计态与出纸态一致：非法规则保留原值并显示。
+    }
+  }
+  return { el: hidden ? el : { ...el, options }, hidden }
+}
+
+export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement) {
   const s = ctx.store
   const selected = s.selectedIds.has(el.id)
   const previewed = s.previewIds.has(el.id)
-  const o = el.options
+  const designData = ctx.host.designData?.[0] ?? DEFAULT_DEMO_DATA
+  const resolved = resolveDynamicDesignElement(el, designData)
+  const previewEl = resolved.el
+  const o = previewEl.options
   const zone = el.zone || 'content'
-  const children: unknown[] = [content(el, true, {
+  const children: unknown[] = [content(previewEl, true, {
     store: s,
     fire: ctx.fire,
     designData: ctx.host.designData,
+    fonts: ctx.host.fonts,
   })]
   // Vue 3 轨 BaseElement：拖拽中元素变淡（.drag-ghost）并叠加虚线副本框（.drag-preview）
   if (s.draggingIds.has(el.id)) children.push(h('div', { class: 'drag-preview' }))
@@ -320,8 +342,9 @@ export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement, followMem
       'design-mode',
       o.locked ? 'locked' : '',
       o.visible === false ? 'hidden' : '',
+      resolved.hidden ? 'dynamic-hidden' : '',
     ].filter(Boolean).join(' '),
-    style: elementStyle(el, followMemberIds),
+    style: elementStyle(previewEl),
     dataset: { elId: el.id },
     onMousedown: (ev: Event) => ctx.fire('element-mousedown', { event: ev as MouseEvent, id: el.id }),
     // 双击判定在 print-designer 的 element-mousedown 分支（paint 全量重建会断掉原生 dblclick）

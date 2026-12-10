@@ -3,6 +3,7 @@
 
 // type-only：仅借用批量数据联合类型，编译后擦除，无运行时模块依赖
 import type { PrintDataInput } from '../print/normalize-print-data.js'
+import type { PrintFontDeclaration } from '../print/fonts.js'
 
 // ─── 纸张 ───
 
@@ -57,6 +58,31 @@ export function isContinuousPaperSize(paperSize: string): boolean {
 
 // ─── 模板数据模型（PRD 3.2 节） ───
 
+export interface DynamicDiagnostic {
+  code: 'DYNAMIC_EVAL_FAILED'
+  elementId?: string
+  message: string
+}
+
+export interface DynamicLayoutMeta {
+  originals: Record<string, {
+    left: number
+    top: number
+    width: number
+    height: number
+    fixed: boolean
+    repeat: boolean
+    type?: string
+    rotate?: number
+    printerDpi?: number
+    marginTop?: number
+    marginRight?: number
+    marginBottom?: number
+    marginLeft?: number
+  }>
+  hiddenIds: string[]
+}
+
 export interface TemplateData {
   paperSize: PaperSize
   orientation: 'portrait' | 'landscape'
@@ -73,6 +99,11 @@ export interface TemplateData {
   customHeight?: number
   /** 页面（纸张）背景色；未设置时默认白色 */
   pageBackground?: string
+  /**
+   * 分页安全设计余量（mm）：每页分页预算在内容区高度之外再预留的冗余，缺省 2。
+   * 仅固定纸生效（连续纸不分页）；只影响换页判定，不改变物理裁切与元素落位。
+   */
+  safetyMargin?: number
   /** 水印配置（同 design/WatermarkOptions，渲染端读取其颜色/透明度/角度/密度/绑定） */
   watermark?: import('../designer/types.js').WatermarkOptions
   /** 页面名称（多页面模板中用于设计器页签与错误上下文；渲染端忽略） */
@@ -85,6 +116,9 @@ export interface TemplateData {
   header: { height: number; elements: TemplateElement[] }
   footer: { height: number; elements: TemplateElement[] }
   elements: TemplateElement[]
+  /** 绑定后内部元数据：动态布局收缩与诊断，不参与模板契约 */
+  _dynamicLayout?: DynamicLayoutMeta
+  _dynamicDiagnostics?: DynamicDiagnostic[]
 }
 
 // ─── 模板元素 ───
@@ -120,7 +154,7 @@ export interface TemplateElement {
 
 // ─── Excel 风格表格渲染行（数据绑定展开后的产物） ───
 
-export type RenderRowType = 'header' | 'data' | 'summary' | 'subtotal' | 'static'
+export type RenderRowType = 'header' | 'data' | 'summary' | 'subtotal' | 'footer' | 'static'
 
 export interface RenderCellBorder {
   width: number   // pt
@@ -230,6 +264,8 @@ export interface CodeRenderOptions {
   barWidth?: number
   /** 条码下方文本字号（pt） */
   fontSize?: number
+  /** 条码下方文本字体族名（缺省由 jsbarcode 使用 monospace） */
+  fontFamily?: string
   /**
    * 打印机分辨率（点/英寸）；给出时首选尺寸吸附到「每模块整数个打印点」，dpi 优先于条宽的精确毫米值。
    */
@@ -288,6 +324,14 @@ export interface RenderRequest {
   baseUrl?: string
   /** 相对路径字体基址；缺省回落 `baseUrl`（缺省时二者同域），传空串表示不拼接 */
   fontBaseUrl?: string
+  /** 宿主字体声明（与模板 fonts 按 family 合并） */
+  fonts?: readonly PrintFontDeclaration[]
+  /** 严格字体校验：true 时命中阻断级 FontIssue 直接抛错；缺省 false 仅警告 */
+  strictFonts?: boolean
+  /** 是否启用本机已装同名体优先；缺省 false */
+  preferInstalledFonts?: boolean
+  /** 宿主探测到的本机已装字体族名；为空表示全部保留 URL 字体 */
+  installedFontFamilies?: readonly string[]
   /** 宿主纸张覆盖（mm）：宽/高沿用 print.paperSize 语义，0 或负数视为未提供 */
   paperOverride?: { width?: number; height?: number }
   /** 连续纸显式纸高（mm）逃生门 */
@@ -331,6 +375,7 @@ export interface PageLayout {
 
 export interface PageSection {
   elementId: string
+  /** 切片类型；`flow-group` 已随跟随区机制移除，仅为下游类型兼容保留 */
   type: 'element' | 'table-slice' | 'flow-list-slice' | 'flow-group'
   /** table-slice 专用：渲染行起始索引（含表头行） */
   startRow?: number
@@ -344,17 +389,21 @@ export interface PageSection {
   repeatHeader?: boolean
   /** table-slice 专用：本片末尾是否渲染小计行（当前页数据小计，每页重复） */
   subtotal?: boolean
+  /** table-slice 专用：本片末尾是否渲染表脚块（整块原子；重复表脚每片都有，否则仅最后一片） */
+  footer?: boolean
   /** table-slice 专用：本片末尾是否渲染整表汇总行（总计，仅最后一页） */
   summary?: boolean
   /** 本节在本页内容区内的实际 top（mm）。发生换页后的内容为 0；缺省回退元素设计 top */
   renderTop?: number
   /**
-   * flow-group 专用：相对容器在本页的实际 top（mm），覆盖元素设计 top。
-   * 同页时 = 表格设计 top（容器顶部对齐表格 slice 顶部）；
-   * 跟随区整体移页时 = 新页内容区顶部（0）。
+   * @deprecated flow-group 已随跟随区机制移除：分页引擎不再产出该字段，
+   * 仅为下游类型兼容保留到下一个 major。
    */
   groupTop?: number
-  /** flow-group 专用：跟随区成员元素 id（容器内按文档流渲染） */
+  /**
+   * @deprecated flow-group 已随跟随区机制移除：分页引擎不再产出该字段，
+   * 仅为下游类型兼容保留到下一个 major。
+   */
   followElementIds?: string[]
 }
 

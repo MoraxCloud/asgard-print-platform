@@ -8,7 +8,7 @@
 ## 1. 前置条件（Prerequisites）
 
 - 理解 [07](./07-plugin-install.md) 的插件安装/加载机制（入口副作用模块、`plugins.json`、语言资源同步）。
-- 已安装 `@worm-print-platform/core` 与 `@worm-print-platform/plugin-kit`（同版本，当前 1.6.5）；打包器能把它们 external 掉。
+- 已安装 `@worm-print-platform/core` 与 `@worm-print-platform/plugin-kit`（同版本，当前 1.6.8）；打包器能把它们 external 掉。
 - 一个可加载插件的宿主工程（见 [07 §2.4](./07-plugin-install.md#24-宿主加载host-loading)）。
 
 ## 2. 术语与四个 id（Terminology）
@@ -100,7 +100,7 @@ registerElementUI(defineElementUI({
 
 渲染结果 `ElementUIRenderResult` = 字符串 / DOM 节点 / `{ node, dispose? }`（`dispose` 在重绘/卸载时释放监听与图表实例）。
 
-### 3.3 导出插件（core：契约已落地，宿主菜单未实现）
+### 3.3 导出插件（core：契约已落地，官方提供 PDF / OFD 两款插件）
 
 ```ts
 import { defineExportPlugin, registerExportPlugin } from '@worm-print-platform/core'
@@ -117,7 +117,64 @@ registerExportPlugin(defineExportPlugin({
 }))
 ```
 
-> **现状说明（务必看清）**：导出插件的**注册契约已实现**（`export-plugin-registry.ts` 用 `Symbol.for` 落地），但 markets 中所有 `exportFormats` 为空，**宿主侧导出菜单/入口尚未实现**（见 `docs/proposals/README.md` 与 `05-export-plugins.html`，属待增功能 P2）。因此现在写导出插件只能完成「注册 + 编程式调用 `export()`」，**不要对外承诺「宿主 UI 自动生成导出菜单」**。
+> **现状说明**：导出插件的注册契约（`export-plugin-registry.ts`，`Symbol.for` 全局单实例）与两款官方插件已落地，**宿主侧统一导出菜单入口**将随后续「导出菜单」一并接入；当前可通过编程式 `getExportPluginByFormat(format).export(input, options)` 直接调用。
+
+#### 3.3.1 纯前端 PDF 导出插件（`plugin-export-pdf`）
+
+- 源码真源：`marketplace/plugins/export-pdf/`，基于 `pdf-lib` + `@pdf-lib/fontkit`（MIT），纯前端运行，`exportFormats: ["pdf"]`。
+- 安装：`npx worm-print-marketplace install plugin-export-pdf`
+- 用法示例：
+
+```ts
+import '@worm-print-platform/plugin-export-pdf'
+import { getExportPluginByFormat } from '@worm-print-platform/core'
+
+const exporter = getExportPluginByFormat('pdf')!
+const { filename, blob, pageCount, warnings } = await exporter.export(
+  { pages, template, printData },
+  {
+    filename: '物流标签.pdf',
+    layoutMode: 'crop', // 默认按模板纸张裁切；可选 'a4-tile' 按 A4 拼版
+    fonts: { SimSun: simsunTtfBytes },
+    codeRenderer,
+  },
+)
+```
+
+- **已知栅格化边界与限制**：
+  - 文字、线条、表格边框与条码/二维码（SVG 路径）默认保持矢量；字体来源复用 `template.fonts` 或 `options.fonts` 并开启子集嵌入。
+  - 遇到当前矢量引擎不支持的 CSS 特性（`linear-gradient`/`radial-gradient`、`filter`、`backdrop-filter`、`box-shadow`）时，将触发 `options.rasterizeElement` 局部栅格化并记录 `RASTERIZED_ELEMENT` 告警。
+  - 若文本包含中文等非 WinAnsi 字符但未提供可嵌入字库，会记录 `MISSING_FONT_GLYPHS` 告警。
+  - 元素文本、条码及表格 `rawFormatter` 求值失败时记录 `TEMPLATE_EVAL_FAILED` 告警（含 `elementId`、`pageIndex`、`rawFormatter`、`error`），并以空文本输出，避免 `{field}` 原样进入纸面。A4 拼版按全部页面最大宽高建立网格，避免混尺寸页面越界。
+  - 内置时间片让出机制（默认 `chunkBudgetMs: 16`），防止大表格阻塞主线程，同时零 DOM 强依赖，可直接运行在 Web Worker 中。
+
+#### 3.3.2 OFD 版式文档导出插件（`plugin-export-ofd`）
+
+- 源码真源：`marketplace/plugins/export-ofd/`，遵循 GB/T 33190-2016，基于 `fflate`（MIT）打包 ZIP 容器，`exportFormats: ["ofd"]`。
+- 安装：`npx worm-print-marketplace install plugin-export-ofd`
+- 用法示例：
+
+```ts
+import '@worm-print-platform/plugin-export-ofd'
+import { getExportPluginByFormat } from '@worm-print-platform/core'
+
+const exporter = getExportPluginByFormat('ofd')!
+const { filename, blob, pageCount, warnings } = await exporter.export(
+  { pages, template, printData },
+  {
+    filename: '电子凭证.ofd',
+    renderMode: 'vector',      // 默认矢量（TextObject + PathObject）
+    fallbackToBitmap: false,   // 复杂 CSS 场景可开启整页位图回退（配合 renderPageToBitmap）
+    fonts: { SimSun: { bytes: simsunBytes, format: 'ttf' } },
+  },
+)
+```
+
+- **限制与缺字告警说明**：
+  - 字体嵌入策略与 Render 离线字体一致：支持将字体写入 `Doc_0/Res/` 并在 `PublicRes.xml` 声明；遇到缺字或未嵌入字库时产出 `MISSING_GLYPH` / `FONT_NOT_EMBEDDED` 告警，不静默替换字形。
+  - 元素边框与线条宽度按 pt 输入并转换为 mm 写入 `LineWidth`；混纸型时 `Document.xml` 的公共 `PageArea` 取全部页面的最大宽高，逐页 `Content.xml` 仍写各自 `PhysicalBox`。
+  - 复杂 CSS 排版场景可通过 `fallbackToBitmap: true` + `renderPageToBitmap` 回退为整页位图 `ImageObject`。
+  - 默认生成空签名目录占位 `Doc_0/Signs/Signatures.xml`，实际国密电子签章需由业务侧或专业签章服务二次签发。
 
 ### 3.4 包协议字段对照（Package Schemas）
 
@@ -125,7 +182,7 @@ registerExportPlugin(defineExportPlugin({
 
 | 文件 | 作用 | 关键字段 |
 | --- | --- | --- |
-| `package.json#wormPrint` | npm 包自声明，语言 CLI 发现资源靠它 | `id`、`version`、`entry`、`kinds`（字符串数组）、`exportFormats`、`peerDeps`（**对象**，如 `{ "@worm-print-platform/core": "^1.6.5" }`）、`i18n: { dir, base }` |
+| `package.json#wormPrint` | npm 包自声明，语言 CLI 发现资源靠它 | `id`、`version`、`entry`、`kinds`（字符串数组）、`exportFormats`、`peerDeps`（**对象**，如 `{ "@worm-print-platform/core": "^1.6.8" }`）、`i18n: { dir, base }` |
 | `plugin.json` | 插件目录内的元数据（市场安装读取） | `id`、`version`、`name`、`npmName`、`entry`、`kinds`（可为 `{ type, label }[]`）、`exportFormats`、`peerDeps`（对象）、`files`（发布/安装所需文件清单） |
 | `marketplace.json` | 仓库市场索引条目 | `id`、`name`、`description`、`version`、`npmName`、`path`、`entry`、`kinds`（字符串数组）、`exportFormats`、`homepage`、`license`、`minCoreVersion` |
 | `plugins.json` | 安装后宿主清单（CLI 生成，勿手改） | `schemaVersion`、`plugins[id]: { version, entry, kinds, exportFormats, npmName, source, stable, installedAt, i18n }` |

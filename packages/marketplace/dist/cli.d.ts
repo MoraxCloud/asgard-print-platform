@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { i as installPlugin, r as removePlugin, M as MarketIndex, P as PluginType, a as MarketSource, b as MarketIndexEntry, c as MarketMetadataDecl } from './install-GAO58ijj.js';
+import { i as installPlugin, r as removePlugin, M as MarketIndex, P as PluginType, a as MarketSource, b as MarketIndexEntry, c as MarketMetadataDecl } from './install-DRLI7ZIj.js';
 
 interface ParsedArgs {
     command?: 'list' | 'validate' | 'install' | 'remove';

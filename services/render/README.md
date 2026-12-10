@@ -27,7 +27,8 @@
 
 - 鉴权：`/render/*` 需携带请求头 `X-Render-Key`，与环境变量 `RENDER_API_KEY` 一致（默认 `dev-render-key`）。
 - 请求体：`{ templateJson, printData, baseUrl, fontBaseUrl }`。`templateJson` 必含 `paperSize`、`orientation`、`margins`；`baseUrl` 用于把相对路径图片（如 `/docfiles/...`）拼成可访问的绝对地址；`fontBaseUrl` 用于相对路径字体（模板 `fonts[].files[].url`），缺省回落 `baseUrl`，容器部署常用环境变量 `FONT_BASE_URL` 统一指定（容器内 `localhost` 指向容器自身，模板里的相对字体地址必须指向容器可达的静态站/CDN）。
-- **字体文件必须允许跨源加载**：容器加载模板 HTML 时的 origin 为 `null`，字体站点/CDN 需返回 `Access-Control-Allow-Origin`（如 `*`），否则字体静默回退系统字体、出图与设计稿不一致。
+- **字体在出图前会被内联**：服务先用 `fetch` 把模板 `fonts[].files[].url` 的字体字节抓下来，改写成 `data:` URL 再交给 Chromium（单文件上限 32 MB、单请求超时 5s、按 URL 做进程内缓存）。因此字体站**不必**允许跨源加载，但必须能被服务端自身访问到；抓取失败时保留原 URL 并打印 `[render] 字体无法内联，保留原 URL：…` 告警，此时才会退化成「跨源 @font-face + 系统字体兜底」。
+- **仍需注意的历史约束**：若关掉内联（或内联失败）而模板直接引用 http(s) 字体，容器加载模板 HTML 时的 origin 为 `null`，字体站点/CDN 必须返回 `Access-Control-Allow-Origin`（如 `*`），否则字体静默回退系统字体、出图与设计稿不一致。宿主静态站可在 nginx 加 `add_header Access-Control-Allow-Origin "*" always;`，OSS/CDN 同理开启跨域规则。
 - `printData`：业务数据，传对象渲染单份；传非空对象数组时按数组长度批量渲染，各份数据不同、份间自动分页，合并为同一个 PDF（最多 500 份）。空数组、超过上限或数组项不是对象时返回 `400 INVALID_REQUEST`。
 - 限制：请求体上限 10MB，单请求 30s 超时。
 
@@ -64,6 +65,7 @@ npm run test -w @worm-print-platform/render    # vitest（分页用例需可启�
 | `PORT` | `3001` | 服务端口 |
 | `RENDER_API_KEY` | `dev-render-key` | `X-Render-Key` 鉴权密钥 |
 | `PLAYWRIGHT_CHROME_PATH` | （空） | 自定义 Chromium/Chrome 可执行路径，优先级最高；不设时自动探测 PATH 与系统常见安装位置，再回退 Playwright 自带 Chromium |
+| `PREFER_INSTALLED_FONTS` | （空） | 设为 `1` 时启用「本机已装同名体优先」：按 `fc-list` 探测到的字体族名跳过对应 `@font-face`，不再请求 URL；探测失败一律保留 URL 字体 |
 
 ## Linux 无界面（命令行）环境浏览器安装
 
@@ -111,6 +113,26 @@ docker run -p 3001:3001 \
   -e RENDER_API_KEY="your-key" \
   worm-print-platform-render
 ```
+
+## 本机字体优先（离线/内网）
+
+默认行为不变：模板 `fonts` 声明的 URL 一律生成 `@font-face` 并加载。设置 `PREFER_INSTALLED_FONTS=1` 后，服务用 `fc-list` 探测容器内已安装字体，命中同名族名的声明不再生成 `@font-face`，由浏览器 CSS 字体栈落到本机体；未命中或探测失败仍走 URL。桌面客户端对应开关为 `WORM_PREFER_INSTALLED_FONTS=1`（或 `print.submit` 请求字段 `preferInstalledFonts`），设计器为 `<print-designer>` 的 `preferInstalledFonts` property。三端判定相互独立，需保证同一批字体在三端都可用，否则预览与出图字形可能不同。
+
+镜像默认只预装 `fonts-noto-cjk`，**没有**客户自有字体；不装字体则服务端永远走 URL，离线目标落空。两种预装方式：
+
+```bash
+# 构建期：把字体放进构建上下文的 fonts/，并在 Dockerfile 字体段加一行后重建：
+# COPY fonts/ /usr/share/fonts/truetype/customer/
+
+# 运行期：挂载字体目录并刷新 fontconfig 缓存
+docker run -p 3001:3001 \
+  -e PREFER_INSTALLED_FONTS=1 \
+  -v ./customer-fonts:/usr/share/fonts/truetype/customer \
+  worm-print-platform-render \
+  sh -c "fc-cache -f && node services/render/dist/server.js"
+```
+
+挂载并刷新缓存后，可在容器内用 `fc-list` 核对字体族名，再写入模板 `fonts[].family`。本项目不提供字体枚举 HTTP 接口。
 
 ## 目录
 

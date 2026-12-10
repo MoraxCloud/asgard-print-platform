@@ -1,6 +1,6 @@
 # demos · 五个示例工程的打印设计器集成
 
-> 演示对象 `@worm-print-platform/canvas` 已作为设计器权威实现正式发布，**当前稳定主线以仓库根 `package.json` 版本为准**（编写本文时为 1.6.5；旧版 1.5.x 描述已过时），可用于生产环境。`core` / `canvas` / `plugin-kit` 同号同批发版。旧仓 `@worm-vue3-print/canvas`（见 [worm-vue3-print](https://github.com/worm-longliu/worm-vue3-print)）进入维护状态，Vue 3 老项目可经 `/vue3` 兼容门面零业务改动迁移。
+> 演示对象 `@worm-print-platform/canvas` 已作为设计器权威实现正式发布，**当前稳定主线以仓库根 `package.json` 版本为准**（编写本文时为 1.6.7；旧版 1.5.x 描述已过时），可用于生产环境。`core` / `canvas` / `plugin-kit` 同号同批发版。旧仓 `@worm-vue3-print/canvas`（见 [worm-vue3-print](https://github.com/worm-longliu/worm-vue3-print)）进入维护状态，Vue 3 老项目可经 `/vue3` 兼容门面零业务改动迁移。
 
 `@worm-print-platform/canvas`（`<print-designer>`）在 **Vue 3 / Vue 2.7 / React 18 / jQuery** 四种宿主里的接入示例，
 外加 `print-demo` —— 业务侧完整接入示例（模板管理 + 设计器 + 体检报告 + 静默打印配置，MSW 模拟 `/sys/print/*`）。
@@ -13,6 +13,8 @@
 `<print-designer>` 传 `theme` / `themeConfig` 参数实现，见 integration 技能接入 API）。
 样式收敛在各自 `apps/<宿主>/src/styles/demo-ui.css`（四份同源产物，以 vue3 的为唯一源，其余三份不要手改），
 示例库在各自 `apps/<宿主>/src/templates.js`（同样以 vue3 的为唯一源）。
+
+> demos 默认关闭桌面客户端鉴权仅为本地测试便利，不作为生产范例；生产接入必须开启安全开关，见 `worm-print-platform-security` 技能。
 
 > 这里刻意不做逻辑抽象：demo 的价值在于读者能在一个文件里看完「注册元素 → 注入模板与字段 → 听事件 → 出纸」，
 > 而不是跳到某个 shared 包里去看封装。四个宿主工程的重复是有意为之；样式与示例库是两份同源产物，
@@ -50,6 +52,22 @@ jquery 直挂为只读，见下），页面加载即连接桌面客户端并 `te
 `node scripts/serve-nav.mjs`（或根目录 `npm run dev:demos:nav`）把它挂在 **:9300**，`dev-all.mjs` 会顺带起它。
 四个页面的顶栏都有同一个「宿主示例」下拉（`.demo-host-switch`，无 JS 的 `<details>`，菜单项用 `<a>` 不占按钮位），
 收起时只显示当前宿主名，展开即可跳到其余三个。
+
+## 分享指定模板的地址
+
+四个示例宿主（vue3 / vue2 / react / jquery）都支持把示例 id 挂到地址末段，复制出去对方打开就是该模板：
+
+- 本地：`http://localhost:9331/purchase-receipt/`、`http://localhost:9334/weight-label/`
+- Pages：`https://worm-longliu.github.io/worm-print-platform/canvas/vue3/purchase-receipt/`
+
+示例 id 取自 `apps/vue3/src/templates.js` 每个条目的 `id`（如 `purchase-receipt`、`health-report`、`canvas-chart`）。
+在页面里切换示例后地址会自动同步（`replaceState`，不新增历史记录，`?auto=1` / `?loop=1` 保留），把地址栏整条复制即可。
+地址里的 id 不存在时静默回退第一个示例，不报错。
+
+静态托管不会为任意子路径回退入口，所以构建期为每个示例生成 `<id>/index.html`（vue3 / vue2 / react 的 `postbuild`，
+以及 Pages 组装时对 jQuery 生成的入口），线上返回 200 而不是 404。
+页面还会把 `<base>` 钉在宿主目录，模板里的相对图片（`images/xxx.png`）在设计画布上仍按宿主目录解析，
+模板 JSON 不会因此被写入宿主相关的绝对地址。
 
 ## 跑起来
 
@@ -98,6 +116,12 @@ jQuery 那份没有构建步骤：`npm install` 的 postinstall 会把包里的 
 
 ```bash
 node scripts/verify-demo.mjs http://localhost:9331/   # 逐个跑 9332 / 9335 / 9334
+```
+
+分享地址的解析/拼接有单测，改 `sample-url.js` 后跑：
+
+```bash
+node --test apps/vue3/src/sample-url.test.mjs   # 等价于根目录 npm run test:demos
 ```
 
 34 项 UI 级断言（四个宿主同一套，全部按统一类名判定）：顶栏动作数与 `.demo-badge` 口径、

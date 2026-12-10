@@ -56,11 +56,18 @@ export { bindData, injectSystemVariables } from './render/data-binder.js'
 export { resolveSystemVariables } from './render/data-binder.js'
 export type { SystemVariableContext } from './render/data-binder.js'
 export { generateHtml } from './render/html-generator.js'
+export { ensurePrintCsp, PRINT_CSP } from './render/security.js'
 export type { GenerateOptions } from './render/html-generator.js'
 export { buildPageCss, elementPositionStyle, mm } from './render/css-builder.js'
-export { paginate, tableDesignBottom, collectFollowMemberIds } from './render/pagination-engine.js'
+export { paginate, tableDesignBottom, collectFollowMemberIds, DEFAULT_SAFETY_MARGIN } from './render/pagination-engine.js'
+export { compactDynamicLayout } from './render/dynamic-layout.js'
 export type { FollowJudgementInput } from './render/pagination-engine.js'
 export { evaluateTemplate, safeEval } from './render/expression-eval.js'
+export {
+  DYNAMIC_OPTION_KEYS,
+  isDynamicOptionKey,
+} from './render/dynamic-rules.js'
+export type { DynamicOptionKey } from './render/dynamic-rules.js'
 export {
   getPaperDimensions,
   PAPER_DIMENSIONS,
@@ -92,8 +99,6 @@ export type { FitFontSize, CellFitRowKind } from './render/text-fit.js'
 export {
   WATERMARK_DEFAULTS,
   WATERMARK_DENSITY_PRESETS,
-  PX_PER_MM,
-  MM_PER_PX,
   isWatermarkVisible,
   resolveWatermarkText,
   formatTimestamp,
@@ -122,6 +127,10 @@ export type {
   ElementRenderers,
   ElementRenderSpec,
 } from './render/types.js'
+
+// 单位系统唯一真源（core/designer 与 print 两侧各自别名导出本模块，主入口此处再显式导出，
+// 避免 print 与 watermark 经 `export *` 同名再导出造成的歧义）
+export * from './unit-system.js'
 
 // 打印管线（纯 TS，Node 与浏览器都可加载；DOM 相关执行器在 ./browser 与 ./node 子路径）
 export * from './print/index.js'

@@ -1,0 +1,485 @@
+{
+  "unit": "mm",
+  "paperSize": "A4",
+  "orientation": "portrait",
+  "margins": {
+    "top": 0,
+    "right": 0,
+    "bottom": 0,
+    "left": 0
+  },
+  "header": {
+    "height": 0,
+    "elements": []
+  },
+  "footer": {
+    "height": 0,
+    "elements": []
+  },
+  "elements": [
+    {
+      "id": "company",
+      "type": "text",
+      "options": {
+        "left": 120.7,
+        "top": 3.0,
+        "width": 71.2,
+        "height": 5.0,
+        "formatter": "武汉示例检测技术服务有限公司",
+        "fontSize": 11,
+        "fontFamily": "SimSun",
+        "verticalAlign": "middle",
+        "textAlign": "right"
+      },
+      "printElementType": {"type":"text","title":"文本"}
+    },
+    {
+      "id": "title",
+      "type": "text",
+      "options": {
+        "left": 70.0,
+        "top": 9.5,
+        "width": 70.0,
+        "height": 10.0,
+        "formatter": "采样登记表",
+        "fontSize": 24,
+        "fontFamily": "KaiTi",
+        "verticalAlign": "middle",
+        "fontWeight": "bold",
+        "textAlign": "center",
+        "letterSpacing": 10,
+        "lineHeight": 28
+      },
+      "printElementType": {"type":"text","title":"文本"}
+    },
+    {
+      "id": "serial",
+      "type": "text",
+      "options": {
+        "left": 157.0,
+        "top": 19.0,
+        "width": 35.0,
+        "height": 4.0,
+        "formatter": "编号：",
+        "fontSize": 10,
+        "fontFamily": "SimSun",
+        "verticalAlign": "middle"
+      },
+      "printElementType": {"type":"text","title":"文本"}
+    },
+    {
+      "id": "header-table",
+      "type": "table",
+      "options": {
+        "left": 15.86,
+        "top": 25.11,
+        "width": 176.01,
+        "height": 14.28,
+        "tableDefaultFontSize": 10,
+        "tableDefaultFontFamily": "SimSun",
+        "tableDefaultColor": "#000000",
+        "tableDefaultPadding": 0.6,
+        "tableColWidths": [
+          18.77,
+          95.64,
+          23.79,
+          37.81
+        ],
+        "tableDefaultBorders": {
+          "top": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "right": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "bottom": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "left": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          }
+        },
+        "tablePagination": {
+          "enabled": false
+        },
+        "tableRows": [
+          {
+            "id": "h-r1",
+            "type": "header",
+            "height": 7.14,
+            "cells": [{"id":"h-r1-c1","formatter":"委托单位","align":"center"},{"id":"h-r1-c2","formatter":"武汉市示例生态养殖场","align":"center"},{"id":"h-r1-c3","formatter":"联系人","align":"center"},{"id":"h-r1-c4","formatter":"张伟","align":"center"}]
+          },
+          {
+            "id": "h-r2",
+            "type": "header",
+            "height": 7.14,
+            "cells": [{"id":"h-r2-c1","formatter":"采样地址","align":"center"},{"id":"h-r2-c2","formatter":"武汉市江夏区示例大道88号","align":"center"},{"id":"h-r2-c3","formatter":"联系电话","align":"center"},{"id":"h-r2-c4","formatter":"13800001234","align":"center"}]
+          }
+        ]
+      },
+      "printElementType": {"type":"table","title":"表格"}
+    },
+    {
+      "id": "category-top-table",
+      "type": "table",
+      "options": {
+        "left": 15.86,
+        "top": 39.39,
+        "width": 176.01,
+        "height": 26.7,
+        "tableDefaultFontSize": 10,
+        "tableDefaultFontFamily": "SimSun",
+        "tableDefaultColor": "#000000",
+        "tableDefaultPadding": 0.6,
+        "tableColWidths": [
+          18.77,
+          76.93,
+          18.77,
+          61.54
+        ],
+        "tableDefaultBorders": {
+          "top": {
+            "width": 0,
+            "style": "none",
+            "color": "#000000"
+          },
+          "right": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "bottom": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "left": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          }
+        },
+        "tablePagination": {
+          "enabled": false
+        },
+        "tableRows": [
+          {
+            "id": "ct-r1",
+            "type": "header",
+            "height": 26.7,
+            "cells": [{"id":"ct-r1-c1","formatter":"动物类别","align":"center"},{"id":"ct-r1-c2","formatter":"□种 □蛋 □肉\n□猪 □种猪 □仔猪 □育肥猪 □商品猪\n□鸡 □鸭 □鹅 □鸽子 □野鸟\n□奶牛 □其他牛 □羊","align":"left"},{"id":"ct-r1-c3","formatter":"样品类型","align":"center"},{"id":"ct-r1-c4","formatter":"□血清 □抗凝血 □拭子\n□新鲜粪便 □精液 □淋巴结\n□环境样 □组织样 □其他","align":"left"}]
+          }
+        ]
+      },
+      "printElementType": {"type":"table","title":"表格"}
+    },
+    {
+      "id": "category-bottom-table",
+      "type": "table",
+      "options": {
+        "left": 15.86,
+        "top": 66.09,
+        "width": 176.01,
+        "height": 21.42,
+        "tableDefaultFontSize": 10,
+        "tableDefaultFontFamily": "SimSun",
+        "tableDefaultColor": "#000000",
+        "tableDefaultPadding": 0.6,
+        "tableColWidths": [
+          18.77,
+          76.93,
+          18.77,
+          23.79,
+          18.77,
+          18.98
+        ],
+        "tableDefaultBorders": {
+          "top": {
+            "width": 0,
+            "style": "none",
+            "color": "#000000"
+          },
+          "right": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "bottom": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "left": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          }
+        },
+        "tablePagination": {
+          "enabled": false
+        },
+        "tableRows": [
+          {
+            "id": "cb-r1",
+            "type": "header",
+            "height": 7.14,
+            "cells": [{"id":"cb-r1-c1","formatter":"场点类别","rowspan":3,"align":"center"},{"id":"cb-r1-c2","formatter":"□种畜/禽场 □商品代饲养场户\n□散养户 □屠宰场\n□市场 □其他________","rowspan":3,"align":"left"},{"id":"cb-r1-c3","formatter":"采自动物","rowspan":3,"align":"center"},{"id":"cb-r1-c4","formatter":"□健康动物\n□发病动物","rowspan":3,"align":"left"},{"id":"cb-r1-c5","formatter":"群体总数","align":"center"},{"id":"cb-r1-c6","formatter":"","align":"center"}]
+          },
+          {
+            "id": "cb-r2",
+            "type": "header",
+            "height": 7.14,
+            "cells": [{"id":"cb-r2-c1","merged":true},{"id":"cb-r2-c2","merged":true},{"id":"cb-r2-c3","merged":true},{"id":"cb-r2-c4","merged":true},{"id":"cb-r2-c5","formatter":"调运总数","align":"center"},{"id":"cb-r2-c6","formatter":"","align":"center"}]
+          },
+          {
+            "id": "cb-r3",
+            "type": "header",
+            "height": 7.14,
+            "cells": [{"id":"cb-r3-c1","merged":true},{"id":"cb-r3-c2","merged":true},{"id":"cb-r3-c3","merged":true},{"id":"cb-r3-c4","merged":true},{"id":"cb-r3-c5","formatter":"样品总数","align":"center"},{"id":"cb-r3-c6","formatter":"","align":"center"}]
+          }
+        ]
+      },
+      "printElementType": {"type":"table","title":"表格"}
+    },
+    {
+      "id": "sample-table",
+      "type": "table",
+      "options": {
+        "left": 15.86,
+        "top": 87.6,
+        "width": 176.01,
+        "height": 130.8,
+        "tableDefaultFontSize": 10,
+        "tableDefaultFontFamily": "SimSun",
+        "tableDefaultColor": "#000000",
+        "tableDefaultPadding": 0.6,
+        "tableColWidths": [
+          17.71,
+          28.29,
+          23.8,
+          27.23,
+          25.65,
+          27.24,
+          26.09
+        ],
+        "tableDefaultBorders": {
+          "top": {
+            "width": 0,
+            "style": "none",
+            "color": "#000000"
+          },
+          "right": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "bottom": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "left": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          }
+        },
+        "tablePagination": {
+          "enabled": false
+        },
+        "tableRows": [
+          {
+            "id": "s-h",
+            "type": "header",
+            "height": 8.72,
+            "cells": [{"id":"s-h-c1","formatter":"","align":"center"},{"id":"s-h-c2","formatter":"耳标号/栏舍号","align":"center"},{"id":"s-h-c3","formatter":"样品编号","align":"center"},{"id":"s-h-c4","formatter":"耳标号/栏舍号","align":"center"},{"id":"s-h-c5","formatter":"样品编号","align":"center"},{"id":"s-h-c6","formatter":"耳标号/栏舍号","align":"center"},{"id":"s-h-c7","formatter":"样品编号","align":"center"}]
+          },
+          {
+            "id": "s-r1",
+            "type": "header",
+            "height": 8.72,
+            "cells": [{"id":"s-r1-c1","formatter":"样品信息","rowspan":14,"align":"center"},{"id":"s-r1-c2","formatter":"1","align":"center"},{"id":"s-r1-c3","formatter":"1","align":"center"},{"id":"s-r1-c4","formatter":"2","align":"center"},{"id":"s-r1-c5","formatter":"2","align":"center"},{"id":"s-r1-c6","formatter":"3","align":"center"},{"id":"s-r1-c7","formatter":"3","align":"center"}]
+          },
+          {
+            "id": "s-r2",
+            "type": "header",
+            "height": 8.72,
+            "cells": [{"id":"s-r2-c1","merged":true},{"id":"s-r2-c2","formatter":"4","align":"center"},{"id":"s-r2-c3","formatter":"4","align":"center"},{"id":"s-r2-c4","formatter":"5","align":"center"},{"id":"s-r2-c5","formatter":"5","align":"center"},{"id":"s-r2-c6","formatter":"6","align":"center"},{"id":"s-r2-c7","formatter":"6","align":"center"}]
+          },
+          {
+            "id": "s-r3",
+            "type": "header",
+            "height": 8.72,
+            "cells": [{"id":"s-r3-c1","merged":true},{"id":"s-r3-c2","formatter":"7","align":"center"},{"id":"s-r3-c3","formatter":"7","align":"center"},{"id":"s-r3-c4","formatter":"8","align":"center"},{"id":"s-r3-c5","formatter":"8","align":"center"},{"id":"s-r3-c6","formatter":"9","align":"center"},{"id":"s-r3-c7","formatter":"9","align":"center"}]
+          },
+          {
+            "id": "s-r4",
+            "type": "header",
+            "height": 8.72,
+            "cells": [{"id":"s-r4-c1","merged":true},{"id":"s-r4-c2","formatter":"10","align":"center"},{"id":"s-r4-c3","formatter":"10","align":"center"},{"id":"s-r4-c4","formatter":"11","align":"center"},{"id":"s-r4-c5","formatter":"11","align":"center"},{"id":"s-r4-c6","formatter":"12","align":"center"},{"id":"s-r4-c7","formatter":"12","align":"center"}]
+          },
+          {
+            "id": "s-r5",
+            "type": "header",
+            "height": 8.72,
+            "cells": [{"id":"s-r5-c1","merged":true},{"id":"s-r5-c2","formatter":"13","align":"center"},{"id":"s-r5-c3","formatter":"13","align":"center"},{"id":"s-r5-c4","formatter":"14","align":"center"},{"id":"s-r5-c5","formatter":"14","align":"center"},{"id":"s-r5-c6","formatter":"15","align":"center"},{"id":"s-r5-c7","formatter":"15","align":"center"}]
+          },
+          {
+            "id": "s-r6",
+            "type": "header",
+            "height": 8.72,
+            "cells": [{"id":"s-r6-c1","merged":true},{"id":"s-r6-c2","formatter":"16","align":"center"},{"id":"s-r6-c3","formatter":"16","align":"center"},{"id":"s-r6-c4","formatter":"17","align":"center"},{"id":"s-r6-c5","formatter":"17","align":"center"},{"id":"s-r6-c6","formatter":"18","align":"center"},{"id":"s-r6-c7","formatter":"18","align":"center"}]
+          },
+          {
+            "id": "s-r7",
+            "type": "header",
+            "height": 8.72,
+            "cells": [{"id":"s-r7-c1","merged":true},{"id":"s-r7-c2","formatter":"19","align":"center"},{"id":"s-r7-c3","formatter":"19","align":"center"},{"id":"s-r7-c4","formatter":"20","align":"center"},{"id":"s-r7-c5","formatter":"20","align":"center"},{"id":"s-r7-c6","formatter":"1","align":"center"},{"id":"s-r7-c7","formatter":"21","align":"center"}]
+          },
+          {
+            "id": "s-r8",
+            "type": "header",
+            "height": 8.72,
+            "cells": [{"id":"s-r8-c1","merged":true},{"id":"s-r8-c2","formatter":"2","align":"center"},{"id":"s-r8-c3","formatter":"22","align":"center"},{"id":"s-r8-c4","formatter":"3","align":"center"},{"id":"s-r8-c5","formatter":"23","align":"center"},{"id":"s-r8-c6","formatter":"4","align":"center"},{"id":"s-r8-c7","formatter":"24","align":"center"}]
+          },
+          {
+            "id": "s-r9",
+            "type": "header",
+            "height": 8.72,
+            "cells": [{"id":"s-r9-c1","merged":true},{"id":"s-r9-c2","formatter":"5","align":"center"},{"id":"s-r9-c3","formatter":"25","align":"center"},{"id":"s-r9-c4","formatter":"6","align":"center"},{"id":"s-r9-c5","formatter":"26","align":"center"},{"id":"s-r9-c6","formatter":"7","align":"center"},{"id":"s-r9-c7","formatter":"27","align":"center"}]
+          },
+          {
+            "id": "s-r10",
+            "type": "header",
+            "height": 8.72,
+            "cells": [{"id":"s-r10-c1","merged":true},{"id":"s-r10-c2","formatter":"8","align":"center"},{"id":"s-r10-c3","formatter":"28","align":"center"},{"id":"s-r10-c4","formatter":"9","align":"center"},{"id":"s-r10-c5","formatter":"29","align":"center"},{"id":"s-r10-c6","formatter":"10","align":"center"},{"id":"s-r10-c7","formatter":"30","align":"center"}]
+          },
+          {
+            "id": "s-r11",
+            "type": "header",
+            "height": 8.72,
+            "cells": [{"id":"s-r11-c1","merged":true},{"id":"s-r11-c2","formatter":"11","align":"center"},{"id":"s-r11-c3","formatter":"31","align":"center"},{"id":"s-r11-c4","formatter":"12","align":"center"},{"id":"s-r11-c5","formatter":"32","align":"center"},{"id":"s-r11-c6","formatter":"13","align":"center"},{"id":"s-r11-c7","formatter":"33","align":"center"}]
+          },
+          {
+            "id": "s-r12",
+            "type": "header",
+            "height": 8.72,
+            "cells": [{"id":"s-r12-c1","merged":true},{"id":"s-r12-c2","formatter":"14","align":"center"},{"id":"s-r12-c3","formatter":"34","align":"center"},{"id":"s-r12-c4","formatter":"15","align":"center"},{"id":"s-r12-c5","formatter":"35","align":"center"},{"id":"s-r12-c6","formatter":"16","align":"center"},{"id":"s-r12-c7","formatter":"36","align":"center"}]
+          },
+          {
+            "id": "s-r13",
+            "type": "header",
+            "height": 8.72,
+            "cells": [{"id":"s-r13-c1","merged":true},{"id":"s-r13-c2","formatter":"17","align":"center"},{"id":"s-r13-c3","formatter":"37","align":"center"},{"id":"s-r13-c4","formatter":"18","align":"center"},{"id":"s-r13-c5","formatter":"38","align":"center"},{"id":"s-r13-c6","formatter":"19","align":"center"},{"id":"s-r13-c7","formatter":"39","align":"center"}]
+          },
+          {
+            "id": "s-r14",
+            "type": "header",
+            "height": 8.72,
+            "cells": [{"id":"s-r14-c1","merged":true},{"id":"s-r14-c2","formatter":"20","align":"center"},{"id":"s-r14-c3","formatter":"40","align":"center"},{"id":"s-r14-c4","formatter":"","align":"center"},{"id":"s-r14-c5","formatter":"","align":"center"},{"id":"s-r14-c6","formatter":"","align":"center"},{"id":"s-r14-c7","formatter":"","align":"center"}]
+          }
+        ]
+      },
+      "printElementType": {"type":"table","title":"表格"}
+    },
+    {
+      "id": "footer-table",
+      "type": "table",
+      "options": {
+        "left": 15.86,
+        "top": 218.4,
+        "width": 176.01,
+        "height": 41.24,
+        "tableDefaultFontSize": 10,
+        "tableDefaultFontFamily": "SimSun",
+        "tableDefaultColor": "#000000",
+        "tableDefaultPadding": 0.6,
+        "tableColWidths": [
+          17.71,
+          52.09,
+          27.23,
+          25.64,
+          27.24,
+          26.1
+        ],
+        "tableDefaultBorders": {
+          "top": {
+            "width": 0,
+            "style": "none",
+            "color": "#000000"
+          },
+          "right": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "bottom": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "left": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          }
+        },
+        "tablePagination": {
+          "enabled": false
+        },
+        "tableRows": [
+          {
+            "id": "f-r1",
+            "type": "header",
+            "height": 6.35,
+            "cells": [{"id":"f-r1-c1","formatter":"免疫情况","align":"center"},{"id":"f-r1-c2","formatter":"","colspan":5,"align":"left"},{"id":"f-r1-c3","merged":true},{"id":"f-r1-c4","merged":true},{"id":"f-r1-c5","merged":true},{"id":"f-r1-c6","merged":true}]
+          },
+          {
+            "id": "f-r2",
+            "type": "header",
+            "height": 7.14,
+            "cells": [{"id":"f-r2-c1","formatter":"临床症状\n及既往史","align":"center","fit":"shrink"},{"id":"f-r2-c2","formatter":"","colspan":5,"align":"left"},{"id":"f-r2-c3","merged":true},{"id":"f-r2-c4","merged":true},{"id":"f-r2-c5","merged":true},{"id":"f-r2-c6","merged":true}]
+          },
+          {
+            "id": "f-r3",
+            "type": "header",
+            "height": 6.34,
+            "cells": [{"id":"f-r3-c1","formatter":"采样单位","align":"center"},{"id":"f-r3-c2","formatter":"","align":"center"},{"id":"f-r3-c3","formatter":"采样人","align":"center"},{"id":"f-r3-c4","formatter":"","align":"center"},{"id":"f-r3-c5","formatter":"日期","align":"center"},{"id":"f-r3-c6","formatter":"2026.06.20","align":"center"}]
+          },
+          {
+            "id": "f-r4",
+            "type": "header",
+            "height": 21.41,
+            "cells": [{"id":"f-r4-c1","formatter":"备注","align":"center"},{"id":"f-r4-c2","formatter":"1、采样单位（采样人）负责采集样品的真实有效性。\n2、家禽需填写采样栏、圈或笼舍号。\n3、家畜需填写耳标号。","colspan":5,"align":"left"},{"id":"f-r4-c3","merged":true},{"id":"f-r4-c4","merged":true},{"id":"f-r4-c5","merged":true},{"id":"f-r4-c6","merged":true}]
+          }
+        ]
+      },
+      "printElementType": {"type":"table","title":"表格"}
+    },
+    {
+      "id": "table-no",
+      "type": "text",
+      "options": {
+        "left": 152.0,
+        "top": 281.9,
+        "width": 40.0,
+        "height": 4.0,
+        "formatter": "表号：ZYMK-D1046",
+        "fontSize": 10,
+        "fontFamily": "SimSun",
+        "verticalAlign": "middle",
+        "textAlign": "right"
+      },
+      "printElementType": {"type":"text","title":"文本"}
+    }
+  ],
+  "name": "采样登记表（按样张复刻）"
+}

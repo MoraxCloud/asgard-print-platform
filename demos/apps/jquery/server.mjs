@@ -104,6 +104,9 @@ const server = createServer(async (req, res) => {
   }
 
   // /vendor/*、/images/*、/fonts/* 映射到 public/ 下同名目录（vendor 为包产物，images/fonts 为示例静态资源），其余按工程根目录取文件
+  // 静态资源允许跨源：示例模板的在线字体/图片以绝对 URL 指回本宿主，
+  // render 微服务用 Playwright setContent 装载模板 HTML（文档 origin 为 null），缺 ACAO 会被 Chromium 按 CORS 拦掉。
+  res.setHeader('access-control-allow-origin', '*')
   const fromPublic = /^\/(vendor|images|fonts)\//.test(path)
   const target = fromPublic ? `public${path}` : path
   const rel = normalize(target.replace(/^\/+/, '') || 'index.html')
@@ -122,6 +125,27 @@ const server = createServer(async (req, res) => {
       res.end(body)
     }
   } catch {
+    // 分享地址形态 /<示例 id> ：与静态托管一致，目录形态地址缺尾斜杠先补斜杠，再走下面的入口回退
+    if (!path.endsWith('/') && !extname(path)) {
+      const rawPath = (req.url || '/').split('?')[0]
+      res.statusCode = 302
+      res.setHeader('location', `${rawPath}/${(req.url || '').slice(rawPath.length)}`)
+      res.end()
+      return
+    }
+    // 分享地址形态 /<示例 id>/ ：本地没有对应文件时回退入口页，页面内按地址载入示例
+    if (path.endsWith('/')) {
+      try {
+        // 入口位于子路径时相对引用会指向缺失的位置，dev 下统一改回站点根绝对路径
+        const html = (await readFile(join(ROOT_DIR, 'index.html'))).toString('utf-8').replaceAll('"./', '"/')
+        res.statusCode = 200
+        res.setHeader('content-type', MIME['.html'])
+        res.end(WATCH_MODE && html.includes('</body>')
+          ? html.replace('</body>', '<script src="/__livereload.js"></script></body>')
+          : html)
+        return
+      } catch {}
+    }
     res.statusCode = 404
     res.end('Not Found')
   }
