@@ -125,6 +125,12 @@ type DrawCommand = {
     color: RgbaColor;
     opacity: number;
     elementId?: string;
+    /**
+     * 逐字符步进（mm，长度 = text.length - 1），写入 OFD TextCode 的 DeltaX。
+     * OFD 规范里 DeltaX 可缺省，但主流阅读器（含 ofdrw 2.3.x）缺省时按零步进绘制，
+     * 多字符会挤在同一位置糊成黑块，因此必须显式给出。
+     */
+    charAdvancesMm?: number[];
 } | {
     kind: 'image';
     src: string;
@@ -190,6 +196,8 @@ interface OfdTextObject {
     textX: number;
     textY: number;
     text: string;
+    /** 相邻字符的横向步进（mm，长度 = text 字符数 - 1）；缺省时阅读器按零步进绘制会字符重叠 */
+    deltaX?: number[];
 }
 interface OfdPathObject {
     kind: 'path';

@@ -147,6 +147,15 @@ function extractBorders(cs) {
   }
   return any ? out : void 0;
 }
+function toCharAdvancesMm(charLeftsPx) {
+  if (charLeftsPx.length < 2) return void 0;
+  const advances = [];
+  for (let i = 0; i < charLeftsPx.length - 1; i++) {
+    const step = pxToMm(charLeftsPx[i + 1] - charLeftsPx[i]);
+    advances.push(Number.isFinite(step) && step > 0 ? step : 0);
+  }
+  return advances;
+}
 function extractTextLineBoxes(textNode, doc, parentRect) {
   const raw = textNode.nodeValue ?? "";
   if (!raw.trim()) return [];
@@ -158,11 +167,16 @@ function extractTextLineBoxes(textNode, doc, parentRect) {
       if (fullRect && fullRect.width > 0 && fullRect.height > 0) {
         const lines = [];
         const len = raw.length;
+        const rectCache = /* @__PURE__ */ new Map();
         const charRectAt = (idx) => {
+          const cached = rectCache.get(idx);
+          if (cached) return cached;
           const r = doc.createRange();
           r.setStart(textNode, idx);
           r.setEnd(textNode, Math.min(len, idx + 1));
-          return r.getBoundingClientRect();
+          const rect = r.getBoundingClientRect();
+          rectCache.set(idx, rect);
+          return rect;
         };
         const spanRect = (start, end) => {
           const r = doc.createRange();
@@ -203,7 +217,20 @@ function extractTextLineBoxes(textNode, doc, parentRect) {
           if (lineText.trim().length > 0) {
             const box = spanRect(pos, end);
             if (box.width > 0 && box.height > 0) {
-              lines.push({ text: lineText, leftPx: box.left, topPx: box.top, widthPx: box.width, heightPx: box.height });
+              const charLeftsPx = [];
+              for (let i = pos; i < end; i++) {
+                const cr = charRectAt(i);
+                if (cr.width <= 0 && cr.height <= 0) break;
+                charLeftsPx.push(cr.left);
+              }
+              lines.push({
+                text: lineText,
+                leftPx: box.left,
+                topPx: box.top,
+                widthPx: box.width,
+                heightPx: box.height,
+                charLeftsPx: charLeftsPx.length === lineText.length ? charLeftsPx : void 0
+              });
             }
           }
           pos = Math.max(end, pos + 1);
@@ -315,7 +342,8 @@ function probeDocument(doc, options) {
               fontWeight,
               color,
               opacity,
-              elementId
+              elementId,
+              charAdvancesMm: line.charLeftsPx ? toCharAdvancesMm(line.charLeftsPx) : void 0
             });
           }
         } else {
@@ -347,16 +375,18 @@ async function mountHiddenIframe(html, viewportWidthMm, fontFaceCss) {
   const loaded = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("\u9690\u85CF iframe \u8F7D\u5165\u8D85\u65F6")), 15e3);
     iframe.onload = () => {
-      clearTimeout(timer);
-      resolve();
+      if (iframe.contentDocument?.querySelector(".print-page, .print-sheet")) {
+        clearTimeout(timer);
+        resolve();
+      }
     };
     iframe.onerror = () => {
       clearTimeout(timer);
       reject(new Error("\u9690\u85CF iframe \u8F7D\u5165\u5931\u8D25"));
     };
   });
-  document.body.appendChild(iframe);
   iframe.srcdoc = patchedHtml;
+  document.body.appendChild(iframe);
   await loaded;
   const doc = iframe.contentDocument;
   if (!doc) {
@@ -380,6 +410,17 @@ function fmtMm(v) {
 }
 function escapeXml(str) {
   return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
+function isFullWidthCharCode(code) {
+  return code >= 4352 && code <= 4447 || code >= 11904 && code <= 42191 || code >= 44032 && code <= 55203 || code >= 63744 && code <= 64255 || code >= 65072 && code <= 65103 || code >= 65280 && code <= 65376 || code >= 65504 && code <= 65510;
+}
+function estimateCharAdvancesMm(text, sizeMm) {
+  if (text.length < 2) return void 0;
+  const advances = [];
+  for (let i = 0; i < text.length - 1; i++) {
+    advances.push(isFullWidthCharCode(text.charCodeAt(i)) ? sizeMm : sizeMm * 0.5);
+  }
+  return advances;
 }
 function parseCssColorToRgb(color) {
   if (!color) return void 0;
@@ -488,8 +529,9 @@ function serializePageObject(obj) {
     const weightAttr = obj.weight && obj.weight !== 400 ? ` Weight="${obj.weight}"` : "";
     const fillTag = obj.fillColorRgb ? `
         <ofd:FillColor Value="${obj.fillColorRgb.join(" ")}"/>` : "";
+    const deltaAttr = obj.deltaX && obj.deltaX.length > 0 ? ` DeltaX="${obj.deltaX.map(fmtMm).join(" ")}"` : "";
     return `      <ofd:TextObject ID="${obj.id}" Boundary="${boundary}" Font="${obj.fontId}" Size="${fmtMm(obj.sizeMm)}"${weightAttr}>${fillTag}
-        <ofd:TextCode X="${fmtMm(obj.textX)}" Y="${fmtMm(obj.textY)}">${escapeXml(obj.text)}</ofd:TextCode>
+        <ofd:TextCode X="${fmtMm(obj.textX)}" Y="${fmtMm(obj.textY)}"${deltaAttr}>${escapeXml(obj.text)}</ofd:TextCode>
       </ofd:TextObject>`;
   }
   if (obj.kind === "path") {
@@ -969,7 +1011,8 @@ function svgToOfdObjects(svg, box, allocId, resolveTextFontId) {
       fillColorRgb: rgb,
       textX,
       textY,
-      text: t.text
+      text: t.text,
+      deltaX: estimateCharAdvancesMm(t.text, sizeMm)
     });
   }
   return out;
@@ -1538,6 +1581,7 @@ async function renderProbedPageToOfdObjects(page, resCtx, options, emitWarning) 
       );
       const sizeMm = ptToMm(cmd.fontSizePt);
       const baselineMm = cmd.heightMm > 0 ? Math.min(cmd.heightMm * 0.82, sizeMm * 0.88) : sizeMm * 0.85;
+      const deltaX = cmd.charAdvancesMm && cmd.charAdvancesMm.length > 0 ? cmd.charAdvancesMm : estimateCharAdvancesMm(cmd.text, sizeMm);
       objects.push({
         kind: "text",
         id: resCtx.allocId(),
@@ -1548,7 +1592,8 @@ async function renderProbedPageToOfdObjects(page, resCtx, options, emitWarning) 
         fillColorRgb: [cmd.color.r, cmd.color.g, cmd.color.b],
         textX: 0,
         textY: baselineMm,
-        text: cmd.text
+        text: cmd.text,
+        deltaX
       });
       continue;
     }

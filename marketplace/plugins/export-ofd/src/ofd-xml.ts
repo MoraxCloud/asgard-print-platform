@@ -29,6 +29,8 @@ export interface OfdTextObject {
   textX: number
   textY: number
   text: string
+  /** 相邻字符的横向步进（mm，长度 = text 字符数 - 1）；缺省时阅读器按零步进绘制会字符重叠 */
+  deltaX?: number[]
 }
 
 export interface OfdPathObject {
@@ -74,6 +76,32 @@ export function escapeXml(str: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;')
+}
+
+/** 全角字符判定：CJK 文字、假名、全角标点与全角形式 */
+function isFullWidthCharCode(code: number): boolean {
+  return (
+    (code >= 0x1100 && code <= 0x115f) ||
+    (code >= 0x2e80 && code <= 0xa4cf) ||
+    (code >= 0xac00 && code <= 0xd7a3) ||
+    (code >= 0xf900 && code <= 0xfaff) ||
+    (code >= 0xfe30 && code <= 0xfe4f) ||
+    (code >= 0xff00 && code <= 0xff60) ||
+    (code >= 0xffe0 && code <= 0xffe6)
+  )
+}
+
+/**
+ * 没有字符级布局测量时的步进估算：全角按 1 em、半角按 0.5 em。
+ * 浏览器路径始终使用 Range 实测步进，这里的近似只为避免 OFD 阅读器把多字符按零步进叠在一起。
+ */
+export function estimateCharAdvancesMm(text: string, sizeMm: number): number[] | undefined {
+  if (text.length < 2) return undefined
+  const advances: number[] = []
+  for (let i = 0; i < text.length - 1; i++) {
+    advances.push(isFullWidthCharCode(text.charCodeAt(i)) ? sizeMm : sizeMm * 0.5)
+  }
+  return advances
 }
 
 export function parseCssColorToRgb(color?: string): [number, number, number] | undefined {
@@ -205,8 +233,11 @@ function serializePageObject(obj: OfdPageObject): string {
     const fillTag = obj.fillColorRgb
       ? `\n        <ofd:FillColor Value="${obj.fillColorRgb.join(' ')}"/>`
       : ''
+    const deltaAttr = obj.deltaX && obj.deltaX.length > 0
+      ? ` DeltaX="${obj.deltaX.map(fmtMm).join(' ')}"`
+      : ''
     return `      <ofd:TextObject ID="${obj.id}" Boundary="${boundary}" Font="${obj.fontId}" Size="${fmtMm(obj.sizeMm)}"${weightAttr}>${fillTag}
-        <ofd:TextCode X="${fmtMm(obj.textX)}" Y="${fmtMm(obj.textY)}">${escapeXml(obj.text)}</ofd:TextCode>
+        <ofd:TextCode X="${fmtMm(obj.textX)}" Y="${fmtMm(obj.textY)}"${deltaAttr}>${escapeXml(obj.text)}</ofd:TextCode>
       </ofd:TextObject>`
   }
   if (obj.kind === 'path') {

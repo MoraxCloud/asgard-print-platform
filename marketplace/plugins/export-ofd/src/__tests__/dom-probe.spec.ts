@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { strFromU8, unzipSync } from 'fflate'
 import type { PrintTemplateData } from '@worm-print-platform/core'
 import { OfdFontValidationError, exportToOfd, probeDocument, parseSvgVector } from '../index.js'
+import { mountHiddenIframe } from '../dom-probe.js'
 
 const FAKE_TTF = new Uint8Array([0, 1, 0, 0, 1, 2, 3, 4])
 
@@ -82,7 +83,33 @@ describe('export-ofd DOM 探测与严格字体校验 (happy-dom)', () => {
     expect(page0).toContain('BAR-001')
     expect(page0).toContain('<ofd:PathObject')
     expect(page1).toContain('宿主第二页')
+    // 文字必须带 DeltaX：缺省时主流阅读器按零步进绘制，多字符会叠成一团
+    const deltaMatch = page0.match(/<ofd:TextCode[^>]*DeltaX="([^"]+)"/)
+    expect(deltaMatch).not.toBeNull()
+    expect(deltaMatch![1]!.split(' ')).toHaveLength('宿主第一页'.length - 1)
     expect(strFromU8(files['Doc_0/PublicRes.xml']!)).toContain('TestFont')
+  })
+
+  it('挂载隐藏 iframe 时先写入 srcdoc 再插入 DOM，避免首次 load 命中 about:blank', async () => {
+    const original = document.body.appendChild.bind(document.body)
+    let srcdocAtAppend = ''
+    document.body.appendChild = ((node: Node) => {
+      if (node instanceof HTMLIFrameElement) srcdocAtAppend = node.srcdoc
+      return original(node)
+    }) as typeof document.body.appendChild
+
+    try {
+      const { doc, cleanup } = await mountHiddenIframe(
+        '<!DOCTYPE html><html><body><section class="print-page">SRCDOC-READY</section></body></html>',
+        80,
+        '',
+      )
+      expect(srcdocAtAppend).toContain('print-page')
+      expect(doc.querySelector('.print-page')?.textContent).toBe('SRCDOC-READY')
+      cleanup()
+    } finally {
+      document.body.appendChild = original
+    }
   })
 
   it('probeDocument 优先按 .print-sheet 切页', () => {
@@ -93,5 +120,39 @@ describe('export-ofd DOM 探测与严格字体校验 (happy-dom)', () => {
     const pages = probeDocument(doc)
     expect(pages).toHaveLength(1)
     expect(pages[0]!.widthMm).toBeCloseTo(210, 1)
+  })
+
+  it('probeDocument 用字符级 Range 测量输出逐字符步进，供文本 DeltaX 使用', () => {
+    const doc = new DOMParser().parseFromString(
+      `<!DOCTYPE html><html><body><section class="print-page" style="width:210mm;height:297mm;position:relative;"><div data-element-id="t1" style="font-size:12pt;">甲乙丙</div></section></body></html>`,
+      'text/html',
+    )
+    // happy-dom 的 Range 恒返回零矩形，这里用「每个字符固定 10px 步进」替代真实排版
+    const CHAR_PX = 10
+    const installFakeRange = (target: Document) => {
+      let start = 0
+      let end = 0
+      target.createRange = (() => ({
+        setStart: (_node: Node, offset: number) => { start = offset },
+        setEnd: (_node: Node, offset: number) => { end = offset },
+        selectNodeContents: (node: Node) => { start = 0; end = (node.nodeValue ?? '').length },
+        getBoundingClientRect: () => {
+          const left = start * CHAR_PX
+          const width = (end - start) * CHAR_PX
+          return { left, top: 0, width, height: 16, right: left + width, bottom: 16, x: left, y: 0 } as DOMRect
+        },
+      })) as unknown as Document['createRange']
+    }
+    installFakeRange(doc)
+
+    const pages = probeDocument(doc)
+    const textLine = pages[0]!.commands.find(c => c.kind === 'textLine')
+    expect(textLine?.kind).toBe('textLine')
+    if (textLine?.kind !== 'textLine') throw new Error('未探测到文本行')
+    expect(textLine.text).toBe('甲乙丙')
+    // 10px = 2.6458mm，步进数为「字符数 - 1」
+    expect(textLine.charAdvancesMm).toHaveLength(2)
+    expect(textLine.charAdvancesMm![0]).toBeCloseTo(2.6458, 3)
+    expect(textLine.charAdvancesMm![1]).toBeCloseTo(2.6458, 3)
   })
 })

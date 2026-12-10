@@ -37,6 +37,7 @@ import {
   buildPageContentXml,
   buildPublicResXml,
   buildSignaturesXml,
+  estimateCharAdvancesMm,
   fmtMm,
   type OfdFontDef,
   type OfdMediaDef,
@@ -664,6 +665,9 @@ async function renderProbedPageToOfdObjects(
       )
       const sizeMm = ptToMm(cmd.fontSizePt)
       const baselineMm = cmd.heightMm > 0 ? Math.min(cmd.heightMm * 0.82, sizeMm * 0.88) : sizeMm * 0.85
+      const deltaX = cmd.charAdvancesMm && cmd.charAdvancesMm.length > 0
+        ? cmd.charAdvancesMm
+        : estimateCharAdvancesMm(cmd.text, sizeMm)
       objects.push({
         kind: 'text',
         id: resCtx.allocId(),
@@ -675,6 +679,7 @@ async function renderProbedPageToOfdObjects(
         textX: 0,
         textY: baselineMm,
         text: cmd.text,
+        deltaX,
       })
       continue
     }

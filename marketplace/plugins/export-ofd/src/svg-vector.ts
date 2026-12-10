@@ -3,7 +3,7 @@
  * 支持 <g transform="translate" fill> 继承、<rect>、<path>、<text>（含 style 简写与 XML 实体），
  * 输出标准 OFD PathObject 与 TextObject 矢量对象。
  */
-import { fmtMm, parseCssColorToRgb, type OfdPageObject } from './ofd-xml.js'
+import { fmtMm, parseCssColorToRgb, estimateCharAdvancesMm, type OfdPageObject } from './ofd-xml.js'
 
 export interface ParsedSvgRect {
   x: number
@@ -531,6 +531,7 @@ export function svgToOfdObjects(
       textX,
       textY,
       text: t.text,
+      deltaX: estimateCharAdvancesMm(t.text, sizeMm),
     })
   }
 

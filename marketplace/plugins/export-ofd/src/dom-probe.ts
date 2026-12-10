@@ -39,6 +39,12 @@ export type DrawCommand =
       color: RgbaColor
       opacity: number
       elementId?: string
+      /**
+       * 逐字符步进（mm，长度 = text.length - 1），写入 OFD TextCode 的 DeltaX。
+       * OFD 规范里 DeltaX 可缺省，但主流阅读器（含 ofdrw 2.3.x）缺省时按零步进绘制，
+       * 多字符会挤在同一位置糊成黑块，因此必须显式给出。
+       */
+      charAdvancesMm?: number[]
     }
   | {
       kind: 'image'
@@ -192,11 +198,35 @@ function extractBorders(
   return any ? out : undefined
 }
 
+/** 把字符级横坐标（px）换算为相邻字符步进（mm），供 OFD TextCode 的 DeltaX 使用 */
+function toCharAdvancesMm(charLeftsPx: readonly number[]): number[] | undefined {
+  if (charLeftsPx.length < 2) return undefined
+  const advances: number[] = []
+  for (let i = 0; i < charLeftsPx.length - 1; i++) {
+    const step = pxToMm(charLeftsPx[i + 1]! - charLeftsPx[i]!)
+    advances.push(Number.isFinite(step) && step > 0 ? step : 0)
+  }
+  return advances
+}
+
+interface TextLineBox {
+  text: string
+  leftPx: number
+  topPx: number
+  widthPx: number
+  heightPx: number
+  /**
+   * 逐字符横坐标（px，含行首字符），用于推导 OFD TextCode 的 DeltaX。
+   * 缺省表示当前环境拿不到字符级布局（如无 Range 布局能力），调用方不得虚构步进。
+   */
+  charLeftsPx?: number[]
+}
+
 function extractTextLineBoxes(
   textNode: Text,
   doc: Document,
   parentRect: { left: number; top: number; width: number; height: number },
-): Array<{ text: string; leftPx: number; topPx: number; widthPx: number; heightPx: number }> {
+): TextLineBox[] {
   const raw = textNode.nodeValue ?? ''
   if (!raw.trim()) return []
 
@@ -206,13 +236,18 @@ function extractTextLineBoxes(
       fullRange.selectNodeContents(textNode)
       const fullRect = fullRange.getBoundingClientRect()
       if (fullRect && fullRect.width > 0 && fullRect.height > 0) {
-        const lines: Array<{ text: string; leftPx: number; topPx: number; widthPx: number; heightPx: number }> = []
+        const lines: TextLineBox[] = []
         const len = raw.length
+        const rectCache = new Map<number, DOMRect>()
         const charRectAt = (idx: number) => {
+          const cached = rectCache.get(idx)
+          if (cached) return cached
           const r = doc.createRange()
           r.setStart(textNode, idx)
           r.setEnd(textNode, Math.min(len, idx + 1))
-          return r.getBoundingClientRect()
+          const rect = r.getBoundingClientRect()
+          rectCache.set(idx, rect)
+          return rect
         }
         const spanRect = (start: number, end: number) => {
           const r = doc.createRange()
@@ -250,7 +285,20 @@ function extractTextLineBoxes(
           if (lineText.trim().length > 0) {
             const box = spanRect(pos, end)
             if (box.width > 0 && box.height > 0) {
-              lines.push({ text: lineText, leftPx: box.left, topPx: box.top, widthPx: box.width, heightPx: box.height })
+              const charLeftsPx: number[] = []
+              for (let i = pos; i < end; i++) {
+                const cr = charRectAt(i)
+                if (cr.width <= 0 && cr.height <= 0) break
+                charLeftsPx.push(cr.left)
+              }
+              lines.push({
+                text: lineText,
+                leftPx: box.left,
+                topPx: box.top,
+                widthPx: box.width,
+                heightPx: box.height,
+                charLeftsPx: charLeftsPx.length === lineText.length ? charLeftsPx : undefined,
+              })
             }
           }
           pos = Math.max(end, pos + 1)
@@ -384,6 +432,7 @@ export function probeDocument(doc: Document, options?: ProbeDocumentOptions): Pr
               color,
               opacity,
               elementId,
+              charAdvancesMm: line.charLeftsPx ? toCharAdvancesMm(line.charLeftsPx) : undefined,
             })
           }
         } else {
@@ -399,7 +448,12 @@ export function probeDocument(doc: Document, options?: ProbeDocumentOptions): Pr
   return pages
 }
 
-/** 挂载离屏隐藏 iframe，注入同源 @font-face 字节并等待排版就绪 */
+/**
+ * 挂载离屏隐藏 iframe，注入同源 @font-face 字节并等待排版就绪。
+ *
+ * 注意：必须先写 `srcdoc` 再插入 DOM。若先 append，iframe 会先触发一次 about:blank 的 load，
+ * 异步拿到的那次 load 可能对应空白文档，导致探测结果为 0 页、导出空白 OFD。
+ */
 export async function mountHiddenIframe(
   html: string,
   viewportWidthMm: number,
@@ -427,12 +481,18 @@ export async function mountHiddenIframe(
 
   const loaded = new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('隐藏 iframe 载入超时')), 15_000)
-    iframe.onload = () => { clearTimeout(timer); resolve() }
+    iframe.onload = () => {
+      // about:blank 也可能触发 load；只有出现打印页面根节点才算真正载入
+      if (iframe.contentDocument?.querySelector('.print-page, .print-sheet')) {
+        clearTimeout(timer)
+        resolve()
+      }
+    }
     iframe.onerror = () => { clearTimeout(timer); reject(new Error('隐藏 iframe 载入失败')) }
   })
 
-  document.body.appendChild(iframe)
   iframe.srcdoc = patchedHtml
+  document.body.appendChild(iframe)
   await loaded
 
   const doc = iframe.contentDocument
