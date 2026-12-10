@@ -544,6 +544,192 @@ export function syncTableElementSize(options: ElementOptions): void {
 /** 列宽拖拽的最小列宽（mm），与属性面板列宽输入下限一致 */
 export const MIN_COL_WIDTH_MM = 5
 
+/** 表格行高编辑下限（mm），与属性面板行高输入下限一致（与流式列表行高语义独立） */
+export const MIN_ROW_HEIGHT_MM = 3
+
+/** 表格整体缩放返回的不可变补丁（width/height 为量化后矩阵之和，不再二次派生） */
+export interface TableResizePatch {
+  width: number
+  height: number
+  tableColWidths: number[]
+  tableRows: TableRow[]
+}
+
+const SCALE_NOOP_EPSILON_MM = 0.1
+
+/** 量化到 0.1mm 整数单位（tenth） */
+function toTenths(mm: number): number {
+  return Math.round(mm * 10)
+}
+
+/** 0.1mm 整数单位转回 mm（消除二进制浮点尾差） */
+function fromTenths(tenths: number): number {
+  return Math.round(tenths) / 10
+}
+
+/**
+ * 将正数序列按原比例分摊到目标总和（0.1mm 粒度），采用「迭代下限冻结 + 最大余数法」：
+ * - 每项严格不低于 mins[i]；
+ * - 目标低于下限和时直接返回下限和；
+ * - 否则数学上保证 sum(result) === round(targetMm * 10) / 10 且未触底项保持原始比例。
+ */
+function distributeScaledDimension(
+  values: readonly number[],
+  mins: readonly number[],
+  targetMm: number,
+): number[] {
+  const n = values.length
+  if (n === 0) return []
+
+  const minTenths = mins.map(toTenths)
+  const minSumTenths = minTenths.reduce((s, v) => s + v, 0)
+  const targetTenths = Math.max(minSumTenths, toTenths(targetMm))
+
+  if (targetTenths <= minSumTenths) {
+    return minTenths.map(fromTenths)
+  }
+
+  // 1. 迭代下限冻结（water-filling）：锁定触底项后将剩余预算按原比例重分配给未冻结项
+  const frozen = new Array<boolean>(n).fill(false)
+  const exactTenths = new Array<number>(n).fill(0)
+  for (;;) {
+    let frozenSum = 0
+    let freeOrigSum = 0
+    let freeCount = 0
+    for (let i = 0; i < n; i++) {
+      if (frozen[i]) {
+        frozenSum += minTenths[i]!
+      } else {
+        freeOrigSum += Math.max(0, values[i]!)
+        freeCount++
+      }
+    }
+    const remaining = targetTenths - frozenSum
+    if (freeCount === 0 || remaining <= 0) {
+      for (let i = 0; i < n; i++) {
+        if (!frozen[i]) exactTenths[i] = minTenths[i]!
+      }
+      break
+    }
+
+    let newlyFrozen = false
+    for (let i = 0; i < n; i++) {
+      if (frozen[i]) continue
+      const share = freeOrigSum > 0
+        ? (remaining * Math.max(0, values[i]!)) / freeOrigSum
+        : remaining / freeCount
+      if (share <= minTenths[i]!) {
+        frozen[i] = true
+        exactTenths[i] = minTenths[i]!
+        newlyFrozen = true
+      } else {
+        exactTenths[i] = share
+      }
+    }
+    if (!newlyFrozen) break
+  }
+
+  // 2. 最大余数法（Largest Remainder）：在满足 >= minTenths[i] 前提下精确凑齐 targetTenths
+  const resultTenths = new Array<number>(n)
+  const remainders: Array<{ index: number; rem: number }> = []
+  let floorSum = 0
+  for (let i = 0; i < n; i++) {
+    if (frozen[i]) {
+      resultTenths[i] = minTenths[i]!
+      floorSum += minTenths[i]!
+    } else {
+      const fl = Math.max(minTenths[i]!, Math.floor(exactTenths[i]!))
+      resultTenths[i] = fl
+      floorSum += fl
+      remainders.push({ index: i, rem: exactTenths[i]! - fl })
+    }
+  }
+
+  let deficit = targetTenths - floorSum
+  if (deficit > 0 && remainders.length > 0) {
+    remainders.sort((a, b) => (b.rem - a.rem) || (a.index - b.index))
+    for (let k = 0; k < deficit; k++) {
+      const idx = remainders[k % remainders.length]!.index
+      resultTenths[idx]! += 1
+    }
+  } else if (deficit < 0) {
+    // 极端浮点向下调整：只从高于下限的项扣减
+    remainders.sort((a, b) => (a.rem - b.rem) || (b.index - a.index))
+    for (const item of remainders) {
+      while (deficit < 0 && resultTenths[item.index]! > minTenths[item.index]!) {
+        resultTenths[item.index]! -= 1
+        deficit += 1
+      }
+      if (deficit === 0) break
+    }
+  }
+
+  return resultTenths.map(fromTenths)
+}
+
+/**
+ * 表格整体缩放纯函数：按比例分摊目标宽高到 `tableColWidths` 与 `tableRows[].height`。
+ * - 不修改入参；行对象浅拷贝仅改 `height`，`cells` 引用不变；
+ * - 存量低于标准下限的列/行以下限 `min(标准下限, 原值)` 保护，不强行拉宽；
+ * - 宽度上限仅在宽度维度实际变化时按 `effectiveMax = max(maxWidth, 当前列宽和)` 封顶；
+ * - 单维目标与当前和在 0.1mm 内相等时原样返回，避免纯高度缩放改写列宽。
+ */
+export function scaleTableMatrix(
+  source: Pick<ElementOptions, 'tableColWidths' | 'tableRows'>,
+  targetWidth: number,
+  targetHeight: number,
+  maxWidth?: number,
+): TableResizePatch {
+  const srcCols = source.tableColWidths ?? []
+  const srcRows = source.tableRows ?? []
+
+  const curWidth = srcCols.reduce((s, w) => s + w, 0)
+  const curHeight = srcRows.reduce((s, r) => s + r.height, 0)
+
+  // 宽度维度
+  let nextCols: number[]
+  let nextWidth: number
+  if (srcCols.length === 0) {
+    nextCols = []
+    nextWidth = 0
+  } else if (!Number.isFinite(targetWidth) || Math.abs(targetWidth - curWidth) < SCALE_NOOP_EPSILON_MM) {
+    nextCols = [...srcCols]
+    nextWidth = Math.round(curWidth * 100) / 100
+  } else {
+    const colMins = srcCols.map(w => Math.min(MIN_COL_WIDTH_MM, Math.max(0, w)))
+    const effectiveMax = maxWidth !== undefined && Number.isFinite(maxWidth)
+      ? Math.max(maxWidth, curWidth)
+      : Infinity
+    const boundedTargetW = Math.min(targetWidth, effectiveMax)
+    nextCols = distributeScaledDimension(srcCols, colMins, boundedTargetW)
+    nextWidth = fromTenths(nextCols.reduce((s, w) => s + toTenths(w), 0))
+  }
+
+  // 高度维度
+  let nextRows: TableRow[]
+  let nextHeight: number
+  if (srcRows.length === 0) {
+    nextRows = []
+    nextHeight = 0
+  } else if (!Number.isFinite(targetHeight) || Math.abs(targetHeight - curHeight) < SCALE_NOOP_EPSILON_MM) {
+    nextRows = srcRows.map(r => ({ ...r }))
+    nextHeight = Math.round(curHeight * 100) / 100
+  } else {
+    const srcHeights = srcRows.map(r => r.height)
+    const rowMins = srcHeights.map(h => Math.min(MIN_ROW_HEIGHT_MM, Math.max(0, h)))
+    const nextHeights = distributeScaledDimension(srcHeights, rowMins, targetHeight)
+    nextRows = srcRows.map((r, i) => ({ ...r, height: nextHeights[i]! }))
+    nextHeight = fromTenths(nextHeights.reduce((s, h) => s + toTenths(h), 0))
+  }
+
+  return {
+    width: nextWidth,
+    height: nextHeight,
+    tableColWidths: nextCols,
+    tableRows: nextRows,
+  }
+}
+
 /**
  * 列宽拖拽钳制（纯函数，不修改入参，调用方负责回写）：
  * 返回目标列宽在 [MIN_COL_WIDTH_MM, maxTableWidth - 其余列和] 范围内的钳制值，
