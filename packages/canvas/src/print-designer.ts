@@ -3,7 +3,8 @@
 // 类名与 print-canvas 对齐的原因见 shell/controls.ts 顶部说明。
 import {
   calcResizeRect, computeFitScale, computeAdsorb, findMainCell, FIT_SCALE_MIN_PERCENT,
-  generateId, getPaperDimensions, MIN_SCALE_PERCENT, mmToPx, nextWheelScale, pxToMm, resolveElementBoxes,
+  generateId, getPaperDimensions, getZoneRects, MIN_SCALE_PERCENT, mmToPx, nextWheelScale,
+  pxToMm, resolveElementBoxes, scaleTableMatrix,
 } from '@worm-print-platform/core/designer'
 import {
   buildFontFaceCss,
@@ -25,7 +26,7 @@ import {
   t as globalT, subscribe as subscribeI18n,
 } from '@worm-print-platform/core/i18n'
 import type { CustomLocaleMessages } from '@worm-print-platform/core/i18n'
-import type { AlignLine, ElementType, MultiPageTemplateData, ResizePoint, RuntimeElement, TemplateData, UploadDesignBackgroundFn, UploadImageFn } from '@worm-print-platform/core/designer'
+import type { AlignLine, ElementOptions, ElementType, MultiPageTemplateData, ResizePoint, RuntimeElement, TableRow, TemplateData, UploadDesignBackgroundFn, UploadImageFn, ZoneRectPt } from '@worm-print-platform/core/designer'
 import type { FontIssue, PrintFontDeclaration } from '@worm-print-platform/core'
 import { clear, h, render } from './core/h'
 import { DesignerStore } from './core/store'
@@ -141,12 +142,20 @@ interface DragState {
   moved: boolean
 }
 
+interface TableResizeSnapshot {
+  tableColWidths: number[]
+  tableRows: TableRow[]
+  zoneRect: ZoneRectPt
+  maxWidth: number
+}
+
 interface ResizeState {
   id: string
   point: string
   startX: number
   startY: number
   origin: { left: number; top: number; width: number; height: number }
+  tableSnapshot?: TableResizeSnapshot
 }
 
 export class PrintDesignerElement extends HTMLElement {
@@ -1077,6 +1086,23 @@ export class PrintDesignerElement extends HTMLElement {
       node.style.top = `${el.options.top}mm`
       node.style.width = `${el.options.width}mm`
       node.style.height = `${el.options.height}mm`
+      // 表格整体缩放时定点同步列宽/行高/列宽手柄，实现实时等比跟手且松手零跳变
+      if (this.resize?.id === el.id && this.resize.tableSnapshot) {
+        const widths = el.options.tableColWidths ?? []
+        widths.forEach((w, i) => {
+          const col = node.querySelector<HTMLElement>(`colgroup col:nth-child(${i + 1})`)
+          if (col) col.style.width = `${w}mm`
+        })
+        node.querySelectorAll<HTMLElement>('.col-resize-handle').forEach((handle, k) => {
+          handle.style.left = `${widths.slice(0, k + 1).reduce((s, w) => s + w, 0)}mm`
+        })
+        const rows = el.options.tableRows ?? []
+        const trs = node.querySelectorAll<HTMLElement>('table tr')
+        rows.forEach((r, i) => {
+          const tr = trs[i]
+          if (tr) tr.style.height = `${r.height}mm`
+        })
+      }
     }
     const label = this.root.querySelector<HTMLElement>('.position-label')
     const sel = this.store.selectedElement
@@ -1433,9 +1459,21 @@ export class PrintDesignerElement extends HTMLElement {
     ev.stopPropagation()
     const el = this.store.elements.find(e => e.id === arg.id)
     if (!el || el.options.locked) return
+    let tableSnapshot: TableResizeSnapshot | undefined
+    if (el.printElementType.type === 'table') {
+      const zoneRects = getZoneRects(this.store.templateData)
+      const zoneRect = zoneRects[el.zone || 'content']
+      tableSnapshot = {
+        tableColWidths: [...(el.options.tableColWidths ?? [])],
+        tableRows: (el.options.tableRows ?? []).map(r => ({ ...r })),
+        zoneRect,
+        maxWidth: zoneRect.width,
+      }
+    }
     this.resize = {
       id: arg.id, point: arg.point, startX: ev.clientX, startY: ev.clientY,
       origin: { left: el.options.left, top: el.options.top, width: el.options.width, height: el.options.height },
+      tableSnapshot,
     }
     // Vue 3 轨的缩放复用同一条 drag-start/drag-stop 链：结束时也要归区
     this.store.dragStart()
@@ -1683,9 +1721,54 @@ export class PrintDesignerElement extends HTMLElement {
         if (s.adsorbGuides.length) this.paintGuidesOnly()
       } else if (this.resize) {
         const { dx, dy } = dmm(ev.clientX - this.resize.startX, ev.clientY - this.resize.startY)
+        const point = this.resize.point as ResizePoint
+        const origin = this.resize.origin
         // 与 Vue 3 轨的 useResize 同一纯函数（含 3.5mm 下限、不做取整），避免两侧落点坐标有微差
-        const rect = calcResizeRect(this.resize.point as ResizePoint, this.resize.origin, dx, dy, 3.5, 3.5)
-        s.livePatch(this.resize.id, rect as never)
+        const rect = calcResizeRect(point, origin, dx, dy, 3.5, 3.5)
+        if (this.resize.tableSnapshot) {
+          const snap = this.resize.tableSnapshot
+          const rightAnchor = origin.left + origin.width
+          const bottomAnchor = origin.top + origin.height
+          const isWest = point.includes('w')
+          const isEast = point.includes('e')
+          const isNorth = point.includes('n')
+          const isSouth = point.includes('s')
+
+          // 钳制顺序：calcResizeRect 3.5mm → 当前区边界约束（保证中心点不跨区）→ 矩阵下限 → maxWidth
+          const availW = isWest
+            ? rightAnchor
+            : isEast
+              ? snap.zoneRect.width - origin.left
+              : origin.width
+          const availH = isNorth
+            ? bottomAnchor
+            : isSouth
+              ? snap.zoneRect.height - origin.top
+              : origin.height
+          const targetW = Math.min(rect.width, Math.max(origin.width, availW))
+          const targetH = Math.min(rect.height, Math.max(origin.height, availH))
+
+          const scaled = scaleTableMatrix(snap, targetW, targetH, snap.maxWidth)
+          const left = isWest ? Math.round((rightAnchor - scaled.width) * 10) / 10 : origin.left
+          const top = isNorth ? Math.round((bottomAnchor - scaled.height) * 10) / 10 : origin.top
+          const patch: Partial<ElementOptions> = {
+            left,
+            top,
+            width: scaled.width,
+            height: scaled.height,
+            tableColWidths: scaled.tableColWidths,
+            tableRows: scaled.tableRows,
+          }
+          s.livePatch(this.resize.id, patch)
+        } else {
+          const patch: Partial<ElementOptions> = {
+            left: rect.left,
+            top: rect.top,
+            width: rect.width,
+            height: rect.height,
+          }
+          s.livePatch(this.resize.id, patch)
+        }
         this.patchElementDom()
       }
     }

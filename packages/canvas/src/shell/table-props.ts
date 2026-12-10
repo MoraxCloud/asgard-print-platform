@@ -14,6 +14,7 @@ import {
   resolveSharedCellType, resolveCellTextFit, setCellBorderEdge, setHeaderRepeat, setFooterRepeat,
   BORDER_LINE_STYLES,
   DEFAULT_BORDER,
+  MIN_ROW_HEIGHT_MM,
   setRowType, splitCells, imageFitOptions, resolveDesignImageSrc, barcodeBarWidthRecommendText, createDefaultOptions,
   CELL_BORDER_APPLY_HINT_KEY, CELL_BORDER_APPLY_HINT_MULTI_KEY, CELL_BORDER_APPLY_HINT_MIXED_KEY,
 } from '@worm-print-platform/core/designer'
@@ -141,7 +142,7 @@ export function tableRowGroup(ctx: ShellCtx, el: RuntimeElement): El {
       h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label', text: tr(ctx, 'tableProps.k347') }),
         stepper({
-          value: row.height, min: 3, max: 100, step: 0.5,
+          value: row.height, min: MIN_ROW_HEIGHT_MM, max: 100, step: 0.5,
           onCommit: (v) => { row.height = v; commit({ tableRows: rows }) },
         }),
       ]),
