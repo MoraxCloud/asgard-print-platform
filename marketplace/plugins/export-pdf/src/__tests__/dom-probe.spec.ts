@@ -44,6 +44,37 @@ describe('dom-probe (happy-dom)', () => {
     expect(warnings.some(w => w.code === 'UNSUPPORTED_STYLE' && w.elementId === 'el-text')).toBe(true)
   })
 
+  it('图表元素发 CHART_UNSUPPORTED 告警、保留 SVG 输出且同一元素只告警一次', () => {
+    const parser = new DOMParser()
+    const page = `
+      <section class="print-page" style="width:100mm;height:60mm;position:relative;">
+        <div data-element-id="chart-1" style="position:absolute;left:5mm;top:5mm;width:40mm;height:20mm;">
+          <div class="echarts-canvas-element" style="width:40mm;height:20mm;">
+            <svg viewBox="0 0 40 20" style="width:40mm;height:20mm;"><path d="M0 0 L10 10" fill="#000"/></svg>
+          </div>
+        </div>
+      </section>`
+    const doc = parser.parseFromString(
+      `<!DOCTYPE html><html><body>${page}${page}</body></html>`,
+      'text/html',
+    )
+
+    const warnings: PdfExportWarning[] = []
+    const pages = probeDocument(doc, {
+      pagePaperMm: [
+        { widthMm: 100, heightMm: 60 },
+        { widthMm: 100, heightMm: 60 },
+      ],
+      emitWarning: w => warnings.push(w),
+    })
+
+    expect(pages).toHaveLength(2)
+    const chartWarnings = warnings.filter(w => w.code === 'CHART_UNSUPPORTED')
+    expect(chartWarnings).toHaveLength(1)
+    expect(chartWarnings[0]).toMatchObject({ elementId: 'chart-1' })
+    expect(pages[0]!.commands.some(c => c.kind === 'svg' && c.elementId === 'chart-1')).toBe(true)
+  })
+
   it('挂载隐藏 iframe 时先写入 srcdoc 再插入 DOM，避免首次 load 命中 about:blank', async () => {
     const original = document.body.appendChild.bind(document.body)
     let srcdocAtAppend = ''

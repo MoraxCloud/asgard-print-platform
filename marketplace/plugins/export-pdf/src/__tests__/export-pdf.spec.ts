@@ -99,6 +99,34 @@ describe('plugin-export-pdf', () => {
     expect(exportPdfPlugin.formats).toEqual(['pdf'])
   })
 
+  it('图表元素产出 CHART_UNSUPPORTED 告警且不阻断其余元素导出', async () => {
+    const tpl = makeLabelTemplate()
+    tpl.elements.push({
+      id: 'chart-1',
+      type: 'barChart',
+      options: {
+        left: 2,
+        top: 30,
+        width: 60,
+        height: 20,
+        title: 'CHART-TITLE',
+        fontFamily: 'TestFont',
+        chartOption: { series: [{ type: 'bar', data: [1, 2] }] },
+        chartValueFields: ['amount'],
+      },
+    })
+
+    const res = await exportToPdf(
+      { pages: [], template: tpl, printData: { orderNo: 'CHART-1' } },
+      { fontLoader: mockFontLoader },
+    )
+
+    expect(res.warnings.some(w => w.code === 'CHART_UNSUPPORTED' && w.elementId === 'chart-1')).toBe(true)
+    expect(res.warnings.filter(w => w.code === 'CHART_UNSUPPORTED')).toHaveLength(1)
+    const loaded = await PDFDocument.load(await res.blob.arrayBuffer())
+    expect(loaded.getPageCount()).toBe(1)
+  })
+
   it('未声明字体（即便纯英文）抛出 PdfFontValidationError(FONT_UNDECLARED) 且不产出 PDF', async () => {
     const tpl = makeLabelTemplate()
     tpl.fonts = []

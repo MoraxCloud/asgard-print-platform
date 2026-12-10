@@ -1,3 +1,5 @@
+import { t } from '@worm-print-platform/core/i18n'
+
 import { mmToPx, pxToMm, pxToPt, ptToMm } from './units.js'
 import type { PdfExportWarning } from './types.js'
 
@@ -389,6 +391,20 @@ export function probeDocument(
   const roots = sheets.length > 0 ? sheets : Array.from(doc.querySelectorAll('.print-page'))
   const pages: ProbedPage[] = []
   const warnedStyleKeys = new Set<string>()
+  const warnedChartIds = new Set<string>()
+
+  // 图表插件的 DOM 渲染容器；矢量导出暂不能完整还原图表，先明确告警但不中断探测。
+  const warnChart = (pageIndex: number, elementId: string | undefined) => {
+    const key = elementId ?? `page:${pageIndex}`
+    if (warnedChartIds.has(key)) return
+    warnedChartIds.add(key)
+    options?.emitWarning?.({
+      code: 'CHART_UNSUPPORTED',
+      pageIndex,
+      elementId,
+      message: t('export-pdf.warning.chartUnsupported', { id: elementId ?? '-' }),
+    })
+  }
 
   const warnStyle = (pageIndex: number, elementId: string | undefined, prop: string) => {
     const key = `${pageIndex}|${elementId ?? ''}|${prop}`
@@ -430,6 +446,8 @@ export function probeDocument(
         if (opacity <= 0.001) return
 
         const elementId = el.getAttribute('data-element-id') || inheritedElementId
+
+        if (el.classList?.contains('echarts-canvas-element')) warnChart(pageIndex, elementId)
 
         // 不支持的视觉样式告警
         const isPageRoot = el === root

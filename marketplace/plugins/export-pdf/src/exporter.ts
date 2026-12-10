@@ -16,6 +16,7 @@ import {
   type PrintTemplateData,
   type PrintTemplateElement,
 } from '@worm-print-platform/core'
+import { t } from '@worm-print-platform/core/i18n'
 import {
   mountHiddenIframe,
   parseCssColor,
@@ -39,6 +40,21 @@ import {
 import { MM_TO_PT, ptToMm } from './units.js'
 
 export { MM_TO_PT }
+
+/** 图表专属 options 键：由 ECharts 插件的数据契约注入，导出插件不依赖该插件即可识别。 */
+const CHART_OPTION_KEYS = [
+  'chartOption',
+  'chartDataSource',
+  'chartCategoryField',
+  'chartValueFields',
+  'chartSeriesField',
+  'chartBubble',
+] as const
+
+function isChartElement(type: string, options: Record<string, unknown>): boolean {
+  if (type.endsWith('Chart')) return true
+  return CHART_OPTION_KEYS.some(key => key in options)
+}
 
 function normalizeFilename(raw?: string, templateName?: string): string {
   const base = (raw?.trim() || templateName?.trim() || 'print-document').replace(/[\\/:*?"<>|]/g, '_')
@@ -182,6 +198,7 @@ function buildNodeFallbackPages(
 ): ProbedPage[] {
   const out: ProbedPage[] = []
   let globalPageIndex = 0
+  const warnedChartIds = new Set<string>()
 
   for (const item of artifact.boundPages) {
     const { bound, layouts, widthMm, heightMm } = item
@@ -201,6 +218,16 @@ function buildNodeFallbackPages(
       const o = (el.options ?? {}) as Record<string, any>
       if (o.visible === false) return
       const type = String(el.type ?? (el as any).printElementType?.type ?? '')
+      if (isChartElement(type, o) && !warnedChartIds.has(el.id)) {
+        warnedChartIds.add(el.id)
+        emitWarning({
+          code: 'CHART_UNSUPPORTED',
+          elementId: el.id,
+          elementType: type,
+          pageIndex,
+          message: t('export-pdf.warning.chartUnsupported', { id: el.id }),
+        })
+      }
       const xMm = offsetXMm + Number(o.left ?? 0)
       const yMm = offsetYMm + Number(o.top ?? 0)
       const wMm = Number(o.width ?? 0)

@@ -39,6 +39,7 @@ export interface PdfExportWarning {
     | 'FONT_GLYPH_MISSING'
     | 'CODE_RENDER_FAILED'
     | 'IMAGE_UNSUPPORTED'
+    | 'CHART_UNSUPPORTED'
     | 'TEMPLATE_EVAL_FAILED'
     | 'MIXED_PAGE_SIZES_TILED'
     | 'PAGE_EXCEEDS_A4'

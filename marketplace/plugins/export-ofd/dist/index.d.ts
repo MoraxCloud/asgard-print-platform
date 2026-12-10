@@ -13,10 +13,11 @@ declare class OfdFontValidationError extends Error {
     constructor(issues: readonly OfdFontIssue[], message?: string);
 }
 interface OfdExportWarning {
-    code: 'MISSING_GLYPH' | 'FONT_GLYPH_MISSING' | 'FONT_WEIGHT_MISSING' | 'FONT_ALIAS_CONFLICT' | 'FONT_NOT_EMBEDDED' | 'UNSUPPORTED_STYLE' | 'BITMAP_FALLBACK_USED' | 'BITMAP_RENDER_MISSING' | 'IMAGE_SKIPPED';
+    code: 'MISSING_GLYPH' | 'FONT_GLYPH_MISSING' | 'FONT_WEIGHT_MISSING' | 'FONT_ALIAS_CONFLICT' | 'FONT_NOT_EMBEDDED' | 'UNSUPPORTED_STYLE' | 'BITMAP_FALLBACK_USED' | 'BITMAP_RENDER_MISSING' | 'IMAGE_SKIPPED' | 'CHART_UNSUPPORTED';
     fontFamily?: string;
     missingChars?: string[];
     elementId?: string;
+    elementType?: string;
     pageIndex?: number;
     message: string;
 }

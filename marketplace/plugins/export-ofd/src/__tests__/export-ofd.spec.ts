@@ -111,6 +111,64 @@ describe('plugin-export-ofd', () => {
     expect(exportOfdPlugin.formats).toEqual(['ofd'])
   })
 
+  it('图表元素在回退导出中产出 CHART_UNSUPPORTED 告警且不阻断其他元素', async () => {
+    const tpl = makeSampleTemplate()
+    tpl.elements.push({
+      id: 'chart-1',
+      type: 'barChart',
+      options: {
+        left: 10,
+        top: 40,
+        width: 80,
+        height: 40,
+        title: 'CHART-TITLE',
+        fontFamily: 'SimSun',
+        chartOption: { series: [{ type: 'bar', data: [1, 2] }] },
+        chartValueFields: ['amount'],
+      },
+    })
+
+    const res = await exportToOfd(
+      { pages: [], template: tpl, printData: { orderNo: 'CHART-1' } },
+      { fontLoader: mockFontLoader },
+    )
+
+    expect(res.warnings.some(w => w.code === 'CHART_UNSUPPORTED' && w.elementId === 'chart-1')).toBe(true)
+    expect(res.warnings.filter(w => w.code === 'CHART_UNSUPPORTED')).toHaveLength(1)
+
+    const files = await unzipOfd(res.blob)
+    const page0 = strFromU8(files['Doc_0/Pages/Page_0/Content.xml']!)
+    expect(page0).toContain('电子报销凭证')
+  })
+
+  it('整页位图模式下图表元素可正常出图，不发 CHART_UNSUPPORTED 告警', async () => {
+    const tpl = makeSampleTemplate()
+    tpl.elements.push({
+      id: 'chart-1',
+      type: 'barChart',
+      options: {
+        left: 10,
+        top: 40,
+        width: 80,
+        height: 40,
+        fontFamily: 'SimSun',
+        chartOption: { series: [{ type: 'bar', data: [1, 2] }] },
+      },
+    })
+
+    const res = await exportToOfd(
+      { pages: [{ html: '', widthMm: 210, heightMm: 148 }], template: tpl, printData: {} },
+      {
+        renderMode: 'bitmap',
+        fontLoader: mockFontLoader,
+        renderPageToBitmap: async () => ({ bytes: TINY_PNG, format: 'png' }),
+      },
+    )
+
+    expect(res.warnings.some(w => w.code === 'CHART_UNSUPPORTED')).toBe(false)
+    expect(res.warnings.some(w => w.code === 'BITMAP_FALLBACK_USED')).toBe(true)
+  })
+
   it('分页结果映射为标准 GB/T 33190 OFD 容器，页面尺寸与矢量对象精确一致', async () => {
     const tpl = makeSampleTemplate()
     const codeRenderer: CodeRenderer = {

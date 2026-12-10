@@ -15,7 +15,7 @@ declare class PdfFontValidationError extends Error {
     constructor(issues: readonly PdfFontIssue[], message?: string);
 }
 interface PdfExportWarning {
-    code: 'UNSUPPORTED_STYLE' | 'FONT_WEIGHT_MISSING' | 'FONT_ALIAS_CONFLICT' | 'FONT_GLYPH_MISSING' | 'CODE_RENDER_FAILED' | 'IMAGE_UNSUPPORTED' | 'TEMPLATE_EVAL_FAILED' | 'MIXED_PAGE_SIZES_TILED' | 'PAGE_EXCEEDS_A4';
+    code: 'UNSUPPORTED_STYLE' | 'FONT_WEIGHT_MISSING' | 'FONT_ALIAS_CONFLICT' | 'FONT_GLYPH_MISSING' | 'CODE_RENDER_FAILED' | 'IMAGE_UNSUPPORTED' | 'CHART_UNSUPPORTED' | 'TEMPLATE_EVAL_FAILED' | 'MIXED_PAGE_SIZES_TILED' | 'PAGE_EXCEEDS_A4';
     elementId?: string;
     elementType?: string;
     fontFamily?: string;

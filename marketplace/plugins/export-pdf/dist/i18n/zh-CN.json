@@ -6,6 +6,7 @@
     "export-pdf.warning.fontWeightMissing": "字体「{family}」缺少目标字重，已回落至最近已声明字重",
     "export-pdf.warning.fontAliasConflict": "字体别名存在声明冲突，按声明顺序取先声明项",
     "export-pdf.warning.fontGlyphMissing": "字体「{family}」缺少部分字符字形",
-    "export-pdf.warning.imageUnsupported": "图片元素（{id}）无法解析为 PNG/JPEG/SVG，已跳过"
+    "export-pdf.warning.imageUnsupported": "图片元素（{id}）无法解析为 PNG/JPEG/SVG，已跳过",
+    "export-pdf.warning.chartUnsupported": "图表元素（{id}）暂不支持导出，已保留可还原的部分内容"
   }
 }

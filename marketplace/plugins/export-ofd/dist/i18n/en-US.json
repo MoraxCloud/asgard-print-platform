@@ -4,6 +4,7 @@
     "export-ofd.description": "Generate GB/T 33190 OFD documents with vector text/paths, optional bitmap fallback, and missing glyph warnings",
     "export-ofd.warning.missingGlyph": "Font \"{family}\" is missing glyphs ({chars}); glyphs were not silently substituted",
     "export-ofd.warning.bitmapFallback": "Page {pageIndex} exported in whole-page bitmap mode",
-    "export-ofd.warning.bitmapMissing": "Page {pageIndex} requested bitmap mode without bitmap output; fell back to vector mode"
+    "export-ofd.warning.bitmapMissing": "Page {pageIndex} requested bitmap mode without bitmap output; fell back to vector mode",
+    "export-ofd.warning.chartUnsupported": "Chart element ({id}) is not supported for export yet; any recoverable content was kept"
   }
 }

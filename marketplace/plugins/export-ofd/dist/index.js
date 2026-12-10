@@ -27,6 +27,10 @@ import {
   resolveFontDeclaration,
   selectNearestFontFile
 } from "@worm-print-platform/core";
+import { t as t2 } from "@worm-print-platform/core/i18n";
+
+// src/dom-probe.ts
+import { t } from "@worm-print-platform/core/i18n";
 
 // src/units.ts
 import {
@@ -265,6 +269,18 @@ function probeDocument(doc, options) {
   const roots = sheets.length > 0 ? sheets : Array.from(doc.querySelectorAll(".print-page"));
   const pages = [];
   const warnedStyleKeys = /* @__PURE__ */ new Set();
+  const warnedChartIds = /* @__PURE__ */ new Set();
+  const warnChart = (pageIndex, elementId) => {
+    const key = elementId ?? `page:${pageIndex}`;
+    if (warnedChartIds.has(key)) return;
+    warnedChartIds.add(key);
+    options?.emitWarning?.({
+      code: "CHART_UNSUPPORTED",
+      pageIndex,
+      elementId,
+      message: t("export-ofd.warning.chartUnsupported", { id: elementId ?? "-" })
+    });
+  };
   const warnStyle = (pageIndex, elementId, prop) => {
     const key = `${pageIndex}|${elementId ?? ""}|${prop}`;
     if (warnedStyleKeys.has(key)) return;
@@ -318,6 +334,7 @@ function probeDocument(doc, options) {
       const normalizedRot = (rotationDeg % 360 + 360) % 360;
       const effectiveRot = normalizedRot < 0.05 || Math.abs(normalizedRot - 360) < 0.05 ? void 0 : normalizedRot;
       const elementId = el.getAttribute("data-element-id") || inheritedElementId;
+      if (el.classList?.contains("echarts-canvas-element")) warnChart(pageIndex, elementId);
       const isPageRoot = el === root;
       if (!isPageRoot) {
         if (cs.boxShadow && cs.boxShadow !== "none") warnStyle(pageIndex, elementId, "box-shadow");
@@ -1059,16 +1076,16 @@ function svgToOfdObjects(svg, box, allocId, resolveTextFontId) {
       strokeColorRgb: bucket.stroke
     });
   }
-  for (const t of parsed.texts) {
+  for (const t3 of parsed.texts) {
     if (!resolveTextFontId) continue;
-    const rgb = parseCssColorToRgb(t.fill ?? "#000000") ?? [0, 0, 0];
-    const sizeMm = Math.max(0.5, t.fontSize * scaleY);
-    const fontId = resolveTextFontId(t.fontFamily, t.text);
-    const approxTextW = t.text.length * sizeMm * 0.55;
-    let textX = t.x * scaleX;
-    if (t.textAnchor === "middle") textX = Math.max(0, textX - approxTextW / 2);
-    else if (t.textAnchor === "end") textX = Math.max(0, textX - approxTextW);
-    const textY = t.y * scaleY;
+    const rgb = parseCssColorToRgb(t3.fill ?? "#000000") ?? [0, 0, 0];
+    const sizeMm = Math.max(0.5, t3.fontSize * scaleY);
+    const fontId = resolveTextFontId(t3.fontFamily, t3.text);
+    const approxTextW = t3.text.length * sizeMm * 0.55;
+    let textX = t3.x * scaleX;
+    if (t3.textAnchor === "middle") textX = Math.max(0, textX - approxTextW / 2);
+    else if (t3.textAnchor === "end") textX = Math.max(0, textX - approxTextW);
+    const textY = t3.y * scaleY;
     out.push({
       kind: "text",
       id: allocId(),
@@ -1078,8 +1095,8 @@ function svgToOfdObjects(svg, box, allocId, resolveTextFontId) {
       fillColorRgb: rgb,
       textX,
       textY,
-      text: t.text,
-      deltaX: estimateCharAdvancesMm(t.text, sizeMm)
+      text: t3.text,
+      deltaX: estimateCharAdvancesMm(t3.text, sizeMm)
     });
   }
   return out;
@@ -1220,6 +1237,18 @@ var OfdFontValidationError = class extends Error {
 
 // src/exporter.ts
 var OFD_MIME = "application/ofd";
+var CHART_OPTION_KEYS = [
+  "chartOption",
+  "chartDataSource",
+  "chartCategoryField",
+  "chartValueFields",
+  "chartSeriesField",
+  "chartBubble"
+];
+function isChartElement(type, options) {
+  if (type.endsWith("Chart")) return true;
+  return CHART_OPTION_KEYS.some((key) => key in options);
+}
 function normalizeFilename(raw, templateName) {
   const base = (raw?.trim() || templateName?.trim() || "document").replace(/[\\/:*?"<>|]/g, "_");
   return base.toLowerCase().endsWith(".ofd") ? base : `${base}.ofd`;
@@ -1538,9 +1567,10 @@ function renderViaCoreFallback(template, data, options) {
     boundPages
   };
 }
-function buildNodeFallbackPages(artifact, options) {
+function buildNodeFallbackPages(artifact, options, emitWarning) {
   const out = [];
   let globalPageIndex = 0;
+  const warnedChartIds = /* @__PURE__ */ new Set();
   for (const item of artifact.boundPages) {
     const { bound, layouts, widthMm, heightMm } = item;
     const margins = bound.margins ?? { top: 0, right: 0, bottom: 0, left: 0 };
@@ -1552,6 +1582,16 @@ function buildNodeFallbackPages(artifact, options) {
       const o = el.options ?? {};
       if (o.visible === false) return;
       const type = String(el.type ?? el.printElementType?.type ?? "");
+      if (isChartElement(type, o) && !warnedChartIds.has(el.id)) {
+        warnedChartIds.add(el.id);
+        emitWarning({
+          code: "CHART_UNSUPPORTED",
+          elementId: el.id,
+          elementType: type,
+          pageIndex,
+          message: t2("export-ofd.warning.chartUnsupported", { id: el.id })
+        });
+      }
       const xMm = ox + Number(o.left ?? 0);
       const yMm = oy + Number(o.top ?? 0);
       const wMm = Number(o.width ?? 0);
@@ -2013,7 +2053,7 @@ async function exportToOfd(input, options = {}) {
       }
     } else {
       const artifact = fallbackArtifact ?? renderViaCoreFallback(template, input.printData ?? {}, options);
-      probedPages = buildNodeFallbackPages(artifact, options);
+      probedPages = buildNodeFallbackPages(artifact, options, emitWarning);
     }
     for (const p of probedPages) {
       const pageId = resCtx.allocId();
@@ -2075,7 +2115,8 @@ var zh_CN_default = {
     "export-ofd.description": "\u751F\u6210\u7B26\u5408 GB/T 33190 \u6807\u51C6\u7684 OFD \u7248\u5F0F\u6587\u6863\uFF0C\u4F18\u5148\u77E2\u91CF\u6587\u672C\u4E0E\u8DEF\u5F84\u5BF9\u8C61\uFF0C\u652F\u6301\u6574\u9875\u4F4D\u56FE\u56DE\u9000\u4E0E\u7F3A\u5B57\u544A\u8B66",
     "export-ofd.warning.missingGlyph": "\u5B57\u4F53\u300C{family}\u300D\u7F3A\u5C11\u5B57\u5F62\uFF08{chars}\uFF09\uFF0C\u672A\u9759\u9ED8\u66FF\u6362\u5B57\u5F62\uFF0C\u8BF7\u5D4C\u5165\u5BF9\u5E94\u5B57\u5E93",
     "export-ofd.warning.bitmapFallback": "\u7B2C {pageIndex} \u9875\u5DF2\u542F\u7528\u6574\u9875\u4F4D\u56FE\u6A21\u5F0F\u8F93\u51FA",
-    "export-ofd.warning.bitmapMissing": "\u7B2C {pageIndex} \u9875\u542F\u7528\u4E86\u6574\u9875\u4F4D\u56FE\u6A21\u5F0F\uFF0C\u4F46\u672A\u63D0\u4F9B\u6709\u6548\u4F4D\u56FE\u6E32\u67D3\u7ED3\u679C\uFF0C\u5DF2\u56DE\u9000\u77E2\u91CF\u8F93\u51FA"
+    "export-ofd.warning.bitmapMissing": "\u7B2C {pageIndex} \u9875\u542F\u7528\u4E86\u6574\u9875\u4F4D\u56FE\u6A21\u5F0F\uFF0C\u4F46\u672A\u63D0\u4F9B\u6709\u6548\u4F4D\u56FE\u6E32\u67D3\u7ED3\u679C\uFF0C\u5DF2\u56DE\u9000\u77E2\u91CF\u8F93\u51FA",
+    "export-ofd.warning.chartUnsupported": "\u56FE\u8868\u5143\u7D20\uFF08{id}\uFF09\u6682\u4E0D\u652F\u6301\u5BFC\u51FA\uFF0C\u5DF2\u4FDD\u7559\u53EF\u8FD8\u539F\u7684\u90E8\u5206\u5185\u5BB9"
   }
 };
 
@@ -2086,7 +2127,8 @@ var en_US_default = {
     "export-ofd.description": "Generate GB/T 33190 OFD documents with vector text/paths, optional bitmap fallback, and missing glyph warnings",
     "export-ofd.warning.missingGlyph": 'Font "{family}" is missing glyphs ({chars}); glyphs were not silently substituted',
     "export-ofd.warning.bitmapFallback": "Page {pageIndex} exported in whole-page bitmap mode",
-    "export-ofd.warning.bitmapMissing": "Page {pageIndex} requested bitmap mode without bitmap output; fell back to vector mode"
+    "export-ofd.warning.bitmapMissing": "Page {pageIndex} requested bitmap mode without bitmap output; fell back to vector mode",
+    "export-ofd.warning.chartUnsupported": "Chart element ({id}) is not supported for export yet; any recoverable content was kept"
   }
 };
 

@@ -32,3 +32,4 @@ const { filename, blob, pageCount, warnings } = await plugin.export(
 - 元素边框与线条宽度按 pt 输入、mm 输出；混纸型文档的公共 `PageArea` 取全部页面的最大宽高。
 - 矢量优先输出 `TextObject` 与 `PathObject`；提供整页位图回退开关（`fallbackToBitmap`）。
 - 字体缺字或未嵌入时必须产出结构化告警（`MISSING_GLYPH` / `FONT_NOT_EMBEDDED`），绝不静默替换字形。
+- 暂不支持图表元素：ECharts 图表元素暂不能完整矢量还原，矢量模式下导出时产出 `CHART_UNSUPPORTED` 告警并保留可还原的部分内容；整页位图回退模式不受影响。

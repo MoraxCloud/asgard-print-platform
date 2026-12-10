@@ -22,6 +22,10 @@ import {
   normalizeTemplate,
   paginate
 } from "@worm-print-platform/core";
+import { t as t2 } from "@worm-print-platform/core/i18n";
+
+// src/dom-probe.ts
+import { t } from "@worm-print-platform/core/i18n";
 
 // src/units.ts
 import {
@@ -284,6 +288,18 @@ function probeDocument(doc, options) {
   const roots = sheets.length > 0 ? sheets : Array.from(doc.querySelectorAll(".print-page"));
   const pages = [];
   const warnedStyleKeys = /* @__PURE__ */ new Set();
+  const warnedChartIds = /* @__PURE__ */ new Set();
+  const warnChart = (pageIndex, elementId) => {
+    const key = elementId ?? `page:${pageIndex}`;
+    if (warnedChartIds.has(key)) return;
+    warnedChartIds.add(key);
+    options?.emitWarning?.({
+      code: "CHART_UNSUPPORTED",
+      pageIndex,
+      elementId,
+      message: t("export-pdf.warning.chartUnsupported", { id: elementId ?? "-" })
+    });
+  };
   const warnStyle = (pageIndex, elementId, prop) => {
     const key = `${pageIndex}|${elementId ?? ""}|${prop}`;
     if (warnedStyleKeys.has(key)) return;
@@ -315,6 +331,7 @@ function probeDocument(doc, options) {
         const opacity = Number.isFinite(localOpacity) ? inheritedOpacity * localOpacity : inheritedOpacity;
         if (opacity <= 1e-3) return;
         const elementId = el.getAttribute("data-element-id") || inheritedElementId;
+        if (el.classList?.contains("echarts-canvas-element")) warnChart(pageIndex, elementId);
         const isPageRoot = el === root;
         if (!isPageRoot) {
           if (cs.boxShadow && cs.boxShadow !== "none") warnStyle(pageIndex, elementId, "box-shadow");
@@ -698,22 +715,22 @@ function drawSvgVectorOnPdfPage(page, svg, boxXPt, boxTopFromBottomPt, boxWidthP
       borderWidth: p.strokeWidth ? p.strokeWidth * uniformScale : void 0
     });
   }
-  for (const t of parsed.texts) {
-    const color = parseHexRgb(t.fill ?? "#000000");
+  for (const t3 of parsed.texts) {
+    const color = parseHexRgb(t3.fill ?? "#000000");
     if (!color) continue;
-    const font = options?.resolveTextFont?.(t.fontFamily, t.text);
+    const font = options?.resolveTextFont?.(t3.fontFamily, t3.text);
     if (!font) continue;
-    const fontSizePt = Math.max(1, t.fontSize * scaleY);
-    let xPt = boxXPt + t.x * scaleX;
-    if (t.textAnchor === "middle" || t.textAnchor === "end") {
+    const fontSizePt = Math.max(1, t3.fontSize * scaleY);
+    let xPt = boxXPt + t3.x * scaleX;
+    if (t3.textAnchor === "middle" || t3.textAnchor === "end") {
       try {
-        const tw = font.widthOfTextAtSize(t.text, fontSizePt);
-        xPt -= t.textAnchor === "middle" ? tw / 2 : tw;
+        const tw = font.widthOfTextAtSize(t3.text, fontSizePt);
+        xPt -= t3.textAnchor === "middle" ? tw / 2 : tw;
       } catch {
       }
     }
-    const yBaselinePt = boxTopFromBottomPt - t.y * scaleY;
-    page.drawText(t.text, {
+    const yBaselinePt = boxTopFromBottomPt - t3.y * scaleY;
+    page.drawText(t3.text, {
       x: xPt,
       y: yBaselinePt,
       size: fontSizePt,
@@ -1446,6 +1463,18 @@ var PdfFontRegistry = class _PdfFontRegistry {
 };
 
 // src/exporter.ts
+var CHART_OPTION_KEYS = [
+  "chartOption",
+  "chartDataSource",
+  "chartCategoryField",
+  "chartValueFields",
+  "chartSeriesField",
+  "chartBubble"
+];
+function isChartElement(type, options) {
+  if (type.endsWith("Chart")) return true;
+  return CHART_OPTION_KEYS.some((key) => key in options);
+}
 function normalizeFilename(raw, templateName) {
   const base = (raw?.trim() || templateName?.trim() || "print-document").replace(/[\\/:*?"<>|]/g, "_");
   return base.toLowerCase().endsWith(".pdf") ? base : `${base}.pdf`;
@@ -1554,6 +1583,7 @@ function renderViaCoreFallback(template, data, options) {
 function buildNodeFallbackPages(artifact, options, emitWarning) {
   const out = [];
   let globalPageIndex = 0;
+  const warnedChartIds = /* @__PURE__ */ new Set();
   for (const item of artifact.boundPages) {
     const { bound, layouts, widthMm, heightMm } = item;
     const margins = bound.margins ?? { top: 0, right: 0, bottom: 0, left: 0 };
@@ -1565,6 +1595,16 @@ function buildNodeFallbackPages(artifact, options, emitWarning) {
       const o = el.options ?? {};
       if (o.visible === false) return;
       const type = String(el.type ?? el.printElementType?.type ?? "");
+      if (isChartElement(type, o) && !warnedChartIds.has(el.id)) {
+        warnedChartIds.add(el.id);
+        emitWarning({
+          code: "CHART_UNSUPPORTED",
+          elementId: el.id,
+          elementType: type,
+          pageIndex,
+          message: t2("export-pdf.warning.chartUnsupported", { id: el.id })
+        });
+      }
       const xMm = offsetXMm + Number(o.left ?? 0);
       const yMm = offsetYMm + Number(o.top ?? 0);
       const wMm = Number(o.width ?? 0);
@@ -1935,7 +1975,8 @@ var zh_CN_default = {
     "export-pdf.warning.fontWeightMissing": "\u5B57\u4F53\u300C{family}\u300D\u7F3A\u5C11\u76EE\u6807\u5B57\u91CD\uFF0C\u5DF2\u56DE\u843D\u81F3\u6700\u8FD1\u5DF2\u58F0\u660E\u5B57\u91CD",
     "export-pdf.warning.fontAliasConflict": "\u5B57\u4F53\u522B\u540D\u5B58\u5728\u58F0\u660E\u51B2\u7A81\uFF0C\u6309\u58F0\u660E\u987A\u5E8F\u53D6\u5148\u58F0\u660E\u9879",
     "export-pdf.warning.fontGlyphMissing": "\u5B57\u4F53\u300C{family}\u300D\u7F3A\u5C11\u90E8\u5206\u5B57\u7B26\u5B57\u5F62",
-    "export-pdf.warning.imageUnsupported": "\u56FE\u7247\u5143\u7D20\uFF08{id}\uFF09\u65E0\u6CD5\u89E3\u6790\u4E3A PNG/JPEG/SVG\uFF0C\u5DF2\u8DF3\u8FC7"
+    "export-pdf.warning.imageUnsupported": "\u56FE\u7247\u5143\u7D20\uFF08{id}\uFF09\u65E0\u6CD5\u89E3\u6790\u4E3A PNG/JPEG/SVG\uFF0C\u5DF2\u8DF3\u8FC7",
+    "export-pdf.warning.chartUnsupported": "\u56FE\u8868\u5143\u7D20\uFF08{id}\uFF09\u6682\u4E0D\u652F\u6301\u5BFC\u51FA\uFF0C\u5DF2\u4FDD\u7559\u53EF\u8FD8\u539F\u7684\u90E8\u5206\u5185\u5BB9"
   }
 };
 
@@ -1948,7 +1989,8 @@ var en_US_default = {
     "export-pdf.warning.fontWeightMissing": 'Font "{family}" is missing the requested weight; fell back to nearest declared weight',
     "export-pdf.warning.fontAliasConflict": "Conflicting font alias declarations detected; first declaration wins",
     "export-pdf.warning.fontGlyphMissing": 'Font "{family}" is missing glyphs for some characters',
-    "export-pdf.warning.imageUnsupported": "Image element ({id}) could not be decoded as PNG/JPEG/SVG and was skipped"
+    "export-pdf.warning.imageUnsupported": "Image element ({id}) could not be decoded as PNG/JPEG/SVG and was skipped",
+    "export-pdf.warning.chartUnsupported": "Chart element ({id}) is not supported for export yet; any recoverable content was kept"
   }
 };
 

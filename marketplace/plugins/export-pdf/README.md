@@ -34,3 +34,4 @@ const { filename, blob, pageCount, pageSizesMm, warnings } = await plugin.export
 - **可选 `htmlToPdf` 钩子**：宿主可通过 `options.htmlToPdf` 接入自有引擎（如 Electron/Playwright），在字体校验通过后直接接管出图。
 - **裁切与 A4 拼版**：`crop` 模式按每页物理尺寸（mm）精确写入 MediaBox；`a4-tile` 模式按 A4（210×297mm）网格拼排并支持 4 角裁切线与超幅等比缩放。
 - **不支持样式边界**：`box-shadow`、`filter`、`backdrop-filter` 与 CSS 渐变（`gradient()`）会跳过效果并产出 `UNSUPPORTED_STYLE` 告警。
+- **暂不支持图表元素**：ECharts 图表元素暂不能完整矢量还原，导出时产出 `CHART_UNSUPPORTED` 告警，并保留可还原的部分内容，不阻断其余元素导出。

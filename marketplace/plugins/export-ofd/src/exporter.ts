@@ -22,6 +22,7 @@ import {
   type PrintTemplateData,
   type PrintTemplateElement,
 } from '@worm-print-platform/core'
+import { t } from '@worm-print-platform/core/i18n'
 import {
   mountHiddenIframe,
   parseCssColor,
@@ -59,6 +60,21 @@ import {
 import { ptToMm } from './units.js'
 
 const OFD_MIME = 'application/ofd'
+
+/** 图表专属 options 键：由 ECharts 插件的数据契约注入，导出插件不依赖该插件即可识别。 */
+const CHART_OPTION_KEYS = [
+  'chartOption',
+  'chartDataSource',
+  'chartCategoryField',
+  'chartValueFields',
+  'chartSeriesField',
+  'chartBubble',
+] as const
+
+function isChartElement(type: string, options: Record<string, unknown>): boolean {
+  if (type.endsWith('Chart')) return true
+  return CHART_OPTION_KEYS.some(key => key in options)
+}
 
 function normalizeFilename(raw?: string, templateName?: string): string {
   const base = (raw?.trim() || templateName?.trim() || 'document').replace(/[\\/:*?"<>|]/g, '_')
@@ -436,9 +452,14 @@ function renderViaCoreFallback(
   }
 }
 
-function buildNodeFallbackPages(artifact: CoreFallbackArtifact, options: OfdExportOptions): ProbedPage[] {
+function buildNodeFallbackPages(
+  artifact: CoreFallbackArtifact,
+  options: OfdExportOptions,
+  emitWarning: (w: OfdExportWarning) => void,
+): ProbedPage[] {
   const out: ProbedPage[] = []
   let globalPageIndex = 0
+  const warnedChartIds = new Set<string>()
 
   for (const item of artifact.boundPages) {
     const { bound, layouts, widthMm, heightMm } = item
@@ -452,6 +473,16 @@ function buildNodeFallbackPages(artifact: CoreFallbackArtifact, options: OfdExpo
       const o = (el.options ?? {}) as Record<string, any>
       if (o.visible === false) return
       const type = String(el.type ?? (el as any).printElementType?.type ?? '')
+      if (isChartElement(type, o) && !warnedChartIds.has(el.id)) {
+        warnedChartIds.add(el.id)
+        emitWarning({
+          code: 'CHART_UNSUPPORTED',
+          elementId: el.id,
+          elementType: type,
+          pageIndex,
+          message: t('export-ofd.warning.chartUnsupported', { id: el.id }),
+        })
+      }
       const xMm = ox + Number(o.left ?? 0)
       const yMm = oy + Number(o.top ?? 0)
       const wMm = Number(o.width ?? 0)
@@ -954,7 +985,7 @@ export async function exportToOfd(
       }
     } else {
       const artifact = fallbackArtifact ?? renderViaCoreFallback(template, (input.printData ?? {}) as Record<string, unknown>, options)
-      probedPages = buildNodeFallbackPages(artifact, options)
+      probedPages = buildNodeFallbackPages(artifact, options, emitWarning)
     }
 
     for (const p of probedPages) {

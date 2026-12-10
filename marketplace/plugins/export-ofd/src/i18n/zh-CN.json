@@ -4,6 +4,7 @@
     "export-ofd.description": "生成符合 GB/T 33190 标准的 OFD 版式文档，优先矢量文本与路径对象，支持整页位图回退与缺字告警",
     "export-ofd.warning.missingGlyph": "字体「{family}」缺少字形（{chars}），未静默替换字形，请嵌入对应字库",
     "export-ofd.warning.bitmapFallback": "第 {pageIndex} 页已启用整页位图模式输出",
-    "export-ofd.warning.bitmapMissing": "第 {pageIndex} 页启用了整页位图模式，但未提供有效位图渲染结果，已回退矢量输出"
+    "export-ofd.warning.bitmapMissing": "第 {pageIndex} 页启用了整页位图模式，但未提供有效位图渲染结果，已回退矢量输出",
+    "export-ofd.warning.chartUnsupported": "图表元素（{id}）暂不支持导出，已保留可还原的部分内容"
   }
 }
