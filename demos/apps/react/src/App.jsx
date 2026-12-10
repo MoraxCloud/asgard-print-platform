@@ -462,16 +462,15 @@ export default function App() {
         <span className="demo-ou" data-overflow-unit="custom"><button type="button" className="demo-print-btn" onClick={() => setCustomDialogVisible(true)}>自定义字段与数据</button></span>
         <span className="demo-ou" data-overflow-unit="gallery"><button type="button" className="demo-print-btn" onClick={() => setGalleryVisible(true)}>加载示例</button></span>
         <span className="demo-ou" data-overflow-unit="export"><button type="button" className="demo-print-btn" onClick={onExportTemplate}>导出模板</button></span>
-        <span className="demo-ou" data-overflow-unit="export-plugin">{EXPORT_FORMATS.map(item => (
-          <button
-            key={item.format}
+        {EXPORT_FORMATS.map(item => (
+          <span key={item.format} className="demo-ou" data-overflow-unit={`export-${item.format}`}><button
             type="button"
             className="demo-print-btn"
             disabled={!!exportingFormat}
             title={`通过 @worm-print-platform/plugin-export-${item.format} 生成文件`}
             onClick={() => onExportFile(item.format)}
-          >{exportingFormat === item.format ? '导出中…' : item.label}</button>
-        ))}</span>
+          >{exportingFormat === item.format ? '导出中…' : item.label}</button></span>
+        ))}
         <span className="demo-ou" data-overflow-unit="import"><button type="button" className="demo-print-btn" onClick={() => fileInputRef.current?.click()}>导入模板</button></span>
         <span className="demo-ou" data-overflow-unit="clear"><button type="button" className="demo-print-btn" onClick={onClearTemplate}>清空</button></span>
         <span className="demo-ou" data-overflow-unit="batch"><label
@@ -494,7 +493,9 @@ export default function App() {
           <div className="demo-more-item" data-unit="clear"><span className="demo-more-slot" data-overflow-slot="clear"></span></div>
           <div className="demo-more-item" data-unit="import"><span className="demo-more-slot" data-overflow-slot="import"></span></div>
           <div className="demo-more-item" data-unit="export"><span className="demo-more-slot" data-overflow-slot="export"></span></div>
-          <div className="demo-more-item" data-unit="export-plugin"><span className="demo-more-slot" data-overflow-slot="export-plugin"></span></div>
+          {EXPORT_FORMATS.map(item => (
+            <div key={item.format} className="demo-more-item" data-unit={`export-${item.format}`}><span className="demo-more-slot" data-overflow-slot={`export-${item.format}`}></span></div>
+          ))}
           <div className="demo-more-item" data-unit="custom"><span className="demo-more-slot" data-overflow-slot="custom"></span></div>
           <div className="demo-more-item" data-unit="batch"><span className="demo-more-slot" data-overflow-slot="batch"></span></div>
           <div className="demo-more-item" data-unit="gallery"><span className="demo-more-slot" data-overflow-slot="gallery"></span></div>

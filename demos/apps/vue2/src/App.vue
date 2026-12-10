@@ -672,8 +672,7 @@ export default {
       <span class="demo-ou" data-overflow-unit="custom"><button type="button" class="demo-print-btn" @click="customDialogVisible = true">自定义字段与数据</button></span>
       <span class="demo-ou" data-overflow-unit="gallery"><button type="button" class="demo-print-btn" @click="galleryVisible = true">加载示例</button></span>
       <span class="demo-ou" data-overflow-unit="export"><button type="button" class="demo-print-btn" @click="onExportTemplate">导出模板</button></span>
-      <span class="demo-ou" data-overflow-unit="export-plugin"><button
-        v-for="item in exportFormats" :key="item.format"
+      <span v-for="item in exportFormats" :key="item.format" class="demo-ou" :data-overflow-unit="'export-' + item.format"><button
         type="button" class="demo-print-btn"
         :disabled="!!exportingFormat"
         :title="'通过 @worm-print-platform/plugin-export-' + item.format + ' 生成文件'"
@@ -698,7 +697,7 @@ export default {
           <div class="demo-more-item" data-unit="clear"><span class="demo-more-slot" data-overflow-slot="clear"></span></div>
           <div class="demo-more-item" data-unit="import"><span class="demo-more-slot" data-overflow-slot="import"></span></div>
           <div class="demo-more-item" data-unit="export"><span class="demo-more-slot" data-overflow-slot="export"></span></div>
-          <div class="demo-more-item" data-unit="export-plugin"><span class="demo-more-slot" data-overflow-slot="export-plugin"></span></div>
+          <div v-for="item in exportFormats" :key="item.format" class="demo-more-item" :data-unit="'export-' + item.format"><span class="demo-more-slot" :data-overflow-slot="'export-' + item.format"></span></div>
           <div class="demo-more-item" data-unit="custom"><span class="demo-more-slot" data-overflow-slot="custom"></span></div>
           <div class="demo-more-item" data-unit="batch"><span class="demo-more-slot" data-overflow-slot="batch"></span></div>
           <div class="demo-more-item" data-unit="gallery"><span class="demo-more-slot" data-overflow-slot="gallery"></span></div>
