@@ -36,6 +36,10 @@ export const PROPERTY_REGISTRY: PropertyGroupDef[] = [
       { key: 'ps-margin-right', keywords: ['右外边距', '外边距', 'marginright'], default: 0, defaultUnit: 'mm' },
       { key: 'ps-margin-bottom', keywords: ['下外边距', '外边距', 'marginbottom'], default: 0, defaultUnit: 'mm' },
       { key: 'ps-margin-left', keywords: ['左外边距', '外边距', 'marginleft'], default: 0, defaultUnit: 'mm' },
+      { key: 'cp-top', keywords: ['上内边距', '内边距', '顶边距', 'contentpaddingtop'], default: 0, defaultUnit: 'mm' },
+      { key: 'cp-right', keywords: ['右内边距', '内边距', '右边距', 'contentpaddingright'], default: 0, defaultUnit: 'mm' },
+      { key: 'cp-bottom', keywords: ['下内边距', '内边距', '底边距', 'contentpaddingbottom'], default: 0, defaultUnit: 'mm' },
+      { key: 'cp-left', keywords: ['左内边距', '内边距', '左边距', 'contentpaddingleft'], default: 0, defaultUnit: 'mm' },
     ],
   },
   {
@@ -218,16 +222,6 @@ export const PROPERTY_REGISTRY: PropertyGroupDef[] = [
       { key: 'bb-border-width', keywords: ['边框宽度', 'border'] },
       { key: 'bb-border-color', keywords: ['边框颜色'] },
       { key: 'bb-bg-color', keywords: ['背景色', 'background'] },
-    ],
-  },
-  {
-    group: 'content-padding',
-    groupLabel: '内边距',
-    items: [
-      { key: 'cp-top', keywords: ['上内边距', '内边距', '顶边距', 'contentpaddingtop'] },
-      { key: 'cp-right', keywords: ['右内边距', '内边距', '右边距', 'contentpaddingright'] },
-      { key: 'cp-bottom', keywords: ['下内边距', '内边距', '底边距', 'contentpaddingbottom'] },
-      { key: 'cp-left', keywords: ['左内边距', '内边距', '左边距', 'contentpaddingleft'] },
     ],
   },
   {

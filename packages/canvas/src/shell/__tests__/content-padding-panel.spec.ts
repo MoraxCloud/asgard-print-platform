@@ -9,7 +9,8 @@ import { render } from '../../core/h'
 import type { ShellCtx, ShellState } from '../controls'
 import { renderPropertyPanel } from '../property-panel'
 
-const GROUP = '内边距'
+const GROUP = '位置与尺寸'
+const PADDING_DIVIDER = '内边距'
 
 function makeState(): ShellState {
   return {
@@ -39,36 +40,38 @@ function paintPanel(ctx: ShellCtx): HTMLElement {
 const groupTitles = (host: ParentNode) => Array.from(host.querySelectorAll('.group-title'))
   .map(n => n.textContent ?? '')
 
-const paddingGroup = (host: ParentNode) => Array.from(host.querySelectorAll<HTMLElement>('.property-group'))
+const positionGroup = (host: ParentNode) => Array.from(host.querySelectorAll<HTMLElement>('.property-group'))
   .find(g => g.querySelector('.group-title')?.textContent === GROUP)
 
-const fieldLabels = (host: ParentNode) => Array.from(paddingGroup(host)?.querySelectorAll('.pd-label') ?? [])
+const dividerTitles = (host: ParentNode) => Array.from(positionGroup(host)?.querySelectorAll('.pd-divider') ?? [])
   .map(n => n.textContent ?? '')
 
-const setPadding = (host: ParentNode, label: string, value: string) => {
-  const row = Array.from(paddingGroup(host)?.querySelectorAll<HTMLElement>('.pd-field') ?? [])
+const fieldLabels = (host: ParentNode) => Array.from(positionGroup(host)?.querySelectorAll('.pd-label') ?? [])
+  .map(n => n.textContent ?? '')
+
+const paddingRow = (host: ParentNode, label: string) =>
+  Array.from(positionGroup(host)?.querySelectorAll<HTMLElement>('.pd-field') ?? [])
     .find(f => (f.querySelector('.pd-label')?.textContent ?? '').includes(label))
-  const input = row?.querySelector('input.pd-step-input') as HTMLInputElement | null
+
+const setPadding = (host: ParentNode, label: string, value: string) => {
+  const input = paddingRow(host, label)?.querySelector('input.pd-step-input') as HTMLInputElement | null
   if (!input) throw new Error(`未找到内边距行：${label}`)
   input.value = value
   input.dispatchEvent(new Event('change'))
   return input
 }
 
-const inputValue = (host: ParentNode, label: string) => {
-  const row = Array.from(paddingGroup(host)?.querySelectorAll<HTMLElement>('.pd-field') ?? [])
-    .find(f => (f.querySelector('.pd-label')?.textContent ?? '').includes(label))
-  return (row?.querySelector('input.pd-step-input') as HTMLInputElement | null)?.value
-}
+const inputValue = (host: ParentNode, label: string) =>
+  (paddingRow(host, label)?.querySelector('input.pd-step-input') as HTMLInputElement | null)?.value
 
-describe('内容内边距属性组', () => {
-  it('text 出「内边距」组，四边标签齐备，排在边框与背景之后、分页配置之前', () => {
+describe('内容内边距（并入位置与尺寸）', () => {
+  it('text 在「位置与尺寸」中出内边距分隔与四边字段，排在外边距之后', () => {
     const host = paintPanel(makeCtx('text'))
-    const titles = groupTitles(host)
-    expect(titles).toContain(GROUP)
-    expect(titles.indexOf(GROUP)).toBeGreaterThan(titles.indexOf('边框与背景'))
-    expect(titles.indexOf(GROUP)).toBeLessThan(titles.indexOf('分页配置'))
-    expect(fieldLabels(host)).toEqual([
+    expect(groupTitles(host)).not.toContain('内边距')
+    const dividers = dividerTitles(host)
+    expect(dividers).toContain(PADDING_DIVIDER)
+    expect(dividers.indexOf(PADDING_DIVIDER)).toBeGreaterThan(dividers.indexOf('外边距 (mm)'))
+    expect(fieldLabels(host).slice(-4)).toEqual([
       '上内边距 (mm)', '右内边距 (mm)', '下内边距 (mm)', '左内边距 (mm)',
     ])
   })
@@ -92,22 +95,24 @@ describe('内容内边距属性组', () => {
     expect(ctx.store.elements[0]!.options.contentPaddingTop).toBeUndefined()
   })
 
-  it('longText 同样出组并回显存量字段', () => {
+  it('longText 同样出内边距并回显存量字段', () => {
     const host = paintPanel(makeCtx('longText', { contentPaddingLeft: 2 }))
-    expect(groupTitles(host)).toContain(GROUP)
+    expect(dividerTitles(host)).toContain(PADDING_DIVIDER)
     expect(inputValue(host, '左内边距')).toBe('2')
   })
 
-  it('checkboxLabel 有标签时出组，纯方框（标签为空）不出', () => {
+  it('checkboxLabel 有标签时出内边距，纯方框（标签为空）不出', () => {
     const labeled = paintPanel(makeCtx('checkboxLabel', { formatter: 'A' }))
-    expect(groupTitles(labeled)).toContain(GROUP)
+    expect(dividerTitles(labeled)).toContain(PADDING_DIVIDER)
 
     const pure = paintPanel(makeCtx('checkboxLabel', { formatter: '' }))
-    expect(groupTitles(pure)).not.toContain(GROUP)
+    expect(dividerTitles(pure)).not.toContain(PADDING_DIVIDER)
+    expect(dividerTitles(pure)).toContain('外边距 (mm)')
   })
 
-  it('不支持内容内边距的元素（图片）不出组', () => {
+  it('不支持内容内边距的元素（图片）不出内边距', () => {
     const host = paintPanel(makeCtx('image', { src: '' }))
-    expect(groupTitles(host)).not.toContain(GROUP)
+    expect(dividerTitles(host)).not.toContain(PADDING_DIVIDER)
+    expect(fieldLabels(host).some(label => label.includes('内边距'))).toBe(false)
   })
 })

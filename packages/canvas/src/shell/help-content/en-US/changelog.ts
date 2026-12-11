@@ -7,7 +7,7 @@ export default {
 
 <h3>Added</h3>
 <ul>
-  <li><strong>Content padding for text and checkboxes</strong>: text, long text and labeled checkboxes gained a "Padding" group with four sides in mm. Text wrapping, auto-shrink and the checkbox box now use the reduced content box, consistently in the designer, preview/print, PDF and OFD.</li>
+  <li><strong>Content padding for text and checkboxes</strong>: text, long text and labeled checkboxes gained a "Padding" section inside "Location" (same layout as margins) with four sides in mm. Text wrapping, auto-shrink and the checkbox box now use the reduced content box, consistently in the designer, preview/print, PDF and OFD.</li>
 </ul>
 
 <h3>Changed</h3>
