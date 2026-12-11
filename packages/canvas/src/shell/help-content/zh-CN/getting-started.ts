@@ -37,10 +37,5 @@ export default {
   <li>点击"预览"按钮查看打印效果</li>
   <li>模板数据包含页面设置、元素定义、样式配置</li>
 </ul>
-
-<h2>关于项目</h2>
-<p><strong>项目名称：</strong>worm-print-platform</p>
-<p><strong>仓库地址：</strong><a href="https://gitee.com/liulong_oschina/worm-print-platform" target="_blank" rel="noopener noreferrer">https://gitee.com/liulong_oschina/worm-print-platform</a></p>
-<p>基于 Vue 3 的可视化打印模板设计器，支持拖拽式模板编辑、表达式数据绑定和浏览器端打印预览。</p>
   `
 }
