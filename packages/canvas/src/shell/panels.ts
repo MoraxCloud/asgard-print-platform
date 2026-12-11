@@ -147,6 +147,7 @@ function fieldsPane(ctx: ShellCtx) {
     h('div', { class: 'panel-title', text: tr(ctx, 'panels.k147') }),
     h('input', {
       class: 'pd-input search-input', type: 'search', placeholder: tr(ctx, 'panels.k148'),
+      dataset: { focusKey: 'field-search' },
       'aria-label': tr(ctx, 'panels.k149'), value: st.fieldSearch ?? '',
       onInput: (ev: Event) => { st.fieldSearch = (ev.target as HTMLInputElement).value },
       onChange: () => ctx.repaint(),
@@ -266,7 +267,7 @@ export function renderPageTabs(ctx: ShellCtx) {
       if (st.renamingPage === i) {
         return h('input', {
           class: 'page-tab-rename',
-          dataset: { test: 'page-rename-input' },
+          dataset: { test: 'page-rename-input', focusKey: `page-rename:${i}` },
           value: st.renameText ?? '',
           onInput: (ev: Event) => { st.renameText = (ev.target as HTMLInputElement).value },
           onBlur: () => commitRename(),

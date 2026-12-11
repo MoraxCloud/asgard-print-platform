@@ -29,6 +29,7 @@ import type { CustomLocaleMessages } from '@worm-print-platform/core/i18n'
 import type { AlignLine, ElementOptions, ElementType, MultiPageTemplateData, ResizePoint, RuntimeElement, TableRow, TemplateData, UploadDesignBackgroundFn, UploadImageFn, ZoneRectPt } from '@worm-print-platform/core/designer'
 import type { FontIssue, PrintFontDeclaration } from '@worm-print-platform/core'
 import { clear, h, render } from './core/h'
+import { captureFocus, restoreFocus } from './core/focus-restore'
 import { DesignerStore } from './core/store'
 import type { DesignerOptions } from './core/store'
 import { FormatToolbar } from './core/format'
@@ -946,6 +947,8 @@ export class PrintDesignerElement extends HTMLElement {
     for (const pane of shell.querySelectorAll<HTMLElement>('[data-pane]')) {
       if (pane.style.display !== 'none') this.paneScroll.set(pane.dataset.pane!, pane.scrollTop)
     }
+    // 整树重建会换掉正在编辑的输入框：先记住焦点与选区，渲染完按同标识恢复
+    const focus = captureFocus(shell)
     clear(shell)
     const ctx = this.ctx
     render(renderToolbar(ctx, renderFormatBar(ctx as ShellCtx & { format: FormatToolbar })), shell)
@@ -986,6 +989,8 @@ export class PrintDesignerElement extends HTMLElement {
     this.syncRulers()
     this.persistChrome()
     this.applyHostParts(shell)
+    // 放在滚动恢复之后：focus({ preventScroll }) 不改变已回写的 scrollTop
+    restoreFocus(shell, focus)
   }
 
   /**

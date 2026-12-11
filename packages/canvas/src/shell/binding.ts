@@ -137,6 +137,7 @@ export function bindingGroup(ctx: ShellCtx, el: RuntimeElement) {
       h('input', {
         class: 'pd-input',
         type: 'text',
+        dataset: { focusKey: `bind:${d.targetPath}` },
         value: readBindingValue(el, d.targetPath),
         placeholder: d.placeholder || tr(ctx, 'binding.k10'),
         // Vue 3 轨用 @input 实时写回；本包整体重绘会打断输入，改为 change（提交时机不同，结果一致）
