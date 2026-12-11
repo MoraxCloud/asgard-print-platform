@@ -28,6 +28,7 @@ import {
 } from '@worm-print-platform/core/designer'
 import type { RuntimeElement } from '@worm-print-platform/core/designer'
 import {
+  AUTO_FIXED_Z_INDEX,
   contentPaddingCss,
   hasContentPadding,
   resolveCanvasFontFamily,
@@ -86,7 +87,8 @@ export function elementStyle(el: RuntimeElement): Record<string, string> {
     ...(margin.right !== 0 ? { marginRight: `${margin.right}mm` } : {}),
     ...(margin.bottom !== 0 ? { marginBottom: `${margin.bottom}mm` } : {}),
     ...(margin.left !== 0 ? { marginLeft: `${margin.left}mm` } : {}),
-    zIndex: String(o.zIndex || 'auto'),
+    // 每页固定且未设层级时用 core 同一高位常量浮于正文之上；显式值（含 0）保持既有口径
+    zIndex: String(o.fixed === true && o.zIndex === undefined ? AUTO_FIXED_Z_INDEX : (o.zIndex || 'auto')),
     ...borderStyles,
     // 内边距统一落外层框：内容层 100% 填充内容盒，与出纸端逐字同口径
     ...(contentPadding && hasContentPadding(contentPadding)

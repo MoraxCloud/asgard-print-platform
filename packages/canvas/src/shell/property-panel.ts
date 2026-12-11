@@ -66,13 +66,14 @@ export function selectField(_ctx: ShellCtx, label: string, value: string, option
   return tip ? fieldHelp(label, select, tip, reset) : field(label, select, undefined, reset)
 }
 
-function switchField(_ctx: ShellCtx, label: string, checked: boolean, onCommit: (v: boolean) => void, reset?: El) {
+function switchField(_ctx: ShellCtx, label: string, checked: boolean, onCommit: (v: boolean) => void, reset?: El, tip?: string) {
   // 派生样式把 .pd-switch 定义在 input 本体上（appearance:none + ::after 滑块），
   // 用 label 包一层会让开关样式失效，故与 Vue 3 轨一致直接给 input 挂类
-  return field(label, h('input', {
+  const control = h('input', {
     type: 'checkbox', class: 'pd-switch', checked,
     onChange: (ev: Event) => onCommit((ev.target as HTMLInputElement).checked),
-  }), undefined, reset)
+  })
+  return tip ? fieldHelp(label, control, tip, reset) : field(label, control, undefined, reset)
 }
 
 /** 元素边框入口：档位、边位与文案与 Vue 3 轨的 BorderBgGroup.vue 逐项一致 */
@@ -544,7 +545,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
       h('div', { class: 'advanced-row' }, [
         gateItem(ctx, 'ad-locked', switchField(ctx, tr(ctx, 'propertyPanel.k290'), !!o.locked, v => patch({ locked: v }), reset('locked', 'ad-locked'))),
         gateItem(ctx, 'ad-fixed', switchField(ctx, tr(ctx, 'propertyPanel.k291'), !!o.repeatOnEveryPage, v => patch({ repeatOnEveryPage: v }), reset('repeatOnEveryPage', 'ad-fixed'))),
-        gateItem(ctx, 'ad-fixed-position', switchField(ctx, tr(ctx, 'propertyPanel.k292'), !!o.fixed, v => patch({ fixed: v }), reset('fixed', 'ad-fixed-position'))),
+        gateItem(ctx, 'ad-fixed-position', switchField(ctx, tr(ctx, 'propertyPanel.k292'), !!o.fixed, v => patch({ fixed: v }), reset('fixed', 'ad-fixed-position'), tr(ctx, 'propertyTips.ad-fixed-position'))),
       ]),
       gateItem(ctx, 'ad-z-index', numField(ctx, tr(ctx, 'propertyPanel.k293'), o.zIndex, v => patch({ zIndex: v }), { min: 0, max: 999 }, reset('zIndex', 'ad-z-index'))),
       h('div', { class: 'pd-field' }, [

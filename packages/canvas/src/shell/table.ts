@@ -43,7 +43,7 @@ import {
   canMergeReason, cellFitCapMm, cellFitWidthMm, cellImageBoxMm, clampResizedColumnWidth, cropStyleDeclarations, deleteCol, deleteRow,
   evaluateTemplate, findMainCell, insertCol, insertRow, layoutBarcodeSize, mergeCells, normalizeSelection,
   resolveBarcodeDesignValue, resolveCellBorderCss, resolveCellTextFit,
-  resolveShrinkMinFontSize, setRowType, splitCells, syncTableElementSize,
+  resolveShrinkMinFontSize, setRowTypeRange, splitCells, syncTableElementSize,
 } from '@worm-print-platform/core/designer'
 import { resolveCanvasFontFamily } from '@worm-print-platform/core'
 import type { PrintFontDeclaration } from '@worm-print-platform/core'
@@ -584,7 +584,7 @@ function onMenuAction(ctx: TableCtx, name: MatrixAction, type?: TableRowType) {
     case 'merge': run = rs => { mergeCells(rs, s); return null }; break
     case 'split': run = rs => { splitCells(rs, s); return null }; break
     case 'set-row-type':
-      run = rs => (type ? setRowType(rs, s.r1, type) : tr(ctx, 'table.k461'))
+      run = rs => (type ? setRowTypeRange(rs, s.r1, s.r2, type) : tr(ctx, 'table.k461'))
       break
   }
   if (run && executeMatrix(ctx, run)) {
@@ -630,12 +630,11 @@ function mergeSameValueDisabledReason(ctx: TableCtx): string | null {
   return null
 }
 
-/** 行类型禁用原因：在深拷贝上试算（Vue 3 轨 同口径，避免污染真实数据） */
+/** 行类型禁用原因：单行与多行都在深拷贝上试算（多行按批量原子规则，避免污染真实数据） */
 function rowTypeReason(ctx: TableCtx, t: TableRowType): string | null {
   const s = ctx.selection
   if (!s) return tr(ctx, 'table.k464')
-  if (s.r1 !== s.r2) return tr(ctx, 'table.k465')
-  return setRowType(clone(ctx.rows), s.r1, t)
+  return setRowTypeRange(clone(ctx.rows), s.r1, s.r2, t)
 }
 
 function menuItem(label: string, onClick: () => void, opts: {
@@ -663,7 +662,11 @@ export function renderTableContextMenu(
   const ctx = makeCtx(store, fire, el)
   if (!ctx) return ''
   const mergeReason = ctx.selection ? canMergeReason(ctx.rows, ctx.selection) : tr(ctx, 'table.k466')
-  const currentRowType = ctx.selection ? ctx.rows[ctx.selection.r1]?.type ?? null : null
+  const selectedRows = ctx.selection ? ctx.rows.slice(ctx.selection.r1, ctx.selection.r2 + 1) : []
+  // 多行 active 以「选中各行类型一致」为准；混合类型不点亮任何项
+  const currentRowType = selectedRows.length && selectedRows.every(r => r.type === selectedRows[0]!.type)
+    ? selectedRows[0]!.type
+    : null
   return h('div', {
     class: 'table-ctx-menu',
     style: { left: menu.x + 'px', top: menu.y + 'px' },

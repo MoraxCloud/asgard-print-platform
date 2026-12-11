@@ -20,6 +20,7 @@ import {
 } from '../print/fonts.js'
 import { getPaperDimensions, isContinuousPaper, getOutputRotationAngle } from './types.js'
 import { buildPageCss, elementPositionStyle, mm } from './css-builder.js'
+import { resolveElementZIndex } from './fixed-layer.js'
 import { elementMarginCss, resolveElementBoxes, resolveElementMargins } from './element-margin.js'
 import {
   cellFitCapMm,
@@ -550,7 +551,7 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
   // 自适应行高：不写死高度（两趟一致），盒子由内容撑开——
   // 实测高度即内容高度，分页与连续纸探针才能拿到真实占位；设计高度仍作为分页下限保留
   const fitHeight = fit === 'autoHeight' || dynamicFlow ? undefined : height
-  const baseStyle = containerStyle ?? elementPositionStyle(left, top, width, fitHeight, opts.zIndex, opts)
+  const baseStyle = containerStyle ?? elementPositionStyle(left, top, width, fitHeight, resolveElementZIndex(opts), opts)
   // 元素级边框统一追加（rect/oval/hline/vline/table 由 resolveElementBorder 排除，不双重边框）；
   // 先整圈后逐边，CSS 后者覆盖前者
   const elBorders = resolveElementBorder(type, opts)
@@ -836,7 +837,7 @@ function renderFlowListSlice(el: TemplateElement, section: PageSection, ctx?: Re
     section.renderTop ?? opts.top ?? 0,
     opts.width ?? 100,
     undefined,
-    opts.zIndex,
+    resolveElementZIndex(opts),
     opts,
   )
   const columns = resolveFlowColumns(opts.flowColumns)
@@ -1117,7 +1118,7 @@ function renderTableElement(
   overrideTop?: number,
 ): string {
   const opts = el.options
-  const style = elementPositionStyle(opts.left ?? 0, overrideTop ?? opts.top ?? 0, opts.width ?? 100, undefined, opts.zIndex, opts)
+  const style = elementPositionStyle(opts.left ?? 0, overrideTop ?? opts.top ?? 0, opts.width ?? 100, undefined, resolveElementZIndex(opts), opts)
   const renderRows: RenderRow[] = opts._renderRows ?? []
   const bodyHtml = renderMatrixRows(renderRows, 0, renderRows.length, opts, isMeasure, ctx, { elementId: el.id, kind: 'b' })
   return `<div class="print-element" style="${style};overflow:visible;"${measureAttr}>
@@ -1128,7 +1129,7 @@ function renderTableElement(
 function renderTableSlice(el: TemplateElement, section: PageSection, ctx?: RenderCtx): string {
   const opts = el.options
   // 续片在本页内容区从页顶(0)开始，首片用设计 top
-  const style = elementPositionStyle(opts.left ?? 0, section.renderTop ?? opts.top ?? 0, opts.width ?? 100, undefined, opts.zIndex, opts)
+  const style = elementPositionStyle(opts.left ?? 0, section.renderTop ?? opts.top ?? 0, opts.width ?? 100, undefined, resolveElementZIndex(opts), opts)
   const renderRows: RenderRow[] = opts._renderRows ?? []
   const startRow = section.startRow ?? 0
   const endRow = section.endRow ?? renderRows.length

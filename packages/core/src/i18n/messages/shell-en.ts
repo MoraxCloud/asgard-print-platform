@@ -478,6 +478,7 @@ export const shellEn: Record<string, string> = {
   'table.k463': "Only data rows support merge by value",
   'table.k464': "No cell selected",
   'table.k465': "Row type supports single-row setting only",
+  'table.batchDataRow': "Only one data row is allowed per table; batch setting is unavailable",
   'table.k466': "No cell selected",
   'table.k467': "Insert row above",
   'table.k468': "Insert row below",

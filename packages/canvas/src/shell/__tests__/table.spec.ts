@@ -282,6 +282,26 @@ describe('选区与右键菜单', () => {
     expect(alertSpy).not.toHaveBeenCalled()
   })
 
+  it('行类型批量：多行选区一次作用于整段，数据行禁用并给出批量原因', () => {
+    const store = makeStore()
+    const menu: TableMenuState = { visible: false, x: 0, y: 0 }
+    const id = store.elements[0]!.id
+    store.tableSelection = { elementId: id, r1: 0, c1: 0, r2: 1, c2: 0 }
+    const host = openMenu(store, menu, id, 0, 0)
+    const items = Array.from(host.querySelector('.table-ctx-menu')!.children) as HTMLElement[]
+    // 标题行：第 0 行已是表头，正序把第 1 行并入表头合法
+    expect(items[13]!.className).toBe('menu-item')
+    // 数据行整表唯一：多行区间直接拒绝
+    expect(items[14]!.className).toContain('disabled')
+    expect(items[14]!.getAttribute('title')).toContain('数据行整表仅允许一行')
+    items[13]!.dispatchEvent(mouse('click', { bubbles: true }))
+    const rows = store.elements[0]!.options.tableRows as TableRow[]
+    expect(rows.slice(0, 2).map(r => r.type)).toEqual(['header', 'header'])
+    expect(rows[2]!.type).toBe('summary')
+    // 结构操作后选区清空
+    expect(store.tableSelection).toBeNull()
+  })
+
   it('插入列超打印范围宽度：拒绝且不改数据', () => {
     const store = makeStore()
     store.updateTemplateData({ width: 100 } as never)

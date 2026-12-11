@@ -478,6 +478,7 @@ export const shellZh = {
   'table.k463': "仅数据行（明细行）支持按值合并",
   'table.k464': "未选择单元格",
   'table.k465': "行类型仅支持单行设置",
+  'table.batchDataRow': "数据行整表仅允许一行，不能批量设置",
   'table.k466': "未选择单元格",
   'table.k467': "在上方插入行",
   'table.k468': "在下方插入行",

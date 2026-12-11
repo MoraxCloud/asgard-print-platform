@@ -12,13 +12,16 @@ import {
   type BorderEdgeState, type ElementBorderSpec,
 } from '@worm-print-platform/core/designer'
 import type { DesignerStore } from './store'
+import { getElementPropertyGroup } from './element-definitions'
 
 /** 多选目标间字段值不一致的哨兵 */
 export const MIXED: unique symbol = Symbol('mixed')
 export type MixedOr<T> = T | typeof MIXED
 
-/** 支持字体/对齐等文本样式的元素类型（与 AppearanceGroup 的 isTextType 口径一致） */
-export const TEXT_TYPES = new Set(['text', 'longText'])
+/** 文字样式判据与属性面板同一真源：注册表 propertyGroup==='text'，声明 text 分组的插件与内置同权 */
+function isTextStyleType(type: string): boolean {
+  return getElementPropertyGroup(type) === 'text'
+}
 
 export interface FormatStylePatch {
   fontFamily?: string
@@ -133,7 +136,7 @@ export class FormatToolbar {
 
   /** 字体/字号/颜色/对齐仅对文本类元素生效 */
   private get textTargets(): RuntimeElement[] {
-    return this.selectedElements.filter(e => TEXT_TYPES.has(e.printElementType.type))
+    return this.selectedElements.filter(e => isTextStyleType(e.printElementType.type))
   }
 
   get fontEditable(): boolean {
@@ -479,7 +482,7 @@ export class FormatToolbar {
     const o = src.options
     const type = src.printElementType.type
     this.painterSnapshot = {
-      text: TEXT_TYPES.has(type)
+      text: isTextStyleType(type)
         ? Object.fromEntries(TEXT_KEYS.map(k => [k, o[k]])) as TextSnapshot
         : null,
       backgroundColor: o.backgroundColor,
@@ -506,7 +509,7 @@ export class FormatToolbar {
     if (!s || el.options.locked || el.id === this.painterSource) return false
     const o = el.options
     const type = el.printElementType.type
-    if (s.text && TEXT_TYPES.has(type)) {
+    if (s.text && isTextStyleType(type)) {
       const { fontFamily, ...rest } = s.text
       Object.assign(o, rest)
       // catalog-only：源字体非空且未在声明清单中时跳过该字段，目标保留原字体；

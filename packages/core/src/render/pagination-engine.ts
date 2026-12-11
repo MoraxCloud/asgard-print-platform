@@ -907,8 +907,9 @@ export function paginate(
       (sectionRank.get(a.elementId) ?? Number.MAX_SAFE_INTEGER)
       - (sectionRank.get(b.elementId) ?? Number.MAX_SAFE_INTEGER))
 
-    // 重复/固定元素物理告警：连续纸内容高无限，不会触发。
-    for (const el of [...topRepeated, ...bottomRepeated, ...fixedSorted]) {
+    // 重复元素物理告警：连续纸内容高无限，不会触发。
+    // 固定元素按浮动/绝对定位模型处理，刻意越界不置 overflow、也不出 overflowTop。
+    for (const el of [...topRepeated, ...bottomRepeated]) {
       const settle = rotatedSettlement(el, measuredElements)
       const offset = bottomRepeatedIds.has(el.id) ? 0 : isRepeatedEl(el) ? repeatOffset : 0
       if (settle.outerBottom + offset > contentHeight) page.overflow = true

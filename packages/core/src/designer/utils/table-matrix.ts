@@ -371,6 +371,42 @@ export function setRowType(
 }
 
 /**
+ * 批量设置闭区间 [r1, r2] 的行类型（选区覆盖的多行）。
+ * 单行委托 setRowType；多行先在深拷贝上按正序、倒序各试算一次——进表头需正序，
+ * 构造靠尾的表脚块与「汇总在小计之后」需倒序。全部行合法才把试算结果的类型与
+ * 重复设置回写真实行，任一行失败则整批不生效。数据行整表唯一，多行区间直接拒绝。
+ */
+export function setRowTypeRange(
+  rows: TableRow[], r1: number, r2: number, type: TableRowType,
+): string | null {
+  const start = Math.min(r1, r2)
+  const end = Math.max(r1, r2)
+  if (start === end) return setRowType(rows, start, type)
+  if (type === 'data') return tr('table.batchDataRow')
+
+  const indexes = Array.from({ length: end - start + 1 }, (_, i) => start + i)
+  type Attempt = { draft: TableRow[]; error: null } | { draft: null; error: string }
+  const attempt = (order: number[]): Attempt => {
+    const draft = deepClone(rows)
+    for (const index of order) {
+      const error = setRowType(draft, index, type)
+      if (error) return { draft: null, error }
+    }
+    return { draft, error: null }
+  }
+
+  const first = attempt(indexes)
+  const applied = first.error === null ? first : attempt([...indexes].reverse())
+  if (applied.error !== null) return first.error
+  for (const index of indexes) {
+    rows[index]!.type = applied.draft[index]!.type
+    if (applied.draft[index]!.repeatOnPage === undefined) delete rows[index]!.repeatOnPage
+    else rows[index]!.repeatOnPage = applied.draft[index]!.repeatOnPage
+  }
+  return null
+}
+
+/**
  * 统一设置表头区的「每页顶部重复」。
  * 多级表头的各行由 rowspan/colspan 连成结构整体，只勾选其中部分行会让续片表头被切在半截上，
  * 因此该开关作用于整个表头区（第 0 行起的连续 header 行）而非单行。

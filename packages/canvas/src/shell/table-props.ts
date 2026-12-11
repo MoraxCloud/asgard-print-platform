@@ -15,7 +15,7 @@ import {
   BORDER_LINE_STYLES,
   DEFAULT_BORDER,
   MIN_ROW_HEIGHT_MM,
-  setRowType, splitCells, imageFitOptions, resolveDesignImageSrc, barcodeBarWidthRecommendText, createDefaultOptions,
+  setRowTypeRange, splitCells, imageFitOptions, resolveDesignImageSrc, barcodeBarWidthRecommendText, createDefaultOptions,
   CELL_BORDER_APPLY_HINT_KEY, CELL_BORDER_APPLY_HINT_MULTI_KEY, CELL_BORDER_APPLY_HINT_MIXED_KEY,
 } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
@@ -122,7 +122,7 @@ const TEXT_FIT_OPTIONS: KeyedOption[] = [
 /** 多选占位项：禁用且用哨兵值，避免和「不指定/默认」这类真实空值撞车 */
 const MULTI_OPTION: KeyedOption = { value: '__multi__', labelKey: 'tableProps.k343', disabled: true }
 
-/** 行属性：行类型 / 行高 / 表头每页重复（作用于整个表头区） */
+/** 行属性：行类型（多行选区批量应用） / 行高 / 表头每页重复（作用于整个表头区） */
 export function tableRowGroup(ctx: ShellCtx, el: RuntimeElement): El {
   const s = ctx.store
   const sel = s.tableSelection
@@ -131,34 +131,57 @@ export function tableRowGroup(ctx: ShellCtx, el: RuntimeElement): El {
   if (!sel || !row) return group(ctx, 'table-row', tr(ctx, 'tableProps.k344'), 'Grid', [])
 
   const commit = (patch: Partial<ElementOptions>) => s.updateElement(el.id, patch)
+  const multi = sel.r1 !== sel.r2
+  const selected = rows.slice(sel.r1, sel.r2 + 1)
+  const sameType = selected.length > 0 && selected.every(r => r.type === selected[0]!.type)
+  // 多行选区：类型下拉以禁用的「多选」占位，各行一致时显示该类型
+  const typeValue = multi ? (sameType ? selected[0]!.type : '__multi__') : row.type
+  const typeOptions = localize(multi
+    ? [MULTI_OPTION, ...ROW_TYPE_OPTIONS.map(o => (o.value === 'data' ? { ...o, disabled: true } : o))]
+    : ROW_TYPE_OPTIONS, ctx)
+  // 重复开关按块级语义：单行取本行，多行只在类型一致时出现
+  const blockType = multi ? (sameType ? selected[0]!.type : null) : row.type
+
+  const commitType = (v: string) => {
+    if (v === MULTI_OPTION.value) return
+    const type = v as TableRowType
+    // 批量原子校验：任一行不合法整批不生效
+    const draft = JSON.parse(JSON.stringify(rows)) as TableRow[]
+    const err = setRowTypeRange(draft, sel.r1, sel.r2, type)
+    if (err) { window.alert(err); return }
+    // 与表格菜单 executeMatrix 同口径：先记历史再写真实行，undo 才能回到改前快照
+    s.recordHistory()
+    setRowTypeRange(rows, sel.r1, sel.r2, type)
+    s.updateElement(el.id, { tableRows: rows }, false)
+  }
 
   return group(ctx, 'table-row', tr(ctx, 'tableProps.k345'), 'Grid', [
     pdForm([
-      selectRow(tr(ctx, 'tableProps.k346'), row.type, localize(ROW_TYPE_OPTIONS, ctx), (v) => {
-        const err = setRowType(rows, sel.r1, v as TableRowType)
-        if (err) { window.alert(err); return }
-        commit({ tableRows: rows })
-      }, true),
-      h('div', { class: 'pd-field' }, [
+      // 多行时首项是禁用占位，必须用 plainSelect 显式赋 value，避免显示错项
+      selectRowPlain(tr(ctx, 'tableProps.k346'), typeValue, typeOptions, commitType, { full: true }),
+      // 行高是逐行属性：多行选区不提供批量行高，隐藏避免误以为作用于整段
+      multi ? '' : h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label', text: tr(ctx, 'tableProps.k347') }),
         stepper({
           value: row.height, min: MIN_ROW_HEIGHT_MM, max: 100, step: 0.5,
           onCommit: (v) => { row.height = v; commit({ tableRows: rows }) },
         }),
       ]),
-      row.type === 'header'
-        ? switchRow(tr(ctx, 'tableProps.k348'), row.repeatOnPage ?? false, (v) => {
+      blockType === 'header'
+        ? switchRow(tr(ctx, 'tableProps.k348'), multi
+          ? rows.some(r => r.type === 'header' && r.repeatOnPage === true)
+          : row.repeatOnPage ?? false, (v) => {
           setHeaderRepeat(rows, v)
           commit({ tableRows: rows })
         }, tr(ctx, HEADER_REPEAT_TIP_KEY))
-        : row.type === 'footer'
+        : blockType === 'footer'
           // 表脚是整块原子：开关状态取整块（任一脚行开启即视为开启），与 countRepeatFooter 同口径
           ? switchRow(tr(ctx, 'tableProps.k451'), rows.some(r => r.type === 'footer' && r.repeatOnPage === true), (v) => {
             setFooterRepeat(rows, v)
             commit({ tableRows: rows })
           }, tr(ctx, 'tableProps.k452'))
         : '',
-    ]),
+    ].filter(Boolean) as El[]),
   ])
 }
 

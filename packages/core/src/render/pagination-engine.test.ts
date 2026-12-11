@@ -726,6 +726,20 @@ describe('元素 fixed：每页保持首页设计位置', () => {
     expect(pages[1]!.sections).toContainEqual({ elementId: 'body', type: 'element', renderTop: 0 })
   })
 
+  it('固定元素刻意越界不置 overflow、不产生越界告警', () => {
+    const tpl = makeFreeTemplate([
+      freeEl('fixed', 270, 40, { fixed: true }),
+      freeEl('body', 0, 100),
+    ])
+    const pages = paginate(tpl, measureFree([
+      ['fixed', 40], ['body', 100],
+    ]))
+
+    expect(pages).toHaveLength(1)
+    expect(pages[0]!.overflow).toBeUndefined()
+    expect(pages[0]!.warnings ?? []).toEqual([])
+  })
+
   it('固定与每页重复同时开启时只按固定输出一次', () => {
     const tpl = makeFreeTemplate([
       freeEl('fixed', 100, 40, { fixed: true, repeatOnEveryPage: true }),

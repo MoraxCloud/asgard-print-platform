@@ -10,6 +10,12 @@ export default {
   <li><strong>Content padding for text and checkboxes</strong>: text, long text and labeled checkboxes gained a "Padding" group with four sides in mm. Text wrapping, auto-shrink and the checkbox box now use the reduced content box, consistently in the designer, preview/print, PDF and OFD.</li>
 </ul>
 
+<h3>Changed</h3>
+<ul>
+  <li><strong>Fixed elements now float on top</strong>: elements with "Fix on Every Page" and no explicit Z-Order are automatically placed above other elements; an explicit Z-Order still applies. A minimal hover help icon was added to the property row.</li>
+  <li><strong>Fixed elements excluded from overflow</strong>: intentional overflow of fixed elements no longer blocks output.</li>
+</ul>
+
 <h2>V1.6.8<small>(2026-12-09)</small></h2>
 
 <h3>Added</h3>
