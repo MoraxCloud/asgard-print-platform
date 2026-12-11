@@ -1,6 +1,7 @@
 // 复选框（checkboxLabel，单类型兼容纯方框与带标签）的纯逻辑单点：判真、几何、OFD 安全 SVG 与标签排版。
 // 出纸（html-generator）与画布（canvas shell）共用本文件，禁止任何一端再写一份坐标或线宽公式。
 
+import { contentBoxSize, resolveContentPadding } from './element-padding.js'
 import { pointsToMm } from '../unit-system.js'
 
 export type CheckboxCheckedStyle = 'check' | 'cross' | 'fill'
@@ -81,6 +82,11 @@ export interface CheckboxSizingFields {
   readonly fontSize?: number
   readonly checkboxSizeMode?: CheckboxSizeMode
   readonly checkboxSize?: number
+  /** 内容内边距（mm）：方框夹取容器是扣减后的内容盒 */
+  readonly contentPaddingTop?: number
+  readonly contentPaddingRight?: number
+  readonly contentPaddingBottom?: number
+  readonly contentPaddingLeft?: number
 }
 
 /** 作者是否显式改过方框尺寸（true → 画布/OFD 要下沉一层正方形，false → 沿用旧的"铺满元素盒"画法）。 */
@@ -89,15 +95,23 @@ export function isCheckboxSizeOverridden(o: CheckboxSizingFields): boolean {
     || o.checkboxSizeMode === 'fontSize'
 }
 
-/** 三端从元素 options 直接取尺寸，避免各自复制一份 mode/fontSize 读取逻辑。 */
+/**
+ * 三端从元素 options 直接取尺寸，避免各自复制一份 mode/fontSize 读取逻辑。
+ * 夹取容器是内容盒：先扣 contentPadding*，方框绝不会超出内边距后的可用区域。
+ */
 export function resolveCheckboxBoxSizeFromOptions(
   variant: 'box' | 'label',
   o: CheckboxSizingFields,
 ): CheckboxBoxSize {
+  const content = contentBoxSize(
+    typeof o.width === 'number' ? o.width : 0,
+    typeof o.height === 'number' ? o.height : 0,
+    resolveContentPadding(o),
+  )
   return resolveCheckboxBoxSize({
     variant,
-    width: typeof o.width === 'number' ? o.width : 0,
-    height: typeof o.height === 'number' ? o.height : 0,
+    width: content.width,
+    height: content.height,
     fontSizePt: typeof o.fontSize === 'number' ? o.fontSize : undefined,
     checkboxSizeMode: o.checkboxSizeMode === 'fontSize' ? 'fontSize' : undefined,
     checkboxSize: typeof o.checkboxSize === 'number' ? o.checkboxSize : undefined,

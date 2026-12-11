@@ -18,6 +18,7 @@ import {
   resolveCheckboxGeometry,
   resolveCheckboxLabelLayout,
   resolveCheckboxSvgSpec,
+  resolveContentPadding,
   resolveFontDeclaration,
   selectNearestFontFile,
   type ExportInput,
@@ -514,18 +515,25 @@ function buildNodeFallbackPages(
       if (type === 'checkboxLabel') {
         const label = String(o.formatter ?? o.testData ?? '')
         const isEmpty = label.trim() === ''
+        // 内容盒：内边距落在元素框内，方框/标签整体在内容盒里排布（与 HTML 出纸同口径）
+        const padding = resolveContentPadding(o)
+        const cx = xMm + padding.left
+        const cy = yMm + padding.top
+        const cw = Math.max(0, wMm - padding.left - padding.right)
+        const ch = Math.max(0, hMm - padding.top - padding.bottom)
         // 边长走 core 单点：显式 mm > 跟随字号 > 旧口径，三端一致
         const boxEdgeMm = resolveCheckboxBoxSizeFromOptions(isEmpty ? 'box' : 'label', o).edgeMm
         const layout = isEmpty ? undefined : resolveCheckboxLabelLayout({
-          width: wMm, height: hMm, label,
+          width: cw, height: ch, label,
           labelGap: typeof o.labelGap === 'number' ? o.labelGap : undefined,
           labelPosition: o.labelPosition === 'right' ? 'right' : 'left',
           boxEdgeMm,
         })
-        const boxW = layout ? layout.boxSize : (isCheckboxSizeOverridden(o) ? boxEdgeMm : wMm)
-        const boxH = layout ? layout.boxSize : (isCheckboxSizeOverridden(o) ? boxEdgeMm : hMm)
-        const boxX = layout && layout.order[0] === 'label' ? xMm + wMm - boxW : xMm
-        const boxY = yMm + (hMm - boxH) / 2
+        // 纯方框未显式改尺寸时方框即内容盒；设了内边距就下沉到内容盒内
+        const boxW = layout ? layout.boxSize : (isCheckboxSizeOverridden(o) ? boxEdgeMm : cw)
+        const boxH = layout ? layout.boxSize : (isCheckboxSizeOverridden(o) ? boxEdgeMm : ch)
+        const boxX = layout && layout.order[0] === 'label' ? cx + cw - boxW : cx
+        const boxY = cy + (ch - boxH) / 2
         const bw = Number(o.boxBorderWidth ?? 0.75)
         const bc = parseCssColor(o.boxBorderColor) ?? { r: 51, g: 51, b: 51, a: 1 }
         const hasBorder = String(o.boxBorderStyle ?? 'solid') !== 'none' && Number.isFinite(bw) && bw > 0
@@ -549,7 +557,7 @@ function buildNodeFallbackPages(
         }
         const geometry = resolveCheckboxGeometry({
           variant: layout ? 'label' : 'box',
-          width: wMm, height: hMm,
+          width: cw, height: ch,
           // 标签模式方框恒为 core 解析出的正方形；纯方框模式仅显式改过尺寸时按边长收窄
           boxEdgeMm: layout ? layout.boxSize : (isCheckboxSizeOverridden(o) ? boxEdgeMm : undefined),
           checkedPadding: typeof o.checkedPadding === 'number' ? o.checkedPadding : 0.6,
@@ -574,8 +582,8 @@ function buildNodeFallbackPages(
         if (layout) {
           commands.push({
             kind: 'textLine', text: label,
-            xMm: layout.order[0] === 'box' ? boxX + boxW + layout.gap : xMm,
-            yMm, widthMm: layout.labelWidth, heightMm: hMm,
+            xMm: layout.order[0] === 'box' ? boxX + boxW + layout.gap : cx,
+            yMm: cy, widthMm: layout.labelWidth, heightMm: ch,
             fontFamily: String(o.fontFamily ?? ''), fontSizePt: Number(o.fontSize ?? 12),
             fontWeight: o.fontWeight === 'bold' ? 700 : 400,
             color: parseCssColor(o.color) ?? { r: 51, g: 51, b: 51, a: 1 },
@@ -667,10 +675,15 @@ function buildNodeFallbackPages(
       const lines = rawText.split(/\r?\n/).filter(l => l.trim().length > 0)
       const fontSizePt = Number(o._fitFontSize ?? o.fontSize ?? 12)
       const stepMm = ptToMm(fontSizePt) * 1.35
+      // 文本内容内边距：只对支持该字段的 text/longText 生效，换行与行盒都在内容盒内起排
+      const textPadding = type === 'text' || type === 'longText' ? resolveContentPadding(o) : undefined
+      const contentX = xMm + (textPadding?.left ?? 0)
+      const contentY = yMm + (textPadding?.top ?? 0)
+      const contentWidth = Math.max(0, wMm - (textPadding?.left ?? 0) - (textPadding?.right ?? 0))
       for (let li = 0; li < lines.length; li++) {
         commands.push({
-          kind: 'textLine', text: lines[li]!, xMm, yMm: yMm + li * stepMm,
-          widthMm: wMm, heightMm: stepMm, fontFamily: String(o.fontFamily ?? ''),
+          kind: 'textLine', text: lines[li]!, xMm: contentX, yMm: contentY + li * stepMm,
+          widthMm: contentWidth, heightMm: stepMm, fontFamily: String(o.fontFamily ?? ''),
           fontSizePt, fontWeight: o.fontWeight === 'bold' ? 700 : 400,
           color: parseCssColor(o.color) ?? { r: 51, g: 51, b: 51, a: 1 },
           opacity: 1, elementId: el.id,

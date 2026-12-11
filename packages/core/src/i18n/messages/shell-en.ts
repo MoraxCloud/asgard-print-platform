@@ -615,4 +615,10 @@ export const shellEn: Record<string, string> = {
   'propertyPanel.k351': "An explicit edge overrides the size mode; it never exceeds the container height and is centered vertically",
   'propertyPanel.k353': "Box background",
   'propertyPanel.k354': "Border here draws the checkbox box only; the border in Border & Background applies to the whole element, same as text",
+  'propertyPanel.k355': "Padding",
+  'propertyPanel.k356': "Top padding (mm)",
+  'propertyPanel.k357': "Right padding (mm)",
+  'propertyPanel.k358': "Bottom padding (mm)",
+  'propertyPanel.k359': "Left padding (mm)",
+  'propertyPanel.k360': "Padding applies to the content box inside the border: text wrapping, auto-shrink and the checkbox box all use the reduced area. 0 or empty means unset",
 };

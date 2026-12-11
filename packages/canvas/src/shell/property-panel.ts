@@ -12,6 +12,7 @@ import {
   resolveElementBorderDisplay, setElementBorderEdgeVisible, setElementBorderField, BORDER_LINE_STYLES,
   ELEMENT_BORDER_APPLY_HINT_KEY,
   resolveFlowColumns, resolveFlowGapX, resolveFlowLayoutMode, resolveFlowMaxSpan, resolveFlowPadding, resolveFlowRowHeight, suggestFlowColumns,
+  resolveContentPadding,
   resolveCellGroupMode, matchKeywords,
   isCheckedValue, resolveCheckboxGeometry, resolveLabelCheckboxEdgeMm,
   getElementCapabilities,
@@ -505,6 +506,36 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
       gateItem(ctx, 'bb-bg-color', field(tr(ctx, 'propertyPanel.k287'), colorTrigger(o.backgroundColor, v => patch({ backgroundColor: v }), tr(ctx, 'propertyPanel.k288')), undefined, reset('backgroundColor', 'bb-bg-color'))),
     ]),
   ]))
+
+  // 内容内边距：作用于边框内的内容盒（文字换行/自动缩小与复选框方框都按扣减后的区域结算）。
+  // 复选框仅复合模式（有标签）可调；纯方框不提供入口，存量字段仍由出纸端按内容盒生效。
+  const checkboxHasLabel = type === 'checkboxLabel' && String(o.formatter ?? o.testData ?? '').trim() !== ''
+  if (type === 'text' || type === 'longText' || checkboxHasLabel) {
+    const padding = resolveContentPadding(o)
+    const commitPadding = (key: 'contentPaddingTop' | 'contentPaddingRight' | 'contentPaddingBottom' | 'contentPaddingLeft', v: number) =>
+      patch({ [key]: typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined })
+    rows.push(group(ctx, 'content-padding', tr(ctx, 'propertyPanel.k355'), 'Padding', [
+      h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
+        gateItem(ctx, 'cp-top', field(tr(ctx, 'propertyPanel.k356'), stepper({
+          value: padding.top || undefined, min: 0, max: 100, step: 0.5,
+          onCommit: v => commitPadding('contentPaddingTop', v),
+        }))),
+        gateItem(ctx, 'cp-right', field(tr(ctx, 'propertyPanel.k357'), stepper({
+          value: padding.right || undefined, min: 0, max: 100, step: 0.5,
+          onCommit: v => commitPadding('contentPaddingRight', v),
+        }))),
+        gateItem(ctx, 'cp-bottom', field(tr(ctx, 'propertyPanel.k358'), stepper({
+          value: padding.bottom || undefined, min: 0, max: 100, step: 0.5,
+          onCommit: v => commitPadding('contentPaddingBottom', v),
+        }))),
+        gateItem(ctx, 'cp-left', field(tr(ctx, 'propertyPanel.k359'), stepper({
+          value: padding.left || undefined, min: 0, max: 100, step: 0.5,
+          onCommit: v => commitPadding('contentPaddingLeft', v),
+        }))),
+        h('p', { class: 'pd-hint', text: tr(ctx, 'propertyPanel.k360') }),
+      ]),
+    ]))
+  }
 
   rows.push(paginationGroup(ctx, el))
 

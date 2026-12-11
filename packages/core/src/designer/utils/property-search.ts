@@ -221,6 +221,16 @@ export const PROPERTY_REGISTRY: PropertyGroupDef[] = [
     ],
   },
   {
+    group: 'content-padding',
+    groupLabel: '内边距',
+    items: [
+      { key: 'cp-top', keywords: ['上内边距', '内边距', '顶边距', 'contentpaddingtop'] },
+      { key: 'cp-right', keywords: ['右内边距', '内边距', '右边距', 'contentpaddingright'] },
+      { key: 'cp-bottom', keywords: ['下内边距', '内边距', '底边距', 'contentpaddingbottom'] },
+      { key: 'cp-left', keywords: ['左内边距', '内边距', '左边距', 'contentpaddingleft'] },
+    ],
+  },
+  {
     group: 'binding',
     groupLabel: '字段绑定',
     items: [

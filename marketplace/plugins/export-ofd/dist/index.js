@@ -30,6 +30,7 @@ import {
   resolveCheckboxGeometry,
   resolveCheckboxLabelLayout,
   resolveCheckboxSvgSpec,
+  resolveContentPadding,
   resolveFontDeclaration,
   selectNearestFontFile
 } from "@worm-print-platform/core";
@@ -1623,19 +1624,24 @@ function buildNodeFallbackPages(artifact, options, emitWarning) {
       if (type === "checkboxLabel") {
         const label = String(o.formatter ?? o.testData ?? "");
         const isEmpty = label.trim() === "";
+        const padding = resolveContentPadding(o);
+        const cx = xMm + padding.left;
+        const cy = yMm + padding.top;
+        const cw = Math.max(0, wMm - padding.left - padding.right);
+        const ch = Math.max(0, hMm - padding.top - padding.bottom);
         const boxEdgeMm = resolveCheckboxBoxSizeFromOptions(isEmpty ? "box" : "label", o).edgeMm;
         const layout = isEmpty ? void 0 : resolveCheckboxLabelLayout({
-          width: wMm,
-          height: hMm,
+          width: cw,
+          height: ch,
           label,
           labelGap: typeof o.labelGap === "number" ? o.labelGap : void 0,
           labelPosition: o.labelPosition === "right" ? "right" : "left",
           boxEdgeMm
         });
-        const boxW = layout ? layout.boxSize : isCheckboxSizeOverridden(o) ? boxEdgeMm : wMm;
-        const boxH = layout ? layout.boxSize : isCheckboxSizeOverridden(o) ? boxEdgeMm : hMm;
-        const boxX = layout && layout.order[0] === "label" ? xMm + wMm - boxW : xMm;
-        const boxY = yMm + (hMm - boxH) / 2;
+        const boxW = layout ? layout.boxSize : isCheckboxSizeOverridden(o) ? boxEdgeMm : cw;
+        const boxH = layout ? layout.boxSize : isCheckboxSizeOverridden(o) ? boxEdgeMm : ch;
+        const boxX = layout && layout.order[0] === "label" ? cx + cw - boxW : cx;
+        const boxY = cy + (ch - boxH) / 2;
         const bw = Number(o.boxBorderWidth ?? 0.75);
         const bc = parseCssColor(o.boxBorderColor) ?? { r: 51, g: 51, b: 51, a: 1 };
         const hasBorder = String(o.boxBorderStyle ?? "solid") !== "none" && Number.isFinite(bw) && bw > 0;
@@ -1669,8 +1675,8 @@ function buildNodeFallbackPages(artifact, options, emitWarning) {
         }
         const geometry = resolveCheckboxGeometry({
           variant: layout ? "label" : "box",
-          width: wMm,
-          height: hMm,
+          width: cw,
+          height: ch,
           // 标签模式方框恒为 core 解析出的正方形；纯方框模式仅显式改过尺寸时按边长收窄
           boxEdgeMm: layout ? layout.boxSize : isCheckboxSizeOverridden(o) ? boxEdgeMm : void 0,
           checkedPadding: typeof o.checkedPadding === "number" ? o.checkedPadding : 0.6,
@@ -1699,10 +1705,10 @@ function buildNodeFallbackPages(artifact, options, emitWarning) {
           commands.push({
             kind: "textLine",
             text: label,
-            xMm: layout.order[0] === "box" ? boxX + boxW + layout.gap : xMm,
-            yMm,
+            xMm: layout.order[0] === "box" ? boxX + boxW + layout.gap : cx,
+            yMm: cy,
             widthMm: layout.labelWidth,
-            heightMm: hMm,
+            heightMm: ch,
             fontFamily: String(o.fontFamily ?? ""),
             fontSizePt: Number(o.fontSize ?? 12),
             fontWeight: o.fontWeight === "bold" ? 700 : 400,
@@ -1815,13 +1821,17 @@ function buildNodeFallbackPages(artifact, options, emitWarning) {
       const lines = rawText.split(/\r?\n/).filter((l) => l.trim().length > 0);
       const fontSizePt = Number(o._fitFontSize ?? o.fontSize ?? 12);
       const stepMm = ptToMm(fontSizePt) * 1.35;
+      const textPadding = type === "text" || type === "longText" ? resolveContentPadding(o) : void 0;
+      const contentX = xMm + (textPadding?.left ?? 0);
+      const contentY = yMm + (textPadding?.top ?? 0);
+      const contentWidth = Math.max(0, wMm - (textPadding?.left ?? 0) - (textPadding?.right ?? 0));
       for (let li = 0; li < lines.length; li++) {
         commands.push({
           kind: "textLine",
           text: lines[li],
-          xMm,
-          yMm: yMm + li * stepMm,
-          widthMm: wMm,
+          xMm: contentX,
+          yMm: contentY + li * stepMm,
+          widthMm: contentWidth,
           heightMm: stepMm,
           fontFamily: String(o.fontFamily ?? ""),
           fontSizePt,

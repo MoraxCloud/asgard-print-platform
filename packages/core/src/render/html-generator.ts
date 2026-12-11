@@ -61,6 +61,11 @@ import { assetSpecKey } from '../print/assets.js'
 import { getElementPlugin } from '../designer/element-plugin-registry.js'
 import { resolveAssetUrl } from './asset-url.js'
 import {
+  contentPaddingCss,
+  hasContentPadding,
+  resolveContentPadding,
+} from './element-padding.js'
+import {
   isCheckedValue,
   isCheckboxSizeOverridden,
   resolveCheckboxBoxSizeFromOptions,
@@ -559,6 +564,13 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
       if (e) style += `border-${side}:${e.borderWidth} ${e.borderStyle} ${e.borderColor};`
     }
   }
+  // 内容内边距只服务「框内有内容」的文本类与复选框；形状/条码/图片等不消费（quietZone 或 fit 自行留白）
+  const contentPadding = type === 'text' || type === 'longText' || type === 'checkboxLabel'
+    ? resolveContentPadding(opts)
+    : undefined
+  if (contentPadding && hasContentPadding(contentPadding)) {
+    style += `padding:${contentPaddingCss(contentPadding)};`
+  }
   // 元素级旋转：测量趟不转（实测高须是设计盒高，分页才不假溢出）。
   // 用 CSS 独立属性 rotate（绕默认 transform-origin 即盒中心），不占 style.transform——设计器拖拽写 transform，两者互不覆盖。
   // 条码/二维码的放行档由 resolveElementRotation 单点结算（低 dpi 斜角吸附直角，见 rotation.ts）。
@@ -614,8 +626,8 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
         const edgeMm = resolveCheckboxBoxSizeFromOptions('box', opts).edgeMm
         const radiusCss = `border-radius:${box.borderRadius};`
         let outerStyle = `${style}box-sizing:border-box;display:flex;align-items:center;justify-content:center;`
-        // 有元素边框时方框必须下沉内层：外层承载元素边框与元素背景，避免同一 div 上两圈 border 互相覆盖
-        const sink = overridden || elBorders !== null
+        // 有元素边框或内边距时方框必须下沉内层：外层承载元素边框/背景/内边距，避免同一 div 上两圈 border 互相覆盖
+        const sink = overridden || elBorders !== null || (contentPadding !== undefined && hasContentPadding(contentPadding))
         const svg = checkboxSvgMarkup('box', opts, edgeMm)
         if (!sink) {
           // 旧口径：元素盒就是方框，边框/圆角/背景/勾全部落外层，与改前逐字一致

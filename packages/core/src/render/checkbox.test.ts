@@ -8,6 +8,7 @@ import {
   migrateCheckboxLegacyOptions,
   resolveCheckboxBorder,
   resolveCheckboxBoxSize,
+  resolveCheckboxBoxSizeFromOptions,
   resolveCheckboxGeometry,
   resolveCheckboxLabelLayout,
   resolveCheckboxSvgSpec,
@@ -97,6 +98,39 @@ describe('复选框：方框尺寸策略', () => {
     expect(g.boxWidthMm).toBe(4)
     expect(g.boxHeightMm).toBe(4)
     expect(g.sizeMm).toBeCloseTo(4 - 1.2, 10)
+  })
+})
+
+describe('复选框：内边距夹取内容盒', () => {
+  it('label 旧口径取内容盒高度（元素高扣上下内边距）', () => {
+    expect(resolveCheckboxBoxSizeFromOptions('label', {
+      width: 20, height: 3.5, contentPaddingTop: 1, contentPaddingBottom: 1,
+    }).edgeMm).toBe(1.5)
+  })
+
+  it('fontSize 模式同样被内容盒高度夹取', () => {
+    expect(resolveCheckboxBoxSizeFromOptions('label', {
+      width: 20, height: 3.5, checkboxSizeMode: 'fontSize', fontSize: 10,
+      contentPaddingTop: 1, contentPaddingBottom: 1,
+    }).edgeMm).toBe(1.5)
+  })
+
+  it('显式 mm 也按内容盒高度夹取，不突破内容盒', () => {
+    expect(resolveCheckboxBoxSizeFromOptions('label', {
+      width: 20, height: 3.5, checkboxSize: 5, contentPaddingTop: 1, contentPaddingBottom: 1,
+    }).edgeMm).toBe(1.5)
+  })
+
+  it('纯方框旧口径取内容盒短边（宽 2、高 2.5 → 2）', () => {
+    expect(resolveCheckboxBoxSizeFromOptions('box', {
+      width: 6, height: 3.5, contentPaddingLeft: 2, contentPaddingRight: 2,
+      contentPaddingTop: 0.5, contentPaddingBottom: 0.5,
+    }).edgeMm).toBe(2)
+  })
+
+  it('无内边距时与元素盒口径逐字一致（存量零变化）', () => {
+    expect(resolveCheckboxBoxSizeFromOptions('label', { width: 20, height: 8 }).edgeMm).toBe(8)
+    expect(resolveCheckboxBoxSizeFromOptions('box', { width: 6, height: 3.5 }).edgeMm).toBe(3.5)
   })
 })
 

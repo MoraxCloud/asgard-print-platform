@@ -4,6 +4,13 @@ export default {
   id: 'changelog',
   title: '更新记录',
   content: `
+<h2>待发布</h2>
+
+<h3>新增</h3>
+<ul>
+  <li><strong>文本与复选框内容内边距</strong>：文本、长文本与带标签的复选框新增「内边距」组，四边按 mm 设置；文字换行与自动缩小、复选框方框都按扣减后的内容盒结算，设计器、预览 / 打印、PDF 与 OFD 同口径。</li>
+</ul>
+
 <h2>V1.6.8<small>(2026-12-09)</small></h2>
 
 <h3>新增</h3>

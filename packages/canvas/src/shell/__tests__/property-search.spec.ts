@@ -111,7 +111,7 @@ describe('property-search 门控（对照 filteredGroups / matchedKeys / searchi
   it('未搜索：所有分组可见（标题与 Vue 3 轨的 PropertyGroup title 逐字一致）', () => {
     const { host } = paint()
     expect(visibleGroups(host)).toEqual(
-      ['内容', '位置与尺寸', '外观', '边框与背景', '分页配置', '高级设置'],
+      ['内容', '位置与尺寸', '外观', '边框与背景', '内边距', '分页配置', '高级设置'],
     )
   })
 
@@ -136,6 +136,12 @@ describe('property-search 门控（对照 filteredGroups / matchedKeys / searchi
       'ps-left', 'ps-top', 'ps-width', 'ps-height',
       'ps-margin-top', 'ps-margin-right', 'ps-margin-bottom', 'ps-margin-left',
     ])
+  })
+
+  it('「内边距」：文本只留内边距分组及其四个字段', () => {
+    const { host } = paint('text', '内边距')
+    expect(visibleGroups(host)).toEqual(['内边距'])
+    expect(visibleItemKeys(host)).toEqual(['cp-top', 'cp-right', 'cp-bottom', 'cp-left'])
   })
 
   it('「外边距」：只显示四个外边距字段', () => {
@@ -179,7 +185,7 @@ describe('property-search 门控（对照 filteredGroups / matchedKeys / searchi
   it('h 描述的节点在 DOM 上带 data-prop-group 标记，供定点更新使用', () => {
     const { host } = paint()
     const groups = Array.from(host.querySelectorAll<HTMLElement>('.property-group')).map(g => g.dataset.propGroup)
-    expect(groups).toEqual(['binding', 'position-size', 'appearance', 'border-bg', 'pagination', 'advanced'])
+    expect(groups).toEqual(['binding', 'position-size', 'appearance', 'border-bg', 'content-padding', 'pagination', 'advanced'])
   })
 })
 

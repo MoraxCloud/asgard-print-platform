@@ -83,6 +83,13 @@ export {
 } from './render/rotation.js'
 export type { RotatedAabb } from './render/rotation.js'
 export {
+  resolveContentPadding,
+  hasContentPadding,
+  contentBoxSize,
+  contentPaddingCss,
+} from './render/element-padding.js'
+export type { ContentPadding, ContentPaddingFields } from './render/element-padding.js'
+export {
   CHECKBOX_PATHS,
   CHECKBOX_TRUTHY_VALUES,
   CHECKBOX_DEFAULT_FONT_SIZE_PT,

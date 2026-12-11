@@ -27,7 +27,13 @@ import {
   CHECKBOX_LABEL_DEFAULT_VERTICAL_ALIGN,
 } from '@worm-print-platform/core/designer'
 import type { RuntimeElement } from '@worm-print-platform/core/designer'
-import { resolveCanvasFontFamily, safeEval } from '@worm-print-platform/core'
+import {
+  contentPaddingCss,
+  hasContentPadding,
+  resolveCanvasFontFamily,
+  resolveContentPadding,
+  safeEval,
+} from '@worm-print-platform/core'
 import type { PrintFontDeclaration } from '@worm-print-platform/core'
 import { h } from '../core/h'
 import { getPluginElement } from '../core/plugin'
@@ -44,11 +50,19 @@ import { renderFlowListElement } from './flow-list'
 const V_ALIGN_FLEX: Record<string, string> = { top: 'flex-start', middle: 'center', bottom: 'flex-end' }
 const H_ALIGN_FLEX: Record<string, string> = { left: 'flex-start', center: 'center', right: 'flex-end' }
 
+/** 内容内边距只服务「框内有内容」的文本类与复选框；与出纸端同一类型白名单 */
+function elementContentPadding(el: RuntimeElement) {
+  const type = el.printElementType.type
+  if (type !== 'text' && type !== 'longText' && type !== 'checkboxLabel') return undefined
+  return resolveContentPadding(el.options)
+}
+
 /** 元素几何与边框（对齐 BaseElement.elementStyle） */
 export function elementStyle(el: RuntimeElement): Record<string, string> {
   const o = el.options
   const margin = resolveElementMargins(o)
   const borders = resolveElementBorder(el.printElementType.type, o)
+  const contentPadding = elementContentPadding(el)
   const borderStyles: Record<string, string> = {}
   if (borders?.all) {
     borderStyles.border = `${borders.all.borderWidth} ${borders.all.borderStyle} ${borders.all.borderColor}`
@@ -74,6 +88,10 @@ export function elementStyle(el: RuntimeElement): Record<string, string> {
     ...(margin.left !== 0 ? { marginLeft: `${margin.left}mm` } : {}),
     zIndex: String(o.zIndex || 'auto'),
     ...borderStyles,
+    // 内边距统一落外层框：内容层 100% 填充内容盒，与出纸端逐字同口径
+    ...(contentPadding && hasContentPadding(contentPadding)
+      ? { padding: contentPaddingCss(contentPadding), boxSizing: 'border-box' }
+      : {}),
     // 元素级旋转：与 BaseElement/出纸端同一 CSS 独立属性 rotate（排除类型、码类低档吸附直角）
     ...rotateStyleRecord(el),
   }
@@ -110,10 +128,7 @@ export function textLikeStyle(el: RuntimeElement, fonts?: readonly PrintFontDecl
     overflow: autoHeight ? 'visible' : 'hidden',
     ...(isLong
       ? { wordBreak: 'break-all', textIndent: o.longTextIndent ? `${o.longTextIndent}em` : '0' }
-      : {
-          textDecoration: o.textDecoration || 'none',
-          padding: `${o.contentPaddingTop || 0}mm ${o.contentPaddingRight || 0}mm ${o.contentPaddingBottom || 0}mm ${o.contentPaddingLeft || 0}mm`,
-        }),
+      : { textDecoration: o.textDecoration || 'none' }),
   }
   if (resolveElementNowrap(o)) {
     style.whiteSpace = 'nowrap'
@@ -212,7 +227,10 @@ function checkboxLabelContent(el: RuntimeElement, host?: ContentHost) {
   // 显式尺寸或有元素边框时下沉一层，外层承载元素边框/背景，方框边框/圆角/背景画在正方形上
   if (label.trim() === '') {
     const edgeMm = resolveCheckboxBoxSizeFromOptions('box', o).edgeMm
+    const padding = elementContentPadding(el)
+    // 有元素边框或内边距时方框必须下沉内层：外层承载元素边框/背景/内边距（与出纸端同一判据）
     const sink = isCheckboxSizeOverridden(o) || resolveElementBorder(el.printElementType.type, o) !== null
+      || (padding !== undefined && hasContentPadding(padding))
     const svg = checkboxSvg(el, 'box')
     const shell = { display: 'flex', alignItems: 'center', justifyContent: 'center' }
     if (!sink) {

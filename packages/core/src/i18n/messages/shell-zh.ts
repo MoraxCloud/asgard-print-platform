@@ -615,4 +615,10 @@ export const shellZh = {
   'propertyPanel.k351': "填写显式边长后优先于尺寸模式；边长不超过容器高度，并在元素盒内垂直居中",
   'propertyPanel.k353': "方框背景色",
   'propertyPanel.k354': "此处边框只画勾选方框；「边框与背景」组的边框作用于整个元素，与文本一致",
+  'propertyPanel.k355': "内边距",
+  'propertyPanel.k356': "上内边距 (mm)",
+  'propertyPanel.k357': "右内边距 (mm)",
+  'propertyPanel.k358': "下内边距 (mm)",
+  'propertyPanel.k359': "左内边距 (mm)",
+  'propertyPanel.k360': "内边距作用于边框内的内容盒：文字换行与自动缩小、复选框方框都按扣减后的可用区域结算；0 或留空即未设置",
 };
