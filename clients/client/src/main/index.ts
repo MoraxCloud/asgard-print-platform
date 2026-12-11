@@ -1,8 +1,8 @@
 // 应用入口：单实例 → 加载配置/日志 → 渲染池 → 打印引擎 → 回环 HTTP+WS 服务（含 /mcp）→ 托盘驻留。
-import { app, Menu } from 'electron'
+import { app, Menu, dialog, shell } from 'electron'
 import { join } from 'node:path'
 import { APP_ID } from '@worm-print-platform/core/client'
-import { normalizeLocale, setLocale } from '@worm-print-platform/core/i18n'
+import { normalizeLocale, setLocale, t } from '@worm-print-platform/core/i18n'
 
 import { ConfigStore, generatePairingToken } from './config.js'
 import { loadLocalePack, resolveLocalePackPath } from './locale-pack.js'
@@ -21,11 +21,18 @@ import { checkAccess } from './security.js'
 import { makeMessageHandler } from './protocol-handler.js'
 import { createTray } from './tray.js'
 import { MainWindowManager } from './main-window.js'
-import { applyAutoStart } from './auto-start.js'
+import { ensureAutoStart } from './auto-start.js'
 import { TEST_TEMPLATE } from './test-template.js'
 
 let quitting = false
 let mainWindow: MainWindowManager | null = null
+
+/** 各平台「开机自启 / 登录项」设置页；Linux 无统一入口，返回 undefined 表示不跳转 */
+function autoStartSettingsUrl(platform: NodeJS.Platform): string | undefined {
+  if (platform === 'darwin') return 'x-apple.systempreferences:com.apple.LoginItems-Settings.extension'
+  if (platform === 'win32') return 'ms-settings:startupapps'
+  return undefined
+}
 
 const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
@@ -157,10 +164,36 @@ if (!gotLock) {
         quit: () => app.quit(),
       })
 
-      applyAutoStart(app, configStore.current.autoStart, logger)
       logger.info('客户端启动完成', { port: actualPort, version: app.getVersion() })
       // 绿色版启动即打开设置窗口（应用同时驻留托盘，关闭窗口仅隐藏）
       mainWindow.show()
+
+      // 安装后默认开启开机自启；首次启动若系统未授权，弹窗请求授权并引导到设置页（只问一次）
+      void ensureAutoStart({
+        host: app,
+        enabled: configStore.current.autoStart,
+        prompted: configStore.current.autoStartPrompted,
+        logger,
+        confirmGrant: async () => {
+          const { response } = await dialog.showMessageBox({
+            type: 'question',
+            buttons: [t('client.autoStart.grant'), t('client.autoStart.notNow')],
+            defaultId: 0,
+            cancelId: 1,
+            title: t('client.autoStart.title'),
+            message: t('client.autoStart.message'),
+            detail: t('client.autoStart.detail'),
+            noLink: true,
+          })
+          return response === 0
+        },
+        openSettings: () => {
+          const url = autoStartSettingsUrl(process.platform)
+          if (url) return shell.openExternal(url)
+        },
+        markPrompted: () => configStore.update({ autoStartPrompted: true }),
+        decline: () => configStore.update({ autoStart: false }),
+      })
 
       app.on('before-quit', e => {
         if (quitting) return

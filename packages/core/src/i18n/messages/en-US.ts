@@ -56,6 +56,11 @@ export const enUS: Partial<LocaleMessages> = {
   'diagnostic.multiTemplate.pageLabelNamed': 'Page {index} "{name}"',
   'diagnostic.multiTemplate.pageLabelPlain': 'Page {index}',
 
+  'client.autoStart.title': 'Auto-start authorization',
+  'client.autoStart.message': 'Auto-start is not active because the system has not granted this app permission to run at login.',
+  'client.autoStart.detail': 'Open system settings to allow this app to run at login? Choosing "Not now" will turn off auto-start.',
+  'client.autoStart.grant': 'Grant',
+  'client.autoStart.notNow': 'Not now',
   'client.cancelled': 'Connection cancelled',
   'client.invalidToken': 'Invalid pairing token or unauthorized source',
   'client.notRunning': 'No running print client found (default port range probed). Please start the client',

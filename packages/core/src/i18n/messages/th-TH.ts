@@ -56,6 +56,11 @@ export const thTH: Partial<LocaleMessages> = {
   'diagnostic.multiTemplate.pageLabelNamed': 'หน้า {index} "{name}"',
   'diagnostic.multiTemplate.pageLabelPlain': 'หน้า {index}',
 
+  'client.autoStart.title': 'การอนุญาตเริ่มอัตโนมัติ',
+  'client.autoStart.message': 'การเริ่มอัตโนมัติยังไม่ทำงาน เนื่องจากระบบยังไม่อนุญาตให้แอปทำงานเมื่อเข้าสู่ระบบ',
+  'client.autoStart.detail': 'ต้องการเปิดการตั้งค่าระบบเพื่ออนุญาตให้แอปเริ่มอัตโนมัติหรือไม่? การเลือก "ยังไม่" จะปิดการเริ่มอัตโนมัติ',
+  'client.autoStart.grant': 'อนุญาต',
+  'client.autoStart.notNow': 'ยังไม่',
   'client.cancelled': 'ยกเลิกการเชื่อมต่อแล้ว',
   'client.invalidToken': 'โทเค็นการจับคู่ไม่ถูกต้องหรือแหล่งที่มาไม่ได้รับอนุญาต',
   'client.notRunning': 'ไม่พบไคลเอนต์การพิมพ์ที่ทำงานอยู่ (ตรวจสอบช่วงพอร์ตเริ่มต้นแล้ว) กรุณาเริ่มไคลเอนต์',

@@ -62,6 +62,11 @@ export const zhCN = {
   'diagnostic.multiTemplate.pageLabelPlain': '第 {index} 页',
 
   // 桌面客户端连接
+  'client.autoStart.title': '开机自启授权',
+  'client.autoStart.message': '开机自启未生效，当前系统尚未授予本应用开机自启权限。',
+  'client.autoStart.detail': '是否前往系统设置手动允许本应用开机自启？选择「暂不」将关闭开机自启。',
+  'client.autoStart.grant': '去授权',
+  'client.autoStart.notNow': '暂不',
   'client.cancelled': '连接已取消',
   'client.invalidToken': '配对 token 无效或来源未授权',
   'client.notRunning': '未发现运行中的打印客户端（已探测默认端口区间），请确认客户端已启动',
