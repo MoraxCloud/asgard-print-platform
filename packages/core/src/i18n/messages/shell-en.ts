@@ -339,6 +339,8 @@ export const shellEn: Record<string, string> = {
   'propertyPanel.k325': "Element properties",
   'propertyPanel.k326': "Page properties",
   'propertyPanel.k327': "Select an element on the canvas",
+  'propertyPanel.multiSelectedCount': "{count} elements selected (batch position & size)",
+  'propertyPanel.mixed': "Mixed",
   'propertyPanel.k328': "Custom properties",
   'propertySearch.k328': "Search properties...",
   'propertySearch.k329': "Search properties",

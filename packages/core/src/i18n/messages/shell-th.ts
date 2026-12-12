@@ -339,6 +339,8 @@ export const shellTh: Record<string, string> = {
   'propertyPanel.k325': "คุณสมบัติองค์ประกอบ",
   'propertyPanel.k326': "คุณสมบัติหน้ากระดาษ",
   'propertyPanel.k327': "เลือกองค์ประกอบบนพื้นที่ทำงาน",
+  'propertyPanel.multiSelectedCount': "เลือกแล้ว {count} องค์ประกอบ (แก้ไขตำแหน่งและขนาดพร้อมกัน)",
+  'propertyPanel.mixed': "หลายค่า",
   'propertyPanel.k328': "คุณสมบัติที่กำหนดเอง",
   'propertySearch.k328': "ค้นหาคุณสมบัติ...",
   'propertySearch.k329': "ค้นหาคุณสมบัติ",

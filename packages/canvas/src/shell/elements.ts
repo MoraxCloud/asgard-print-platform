@@ -449,7 +449,7 @@ function resolveDynamicDesignElement(el: RuntimeElement, data: Record<string, an
   return { el: hidden ? el : { ...el, options }, hidden }
 }
 
-export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement) {
+export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement, hideHandles = false) {
   const s = ctx.store
   const selected = s.selectedIds.has(el.id)
   const previewed = s.previewIds.has(el.id)
@@ -466,7 +466,7 @@ export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement) {
   })]
   // Vue 3 轨 BaseElement：拖拽中元素变淡（.drag-ghost）并叠加虚线副本框（.drag-preview）
   if (s.draggingIds.has(el.id)) children.push(h('div', { class: 'drag-preview' }))
-  if (selected) {
+  if (selected && !hideHandles) {
     children.push(h('div', { class: 'resize-handles' }, RESIZE_POINTS.map((p: string) => h('div', {
       class: `resize-handle handle-${p}`,
       dataset: { point: p, elId: el.id },

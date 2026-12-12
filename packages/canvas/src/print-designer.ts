@@ -2,9 +2,9 @@
 // 状态在 core/store.ts，格式栏语义在 core/format.ts，DOM 结构在 shell/*。
 // 类名与 print-canvas 对齐的原因见 shell/controls.ts 顶部说明。
 import {
-  calcResizeRect, computeFitScale, computeAdsorb, findMainCell, FIT_SCALE_MIN_PERCENT,
-  generateId, getPaperDimensions, getZoneRects, MIN_SCALE_PERCENT, mmToPx, nextWheelScale,
-  pxToMm, resolveElementBoxes, scaleTableMatrix,
+  calcMultiResizeRects, calcResizeRect, computeFitScale, computeAdsorb, computeResizeAdsorb, computeUnionRect,
+  findMainCell, FIT_SCALE_MIN_PERCENT, generateId, getPaperDimensions, getZoneRects, MIN_SCALE_PERCENT,
+  mmToPx, nextWheelScale, pxToMm, resolveElementBoxes, scaleTableMatrix,
 } from '@worm-print-platform/core/designer'
 import {
   buildFontFaceCss,
@@ -141,6 +141,8 @@ interface DragState {
   movedPositions: Map<string, { left: number; top: number }>
   zone: 'header' | 'content' | 'footer'
   moved: boolean
+  /** 多选状态下按下已选元素时暂缓收窄选中集，若松手前未拖动则在 mouseup 时收窄为单选 */
+  keepMultiPending?: boolean
 }
 
 interface TableResizeSnapshot {
@@ -151,12 +153,17 @@ interface TableResizeSnapshot {
 }
 
 interface ResizeState {
-  id: string
-  point: string
+  ids: string[]
+  zone: 'header' | 'content' | 'footer'
+  point: ResizePoint
   startX: number
   startY: number
+  /** 单选为元素起始矩形，多选为选区联合包围盒起始矩形 */
   origin: { left: number; top: number; width: number; height: number }
-  tableSnapshot?: TableResizeSnapshot
+  /** 多选缩放时各成员的起始矩形 */
+  itemOrigins: Map<string, { left: number; top: number; width: number; height: number }>
+  /** 单选或多选包含表格时各表格的起始矩阵快照 */
+  tableSnapshots: Map<string, TableResizeSnapshot>
 }
 
 export class PrintDesignerElement extends HTMLElement {
@@ -1091,8 +1098,8 @@ export class PrintDesignerElement extends HTMLElement {
       node.style.top = `${el.options.top}mm`
       node.style.width = `${el.options.width}mm`
       node.style.height = `${el.options.height}mm`
-      // 表格整体缩放时定点同步列宽/行高/列宽手柄，实现实时等比跟手且松手零跳变
-      if (this.resize?.id === el.id && this.resize.tableSnapshot) {
+      // 单选或多选表格缩放时定点同步列宽/行高/列宽手柄，实现实时等比跟手且松手零跳变
+      if (this.resize?.tableSnapshots.has(el.id)) {
         const widths = el.options.tableColWidths ?? []
         widths.forEach((w, i) => {
           const col = node.querySelector<HTMLElement>(`colgroup col:nth-child(${i + 1})`)
@@ -1115,6 +1122,23 @@ export class PrintDesignerElement extends HTMLElement {
     // 本包直接改 style.left/top，故拖拽中显式不更新角标，保持与 Vue 3 轨同一显示口径。
     if (label && sel && !this.drag) {
       label.textContent = positionLabel(sel.options)
+    }
+    for (const boxNode of Array.from(this.root.querySelectorAll<HTMLElement>('.multi-select-box'))) {
+      const zone = boxNode.dataset.multiSelectZone
+      const selectedInZone = this.store.elements.filter(
+        e => this.store.selectedIds.has(e.id) && !e.options.locked && (e.zone || 'content') === zone,
+      )
+      const unionBox = selectedInZone.length >= 2 ? computeUnionRect(selectedInZone.map(e => e.options)) : null
+      if (!unionBox) {
+        boxNode.remove()
+        continue
+      }
+      boxNode.style.left = `${unionBox.left}mm`
+      boxNode.style.top = `${unionBox.top}mm`
+      boxNode.style.width = `${unionBox.width}mm`
+      boxNode.style.height = `${unionBox.height}mm`
+      const mLabel = boxNode.querySelector<HTMLElement>('.multi-position-label')
+      if (mLabel) mLabel.textContent = positionLabel(unionBox)
     }
   }
 
@@ -1158,6 +1182,7 @@ export class PrintDesignerElement extends HTMLElement {
         break
       case 'guide-remove': s.removeGuide(arg as string); break
       case 'resize-start': this.beginResize(arg as { event: MouseEvent; id: string; point: string }); break
+      case 'multi-resize-start': this.beginMultiResize(arg as { event: MouseEvent; zone: 'header' | 'content' | 'footer'; point: string }); break
       case 'element-mousedown': {
         const a = arg as { event: MouseEvent; id: string }
         if (a.event.button === 0 && this.isDoubleTap(`el:${a.id}`, a.event)) {
@@ -1392,9 +1417,10 @@ export class PrintDesignerElement extends HTMLElement {
     ev.stopPropagation()
     const el = s.elements.find(e => e.id === arg.id)
     if (!el) return
-    // Vue 3 轨 BaseElement.onMouseDown：`emit('select', id, e.ctrlKey || e.metaKey)`，
-    // 增选键是 Ctrl/⌘ 而非 Shift；普通点击走整组选中，且已选中的成员也要重算（Ctrl 点击可取消选中）
-    s.selectElement(el.id, ev.ctrlKey || ev.metaKey)
+    // 多选状态下直接拖动任一已选元素时保留多选集，参照 FastReport 联动拖拽；
+    // 单选 / 未选中 / Ctrl(⌘) 增减选仍按原口径重算选中集。
+    const keepMulti = s.selectedIds.size > 1 && s.selectedIds.has(el.id) && !ev.ctrlKey && !ev.metaKey && !ev.altKey
+    if (!keepMulti) s.selectElement(el.id, ev.ctrlKey || ev.metaKey)
     if (el.options.locked) return
     // Alt+拖拽只复制被点中的那一个元素（Vue 3 轨 BaseElement 的 alt 分支不带动同组）
     const ids = ev.altKey ? [el.id] : s.dragIds(el.id)
@@ -1407,6 +1433,7 @@ export class PrintDesignerElement extends HTMLElement {
       ids, primary: el.id, altKey: ev.altKey, movedPositions: new Map(),
       startX: ev.clientX, startY: ev.clientY, origin,
       zone: (el.zone || 'content') as DragState['zone'], moved: false,
+      keepMultiPending: keepMulti,
     }
     // Vue 3 轨的 useDrag 在 mousedown 即置 isDragging，元素立刻变淡并叠虚线框
     s.draggingIds = new Set(ids)
@@ -1459,29 +1486,71 @@ export class PrintDesignerElement extends HTMLElement {
     }, 300)
   }
 
+  private captureTableSnapshot(el: RuntimeElement, zoneRect: ZoneRectPt): TableResizeSnapshot | undefined {
+    if (el.printElementType.type !== 'table') return undefined
+    return {
+      tableColWidths: [...(el.options.tableColWidths ?? [])],
+      tableRows: (el.options.tableRows ?? []).map(r => ({ ...r })),
+      zoneRect,
+      maxWidth: zoneRect.width,
+    }
+  }
+
   private beginResize(arg: { event: MouseEvent; id: string; point: string }) {
     const ev = arg.event
     ev.stopPropagation()
     const el = this.store.elements.find(e => e.id === arg.id)
     if (!el || el.options.locked) return
-    let tableSnapshot: TableResizeSnapshot | undefined
-    if (el.printElementType.type === 'table') {
-      const zoneRects = getZoneRects(this.store.templateData)
-      const zoneRect = zoneRects[el.zone || 'content']
-      tableSnapshot = {
-        tableColWidths: [...(el.options.tableColWidths ?? [])],
-        tableRows: (el.options.tableRows ?? []).map(r => ({ ...r })),
-        zoneRect,
-        maxWidth: zoneRect.width,
-      }
-    }
+    const zone = (el.zone || 'content') as ResizeState['zone']
+    const zoneRect = getZoneRects(this.store.templateData)[zone]
+    const origin = { left: el.options.left, top: el.options.top, width: el.options.width, height: el.options.height }
+    const tableSnapshots = new Map<string, TableResizeSnapshot>()
+    const snap = this.captureTableSnapshot(el, zoneRect)
+    if (snap) tableSnapshots.set(el.id, snap)
     this.resize = {
-      id: arg.id, point: arg.point, startX: ev.clientX, startY: ev.clientY,
-      origin: { left: el.options.left, top: el.options.top, width: el.options.width, height: el.options.height },
-      tableSnapshot,
+      ids: [el.id],
+      zone,
+      point: arg.point as ResizePoint,
+      startX: ev.clientX,
+      startY: ev.clientY,
+      origin,
+      itemOrigins: new Map([[el.id, origin]]),
+      tableSnapshots,
     }
     // Vue 3 轨的缩放复用同一条 drag-start/drag-stop 链：结束时也要归区
     this.store.dragStart()
+  }
+
+  private beginMultiResize(arg: { event: MouseEvent; zone: 'header' | 'content' | 'footer'; point: string }) {
+    const ev = arg.event
+    if (ev.button !== 0) return
+    ev.stopPropagation()
+    const s = this.store
+    const targets = s.elements.filter(
+      e => s.selectedIds.has(e.id) && !e.options.locked && (e.zone || 'content') === arg.zone,
+    )
+    if (targets.length < 2) return
+    const unionBox = computeUnionRect(targets.map(e => e.options))
+    if (!unionBox) return
+    const zoneRect = getZoneRects(s.templateData)[arg.zone]
+    const itemOrigins = new Map<string, { left: number; top: number; width: number; height: number }>()
+    const tableSnapshots = new Map<string, TableResizeSnapshot>()
+    for (const el of targets) {
+      itemOrigins.set(el.id, { left: el.options.left, top: el.options.top, width: el.options.width, height: el.options.height })
+      const snap = this.captureTableSnapshot(el, zoneRect)
+      if (snap) tableSnapshots.set(el.id, snap)
+    }
+    this.resize = {
+      ids: targets.map(e => e.id),
+      zone: arg.zone,
+      point: arg.point as ResizePoint,
+      startX: ev.clientX,
+      startY: ev.clientY,
+      origin: unionBox,
+      itemOrigins,
+      tableSnapshots,
+    }
+    s.dragStart()
   }
 
   private beginZoneResize(arg: { event: MouseEvent; zone: 'header' | 'footer' }) {
@@ -1683,14 +1752,21 @@ export class PrintDesignerElement extends HTMLElement {
       if (this.drag) {
         const { dx, dy } = dmm(ev.clientX - this.drag.startX, ev.clientY - this.drag.startY)
         if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) this.drag.moved = true
-        const first = s.elements.find(e => e.id === this.drag!.primary)
-        const movingBox = first && resolveElementBoxes(first.options).margin
-        const rect = first && movingBox && {
-          id: first.id,
-          left: (this.drag.origin.get(first.id)?.left ?? 0) + dx,
-          top: (this.drag.origin.get(first.id)?.top ?? 0) + dy,
-          width: movingBox.width,
-          height: movingBox.height,
+        const originBoxes: { left: number; top: number; width: number; height: number }[] = []
+        for (const id of this.drag.ids) {
+          const item = s.elements.find(e => e.id === id)
+          const o = this.drag.origin.get(id)
+          if (!item || !o) continue
+          const mb = resolveElementBoxes(item.options).margin
+          originBoxes.push({ left: o.left, top: o.top, width: mb.width, height: mb.height })
+        }
+        const unionOrigin = computeUnionRect(originBoxes)
+        const rect = unionOrigin && {
+          id: this.drag.ids.length === 1 ? this.drag.primary : '__multi_drag__',
+          left: unionOrigin.left + dx,
+          top: unionOrigin.top + dy,
+          width: unionOrigin.width,
+          height: unionOrigin.height,
         }
         let snapped: { left: number; top: number } | null = null
         if (rect && s.snapToGrid !== false) {
@@ -1698,22 +1774,25 @@ export class PrintDesignerElement extends HTMLElement {
             .filter(e => !this.drag!.ids.includes(e.id) && (e.zone || 'content') === this.drag!.zone)
             .map(e => ({ id: e.id, ...resolveElementBoxes(e.options).margin }))
           const zone = zoneRectsMM(s.templateData, s.paperSize)[this.drag.zone]
-          const result = computeAdsorb(rect, others, this.manualGuides()) as AdsorbLike
+          const result = computeAdsorb(rect, others, this.manualGuides(zone)) as AdsorbLike
           snapped = { left: result.left, top: result.top }
-          s.adsorbGuides = (result.lines ?? []).filter((l: AlignLine) =>
-            l.position >= 0 && l.position <= (l.type === 'vertical' ? zone.width : zone.height))
+          s.adsorbGuides = (result.lines ?? [])
+            .filter((l: AlignLine) => l.position >= 0 && l.position <= (l.type === 'vertical' ? zone.width : zone.height))
+            .map((l: AlignLine) => ({
+              ...l,
+              position: l.type === 'vertical' ? l.position + zone.left : l.position + zone.top,
+            }))
           // Vue 3 轨的 requestAdsorb：位置被修正即发生吸附，在元素中心闪一次高亮点
           if (snapped.left !== rect.left || snapped.top !== rect.top) {
-            this.flashSnapIndicator(snapped.left + rect.width / 2, snapped.top + rect.height / 2)
+            this.flashSnapIndicator(zone.left + snapped.left + rect.width / 2, zone.top + snapped.top + rect.height / 2)
           }
         } else {
           s.adsorbGuides = []
         }
         // Vue 3 轨的 useDrag 直接取吸附后的绝对坐标（newLeft = result.left），位移是「修正后坐标 - 起始坐标」；
         // 若写成 snapped - rect 就只剩吸附修正量、丢掉 dx，元素会被钉死在原位拖不动
-        const base = first ? this.drag.origin.get(first.id) : undefined
-        const offsetX = snapped && base ? snapped.left - base.left : dx
-        const offsetY = snapped && base ? snapped.top - base.top : dy
+        const offsetX = snapped && unionOrigin ? snapped.left - unionOrigin.left : dx
+        const offsetY = snapped && unionOrigin ? snapped.top - unionOrigin.top : dy
         for (const id of this.drag.ids) {
           const o = this.drag.origin.get(id)
           if (!o) continue
@@ -1723,58 +1802,143 @@ export class PrintDesignerElement extends HTMLElement {
           s.livePatch(id, next)
         }
         this.patchElementDom()
-        if (s.adsorbGuides.length) this.paintGuidesOnly()
+        this.paintGuidesOnly()
       } else if (this.resize) {
         const { dx, dy } = dmm(ev.clientX - this.resize.startX, ev.clientY - this.resize.startY)
-        const point = this.resize.point as ResizePoint
+        const point = this.resize.point
         const origin = this.resize.origin
         // 与 Vue 3 轨的 useResize 同一纯函数（含 3.5mm 下限、不做取整），避免两侧落点坐标有微差
-        const rect = calcResizeRect(point, origin, dx, dy, 3.5, 3.5)
-        if (this.resize.tableSnapshot) {
-          const snap = this.resize.tableSnapshot
-          const rightAnchor = origin.left + origin.width
-          const bottomAnchor = origin.top + origin.height
-          const isWest = point.includes('w')
-          const isEast = point.includes('e')
-          const isNorth = point.includes('n')
-          const isSouth = point.includes('s')
+        let rect = calcResizeRect(point, origin, dx, dy, 3.5, 3.5)
 
-          // 钳制顺序：calcResizeRect 3.5mm → 当前区边界约束（保证中心点不跨区）→ 矩阵下限 → maxWidth
-          const availW = isWest
-            ? rightAnchor
-            : isEast
-              ? snap.zoneRect.width - origin.left
-              : origin.width
-          const availH = isNorth
-            ? bottomAnchor
-            : isSouth
-              ? snap.zoneRect.height - origin.top
-              : origin.height
-          const targetW = Math.min(rect.width, Math.max(origin.width, availW))
-          const targetH = Math.min(rect.height, Math.max(origin.height, availH))
-
-          const scaled = scaleTableMatrix(snap, targetW, targetH, snap.maxWidth)
-          const left = isWest ? Math.round((rightAnchor - scaled.width) * 10) / 10 : origin.left
-          const top = isNorth ? Math.round((bottomAnchor - scaled.height) * 10) / 10 : origin.top
-          const patch: Partial<ElementOptions> = {
-            left,
-            top,
-            width: scaled.width,
-            height: scaled.height,
-            tableColWidths: scaled.tableColWidths,
-            tableRows: scaled.tableRows,
+        if (s.snapToGrid !== false) {
+          const zone = zoneRectsMM(s.templateData, s.paperSize)[this.resize.zone]
+          const others = s.elements
+            .filter(e => !this.resize!.ids.includes(e.id) && (e.zone || 'content') === this.resize!.zone)
+            .map(e => ({ id: e.id, ...resolveElementBoxes(e.options).margin }))
+          const singleEl = this.resize.ids.length === 1
+            ? s.elements.find(e => e.id === this.resize!.ids[0])
+            : undefined
+          const movingMargin = singleEl
+            ? resolveElementBoxes({ ...singleEl.options, ...rect }).margin
+            : null
+          const snapInput = singleEl && movingMargin
+            ? { id: singleEl.id, ...movingMargin }
+            : { id: '__multi_resize__', ...rect }
+          const mPadLeft = movingMargin ? rect.left - movingMargin.left : 0
+          const mPadTop = movingMargin ? rect.top - movingMargin.top : 0
+          const mPadW = movingMargin ? movingMargin.width - rect.width : 0
+          const mPadH = movingMargin ? movingMargin.height - rect.height : 0
+          const res = computeResizeAdsorb(
+            point,
+            snapInput,
+            others,
+            this.manualGuides(zone),
+            { minWidth: 3.5 + mPadW, minHeight: 3.5 + mPadH },
+          )
+          const snappedRect = {
+            left: res.left + mPadLeft,
+            top: res.top + mPadTop,
+            width: Math.max(3.5, res.width - mPadW),
+            height: Math.max(3.5, res.height - mPadH),
           }
-          s.livePatch(this.resize.id, patch)
+          const didSnap = Math.abs(snappedRect.left - rect.left) > 1e-6
+            || Math.abs(snappedRect.top - rect.top) > 1e-6
+            || Math.abs(snappedRect.width - rect.width) > 1e-6
+            || Math.abs(snappedRect.height - rect.height) > 1e-6
+          rect = snappedRect
+          s.adsorbGuides = res.lines
+            .filter((l: AlignLine) => l.position >= 0 && l.position <= (l.type === 'vertical' ? zone.width : zone.height))
+            .map((l: AlignLine) => ({
+              ...l,
+              position: l.type === 'vertical' ? l.position + zone.left : l.position + zone.top,
+            }))
+          if (didSnap) {
+            this.flashSnapIndicator(zone.left + rect.left + rect.width / 2, zone.top + rect.top + rect.height / 2)
+          }
         } else {
-          const patch: Partial<ElementOptions> = {
-            left: rect.left,
-            top: rect.top,
-            width: rect.width,
-            height: rect.height,
+          s.adsorbGuides = []
+        }
+
+        if (this.resize.ids.length === 1) {
+          const singleId = this.resize.ids[0]!
+          const tableSnap = this.resize.tableSnapshots.get(singleId)
+          if (tableSnap) {
+            const rightAnchor = origin.left + origin.width
+            const bottomAnchor = origin.top + origin.height
+            const isWest = point.includes('w')
+            const isEast = point.includes('e')
+            const isNorth = point.includes('n')
+            const isSouth = point.includes('s')
+
+            // 钳制顺序：calcResizeRect 3.5mm → 吸附 → 当前区边界约束（保证中心点不跨区）→ 矩阵下限 → maxWidth
+            const availW = isWest
+              ? rightAnchor
+              : isEast
+                ? tableSnap.zoneRect.width - origin.left
+                : origin.width
+            const availH = isNorth
+              ? bottomAnchor
+              : isSouth
+                ? tableSnap.zoneRect.height - origin.top
+                : origin.height
+            const targetW = Math.min(rect.width, Math.max(origin.width, availW))
+            const targetH = Math.min(rect.height, Math.max(origin.height, availH))
+
+            const scaled = scaleTableMatrix(tableSnap, targetW, targetH, tableSnap.maxWidth)
+            const left = isWest ? Math.round((rightAnchor - scaled.width) * 10) / 10 : origin.left
+            const top = isNorth ? Math.round((bottomAnchor - scaled.height) * 10) / 10 : origin.top
+            const patch: Partial<ElementOptions> = {
+              left,
+              top,
+              width: scaled.width,
+              height: scaled.height,
+              tableColWidths: scaled.tableColWidths,
+              tableRows: scaled.tableRows,
+            }
+            s.livePatch(singleId, patch)
+          } else {
+            const patch: Partial<ElementOptions> = {
+              left: rect.left,
+              top: rect.top,
+              width: rect.width,
+              height: rect.height,
+            }
+            s.livePatch(singleId, patch)
           }
-          s.livePatch(this.resize.id, patch)
+        } else {
+          const items = this.resize.ids
+            .map(id => {
+              const o = this.resize!.itemOrigins.get(id)
+              return o ? { id, ...o } : null
+            })
+            .filter((x): x is { id: string; left: number; top: number; width: number; height: number } => !!x)
+          const nextMap = calcMultiResizeRects(point, origin, items, dx, dy, 3.5, 3.5, rect)
+          for (const [id, r] of nextMap) {
+            const tableSnap = this.resize.tableSnapshots.get(id)
+            if (tableSnap) {
+              const scaled = scaleTableMatrix(tableSnap, r.width, r.height, tableSnap.maxWidth)
+              const patch: Partial<ElementOptions> = {
+                left: r.left,
+                top: r.top,
+                width: scaled.width,
+                height: scaled.height,
+                tableColWidths: scaled.tableColWidths,
+                tableRows: scaled.tableRows,
+              }
+              s.livePatch(id, patch)
+            } else {
+              const patch: Partial<ElementOptions> = {
+                left: r.left,
+                top: r.top,
+                width: r.width,
+                height: r.height,
+              }
+              s.livePatch(id, patch)
+            }
+          }
         }
         this.patchElementDom()
+        this.paintGuidesOnly()
       }
     }
     const onUp = () => {
@@ -1802,6 +1966,8 @@ export class PrintDesignerElement extends HTMLElement {
         this.store.dragStop()
         // 未移动也要撤掉 mousedown 时挂上的拖拽态（Vue 3 轨 的 isDragging 在 mouseup 归 false）
         if (wasDragging) { this.store.draggingIds = new Set(); this.syncDragGhost() }
+        // 多选状态下单击未拖动某个已选元素，松手时收窄为仅选中该元素（参照 FastReport）
+        if (d?.keepMultiPending && !d.moved) this.store.selectElement(d.primary, false)
       }
     }
     // 外点关闭下拉与右键菜单（shadow 内节点用 composedPath 判定）
@@ -1863,12 +2029,15 @@ export class PrintDesignerElement extends HTMLElement {
     this.hoverTipEl = null
   }
 
-  private manualGuides() {
+  /** 将纸面坐标的手动参考线换算为指定区域局部坐标（mm） */
+  private manualGuides(zone?: { left: number; top: number }) {
+    const ox = zone?.left ?? 0
+    const oy = zone?.top ?? 0
     const v: number[] = []
     const hd: number[] = []
     for (const g of this.store.templateData.guides ?? []) {
-      if (g.type === 'vertical') v.push(g.position)
-      else hd.push(g.position)
+      if (g.type === 'vertical') v.push(g.position - ox)
+      else hd.push(g.position - oy)
     }
     return { vertical: v, horizontal: hd }
   }
@@ -1931,9 +2100,17 @@ export class PrintDesignerElement extends HTMLElement {
     const tag = t?.tagName
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
     this.format.handlePainterKeydown(e)
-    // 与 Vue 3 轨 useKeyboard 同口径：方向键 Shift=10mm / Ctrl=0.5mm / 默认 1mm
+    // 与 Vue 3 轨 useKeyboard 同口径：方向键 Shift=10mm / Ctrl=0.5mm / 默认 1mm；
+    // Alt+方向键（Alt+Shift=10mm）或 Ctrl+Shift+方向键（0.5mm）批量调节选中元素尺寸（参照 FastReport）
     if (e.key.startsWith('Arrow')) {
       e.preventDefault()
+      if (e.altKey || (e.ctrlKey && e.shiftKey)) {
+        const step = e.altKey && e.shiftKey ? 10 : e.ctrlKey && e.shiftKey ? 0.5 : 1
+        const dw = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
+        const dh = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
+        s.resizeSelected(dw, dh)
+        return
+      }
       const step = e.shiftKey ? 10 : e.ctrlKey ? 0.5 : 1
       const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
       const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0

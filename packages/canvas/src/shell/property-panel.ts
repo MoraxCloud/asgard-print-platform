@@ -681,10 +681,54 @@ function customPane(ctx: ShellCtx, el: RuntimeElement, custom: PluginPropertyTab
   }, [content])
 }
 
+/** 计算多个选中元素的公共数值：全部一致时返回该值，不一致返回 undefined（显示多值占位） */
+function sharedNumericValue(els: readonly RuntimeElement[], pick: (el: RuntimeElement) => number): number | undefined {
+  if (!els.length) return undefined
+  const first = pick(els[0]!)
+  for (let i = 1; i < els.length; i++) {
+    if (Math.abs(pick(els[i]!) - first) > 1e-6) return undefined
+  }
+  return first
+}
+
+/**
+ * 多选属性台：参照 FastReport Object Inspector 语义，
+ * 展示选中数量并支持批量绝对赋值位置/尺寸（单条历史记录；表格自动按比例同步列宽/行高矩阵）。
+ */
+function multiElementPane(ctx: ShellCtx, els: readonly RuntimeElement[]) {
+  const s = ctx.store
+  const ids = els.map(e => e.id)
+  const mixed = tr(ctx, 'propertyPanel.mixed')
+  const patchAll = (p: Partial<RuntimeElement['options']>) => s.updateElements(ids, p)
+  const leftVal = sharedNumericValue(els, e => e.options.left)
+  const topVal = sharedNumericValue(els, e => e.options.top)
+  const widthVal = sharedNumericValue(els, e => e.options.width)
+  const heightVal = sharedNumericValue(els, e => e.options.height)
+
+  return h('div', { class: 'property-content multi-select-panel' }, [
+    h('p', {
+      class: 'pd-hint multi-select-summary',
+      text: tr(ctx, 'propertyPanel.multiSelectedCount', { count: els.length }),
+    }),
+    group(ctx, 'position-size', tr(ctx, 'propertyPanel.k185'), 'Location', [
+      h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
+        h('div', { class: 'position-grid' }, [
+          gateItem(ctx, 'ps-left', numField(ctx, 'X', leftVal, v => patchAll({ left: v }), { min: 0, placeholder: leftVal === undefined ? mixed : undefined })),
+          gateItem(ctx, 'ps-top', numField(ctx, 'Y', topVal, v => patchAll({ top: v }), { min: 0, placeholder: topVal === undefined ? mixed : undefined })),
+          gateItem(ctx, 'ps-width', numField(ctx, 'W', widthVal, v => patchAll({ width: v }), { min: 3.5, placeholder: widthVal === undefined ? mixed : undefined })),
+          gateItem(ctx, 'ps-height', numField(ctx, 'H', heightVal, v => patchAll({ height: v }), { min: 3.5, placeholder: heightVal === undefined ? mixed : undefined })),
+        ]),
+      ]),
+    ]),
+  ])
+}
+
 export function renderPropertyPanel(ctx: ShellCtx) {
   const s = ctx.store
   const st = ctx.state
-  const el = s.selectedElement
+  const selectedEls = s.selectedElements
+  const isMulti = selectedEls.length > 1
+  const el = isMulti ? null : s.selectedElement
   // 有插件 UI 且 hasProperties 通过时，页签表第一项为「自定义属性」（Vue 3 轨 同口径）
   const customTab = el ? getPluginPropertyTab(el) : undefined
   if (st.propCollapsed) {
@@ -710,7 +754,8 @@ export function renderPropertyPanel(ctx: ShellCtx) {
     ])
   }
   // 无选中恒回「页面属性」；插件 UI 消失（如 hasProperties 变 false）时回退「元素属性」
-  const tab = !el ? 'page' : st.propTab === 'custom' && !customTab ? 'element' : st.propTab
+  const hasSelection = isMulti || !!el
+  const tab = !hasSelection ? 'page' : st.propTab === 'custom' && !customTab ? 'element' : st.propTab
   return h('div', { class: 'property-panel' }, [
     h('div', { class: 'prop-head' }, [
       h('span', { class: 'prop-title', text: tr(ctx, 'propertyPanel.k323') }),
@@ -742,10 +787,12 @@ export function renderPropertyPanel(ctx: ShellCtx) {
         class: 'pd-tab-pane', role: 'tabpanel',
         dataset: { pane: 'prop:element' },
         style: tab === 'element' ? '' : { display: 'none' },
-      }, el
-        // canvas：元素页签内先渲染 PropertySearch，再是 .property-content 分组们
-        ? [renderPropertySearch(ctx), elementPane(ctx, el)]
-        : [h('p', { class: 'pd-empty', text: tr(ctx, 'propertyPanel.k327') })]),
+      }, isMulti
+        ? [renderPropertySearch(ctx), multiElementPane(ctx, selectedEls)]
+        : el
+          // canvas：元素页签内先渲染 PropertySearch，再是 .property-content 分组们
+          ? [renderPropertySearch(ctx), elementPane(ctx, el)]
+          : [h('p', { class: 'pd-empty', text: tr(ctx, 'propertyPanel.k327') })]),
       h('div', {
         class: 'pd-tab-pane', role: 'tabpanel',
         dataset: { pane: 'prop:page' },

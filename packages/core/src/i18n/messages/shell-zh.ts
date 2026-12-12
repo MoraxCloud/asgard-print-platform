@@ -339,6 +339,8 @@ export const shellZh = {
   'propertyPanel.k325': "元素属性",
   'propertyPanel.k326': "页面属性",
   'propertyPanel.k327': "请在画布中选择一个元素",
+  'propertyPanel.multiSelectedCount': "已选中 {count} 个元素（批量编辑位置与尺寸）",
+  'propertyPanel.mixed': "多值",
   'propertyPanel.k328': "自定义属性",
   'propertySearch.k328': "搜索属性...",
   'propertySearch.k329': "搜索属性",
