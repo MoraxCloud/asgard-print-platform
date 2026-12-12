@@ -7,13 +7,17 @@ import { CANVAS_UNCHANGED_TOKENS } from '../theme-tokens'
 
 const CSS = readFileSync(resolve(process.cwd(), '../core/src/styles/theme.css'), 'utf8')
 
+function bodyOf(css: string, selector: string): string {
+  const spaced = css.indexOf(`${selector} {`)
+  const at = spaced >= 0 ? spaced : css.indexOf(`${selector}{`)
+  if (at < 0) throw new Error(`缺少 ${selector} 块`)
+  const open = css.indexOf('{', at)
+  const close = css.indexOf('}', open)
+  return css.slice(open + 1, close)
+}
+
 function selectorBody(selector: string): string {
-  const spaced = CSS.indexOf(`${selector} {`)
-  const at = spaced >= 0 ? spaced : CSS.indexOf(`${selector}{`)
-  if (at < 0) throw new Error(`theme.css 缺少 ${selector} 块`)
-  const open = CSS.indexOf('{', at)
-  const close = CSS.indexOf('}', open)
-  return CSS.slice(open + 1, close)
+  return bodyOf(CSS, selector)
 }
 
 function declarations(body: string): Map<string, string> {
@@ -183,4 +187,18 @@ describe('theme.css 单一真源', () => {
     expect(light.has('--pd-space-3')).toBe(false)
     expect(light.get('--pd-space-2')).toBe('2px')
   })
+})
+
+it('canvas 派生样式从 theme.css 同步 :host 与 .designer-container', () => {
+  const derived = readFileSync(resolve(process.cwd(), 'src/styles/designer.css'), 'utf8')
+  const merged = (pattern: RegExp) => new Map(
+    [...derived.matchAll(pattern)].flatMap(m => [...declarations(m[1])]),
+  )
+  const host = merged(/:host\s*\{([\s\S]*?)\}/g)
+  const container = merged(/\.designer-container\s*\{([\s\S]*?)\}/g)
+  for (const [token, value] of light) {
+    expect(host.get(token), `:host 缺少 ${token}`).toBe(value)
+    expect(container.get(token), `.designer-container 缺少 ${token}`).toBe(value)
+  }
+  expect(derived).not.toMatch(/--pd-space-1\s*:/)
 })
