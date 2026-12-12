@@ -191,7 +191,7 @@ export interface ElementRect {
 // ─── Excel 风格表格矩阵模型 ───
 
 /** 表格行类型：header 标题 / data 数据（全表唯一） / subtotal 当前页小计（每页末尾） / footer 表脚（整块原子） / summary 整表汇总 */
-export type TableRowType = 'header' | 'data' | 'subtotal' | 'footer' | 'summary'
+export type TableRowType = 'header' | 'data' | 'grid' | 'subtotal' | 'footer' | 'summary'
 
 /** 单边边框样式 */
 export interface TableCellBorder {
@@ -213,6 +213,8 @@ export type TableCellType = 'text' | 'barcode' | 'qrcode' | 'image'
 
 /** 单元格 */
 export interface TableCell {
+  /** 单格记录的跨列上限，缺省为循环区宽度 */
+  gridMaxSpan?: number
   id: string
   formatter?: string          // 表达式模板：data 行 {field}；subtotal/summary 行 {MONEY(SUM(field))}（subtotal 聚合当前页数据）；header 行 "文本: {field}"
   cellType?: TableCellType    // 内容类型，缺省 text
@@ -445,6 +447,12 @@ export interface ElementOptions {
   pagination?: PaginationConfig
   // 表格分页配置（表格元素）
   tablePagination?: TablePaginationConfig
+  /** 固定模式以网格行数为准，动态模式只存一行模板 */
+  tableGridMode?: 'fixed' | 'dynamic'
+  tableGridPrefixColumns?: number
+  tableGridCellsPerRecord?: number
+  tableGridRowsPerPage?: number
+  tableGridAllowSpan?: boolean
   // Excel 风格表格矩阵模型
   /** @deprecated 静态布局模式已移除，所有表格统一使用动态模式 */
   tableMode?: 'dynamic' | 'static'       // 默认 dynamic

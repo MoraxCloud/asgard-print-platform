@@ -52,6 +52,9 @@ export const OPTION_META: Record<OptionKey, Meta> = {
   ...color('color', 'backgroundColor', 'borderColor', 'checkedColor', 'boxBorderColor', 'boxBackgroundColor'),
   ...obj('borders', 'pagination', 'tablePagination', 'tableRows', 'tableColWidths', 'tableDefaultBorders', 'dynamic'),
   // 扩展元素专属属性键不登记在主体：插件描述符的 optionMeta 是唯一来源（validate 的注册态并入）
+  ...count('tableGridPrefixColumns', 'tableGridCellsPerRecord', 'tableGridRowsPerPage'),
+  ...flag('tableGridAllowSpan'),
+  tableGridMode: { kind: 'enum', enum: ['fixed', 'dynamic'] },
   flowLayoutMode: { kind: 'enum', enum: ['fixed', 'dynamic'] },
   checkedStyle: { kind: 'enum', enum: ['check', 'cross', 'fill'] },
   labelPosition: { kind: 'enum', enum: ['left', 'right'] },

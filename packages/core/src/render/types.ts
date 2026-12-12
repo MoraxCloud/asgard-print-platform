@@ -171,6 +171,8 @@ export interface RenderCellBorders {
 
 /** 绑定后的单元格：content 已是最终文本（小计行 content 为占位值，真实值按每页数据渲染时求值） */
 export interface RenderCell {
+  /** 网格中同时引用记录字段与页码时，保留该格所属记录。 */
+  gridContext?: Record<string, unknown>
   content: string
   /**
    * 单元格原始 formatter 表达式，渲染阶段重新求值：

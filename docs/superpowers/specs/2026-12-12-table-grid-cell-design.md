@@ -1,9 +1,20 @@
 # 表格单元格网格化设计
 
-> 状态：**设计定稿（待实现）**
+> 状态：**已实现，待评审**
 > 创建日期：2026-12-12
 > 能力标识：`table-grid-v1`
 > 适用范围：现有 `table` 元素的网格行能力（行类型 `grid`）
+
+## 采样登记表配置示例
+
+以[采样登记表](../../print-template-requirements/sample-registration-form.pdf)为例，列表字段为 `samples`，每条记录包含 `earTag` 和 `sampleNo`。
+
+1. 在现有表格中设置 7 列。保留表头，选中明细区域并将行类型改为“网格行”。新建表格中默认的数据、小计、汇总行可一起选中转换。
+2. 在“表格设置”选择数据源，设置前缀列数为 1、每组格数为 2。第 1 列填写“样品信息”并开启按值合并，第 2、3 列分别填写 `{samples.earTag}`、`{samples.sampleNo}`。后两组会自动同步。
+3. 选择固定行数，输入 14。每页最多容纳 42 条记录。40 条时末行空两组，43 条时第 43 条排在续页首组。若末页无需留空行，改用动态行数并设置每页上限为 14。
+4. 需要跨列的单字段列表可将每组格数设为 1，再开启“允许内容跨列”。每组多格时只做整组换行，保留各字段的位置。
+
+[布局与分页测试](../../../packages/core/src/render/table-grid.test.ts) · [设计器测试](../../../packages/canvas/src/shell/__tests__/table-grid.spec.ts) · [模板校验测试](../../../packages/contract/src/__tests__/table-grid.test.ts)
 
 ## 0. 文档定位与术语
 
@@ -110,7 +121,7 @@ export type TableRowType = 'header' | 'data' | 'subtotal' | 'footer' | 'summary'
 3. 单元格 `cellType` 为 `text`（缺省即 text）；
 4. `gridMaxSpan > 1`（缺省 `C − P`）。
 
-宽度估算复用 `packages/core/src/render/flow-list.ts` 的字符宽度模型：`estimateTextWidthMm` 按字符类别累加 em（汉字/全角 1、`0-9A-Z` 0.6、`a-z` 0.5、半角 0.4、空格 0.28、其余 0.75），字号取 `cell.fontSize ?? tableDefaultFontSize ?? 10`。
+宽度估算复用 `packages/core/src/render/flow-list.ts` 的字符宽度模型：`estimateTextWidthMm` 按字符类别累加 em（网格内宽字母 W、M 按 1 估算，汉字/全角 1、`0-9A-Z` 0.6、`a-z` 0.5、半角 0.4、空格 0.28、其余 0.75），字号取 `cell.fontSize ?? tableDefaultFontSize ?? 10`。
 
 跨 `k` 列位的可用宽度按实际列宽数组逐列累加（适配不等宽列）：
 
@@ -120,7 +131,7 @@ available(k, start) = Σ tableColWidths[start .. start+k-1]
                     − borderLeftMm − borderRightMm
 ```
 
-其中 padding 取 `cell.padding ?? tableDefaultPadding ?? 0`，边框取该格左右边框宽度（`pt → mm`，线型 `none` 或缺省按 0）。
+其中 padding 取 `cell.padding ?? tableDefaultPadding ?? 1`，边框取该格左右边框宽度（`pt → mm`，线型 `none` 或缺省按 0）。
 
 跨列数取满足 `estimateTextWidthMm(text) ≤ available(k, start)` 的最小 `k`，上限 `min(gridMaxSpan, C − P)`。
 
@@ -297,4 +308,4 @@ npm run test:pagination
 - 不含 `grid` 行的模板行为完全不变；现有行类型、分页与渲染路径不受影响。
 - 新字段均为可选，缺省值使旧模板保持原语义。
 - 不实现 `tableRecordGrid` 草案字段，不做字段映射；两者若同时推进，另行立项裁决。
-- 网格行模板可由用户新加行后切换行类型得到；切换时按当前 P/K 保留前 `P + K` 个格作为前缀与组模板，其余格作克隆位同步，循环区已有合并不合法时先清除并提示。
+- 网格行模板可由用户新加行后切换行类型得到；切换时按当前 P/K 保留前 `P + K` 个格作为前缀与组模板，其余格作克隆位同步，循环区已有合并不合法时阻止转换，提示用户先拆分。

@@ -3,7 +3,7 @@
 // 每项由 core 的绑定注册表声明（getElementBindings / getTableCellBindings），
 // 输入框双击打开表达式编辑器，写回统一走 parsePath → 路径末段赋值（与 Vue 3 轨同实现）。
 import { tr } from './controls.js'
-import { getElementBindings, getTableCellBindings } from '@worm-print-platform/core/designer'
+import { getElementBindings, getTableCellBindings, syncGridRows } from '@worm-print-platform/core/designer'
 import type { BindingDescriptor, RuntimeElement } from '@worm-print-platform/core/designer'
 import { h, render } from '../core/h'
 import { field } from './controls'
@@ -48,6 +48,14 @@ export function writeBindingValue(
     },
     element,
   )
+  const [, key, r, , c] = segments
+  if (key === 'tableRows' && typeof r === 'number' && typeof c === 'number' && element.options.tableRows?.[r]?.type === 'grid') {
+    store.recordHistory()
+    obj[lastKey] = value || undefined
+    syncGridRows(element.options, { r1: r, r2: r, c1: c, c2: c })
+    store.emit()
+    return
+  }
   obj[lastKey] = value || undefined
   store.recordHistory()
   store.emit()
@@ -59,7 +67,7 @@ export function bindingDescriptorsFor(ctx: ShellCtx, el: RuntimeElement): Bindin
   if (el.printElementType.type === 'table' && s.tableSelection?.elementId === el.id) {
     const { r1, c1 } = s.tableSelection
     const row = (el.options.tableRows ?? [])[r1]
-    if (row) return getTableCellBindings(row.type, r1, c1, el.options.fields?.[0]?.dataSource)
+    if (row) return getTableCellBindings(row.type, r1, c1, el.options.dataSource ?? el.options.fields?.[0]?.dataSource, el.options.tableGridPrefixColumns)
   }
   return getElementBindings(el)
 }

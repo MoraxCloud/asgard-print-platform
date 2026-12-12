@@ -381,7 +381,10 @@ function templateReferencesPageNumbers(template: TemplateData): boolean {
 function resolveCellContent(cell: RenderCell, ctx?: RenderCtx): string {
   const raw = cell.rawFormatter
   if (typeof raw === 'string' && raw !== '' && ctx?.pageVars) {
-    return evaluateTemplate(raw, pageVarsContext(ctx.pageVars))
+    const vars = ctx.pageVars
+    return evaluateTemplate(raw, cell.gridContext
+      ? { ...cell.gridContext, pageIndex: vars.pageIndex, totalPages: vars.totalPages }
+      : pageVarsContext(vars))
   }
   return cell.content
 }
@@ -1023,7 +1026,10 @@ function renderMatrixRows(
         const span = `${rowspan > 1 ? ` rowspan="${rowspan}"` : ''}${cell.colspan > 1 ? ` colspan="${cell.colspan}"` : ''}`
         const colIndex = ci
         let inner: string
-        if (cell.cellType === 'barcode' || cell.cellType === 'qrcode') {
+        const grid = opts._gridBlank && row.type === 'data'
+        if (grid && !cell.content && !cell.rawFormatter) {
+          inner = ''
+        } else if (cell.cellType === 'barcode' || cell.cellType === 'qrcode') {
           // 单元格码值：外框负责居中与裁剪；条形码尺寸由渲染器结算后内联，二维码走 <img>
           const codeValue = resolveCellContent(cell, ctx)
           inner = `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;">${codeImgHtml(codeValue, cell.cellType as 'barcode' | 'qrcode', cell, {
@@ -1054,6 +1060,9 @@ function renderMatrixRows(
           inner = `<div style="width:100%;${boxHeight};display:flex;align-items:center;justify-content:center;overflow:hidden;"><img src="${esc(src)}" style="${imgBox}object-fit:${fit};${cropStyle(fit, cell.fitScale, cell.objectPosition)}${maxWidth}${maxHeight}display:block;" /></div>`
         } else {
           inner = renderTextCellInner(renderRows, r, colIndex, ec, opts, fitOwner, defaultPadding, ctx)
+        }
+        if (grid && cell.cellType && cell.cellType !== 'text' && inner) {
+          inner = `<div style="height:${cellFitCapMm(renderRows, r, ec, defaultPadding)}mm;overflow:hidden">${inner}</div>`
         }
         return `<td${span} style="${matrixCellStyle(cell, opts, ctx?.fonts)}">${inner}</td>`
       })

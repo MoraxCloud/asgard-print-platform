@@ -6,7 +6,7 @@ import type {
   TextAlign, VerticalAlign, TableCellBorder, ElementBorderSide,
 } from '@worm-print-platform/core/designer'
 import {
-  applyBorderPreset, acceptsElementBorder, ELEMENT_BORDER_SIDES, type BorderPreset,
+  syncGridRows, applyBorderPreset, acceptsElementBorder, ELEMENT_BORDER_SIDES, type BorderPreset,
   applyElementBorderPreset, setCellBorderEdge, setElementBorderEdgeVisible, elementVisibleBorders,
   resolveBorderEdgeStates, resolveCellGroupMode, resolveCellBorderDisplay,
   type BorderEdgeState, type ElementBorderSpec,
@@ -205,8 +205,10 @@ export class FormatToolbar {
   private writeCells(fn: (c: TableCell) => void) {
     const t = this.targetCells
     if (!t.length) return
+    this.store.recordHistory()
     t.forEach(fn)
-    this.commit()
+    if (this.tableElement && this.store.tableSelection) syncGridRows(this.tableElement.options, this.store.tableSelection)
+    this.store.emit()
   }
 
   applyStyle(patch: FormatStylePatch) {
@@ -375,8 +377,10 @@ export class FormatToolbar {
     const s = this.store.tableSelection
     const rows = this.tableElement?.options.tableRows
     if (!s || !rows) return
-    applyBorderPreset(rows, { r1: s.r1, c1: s.c1, r2: s.r2, c2: s.c2 }, preset, border)
-    this.commit()
+    this.store.recordHistory()
+    applyBorderPreset(rows, s, preset, border)
+    if (this.tableElement) syncGridRows(this.tableElement.options, s)
+    this.store.emit()
   }
 
   private applyCellBorderEdges(
