@@ -42,7 +42,7 @@ import {
 import type {
   PrintDesignerHostContract, PrintDesignerThemeConfig, PrintDesignerThemeMode,
 } from './host-contract'
-import { DARK_THEME_TOKENS } from './theme-tokens'
+import { DARK_THEME_TOKENS } from './dark-theme-tokens'
 import { renderCanvasArea, zoneRectsMM, clearDropDrag } from './shell/canvas'
 import { positionLabel } from './shell/elements'
 import type { CanvasUI } from './shell/canvas'

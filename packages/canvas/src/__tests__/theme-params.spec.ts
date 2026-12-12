@@ -1,9 +1,10 @@
 // 主题参数通道：预设 / 覆盖的优先级，以及「画布保持现状」的硬约束。
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PRINT_DESIGNER_TAG } from '../host-contract'
+import { PRINT_DESIGNER_TAG, PRINT_DESIGNER_THEME_TOKENS } from '../host-contract'
 import { definePrintDesigner } from '../print-designer'
 import type { PrintDesignerElement } from '../print-designer'
-import { CANVAS_UNCHANGED_TOKENS, DARK_THEME_TOKENS } from '../theme-tokens'
+import { CANVAS_UNCHANGED_TOKENS } from '../theme-tokens'
+import { DARK_THEME_TOKENS } from '../dark-theme-tokens'
 
 definePrintDesigner()
 
@@ -103,5 +104,11 @@ describe('主题参数：预设与覆盖优先级', () => {
     expect(add).toHaveBeenCalled()
     el.remove()
     expect(remove).toHaveBeenCalled()
+  })
+
+  it('暗色表覆盖 55 项中的 47 项，画布保真令牌不在表内', () => {
+    const keys = Object.keys(DARK_THEME_TOKENS)
+    expect(keys).toHaveLength(PRINT_DESIGNER_THEME_TOKENS.length - CANVAS_UNCHANGED_TOKENS.length)
+    expect(new Set([...keys, ...CANVAS_UNCHANGED_TOKENS])).toEqual(new Set(PRINT_DESIGNER_THEME_TOKENS))
   })
 })
