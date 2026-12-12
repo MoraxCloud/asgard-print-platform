@@ -10,6 +10,8 @@
 | --- | --- | --- |
 | [采样登记表打印能力统一设计（历史定稿 v1.1）](docs/superpowers/specs/2026-12-10-sample-registration-unified-design.md) | 采样登记表所需四项通用能力的合并设计。作为历史来源保留，文件内容不改写。 | 记录网格 A 已由下方新规范取代；B / C 仍按原文追溯，D 已迁出且未获 owner 批准不得开发。 |
 | [流式列表复合项设计（存档）](docs/superpowers/specs/2026-12-11-flow-list-composite-item-archive-design.md) | `flowList.flowItemTemplate` 的完整设计：项模板数据模型、跨列排布、绑定与复合键、fixed/dynamic 分页、设计器编辑态、契约与 i18n。附迁出原因（A+C 不能等价替代的四处缺口）与散点引用清单。 | **存档，本期不实现。** 仅 owner 明确批准后方可开发。 |
+| [checkboxLabel 内容自适应宽度与最大宽度设计](docs/superpowers/specs/2026-12-12-checkbox-label-auto-width-design.md) | 内置 `checkboxLabel` 按标签内容单行自适应宽度、可设 `maxWidth`；Core 统一测量/截断，覆盖 data-binder、页码、HTML/PDF/client、canvas、OFD、属性台 W/reset 与契约。 | 设计定稿（已按 codex 评审修订）；owner 暂不进入 writing-plans，保留设计。 |
+| [两级布局容器与单行循环容器设计](docs/superpowers/specs/2026-12-12-nested-container-design.md) | 新增 `layoutContainer` 与 `loopContainer`，支持单元格或普通容器承载单行固定宽度循环项；含父子白名单、绑定、三端渲染、路径编辑、契约与验收矩阵。 | 设计定稿；依赖 P3 单元格容器落地后实施。 |
 
 ### 本轮输出文件
 
@@ -17,6 +19,7 @@
 | --- | --- | --- |
 | 打印记录网格通用能力设计（设计定稿 v2） | `docs/superpowers/specs/2026-12-12-print-capability-unified-design.md` | 设计定稿，待实现与验证；只覆盖记录网格 A。 |
 | 采样登记表记录网格夹具（非规范性） | `docs/superpowers/verification/2026-12-10-sample-registration/fixture.md` | 文档已产出；只提供参数实例，不证明能力已可用。 |
+| 两级布局容器与单行循环容器设计 | `docs/superpowers/specs/2026-12-12-nested-container-design.md` | 设计定稿；作为 P3 后续容器任务依据。 |
 
 ## 未完成任务
 
@@ -27,6 +30,7 @@
 | 2 | P2 表格记录网格：`tableRecordGrid{leadingCells,cellsPerRecord}` + `tablePagination.rowsPerPage`，扁平数组分组、页组不可拆、空槽补足 | `docs/superpowers/specs/2026-12-12-print-capability-unified-design.md` §2–§8 | 先实现 `record-grid-v1` 能力门禁、契约与共享几何推导，再改 binder 与分页；`tableDesignBottom` 按展开后的物理行算 |
 | 3 | P3 单元格容器：`TableCell.children` + `ElementPath` 寻址 + 原格内容迁移 + MCP 逐元素只读边界 | 定稿 §7、§10.2 | 依赖 P1 的类型已落地；补 `children` 契约 schema，避免 `.catchall` 静默通过 |
 | 4 | 采样登记表的**最终模板**本身：字段位置、字号、格线按 PDF 对齐 | 定稿 §1、§13.3；`docs/print-template-requirements/sample-registration-form.pdf` | 设计定稿明确"不是最终模板"，A/B/C 可用后另起模板打磨任务 |
+| 11 | 两级容器：`layoutContainer` + `loopContainer`，单元格/普通容器承载单行固定宽度循环项 | `docs/superpowers/specs/2026-12-12-nested-container-design.md` §3–§13 | 等 P3 的 `TableCell.children` 与 `ElementPath` 落地；先注册 core 容器 kind 与递归渲染，再做 canvas 编辑态和 3/5/5/3 动物类别验收 |
 
 ### 验收缺口
 
