@@ -85,6 +85,7 @@
 | `worm-print-architecture-standards` | 新增包/模块/子路径、跨包改动、调整依赖、插件设计、分层与包边界评审 |
 | `worm-print-web-component-standards` | 改 `<print-designer>`、Custom Elements 生命周期、Shadow DOM 样式与可访问性 |
 | `worm-print-vue3-standards` | 改 `demos/apps/vue3` 或 `packages/canvas/src/vue3` 门面 |
+| `worm-print-ui-design-standards` | 改设计器外壳样式/设计令牌：`core/src/styles`、面板浮层、圆角层级、主题换肤与真实浏览器验收 |
 
 **交付与验收**
 

@@ -8,6 +8,6 @@
     "default": "claude"
   },
   "model": null,
-  "skills": ["frontend-design", "worm-print-web-component-standards"],
+  "skills": ["frontend-design", "worm-print-web-component-standards", "worm-print-ui-design-standards"],
   "soul": "SOUL.md"
 }
