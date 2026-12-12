@@ -154,7 +154,7 @@ const TYPE = [
   '--pd-line-height-none', '--pd-line-height-tight', '--pd-line-height-snug', '--pd-line-height-normal', '--pd-line-height-relaxed',
   '--pd-font-weight-regular', '--pd-font-weight-medium', '--pd-font-weight-semibold', '--pd-font-weight-bold',
 ]
-const RADIUS = ['--pd-radius-sm', '--pd-radius-md', '--pd-radius-lg', '--pd-radius-pill']
+const RADIUS = ['--pd-radius-sm', '--pd-radius-md', '--pd-radius-lg', '--pd-radius-pill', '--pd-radius-inset']
 const MOTION = ['--pd-duration-fast', '--pd-duration-base', '--pd-duration-slow', '--pd-ease-standard', '--pd-ease-out']
 const Z = ['--pd-z-base', '--pd-z-sticky', '--pd-z-dropdown', '--pd-z-popover', '--pd-z-overlay', '--pd-z-dialog', '--pd-z-toast', '--pd-z-tooltip']
 

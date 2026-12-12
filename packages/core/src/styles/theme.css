@@ -93,6 +93,7 @@
   --pd-radius-md: 6px;
   --pd-radius-lg: 8px;
   --pd-radius-pill: 999px;
+  --pd-radius-inset: calc(var(--pd-radius-lg) - 1px);
 
   /* ===== 内部刻度：动效 ===== */
   --pd-duration-fast: 100ms;

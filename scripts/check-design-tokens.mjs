@@ -16,8 +16,13 @@ const TOKENIZED_PROPS = new Set([
   'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
   'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
   'border-radius', 'font-size', 'line-height', 'letter-spacing',
-  'box-shadow', 'transition', 'transition-duration', 'transition-delay',
+  'box-shadow', 'text-shadow', 'transition', 'transition-duration', 'transition-delay',
+  'font', 'border', 'border-top', 'border-right', 'border-bottom', 'border-left',
+  'outline', 'z-index',
 ])
+
+// 长度/时长单位；`s` 需排在 `ms` 之后，且排除单位后紧跟字母的情况（如 `solid`）。
+const SIZE = /\d+(?:\.\d+)?(?:px|ms|s|rem|em|%|vw|vh|vmin|vmax)(?![a-zA-Z])/
 
 const norm = (value) => value.replace(/\s+/g, '').toLowerCase()
 
@@ -25,13 +30,19 @@ export function analyzeCss(source) {
   const css = source.replace(/\/\*[\s\S]*?\*\//g, '')
   const counts = new Map()
   const add = (key) => counts.set(key, (counts.get(key) ?? 0) + 1)
-  for (const m of css.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)/g)) {
+  // 含嵌套括号（如 hsl(var(--picker-hue) 100% 50%)）的动态色由令牌驱动，不计入裸色。
+  for (const m of css.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\([^()]*\)|hsla?\([^()]*\)/g)) {
     add(`color:${norm(m[0])}`)
   }
   for (const m of css.matchAll(/(?:^|[;{])\s*([a-z-]+)\s*:\s*([^;{}]+)/g)) {
-    if (!TOKENIZED_PROPS.has(m[1])) continue
-    if (!/\d+(?:\.\d+)?(?:px|ms|s)\b/.test(m[2])) continue
-    add(`size:${m[1]}:${norm(m[2])}`)
+    const prop = m[1]
+    if (!TOKENIZED_PROPS.has(prop)) continue
+    if (prop === 'z-index') {
+      if (/^\s*-?\d+\s*$/.test(m[2])) add(`size:z-index:${norm(m[2])}`)
+      continue
+    }
+    if (!SIZE.test(m[2])) continue
+    add(`size:${prop}:${norm(m[2])}`)
   }
   return counts
 }

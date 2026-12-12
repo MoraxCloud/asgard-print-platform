@@ -535,12 +535,12 @@ textarea.pd-input {
   overflow: visible;
 }
 .property-group > .group-header {
-  border-radius: 7px;
+  border-radius: var(--pd-radius-inset);
 }
 .property-group.is-expanded > .group-header {
-  border-radius: 7px 7px 0 0;
+  border-radius: var(--pd-radius-inset) var(--pd-radius-inset) 0 0;
 }
 .property-group.is-expanded > .group-content {
-  border-radius: 0 0 7px 7px;
+  border-radius: 0 0 var(--pd-radius-inset) var(--pd-radius-inset);
 }
 

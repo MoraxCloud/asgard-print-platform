@@ -86,7 +86,7 @@
 | 字号 | `--pd-font-size-caption/hint/body/body-lg/subhead/title/headline/display` | 10 / 11 / 12 / 13 / 14 / 16 / 18 / 20 px |
 | 行高 | `--pd-line-height-none/tight/snug/normal/relaxed` | 1 / 1.3 / 1.4 / 1.5 / 1.6 |
 | 字重 | `--pd-font-weight-regular/medium/semibold/bold` | 400 / 500 / 600 / 700 |
-| 圆角 | `--pd-radius-sm/md/lg/pill` | 4 / 6 / 8 / 999 px |
+| 圆角 | `--pd-radius-sm/md/lg/pill/inset` | 4 / 6 / 8 / 999 px / calc(lg − 1px) |
 | 动效 | `--pd-duration-fast/base/slow`、`--pd-ease-standard/out` | 100 / 150 / 200 ms、ease / ease-out |
 | 层级 | `--pd-z-base/sticky/dropdown/popover/overlay/dialog/toast/tooltip` | 0 / 10 / 100 / 200 / 1000 / 2000 / 3000 / 9999 |
 
@@ -110,6 +110,7 @@ npm run test:tokens
 ```
 
 - 守卫扫描共享样式中的裸色与令牌化属性上的裸尺寸；基线 `scripts/design-tokens.baseline.json` 冻结存量，只允许在迁移批次用 `node scripts/check-design-tokens.mjs --update` 收紧。
+- 当前覆盖 hex/rgb/hsl 颜色函数与 px/ms/s/rem/em/%/vw/vh 尺寸；`var()` 嵌套的动态色跳过，命名颜色与 `color-mix()`/`oklch()` 暂不扫描。
 - 样式改动必须在真实浏览器验证（悬停、暗色切换、浮层），单测与布局数据不能替代。
 
 ## 7. 迁移状态
