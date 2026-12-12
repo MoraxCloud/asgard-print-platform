@@ -41,6 +41,7 @@ import {
   BARCODE_MARGIN_BOTTOM_MODULES,
   BARCODE_TEXT_FONT_SIZE_MODULES, DEFAULT_DEMO_DATA, barcodeAvailableBoxMm, barcodeQuietZoneModules, barcodeUnitsPerModule,
   canMergeReason, cellFitCapMm, cellFitWidthMm, cellImageBoxMm, clampResizedColumnWidth, cropStyleDeclarations, deleteCol, deleteRow,
+  gridEditError, gridReplacesContent, previewGridRows, syncGridRows,
   evaluateTemplate, findMainCell, insertCol, insertRow, layoutBarcodeSize, mergeCells, normalizeSelection,
   resolveBarcodeDesignValue, resolveCellBorderCss, resolveCellTextFit,
   resolveShrinkMinFontSize, setRowTypeRange, splitCells, syncTableElementSize,
@@ -57,7 +58,7 @@ export interface TableFire { (action: string, arg?: unknown): void }
 export interface TableMenuState { visible: boolean; x: number; y: number }
 
 const ROW_TYPE_BADGE_KEYS: Record<TableRowType, string> = {
-  header: 'table.k450', data: 'table.k451', subtotal: 'table.k452', summary: 'table.k453', footer: 'table.k478',
+  grid: 'grid.badge', header: 'table.k450', data: 'table.k451', subtotal: 'table.k452', summary: 'table.k453', footer: 'table.k478',
 }
 
 const ROW_TYPES: { value: TableRowType; labelKey: string }[] = [
@@ -66,6 +67,7 @@ const ROW_TYPES: { value: TableRowType; labelKey: string }[] = [
   { value: 'subtotal', labelKey: 'table.k456' },
   { value: 'summary', labelKey: 'table.k457' },
   { value: 'footer', labelKey: 'table.k479' },
+  { value: 'grid', labelKey: 'grid.row' },
 ]
 
 /** 实测高度与模型高度差小于该值（mm）时不回写，避免无意义抖动 */
@@ -441,6 +443,7 @@ function cellImageNode(ctx: TableCtx, ri: number, cell: TableCell): HTMLElement 
 
 /** td 内容分支（顺序与 TableElement.vue 模板一致：码 → 图 → 定高容器 → 纯文本） */
 function cellContent(ctx: TableCtx, row: TableRow, ri: number, ci: number, cell: TableCell): unknown {
+  if (row.type === 'grid' && !cell.formatter) return ''
   if (isCodeCell(cell)) return cellCodeNode(ctx, ri, ci, cell)
   if (cell.cellType === 'image') return cellImageNode(ctx, ri, cell)
   const text = cellDisplay(ctx, cell)
@@ -542,13 +545,18 @@ function executeMatrix(
 ): boolean {
   const rows = ctx.real.options.tableRows ?? []
   const cols = ctx.real.options.tableColWidths ?? []
-  const err = run(clone(rows), clone(cols))
+  const draft = clone(rows)
+  const widths = clone(cols)
+  const err = run(draft, widths) ?? gridEditError({ ...ctx.real.options, tableRows: draft, tableColWidths: widths })
   if (err) {
     window.alert(err)
     return false
   }
+  if (gridReplacesContent({ ...ctx.real.options, tableRows: draft, tableColWidths: widths })
+    && !window.confirm(tr(ctx, 'grid.replace'))) return false
   ctx.store.recordHistory()
   run(rows, cols)
+  syncGridRows(ctx.real.options, ctx.selection ?? undefined)
   ctx.store.setTableSelection(null) // 结构变化后选区坐标失效，清空
   syncTableElementSize(ctx.real.options)
   ctx.store.emit()
@@ -609,6 +617,7 @@ function toggleMergeSameValue(ctx: TableCtx): void {
   const s = ctx.selection
   if (!s) return
   const main = findMainCell(ctx.rows, s.r1, s.c1)
+  ctx.store.recordHistory()
   const next = !ctx.rows[main.r]?.cells[main.c]?.mergeSameValue
   for (let r = s.r1; r <= s.r2; r++) {
     for (let c = s.c1; c <= s.c2; c++) {
@@ -616,7 +625,7 @@ function toggleMergeSameValue(ctx: TableCtx): void {
       if (cell && !cell.merged) { cell.mergeSameValue = next }
     }
   }
-  ctx.store.updateElement(ctx.el.id, { tableRows: ctx.rows })
+  ctx.store.updateElement(ctx.el.id, { tableRows: ctx.rows }, false)
   closeMenu(ctx.store, ctx.fire)
 }
 
@@ -625,6 +634,7 @@ function mergeSameValueDisabledReason(ctx: TableCtx): string | null {
   const s = ctx.selection
   if (!s) return tr(ctx, 'table.k462')
   for (let r = s.r1; r <= s.r2; r++) {
+    if (ctx.rows[r]?.type === 'grid' && s.c2 < (ctx.options.tableGridPrefixColumns ?? 0)) continue
     if (ctx.rows[r]?.type !== 'data') return tr(ctx, 'table.k463')
   }
   return null
@@ -661,7 +671,7 @@ export function renderTableContextMenu(
   if (!el || el.printElementType.type !== 'table') return ''
   const ctx = makeCtx(store, fire, el)
   if (!ctx) return ''
-  const mergeReason = ctx.selection ? canMergeReason(ctx.rows, ctx.selection) : tr(ctx, 'table.k466')
+  const mergeReason = ctx.selection ? canMergeReason(ctx.rows, ctx.selection, ctx.options.tableGridPrefixColumns) : tr(ctx, 'table.k466')
   const selectedRows = ctx.selection ? ctx.rows.slice(ctx.selection.r1, ctx.selection.r2 + 1) : []
   // 多行 active 以「选中各行类型一致」为准；混合类型不点亮任何项
   const currentRowType = selectedRows.length && selectedRows.every(r => r.type === selectedRows[0]!.type)
@@ -883,11 +893,18 @@ export function renderTable(
 ): El {
   const ctx = makeCtx(store, fire, el, designData, fonts)
   if (!ctx) return h('div', { class: 'print-table' })
+  const grid = previewGridRows(ctx.options, designData?.[0] ?? DEFAULT_DEMO_DATA)
+  const start = ctx.rows.findIndex(r => r.type === 'grid')
+  const displayCells = (row: TableRow, ri: number) => {
+    const cells = grid?.[ri - start] ?? row.cells
+    if (!grid || !ctx.options.tableDefaultBorders) return cells
+    return cells.map(cell => ({ ...cell, borders: { ...ctx.options.tableDefaultBorders, ...cell.borders } }))
+  }
   const children: unknown[] = [
     h('table', { style: { fontSize: `${defaultFontSize(ctx)}pt`, color: defaultColor(ctx) } }, [
       h('colgroup', {}, ctx.colWidths.map(w => h('col', { style: { width: w + 'mm' } }))),
       h('tbody', {}, ctx.rows.map((row, ri) => h('tr', { style: { height: row.height + 'mm' } },
-        row.cells
+        displayCells(row, ri)
           .map((cell, ci) => cell.merged ? '' : h('td', {
             rowspan: cell.rowspan || 1,
             colspan: cell.colspan || 1,

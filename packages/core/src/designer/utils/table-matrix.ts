@@ -119,11 +119,12 @@ export function normalizeSelection(
 }
 
 /** 合并合法性校验，返回拒绝原因或 null */
-export function canMergeReason(rows: TableRow[], rect: CellRect): string | null {
+export function canMergeReason(rows: TableRow[], rect: CellRect, prefix = 0): string | null {
   const cellCount = (rect.r2 - rect.r1 + 1) * (rect.c2 - rect.c1 + 1)
   if (cellCount < 2) { return tr('table.atLeastTwoCells') }
   const types = new Set<TableRowType>()
   for (let r = rect.r1; r <= rect.r2; r++) { types.add(rows[r]!.type) }
+  if (types.has('grid') && (rect.r1 !== rect.r2 || rect.c2 >= prefix)) return tr('grid.merge-invalid')
   if (types.size > 1) { return tr('table.crossRowTypes') }
   // 数据行按列表逐项展开，模板静态纵向 span 复制到每个数据行会错位：
   // 跨行合并一律拒绝（横向单行合并不受限），纵向同值归并用单元格属性「按值合并」表达
@@ -211,7 +212,9 @@ export function insertRow(rows: TableRow[], index: number, position: 'above' | '
     ...(type === 'header' || type === 'footer'
       ? { repeatOnPage: [rows[insertAt - 1], rows[insertAt]].find(r => r?.type === type)?.repeatOnPage === true }
       : {}),
-    cells: Array.from({ length: colCount }, () => createCell()),
+    cells: type === 'grid'
+      ? ref.cells.map(cell => ({ ...deepClone(cell), id: genCellId() }))
+      : Array.from({ length: colCount }, () => createCell()),
   }
   // 处理跨越插入边界的纵向合并：主格 rowspan+1，新行对应格置 merged
   for (let c = 0; c < colCount; c++) {
@@ -298,6 +301,35 @@ export function deleteCol(rows: TableRow[], colWidths: number[], index: number):
   return null
 }
 
+// 整段同时转换，避免从默认的「数据、小计、汇总」切换时出现非法中间态。
+function changeGridRange(rows: TableRow[], start: number, end: number, type: TableRowType): string | null {
+  const types = rows.map((r, i) => i >= start && i <= end ? type : r.type)
+  if (types.includes('grid')) {
+    const first = types.indexOf('grid')
+    const last = types.lastIndexOf('grid')
+    if (types.some((t, i) => t !== (i < first ? 'header' : i > last ? 'footer' : 'grid'))) {
+      return tr('grid.row-mixed')
+    }
+  } else if (type === 'data' && start !== end) return tr('table.batchDataRow')
+  else if (type === 'subtotal' || type === 'summary') return tr('table.subtotalAfterData')
+  for (let i = start; i <= end; i++) {
+    const row = rows[i]!
+    row.type = type
+    if (type === 'header' || type === 'footer') row.repeatOnPage = rows.some(r => r.type === type && r.repeatOnPage)
+    else delete row.repeatOnPage
+  }
+  return null
+}
+
+/** 仅修改网格块尾部，保留表头、表脚和未删除的行标识。 */
+export function resizeGridRows(rows: TableRow[], count: number): void {
+  const first = rows.findIndex(row => row.type === 'grid')
+  if (first < 0 || !Number.isSafeInteger(count) || count < 1) return
+  const size = rows.filter(row => row.type === 'grid').length
+  if (size > count) rows.splice(first + count, size - count)
+  for (let i = size; i < count; i++) insertRow(rows, first + i - 1, 'below')
+}
+
 /**
  * 行类型变更校验 + 写入。
  * 约束：header 顶部连续；data 唯一；subtotal/footer/summary 在 data 之后；
@@ -306,6 +338,9 @@ export function deleteCol(rows: TableRow[], colWidths: number[], index: number):
 export function setRowType(
   rows: TableRow[], index: number, type: TableRowType,
 ): string | null {
+  if (type === 'grid' || rows.some(r => r.type === 'grid')) {
+    return changeGridRange(rows, index, index, type)
+  }
   if (type === 'data') {
     const existing = rows.findIndex((r, i) => r.type === 'data' && i !== index)
     if (existing >= 0) { return tr('table.dataRowExists', { row: existing + 1 }) }
@@ -381,6 +416,9 @@ export function setRowTypeRange(
 ): string | null {
   const start = Math.min(r1, r2)
   const end = Math.max(r1, r2)
+  if (type === 'grid' || rows.some(r => r.type === 'grid')) {
+    return changeGridRange(rows, start, end, type)
+  }
   if (start === end) return setRowType(rows, start, type)
   if (type === 'data') return tr('table.batchDataRow')
 
@@ -754,7 +792,10 @@ export function scaleTableMatrix(
     const srcHeights = srcRows.map(r => r.height)
     const rowMins = srcHeights.map(h => Math.min(MIN_ROW_HEIGHT_MM, Math.max(0, h)))
     const nextHeights = distributeScaledDimension(srcHeights, rowMins, targetHeight)
-    nextRows = srcRows.map((r, i) => ({ ...r, height: nextHeights[i]! }))
+    // 十分位余数不能只落到最后一个网格行，否则缩放后同构校验失败。
+    const grid = srcRows.flatMap((r, i) => r.type === 'grid' ? [nextHeights[i]!] : [])
+    const common = grid.length ? grid.reduce((sum, h) => sum + h, 0) / grid.length : 0
+    nextRows = srcRows.map((r, i) => ({ ...r, height: r.type === 'grid' ? common : nextHeights[i]! }))
     nextHeight = fromTenths(nextHeights.reduce((s, h) => s + toTenths(h), 0))
   }
 

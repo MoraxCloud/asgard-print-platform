@@ -7,7 +7,7 @@ import type {
 import {
   clampToZone, createFieldElement, createFieldLabelElement, createRuntimeElement, finalizeElementZone, generateGroupId,
   generateId, getPaperDimensions, getZoneRects, MIN_SCALE_PERCENT, normalizeTemplateUnits,
-  scaleTableMatrix, syncTableElementSize, useAlign, useGroup, isZoneAllowedType, zoneFromPaperPoint,
+  scaleTableMatrix, syncGridRows, syncTableElementSize, useAlign, useGroup, isZoneAllowedType, zoneFromPaperPoint,
 } from '@worm-print-platform/core/designer'
 import { createDefaultTemplate } from './default-template'
 
@@ -417,7 +417,10 @@ export class DesignerStore {
     const el = (this.templateData.elements as RuntimeElement[]).find((e) => e.id === id)
     if (!el) return
     Object.assign(el.options, patch)
-    if (el.printElementType.type === 'table') syncTableElementSize(el.options)
+    if (el.printElementType.type === 'table') {
+      if (patch.tableRows) syncGridRows(el.options, this.tableSelection?.elementId === id ? this.tableSelection : undefined)
+      syncTableElementSize(el.options)
+    }
     this.emit()
   }
 

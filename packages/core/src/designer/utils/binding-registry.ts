@@ -16,8 +16,9 @@ export function getTableCellBindings(
   rowIndex: number,
   cellIndex: number,
   listField?: string,
+  prefix = 0,
 ): BindingDescriptor[] {
-  if (rowType === 'data') {
+  if (rowType === 'data' || (rowType === 'grid' && cellIndex >= prefix)) {
     return [{
       targetPath: `options.tableRows[${rowIndex}].cells[${cellIndex}].formatter`,
       label: '内容',
@@ -64,10 +65,17 @@ export function getElementBindings(element: any): BindingDescriptor[] {
 
   if (type === 'table') {
     const listField = element.options.dataSource
+    let seenGrid = false
     for (const [ri, row] of (element.options.tableRows ?? []).entries()) {
+      const prefix = element.options.tableGridPrefixColumns ?? 0
+      if (row.type === 'grid') {
+        if (seenGrid) continue
+        seenGrid = true
+      }
       for (const [ci, cell] of row.cells.entries()) {
         if (cell.merged) continue
-        dynamicBindings.push(...getTableCellBindings(row.type, ri, ci, listField))
+        if (row.type === 'grid' && ci >= prefix + (element.options.tableGridCellsPerRecord ?? 1)) continue
+        dynamicBindings.push(...getTableCellBindings(row.type, ri, ci, listField, prefix))
       }
     }
   }

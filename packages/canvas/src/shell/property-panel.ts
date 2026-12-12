@@ -521,7 +521,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     ]),
   ]))
 
-  rows.push(paginationGroup(ctx, el))
+  if (!isTable || !o.tableRows?.some(row => row.type === 'grid')) rows.push(paginationGroup(ctx, el))
 
   rows.push(group(ctx, 'advanced', tr(ctx, 'propertyPanel.k289'), 'Setting', [
     h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
