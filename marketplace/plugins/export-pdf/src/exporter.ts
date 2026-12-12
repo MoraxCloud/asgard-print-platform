@@ -2,13 +2,17 @@ import { PDFDocument } from 'pdf-lib'
 import {
   bindData,
   collectFontIssues,
+  escapeCssString,
+  FALLBACK_FONT_STACK,
   generateHtml,
+  getElementPlugin,
   getPaperDimensions,
   isBlockingFontIssue,
   mergeFontDeclarations,
   mergeHostAndTemplateFonts,
   normalizeTemplate,
   paginate,
+  resolveEmbeddableSystemFontFamily,
   type ExportInput,
   type MultiPageTemplateData,
   type PageLayout,
@@ -59,6 +63,26 @@ function isChartElement(type: string, options: Record<string, unknown>): boolean
 function normalizeFilename(raw?: string, templateName?: string): string {
   const base = (raw?.trim() || templateName?.trim() || 'print-document').replace(/[\\/:*?"<>|]/g, '_')
   return base.toLowerCase().endsWith('.pdf') ? base : `${base}.pdf`
+}
+
+/** 模板声明的首个字体族：system-fallback 下空 fontFamily 的默认族。 */
+function firstTemplateFontFamily(template: ExportInput['template']): string | undefined {
+  const items = Array.isArray(template) ? template : [template]
+  for (const item of items) {
+    const pages = Array.isArray(item?.pages) && item.pages.length > 0 ? item.pages : [item]
+    for (const page of pages) {
+      const family = page?.fonts?.find((font: PrintFontDeclaration) => typeof font?.family === 'string' && font.family.trim())?.family
+      if (family) return family.trim()
+    }
+  }
+  return undefined
+}
+
+/** 注入实测 iframe 的根字体族：空 fontFamily 元素的测量字体与绘制字体保持一致。 */
+function defaultFontRootCss(family: string | undefined): string {
+  if (!family) return ''
+  const escaped = escapeCssString(family)
+  return `.print-page, .print-sheet { font-family: "${escaped}", ${FALLBACK_FONT_STACK.join(', ')}; }`
 }
 
 function parseWeightNum(raw: unknown): number {
@@ -218,22 +242,56 @@ function buildNodeFallbackPages(
       const o = (el.options ?? {}) as Record<string, any>
       if (o.visible === false) return
       const type = String(el.type ?? (el as any).printElementType?.type ?? '')
-      if (isChartElement(type, o) && !warnedChartIds.has(el.id)) {
-        warnedChartIds.add(el.id)
-        emitWarning({
-          code: 'CHART_UNSUPPORTED',
-          elementId: el.id,
-          elementType: type,
-          pageIndex,
-          message: t('export-pdf.warning.chartUnsupported', { id: el.id }),
-        })
-      }
       const xMm = offsetXMm + Number(o.left ?? 0)
       const yMm = offsetYMm + Number(o.top ?? 0)
       const wMm = Number(o.width ?? 0)
       const hMm = Number(o.height ?? 0)
       const opacity = typeof o.opacity === 'number' ? o.opacity : 1
       const rotationDeg = typeof o.rotation === 'number' ? o.rotation : undefined
+
+      if (isChartElement(type, o)) {
+        // 插件已注册时用同一 SSR 渲染器产出 SVG，再走矢量命令；未注册才告警丢弃
+        let svg: string | undefined
+        try {
+          const markup = getElementPlugin(type)?.render?.html?.({
+            type,
+            ...o,
+            widthMm: wMm,
+            heightMm: hMm,
+            fontFamily: o.fontFamily,
+            key: `node-fallback:${el.id}`,
+          })
+          svg = typeof markup === 'string' ? /<svg[\s\S]*?<\/svg>/i.exec(markup)?.[0] : undefined
+        } catch {
+          svg = undefined
+        }
+        if (svg) {
+          commands.push({
+            kind: 'svg',
+            svgHtml: svg,
+            xMm,
+            yMm,
+            widthMm: wMm,
+            heightMm: hMm,
+            fontFamily: typeof o.fontFamily === 'string' ? o.fontFamily : undefined,
+            opacity,
+            rotationDeg,
+            elementId: el.id,
+          })
+          return
+        }
+        if (!warnedChartIds.has(el.id)) {
+          warnedChartIds.add(el.id)
+          emitWarning({
+            code: 'CHART_UNSUPPORTED',
+            elementId: el.id,
+            elementType: type,
+            pageIndex,
+            message: t('export-pdf.warning.chartUnsupported', { id: el.id }),
+          })
+        }
+        return
+      }
 
       if (type === 'hline' || type === 'vline' || type === 'rect' || type === 'oval') {
         const bw = Number(o.borderWidth ?? (type === 'rect' || type === 'oval' ? 1 : 0.75))
@@ -482,12 +540,31 @@ export async function exportToPdf(
   const template = input.template
   const effectiveFontBaseUrl = options.fontBaseUrl ?? options.baseUrl
   const hostFontDecls = buildHostFontDeclarations(options.fonts)
+  // 缺省保持 online-only，确保三端一致；系统字体回退必须由调用方显式开启。
+  const fontPolicy = options.fontPolicy ?? 'online-only'
+  const defaultFontFamily =
+    options.defaultFontFamily ??
+    (fontPolicy === 'system-fallback' ? firstTemplateFontFamily(template) : undefined)
+  const installedSystemFonts =
+    fontPolicy === 'system-fallback' && options.systemFontProvider?.listFamilies
+      ? await options.systemFontProvider.listFamilies()
+      : undefined
+  // 默认族若嵌入许可受限（如 macOS PingFang SC 为 fsType=4），继续挑选可嵌入的本机字体，
+  // 保证测量字体与最终绘制字体一致
+  const embeddableDefault =
+    fontPolicy === 'system-fallback'
+      ? await resolveEmbeddableSystemFontFamily(options.systemFontProvider, installedSystemFonts ?? [], defaultFontFamily)
+      : undefined
+  const effectiveDefaultFontFamily = embeddableDefault?.family ?? defaultFontFamily
 
   // 1. 强校验字体声明（无论是否走 htmlToPdf 钩子均执行）
   const fontIssues = collectFontIssues(template, {
     hostFonts: hostFontDecls,
     fontBaseUrl: effectiveFontBaseUrl,
     strictWeights: options.strictWeights,
+    fontPolicy,
+    availableSystemFonts: installedSystemFonts,
+    defaultFontFamily: effectiveDefaultFontFamily,
   })
 
   const blockingIssues = fontIssues.filter(isBlockingFontIssue)
@@ -496,7 +573,11 @@ export async function exportToPdf(
   }
 
   for (const issue of fontIssues) {
-    if (issue.code === 'FONT_WEIGHT_MISSING' || issue.code === 'FONT_ALIAS_CONFLICT') {
+    if (
+      issue.code === 'FONT_WEIGHT_MISSING' ||
+      issue.code === 'FONT_ALIAS_CONFLICT' ||
+      issue.code === 'FONT_SYSTEM_FALLBACK'
+    ) {
       emitWarning({
         code: issue.code,
         fontFamily: issue.fontFamily,
@@ -538,7 +619,7 @@ export async function exportToPdf(
         (input.printData ?? {}) as Record<string, unknown>,
         options.baseUrl,
         options.codeRenderer ?? browserCore.browserCodeRenderer,
-        { fontBaseUrl: options.fontBaseUrl },
+        { fontBaseUrl: options.fontBaseUrl, fontPolicy, installedFontFamilies: installedSystemFonts },
       )
       html = rendered.html
       pageSizesMm = Array.from({ length: rendered.pageCount }, (_, idx) => {
@@ -602,6 +683,9 @@ export async function exportToPdf(
       fonts: options.fonts,
       fontLoader: options.fontLoader,
       strictGlyphs: options.strictGlyphs,
+      fontPolicy,
+      systemFontProvider: options.systemFontProvider,
+      defaultFontFamily: effectiveDefaultFontFamily,
     },
     emitWarning,
   )
@@ -611,10 +695,11 @@ export async function exportToPdf(
 
   if (hasDom) {
     const { css: iframeFontCss, revoke } = fontRegistry.buildIframeFontFaceCss()
+    const measureFontCss = [iframeFontCss, defaultFontRootCss(effectiveDefaultFontFamily)].filter(Boolean).join('\n')
     const maxWidthMm = pageSizesMm.length > 0 ? Math.max(...pageSizesMm.map(p => p.widthMm)) : 210
     let cleanupIframe: (() => void) | undefined
     try {
-      const mounted = await mountHiddenIframe(html, maxWidthMm, iframeFontCss)
+      const mounted = await mountHiddenIframe(html, maxWidthMm, measureFontCss)
       cleanupIframe = mounted.cleanup
       probedPages = probeDocument(mounted.doc, {
         pagePaperMm: pageSizesMm,

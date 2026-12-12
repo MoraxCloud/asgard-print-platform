@@ -36,6 +36,28 @@ describe('renderHtmlPages', () => {
     expect(result.pageLayouts.length).toBe(result.pageCount)
   })
 
+  it('system-fallback 策略下缺失声明字体不再作为阻断告警输出', async () => {
+    const tpl = {
+      ...template,
+      fonts: [{ family: 'MissingFont', files: [] }],
+      elements: [
+        { id: 'a', type: 'text', options: { left: 0, top: 0, width: 40, height: 8, fontFamily: 'MissingFont', testData: 'hi' } },
+      ],
+    } as unknown as TemplateData
+    const warns: string[] = []
+    const original = console.warn
+    console.warn = (...args: unknown[]) => { warns.push(args.map(String).join(' ')) }
+    try {
+      await renderHtmlPages(tpl, {}, undefined, undefined, {
+        fontPolicy: 'system-fallback',
+        installedFontFamilies: ['Arial Unicode MS'],
+      })
+    } finally {
+      console.warn = original
+    }
+    expect(warns.some(w => w.includes('FONT_NO_ONLINE_URL'))).toBe(false)
+  })
+
   it('条形码元素的码值由 iframe driver 渲染为 SVG，而不是文本降级', async () => {
     const codeTemplate = {
       ...template,

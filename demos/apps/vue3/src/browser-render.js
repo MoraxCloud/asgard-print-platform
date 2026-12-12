@@ -13,7 +13,11 @@ import {
  * @param options 渲染选项；预渲染给桌面客户端时可传 fontBaseUrl 让字体地址绝对化
  */
 export async function renderInBrowser(templateJson, printData, baseUrl, options) {
-  const result = await renderHtmlPages(templateJson, printData, baseUrl, browserCodeRenderer, options)
+  // 预览默认与导出插件的 fontPolicy 缺省值一致：声明字体缺失只告警不阻断，调用方可显式覆盖。
+  const result = await renderHtmlPages(templateJson, printData, baseUrl, browserCodeRenderer, {
+    fontPolicy: 'system-fallback',
+    ...(options ?? {}),
+  })
   return {
     html: result.html,
     paperMm: result.paperMm,

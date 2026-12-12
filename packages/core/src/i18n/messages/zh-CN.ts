@@ -39,6 +39,27 @@ export const zhCN = {
   'diagnostic.template.unclosedBrace': '位置 {pos}: 花括号未闭合',
   'diagnostic.template.emptyExpression': '位置 {pos}: 空表达式',
 
+  // 字体校验
+  'font.issue.pageHint': '第 {page} 页元素{id}',
+  'font.issue.aliasConflict': '字体别名「{alias}」同时被「{owner}」与「{family}」声明，已按声明顺序优先解析到「{owner}」',
+  'font.issue.systemFallback': '{page}{reason}，已使用本机字体「{family}」（多端字面可能不一致）',
+  'font.issue.reason.undeclared': '未显式声明字体',
+  'font.issue.reason.stackNoOnline': '使用了多字体栈「{stack}」且无在线字体',
+  'font.issue.reason.stackMissing': '多字体栈「{stack}」在本机均未安装',
+  'font.issue.reason.fontNoOnline': '字体「{family}」既没有在线字体文件，也未在本机安装',
+  'font.issue.reason.fontUndeclared': '字体「{family}」未在模板 fonts 中声明，且本机未安装',
+  'font.issue.reason.declaredNoOnline': '缺少在线字体文件',
+  'font.issue.emptyKnown': '{page}未显式声明字体，且本机未找到可用兜底字体：请在模板 fonts 中声明带在线 URL 的字体，或安装 Microsoft YaHei / PingFang SC / SimSun 等常见字体',
+  'font.issue.emptyUnknown': '{page}未显式声明字体，且调用方未提供本机已装字体清单，将按渲染端默认字体输出',
+  'font.issue.undeclared': '{page}未显式声明字体，请在模板 fonts 中声明带在线 URL 的字体并绑定到元素',
+  'font.issue.stackUnsupported': '{page}使用了多字体栈「{stack}」，PDF 导出不支持逗号分隔的回退字体栈，请改为单一已声明字体族名',
+  'font.issue.noOnlineKnown': '{page}使用的字体「{family}」既没有在线字体文件，也未在本机安装：请安装该字体，或在模板 fonts 中为该族提供 http(s):// / data: 字体 URL',
+  'font.issue.noOnlineUnknown': '{page}使用的字体「{family}」没有在线字体文件，且调用方未提供本机已装字体清单，将按渲染端默认字体输出',
+  'font.issue.undeclaredNotInstalled': '{page}使用了未声明字体「{family}」，且本机未安装该字体：请在模板 fonts 中添加该字体声明（在线 URL 或 aliases 映射），或安装该字体后再导出',
+  'font.issue.undeclaredWithAliases': '{page}使用了未声明字体「{family}」，请在模板 fonts 中添加该字体声明或通过 aliases 映射',
+  'font.issue.noOnlineUrl': '{page}字体声明「{family}」缺少可用的在线字体文件 URL（需 http(s)://、data: 或配置 fontBaseUrl），无法嵌入 PDF',
+  'font.issue.weightMissing': '{page}需要粗体字重（{weight}），但字体声明「{family}」未提供对应粗体文件，可能回退到常规字重',
+
   // 分页与拼版
   'diagnostic.pagination.safetyMarginShrinksSlice': '表格/列表 {id} 的本页行被安全设计余量 {margin}mm 挤到下一页（剩余行 {rows} 行），设计时请为内容预留冗余',
   'diagnostic.pagination.insufficientHeight': '页面可用高度不足: paper={paper}mm, margins={margins}mm, header={header}mm, footer={footer}mm',

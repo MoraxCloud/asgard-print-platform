@@ -1,12 +1,19 @@
 import type { PDFDocument, PDFFont } from 'pdf-lib'
 import { createPdfLibFontkit } from './fontkit-adapter.js'
 import {
+  escapeCssString,
+  isSfntEmbeddingAllowed,
   normalizeFontQuery,
+  parseFontStack,
+  pickDefaultSystemFontFamily,
   resolveFontDeclaration,
   selectNearestFontFile,
+  type FontPolicy,
   type PrintFontDeclaration,
   type PrintFontFile,
+  type SystemFontProvider,
 } from '@worm-print-platform/core'
+import { t } from '@worm-print-platform/core/i18n'
 import {
   PdfFontValidationError,
   type FontBytesLoader,
@@ -35,6 +42,9 @@ export interface LoadFontsOptions {
   fonts?: Record<string, Uint8Array | ArrayBuffer>
   fontLoader?: FontBytesLoader
   strictGlyphs?: boolean
+  fontPolicy?: FontPolicy
+  systemFontProvider?: SystemFontProvider
+  defaultFontFamily?: string
 }
 
 /** 将相对字体 URL 解析为绝对地址 */
@@ -116,17 +126,21 @@ export class PdfFontRegistry {
   private readonly strictGlyphs: boolean
   private readonly warnedGlyphKeys = new Set<string>()
   private readonly emitWarning: (w: PdfExportWarning) => void
+  /** system-fallback 下用于空 fontFamily 的默认族 */
+  private readonly defaultFamily?: string
 
   private constructor(
     declarations: readonly PrintFontDeclaration[],
     entries: LoadedFontEntry[],
     strictGlyphs: boolean,
     emitWarning: (w: PdfExportWarning) => void,
+    defaultFamily?: string,
   ) {
     this.declarations = declarations
     this.entries = entries
     this.strictGlyphs = strictGlyphs
     this.emitWarning = emitWarning
+    this.defaultFamily = defaultFamily
   }
 
   static async load(
@@ -148,6 +162,13 @@ export class PdfFontRegistry {
     const entries: LoadedFontEntry[] = []
     const loadedKeys = new Set<string>()
     const failedIssues: PdfFontIssue[] = []
+
+    const systemFallback = options.fontPolicy === 'system-fallback'
+    const provider = systemFallback ? options.systemFontProvider : undefined
+    const installedFamilies = provider?.listFamilies ? await provider.listFamilies() : []
+    const defaultFamily = systemFallback
+      ? pickDefaultSystemFontFamily(installedFamilies, options.defaultFontFamily)
+      : undefined
 
     const targets: Array<{ decl: PrintFontDeclaration; file?: PrintFontFile; weight: number; style: 'normal' | 'italic' }> = []
     const seenTargetKeys = new Set<string>()
@@ -175,6 +196,16 @@ export class PdfFontRegistry {
       }
     }
 
+    // system-fallback：空 fontFamily 的默认族也要预载，供 resolveForDraw 回退
+    if (defaultFamily) {
+      const defaultKey = normalizeFontQuery(defaultFamily)
+      const covered = targets.some(t => normalizeFontQuery(t.decl.family) === defaultKey)
+      if (!covered) {
+        const decl = declarations.find(d => normalizeFontQuery(d.family) === defaultKey)
+        addTarget(decl ?? { family: defaultFamily }, 400, 'normal')
+      }
+    }
+
     for (const target of targets) {
       const canonical = target.decl.family
       const normKey = normalizeFontQuery(canonical)
@@ -188,28 +219,73 @@ export class PdfFontRegistry {
       if (!bytes) {
         const rawUrl = target.file?.url?.trim()
         if (!rawUrl) {
-          failedIssues.push({
-            code: 'FONT_NO_ONLINE_URL',
-            severity: 'error',
-            fontFamily: canonical,
-            message: `字体「${canonical}」缺少可加载的在线 URL`,
-          })
-          continue
-        }
-        resolvedUrl = resolveFontUrl(rawUrl, options.fontBaseUrl, options.baseUrl)
-        try {
-          const loaded = options.fontLoader
-            ? await options.fontLoader(resolvedUrl, canonical)
-            : await defaultFetchFontBytes(resolvedUrl)
-          if (loaded) bytes = toUint8Array(loaded)
-        } catch (err) {
-          failedIssues.push({
-            code: 'FONT_LOAD_FAILED',
-            severity: 'error',
-            fontFamily: canonical,
-            message: `在线字体「${canonical}」加载失败（${resolvedUrl}）：${err instanceof Error ? err.message : String(err)}`,
-          })
-          continue
+          if (provider) {
+            const match = await provider.load({ family: canonical, weight: target.weight, style: target.style })
+            if (match) {
+              if (match.fsType !== undefined && !isSfntEmbeddingAllowed(match.fsType)) {
+                failedIssues.push({
+                  code: 'FONT_EMBED_FORBIDDEN',
+                  severity: 'error',
+                  fontFamily: canonical,
+                  message: t('export-pdf.warning.fontEmbedForbidden', {
+                    family: match.family,
+                    fsType: match.fsType,
+                  }),
+                })
+                continue
+              }
+              bytes = match.bytes
+              resolvedUrl = `system:${match.source ?? match.family}`
+              emitWarning({
+                code: 'FONT_SYSTEM_FALLBACK',
+                fontFamily: canonical,
+                message: t('export-pdf.warning.fontSystemFallback', {
+                  family: canonical,
+                  match: match.family,
+                }),
+              })
+            }
+          }
+          if (!bytes) {
+            // system-fallback：声明族既无在线文件也未安装时，回落到已验证可嵌入的默认族，
+            // 绘制阶段由 resolveForDraw 使用该默认族的条目，不中断整份导出。
+            if (defaultFamily && normKey !== normalizeFontQuery(defaultFamily)) {
+              emitWarning({
+                code: 'FONT_SYSTEM_FALLBACK',
+                fontFamily: defaultFamily,
+                message: t('export-pdf.warning.fontFallbackDefault', {
+                  family: canonical,
+                  fallback: defaultFamily,
+                }),
+              })
+              continue
+            }
+            failedIssues.push({
+              code: 'FONT_NO_ONLINE_URL',
+              severity: 'error',
+              fontFamily: canonical,
+              message: provider
+                ? t('export-pdf.warning.fontNoOnlineWithProvider', { family: canonical })
+                : t('export-pdf.warning.fontNoOnlineWithoutProvider', { family: canonical }),
+            })
+            continue
+          }
+        } else {
+          resolvedUrl = resolveFontUrl(rawUrl, options.fontBaseUrl, options.baseUrl)
+          try {
+            const loaded = options.fontLoader
+              ? await options.fontLoader(resolvedUrl, canonical)
+              : await defaultFetchFontBytes(resolvedUrl)
+            if (loaded) bytes = toUint8Array(loaded)
+          } catch (err) {
+            failedIssues.push({
+              code: 'FONT_LOAD_FAILED',
+              severity: 'error',
+              fontFamily: canonical,
+              message: `在线字体「${canonical}」加载失败（${resolvedUrl}）：${err instanceof Error ? err.message : String(err)}`,
+            })
+            continue
+          }
         }
       }
 
@@ -247,7 +323,7 @@ export class PdfFontRegistry {
       throw new PdfFontValidationError(failedIssues)
     }
 
-    return new PdfFontRegistry(declarations, entries, options.strictGlyphs === true, emitWarning)
+    return new PdfFontRegistry(declarations, entries, options.strictGlyphs === true, emitWarning, defaultFamily)
   }
 
   /** 按 family（含 aliases）、weight、style 解析已嵌入字体；绝不借用其他家族字体 */
@@ -256,12 +332,19 @@ export class PdfFontRegistry {
     weight = 400,
     style: 'normal' | 'italic' = 'normal',
   ): LoadedFontEntry {
-    const cleaned = family.split(',')[0]?.replace(/^["']|["']$/g, '').trim() ?? ''
-    const decl = resolveFontDeclaration(cleaned, this.declarations)
-    const canonical = decl?.family ?? cleaned
-    const key = normalizeFontQuery(canonical)
-
-    const sameFamily = this.entries.filter(e => normalizeFontQuery(e.family) === key)
+    const parts = parseFontStack(family)
+    const cleaned = parts[0] ?? ''
+    let sameFamily: LoadedFontEntry[] = []
+    for (const name of parts) {
+      const decl = resolveFontDeclaration(name, this.declarations)
+      const canonical = normalizeFontQuery(decl?.family ?? name)
+      sameFamily = this.entries.filter(e => normalizeFontQuery(e.family) === canonical)
+      if (sameFamily.length > 0) break
+    }
+    if (sameFamily.length === 0 && this.defaultFamily) {
+      const defaultKey = normalizeFontQuery(this.defaultFamily)
+      sameFamily = this.entries.filter(e => normalizeFontQuery(e.family) === defaultKey)
+    }
     if (sameFamily.length === 0) {
       throw new PdfFontValidationError([
         {
@@ -359,7 +442,7 @@ export class PdfFontRegistry {
       } else {
         srcUrl = `data:font/ttf;base64,${bytesToBase64(entry.bytes)}`
       }
-      const safeFamily = entry.family.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+      const safeFamily = escapeCssString(entry.family)
       rules.push(
         `@font-face{font-family:"${safeFamily}";src:url("${srcUrl}");font-weight:${entry.weight};font-style:${entry.style};font-display:block;}`,
       )

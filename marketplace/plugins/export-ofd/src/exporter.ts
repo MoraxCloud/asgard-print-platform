@@ -3,22 +3,28 @@ import {
   bindData,
   collectFontIssues,
   composeContinuousHeight,
+  escapeCssString,
+  FALLBACK_FONT_STACK,
   generateHtml,
+  getElementPlugin,
   getPaperDimensions,
   isBlockingFontIssue,
-  isCheckedValue,
   isCheckboxSizeOverridden,
+  isCheckedValue,
   isContinuousPaper,
+  isSfntEmbeddingAllowed,
   mergeFontDeclarations,
   mergeHostAndTemplateFonts,
   normalizeFontQuery,
   normalizeTemplate,
   paginate,
+  pickDefaultSystemFontFamily,
   resolveCheckboxBoxSizeFromOptions,
   resolveCheckboxGeometry,
   resolveCheckboxLabelLayout,
   resolveCheckboxSvgSpec,
   resolveContentPadding,
+  resolveEmbeddableSystemFontFamily,
   resolveFontDeclaration,
   selectNearestFontFile,
   type ExportInput,
@@ -86,6 +92,26 @@ function isChartElement(type: string, options: Record<string, unknown>): boolean
 function normalizeFilename(raw?: string, templateName?: string): string {
   const base = (raw?.trim() || templateName?.trim() || 'document').replace(/[\\/:*?"<>|]/g, '_')
   return base.toLowerCase().endsWith('.ofd') ? base : `${base}.ofd`
+}
+
+/** 模板声明的首个字体族：system-fallback 下空 fontFamily 的默认族。 */
+function firstTemplateFontFamily(template: ExportInput['template']): string | undefined {
+  const items = Array.isArray(template) ? template : [template]
+  for (const item of items) {
+    const pages = Array.isArray(item?.pages) && item.pages.length > 0 ? item.pages : [item]
+    for (const page of pages) {
+      const family = page?.fonts?.find((font: PrintFontDeclaration) => typeof font?.family === 'string' && font.family.trim())?.family
+      if (family) return family.trim()
+    }
+  }
+  return undefined
+}
+
+/** 注入实测 iframe 的根字体族：空 fontFamily 元素的测量字体与绘制字体保持一致。 */
+function defaultFontRootCss(family: string | undefined): string {
+  if (!family) return ''
+  const escaped = escapeCssString(family)
+  return `.print-page, .print-sheet { font-family: "${escaped}", ${FALLBACK_FONT_STACK.join(', ')}; }`
 }
 
 function toUint8Array(data: Uint8Array | ArrayBuffer): Uint8Array {
@@ -181,9 +207,16 @@ class OfdResourceContext {
   private readonly declarations: readonly PrintFontDeclaration[]
   private readonly warnedGlyphKeys = new Set<string>()
   private readonly mediaCache = new Map<string, { kind: 'image'; def: OfdMediaDef } | { kind: 'svg'; svgHtml: string } | null>()
+  /** system-fallback 下缺失字体优先回落的默认族 */
+  private defaultFamily?: string
 
   constructor(declarations: readonly PrintFontDeclaration[]) {
     this.declarations = declarations
+  }
+
+  /** 指定缺失字体优先回落的系统默认族（需已注册到 loadedByKey 才生效） */
+  setDefaultFamily(family?: string): void {
+    this.defaultFamily = family
   }
 
   allocId(): number {
@@ -284,6 +317,10 @@ class OfdResourceContext {
     const decl = resolveFontDeclaration(cleaned, this.declarations)
     const canonical = decl?.family ?? cleaned
     let entry = this.loadedByKey.get(normalizeFontQuery(canonical))
+    if (!entry && this.defaultFamily) {
+      // system-fallback：缺失字体优先回落到系统默认族，避免误用文档中其他已加载字体
+      entry = this.loadedByKey.get(normalizeFontQuery(this.defaultFamily))
+    }
     if (!entry) {
       // SVG <text font-family="monospace"> 兜底使用文档内已嵌入的首个声明字体（不虚构未声明字体）
       entry = this.loadedByKey.values().next().value
@@ -364,7 +401,7 @@ class OfdResourceContext {
       } else {
         srcUrl = `data:font/ttf;base64,${bytesToBase64(entry.bytes)}`
       }
-      const safeFam = entry.def.familyName.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+      const safeFam = escapeCssString(entry.def.familyName)
       rules.push(`@font-face{font-family:"${safeFam}";src:url("${srcUrl}");font-display:block;}`)
     }
 
@@ -480,20 +517,47 @@ function buildNodeFallbackPages(
       const o = (el.options ?? {}) as Record<string, any>
       if (o.visible === false) return
       const type = String(el.type ?? (el as any).printElementType?.type ?? '')
-      if (isChartElement(type, o) && !warnedChartIds.has(el.id)) {
-        warnedChartIds.add(el.id)
-        emitWarning({
-          code: 'CHART_UNSUPPORTED',
-          elementId: el.id,
-          elementType: type,
-          pageIndex,
-          message: t('export-ofd.warning.chartUnsupported', { id: el.id }),
-        })
-      }
       const xMm = ox + Number(o.left ?? 0)
       const yMm = oy + Number(o.top ?? 0)
       const wMm = Number(o.width ?? 0)
       const hMm = Number(o.height ?? 0)
+
+      if (isChartElement(type, o)) {
+        // 插件已注册时用同一 SSR 渲染器产出 SVG，再走矢量命令；未注册才告警丢弃
+        let svg: string | undefined
+        try {
+          const markup = getElementPlugin(type)?.render?.html?.({
+            type,
+            ...o,
+            widthMm: wMm,
+            heightMm: hMm,
+            fontFamily: o.fontFamily,
+            key: `node-fallback:${el.id}`,
+          })
+          svg = typeof markup === 'string' ? /<svg[\s\S]*?<\/svg>/i.exec(markup)?.[0] : undefined
+        } catch {
+          svg = undefined
+        }
+        if (svg) {
+          commands.push({
+            kind: 'svg', svgHtml: svg, xMm, yMm, widthMm: wMm, heightMm: hMm,
+            fontFamily: typeof o.fontFamily === 'string' ? o.fontFamily : undefined,
+            opacity: 1, elementId: el.id,
+          })
+          return
+        }
+        if (!warnedChartIds.has(el.id)) {
+          warnedChartIds.add(el.id)
+          emitWarning({
+            code: 'CHART_UNSUPPORTED',
+            elementId: el.id,
+            elementType: type,
+            pageIndex,
+            message: t('export-ofd.warning.chartUnsupported', { id: el.id }),
+          })
+        }
+        return
+      }
 
       if (type === 'hline' || type === 'vline' || type === 'rect' || type === 'oval') {
         const bw = Number(o.borderWidth ?? o.lineWidth ?? (type === 'rect' || type === 'oval' ? 1 : 0.75))
@@ -914,19 +978,42 @@ export async function exportToOfd(
   const template = input.template
   const effectiveFontBaseUrl = options.fontBaseUrl ?? options.baseUrl
   const hostFontDecls = buildHostFontDeclarations(options.fonts)
+  // 缺省保持 online-only，确保三端一致；系统字体回退必须由调用方显式开启。
+  const fontPolicy = options.fontPolicy ?? 'online-only'
+  const defaultFontFamily =
+    options.defaultFontFamily ??
+    (fontPolicy === 'system-fallback' ? firstTemplateFontFamily(template) : undefined)
+  const installedSystemFonts =
+    fontPolicy === 'system-fallback' && options.systemFontProvider?.listFamilies
+      ? await options.systemFontProvider.listFamilies()
+      : undefined
+  // 默认族若嵌入许可受限（如 macOS PingFang SC 为 fsType=4），继续挑选可嵌入的本机字体，
+  // 保证测量字体与最终绘制字体一致
+  const embeddableDefault =
+    fontPolicy === 'system-fallback'
+      ? await resolveEmbeddableSystemFontFamily(options.systemFontProvider, installedSystemFonts ?? [], defaultFontFamily)
+      : undefined
+  const effectiveDefaultFontFamily = embeddableDefault?.family ?? defaultFontFamily
 
   // 1. 严格字体声明校验（与 export-pdf 同口径）
   const fontIssues = collectFontIssues(template, {
     hostFonts: hostFontDecls,
     fontBaseUrl: effectiveFontBaseUrl,
     strictWeights: options.strictWeights,
+    fontPolicy,
+    availableSystemFonts: installedSystemFonts,
+    defaultFontFamily: effectiveDefaultFontFamily,
   })
   const blocking = fontIssues.filter(isBlockingFontIssue)
   if (blocking.length > 0) {
     throw new OfdFontValidationError(blocking)
   }
   for (const issue of fontIssues) {
-    if (issue.code === 'FONT_WEIGHT_MISSING' || issue.code === 'FONT_ALIAS_CONFLICT') {
+    if (
+      issue.code === 'FONT_WEIGHT_MISSING' ||
+      issue.code === 'FONT_ALIAS_CONFLICT' ||
+      issue.code === 'FONT_SYSTEM_FALLBACK'
+    ) {
       emitWarning({
         code: issue.code,
         fontFamily: issue.fontFamily,
@@ -964,7 +1051,7 @@ export async function exportToOfd(
         (input.printData ?? {}) as Record<string, unknown>,
         options.baseUrl,
         options.codeRenderer ?? browserCore.browserCodeRenderer,
-        { fontBaseUrl: options.fontBaseUrl },
+        { fontBaseUrl: options.fontBaseUrl, fontPolicy, installedFontFamilies: installedSystemFonts },
       )
       html = rendered.html
       pageSizesMm = Array.from({ length: rendered.pageCount }, (_, idx) => {
@@ -994,7 +1081,18 @@ export async function exportToOfd(
   }
 
   const loadFailures: OfdFontIssue[] = []
-  for (const decl of mergedDecls) {
+  const systemFallback = fontPolicy === 'system-fallback'
+  const provider = systemFallback ? options.systemFontProvider : undefined
+  const installedFamilies = provider?.listFamilies ? await provider.listFamilies() : []
+  const defaultFamily = systemFallback
+    ? pickDefaultSystemFontFamily(installedFamilies, effectiveDefaultFontFamily)
+    : undefined
+  resCtx.setDefaultFamily(defaultFamily)
+  const effectiveDecls: PrintFontDeclaration[] = [...mergedDecls]
+  if (defaultFamily && !effectiveDecls.some(d => normalizeFontQuery(d.family) === normalizeFontQuery(defaultFamily))) {
+    effectiveDecls.push({ family: defaultFamily })
+  }
+  for (const decl of effectiveDecls) {
     const normKey = normalizeFontQuery(decl.family)
     const hostAsset = hostMap.get(normKey)
     if (hostAsset) {
@@ -1002,7 +1100,39 @@ export async function exportToOfd(
       continue
     }
     const file = selectNearestFontFile(decl, 400, 'normal', effectiveFontBaseUrl)
-    if (!file?.url?.trim()) continue
+    if (!file?.url?.trim()) {
+      if (provider) {
+        const match = await provider.load({ family: decl.family, weight: 400, style: 'normal' })
+        if (match) {
+          if (match.fsType !== undefined && !isSfntEmbeddingAllowed(match.fsType)) {
+            loadFailures.push({
+              code: 'FONT_EMBED_FORBIDDEN',
+              severity: 'error',
+              fontFamily: decl.family,
+              message: t('export-ofd.warning.fontEmbedForbidden', {
+                family: match.family,
+                fsType: match.fsType,
+              }),
+            })
+            continue
+          }
+          const format: 'ttf' | 'otf' = match.source && /\.otf$/i.test(match.source) ? 'otf' : 'ttf'
+          resCtx.registerLoadedFont(decl.family, { bytes: match.bytes, format })
+          if (normalizeFontQuery(match.family) !== normKey) {
+            resCtx.registerLoadedFont(match.family, { bytes: match.bytes, format })
+          }
+          emitWarning({
+            code: 'FONT_SYSTEM_FALLBACK',
+            fontFamily: decl.family,
+            message: t('export-ofd.warning.fontSystemFallback', {
+              family: decl.family,
+              match: match.family,
+            }),
+          })
+        }
+      }
+      continue
+    }
     const resolvedUrl = resolveFontUrl(file.url, options.fontBaseUrl, options.baseUrl)
     try {
       const raw = options.fontLoader
@@ -1067,10 +1197,11 @@ export async function exportToOfd(
     let probedPages: ProbedPage[] = []
     if (hasDom) {
       const { css: iframeFontCss, revoke } = resCtx.buildIframeFontFaceCss()
+      const measureFontCss = [iframeFontCss, defaultFontRootCss(effectiveDefaultFontFamily)].filter(Boolean).join('\n')
       const maxW = pageSizesMm.length > 0 ? Math.max(...pageSizesMm.map(p => p.widthMm)) : 210
       let cleanupIframe: (() => void) | undefined
       try {
-        const mounted = await mountHiddenIframe(html, maxW, iframeFontCss)
+        const mounted = await mountHiddenIframe(html, maxW, measureFontCss)
         cleanupIframe = mounted.cleanup
         probedPages = probeDocument(mounted.doc, { pagePaperMm: pageSizesMm, emitWarning })
       } finally {

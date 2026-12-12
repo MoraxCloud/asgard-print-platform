@@ -15,22 +15,28 @@ import {
   bindData,
   collectFontIssues,
   composeContinuousHeight,
+  escapeCssString,
+  FALLBACK_FONT_STACK,
   generateHtml,
+  getElementPlugin,
   getPaperDimensions,
   isBlockingFontIssue,
-  isCheckedValue,
   isCheckboxSizeOverridden,
+  isCheckedValue,
   isContinuousPaper,
+  isSfntEmbeddingAllowed,
   mergeFontDeclarations,
   mergeHostAndTemplateFonts,
   normalizeFontQuery,
   normalizeTemplate,
   paginate,
+  pickDefaultSystemFontFamily,
   resolveCheckboxBoxSizeFromOptions,
   resolveCheckboxGeometry,
   resolveCheckboxLabelLayout,
   resolveCheckboxSvgSpec,
   resolveContentPadding,
+  resolveEmbeddableSystemFontFamily,
   resolveFontDeclaration,
   selectNearestFontFile
 } from "@worm-print-platform/core";
@@ -911,6 +917,16 @@ function parseTranslate(attrs) {
   }
   return { x, y };
 }
+function polygonPointsToPath(name, attrs) {
+  if (name !== "polygon" && name !== "polyline") return void 0;
+  const points = getAttr(attrs, "points");
+  if (!points) return void 0;
+  const nums = points.trim().split(/[\s,]+/).map(Number).filter((n) => Number.isFinite(n));
+  if (nums.length < 4) return void 0;
+  const pairs = [];
+  for (let i = 0; i + 1 < nums.length; i += 2) pairs.push(`${nums[i]} ${nums[i + 1]}`);
+  return `M ${pairs[0]} ${pairs.slice(1).map((p) => `L ${p}`).join(" ")}${name === "polygon" ? " Z" : ""}`;
+}
 function parseSvgVector(svg) {
   if (!svg || !svg.includes("<svg")) return null;
   const svgTag = svg.match(/<svg\b[^>]*>/i)?.[0] ?? "";
@@ -930,7 +946,7 @@ function parseSvgVector(svg) {
   const texts = [];
   const stack = [];
   let state = { x: 0, y: 0, fill: void 0 };
-  const tokenRe = /<\/(g)\s*>|<(text)\b([^>]*)>([\s\S]*?)<\/text\s*>|<(g|rect|path)\b([^>]*)>/gi;
+  const tokenRe = /<\/(g)\s*>|<(text)\b([^>]*)>([\s\S]*?)<\/text\s*>|<(g|rect|path|polygon|polyline)\b([^>]*)>/gi;
   for (const match of svg.matchAll(tokenRe)) {
     if (match[1]) {
       state = stack.pop() ?? { x: 0, y: 0, fill: void 0 };
@@ -950,8 +966,9 @@ function parseSvgVector(svg) {
       const anchorRaw = (getAttr(attrs2, "text-anchor") ?? parseStyleProp(styleAttr2, "text-anchor") ?? "").toLowerCase();
       const textAnchor = anchorRaw === "middle" || anchorRaw === "end" || anchorRaw === "start" ? anchorRaw : void 0;
       const fill2 = getAttr(attrs2, "fill") ?? parseStyleProp(styleAttr2, "fill") ?? state.fill;
-      const x = Number(getAttr(attrs2, "x") ?? 0) + state.x;
-      const y = Number(getAttr(attrs2, "y") ?? 0) + state.y;
+      const own2 = parseTranslate(attrs2);
+      const x = Number(getAttr(attrs2, "x") ?? 0) + state.x + own2.x;
+      const y = Number(getAttr(attrs2, "y") ?? 0) + state.y + own2.y;
       texts.push({ x, y, text: content, fontSize, fontFamily, textAnchor, fill: fill2 });
       continue;
     }
@@ -971,8 +988,9 @@ function parseSvgVector(svg) {
       continue;
     }
     if (name === "rect") {
-      const x = Number(getAttr(attrs, "x") ?? 0) + state.x;
-      const y = Number(getAttr(attrs, "y") ?? 0) + state.y;
+      const own2 = parseTranslate(attrs);
+      const x = Number(getAttr(attrs, "x") ?? 0) + state.x + own2.x;
+      const y = Number(getAttr(attrs, "y") ?? 0) + state.y + own2.y;
       const width = Number(getAttr(attrs, "width") ?? 0);
       const height = Number(getAttr(attrs, "height") ?? 0);
       const fill2 = getAttr(attrs, "fill") ?? parseStyleProp(styleAttr, "fill") ?? state.fill;
@@ -981,18 +999,19 @@ function parseSvgVector(svg) {
       }
       continue;
     }
-    const d = getAttr(attrs, "d");
+    const d = getAttr(attrs, "d") ?? polygonPointsToPath(name, attrs);
     if (!d) continue;
     const fill = getAttr(attrs, "fill") ?? parseStyleProp(styleAttr, "fill") ?? state.fill;
     const stroke = getAttr(attrs, "stroke") ?? parseStyleProp(styleAttr, "stroke");
     const sw = Number(getAttr(attrs, "stroke-width") ?? 0);
+    const own = parseTranslate(attrs);
     paths.push({
       d,
       fill,
       stroke,
       strokeWidth: sw > 0 ? sw : void 0,
-      translateX: state.x,
-      translateY: state.y
+      translateX: state.x + own.x,
+      translateY: state.y + own.y
     });
   }
   return { viewBoxWidth, viewBoxHeight, rects, paths, texts };
@@ -1260,6 +1279,22 @@ function normalizeFilename(raw, templateName) {
   const base = (raw?.trim() || templateName?.trim() || "document").replace(/[\\/:*?"<>|]/g, "_");
   return base.toLowerCase().endsWith(".ofd") ? base : `${base}.ofd`;
 }
+function firstTemplateFontFamily(template) {
+  const items = Array.isArray(template) ? template : [template];
+  for (const item of items) {
+    const pages = Array.isArray(item?.pages) && item.pages.length > 0 ? item.pages : [item];
+    for (const page of pages) {
+      const family = page?.fonts?.find((font) => typeof font?.family === "string" && font.family.trim())?.family;
+      if (family) return family.trim();
+    }
+  }
+  return void 0;
+}
+function defaultFontRootCss(family) {
+  if (!family) return "";
+  const escaped = escapeCssString(family);
+  return `.print-page, .print-sheet { font-family: "${escaped}", ${FALLBACK_FONT_STACK.join(", ")}; }`;
+}
 function toUint8Array(data) {
   return data instanceof Uint8Array ? data : new Uint8Array(data);
 }
@@ -1338,7 +1373,13 @@ var OfdResourceContext = class {
     __publicField(this, "declarations");
     __publicField(this, "warnedGlyphKeys", /* @__PURE__ */ new Set());
     __publicField(this, "mediaCache", /* @__PURE__ */ new Map());
+    /** system-fallback 下缺失字体优先回落的默认族 */
+    __publicField(this, "defaultFamily");
     this.declarations = declarations;
+  }
+  /** 指定缺失字体优先回落的系统默认族（需已注册到 loadedByKey 才生效） */
+  setDefaultFamily(family) {
+    this.defaultFamily = family;
   }
   allocId() {
     return this.nextId++;
@@ -1420,6 +1461,9 @@ var OfdResourceContext = class {
     const decl = resolveFontDeclaration(cleaned, this.declarations);
     const canonical = decl?.family ?? cleaned;
     let entry = this.loadedByKey.get(normalizeFontQuery(canonical));
+    if (!entry && this.defaultFamily) {
+      entry = this.loadedByKey.get(normalizeFontQuery(this.defaultFamily));
+    }
     if (!entry) {
       entry = this.loadedByKey.values().next().value;
     }
@@ -1494,7 +1538,7 @@ var OfdResourceContext = class {
       } else {
         srcUrl = `data:font/ttf;base64,${bytesToBase64(entry.bytes)}`;
       }
-      const safeFam = entry.def.familyName.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const safeFam = escapeCssString(entry.def.familyName);
       rules.push(`@font-face{font-family:"${safeFam}";src:url("${srcUrl}");font-display:block;}`);
     }
     return {
@@ -1589,20 +1633,51 @@ function buildNodeFallbackPages(artifact, options, emitWarning) {
       const o = el.options ?? {};
       if (o.visible === false) return;
       const type = String(el.type ?? el.printElementType?.type ?? "");
-      if (isChartElement(type, o) && !warnedChartIds.has(el.id)) {
-        warnedChartIds.add(el.id);
-        emitWarning({
-          code: "CHART_UNSUPPORTED",
-          elementId: el.id,
-          elementType: type,
-          pageIndex,
-          message: t2("export-ofd.warning.chartUnsupported", { id: el.id })
-        });
-      }
       const xMm = ox + Number(o.left ?? 0);
       const yMm = oy + Number(o.top ?? 0);
       const wMm = Number(o.width ?? 0);
       const hMm = Number(o.height ?? 0);
+      if (isChartElement(type, o)) {
+        let svg;
+        try {
+          const markup = getElementPlugin(type)?.render?.html?.({
+            type,
+            ...o,
+            widthMm: wMm,
+            heightMm: hMm,
+            fontFamily: o.fontFamily,
+            key: `node-fallback:${el.id}`
+          });
+          svg = typeof markup === "string" ? /<svg[\s\S]*?<\/svg>/i.exec(markup)?.[0] : void 0;
+        } catch {
+          svg = void 0;
+        }
+        if (svg) {
+          commands.push({
+            kind: "svg",
+            svgHtml: svg,
+            xMm,
+            yMm,
+            widthMm: wMm,
+            heightMm: hMm,
+            fontFamily: typeof o.fontFamily === "string" ? o.fontFamily : void 0,
+            opacity: 1,
+            elementId: el.id
+          });
+          return;
+        }
+        if (!warnedChartIds.has(el.id)) {
+          warnedChartIds.add(el.id);
+          emitWarning({
+            code: "CHART_UNSUPPORTED",
+            elementId: el.id,
+            elementType: type,
+            pageIndex,
+            message: t2("export-ofd.warning.chartUnsupported", { id: el.id })
+          });
+        }
+        return;
+      }
       if (type === "hline" || type === "vline" || type === "rect" || type === "oval") {
         const bw = Number(o.borderWidth ?? o.lineWidth ?? (type === "rect" || type === "oval" ? 1 : 0.75));
         const bc = parseCssColor(o.borderColor) ?? { r: 51, g: 51, b: 51, a: 1 };
@@ -2015,17 +2090,25 @@ async function exportToOfd(input, options = {}) {
   const template = input.template;
   const effectiveFontBaseUrl = options.fontBaseUrl ?? options.baseUrl;
   const hostFontDecls = buildHostFontDeclarations(options.fonts);
+  const fontPolicy = options.fontPolicy ?? "online-only";
+  const defaultFontFamily = options.defaultFontFamily ?? (fontPolicy === "system-fallback" ? firstTemplateFontFamily(template) : void 0);
+  const installedSystemFonts = fontPolicy === "system-fallback" && options.systemFontProvider?.listFamilies ? await options.systemFontProvider.listFamilies() : void 0;
+  const embeddableDefault = fontPolicy === "system-fallback" ? await resolveEmbeddableSystemFontFamily(options.systemFontProvider, installedSystemFonts ?? [], defaultFontFamily) : void 0;
+  const effectiveDefaultFontFamily = embeddableDefault?.family ?? defaultFontFamily;
   const fontIssues = collectFontIssues(template, {
     hostFonts: hostFontDecls,
     fontBaseUrl: effectiveFontBaseUrl,
-    strictWeights: options.strictWeights
+    strictWeights: options.strictWeights,
+    fontPolicy,
+    availableSystemFonts: installedSystemFonts,
+    defaultFontFamily: effectiveDefaultFontFamily
   });
   const blocking = fontIssues.filter(isBlockingFontIssue);
   if (blocking.length > 0) {
     throw new OfdFontValidationError(blocking);
   }
   for (const issue of fontIssues) {
-    if (issue.code === "FONT_WEIGHT_MISSING" || issue.code === "FONT_ALIAS_CONFLICT") {
+    if (issue.code === "FONT_WEIGHT_MISSING" || issue.code === "FONT_ALIAS_CONFLICT" || issue.code === "FONT_SYSTEM_FALLBACK") {
       emitWarning({
         code: issue.code,
         fontFamily: issue.fontFamily,
@@ -2056,7 +2139,7 @@ async function exportToOfd(input, options = {}) {
         input.printData ?? {},
         options.baseUrl,
         options.codeRenderer ?? browserCore.browserCodeRenderer,
-        { fontBaseUrl: options.fontBaseUrl }
+        { fontBaseUrl: options.fontBaseUrl, fontPolicy, installedFontFamilies: installedSystemFonts }
       );
       html = rendered.html;
       pageSizesMm = Array.from({ length: rendered.pageCount }, (_, idx) => {
@@ -2082,7 +2165,16 @@ async function exportToOfd(input, options = {}) {
     if (key && v) hostMap.set(key, normalizeHostFontAsset(v));
   }
   const loadFailures = [];
-  for (const decl of mergedDecls) {
+  const systemFallback = fontPolicy === "system-fallback";
+  const provider = systemFallback ? options.systemFontProvider : void 0;
+  const installedFamilies = provider?.listFamilies ? await provider.listFamilies() : [];
+  const defaultFamily = systemFallback ? pickDefaultSystemFontFamily(installedFamilies, effectiveDefaultFontFamily) : void 0;
+  resCtx.setDefaultFamily(defaultFamily);
+  const effectiveDecls = [...mergedDecls];
+  if (defaultFamily && !effectiveDecls.some((d) => normalizeFontQuery(d.family) === normalizeFontQuery(defaultFamily))) {
+    effectiveDecls.push({ family: defaultFamily });
+  }
+  for (const decl of effectiveDecls) {
     const normKey = normalizeFontQuery(decl.family);
     const hostAsset = hostMap.get(normKey);
     if (hostAsset) {
@@ -2090,7 +2182,39 @@ async function exportToOfd(input, options = {}) {
       continue;
     }
     const file = selectNearestFontFile(decl, 400, "normal", effectiveFontBaseUrl);
-    if (!file?.url?.trim()) continue;
+    if (!file?.url?.trim()) {
+      if (provider) {
+        const match = await provider.load({ family: decl.family, weight: 400, style: "normal" });
+        if (match) {
+          if (match.fsType !== void 0 && !isSfntEmbeddingAllowed(match.fsType)) {
+            loadFailures.push({
+              code: "FONT_EMBED_FORBIDDEN",
+              severity: "error",
+              fontFamily: decl.family,
+              message: t2("export-ofd.warning.fontEmbedForbidden", {
+                family: match.family,
+                fsType: match.fsType
+              })
+            });
+            continue;
+          }
+          const format = match.source && /\.otf$/i.test(match.source) ? "otf" : "ttf";
+          resCtx.registerLoadedFont(decl.family, { bytes: match.bytes, format });
+          if (normalizeFontQuery(match.family) !== normKey) {
+            resCtx.registerLoadedFont(match.family, { bytes: match.bytes, format });
+          }
+          emitWarning({
+            code: "FONT_SYSTEM_FALLBACK",
+            fontFamily: decl.family,
+            message: t2("export-ofd.warning.fontSystemFallback", {
+              family: decl.family,
+              match: match.family
+            })
+          });
+        }
+      }
+      continue;
+    }
     const resolvedUrl = resolveFontUrl(file.url, options.fontBaseUrl, options.baseUrl);
     try {
       const raw = options.fontLoader ? await options.fontLoader(resolvedUrl, decl.family) : await defaultFetchFontBytes(resolvedUrl);
@@ -2150,10 +2274,11 @@ async function exportToOfd(input, options = {}) {
     let probedPages = [];
     if (hasDom) {
       const { css: iframeFontCss, revoke } = resCtx.buildIframeFontFaceCss();
+      const measureFontCss = [iframeFontCss, defaultFontRootCss(effectiveDefaultFontFamily)].filter(Boolean).join("\n");
       const maxW = pageSizesMm.length > 0 ? Math.max(...pageSizesMm.map((p) => p.widthMm)) : 210;
       let cleanupIframe;
       try {
-        const mounted = await mountHiddenIframe(html, maxW, iframeFontCss);
+        const mounted = await mountHiddenIframe(html, maxW, measureFontCss);
         cleanupIframe = mounted.cleanup;
         probedPages = probeDocument(mounted.doc, { pagePaperMm: pageSizesMm, emitWarning });
       } finally {
@@ -2225,7 +2350,9 @@ var zh_CN_default = {
     "export-ofd.warning.missingGlyph": "\u5B57\u4F53\u300C{family}\u300D\u7F3A\u5C11\u5B57\u5F62\uFF08{chars}\uFF09\uFF0C\u672A\u9759\u9ED8\u66FF\u6362\u5B57\u5F62\uFF0C\u8BF7\u5D4C\u5165\u5BF9\u5E94\u5B57\u5E93",
     "export-ofd.warning.bitmapFallback": "\u7B2C {pageIndex} \u9875\u5DF2\u542F\u7528\u6574\u9875\u4F4D\u56FE\u6A21\u5F0F\u8F93\u51FA",
     "export-ofd.warning.bitmapMissing": "\u7B2C {pageIndex} \u9875\u542F\u7528\u4E86\u6574\u9875\u4F4D\u56FE\u6A21\u5F0F\uFF0C\u4F46\u672A\u63D0\u4F9B\u6709\u6548\u4F4D\u56FE\u6E32\u67D3\u7ED3\u679C\uFF0C\u5DF2\u56DE\u9000\u77E2\u91CF\u8F93\u51FA",
-    "export-ofd.warning.chartUnsupported": "\u56FE\u8868\u5143\u7D20\uFF08{id}\uFF09\u6682\u4E0D\u652F\u6301\u5BFC\u51FA\uFF0C\u5DF2\u4FDD\u7559\u53EF\u8FD8\u539F\u7684\u90E8\u5206\u5185\u5BB9"
+    "export-ofd.warning.chartUnsupported": "\u56FE\u8868\u5143\u7D20\uFF08{id}\uFF09\u6682\u4E0D\u652F\u6301\u5BFC\u51FA\uFF0C\u5DF2\u4FDD\u7559\u53EF\u8FD8\u539F\u7684\u90E8\u5206\u5185\u5BB9",
+    "export-ofd.warning.fontSystemFallback": "\u5B57\u4F53\u300C{family}\u300D\u672A\u63D0\u4F9B\u5728\u7EBF\u6587\u4EF6\uFF0C\u5DF2\u4F7F\u7528\u672C\u673A\u7CFB\u7EDF\u5B57\u4F53\u300C{match}\u300D",
+    "export-ofd.warning.fontEmbedForbidden": "\u7CFB\u7EDF\u5B57\u4F53\u300C{family}\u300D\u7684\u5D4C\u5165\u8BB8\u53EF\u7981\u6B62\u5D4C\u5165 OFD\uFF08fsType={fsType}\uFF09\uFF0C\u8BF7\u6539\u7528\u53EF\u5D4C\u5165\u7684\u5728\u7EBF\u5B57\u4F53"
   }
 };
 
@@ -2237,7 +2364,9 @@ var en_US_default = {
     "export-ofd.warning.missingGlyph": 'Font "{family}" is missing glyphs ({chars}); glyphs were not silently substituted',
     "export-ofd.warning.bitmapFallback": "Page {pageIndex} exported in whole-page bitmap mode",
     "export-ofd.warning.bitmapMissing": "Page {pageIndex} requested bitmap mode without bitmap output; fell back to vector mode",
-    "export-ofd.warning.chartUnsupported": "Chart element ({id}) is not supported for export yet; any recoverable content was kept"
+    "export-ofd.warning.chartUnsupported": "Chart element ({id}) is not supported for export yet; any recoverable content was kept",
+    "export-ofd.warning.fontSystemFallback": 'Font "{family}" has no online file; using local system font "{match}"',
+    "export-ofd.warning.fontEmbedForbidden": 'System font "{family}" cannot be embedded in OFD due to its fsType permission ({fsType}); use an embeddable online font'
   }
 };
 

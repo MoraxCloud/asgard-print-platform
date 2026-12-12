@@ -189,7 +189,10 @@ describe('plugin-export-pdf', () => {
     tpl.elements[0]!.options.fontFamily = 'TestFont, Arial, sans-serif'
 
     await expect(
-      exportToPdf({ pages: [], template: tpl, printData: {} }, { fontLoader: mockFontLoader }),
+      exportToPdf(
+        { pages: [], template: tpl, printData: {} },
+        { fontLoader: mockFontLoader, fontPolicy: 'online-only' },
+      ),
     ).rejects.toSatisfy((err: unknown) => {
       expect(err).toBeInstanceOf(PdfFontValidationError)
       return (err as PdfFontValidationError).issues.some(i => i.code === 'FONT_STACK_NOT_SUPPORTED')
@@ -394,14 +397,14 @@ describe('plugin-export-pdf', () => {
     ])
   })
 
-  it('parseSvgVector 只继承 <g> 平移，元素自身的 transform 仍忽略（不影响图表既有导出）', () => {
+  it('parseSvgVector 同时继承 <g> 与元素自身的 translate 平移（ECharts 文字定位形态）', () => {
     const svg =
       '<svg viewBox="0 0 100 100">' +
       '<rect x="5" y="6" width="2" height="2" transform="translate(50, 50)"/>' +
       '<g transform="translate(10, 0)"><path d="M0 0 L1 1" transform="translate(7, 7)"/></g></svg>'
     const parsed = parseSvgVector(svg)!
-    expect([parsed.rects[0]!.x, parsed.rects[0]!.y]).toEqual([5, 6])
-    expect([parsed.paths[0]!.translateX, parsed.paths[0]!.translateY]).toEqual([10, 0])
+    expect([parsed.rects[0]!.x, parsed.rects[0]!.y]).toEqual([55, 56])
+    expect([parsed.paths[0]!.translateX, parsed.paths[0]!.translateY]).toEqual([17, 7])
   })
 
   it('drawSvgVectorOnPdfPage 按 translate 偏移绘制条区，不压在左静区上', async () => {

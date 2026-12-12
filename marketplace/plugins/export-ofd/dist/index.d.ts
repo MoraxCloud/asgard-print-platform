@@ -1,8 +1,8 @@
-import { RenderedPage, CodeRenderer, ExportResult, FontIssue, ExportInput, PrintExportPlugin } from '@worm-print-platform/core';
+import { RenderedPage, FontPolicy, SystemFontProvider, CodeRenderer, ExportResult, FontIssue, ExportInput, PrintExportPlugin } from '@worm-print-platform/core';
 
 /** 渲染模式：默认矢量（TextObject + PathObject），可选整页位图回退 */
 type OfdRenderMode = 'vector' | 'bitmap';
-type OfdFontIssueCode = FontIssue['code'] | 'FONT_LOAD_FAILED' | 'FONT_GLYPH_MISSING';
+type OfdFontIssueCode = FontIssue['code'] | 'FONT_LOAD_FAILED' | 'FONT_GLYPH_MISSING' | 'FONT_EMBED_FORBIDDEN';
 interface OfdFontIssue extends Omit<FontIssue, 'code'> {
     code: OfdFontIssueCode;
 }
@@ -13,7 +13,7 @@ declare class OfdFontValidationError extends Error {
     constructor(issues: readonly OfdFontIssue[], message?: string);
 }
 interface OfdExportWarning {
-    code: 'MISSING_GLYPH' | 'FONT_GLYPH_MISSING' | 'FONT_WEIGHT_MISSING' | 'FONT_ALIAS_CONFLICT' | 'FONT_NOT_EMBEDDED' | 'UNSUPPORTED_STYLE' | 'BITMAP_FALLBACK_USED' | 'BITMAP_RENDER_MISSING' | 'IMAGE_SKIPPED' | 'CHART_UNSUPPORTED';
+    code: 'MISSING_GLYPH' | 'FONT_GLYPH_MISSING' | 'FONT_WEIGHT_MISSING' | 'FONT_ALIAS_CONFLICT' | 'FONT_NOT_EMBEDDED' | 'UNSUPPORTED_STYLE' | 'BITMAP_FALLBACK_USED' | 'BITMAP_RENDER_MISSING' | 'IMAGE_SKIPPED' | 'CHART_UNSUPPORTED' | 'FONT_SYSTEM_FALLBACK';
     fontFamily?: string;
     missingChars?: string[];
     elementId?: string;
@@ -62,6 +62,16 @@ interface OfdExportOptions {
     strictWeights?: boolean;
     /** 缺字时是否阻断导出（缺省 false 仅告警） */
     strictGlyphs?: boolean;
+    /**
+     * 字体解析策略：
+     * - 'online-only'：仅使用模板声明的在线字体
+     * - 'system-fallback'：缺少在线字体时使用渲染机已装字体
+     */
+    fontPolicy?: FontPolicy;
+    /** 系统字体提供者；Node 端可用 createNodeSystemFontProvider() 注入 */
+    systemFontProvider?: SystemFontProvider;
+    /** fontFamily 留空时的默认族名；缺省按全局兜底栈挑选本机已装字体 */
+    defaultFontFamily?: string;
     /** 条码/二维码 SVG 渲染器；提供后转为 OFD PathObject + TextObject 矢量对象 */
     codeRenderer?: CodeRenderer;
     /** 文档元数据 */

@@ -2,6 +2,9 @@
 // 字体栈与模板字体声明的唯一真实来源：浏览器设计器、服务端 PDF 渲染、桌面客户端打印共用。
 // 本模块为纯逻辑，不做任何 IO、不依赖 DOM。
 
+import { t } from '../i18n/index.js'
+import { isSfntEmbeddingAllowed } from './sfnt.js'
+
 /** 模板声明的字体文件：`url` 以 '/' 开头时按渲染端 baseUrl 解析，绝对 URL 原样使用 */
 export interface PrintFontFile {
   url: string
@@ -29,13 +32,21 @@ export interface PrintFontDeclaration {
   files?: readonly PrintFontFile[]
 }
 
-/** 字体校验问题码：1–3 为阻断级，4–5 默认为告警级（strictWeights 可升级字重缺口） */
+/** 字体校验问题码：1–3 为阻断级，4–6 默认为告警级（strictWeights 可升级字重缺口） */
 export type FontIssueCode =
   | 'FONT_UNDECLARED'
   | 'FONT_NO_ONLINE_URL'
   | 'FONT_STACK_NOT_SUPPORTED'
   | 'FONT_WEIGHT_MISSING'
   | 'FONT_ALIAS_CONFLICT'
+  | 'FONT_SYSTEM_FALLBACK'
+
+/**
+ * 字体解析策略：
+ * - `online-only`：必须随模板提供在线字体文件（三端逐像素一致的严格交付场景）
+ * - `system-fallback`：缺少在线文件时使用渲染机已装的同名字体，并给出多端字面可能不一致的告警
+ */
+export type FontPolicy = 'online-only' | 'system-fallback'
 
 export interface FontIssue {
   code: FontIssueCode
@@ -47,7 +58,7 @@ export interface FontIssue {
 }
 
 export interface CollectFontIssuesOptions {
-  /** 是否强制要求声明带在线 URL（默认 true） */
+  /** 是否强制要求声明带在线 URL（默认 true；fontPolicy 为 system-fallback 时自动放宽） */
   requireOnlineUrl?: boolean
   /** 字体相对 URL 的基址；配置后相对路径也视为在线 URL */
   fontBaseUrl?: string
@@ -55,6 +66,12 @@ export interface CollectFontIssuesOptions {
   strictWeights?: boolean
   /** 宿主注入的字体声明（按 family 与模板声明合并，宿主覆盖同 family，aliases 取并集） */
   hostFonts?: readonly PrintFontDeclaration[]
+  /** 字体解析策略；缺省 online-only，保持既有严格行为 */
+  fontPolicy?: FontPolicy
+  /** 渲染机已安装的系统字体族名（fontPolicy 为 system-fallback 时用于降级判定） */
+  availableSystemFonts?: readonly string[]
+  /** fontFamily 留空时优先尝试的默认族名；缺省按全局兜底字体栈顺序挑选已装字体 */
+  defaultFontFamily?: string
 }
 
 /**
@@ -395,6 +412,151 @@ function parseNumericWeight(raw: unknown): number {
 
 const TEXT_BEARING_TYPES = new Set(['text', 'longText', 'pageNumber', 'html', 'barcode', 'qrcode'])
 
+/** 通用族名（浏览器关键字），不是可安装的具体字体，系统字体降级时不参与匹配 */
+const GENERIC_FONT_FAMILIES = new Set([
+  'serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui',
+  'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded', 'emoji', 'math', 'fangsong',
+])
+
+/** 拆分 CSS font-family 值为族名数组：去引号、去空白、丢弃通用族名 */
+export function parseFontStack(family: string): string[] {
+  return family
+    .split(',')
+    .map(part => part.trim().replace(/^["']|["']$/g, '').trim())
+    .filter(name => name && !GENERIC_FONT_FAMILIES.has(name.toLowerCase()))
+}
+
+/** 转义 CSS 字符串内容，覆盖引号、反斜杠、换行与控制字符，避免字体族名破坏样式规则。 */
+export function escapeCssString(value: string): string {
+  let out = ''
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0
+    if (char === '\\' || char === '"') {
+      out += `\\${char}`
+    } else if (code === 0 || (code >= 0x01 && code <= 0x1f) || code === 0x7f) {
+      out += `\\${code.toString(16)} `
+    } else {
+      out += char
+    }
+  }
+  return out
+}
+
+/** 系统字体查询：族名 + 期望字重/字型 */
+export interface SystemFontQuery {
+  family: string
+  weight?: number
+  style?: 'normal' | 'italic'
+}
+
+/** 系统字体命中结果：真实字节与字面元信息（fsType 供调用方做嵌入许可校验） */
+export interface SystemFontMatch {
+  family: string
+  weight?: number
+  style?: 'normal' | 'italic'
+  bytes: Uint8Array
+  /** OS/2 fsType 嵌入许可位；未知时缺省 */
+  fsType?: number
+  /** 来源标识（文件路径等），仅用于诊断 */
+  source?: string
+}
+
+/**
+ * 系统字体提供者：导出插件通过它读取渲染机已装字体。
+ * `listFamilies` 可选，用于把空 fontFamily 解析到默认族；`load` 按族名取字节。
+ */
+export interface SystemFontProvider {
+  listFamilies?: () => Promise<readonly string[]>
+  load: (query: SystemFontQuery) => Promise<SystemFontMatch | null>
+}
+
+/**
+ * 从已装字体中挑选默认族：显式默认 > 全局兜底栈顺序 > 首个已装字体。
+ * 无已装字体时回落显式默认（模板声明的默认族可由在线 URL 提供字节）。
+ * 通用族名（sans-serif 等）不参与匹配。
+ */
+export function pickDefaultSystemFontFamily(
+  installed: readonly string[],
+  preferred?: string,
+): string | undefined {
+  const available = installed.map(name => name.trim()).filter(Boolean)
+  const preferredName = preferred?.trim()
+  if (available.length === 0) return preferredName || undefined
+  const candidates = [
+    ...(preferredName ? [preferredName] : []),
+    ...parseFontStack(FALLBACK_FONT_STACK.join(', ')),
+  ]
+  for (const candidate of candidates) {
+    const key = normalizeFontQuery(candidate)
+    const hit = available.find(name => normalizeFontQuery(name) === key)
+    if (hit) return hit
+  }
+  return available[0]
+}
+
+/** 系统字体回退时的中日韩字体优先序：按平台常见度排列，仅用于挑选可嵌入的默认字体 */
+export const CJK_SYSTEM_FONT_PREFERENCE: readonly string[] = [
+  'Microsoft YaHei',
+  '微软雅黑',
+  'Noto Sans SC',
+  'Noto Sans CJK SC',
+  'Source Han Sans SC',
+  '思源黑体',
+  'PingFang SC',
+  'Hiragino Sans GB',
+  'Songti SC',
+  'STSong',
+  'SimSun',
+  '宋体',
+  'Heiti SC',
+  'Arial Unicode MS',
+]
+
+/** 可嵌入的默认系统字体解析结果 */
+export interface ResolvedEmbeddableSystemFont {
+  family: string
+  match: SystemFontMatch
+}
+
+/**
+ * 解析可嵌入的默认系统字体：按「显式默认 → 中日韩常用族 → 已装族名」顺序逐个尝试，
+ * 跳过 OS/2 fsType 禁止嵌入的字体（如 macOS PingFang SC 为 fsType=4），返回首个可嵌入命中。
+ * provider 缺失或全部不可嵌入时返回 undefined，由调用方保持原有明确报错。
+ */
+export async function resolveEmbeddableSystemFontFamily(
+  provider: SystemFontProvider | undefined,
+  installed: readonly string[] = [],
+  preferred?: string,
+): Promise<ResolvedEmbeddableSystemFont | undefined> {
+  if (!provider) return undefined
+  const candidates: string[] = []
+  const seen = new Set<string>()
+  const push = (name?: string) => {
+    const trimmed = name?.trim()
+    if (!trimmed) return
+    const key = normalizeFontQuery(trimmed)
+    if (!key || GENERIC_FONT_FAMILIES.has(key) || seen.has(key)) return
+    seen.add(key)
+    candidates.push(trimmed)
+  }
+  push(preferred)
+  for (const name of CJK_SYSTEM_FONT_PREFERENCE) push(name)
+  for (const name of installed) push(name)
+
+  for (const family of candidates) {
+    let match: SystemFontMatch | null = null
+    try {
+      match = await provider.load({ family, weight: 400, style: 'normal' })
+    } catch {
+      match = null
+    }
+    if (!match) continue
+    if (match.fsType !== undefined && !isSfntEmbeddingAllowed(match.fsType)) continue
+    return { family: match.family, match }
+  }
+  return undefined
+}
+
 interface FontUsageSite {
   family: string | undefined
   weight: number
@@ -464,6 +626,31 @@ export function collectFontIssues(
 ): FontIssue[] {
   const requireOnlineUrl = options.requireOnlineUrl !== false
   const strictWeights = options.strictWeights === true
+  const systemFallback = options.fontPolicy === 'system-fallback'
+  /**
+   * 调用方显式提供清单（含空数组）才认为本机字体可知；
+   * 未提供时无法判定兜底是否存在，字体缺失一律不升级为阻断级。
+   */
+  const systemFontsKnown = options.availableSystemFonts !== undefined
+  const installedFonts = new Set(
+    (options.availableSystemFonts ?? []).map(normalizeFontQuery).filter(Boolean),
+  )
+  const isInstalledFamily = (family: string): boolean =>
+    installedFonts.has(normalizeFontQuery(family))
+  const pickInstalledFamily = (candidates: readonly string[]): string | undefined =>
+    candidates.find(candidate => isInstalledFamily(candidate))
+  const pickDefaultFamily = (): string | undefined =>
+    options.defaultFontFamily?.trim() ||
+    pickDefaultSystemFontFamily(options.availableSystemFonts ?? [])
+  /** 选择与被查族不同的系统兜底族；显式默认与被查族相同则退回全局兜底栈 */
+  const pickFallbackFamily = (exclude: readonly string[]): string | undefined => {
+    const isExcluded = (name: string): boolean =>
+      exclude.some(item => normalizeFontQuery(item) === normalizeFontQuery(name))
+    const explicit = options.defaultFontFamily?.trim()
+    if (explicit && !isExcluded(explicit)) return explicit
+    const candidate = pickDefaultSystemFontFamily(options.availableSystemFonts ?? [])
+    return candidate && !isExcluded(candidate) ? candidate : undefined
+  }
   const pages = Array.isArray(template?.pages) && template.pages.length > 0
     ? template.pages
     : [template]
@@ -487,7 +674,11 @@ export function collectFontIssues(
           code: 'FONT_ALIAS_CONFLICT',
           severity: 'warning',
           fontFamily: alias,
-          message: `字体别名「${alias}」同时被「${prevOwner}」与「${decl.family}」声明，已按声明顺序优先解析到「${prevOwner}」`,
+          message: t('font.issue.aliasConflict', {
+            alias,
+            owner: prevOwner,
+            family: decl.family,
+          }),
         })
       } else if (!prevOwner) {
         aliasOwner.set(key, decl.family)
@@ -515,58 +706,158 @@ export function collectFontIssues(
 
   for (const site of usages) {
     const raw = site.family?.trim()
+    const pageHint = t('font.issue.pageHint', {
+      page: site.pageIndex,
+      id: site.elementId ? `（${site.elementId}）` : '',
+    })
+    const pushSystemFallback = (family: string, reason: string): void => {
+      pushUnique({
+        code: 'FONT_SYSTEM_FALLBACK',
+        severity: 'warning',
+        elementId: site.elementId,
+        pageIndex: site.pageIndex,
+        fontFamily: family,
+        message: t('font.issue.systemFallback', { page: pageHint, reason, family }),
+      })
+    }
+
     if (!raw) {
+      if (systemFallback) {
+        const family = pickDefaultFamily()
+        if (family) {
+          pushSystemFallback(family, t('font.issue.reason.undeclared'))
+          continue
+        }
+        pushUnique({
+          code: 'FONT_UNDECLARED',
+          severity: systemFontsKnown ? 'error' : 'warning',
+          elementId: site.elementId,
+          pageIndex: site.pageIndex,
+          message: systemFontsKnown
+            ? t('font.issue.emptyKnown', { page: pageHint })
+            : t('font.issue.emptyUnknown', { page: pageHint }),
+        })
+        continue
+      }
       pushUnique({
         code: 'FONT_UNDECLARED',
         severity: 'error',
         elementId: site.elementId,
         pageIndex: site.pageIndex,
-        message: `第 ${site.pageIndex} 页元素${site.elementId ? `（${site.elementId}）` : ''}未显式声明字体，请在模板 fonts 中声明带在线 URL 的字体并绑定到元素`,
+        message: t('font.issue.undeclared', { page: pageHint }),
       })
       continue
     }
 
     if (raw.includes(',')) {
+      if (systemFallback) {
+        const parts = parseFontStack(raw)
+        const hasOnlinePart = parts.some(part => {
+          const decl = resolveFontDeclaration(part, mergedFonts)
+          return Boolean(decl?.files?.some(f => f?.url?.trim() && isOnlineFontUrl(f.url, options.fontBaseUrl)))
+        })
+        if (hasOnlinePart) continue
+        const installedPart = pickInstalledFamily(parts)
+        if (installedPart) {
+          pushSystemFallback(
+            installedPart,
+            t('font.issue.reason.stackNoOnline', { stack: raw }),
+          )
+          continue
+        }
+        const fallbackFamily = pickFallbackFamily(parts)
+        if (fallbackFamily) {
+          pushSystemFallback(
+            fallbackFamily,
+            t('font.issue.reason.stackMissing', { stack: raw }),
+          )
+          continue
+        }
+      }
       pushUnique({
         code: 'FONT_STACK_NOT_SUPPORTED',
         severity: 'error',
         elementId: site.elementId,
         pageIndex: site.pageIndex,
         fontFamily: raw,
-        message: `第 ${site.pageIndex} 页元素${site.elementId ? `（${site.elementId}）` : ''}使用了多字体栈「${raw}」，PDF 导出不支持逗号分隔的回退字体栈，请改为单一已声明字体族名`,
+        message: t('font.issue.stackUnsupported', { page: pageHint, stack: raw }),
       })
       continue
     }
 
     const decl = resolveFontDeclaration(raw, mergedFonts)
-    if (!decl) {
+    const hasOnline = Boolean(
+      decl?.files?.some(f => f?.url?.trim() && isOnlineFontUrl(f.url, options.fontBaseUrl)),
+    )
+
+    if (systemFallback && !hasOnline) {
+      const family = isInstalledFamily(decl?.family ?? raw) ? (decl?.family ?? raw) : undefined
+      if (!family) {
+        const fallbackFamily = pickFallbackFamily([raw, ...(decl ? [decl.family] : [])])
+        if (fallbackFamily) {
+          pushSystemFallback(
+            fallbackFamily,
+            decl
+              ? t('font.issue.reason.fontNoOnline', { family: decl.family })
+              : t('font.issue.reason.fontUndeclared', { family: raw }),
+          )
+          continue
+        }
+        if (decl) {
+          pushUnique({
+            code: 'FONT_NO_ONLINE_URL',
+            severity: systemFontsKnown ? 'error' : 'warning',
+            elementId: site.elementId,
+            pageIndex: site.pageIndex,
+            fontFamily: decl.family,
+            message: systemFontsKnown
+              ? t('font.issue.noOnlineKnown', { page: pageHint, family: decl.family })
+              : t('font.issue.noOnlineUnknown', { page: pageHint, family: decl.family }),
+          })
+        } else {
+          pushUnique({
+            code: 'FONT_UNDECLARED',
+            severity: 'error',
+            elementId: site.elementId,
+            pageIndex: site.pageIndex,
+            fontFamily: raw,
+            message: t('font.issue.undeclaredNotInstalled', {
+              page: pageHint,
+              family: raw,
+            }),
+          })
+        }
+        continue
+      }
+      pushSystemFallback(
+        family,
+        decl
+          ? t('font.issue.reason.declaredNoOnline')
+          : t('font.issue.reason.undeclared'),
+      )
+    } else if (!decl) {
       pushUnique({
         code: 'FONT_UNDECLARED',
         severity: 'error',
         elementId: site.elementId,
         pageIndex: site.pageIndex,
         fontFamily: raw,
-        message: `第 ${site.pageIndex} 页元素${site.elementId ? `（${site.elementId}）` : ''}使用了未声明字体「${raw}」，请在模板 fonts 中添加该字体声明或通过 aliases 映射`,
+        message: t('font.issue.undeclaredWithAliases', { page: pageHint, family: raw }),
       })
       continue
-    }
-
-    const hasOnline = Boolean(
-      decl.files?.some(f => f?.url?.trim() && isOnlineFontUrl(f.url, options.fontBaseUrl)),
-    )
-    if (requireOnlineUrl && !hasOnline) {
+    } else if (requireOnlineUrl && !hasOnline) {
       pushUnique({
         code: 'FONT_NO_ONLINE_URL',
         severity: 'error',
         elementId: site.elementId,
         pageIndex: site.pageIndex,
         fontFamily: decl.family,
-        message: `第 ${site.pageIndex} 页字体声明「${decl.family}」缺少可用的在线字体文件 URL（需 http(s)://、data: 或配置 fontBaseUrl），无法嵌入 PDF`,
+        message: t('font.issue.noOnlineUrl', { page: pageHint, family: decl.family }),
       })
       continue
     }
 
-    if (site.weight >= 600) {
+    if (decl && site.weight >= 600) {
       const hasBold = Boolean(decl.files?.some(f => (f.weight ?? 400) >= 600))
       if (!hasBold) {
         pushUnique({
@@ -575,7 +866,11 @@ export function collectFontIssues(
           elementId: site.elementId,
           pageIndex: site.pageIndex,
           fontFamily: decl.family,
-          message: `第 ${site.pageIndex} 页元素${site.elementId ? `（${site.elementId}）` : ''}需要粗体字重（${site.weight}），但字体声明「${decl.family}」未提供对应粗体文件，可能回退到常规字重`,
+          message: t('font.issue.weightMissing', {
+            page: pageHint,
+            weight: site.weight,
+            family: decl.family,
+          }),
         })
       }
     }

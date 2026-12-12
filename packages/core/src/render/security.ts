@@ -2,7 +2,7 @@ export const PRINT_CSP = [
   "default-src 'none'",
   "img-src data: blob: http: https: file:",
   "style-src 'unsafe-inline' data: http: https:",
-  "font-src data: http: https: file:",
+  "font-src data: blob: http: https: file:",
   "media-src data: blob: http: https: file:",
   "script-src 'none'",
   "connect-src 'none'",

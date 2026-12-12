@@ -306,6 +306,18 @@ function parseTranslate(attrs: string): { x: number; y: number } {
   return { x, y }
 }
 
+/** polygon/polyline 的 points 属性转为路径数据：polygon 闭合，polyline 不闭合 */
+function polygonPointsToPath(name: string, attrs: string): string | undefined {
+  if (name !== 'polygon' && name !== 'polyline') return undefined
+  const points = getAttr(attrs, 'points')
+  if (!points) return undefined
+  const nums = points.trim().split(/[\s,]+/).map(Number).filter(n => Number.isFinite(n))
+  if (nums.length < 4) return undefined
+  const pairs: string[] = []
+  for (let i = 0; i + 1 < nums.length; i += 2) pairs.push(`${nums[i]} ${nums[i + 1]}`)
+  return `M ${pairs[0]} ${pairs.slice(1).map(p => `L ${p}`).join(' ')}${name === 'polygon' ? ' Z' : ''}`
+}
+
 export function parseSvgVector(svg: string): ParsedSvgVector | null {
   if (!svg || !svg.includes('<svg')) return null
   const svgTag = svg.match(/<svg\b[^>]*>/i)?.[0] ?? ''
@@ -327,7 +339,7 @@ export function parseSvgVector(svg: string): ParsedSvgVector | null {
   const stack: Array<{ x: number; y: number; fill?: string }> = []
   let state: { x: number; y: number; fill?: string } = { x: 0, y: 0, fill: undefined }
 
-  const tokenRe = /<\/(g)\s*>|<(text)\b([^>]*)>([\s\S]*?)<\/text\s*>|<(g|rect|path)\b([^>]*)>/gi
+  const tokenRe = /<\/(g)\s*>|<(text)\b([^>]*)>([\s\S]*?)<\/text\s*>|<(g|rect|path|polygon|polyline)\b([^>]*)>/gi
   for (const match of svg.matchAll(tokenRe)) {
     if (match[1]) {
       state = stack.pop() ?? { x: 0, y: 0, fill: undefined }
@@ -351,8 +363,9 @@ export function parseSvgVector(svg: string): ParsedSvgVector | null {
       const textAnchor: 'start' | 'middle' | 'end' | undefined =
         anchorRaw === 'middle' || anchorRaw === 'end' || anchorRaw === 'start' ? anchorRaw : undefined
       const fill = getAttr(attrs, 'fill') ?? parseStyleProp(styleAttr, 'fill') ?? state.fill
-      const x = Number(getAttr(attrs, 'x') ?? 0) + state.x
-      const y = Number(getAttr(attrs, 'y') ?? 0) + state.y
+      const own = parseTranslate(attrs)
+      const x = Number(getAttr(attrs, 'x') ?? 0) + state.x + own.x
+      const y = Number(getAttr(attrs, 'y') ?? 0) + state.y + own.y
       texts.push({ x, y, text: content, fontSize, fontFamily, textAnchor, fill })
       continue
     }
@@ -375,8 +388,9 @@ export function parseSvgVector(svg: string): ParsedSvgVector | null {
     }
 
     if (name === 'rect') {
-      const x = Number(getAttr(attrs, 'x') ?? 0) + state.x
-      const y = Number(getAttr(attrs, 'y') ?? 0) + state.y
+      const own = parseTranslate(attrs)
+      const x = Number(getAttr(attrs, 'x') ?? 0) + state.x + own.x
+      const y = Number(getAttr(attrs, 'y') ?? 0) + state.y + own.y
       const width = Number(getAttr(attrs, 'width') ?? 0)
       const height = Number(getAttr(attrs, 'height') ?? 0)
       const fill = getAttr(attrs, 'fill') ?? parseStyleProp(styleAttr, 'fill') ?? state.fill
@@ -386,18 +400,19 @@ export function parseSvgVector(svg: string): ParsedSvgVector | null {
       continue
     }
 
-    const d = getAttr(attrs, 'd')
+    const d = getAttr(attrs, 'd') ?? polygonPointsToPath(name, attrs)
     if (!d) continue
     const fill = getAttr(attrs, 'fill') ?? parseStyleProp(styleAttr, 'fill') ?? state.fill
     const stroke = getAttr(attrs, 'stroke') ?? parseStyleProp(styleAttr, 'stroke')
     const sw = Number(getAttr(attrs, 'stroke-width') ?? 0)
+    const own = parseTranslate(attrs)
     paths.push({
       d,
       fill,
       stroke,
       strokeWidth: sw > 0 ? sw : undefined,
-      translateX: state.x,
-      translateY: state.y,
+      translateX: state.x + own.x,
+      translateY: state.y + own.y,
     })
   }
 

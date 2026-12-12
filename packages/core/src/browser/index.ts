@@ -20,3 +20,6 @@ export { applyTextFit, fitTextNode } from './text-fit-dom.js'
 /** 本机字体探测：浏览器设计器与 Electron 隐藏窗口共用 */
 export { detectInstalledFontFamilies } from './font-detection.js'
 export type { FontDetectionOptions } from './font-detection.js'
+/** 系统字体提供者（Local Font Access API）：导出插件 system-fallback 策略使用 */
+export { createBrowserSystemFontProvider, isLocalFontAccessSupported } from './system-fonts.js'
+export type { BrowserLocalFontData, BrowserSystemFontProviderOptions } from './system-fonts.js'

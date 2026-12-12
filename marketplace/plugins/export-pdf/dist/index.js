@@ -14,15 +14,19 @@ import { PDFDocument } from "pdf-lib";
 import {
   bindData,
   collectFontIssues,
+  escapeCssString as escapeCssString2,
+  FALLBACK_FONT_STACK,
   generateHtml,
+  getElementPlugin,
   getPaperDimensions,
   isBlockingFontIssue,
   mergeFontDeclarations,
   mergeHostAndTemplateFonts,
   normalizeTemplate,
-  paginate
+  paginate,
+  resolveEmbeddableSystemFontFamily
 } from "@worm-print-platform/core";
-import { t as t2 } from "@worm-print-platform/core/i18n";
+import { t as t3 } from "@worm-print-platform/core/i18n";
 
 // src/dom-probe.ts
 import { t } from "@worm-print-platform/core/i18n";
@@ -593,6 +597,16 @@ function parseTranslate(attrs) {
   }
   return { x, y };
 }
+function polygonPointsToPath(name, attrs) {
+  if (name !== "polygon" && name !== "polyline") return void 0;
+  const points = getAttr(attrs, "points");
+  if (!points) return void 0;
+  const nums = points.trim().split(/[\s,]+/).map(Number).filter((n) => Number.isFinite(n));
+  if (nums.length < 4) return void 0;
+  const pairs = [];
+  for (let i = 0; i + 1 < nums.length; i += 2) pairs.push(`${nums[i]} ${nums[i + 1]}`);
+  return `M ${pairs[0]} ${pairs.slice(1).map((p) => `L ${p}`).join(" ")}${name === "polygon" ? " Z" : ""}`;
+}
 function parseSvgVector(svg) {
   if (!svg || !svg.includes("<svg")) return null;
   const svgTag = svg.match(/<svg\b[^>]*>/i)?.[0] ?? "";
@@ -612,7 +626,7 @@ function parseSvgVector(svg) {
   const texts = [];
   const stack = [];
   let ctxState = { x: 0, y: 0, fill: void 0 };
-  const tokenRe = /<\/(g)\s*>|<(text)\b([^>]*)>([\s\S]*?)<\/text\s*>|<(g|rect|path)\b([^>]*)>/gi;
+  const tokenRe = /<\/(g)\s*>|<(text)\b([^>]*)>([\s\S]*?)<\/text\s*>|<(g|rect|path|polygon|polyline)\b([^>]*)>/gi;
   for (const match of svg.matchAll(tokenRe)) {
     if (match[1]) {
       ctxState = stack.pop() ?? { x: 0, y: 0, fill: void 0 };
@@ -632,8 +646,9 @@ function parseSvgVector(svg) {
       const anchorRaw = (getAttr(attrs2, "text-anchor") ?? parseStyleProp(styleAttr2, "text-anchor") ?? "").toLowerCase();
       const textAnchor = anchorRaw === "middle" || anchorRaw === "end" || anchorRaw === "start" ? anchorRaw : void 0;
       const fill2 = getAttr(attrs2, "fill") ?? parseStyleProp(styleAttr2, "fill") ?? ctxState.fill;
-      const x = Number(getAttr(attrs2, "x") ?? 0) + ctxState.x;
-      const y = Number(getAttr(attrs2, "y") ?? 0) + ctxState.y;
+      const own2 = parseTranslate(attrs2);
+      const x = Number(getAttr(attrs2, "x") ?? 0) + ctxState.x + own2.x;
+      const y = Number(getAttr(attrs2, "y") ?? 0) + ctxState.y + own2.y;
       texts.push({ x, y, text: content, fontSize, fontFamily, textAnchor, fill: fill2 });
       continue;
     }
@@ -653,8 +668,9 @@ function parseSvgVector(svg) {
       continue;
     }
     if (name === "rect") {
-      const x = Number(getAttr(attrs, "x") ?? 0) + ctxState.x;
-      const y = Number(getAttr(attrs, "y") ?? 0) + ctxState.y;
+      const own2 = parseTranslate(attrs);
+      const x = Number(getAttr(attrs, "x") ?? 0) + ctxState.x + own2.x;
+      const y = Number(getAttr(attrs, "y") ?? 0) + ctxState.y + own2.y;
       const width = Number(getAttr(attrs, "width") ?? 0);
       const height = Number(getAttr(attrs, "height") ?? 0);
       const fill2 = getAttr(attrs, "fill") ?? parseStyleProp(styleAttr, "fill") ?? ctxState.fill;
@@ -663,18 +679,19 @@ function parseSvgVector(svg) {
       }
       continue;
     }
-    const d = getAttr(attrs, "d");
+    const d = getAttr(attrs, "d") ?? polygonPointsToPath(name, attrs);
     if (!d) continue;
     const fill = getAttr(attrs, "fill") ?? parseStyleProp(styleAttr, "fill") ?? ctxState.fill;
     const stroke = getAttr(attrs, "stroke") ?? parseStyleProp(styleAttr, "stroke");
     const sw = Number(getAttr(attrs, "stroke-width") ?? 0);
+    const own = parseTranslate(attrs);
     paths.push({
       d,
       fill,
       stroke,
       strokeWidth: sw > 0 ? sw : void 0,
-      translateX: ctxState.x,
-      translateY: ctxState.y
+      translateX: ctxState.x + own.x,
+      translateY: ctxState.y + own.y
     });
   }
   return { viewBoxWidth, viewBoxHeight, rects, paths, texts };
@@ -715,22 +732,22 @@ function drawSvgVectorOnPdfPage(page, svg, boxXPt, boxTopFromBottomPt, boxWidthP
       borderWidth: p.strokeWidth ? p.strokeWidth * uniformScale : void 0
     });
   }
-  for (const t3 of parsed.texts) {
-    const color = parseHexRgb(t3.fill ?? "#000000");
+  for (const t4 of parsed.texts) {
+    const color = parseHexRgb(t4.fill ?? "#000000");
     if (!color) continue;
-    const font = options?.resolveTextFont?.(t3.fontFamily, t3.text);
+    const font = options?.resolveTextFont?.(t4.fontFamily, t4.text);
     if (!font) continue;
-    const fontSizePt = Math.max(1, t3.fontSize * scaleY);
-    let xPt = boxXPt + t3.x * scaleX;
-    if (t3.textAnchor === "middle" || t3.textAnchor === "end") {
+    const fontSizePt = Math.max(1, t4.fontSize * scaleY);
+    let xPt = boxXPt + t4.x * scaleX;
+    if (t4.textAnchor === "middle" || t4.textAnchor === "end") {
       try {
-        const tw = font.widthOfTextAtSize(t3.text, fontSizePt);
-        xPt -= t3.textAnchor === "middle" ? tw / 2 : tw;
+        const tw = font.widthOfTextAtSize(t4.text, fontSizePt);
+        xPt -= t4.textAnchor === "middle" ? tw / 2 : tw;
       } catch {
       }
     }
-    const yBaselinePt = boxTopFromBottomPt - t3.y * scaleY;
-    page.drawText(t3.text, {
+    const yBaselinePt = boxTopFromBottomPt - t4.y * scaleY;
+    page.drawText(t4.text, {
       x: xPt,
       y: yBaselinePt,
       size: fontSizePt,
@@ -1157,10 +1174,15 @@ function createPdfLibFontkit() {
 
 // src/fonts.ts
 import {
+  escapeCssString,
+  isSfntEmbeddingAllowed,
   normalizeFontQuery,
+  parseFontStack,
+  pickDefaultSystemFontFamily,
   resolveFontDeclaration,
   selectNearestFontFile
 } from "@worm-print-platform/core";
+import { t as t2 } from "@worm-print-platform/core/i18n";
 
 // src/types.ts
 var PdfFontValidationError = class extends Error {
@@ -1241,16 +1263,19 @@ function buildHostFontDeclarations(hostBytes) {
   return out;
 }
 var PdfFontRegistry = class _PdfFontRegistry {
-  constructor(declarations, entries, strictGlyphs, emitWarning) {
+  constructor(declarations, entries, strictGlyphs, emitWarning, defaultFamily) {
     __publicField(this, "declarations");
     __publicField(this, "entries", []);
     __publicField(this, "strictGlyphs");
     __publicField(this, "warnedGlyphKeys", /* @__PURE__ */ new Set());
     __publicField(this, "emitWarning");
+    /** system-fallback 下用于空 fontFamily 的默认族 */
+    __publicField(this, "defaultFamily");
     this.declarations = declarations;
     this.entries = entries;
     this.strictGlyphs = strictGlyphs;
     this.emitWarning = emitWarning;
+    this.defaultFamily = defaultFamily;
   }
   static async load(pdfDoc, declarations, requestedFamilies, options, emitWarning) {
     pdfDoc.registerFontkit(createPdfLibFontkit());
@@ -1263,6 +1288,10 @@ var PdfFontRegistry = class _PdfFontRegistry {
     const entries = [];
     const loadedKeys = /* @__PURE__ */ new Set();
     const failedIssues = [];
+    const systemFallback = options.fontPolicy === "system-fallback";
+    const provider = systemFallback ? options.systemFontProvider : void 0;
+    const installedFamilies = provider?.listFamilies ? await provider.listFamilies() : [];
+    const defaultFamily = systemFallback ? pickDefaultSystemFontFamily(installedFamilies, options.defaultFontFamily) : void 0;
     const targets = [];
     const seenTargetKeys = /* @__PURE__ */ new Set();
     const addTarget = (decl, weight, style) => {
@@ -1284,6 +1313,14 @@ var PdfFontRegistry = class _PdfFontRegistry {
         addTarget(decl, 400, "normal");
       }
     }
+    if (defaultFamily) {
+      const defaultKey = normalizeFontQuery(defaultFamily);
+      const covered = targets.some((t4) => normalizeFontQuery(t4.decl.family) === defaultKey);
+      if (!covered) {
+        const decl = declarations.find((d) => normalizeFontQuery(d.family) === defaultKey);
+        addTarget(decl ?? { family: defaultFamily }, 400, "normal");
+      }
+    }
     for (const target of targets) {
       const canonical = target.decl.family;
       const normKey = normalizeFontQuery(canonical);
@@ -1295,26 +1332,67 @@ var PdfFontRegistry = class _PdfFontRegistry {
       if (!bytes) {
         const rawUrl = target.file?.url?.trim();
         if (!rawUrl) {
-          failedIssues.push({
-            code: "FONT_NO_ONLINE_URL",
-            severity: "error",
-            fontFamily: canonical,
-            message: `\u5B57\u4F53\u300C${canonical}\u300D\u7F3A\u5C11\u53EF\u52A0\u8F7D\u7684\u5728\u7EBF URL`
-          });
-          continue;
-        }
-        resolvedUrl = resolveFontUrl(rawUrl, options.fontBaseUrl, options.baseUrl);
-        try {
-          const loaded = options.fontLoader ? await options.fontLoader(resolvedUrl, canonical) : await defaultFetchFontBytes(resolvedUrl);
-          if (loaded) bytes = toUint8Array(loaded);
-        } catch (err) {
-          failedIssues.push({
-            code: "FONT_LOAD_FAILED",
-            severity: "error",
-            fontFamily: canonical,
-            message: `\u5728\u7EBF\u5B57\u4F53\u300C${canonical}\u300D\u52A0\u8F7D\u5931\u8D25\uFF08${resolvedUrl}\uFF09\uFF1A${err instanceof Error ? err.message : String(err)}`
-          });
-          continue;
+          if (provider) {
+            const match = await provider.load({ family: canonical, weight: target.weight, style: target.style });
+            if (match) {
+              if (match.fsType !== void 0 && !isSfntEmbeddingAllowed(match.fsType)) {
+                failedIssues.push({
+                  code: "FONT_EMBED_FORBIDDEN",
+                  severity: "error",
+                  fontFamily: canonical,
+                  message: t2("export-pdf.warning.fontEmbedForbidden", {
+                    family: match.family,
+                    fsType: match.fsType
+                  })
+                });
+                continue;
+              }
+              bytes = match.bytes;
+              resolvedUrl = `system:${match.source ?? match.family}`;
+              emitWarning({
+                code: "FONT_SYSTEM_FALLBACK",
+                fontFamily: canonical,
+                message: t2("export-pdf.warning.fontSystemFallback", {
+                  family: canonical,
+                  match: match.family
+                })
+              });
+            }
+          }
+          if (!bytes) {
+            if (defaultFamily && normKey !== normalizeFontQuery(defaultFamily)) {
+              emitWarning({
+                code: "FONT_SYSTEM_FALLBACK",
+                fontFamily: defaultFamily,
+                message: t2("export-pdf.warning.fontFallbackDefault", {
+                  family: canonical,
+                  fallback: defaultFamily
+                })
+              });
+              continue;
+            }
+            failedIssues.push({
+              code: "FONT_NO_ONLINE_URL",
+              severity: "error",
+              fontFamily: canonical,
+              message: provider ? t2("export-pdf.warning.fontNoOnlineWithProvider", { family: canonical }) : t2("export-pdf.warning.fontNoOnlineWithoutProvider", { family: canonical })
+            });
+            continue;
+          }
+        } else {
+          resolvedUrl = resolveFontUrl(rawUrl, options.fontBaseUrl, options.baseUrl);
+          try {
+            const loaded = options.fontLoader ? await options.fontLoader(resolvedUrl, canonical) : await defaultFetchFontBytes(resolvedUrl);
+            if (loaded) bytes = toUint8Array(loaded);
+          } catch (err) {
+            failedIssues.push({
+              code: "FONT_LOAD_FAILED",
+              severity: "error",
+              fontFamily: canonical,
+              message: `\u5728\u7EBF\u5B57\u4F53\u300C${canonical}\u300D\u52A0\u8F7D\u5931\u8D25\uFF08${resolvedUrl}\uFF09\uFF1A${err instanceof Error ? err.message : String(err)}`
+            });
+            continue;
+          }
         }
       }
       if (!bytes || bytes.byteLength === 0) {
@@ -1348,15 +1426,23 @@ var PdfFontRegistry = class _PdfFontRegistry {
     if (failedIssues.length > 0) {
       throw new PdfFontValidationError(failedIssues);
     }
-    return new _PdfFontRegistry(declarations, entries, options.strictGlyphs === true, emitWarning);
+    return new _PdfFontRegistry(declarations, entries, options.strictGlyphs === true, emitWarning, defaultFamily);
   }
   /** 按 family（含 aliases）、weight、style 解析已嵌入字体；绝不借用其他家族字体 */
   resolveForDraw(family, weight = 400, style = "normal") {
-    const cleaned = family.split(",")[0]?.replace(/^["']|["']$/g, "").trim() ?? "";
-    const decl = resolveFontDeclaration(cleaned, this.declarations);
-    const canonical = decl?.family ?? cleaned;
-    const key = normalizeFontQuery(canonical);
-    const sameFamily = this.entries.filter((e) => normalizeFontQuery(e.family) === key);
+    const parts = parseFontStack(family);
+    const cleaned = parts[0] ?? "";
+    let sameFamily = [];
+    for (const name of parts) {
+      const decl = resolveFontDeclaration(name, this.declarations);
+      const canonical = normalizeFontQuery(decl?.family ?? name);
+      sameFamily = this.entries.filter((e) => normalizeFontQuery(e.family) === canonical);
+      if (sameFamily.length > 0) break;
+    }
+    if (sameFamily.length === 0 && this.defaultFamily) {
+      const defaultKey = normalizeFontQuery(this.defaultFamily);
+      sameFamily = this.entries.filter((e) => normalizeFontQuery(e.family) === defaultKey);
+    }
     if (sameFamily.length === 0) {
       throw new PdfFontValidationError([
         {
@@ -1440,7 +1526,7 @@ var PdfFontRegistry = class _PdfFontRegistry {
       } else {
         srcUrl = `data:font/ttf;base64,${bytesToBase64(entry.bytes)}`;
       }
-      const safeFamily = entry.family.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const safeFamily = escapeCssString(entry.family);
       rules.push(
         `@font-face{font-family:"${safeFamily}";src:url("${srcUrl}");font-weight:${entry.weight};font-style:${entry.style};font-display:block;}`
       );
@@ -1478,6 +1564,22 @@ function isChartElement(type, options) {
 function normalizeFilename(raw, templateName) {
   const base = (raw?.trim() || templateName?.trim() || "print-document").replace(/[\\/:*?"<>|]/g, "_");
   return base.toLowerCase().endsWith(".pdf") ? base : `${base}.pdf`;
+}
+function firstTemplateFontFamily(template) {
+  const items = Array.isArray(template) ? template : [template];
+  for (const item of items) {
+    const pages = Array.isArray(item?.pages) && item.pages.length > 0 ? item.pages : [item];
+    for (const page of pages) {
+      const family = page?.fonts?.find((font) => typeof font?.family === "string" && font.family.trim())?.family;
+      if (family) return family.trim();
+    }
+  }
+  return void 0;
+}
+function defaultFontRootCss(family) {
+  if (!family) return "";
+  const escaped = escapeCssString2(family);
+  return `.print-page, .print-sheet { font-family: "${escaped}", ${FALLBACK_FONT_STACK.join(", ")}; }`;
 }
 function parseWeightNum(raw) {
   if (typeof raw === "number" && Number.isFinite(raw)) return raw;
@@ -1595,22 +1697,54 @@ function buildNodeFallbackPages(artifact, options, emitWarning) {
       const o = el.options ?? {};
       if (o.visible === false) return;
       const type = String(el.type ?? el.printElementType?.type ?? "");
-      if (isChartElement(type, o) && !warnedChartIds.has(el.id)) {
-        warnedChartIds.add(el.id);
-        emitWarning({
-          code: "CHART_UNSUPPORTED",
-          elementId: el.id,
-          elementType: type,
-          pageIndex,
-          message: t2("export-pdf.warning.chartUnsupported", { id: el.id })
-        });
-      }
       const xMm = offsetXMm + Number(o.left ?? 0);
       const yMm = offsetYMm + Number(o.top ?? 0);
       const wMm = Number(o.width ?? 0);
       const hMm = Number(o.height ?? 0);
       const opacity = typeof o.opacity === "number" ? o.opacity : 1;
       const rotationDeg = typeof o.rotation === "number" ? o.rotation : void 0;
+      if (isChartElement(type, o)) {
+        let svg;
+        try {
+          const markup = getElementPlugin(type)?.render?.html?.({
+            type,
+            ...o,
+            widthMm: wMm,
+            heightMm: hMm,
+            fontFamily: o.fontFamily,
+            key: `node-fallback:${el.id}`
+          });
+          svg = typeof markup === "string" ? /<svg[\s\S]*?<\/svg>/i.exec(markup)?.[0] : void 0;
+        } catch {
+          svg = void 0;
+        }
+        if (svg) {
+          commands.push({
+            kind: "svg",
+            svgHtml: svg,
+            xMm,
+            yMm,
+            widthMm: wMm,
+            heightMm: hMm,
+            fontFamily: typeof o.fontFamily === "string" ? o.fontFamily : void 0,
+            opacity,
+            rotationDeg,
+            elementId: el.id
+          });
+          return;
+        }
+        if (!warnedChartIds.has(el.id)) {
+          warnedChartIds.add(el.id);
+          emitWarning({
+            code: "CHART_UNSUPPORTED",
+            elementId: el.id,
+            elementType: type,
+            pageIndex,
+            message: t3("export-pdf.warning.chartUnsupported", { id: el.id })
+          });
+        }
+        return;
+      }
       if (type === "hline" || type === "vline" || type === "rect" || type === "oval") {
         const bw = Number(o.borderWidth ?? (type === "rect" || type === "oval" ? 1 : 0.75));
         const bs = String(o.borderStyle ?? "solid");
@@ -1827,17 +1961,25 @@ async function exportToPdf(input, options = {}) {
   const template = input.template;
   const effectiveFontBaseUrl = options.fontBaseUrl ?? options.baseUrl;
   const hostFontDecls = buildHostFontDeclarations(options.fonts);
+  const fontPolicy = options.fontPolicy ?? "online-only";
+  const defaultFontFamily = options.defaultFontFamily ?? (fontPolicy === "system-fallback" ? firstTemplateFontFamily(template) : void 0);
+  const installedSystemFonts = fontPolicy === "system-fallback" && options.systemFontProvider?.listFamilies ? await options.systemFontProvider.listFamilies() : void 0;
+  const embeddableDefault = fontPolicy === "system-fallback" ? await resolveEmbeddableSystemFontFamily(options.systemFontProvider, installedSystemFonts ?? [], defaultFontFamily) : void 0;
+  const effectiveDefaultFontFamily = embeddableDefault?.family ?? defaultFontFamily;
   const fontIssues = collectFontIssues(template, {
     hostFonts: hostFontDecls,
     fontBaseUrl: effectiveFontBaseUrl,
-    strictWeights: options.strictWeights
+    strictWeights: options.strictWeights,
+    fontPolicy,
+    availableSystemFonts: installedSystemFonts,
+    defaultFontFamily: effectiveDefaultFontFamily
   });
   const blockingIssues = fontIssues.filter(isBlockingFontIssue);
   if (blockingIssues.length > 0) {
     throw new PdfFontValidationError(blockingIssues);
   }
   for (const issue of fontIssues) {
-    if (issue.code === "FONT_WEIGHT_MISSING" || issue.code === "FONT_ALIAS_CONFLICT") {
+    if (issue.code === "FONT_WEIGHT_MISSING" || issue.code === "FONT_ALIAS_CONFLICT" || issue.code === "FONT_SYSTEM_FALLBACK") {
       emitWarning({
         code: issue.code,
         fontFamily: issue.fontFamily,
@@ -1868,7 +2010,7 @@ async function exportToPdf(input, options = {}) {
         input.printData ?? {},
         options.baseUrl,
         options.codeRenderer ?? browserCore.browserCodeRenderer,
-        { fontBaseUrl: options.fontBaseUrl }
+        { fontBaseUrl: options.fontBaseUrl, fontPolicy, installedFontFamilies: installedSystemFonts }
       );
       html = rendered.html;
       pageSizesMm = Array.from({ length: rendered.pageCount }, (_, idx) => {
@@ -1922,17 +2064,21 @@ async function exportToPdf(input, options = {}) {
       fontBaseUrl: options.fontBaseUrl,
       fonts: options.fonts,
       fontLoader: options.fontLoader,
-      strictGlyphs: options.strictGlyphs
+      strictGlyphs: options.strictGlyphs,
+      fontPolicy,
+      systemFontProvider: options.systemFontProvider,
+      defaultFontFamily: effectiveDefaultFontFamily
     },
     emitWarning
   );
   let probedPages = [];
   if (hasDom) {
     const { css: iframeFontCss, revoke } = fontRegistry.buildIframeFontFaceCss();
+    const measureFontCss = [iframeFontCss, defaultFontRootCss(effectiveDefaultFontFamily)].filter(Boolean).join("\n");
     const maxWidthMm = pageSizesMm.length > 0 ? Math.max(...pageSizesMm.map((p) => p.widthMm)) : 210;
     let cleanupIframe;
     try {
-      const mounted = await mountHiddenIframe(html, maxWidthMm, iframeFontCss);
+      const mounted = await mountHiddenIframe(html, maxWidthMm, measureFontCss);
       cleanupIframe = mounted.cleanup;
       probedPages = probeDocument(mounted.doc, {
         pagePaperMm: pageSizesMm,
@@ -1976,7 +2122,12 @@ var zh_CN_default = {
     "export-pdf.warning.fontAliasConflict": "\u5B57\u4F53\u522B\u540D\u5B58\u5728\u58F0\u660E\u51B2\u7A81\uFF0C\u6309\u58F0\u660E\u987A\u5E8F\u53D6\u5148\u58F0\u660E\u9879",
     "export-pdf.warning.fontGlyphMissing": "\u5B57\u4F53\u300C{family}\u300D\u7F3A\u5C11\u90E8\u5206\u5B57\u7B26\u5B57\u5F62",
     "export-pdf.warning.imageUnsupported": "\u56FE\u7247\u5143\u7D20\uFF08{id}\uFF09\u65E0\u6CD5\u89E3\u6790\u4E3A PNG/JPEG/SVG\uFF0C\u5DF2\u8DF3\u8FC7",
-    "export-pdf.warning.chartUnsupported": "\u56FE\u8868\u5143\u7D20\uFF08{id}\uFF09\u6682\u4E0D\u652F\u6301\u5BFC\u51FA\uFF0C\u5DF2\u4FDD\u7559\u53EF\u8FD8\u539F\u7684\u90E8\u5206\u5185\u5BB9"
+    "export-pdf.warning.chartUnsupported": "\u56FE\u8868\u5143\u7D20\uFF08{id}\uFF09\u6682\u4E0D\u652F\u6301\u5BFC\u51FA\uFF0C\u5DF2\u4FDD\u7559\u53EF\u8FD8\u539F\u7684\u90E8\u5206\u5185\u5BB9",
+    "export-pdf.warning.fontSystemFallback": "\u5B57\u4F53\u300C{family}\u300D\u672A\u63D0\u4F9B\u5728\u7EBF\u6587\u4EF6\uFF0C\u5DF2\u4F7F\u7528\u672C\u673A\u7CFB\u7EDF\u5B57\u4F53\u300C{match}\u300D",
+    "export-pdf.warning.fontFallbackDefault": "\u5B57\u4F53\u300C{family}\u300D\u7F3A\u5C11\u5728\u7EBF URL \u4E14\u672C\u673A\u672A\u5B89\u88C5\uFF0C\u5DF2\u56DE\u9000\u5230\u7CFB\u7EDF\u9ED8\u8BA4\u5B57\u4F53\u300C{fallback}\u300D",
+    "export-pdf.warning.fontEmbedForbidden": "\u7CFB\u7EDF\u5B57\u4F53\u300C{family}\u300D\u7684\u5D4C\u5165\u8BB8\u53EF\u7981\u6B62\u5D4C\u5165 PDF\uFF08fsType={fsType}\uFF09\uFF0C\u8BF7\u6539\u7528\u53EF\u5D4C\u5165\u7684\u5728\u7EBF\u5B57\u4F53",
+    "export-pdf.warning.fontNoOnlineWithProvider": "\u5B57\u4F53\u300C{family}\u300D\u7F3A\u5C11\u5728\u7EBF URL\uFF0C\u4E14\u672C\u673A\u672A\u627E\u5230\u540C\u540D\u7CFB\u7EDF\u5B57\u4F53\uFF1B\u8BF7\u5B89\u88C5\u8BE5\u5B57\u4F53\u3001\u7ED1\u5B9A\u5DF2\u5B89\u88C5\u65CF\u540D\u6216\u8865\u5145\u5728\u7EBF\u5B57\u4F53",
+    "export-pdf.warning.fontNoOnlineWithoutProvider": "\u5B57\u4F53\u300C{family}\u300D\u7F3A\u5C11\u53EF\u52A0\u8F7D\u7684\u5728\u7EBF URL\uFF1B\u5982\u9700\u4F7F\u7528\u672C\u673A\u5B57\u4F53\uFF0C\u8BF7\u542F\u7528 fontPolicy: 'system-fallback' \u5E76\u63D0\u4F9B systemFontProvider"
   }
 };
 
@@ -1990,7 +2141,12 @@ var en_US_default = {
     "export-pdf.warning.fontAliasConflict": "Conflicting font alias declarations detected; first declaration wins",
     "export-pdf.warning.fontGlyphMissing": 'Font "{family}" is missing glyphs for some characters',
     "export-pdf.warning.imageUnsupported": "Image element ({id}) could not be decoded as PNG/JPEG/SVG and was skipped",
-    "export-pdf.warning.chartUnsupported": "Chart element ({id}) is not supported for export yet; any recoverable content was kept"
+    "export-pdf.warning.chartUnsupported": "Chart element ({id}) is not supported for export yet; any recoverable content was kept",
+    "export-pdf.warning.fontSystemFallback": 'Font "{family}" has no online file; using local system font "{match}"',
+    "export-pdf.warning.fontFallbackDefault": 'Font "{family}" has no online URL and is not installed locally; fell back to system default font "{fallback}"',
+    "export-pdf.warning.fontEmbedForbidden": 'System font "{family}" cannot be embedded in PDF due to its fsType permission ({fsType}); use an embeddable online font',
+    "export-pdf.warning.fontNoOnlineWithProvider": 'Font "{family}" has no online URL and no same-name local system font was found; install the font, bind an installed family name, or provide an online font',
+    "export-pdf.warning.fontNoOnlineWithoutProvider": `Font "{family}" has no loadable online URL; to use local fonts, enable fontPolicy: 'system-fallback' and provide systemFontProvider`
   }
 };
 

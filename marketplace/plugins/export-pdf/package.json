@@ -49,7 +49,8 @@
   "scripts": {
     "build": "tsup && node scripts/gen-i18n-dist.mjs",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:visual": "vitest run src/__tests__/chart-export.visual.spec.ts src/__tests__/font-fallback.visual.spec.ts && node scripts/visual-verify-chart.mjs && node scripts/visual-verify-font-fallback.mjs"
   },
   "dependencies": {
     "@worm-print-platform/core": "^1.6.8",
