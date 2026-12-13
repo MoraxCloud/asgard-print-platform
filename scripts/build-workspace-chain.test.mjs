@@ -169,3 +169,36 @@ test('构建失败后中断下游', () => {
   assert.equal(result.failed.pkg, '@worm-print-platform/plugin-kit')
   assert.equal(result.failed.code, 2)
 })
+
+test('package.json 比 dist 新判定为过期（配置时间不能抬高 mtime 基准）', () => {
+  const root = makeRoot()
+  const dir = makePackage(root, '@worm-print-platform/core', {
+    distMtime: new Date('2026-01-01T00:00:00Z'),
+    srcMtime: new Date('2026-01-01T00:00:00Z'),
+  })
+  // 模拟 git 检出后 package.json 被刷新、dist 仍是旧产物的情况
+  utimesSync(join(dir, 'package.json'), new Date('2026-01-05T00:00:00Z'), new Date('2026-01-05T00:00:00Z'))
+  assert.equal(checkStale(dir).stale, true)
+})
+
+test('构建指纹：内容变化即使 mtime 不变也判定为过期', () => {
+  const root = makeRoot()
+  for (const name of BUILD_CHAIN) {
+    makePackage(root, name, {
+      distMtime: new Date('2026-01-01T00:00:00Z'),
+      srcMtime: new Date('2026-01-02T00:00:00Z'),
+    })
+  }
+  // 首次全部过期 → 全量构建并写入指纹
+  buildChain({ root, changedOnly: true, log: () => {}, run: () => 0 })
+  const dir = join(root, 'node_modules', '@worm-print-platform/core')
+  assert.ok(existsSync(join(dir, '.build-stamp.json')))
+  assert.equal(checkStale(dir).stale, false)
+
+  // 改内容但还原 mtime，模拟 Git/拷贝工具改写时间戳
+  const src = join(dir, 'src', 'index.ts')
+  const mtime = new Date('2026-01-02T00:00:00Z')
+  writeFileSync(src, 'export const changed = 1')
+  utimesSync(src, mtime, mtime)
+  assert.equal(checkStale(dir).stale, true)
+})

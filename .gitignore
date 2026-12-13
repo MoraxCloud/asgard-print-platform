@@ -2,6 +2,9 @@ node_modules/
 dist/
 out/
 
+# 构建链的源码指纹（scripts/build-workspace-chain.mjs 写入包根目录）
+.build-stamp.json
+
 # 市场插件运行产物必须入库：Git 源稀疏检出只拿跟踪文件
 !marketplace/plugins/echarts/dist/
 marketplace/plugins/echarts/dist/*

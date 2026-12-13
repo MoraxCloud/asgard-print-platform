@@ -11,7 +11,8 @@
  * 有包真正重建时，一并清掉宿主工程里失效的 Vite 预构建缓存。
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -37,6 +38,46 @@ const IGNORED_DIRS = new Set(['node_modules', 'dist', 'coverage', '.vite', '.vit
 const SOURCE_EXTENSIONS = /\.(ts|tsx|mts|cts|js|mjs|cjs|json|css|vue)$/
 
 /**
+ * 构建成功后写入包根目录的源码指纹清单（不放进 dist：dist 会被发布到 npm）。
+ * mtime 会被 Git 检出、拷贝工具甚至时钟漂移改写，不能作为"产物是否最新"的唯一依据；
+ * 指纹只看文件内容，内容没变就一定是最新，内容变了（即使 mtime 被还原）一定重建。
+ */
+const STAMP_FILE = '.build-stamp.json'
+
+/** 递归枚举参与新鲜度判断的源码文件 */
+function* sourceFiles(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (IGNORED_DIRS.has(entry.name) || entry.name === STAMP_FILE) continue
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) yield* sourceFiles(path)
+    else if (SOURCE_EXTENSIONS.test(entry.name)) yield path
+  }
+}
+
+/** 源码与配置的内容指纹（路径 + 内容，排序后计算，保证跨平台稳定） */
+function sourceFingerprint(packageDir) {
+  const hash = createHash('sha256')
+  for (const path of [...sourceFiles(packageDir)].sort()) {
+    hash.update(path.slice(packageDir.length)).update('\0')
+    hash.update(readFileSync(path)).update('\0')
+  }
+  return hash.digest('hex')
+}
+
+function readStamp(packageDir) {
+  try {
+    const stamp = JSON.parse(readFileSync(join(packageDir, STAMP_FILE), 'utf8'))
+    return typeof stamp?.fingerprint === 'string' ? stamp : null
+  } catch {
+    return null
+  }
+}
+
+function writeStamp(packageDir, fingerprint) {
+  writeFileSync(join(packageDir, STAMP_FILE), JSON.stringify({ version: 1, fingerprint }, null, 2) + '\n')
+}
+
+/**
  * 构建产物中挑一个"最晚改动"的文件代表构建完成时刻。
  * 不用 dist 目录本身：构建工具写临时文件、清理旧 chunk 会刷新目录 mtime。
  */
@@ -56,14 +97,7 @@ function latestOutputMtime(distDir) {
  * 不能让它们反过来把包判成过期，因此要求比产出时间晚出 GRACE_MS。
  */
 export function findNewerSource(dir, since, current = { mtime: 0, path: '' }) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (IGNORED_DIRS.has(entry.name)) continue
-    const path = join(dir, entry.name)
-    if (entry.isDirectory()) {
-      current = findNewerSource(path, since, current)
-      continue
-    }
-    if (!SOURCE_EXTENSIONS.test(entry.name)) continue
+  for (const path of sourceFiles(dir)) {
     const mtime = statSync(path).mtimeMs
     if (mtime > since && mtime > current.mtime) current = { mtime, path }
   }
@@ -81,12 +115,17 @@ const STALE_GRACE_MS = 1000
 export function checkStale(packageDir) {
   const distDir = join(packageDir, 'dist')
   if (!existsSync(distDir)) return { stale: true, reason: 'dist 不存在' }
-  const builtAt = Math.max(
-    latestOutputMtime(distDir),
-    ...[join(packageDir, 'package.json'), join(packageDir, 'tsconfig.json')]
-      .filter(path => existsSync(path))
-      .map(path => statSync(path).mtimeMs),
-  )
+  const fingerprint = sourceFingerprint(packageDir)
+  const stamp = readStamp(packageDir)
+  if (stamp) {
+    return stamp.fingerprint === fingerprint
+      ? { stale: false, reason: '源码指纹一致' }
+      : { stale: true, reason: '源码指纹与上次构建不一致' }
+  }
+  // 兼容旧产物（无指纹）：只以 dist 产物时间为基准。
+  // package.json / tsconfig 也是源码文件，比 dist 新时会被 findNewerSource 判为过期，
+  // 不能把它们的时间并进基准，否则会掩盖落后的产物。
+  const builtAt = latestOutputMtime(distDir)
   const newer = findNewerSource(packageDir, builtAt + STALE_GRACE_MS)
   if (newer.mtime) return { stale: true, reason: `${newer.path} 比 dist 新` }
   return { stale: false, reason: '已是最新' }
@@ -131,6 +170,8 @@ export function buildChain(options = {}) {
     built.push(pkg)
     upstreamRebuilt = true
     outputs.add(pkg)
+    // 构建成功后记录指纹；下次启动按内容判断，不再依赖 mtime
+    writeStamp(packageDir, sourceFingerprint(packageDir))
   }
   return { built, skipped, failed: null, outputs }
 }
