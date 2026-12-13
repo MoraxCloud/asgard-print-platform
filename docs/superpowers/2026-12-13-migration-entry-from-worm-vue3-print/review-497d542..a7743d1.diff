@@ -1,0 +1,160 @@
+# Review package: 497d542..a7743d1
+
+## Commits
+a7743d1 docs: 校准 worm-vue3-print 迁移指南并补全提示词
+7bb6176 docs: README 增加 worm-vue3-print 迁移显著入口
+e75c039 docs: 修复 09-migration-faq 中 troubleshooting 参考的过期技能路径
+
+## Files changed
+ README.md                         | 6 +++++-
+ docs/guide/09-migration-faq.md    | 2 +-
+ docs/migration-worm-vue3-print.md | 6 ++++--
+ 3 files changed, 10 insertions(+), 4 deletions(-)
+
+## Diff
+diff --git a/README.md b/README.md
+index ae7b66b..2f9ca7b 100644
+--- a/README.md
++++ b/README.md
+@@ -38,20 +38,23 @@
+ 五个宿主工程的静态演示页（同一套设计器、同一套示例库）：
+ 
+ 👉 <https://worm-longliu.github.io/worm-print-platform/>
+ 
+ ## 快速开始
+ 
+ 把 worm-print-platform 作为打印插件接入你的系统？
+ [阅读完整使用文档 →](./docs/guide/README.md)
+ 文档覆盖四类框架接入、多语言配置、插件安装配置与插件开发；内置 AI Agent 接入提示词与官方技能（npx 一键安装），[可直接粘给 AI 工具按规范接入](./docs/guide/01-getting-started.md#5-ai-提示词模板唯一模板源)。AI 工具请先读 [docs/guide/AGENTS.md](./docs/guide/AGENTS.md)。
+ 
++> **从 `worm-vue3-print` 迁移？** 旧仓仍在维护，迁移是可选升级；需要升级时看
++> [迁移指南（含可直接复制的 AI 迁移提示词）](./docs/migration-worm-vue3-print.md#8-ai-迁移提示词复制给-ai-编程工具即可)。
++
+ ### 打印插件更新源优先级（AI Agent 必读）
+ 
+ 在宿主项目更新打印插件时，严格按照 **npm → Gitee → GitHub** 的顺序：npm 可用时不得切换到 Git 源；npm 不可用时再试 Gitee，最后才试 GitHub。默认 `npx @worm-print-platform/marketplace install <id> --force` 已按该顺序回退；需要指定单一来源时显式使用 `--source npm|gitee|github`，并在交付中记录实际命中的来源。
+ 
+ 拿到官方仓库链接、需要判断某个插件是否有更新或按宿主前端框架安装时，按统一官方技能 `worm-print` 的[插件更新判断与按框架安装](./skills/worm-print/references/topics/plugin-update-flow.md)执行：只读取官方清单与宿主本地状态，逐个询问用户确认后再操作，不擅自安装或升级。
+ 
+ ### 快速接入
+ 
+ 把下面这整段粘给 AI Agent，它会**先只读探测你的项目技术栈，再逐个澄清业务需求，确认后统一通过单一官方技能 `worm-print` 按需渐进加载对应专题与插件独立文档，自动完成最小化接入与真实验收**（无需 clone 本仓）：
+ 
+@@ -182,21 +185,21 @@ marketplace（npm 发布：插件市场 CLI，三源安装单个插件）
+ 
+ 每个宿主框架一份接入文档，含最小操作方法 + AI 编程工具提示词。
+ 
+ | 框架 | 文档 | 接入形态 | 可运行示例 | 端口 |
+ | --- | --- | --- | --- | --- |
+ | Vue 3 | [用户使用文档 · Vue 3](./docs/guide/02-vue3.md) | `@worm-print-platform/canvas/vue3` 组件门面 | `demos/apps/vue3` | 9331 |
+ | Vue 2.7 | [用户使用文档 · Vue 2.7](./docs/guide/03-vue2.md) | `<print-designer>` + `registerAll()` | `demos/apps/vue2` | 9332 |
+ | React 18 | [用户使用文档 · React 18](./docs/guide/04-react.md) | `<print-designer>` + `addEventListener` | `demos/apps/react` | 9335 |
+ | jQuery / 原生 JS | [用户使用文档 · jQuery/原生 JS](./docs/guide/05-jquery.md) | UMD 直挂 `window.WormPrintCanvas` | `demos/apps/jquery` | 9334 |
+ 
+-- 老用户迁移：[docs/migration-worm-vue3-print.md](./docs/migration-worm-vue3-print.md)
++- 老用户迁移（含 AI 迁移提示词）：[docs/migration-worm-vue3-print.md](./docs/migration-worm-vue3-print.md)
+ - 五个 demo 的总览页在 `:9300`，一条命令拉起：`npm run dev:demos:all`
+ 
+ ## 插件化自定义元素
+ 
+ 设计器只保留通用机制，具体元素由插件包提供。官方参考实现 `@worm-print-platform/plugin-echarts` 用一个插件注册十类图表，源码位于插件市场 `marketplace/plugins/echarts/`。插件分两层契约（按元素 `type` 对齐）：
+ 
+ | 层 | 入口 | 负责 |
+ | --- | --- | --- |
+ | 元素语义 | `core/designer` 的 `defineElementPlugin` | kind 类型、默认值、属性元数据、绑定、出图、校验 |
+ | 设计器 UI | `plugin-kit` 的 `defineElementUI` | 画布与属性台的 DOM 渲染，一份 UI 零框架消费 |
+@@ -359,14 +362,15 @@ CI 发布走 `.github/workflows/publish-npm.yml`，认证优先 Trusted Publishi
+ | :---: | --- | --- |
+ | <img src="./docs/images/wechat.svg" width="18" alt="微信" /> | 青\*\*\*\* 侠 | 赞赏 |
+ | <img src="./docs/images/douyin.svg" width="18" alt="抖音" /> | Z\*\*\*\*D | 赞赏 |
+ | <img src="./docs/images/douyin.svg" width="18" alt="抖音" /> | 程\*\*\*\*已 | 赞赏 |
+ | <img src="./docs/images/douyin.svg" width="18" alt="抖音" /> | 天\*\*\*\*夜 | 赞赏 |
+ | <img src="./docs/images/github.svg" width="18" alt="GitHub" /> | C\*\*\*\*g | 代码贡献（特别鸣谢：多次提交 PR） |
+ | <img src="./docs/images/wechat.svg" width="18" alt="微信" /> | l\*\*\*\*n | 赞赏 |
+ | <img src="./docs/images/wechat.svg" width="18" alt="微信" /> | 蚂\*\*\*\*象 | 赞赏 |
+ | <img src="./docs/images/wechat.svg" width="18" alt="微信" /> | \*\*\*\*\*\*里 | 赞赏 |
+ | <img src="./docs/images/wechat.svg" width="18" alt="微信" /> | B\*\*\*\*i | 赞赏 |
++| <img src="./docs/images/wechat.svg" width="18" alt="微信" /> | 程\*\*\*\*已 | 赞赏 |
+ 
+ ## License
+ 
+ [MIT](./LICENSE) © 2026 worm
+diff --git a/docs/guide/09-migration-faq.md b/docs/guide/09-migration-faq.md
+index ec11d1e..720ce21 100644
+--- a/docs/guide/09-migration-faq.md
++++ b/docs/guide/09-migration-faq.md
+@@ -34,21 +34,21 @@
+ - [ ] 设计器保存模板 JSON → 重新打开回填 → 预览渲染真实数据 → 打印链路跑通。
+ - [ ] 若用了 echarts：只保留一种注册方式（npm `/ui` 或市场插件），无重复注册。
+ 
+ ## 2. 故障排查 FAQ
+ 
+ - **插件装了不生效**：确认 `dist/` 已预构建并纳入版本控制、入口副作用模块已被 import（静态 import 或按清单动态加载），构建工具对 core/plugin-kit 做了 `dedupe`；更新时使用带暂存与原子切换的新版 CLI 执行 `install <名称> --force`，失败会保留旧版。入口缺失、升级残留与 i18n 缺键的完整处理见 [07 §4](./07-plugin-install.md#4-排错troubleshooting)。
+ - **切换语言后译文不更新**：不要在模块加载期把译文求值成常量——那会冻结为当时的语言。控件文本在渲染时调 `t()` / `ctx.t`；导出常量存 key、用 getter 每次读取取词。详见 [06 §3.5](./06-i18n.md#35-排错与已知限制)。
+ - **跨副本注册失效**：core 与 plugin-kit 用 `Symbol.for` 全局注册表保证单实例；若出现「注册了却找不到」，检查是否打包出多份 core / plugin-kit，并做 `dedupe`。
+ - **打印不出纸**：按三条链路分别排查——浏览器打印确认 iframe 已加载且调用 `contentWindow.print()`；服务端 PDF 确认 `services/render` 已部署且后端持密钥代理；静默打印确认本机客户端已启动且监听 `127.0.0.1:17521`。
+ 
+-更完整的诊断步骤、常见报错与环境检查见 integration 技能的 [troubleshooting.md](../../skills/worm-print-platform-integration/references/troubleshooting.md)；服务端 PDF 与静默打印分别见同目录的 `server-render.md` 与 `silent-print.md`。
++更完整的诊断步骤、常见报错与环境检查见统一官方技能 worm-print 的 [troubleshooting.md](../../skills/worm-print/references/topics/troubleshooting.md)；服务端 PDF 与静默打印分别见同目录的 `server-render.md` 与 `silent-print.md`。
+ 
+ ## 3. AI 工具集成提示词（迁移场景）
+ 
+ 通用门控/安装/验收模板见 [01 §5](./01-getting-started.md#5-ai-提示词模板唯一模板源)，本场景额外约束：
+ 
+ ```text
+ 【任务】把 @worm-vue3-print 项目迁移到 @worm-print-platform。
+ - 按 09 §1 包名映射替换依赖与 import；Vue 3 走 /vue3 门面，业务代码不改。
+ - core/canvas/plugin-kit 同号同批；门面删除 style.css import；UMD 改 WormPrintCanvas 全局名。
+ - 迁移后逐条核对 09 §1 的「迁移检查清单」，不要只改包名就宣称完成。
+diff --git a/docs/migration-worm-vue3-print.md b/docs/migration-worm-vue3-print.md
+index d0a6717..1e2c2c5 100644
+--- a/docs/migration-worm-vue3-print.md
++++ b/docs/migration-worm-vue3-print.md
+@@ -8,22 +8,22 @@
+ 
+ `worm-print-platform` 由 [worm-vue3-print](https://github.com/worm-longliu/worm-vue3-print) 的
+ common 生态独立拆仓而来，npm scope 从 `@worm-vue3-print/*` 迁移为 `@worm-print-platform/*`，
+ 并做了两件事：
+ 
+ - **原 `common` 包更名为 `canvas`**，成为设计器**权威实现**（零框架 Custom Elements + Shadow DOM）；
+   原 Vue 3 组件轨（`@worm-vue3-print/canvas`）留在旧仓继续维护，本仓以 `/vue3` 兼容门面对应。
+ - **插件化元素正式化**：`plugin-kit`（插件设计器 UI 契约）与 `echarts`（图表元素可选包）从
+   「工作区源码包」升级为 npm 正式包。
+ 
+-口径：本仓 `@worm-print-platform/canvas` 已正式发布，**以 workspace 根 `package.json` 的当前版本为稳定主线**（编写本文时为 1.6.7，旧版 1.5.x 描述已过时）；
+-`core` / `canvas` / `plugin-kit` 同号同批发版，安装时三者版本需齐平。`@worm-vue3-print/canvas` 进入维护状态、继续可用；迁移是**可选升级**，迁移完成后业务代码零改动。
++口径：本仓 `@worm-print-platform/canvas` 已正式发布，**版本以仓库当前版本为准**（见仓库根 `package.json` 与 README 徽标；旧文中的 1.5.x / 1.6.x 描述均已过时）；
++`core` / `canvas` / `plugin-kit` 同号同批发版，安装时三者版本需齐平。`@worm-vue3-print/canvas` 进入维护状态、继续可用；迁移是**可选升级**（旧仓仍在维护），迁移完成后业务代码零改动。
+ 
+ ## 2. 包名映射总表
+ 
+ | 旧（worm-vue3-print） | 新（worm-print-platform） | 说明 |
+ | --- | --- | --- |
+ | `@worm-vue3-print/core` | `@worm-print-platform/core` | 改包名即可；子路径 `/designer` `/browser` `/client` 保持可用，另增 `/node` |
+ | `@worm-vue3-print/canvas`（Vue 3 组件） | `@worm-print-platform/canvas/vue3` | 组件模板、事件、ref 调用、业务逻辑一行不动 |
+ | `@worm-vue3-print/common`（零框架） | `@worm-print-platform/canvas` | 包名 common → canvas；UMD 产物 `common.js/common.css` → `canvas.js/canvas.css`，全局 `window.WormPrintCommon` → `window.WormPrintCanvas` |
+ | `@worm-vue3-print/echarts`（源码引入） | `@worm-print-platform/echarts` | 升级为 npm 正式包；`/kit` 子路径保留，新增 `/ui` |
+ | `@worm-vue3-print/echarts-common`（源码引入） | （并入 `@worm-print-platform/echarts` 的 `/ui`） | 一行 `import '@worm-print-platform/echarts/ui'` 替代两个旧包 |
+@@ -162,20 +162,22 @@ npm install @worm-print-platform/plugin-kit @worm-print-platform/echarts
+    @worm-vue3-print / WormPrintCommon 引用点，先盘清单再动手，禁止边改边找。
+ 4. 任一信息缺失或读不懂，先提问，禁止臆测 API。
+ 
+ 【迁移要求】
+ - 项目现状：宿主框架【Vue 3（SFC）| Vue 2.7 | React 18 | jQuery / 原生 JS】，
+   接入形态【@worm-vue3-print/canvas 组件 | @worm-vue3-print/common 零框架】。
+ - 依赖替换（卸旧装新，同号同版、提交锁文件）：
+   @worm-vue3-print/canvas / @worm-vue3-print/common → @worm-print-platform/canvas
+   @worm-vue3-print/core → @worm-print-platform/core
+   @worm-vue3-print/echarts + echarts-common → @worm-print-platform/echarts
++  另若用到 @worm-vue3-print/skills / @worm-vue3-print/render / @worm-vue3-print/print-client，
++  按 §2 包名映射总表替换为 @worm-print-platform/skills / render / client。
+ - import 替换口径：
+   · Vue 3 组件：全部 import 改到 @worm-print-platform/canvas/vue3（含 import type），
+     删除 '@worm-vue3-print/canvas/style.css' 引入（门面样式内置）。
+   · 零框架：import '@worm-vue3-print/common' → '@worm-print-platform/canvas'；
+     UMD 场景产物 common.js/common.css → canvas.js/canvas.css，
+     全局 window.WormPrintCommon → window.WormPrintCanvas。
+   · 图表插件：两旧包合并为 import '@worm-print-platform/echarts/ui'（一行注册）。
+ - 业务代码零改动：组件模板、事件回调、ref 方法、<print-designer> 标签、
+   property 注入与 CustomEvent 一律不动；禁止顺手重构。
+ - 自定义插件若有 registerElementExtension / resolveElementPropertyTab 用法，
