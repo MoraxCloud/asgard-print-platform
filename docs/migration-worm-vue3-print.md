@@ -15,8 +15,8 @@ common 生态独立拆仓而来，npm scope 从 `@worm-vue3-print/*` 迁移为 `
 - **插件化元素正式化**：`plugin-kit`（插件设计器 UI 契约）与 `echarts`（图表元素可选包）从
   「工作区源码包」升级为 npm 正式包。
 
-口径：本仓 `@worm-print-platform/canvas` 已正式发布，**以 workspace 根 `package.json` 的当前版本为稳定主线**（编写本文时为 1.6.7，旧版 1.5.x 描述已过时）；
-`core` / `canvas` / `plugin-kit` 同号同批发版，安装时三者版本需齐平。`@worm-vue3-print/canvas` 进入维护状态、继续可用；迁移是**可选升级**，迁移完成后业务代码零改动。
+口径：本仓 `@worm-print-platform/canvas` 已正式发布，**版本以仓库当前版本为准**（见仓库根 `package.json` 与 README 徽标；旧文中的 1.5.x / 1.6.x 描述均已过时）；
+`core` / `canvas` / `plugin-kit` 同号同批发版，安装时三者版本需齐平。`@worm-vue3-print/canvas` 进入维护状态、继续可用；迁移是**可选升级**（旧仓仍在维护），迁移完成后业务代码零改动。
 
 ## 2. 包名映射总表
 
@@ -169,6 +169,8 @@ npm install @worm-print-platform/plugin-kit @worm-print-platform/echarts
   @worm-vue3-print/canvas / @worm-vue3-print/common → @worm-print-platform/canvas
   @worm-vue3-print/core → @worm-print-platform/core
   @worm-vue3-print/echarts + echarts-common → @worm-print-platform/echarts
+  另若用到 @worm-vue3-print/skills / @worm-vue3-print/render / @worm-vue3-print/print-client，
+  按 §2 包名映射总表替换为 @worm-print-platform/skills / render / client。
 - import 替换口径：
   · Vue 3 组件：全部 import 改到 @worm-print-platform/canvas/vue3（含 import type），
     删除 '@worm-vue3-print/canvas/style.css' 引入（门面样式内置）。
