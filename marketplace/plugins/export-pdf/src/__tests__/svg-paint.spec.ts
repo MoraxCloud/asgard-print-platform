@@ -43,3 +43,17 @@ it('保留折线标记的等比缩放和平移，复杂静态类规则不会回�
   expect(parsed.paths).toHaveLength(1)
   expect(parsed.paths[0]).toMatchObject({ translateX: 12, translateY: 24, scale: 3 })
 })
+
+it('SVG <line>/<circle> 必须落到 drawSvgPath：line 只描边，circle 闭合填充', async () => {
+  const page = (await PDFDocument.create()).addPage()
+  const path = vi.spyOn(page, 'drawSvgPath')
+  drawSvgVectorOnPdfPage(page, `<svg width="100" height="100" viewBox="0 0 100 100">
+    <line x1="10" y1="20" x2="90" y2="20" stroke="#dfe6ee" stroke-width="4"/>
+    <circle cx="50" cy="50" r="10" fill="#d0453b"/>
+  </svg>`, 0, 100, 100, 100)
+  expect(path).toHaveBeenCalledTimes(2)
+  expect(path.mock.calls[0]?.[1]).toMatchObject({ color: undefined, borderWidth: 4 })
+  expect(path.mock.calls[0]?.[1]?.borderColor).toBeDefined()
+  expect(path.mock.calls[1]?.[1]?.color).toBeDefined()
+  expect(path.mock.calls[1]?.[1]?.borderColor).toBeUndefined()
+})

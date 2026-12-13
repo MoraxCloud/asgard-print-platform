@@ -40,6 +40,22 @@ export function buildMarkdownReport(summary) {
       caseProblems.length ? `**FAIL**（${caseProblems.map(p => p.assert).join(',')}）` : 'PASS',
     ].join(' | ').replace(/^/, '| ').replace(/$/, ' |'))
   }
+  const a7Results = summary.results.filter(r => r.a7)
+  if (a7Results.length) {
+    lines.push('', '## A7 像素对照（附录，分阶段接入，不计退出码）', '')
+    lines.push('| 用例 | 判定 | 页 | 匹配域 | 最大偏移(mm) | P95偏移(mm) | 偏移超限 | 丢失域/面积(mm²) | 新增域/面积(mm²) |')
+    lines.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- |')
+    for (const r of a7Results) {
+      if (r.a7.status !== 'appendix') {
+        lines.push(`| ${r.caseId} | ${r.a7.status} | - | - | - | - | - | - | - |`)
+        continue
+      }
+      const p = r.a7.pages ?? []
+      const sum = k => p.reduce((s, x) => s + (x[k] ?? 0), 0)
+      const maxOff = p.reduce((m, x) => Math.max(m, x.maxOffsetMm ?? 0), 0)
+      lines.push(`| ${r.caseId} | ${r.a7.verdict} | ${p.length} | ${sum('matched')} | ${maxOff.toFixed(2)} | ${Math.max(0, ...p.map(x => x.p95OffsetMm ?? 0)).toFixed(2)} | ${sum('offsetViolations')} | ${sum('missingRegions')}/${sum('missingAreaMm2').toFixed(2)} | ${sum('addedRegions')}/${sum('addedAreaMm2').toFixed(2)} |`)
+    }
+  }
   if (summary.problems.length) {
     lines.push('', '## 异常明细', '')
     for (const p of summary.problems) lines.push(`- [${p.assert}] ${p.caseId}：${p.message}`)

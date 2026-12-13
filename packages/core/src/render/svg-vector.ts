@@ -217,8 +217,40 @@ function polygonPointsToPath(name: string, attrs: string): string | undefined {
   return `M ${pairs[0]} ${pairs.slice(1).map(p => `L ${p}`).join(' ')}${name === 'polygon' ? ' Z' : ''}`
 }
 
+/** 圆/椭圆用四段三次贝塞尔逼近，控制点系数 4/3·(√2−1)。 */
+const ELLIPSE_KAPPA = 0.5522847498307936
+
+function ellipsePath(cx: number, cy: number, rx: number, ry: number): string {
+  const kx = rx * ELLIPSE_KAPPA
+  const ky = ry * ELLIPSE_KAPPA
+  return [
+    `M ${cx - rx} ${cy}`,
+    `C ${cx - rx} ${cy - ky} ${cx - kx} ${cy - ry} ${cx} ${cy - ry}`,
+    `C ${cx + kx} ${cy - ry} ${cx + rx} ${cy - ky} ${cx + rx} ${cy}`,
+    `C ${cx + rx} ${cy + ky} ${cx + kx} ${cy + ry} ${cx} ${cy + ry}`,
+    `C ${cx - kx} ${cy + ry} ${cx - rx} ${cy + ky} ${cx - rx} ${cy}`,
+    'Z',
+  ].join(' ')
+}
+
+/** line/circle/ellipse 转为路径数据（用户坐标，不含 <g> 平移）。 */
+function basicShapePath(name: string, attrs: string): string | undefined {
+  const num = (key: string): number => {
+    const value = Number(getAttr(attrs, key))
+    return Number.isFinite(value) ? value : 0
+  }
+  if (name === 'line') return `M ${num('x1')} ${num('y1')} L ${num('x2')} ${num('y2')}`
+  if (name === 'circle') {
+    const r = num('r')
+    return r > 0 ? ellipsePath(num('cx'), num('cy'), r, r) : undefined
+  }
+  const rx = num('rx')
+  const ry = num('ry')
+  return rx > 0 && ry > 0 ? ellipsePath(num('cx'), num('cy'), rx, ry) : undefined
+}
+
 /**
- * 轻量解析条码/二维码产出的 SVG 子集（<g> / <rect> / <path> / <polygon> / <polyline> / <text>），避免引入 DOM 依赖，支持 Worker 运行。
+ * 轻量解析条码/二维码/图片产出的 SVG 子集（<g> / <rect> / <path> / <polygon> / <polyline> / <line> / <circle> / <ellipse> / <text>），避免引入 DOM 依赖，支持 Worker 运行。
  * 逐标签扫描并维护 <g> 栈，继承 <g transform="translate"> 偏移与 <g fill> 颜色（方案 A+，由 core 契约测试锁定）。
  */
 export function parseSvgVector(svg: string): ParsedSvgVector | null {
@@ -246,7 +278,7 @@ export function parseSvgVector(svg: string): ParsedSvgVector | null {
   // 定义中的路径只能作为引用目标，绝不能当作正文图形。
   svg = svg.replace(/<!--[\s\S]*?-->|<(defs|style|clipPath|mask|symbol|pattern)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
 
-  const tokenRe = /<\/(g)\s*>|<(text)\b([^>]*)>([\s\S]*?)<\/text\s*>|<(g|rect|path|polygon|polyline)\b([^>]*)>/gi
+  const tokenRe = /<\/(g)\s*>|<(text)\b([^>]*)>([\s\S]*?)<\/text\s*>|<(g|rect|path|polygon|polyline|line|circle|ellipse)\b([^>]*)>/gi
   for (const match of svg.matchAll(tokenRe)) {
     if (match[1]) {
       ctxState = stack.pop() ?? root
@@ -299,8 +331,17 @@ export function parseSvgVector(svg: string): ParsedSvgVector | null {
       if (width > 0 && height > 0) rects.push({ x, y, width, height, ...paint })
       continue
     }
-    const d = getAttr(attrs, 'd') ?? polygonPointsToPath(name, attrs)
-    if (d) paths.push({ d, ...paint, ...(state.scale !== 1 ? { scale: state.scale } : {}), translateX: state.x, translateY: state.y })
+    const d = getAttr(attrs, 'd') ?? polygonPointsToPath(name, attrs) ?? basicShapePath(name, attrs)
+    if (!d) continue
+    if (name === 'line' && !paint.stroke) continue
+    paths.push({
+      d,
+      ...paint,
+      ...(name === 'line' ? { fill: 'none' } : {}),
+      ...(state.scale !== 1 ? { scale: state.scale } : {}),
+      translateX: state.x,
+      translateY: state.y,
+    })
   }
   return { viewBoxWidth, viewBoxHeight, rects, paths, texts }
 }
