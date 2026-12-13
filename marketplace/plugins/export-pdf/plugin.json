@@ -22,7 +22,7 @@
     "pdf"
   ],
   "peerDeps": {
-    "@worm-print-platform/core": "^1.6.8"
+    "@worm-print-platform/core": "^1.6.9"
   },
   "files": [
     "dist",

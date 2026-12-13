@@ -3,7 +3,7 @@
 ## 1. 身份与元数据
 - **插件 ID**：`export-pdf`（`uniqueId`: `allyn0303-export-pdf`）
 - **类别**：`export`（导出插件，`exportFormats: ["pdf"]`）
-- **最低 Core 版本**：`^1.6.8`
+- **最低 Core 版本**：`^1.6.9`
 - **源码唯一真源**：`marketplace/plugins/export-pdf/`
 
 ## 2. 安装方式与源优先级（`npm → Gitee → GitHub`）
