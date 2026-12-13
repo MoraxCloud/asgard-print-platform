@@ -117,8 +117,8 @@ npm install @worm-print-platform/plugin-kit @worm-print-platform/echarts
 ```
 
 - monorepo 源码消费：把 Vite `resolve.alias` 与 `tsconfig.paths` 里旧 `print-echarts` /
-  `print-plugin-kit` 条目删掉，改为 npm 依赖；别名写法见集成技能的
-  [安装方式](https://github.com/worm-longliu/worm-print-platform/blob/master/skills/worm-print-platform-integration/references/installation.md)。
+  `print-plugin-kit` 条目删掉，改为 npm 依赖；别名写法见统一官方技能 worm-print 的
+  [安装方式](../skills/worm-print/references/topics/installation.md)。
 - 旧 `@worm-vue3-print/core` 的独立用法（表达式引擎、同构渲染）改包名为
   `@worm-print-platform/core` 即可，子路径保持可用。
 
@@ -153,10 +153,11 @@ npm install @worm-print-platform/plugin-kit @worm-print-platform/echarts
 
 ```text
 【第 0 步 · 门控：未完成禁止改代码】
-1. 安装集成技能：从 https://github.com/worm-longliu/worm-print-platform 仓库取
-   skills/worm-print-platform-integration 整个目录，复制到你的技能目录并重载
-   （Qoder：~/.qoder/skills/；Claude Code：~/.claude/skills/；或项目级同名目录）。
-   无法安装时降级：完整阅读该目录下 SKILL.md 与 references/ 全部文档后再动手。
+1. 安装统一官方技能：在项目根目录执行 npx @worm-print-platform/skills worm-print --force
+   （默认 GitHub → Gitee 回退，装到 .agents/skills/worm-print/）；也可从
+   https://github.com/worm-longliu/worm-print-platform 仓库取 skills/worm-print
+   整个目录复制到你的技能目录并重载（Qoder：~/.qoder/skills/；Claude Code：~/.claude/skills/；或项目级同名目录）。
+   无法安装时降级：完整阅读该目录下 SKILL.md，并按其路由读取 references/ 命中专题后再动手。
 2. 完成后输出「已读规范确认」：逐个列出文件路径 + 与本任务相关的 3 条以上约束。
 3. 检查本项目：列出 package.json 中全部 @worm-vue3-print/* 依赖与代码里全部
    @worm-vue3-print / WormPrintCommon 引用点，先盘清单再动手，禁止边改边找。
