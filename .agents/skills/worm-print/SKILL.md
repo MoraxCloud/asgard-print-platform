@@ -1,6 +1,6 @@
 ---
 name: worm-print
-description: worm-print-platform 统一官方主技能：基于开源仓库地址自动探测宿主项目、逐个澄清业务需求，并按三层渐进式披露（L0 路由 → L1 场景专题 → L2 插件独立文档）完成宿主接入、打印链路、插件扩展、MCP 模板操作、国际化与安全体检。
+description: worm-print-platform 统一官方主技能：基于开源仓库地址自动探测宿主项目、逐个澄清业务需求，并按三层渐进式披露（L0 路由 → L1 场景专题 → L2 插件独立文档）完成宿主接入、打印链路、插件扩展、模板 JSON 生成与校验、MCP 模板操作、国际化与安全体检。
 ---
 
 # worm-print（统一主技能 · L0 路由与编排）
@@ -57,6 +57,7 @@ description: worm-print-platform 统一官方主技能：基于开源仓库地�
 | 插件更新判断与按框架安装（`npm → Gitee → GitHub`） | `references/topics/plugin-update-flow.md` |
 | 宿主挂载 MCP 实时画布 | `references/topics/mcp-host-integration.md` |
 | MCP 模板生成、校验、视觉回读与条码/针打专题 | `references/topics/mcp.md`（再按需读 `mcp-*.md`） |
+| 打印模板 JSON 生成、校验与叠压检测（含表格网格行、图片定位、体检报告） | `references/topics/template-authoring.md`（再按需读 `template-schema.md` / `template-layout-recipes.md`） |
 | 国际化语言包生成、校验与三端注入 | `references/topics/i18n.md` |
 | 只读安全体检与报告输出 | `references/topics/security.md`（再按需读 `security-*.md`） |
 | 新增插件编写独立文档规范 | `references/topics/plugin-authoring-guide.md` |

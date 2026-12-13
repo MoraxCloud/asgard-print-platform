@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-把「简写场景描述」编译成 worm-vue3-print 的可导入模板 JSON。
+把「简写场景描述」编译成 worm-print-platform / worm-vue3-print 的可导入模板 JSON。
 
 用法：
     python3 build_template.py scene.json -o output.template.json
@@ -10,7 +10,7 @@
 简写描述只需给出「纸张 + 元素列表」，骨架字段（header/footer/unit/
 元素 id/printElementType/表格占位格）由本脚本补齐，避免手写完整 JSON 时漏字段。
 
-完整字段规范见 references/template-schema.md。
+完整字段规范见 references/topics/template-schema.md。
 """
 
 import json

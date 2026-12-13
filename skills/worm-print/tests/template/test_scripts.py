@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""技能脚本回归：python3 -m unittest discover -s tests -v"""
+"""模板脚本回归：在 skills/worm-print 下运行 python3 -m unittest discover -s tests/template -v"""
 
 import json
 import os
@@ -9,10 +9,16 @@ import sys
 import tempfile
 import unittest
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCRIPTS = os.path.join(ROOT, 'scripts')
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = HERE
+while not os.path.isdir(os.path.join(ROOT, 'scripts', 'template')):
+    parent = os.path.dirname(ROOT)
+    if parent == ROOT:
+        raise RuntimeError('找不到技能根目录（scripts/template）')
+    ROOT = parent
+SCRIPTS = os.path.join(ROOT, 'scripts', 'template')
 ASSETS = os.path.join(ROOT, 'assets', 'templates')
-FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures')
+FIXTURES = os.path.join(HERE, 'fixtures')
 
 
 def run(script, *args):

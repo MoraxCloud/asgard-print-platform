@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-校验 worm-vue3-print 模板 JSON 能否安全出纸（不依赖任何第三方库）。
+校验 worm-print-platform / worm-vue3-print 模板 JSON 能否安全出纸（不依赖任何第三方库）。
 
 用法：
     python3 validate_template.py output.template.json

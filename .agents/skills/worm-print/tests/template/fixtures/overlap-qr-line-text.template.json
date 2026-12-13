@@ -1,0 +1,51 @@
+{
+  "unit": "mm",
+  "paperSize": "A4",
+  "orientation": "portrait",
+  "margins": { "top": 10, "right": 10, "bottom": 10, "left": 10 },
+  "header": { "height": 0, "elements": [] },
+  "footer": { "height": 0, "elements": [] },
+  "elements": [
+    {
+      "id": "ew-10",
+      "type": "qrcode",
+      "options": {
+        "left": 0,
+        "top": 52,
+        "width": 24,
+        "height": 24,
+        "formatter": "{waybill.qrcode}",
+        "qrCodeLevel": "M"
+      },
+      "printElementType": { "type": "qrcode", "title": "二维码" }
+    },
+    {
+      "id": "ew-15",
+      "type": "hline",
+      "options": {
+        "left": 0,
+        "top": 71,
+        "width": 90,
+        "height": 0.2,
+        "borderWidth": 0.4,
+        "borderColor": "#dddddd"
+      },
+      "printElementType": { "type": "hline", "title": "横线" }
+    },
+    {
+      "id": "ew-16",
+      "type": "text",
+      "options": {
+        "left": 0,
+        "top": 72,
+        "width": 90,
+        "height": 4,
+        "formatter": "打印时间：{waybill.printedAt}",
+        "fontSize": 8,
+        "color": "#666666",
+        "verticalAlign": "middle"
+      },
+      "printElementType": { "type": "text", "title": "文本" }
+    }
+  ]
+}

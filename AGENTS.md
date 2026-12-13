@@ -74,7 +74,7 @@
 
 ## 七、技能索引
 
-技能真源在 `.agents/skills/<name>/SKILL.md`（用户分发子集另在 `skills/`）。按任务命中加载相关项，不要整包加载。
+项目官方技能的真源在 `skills/<name>/`；`.agents/skills/` 中对应目录是由 `npm run skills:sync` 生成的镜像，严禁手改镜像。按任务命中加载相关项，不要整包加载。
 
 **编码与架构（改动前加载）**
 
