@@ -71,6 +71,7 @@
 - 提交信息、PR、Issue 一律使用中文书写。
 - 如本文件与更细粒度的包内文档（如各包 README）冲突，以更细粒度的文档为准，但语言、编码原则与专家态度要求始终有效。
 - 与 Vue 3 组件轨（`worm-vue3-print` 仓库）的关系：两仓库同源分叉，canvas 侧的逐字 parity 测试留在主仓；本仓库 `canvas` 即权威实现。
+- **GitHub 网络访问**：`github.com` 的 HTTPS 直连可能不可达。GitHub API 相关操作（Release、Workflow、资产上传、PR / Issue 查询）优先使用 `gh` CLI；git 拉取与推送使用 SSH 远端；Electron、electron-builder 等外部二进制下载改用镜像（如 npmmirror），不要反复重试直连。
 
 ## 七、技能索引
 

@@ -67,3 +67,8 @@ demos/dynamic-rules/test-results/*.html
 # OFD Lab 临时生成物（保留 reports/ 用于审计）
 tools/ofd-lab/out/
 tools/ofd-lab/render-ofd/target/
+
+# 朋友圈推广配图/文章（本地生成，不入库）
+/worm-print-poster.png
+/poster-grid/
+/worm-print-promo.html
