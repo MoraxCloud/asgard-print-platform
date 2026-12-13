@@ -1,8 +1,9 @@
 # 两级布局容器与单行循环容器设计
 
 日期：2026-12-12
-状态：设计定稿，待实现
+状态：设计定稿，待实现（2026-12-13 按现有代码校准）
 owner 决策：已批准本文的数据结构、父子约束、渲染绑定与溢出策略
+校准说明：本次修订只收敛与现有代码及其他设计文档的冲突，不扩大已批准的能力范围。本文是「单元格嵌套元素 + 两级容器」的当前规范来源；与 `2026-12-10-checkbox-element-and-cell-container-design.md` §6 冲突时以本文为准（见 §5.2、§7.4、§8）。校准依据：`TableCell` 尚无 `children`；`BuiltinElementType` 只有 `checkboxLabel`；`grid` 行已实现；`layoutContainer` / `loopContainer` 尚未存在。
 关联需求：`docs/print-template-requirements/sample-registration-form.pdf`
 ## 1. 目标
 
@@ -23,7 +24,7 @@ owner 决策：已批准本文的数据结构、父子约束、渲染绑定与�
 
 ## 2. 非目标
 
-- 不支持单元格内再放普通容器，即禁止 `单元格 > layoutContainer > loopContainer`。
+- 不支持单元格内再放普通容器，即禁止 `单元格 > layoutContainer`（与其中再放什么无关）。
 - 不支持普通容器、循环容器或循环项继续嵌普通容器。
 - 不支持循环项换行、纵向循环、按内容自动改变项宽或按数据逐项设置宽度。
 - 不支持容器内部再分页；顶层 `layoutContainer` 作为原子元素参与现有分页。
@@ -36,7 +37,7 @@ owner 决策：已批准本文的数据结构、父子约束、渲染绑定与�
 | D1 | 新增两个显式内置类型：`layoutContainer` 与 `loopContainer`，不采用单类型 `mode` 分流，也不继续扩展 `flowList`。 |
 | D2 | 单元格通过 `TableCell.children` 进入容器模式；不存在该字段时保持现有叶子格行为。 |
 | D3 | 单元格与 `layoutContainer` 是并列外层宿主，单元格内禁止再放 `layoutContainer`。 |
-| D4 | 所有表格行类型都允许使用单元格容器，不以 `row.type` 作门禁。 |
+| D4 | 单元格容器不按表头/数据/小计/表脚/汇总行设门禁；展开型行（`grid` 行与记录网格数据行）v1 禁止 `children`，见 §5.4。 |
 | D5 | 循环容器单行水平排列，一个数组只生成一行，不换行。 |
 | D6 | 循环项统一固定宽度，由 `itemWidth` 控制；项高等于循环容器内容区高度。 |
 | D7 | 项间距由 `itemGapX` 控制，默认 1 mm，允许为 0。 |
@@ -105,9 +106,9 @@ interface ElementOptions {
 
 `loopContainer` 不是页面顶层素材；只能从单元格或普通容器的编辑态中加入。
 
-### 5.2 叶子白名单
+### 5.2 叶子白名单与分层组合
 
-容器子树只允许以下类型：
+core 只定义一份叶子白名单 `CONTAINER_LEAF_TYPES`：
 
 ```text
 text
@@ -122,7 +123,16 @@ rect
 oval
 ```
 
-禁止：
+各宿主的允许集合由同一常量组合，不得各自维护副本：
+
+```ts
+const CONTAINER_LEAF_TYPES = [/* 上表十类 */]
+const TABLE_CELL_CHILD_TYPES = [...CONTAINER_LEAF_TYPES, 'loopContainer']
+const LAYOUT_CONTAINER_CHILD_TYPES = [...CONTAINER_LEAF_TYPES, 'loopContainer']
+const LOOP_ITEM_CHILD_TYPES = [...CONTAINER_LEAF_TYPES]
+```
+
+所有容器子树禁止：
 
 ```text
 table
@@ -130,11 +140,13 @@ flowList
 html
 pageNumber
 layoutContainer
-loopContainer（仅 layoutContainer.children 与 TableCell.children 允许）
+loopContainer（仅 TableCell.children 与 layoutContainer.children 允许）
 任何插件类型
 ```
 
-白名单在 core 定义单一常量，contract、canvas、MCP 与测试必须引用或对拍同一份值。
+`checkbox` 不是独立类型：当前代码只有 `checkboxLabel`（`packages/core/src/designer/types.ts` 的 `BuiltinElementType`），旧设计中的 `checkbox` 条目不再存在。
+
+组合常量在 core 定义，contract、canvas、MCP 与测试必须引用或对拍同一份值。
 
 ### 5.3 最大嵌套
 
@@ -154,6 +166,21 @@ TableCell.children > layoutContainer
 loopContainer.itemTemplate > loopContainer
 loopContainer.itemTemplate > layoutContainer
 ```
+
+### 5.4 展开型行
+
+`grid` 行已由 `table-grid-v1` 实现为「模板格按记录展开并深拷贝」。若其单元格携带 `children`：
+
+- `syncGridRows` 的深拷贝会产生多份相同嵌套 id（`packages/core/src/designer/utils/table-grid.ts`）；
+- 编辑同步、路径定位与撤销都没有单实例可依。
+
+因此 v1 规定：
+
+- `TableRow.type === 'grid'` 的单元格携带 `children`：contract error，设计器拒绝写入。
+- 记录网格（`tableRecordGrid`）数据格同样禁止 `children`，与 `2026-12-12-print-capability-unified-design.md` 的「数据行单元格禁止 `children`」一致。
+- 其余行类型（`header` / `data` / `subtotal` / `footer` / `summary`）不设门禁。
+
+后续若要放开，必须先定义「模板格唯一真源 + 展开时递归重映射 id + 只有模板实例可编辑」三件事，另立设计。
 
 ## 6. 循环容器语义
 
@@ -237,8 +264,8 @@ options._loopItems?: BoundLoopItem[]
 
 ### 7.4 文本溢出
 
-- 嵌套叶子允许 `textFit: clip` 与 `shrink`。
-- 嵌套叶子忽略 `autoHeight`，按 `clip` 处理并产生诊断。
+- v1 嵌套叶子只允许 `textFit: clip`。
+- `autoHeight` 与 `shrink` 都被忽略，按 `clip` 处理并产生诊断：嵌套节点不输出 `data-fit`，现有字号回写（`packages/core/src/print/apply-text-fit.ts`）无法作用到它们；要支持 `shrink` 必须先设计嵌套测量与复合键回写。
 - 单元格行高、普通容器高度和循环项高度都不因子元素文本改变。
 
 ## 8. 嵌套寻址与编辑态
@@ -286,10 +313,11 @@ interface ElementPath {
 - `id` 只要求在同一父数组内唯一，不使用全局 id 定位嵌套节点。
 - 设计态事件从目标节点向上寻找最近的 `[data-element-path]`。
 - 动态数据行可能同时渲染多份相同模板；只有进入编辑作用的实例可交互。
+- 本模型取代 P3 设计 §6.2 的 `{ elementId, cell?, childId? }`；DOM 标记统一为 `data-element-path`，不再使用 `data-cell-child`。
 
 ### 8.2 选择状态
 
-- 新增 `nestedSelection: ElementPath | null`。
+- 新增 `nestedSelection: ElementPath | null`，取代 P3 设计的 `cellChildSelection`。
 - 嵌套节点选中时清空 `selectedIds` 与 `tableSelection`；反向选择时清空
   `nestedSelection`。
 - `resolvePath`、`updateAt`、`deleteAt`、`duplicateAt` 以路径为唯一入口。
@@ -375,16 +403,17 @@ interface ElementUINestedContext {
   `layoutContainer` / `loopContainer` 越界。
 - 跨字段检查：
   - 非对应类型携带 `children` / `itemTemplate` / `itemWidth` / `itemGapX`：error。
+  - `grid` 行或记录网格数据格的单元格携带 `children`：error（§5.4）。
   - `itemWidth <= 0`：error。
   - `itemGapX < 0`：error。
   - 超出允许父子位置：error。
-  - 嵌套 `autoHeight`：warning。
+  - 嵌套 `autoHeight` / `shrink`：warning。
   - 子元素几何越界：warning。
 
 ### 10.2 体检
 
 - 递归遍历三区顶层元素、表格所有行与所有单元格。
-- 同时扫描 `children`、`itemTemplate` 和 `_loopItems` 之外的结构字段。
+- 递归扫描 `children` 与 `itemTemplate`；`_loopItems` 是运行时字段，体检与序列化都必须忽略。
 - 重复 id 只在同一父数组内判定。
 - 输出稳定的路径字符串，至少能定位：
   `elements[0].children[1].itemTemplate[0]`。
@@ -418,7 +447,8 @@ interface ElementUINestedContext {
 - 合法：空 `children`、空 `itemTemplate`、`itemGapX=0`。
 - 非法：任意第三层容器、单元格内普通容器、页面顶层循环容器、循环项内容器。
 - 非法：未知叶子类型、插件叶子类型、非法 `itemWidth`、负 `itemGapX`。
-- 漂移闸门：core 白名单与 contract enum 逐字一致。
+- 非法：`grid` 行单元格或记录网格数据格携带 `children`。
+- 漂移闸门：core 的叶子白名单与三个组合常量，与 contract 各宿主 enum 逐字一致。
 
 ### 12.2 绑定
 
@@ -436,6 +466,7 @@ interface ElementUINestedContext {
 - `itemGapX=0` 与大于 0 的边界。
 - 普通容器与单元格容器均裁切越界子元素。
 - 子元素不产生顶层测量、字号回写和分页标识。
+- 嵌套 `shrink` / `autoHeight` 按 `clip` 输出并产生诊断。
 - 顶层普通容器原子落页；内部内容不切片。
 - 三端 HTML/PDF/client 对同一模板产出一致。
 

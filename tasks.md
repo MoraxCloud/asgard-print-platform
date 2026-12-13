@@ -2,7 +2,7 @@
 
 > 只记录**未完成**的工作，完成的直接删除，不留历史。
 > 设计依据、验证证据与历史快照在 `docs/superpowers/` 里，本文件只放"还要做什么"。
-> 最后更新：2026-12-12
+> 最后更新：2026-12-13
 
 ## 本期文档登记
 
@@ -17,7 +17,7 @@
 
 | 产物 | 完整路径 | 当前状态 |
 | --- | --- | --- |
-| 打印记录网格通用能力设计（设计定稿 v2） | `docs/superpowers/specs/2026-12-12-print-capability-unified-design.md` | 设计定稿，待实现与验证；只覆盖记录网格 A。 |
+| 打印记录网格通用能力设计（设计定稿 v2） | `docs/superpowers/specs/2026-12-12-print-capability-unified-design.md` | 记录网格 A 已按 `2026-12-12-table-grid-cell-design.md` 实现，并通过 2026-12-13 浏览器实测（`docs/superpowers/verification/2026-12-13-browser-full-test.md`）。 |
 | 采样登记表记录网格夹具（非规范性） | `docs/superpowers/verification/2026-12-10-sample-registration/fixture.md` | 文档已产出；只提供参数实例，不证明能力已可用。 |
 | 两级布局容器与单行循环容器设计 | `docs/superpowers/specs/2026-12-12-nested-container-design.md` | 设计定稿；作为 P3 后续容器任务依据。 |
 
@@ -27,7 +27,6 @@
 
 | 编号 | 任务 | 依据 | 下一步 |
 | --- | --- | --- | --- |
-| 2 | P2 表格记录网格：`tableRecordGrid{leadingCells,cellsPerRecord}` + `tablePagination.rowsPerPage`，扁平数组分组、页组不可拆、空槽补足 | `docs/superpowers/specs/2026-12-12-print-capability-unified-design.md` §2–§8 | 先实现 `record-grid-v1` 能力门禁、契约与共享几何推导，再改 binder 与分页；`tableDesignBottom` 按展开后的物理行算 |
 | 3 | P3 单元格容器：`TableCell.children` + `ElementPath` 寻址 + 原格内容迁移 + MCP 逐元素只读边界 | 定稿 §7、§10.2 | 依赖 P1 的类型已落地；补 `children` 契约 schema，避免 `.catchall` 静默通过 |
 | 4 | 采样登记表的**最终模板**本身：字段位置、字号、格线按 PDF 对齐 | 定稿 §1、§13.3；`docs/print-template-requirements/sample-registration-form.pdf` | 设计定稿明确"不是最终模板"，A/B/C 可用后另起模板打磨任务 |
 | 11 | 两级容器：`layoutContainer` + `loopContainer`，单元格/普通容器承载单行固定宽度循环项 | `docs/superpowers/specs/2026-12-12-nested-container-design.md` §3–§13 | 等 P3 的 `TableCell.children` 与 `ElementPath` 落地；先注册 core 容器 kind 与递归渲染，再做 canvas 编辑态和 3/5/5/3 动物类别验收 |
