@@ -1,6 +1,6 @@
 {
   "name": "@worm-print-platform/plugin-export-pdf",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "纯前端矢量 PDF 导出插件：基于 pdf-lib + fontkit，复用同构分页与纸型换算，支持字体子集嵌入、矢量条码/二维码/表格、裁切与 A4 拼版模式及时间片防阻塞，import 即注册。",
   "license": "MIT",
@@ -20,7 +20,7 @@
   ],
   "wormPrint": {
     "id": "export-pdf",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "entry": "dist/index.js",
     "author": {
       "name": "allyn0303",
