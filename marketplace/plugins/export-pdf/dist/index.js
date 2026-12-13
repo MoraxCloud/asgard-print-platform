@@ -535,42 +535,19 @@ async function mountHiddenIframe(html, viewportWidthMm, fontFaceCss) {
 // src/draw-pdf.ts
 import {
   StandardFonts,
-  clip,
+  clip as clip2,
   degrees,
-  endPath,
-  popGraphicsState,
-  pushGraphicsState,
-  rectangle,
+  endPath as endPath2,
+  popGraphicsState as popGraphicsState2,
+  pushGraphicsState as pushGraphicsState2,
+  rectangle as rectangle2,
   rgb as rgb2
 } from "pdf-lib";
 import { fitImageRect } from "@worm-print-platform/core";
 
 // src/svg-vector.ts
-import { rgb } from "pdf-lib";
-function getAttr(tag, name) {
-  const re = new RegExp(`\\b${name}\\s*=\\s*["']([^"']*)["']`, "i");
-  const raw = tag.match(re)?.[1];
-  return raw === void 0 ? void 0 : decodeXmlEntities(raw);
-}
-function parseStyleProp(style, prop) {
-  if (!style) return void 0;
-  const re = new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`, "i");
-  return style.match(re)?.[1]?.trim();
-}
-function parseCssFontShorthand(fontDecl) {
-  if (!fontDecl) return {};
-  const m = fontDecl.match(/([\d.]+)\s*(?:px|pt)?(?:\s*\/\s*[\d.]+(?:px|pt)?)?\s+(.+)$/i);
-  if (!m) return {};
-  const size = Number(m[1]);
-  const rawFamily = m[2].split(",")[0]?.replace(/^["']|["']$/g, "").trim();
-  return {
-    fontSize: Number.isFinite(size) && size > 0 ? size : void 0,
-    fontFamily: rawFamily || void 0
-  };
-}
-function decodeXmlEntities(raw) {
-  return raw.replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16))).replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10))).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-}
+import { parseSvgVector } from "@worm-print-platform/core";
+import { clip, rectangle, endPath, pushGraphicsState, popGraphicsState, rgb } from "pdf-lib";
 function parseHexRgb(color) {
   if (!color) return void 0;
   const c = color.trim().toLowerCase();
@@ -602,116 +579,6 @@ function parseHexRgb(color) {
   }
   return void 0;
 }
-function parseTranslate(attrs) {
-  const transform = getAttr(attrs, "transform");
-  if (!transform) return { x: 0, y: 0 };
-  let x = 0;
-  let y = 0;
-  for (const match of transform.matchAll(/translate\s*\(\s*(-?[\d.eE+]+)(?:[\s,]+(-?[\d.eE+]+))?\s*\)/gi)) {
-    x += Number(match[1] ?? 0);
-    y += Number(match[2] ?? 0);
-  }
-  return { x, y };
-}
-function polygonPointsToPath(name, attrs) {
-  if (name !== "polygon" && name !== "polyline") return void 0;
-  const points = getAttr(attrs, "points");
-  if (!points) return void 0;
-  const nums = points.trim().split(/[\s,]+/).map(Number).filter((n) => Number.isFinite(n));
-  if (nums.length < 4) return void 0;
-  const pairs = [];
-  for (let i = 0; i + 1 < nums.length; i += 2) pairs.push(`${nums[i]} ${nums[i + 1]}`);
-  return `M ${pairs[0]} ${pairs.slice(1).map((p) => `L ${p}`).join(" ")}${name === "polygon" ? " Z" : ""}`;
-}
-function parseSvgVector(svg) {
-  if (!svg || !svg.includes("<svg")) return null;
-  const svgTag = svg.match(/<svg\b[^>]*>/i)?.[0] ?? "";
-  const viewBox = getAttr(svgTag, "viewBox");
-  let viewBoxWidth = Number(getAttr(svgTag, "width")?.replace(/[^\d.]/g, "") ?? 0);
-  let viewBoxHeight = Number(getAttr(svgTag, "height")?.replace(/[^\d.]/g, "") ?? 0);
-  if (viewBox) {
-    const parts = viewBox.trim().split(/[\s,]+/).map(Number);
-    if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
-      viewBoxWidth = parts[2];
-      viewBoxHeight = parts[3];
-    }
-  }
-  if (viewBoxWidth <= 0 || viewBoxHeight <= 0) return null;
-  const rects = [];
-  const paths = [];
-  const texts = [];
-  const stack = [];
-  let ctxState = { x: 0, y: 0, fill: void 0 };
-  const tokenRe = /<\/(g)\s*>|<(text)\b([^>]*)>([\s\S]*?)<\/text\s*>|<(g|rect|path|polygon|polyline)\b([^>]*)>/gi;
-  for (const match of svg.matchAll(tokenRe)) {
-    if (match[1]) {
-      ctxState = stack.pop() ?? { x: 0, y: 0, fill: void 0 };
-      continue;
-    }
-    if (match[2]) {
-      const attrs2 = match[3] ?? "";
-      const content = decodeXmlEntities((match[4] ?? "").replace(/<[^>]+>/g, "")).trim();
-      if (!content) continue;
-      const styleAttr2 = getAttr(attrs2, "style");
-      const shorthand = parseCssFontShorthand(parseStyleProp(styleAttr2, "font"));
-      const rawSize = getAttr(attrs2, "font-size") ?? parseStyleProp(styleAttr2, "font-size");
-      const parsedSize = rawSize ? Number(rawSize.replace(/[^\d.]/g, "")) : NaN;
-      const fontSize = Number.isFinite(parsedSize) && parsedSize > 0 ? parsedSize : shorthand.fontSize ?? 10;
-      const rawFamily = getAttr(attrs2, "font-family") ?? parseStyleProp(styleAttr2, "font-family") ?? shorthand.fontFamily;
-      const fontFamily = rawFamily?.split(",")[0]?.replace(/^["']|["']$/g, "").trim() || void 0;
-      const anchorRaw = (getAttr(attrs2, "text-anchor") ?? parseStyleProp(styleAttr2, "text-anchor") ?? "").toLowerCase();
-      const textAnchor = anchorRaw === "middle" || anchorRaw === "end" || anchorRaw === "start" ? anchorRaw : void 0;
-      const fill2 = getAttr(attrs2, "fill") ?? parseStyleProp(styleAttr2, "fill") ?? ctxState.fill;
-      const own2 = parseTranslate(attrs2);
-      const x = Number(getAttr(attrs2, "x") ?? 0) + ctxState.x + own2.x;
-      const y = Number(getAttr(attrs2, "y") ?? 0) + ctxState.y + own2.y;
-      texts.push({ x, y, text: content, fontSize, fontFamily, textAnchor, fill: fill2 });
-      continue;
-    }
-    const name = match[5].toLowerCase();
-    const attrs = match[6] ?? "";
-    const styleAttr = getAttr(attrs, "style");
-    if (name === "g") {
-      if (/\/\s*$/.test(attrs)) continue;
-      const shift = parseTranslate(attrs);
-      const gFill = getAttr(attrs, "fill") ?? parseStyleProp(styleAttr, "fill");
-      stack.push(ctxState);
-      ctxState = {
-        x: ctxState.x + shift.x,
-        y: ctxState.y + shift.y,
-        fill: gFill ?? ctxState.fill
-      };
-      continue;
-    }
-    if (name === "rect") {
-      const own2 = parseTranslate(attrs);
-      const x = Number(getAttr(attrs, "x") ?? 0) + ctxState.x + own2.x;
-      const y = Number(getAttr(attrs, "y") ?? 0) + ctxState.y + own2.y;
-      const width = Number(getAttr(attrs, "width") ?? 0);
-      const height = Number(getAttr(attrs, "height") ?? 0);
-      const fill2 = getAttr(attrs, "fill") ?? parseStyleProp(styleAttr, "fill") ?? ctxState.fill;
-      if (width > 0 && height > 0) {
-        rects.push({ x, y, width, height, fill: fill2 });
-      }
-      continue;
-    }
-    const d = getAttr(attrs, "d") ?? polygonPointsToPath(name, attrs);
-    if (!d) continue;
-    const fill = getAttr(attrs, "fill") ?? parseStyleProp(styleAttr, "fill") ?? ctxState.fill;
-    const stroke = getAttr(attrs, "stroke") ?? parseStyleProp(styleAttr, "stroke");
-    const sw = Number(getAttr(attrs, "stroke-width") ?? 0);
-    const own = parseTranslate(attrs);
-    paths.push({
-      d,
-      fill,
-      stroke,
-      strokeWidth: sw > 0 ? sw : void 0,
-      translateX: ctxState.x + own.x,
-      translateY: ctxState.y + own.y
-    });
-  }
-  return { viewBoxWidth, viewBoxHeight, rects, paths, texts };
-}
 function drawSvgVectorOnPdfPage(page, svg, boxXPt, boxTopFromBottomPt, boxWidthPt, boxHeightPt, options) {
   const parsed = parseSvgVector(svg);
   if (!parsed || parsed.rects.length === 0 && parsed.paths.length === 0 && parsed.texts.length === 0) {
@@ -719,34 +586,56 @@ function drawSvgVectorOnPdfPage(page, svg, boxXPt, boxTopFromBottomPt, boxWidthP
   }
   const scaleX = boxWidthPt / parsed.viewBoxWidth;
   const scaleY = boxHeightPt / parsed.viewBoxHeight;
+  const clipped = (area, draw) => {
+    if (!area) return draw();
+    page.pushOperators(pushGraphicsState(), rectangle(
+      boxXPt + area.x * scaleX,
+      boxTopFromBottomPt - (area.y + area.height) * scaleY,
+      area.width * scaleX,
+      area.height * scaleY
+    ), clip(), endPath());
+    try {
+      draw();
+    } finally {
+      page.pushOperators(popGraphicsState());
+    }
+  };
   for (const rect of parsed.rects) {
     const color = parseHexRgb(rect.fill ?? "#000000");
-    if (!color) continue;
+    const stroke = parseHexRgb(rect.stroke);
+    if (!color && !stroke) continue;
     const x = boxXPt + rect.x * scaleX;
     const w = rect.width * scaleX;
     const h = rect.height * scaleY;
     const y = boxTopFromBottomPt - (rect.y + rect.height) * scaleY;
-    page.drawRectangle({
+    clipped(rect.clip, () => page.drawRectangle({
       x,
       y,
       width: w,
       height: h,
-      color: rgb(color.r, color.g, color.b)
-    });
+      color: color ? rgb(color.r, color.g, color.b) : void 0,
+      opacity: rect.fillOpacity,
+      borderColor: stroke ? rgb(stroke.r, stroke.g, stroke.b) : void 0,
+      borderWidth: stroke ? (rect.strokeWidth ?? 1) * Math.min(scaleX, scaleY) : 0,
+      borderOpacity: rect.strokeOpacity
+    }));
   }
   for (const p of parsed.paths) {
     const fillColor = parseHexRgb(p.fill === void 0 ? "#000000" : p.fill);
     const strokeColor = parseHexRgb(p.stroke);
     if (!fillColor && !strokeColor) continue;
     const uniformScale = Math.min(scaleX, scaleY);
-    page.drawSvgPath(p.d, {
+    clipped(p.clip, () => page.drawSvgPath(p.d, {
       x: boxXPt + (p.translateX ?? 0) * uniformScale,
       y: boxTopFromBottomPt - (p.translateY ?? 0) * uniformScale,
-      scale: uniformScale,
+      scale: uniformScale * (p.scale ?? 1),
       color: fillColor ? rgb(fillColor.r, fillColor.g, fillColor.b) : void 0,
       borderColor: strokeColor ? rgb(strokeColor.r, strokeColor.g, strokeColor.b) : void 0,
-      borderWidth: p.strokeWidth ? p.strokeWidth * uniformScale : void 0
-    });
+      // pdf-lib 已对整条路径应用 scale，线宽保留 SVG 用户坐标。
+      borderWidth: strokeColor ? p.strokeWidth ?? 1 : 0,
+      opacity: fillColor ? p.fillOpacity : 0,
+      borderOpacity: p.strokeOpacity
+    }));
   }
   for (const t4 of parsed.texts) {
     const color = parseHexRgb(t4.fill ?? "#000000");
@@ -763,13 +652,14 @@ function drawSvgVectorOnPdfPage(page, svg, boxXPt, boxTopFromBottomPt, boxWidthP
       }
     }
     const yBaselinePt = boxTopFromBottomPt - t4.y * scaleY;
-    page.drawText(t4.text, {
+    clipped(t4.clip, () => page.drawText(t4.text, {
       x: xPt,
       y: yBaselinePt,
       size: fontSizePt,
       font,
+      opacity: t4.fillOpacity,
       color: rgb(color.r, color.g, color.b)
-    });
+    }));
   }
   return true;
 }
@@ -1052,10 +942,10 @@ async function drawCommandsOntoRect(pdfDoc, pdfPage, commands, pageIndex, origin
         });
         if (fit.clip) {
           pdfPage.pushOperators(
-            pushGraphicsState(),
-            rectangle(x, yTop - h, w, h),
-            clip(),
-            endPath()
+            pushGraphicsState2(),
+            rectangle2(x, yTop - h, w, h),
+            clip2(),
+            endPath2()
           );
         }
         pdfPage.drawImage(media.image, {
@@ -1065,7 +955,7 @@ async function drawCommandsOntoRect(pdfDoc, pdfPage, commands, pageIndex, origin
           height: fit.height,
           opacity: cmd.opacity
         });
-        if (fit.clip) pdfPage.pushOperators(popGraphicsState());
+        if (fit.clip) pdfPage.pushOperators(popGraphicsState2());
       }
     }
   }

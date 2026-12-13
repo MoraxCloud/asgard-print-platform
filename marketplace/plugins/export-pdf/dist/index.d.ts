@@ -1,4 +1,5 @@
 import { PrintTemplateData, MultiPageTemplateData, FontPolicy, SystemFontProvider, CodeRenderer, ExportResult, FontIssue, mmToPoints, mmToPixels, pointsToMm, pixelsToMm, ExportInput, PrintExportPlugin } from '@worm-print-platform/core';
+export { parseSvgVector } from '@worm-print-platform/core';
 import { PDFPage, PDFFont } from 'pdf-lib';
 
 /** 输出纸张模式：按模板纸张裁切 / 按 A4 拼版 */
@@ -213,38 +214,6 @@ declare function extractTextLineBoxes(textNode: Text, doc: Document, parentRect:
  */
 declare function probeDocument(doc: Document, options?: ProbeDocumentOptions): ProbedPage[];
 
-interface ParsedSvgRect {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    fill?: string;
-}
-interface ParsedSvgPath {
-    d: string;
-    fill?: string;
-    stroke?: string;
-    strokeWidth?: number;
-    /** 父级 <g transform> 累积的平移（SVG 用户坐标） */
-    translateX?: number;
-    translateY?: number;
-}
-interface ParsedSvgText {
-    x: number;
-    y: number;
-    text: string;
-    fontSize: number;
-    fontFamily?: string;
-    textAnchor?: 'start' | 'middle' | 'end';
-    fill?: string;
-}
-interface ParsedSvgVector {
-    viewBoxWidth: number;
-    viewBoxHeight: number;
-    rects: ParsedSvgRect[];
-    paths: ParsedSvgPath[];
-    texts: ParsedSvgText[];
-}
 interface DrawSvgVectorOptions {
     /** 解析 SVG <text> 所用的 PDF 字体（已嵌入的声明字体优先，否则回落 PDF 标准等宽 Courier） */
     resolveTextFont?: (fontFamily: string | undefined, text: string) => PDFFont | undefined;
@@ -254,11 +223,6 @@ declare function parseHexRgb(color?: string): {
     g: number;
     b: number;
 } | undefined;
-/**
- * 轻量解析条码/二维码产出的 SVG 子集（<g> / <rect> / <path> / <polygon> / <polyline> / <text>），避免引入 DOM 依赖，支持 Worker 运行。
- * 逐标签扫描并维护 <g> 栈，继承 <g transform="translate"> 偏移与 <g fill> 颜色（方案 A+，由 core 契约测试锁定）。
- */
-declare function parseSvgVector(svg: string): ParsedSvgVector | null;
 /** 将解析出的 SVG 矢量绘制到指定 PDF 矩形框（PDF 左下角坐标系） */
 declare function drawSvgVectorOnPdfPage(page: PDFPage, svg: string, boxXPt: number, boxTopFromBottomPt: number, boxWidthPt: number, boxHeightPt: number, options?: DrawSvgVectorOptions): boolean;
 
@@ -268,4 +232,4 @@ declare const exportPdfPlugin: PrintExportPlugin;
 /** 模块加载时自动注册到 core 全局导出插件注册表 */
 declare const disposeExportPdfPlugin: () => void;
 
-export { type DrawCommand, type FontBytesLoader, type HtmlToPdfHookInput, MM_TO_PT, PLUGIN_ID, PLUGIN_VERSION, type PdfExportOptions, type PdfExportResult, type PdfExportWarning, type PdfFontIssue, type PdfFontIssueCode, PdfFontValidationError, type PdfLayoutMode, type ProbedBorderEdge, type ProbedPage, type RgbaColor, disposeExportPdfPlugin, drawSvgVectorOnPdfPage, exportPdfPlugin, exportToPdf, extractTextLineBoxes, mmToPt, mmToPx, parseCssColor, parseHexRgb, parseSvgVector, probeDocument, ptToMm, pxToMm, pxToPt };
+export { type DrawCommand, type FontBytesLoader, type HtmlToPdfHookInput, MM_TO_PT, PLUGIN_ID, PLUGIN_VERSION, type PdfExportOptions, type PdfExportResult, type PdfExportWarning, type PdfFontIssue, type PdfFontIssueCode, PdfFontValidationError, type PdfLayoutMode, type ProbedBorderEdge, type ProbedPage, type RgbaColor, disposeExportPdfPlugin, drawSvgVectorOnPdfPage, exportPdfPlugin, exportToPdf, extractTextLineBoxes, mmToPt, mmToPx, parseCssColor, parseHexRgb, probeDocument, ptToMm, pxToMm, pxToPt };
