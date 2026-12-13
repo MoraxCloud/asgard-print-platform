@@ -35,6 +35,7 @@ export interface OfdExportWarning {
     | 'BITMAP_FALLBACK_USED'
     | 'BITMAP_RENDER_MISSING'
     | 'IMAGE_SKIPPED'
+    | 'IMAGE_FIT_APPROXIMATED'
     | 'CHART_UNSUPPORTED'
     | 'FONT_SYSTEM_FALLBACK'
   fontFamily?: string

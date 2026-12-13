@@ -36,6 +36,7 @@ import {
   type PrintTemplateElement,
 } from '@worm-print-platform/core'
 import { t } from '@worm-print-platform/core/i18n'
+import { fitImageRect, pixelsToMm } from '@worm-print-platform/core'
 import {
   mountHiddenIframe,
   parseCssColor,
@@ -71,6 +72,7 @@ import {
   type OfdFontIssue,
 } from './types.js'
 import { ptToMm } from './units.js'
+import { readImagePixelSize } from './image-size.js'
 
 const OFD_MIME = 'application/ofd'
 
@@ -249,7 +251,14 @@ class OfdResourceContext {
     const ext = format === 'jpeg' ? 'jpg' : 'png'
     const mediaFile = `img_${id}.${ext}`
     this.resFiles[`Doc_0/Res/${mediaFile}`] = bytes
-    const def: OfdMediaDef = { id, format: format === 'jpeg' ? 'JPG' : 'PNG', mediaFile }
+    const size = readImagePixelSize(bytes, format)
+    const def: OfdMediaDef = {
+      id,
+      format: format === 'jpeg' ? 'JPG' : 'PNG',
+      mediaFile,
+      widthPx: size?.width,
+      heightPx: size?.height,
+    }
     this.medias.push(def)
     return def
   }
@@ -943,12 +952,34 @@ async function renderProbedPageToOfdObjects(
         )
         objects.push(...svgObjs)
       } else {
+        // 与浏览器打印的 object-fit / object-position 一致；OFD 无裁剪能力，溢出场景退化为 contain 并告警。
+        const box = { boxWidth: cmd.widthMm, boxHeight: cmd.heightMm }
+        const intrinsic = {
+          imageWidth: pixelsToMm(media.def.widthPx ?? 0),
+          imageHeight: pixelsToMm(media.def.heightPx ?? 0),
+        }
+        let fit = fitImageRect({
+          ...box,
+          ...intrinsic,
+          fit: cmd.objectFit,
+          objectPosition: cmd.objectPosition,
+          scale: cmd.fitScale,
+        })
+        if (fit.clip) {
+          emitWarning({
+            code: 'IMAGE_FIT_APPROXIMATED',
+            elementId: cmd.elementId,
+            pageIndex: page.pageIndex,
+            message: `图片元素${cmd.elementId ? `（${cmd.elementId}）` : ''}的 object-fit 需要裁剪，OFD 暂不支持，已按 contain 近似输出`,
+          })
+          fit = fitImageRect({ ...box, ...intrinsic, fit: 'contain' })
+        }
         objects.push({
           kind: 'image',
           id: resCtx.allocId(),
-          boundary: [cmd.xMm, cmd.yMm, cmd.widthMm, cmd.heightMm],
+          boundary: [cmd.xMm + fit.x, cmd.yMm + fit.y, fit.width, fit.height],
           resourceId: media.def.id,
-          ctm: [cmd.widthMm, 0, 0, cmd.heightMm, 0, 0],
+          ctm: [fit.width, 0, 0, fit.height, 0, 0],
           alpha,
         })
       }

@@ -30,6 +30,7 @@ import { t as t3 } from "@worm-print-platform/core/i18n";
 
 // src/dom-probe.ts
 import { t } from "@worm-print-platform/core/i18n";
+import { parseTransformScale, unscaleTransformedRect } from "@worm-print-platform/core";
 
 // src/units.ts
 import {
@@ -374,15 +375,24 @@ function probeDocument(doc, options) {
         }
         if (tag === "img") {
           const src = el.getAttribute("src") ?? "";
-          if (src && wMm > 0 && hMm > 0) {
+          const fitScale = parseTransformScale(cs.transform);
+          const objectPosition = cs.objectPosition || void 0;
+          const layout = unscaleTransformedRect(
+            { x: xMm, y: yMm, width: wMm, height: hMm },
+            fitScale,
+            objectPosition
+          );
+          if (src && layout.width > 0 && layout.height > 0) {
             commands.push({
               kind: "image",
               src,
-              xMm,
-              yMm,
-              widthMm: wMm,
-              heightMm: hMm,
+              xMm: layout.x,
+              yMm: layout.y,
+              widthMm: layout.width,
+              heightMm: layout.height,
               objectFit: cs.objectFit || "contain",
+              objectPosition,
+              fitScale,
               fontFamily: cs.fontFamily || void 0,
               opacity,
               rotationDeg,
@@ -525,9 +535,15 @@ async function mountHiddenIframe(html, viewportWidthMm, fontFaceCss) {
 // src/draw-pdf.ts
 import {
   StandardFonts,
+  clip,
   degrees,
+  endPath,
+  popGraphicsState,
+  pushGraphicsState,
+  rectangle,
   rgb as rgb2
 } from "pdf-lib";
+import { fitImageRect } from "@worm-print-platform/core";
 
 // src/svg-vector.ts
 import { rgb } from "pdf-lib";
@@ -1021,18 +1037,35 @@ async function drawCommandsOntoRect(pdfDoc, pdfPage, commands, pageIndex, origin
       const h = mmToPt(cmd.heightMm) * scale;
       const x = toX(cmd.xMm);
       const yTop = toYTop(cmd.yMm);
-      const yBottom = yTop - h;
       if (media.kind === "svg") {
         const resolveTextFont = await makeSvgTextFontResolver(media.svgHtml, cmd.fontFamily, cmd.elementId);
         drawSvgVectorOnPdfPage(pdfPage, media.svgHtml, x, yTop, w, h, resolveTextFont ? { resolveTextFont } : void 0);
       } else {
+        const fit = fitImageRect({
+          boxWidth: w,
+          boxHeight: h,
+          imageWidth: pxToPt(media.image.width),
+          imageHeight: pxToPt(media.image.height),
+          fit: cmd.objectFit,
+          objectPosition: cmd.objectPosition,
+          scale: cmd.fitScale
+        });
+        if (fit.clip) {
+          pdfPage.pushOperators(
+            pushGraphicsState(),
+            rectangle(x, yTop - h, w, h),
+            clip(),
+            endPath()
+          );
+        }
         pdfPage.drawImage(media.image, {
-          x,
-          y: yBottom,
-          width: w,
-          height: h,
+          x: x + fit.x,
+          y: yTop - fit.y - fit.height,
+          width: fit.width,
+          height: fit.height,
           opacity: cmd.opacity
         });
+        if (fit.clip) pdfPage.pushOperators(popGraphicsState());
       }
     }
   }
@@ -1775,6 +1808,7 @@ function buildNodeFallbackPages(artifact, options, emitWarning) {
             yMm,
             widthMm: wMm,
             heightMm: hMm,
+            objectFit: "contain",
             opacity,
             rotationDeg,
             elementId: el.id

@@ -13,7 +13,7 @@ declare class OfdFontValidationError extends Error {
     constructor(issues: readonly OfdFontIssue[], message?: string);
 }
 interface OfdExportWarning {
-    code: 'MISSING_GLYPH' | 'FONT_GLYPH_MISSING' | 'FONT_WEIGHT_MISSING' | 'FONT_ALIAS_CONFLICT' | 'FONT_NOT_EMBEDDED' | 'UNSUPPORTED_STYLE' | 'BITMAP_FALLBACK_USED' | 'BITMAP_RENDER_MISSING' | 'IMAGE_SKIPPED' | 'CHART_UNSUPPORTED' | 'FONT_SYSTEM_FALLBACK';
+    code: 'MISSING_GLYPH' | 'FONT_GLYPH_MISSING' | 'FONT_WEIGHT_MISSING' | 'FONT_ALIAS_CONFLICT' | 'FONT_NOT_EMBEDDED' | 'UNSUPPORTED_STYLE' | 'BITMAP_FALLBACK_USED' | 'BITMAP_RENDER_MISSING' | 'IMAGE_SKIPPED' | 'IMAGE_FIT_APPROXIMATED' | 'CHART_UNSUPPORTED' | 'FONT_SYSTEM_FALLBACK';
     fontFamily?: string;
     missingChars?: string[];
     elementId?: string;
@@ -152,6 +152,10 @@ type DrawCommand = {
     yMm: number;
     widthMm: number;
     heightMm: number;
+    objectFit?: string;
+    objectPosition?: string;
+    /** 剪裁剪裁档的 transform 放大系数（100% 为 1） */
+    fitScale?: number;
     fontFamily?: string;
     rotationDeg?: number;
     opacity: number;
@@ -199,6 +203,9 @@ interface OfdMediaDef {
     id: number;
     format: 'PNG' | 'JPG';
     mediaFile: string;
+    /** 图片像素尺寸（读不出时为 undefined，绘制时退化为铺满）。 */
+    widthPx?: number;
+    heightPx?: number;
 }
 interface OfdTextObject {
     kind: 'text';

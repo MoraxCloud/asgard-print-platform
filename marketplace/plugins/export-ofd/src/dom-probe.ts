@@ -1,4 +1,5 @@
 import { t } from '@worm-print-platform/core/i18n'
+import { parseTransformScale, unscaleTransformedRect } from '@worm-print-platform/core'
 
 import { mmToPx, pxToMm, pxToPt, ptToMm } from './units.js'
 import type { OfdExportWarning } from './types.js'
@@ -58,6 +59,10 @@ export type DrawCommand =
       yMm: number
       widthMm: number
       heightMm: number
+      objectFit?: string
+      objectPosition?: string
+      /** 剪裁剪裁档的 transform 放大系数（100% 为 1） */
+      fitScale?: number
       fontFamily?: string
       rotationDeg?: number
       opacity: number
@@ -451,8 +456,16 @@ export function probeDocument(doc: Document, options?: ProbeDocumentOptions): Pr
 
       if (tag === 'img') {
         const src = el.getAttribute('src') ?? ''
-        if (src && wMm > 0 && hMm > 0) {
-          commands.push({ kind: 'image', src, xMm, yMm, widthMm: wMm, heightMm: hMm, fontFamily: cs.fontFamily || undefined, rotationDeg: effectiveRot, opacity, elementId })
+        // transform:scale 会把包围盒放大；按 object-position 锚点反推回布局盒，绘制时再重新施加
+        const fitScale = parseTransformScale(cs.transform)
+        const objectPosition = cs.objectPosition || undefined
+        const layout = unscaleTransformedRect(
+          { x: xMm, y: yMm, width: wMm, height: hMm },
+          fitScale,
+          objectPosition,
+        )
+        if (src && layout.width > 0 && layout.height > 0) {
+          commands.push({ kind: 'image', src, xMm: layout.x, yMm: layout.y, widthMm: layout.width, heightMm: layout.height, objectFit: cs.objectFit || 'contain', objectPosition, fitScale, fontFamily: cs.fontFamily || undefined, rotationDeg: effectiveRot, opacity, elementId })
         }
         return
       }

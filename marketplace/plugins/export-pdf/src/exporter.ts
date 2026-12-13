@@ -329,6 +329,7 @@ function buildNodeFallbackPages(
             yMm,
             widthMm: wMm,
             heightMm: hMm,
+            objectFit: 'contain',
             opacity,
             rotationDeg,
             elementId: el.id,

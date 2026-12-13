@@ -153,6 +153,9 @@ type DrawCommand = {
     widthMm: number;
     heightMm: number;
     objectFit?: string;
+    objectPosition?: string;
+    /** 剪裁剪裁档的 transform 放大系数（100% 为 1） */
+    fitScale?: number;
     fontFamily?: string;
     opacity: number;
     rotationDeg?: number;

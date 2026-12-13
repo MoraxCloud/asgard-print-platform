@@ -1,13 +1,19 @@
 import {
   StandardFonts,
+  clip,
   degrees,
+  endPath,
+  popGraphicsState,
+  pushGraphicsState,
+  rectangle,
   rgb,
   type PDFDocument,
   type PDFFont,
   type PDFImage,
   type PDFPage,
 } from 'pdf-lib'
-import { mmToPt } from './units.js'
+import { fitImageRect } from '@worm-print-platform/core'
+import { mmToPt, pxToPt } from './units.js'
 import type { DrawCommand, ProbedPage, RgbaColor } from './dom-probe.js'
 import type { PdfFontRegistry } from './fonts.js'
 import { drawSvgVectorOnPdfPage } from './svg-vector.js'
@@ -362,18 +368,36 @@ async function drawCommandsOntoRect(
       const h = mmToPt(cmd.heightMm) * scale
       const x = toX(cmd.xMm)
       const yTop = toYTop(cmd.yMm)
-      const yBottom = yTop - h
       if (media.kind === 'svg') {
         const resolveTextFont = await makeSvgTextFontResolver(media.svgHtml, cmd.fontFamily, cmd.elementId)
         drawSvgVectorOnPdfPage(pdfPage, media.svgHtml, x, yTop, w, h, resolveTextFont ? { resolveTextFont } : undefined)
       } else {
+        // 与浏览器打印的 object-fit / object-position 一致；cover 等溢出时裁到元素盒。
+        const fit = fitImageRect({
+          boxWidth: w,
+          boxHeight: h,
+          imageWidth: pxToPt(media.image.width),
+          imageHeight: pxToPt(media.image.height),
+          fit: cmd.objectFit,
+          objectPosition: cmd.objectPosition,
+          scale: cmd.fitScale,
+        })
+        if (fit.clip) {
+          pdfPage.pushOperators(
+            pushGraphicsState(),
+            rectangle(x, yTop - h, w, h),
+            clip(),
+            endPath(),
+          )
+        }
         pdfPage.drawImage(media.image, {
-          x,
-          y: yBottom,
-          width: w,
-          height: h,
+          x: x + fit.x,
+          y: yTop - fit.y - fit.height,
+          width: fit.width,
+          height: fit.height,
           opacity: cmd.opacity,
         })
+        if (fit.clip) pdfPage.pushOperators(popGraphicsState())
       }
     }
   }

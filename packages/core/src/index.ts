@@ -59,6 +59,13 @@ export { generateHtml } from './render/html-generator.js'
 export { ensurePrintCsp, PRINT_CSP } from './render/security.js'
 export type { GenerateOptions } from './render/html-generator.js'
 export { buildPageCss, elementPositionStyle, mm } from './render/css-builder.js'
+export {
+  parseObjectPosition,
+  parseTransformScale,
+  fitImageRect,
+  unscaleTransformedRect,
+} from './render/crop-style.js'
+export type { CropAnchor, ImageFitInput, ImageFitResult } from './render/crop-style.js'
 export { AUTO_FIXED_Z_INDEX, resolveElementZIndex } from './render/fixed-layer.js'
 export type { FixedLayerOptions } from './render/fixed-layer.js'
 export { paginate, tableDesignBottom, collectFollowMemberIds, DEFAULT_SAFETY_MARGIN } from './render/pagination-engine.js'

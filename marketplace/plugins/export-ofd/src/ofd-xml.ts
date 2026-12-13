@@ -16,6 +16,9 @@ export interface OfdMediaDef {
   id: number
   format: 'PNG' | 'JPG'
   mediaFile: string
+  /** 图片像素尺寸（读不出时为 undefined，绘制时退化为铺满）。 */
+  widthPx?: number
+  heightPx?: number
 }
 
 export interface OfdTextObject {

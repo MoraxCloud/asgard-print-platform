@@ -41,9 +41,11 @@ import {
   selectNearestFontFile
 } from "@worm-print-platform/core";
 import { t as t2 } from "@worm-print-platform/core/i18n";
+import { fitImageRect, pixelsToMm as pixelsToMm2 } from "@worm-print-platform/core";
 
 // src/dom-probe.ts
 import { t } from "@worm-print-platform/core/i18n";
+import { parseTransformScale, unscaleTransformedRect } from "@worm-print-platform/core";
 
 // src/units.ts
 import {
@@ -367,8 +369,15 @@ function probeDocument(doc, options) {
       }
       if (tag === "img") {
         const src = el.getAttribute("src") ?? "";
-        if (src && wMm > 0 && hMm > 0) {
-          commands.push({ kind: "image", src, xMm, yMm, widthMm: wMm, heightMm: hMm, fontFamily: cs.fontFamily || void 0, rotationDeg: effectiveRot, opacity, elementId });
+        const fitScale = parseTransformScale(cs.transform);
+        const objectPosition = cs.objectPosition || void 0;
+        const layout = unscaleTransformedRect(
+          { x: xMm, y: yMm, width: wMm, height: hMm },
+          fitScale,
+          objectPosition
+        );
+        if (src && layout.width > 0 && layout.height > 0) {
+          commands.push({ kind: "image", src, xMm: layout.x, yMm: layout.y, widthMm: layout.width, heightMm: layout.height, objectFit: cs.objectFit || "contain", objectPosition, fitScale, fontFamily: cs.fontFamily || void 0, rotationDeg: effectiveRot, opacity, elementId });
         }
         return;
       }
@@ -1261,6 +1270,42 @@ var OfdFontValidationError = class extends Error {
   }
 };
 
+// src/image-size.ts
+var PNG_SIGNATURE = [137, 80, 78, 71];
+var JPEG_SOF_MARKERS = /* @__PURE__ */ new Set([192, 193, 194, 195, 197, 198, 199, 201, 202, 203, 205, 206, 207]);
+function readImagePixelSize(bytes, format) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (format === "png") {
+    if (bytes.length < 24 || !PNG_SIGNATURE.every((v, i) => bytes[i] === v)) return void 0;
+    return { width: view.getUint32(16), height: view.getUint32(20) };
+  }
+  if (bytes.length < 4 || bytes[0] !== 255 || bytes[1] !== 216) return void 0;
+  let offset = 2;
+  while (offset + 4 <= bytes.length) {
+    if (bytes[offset] !== 255) {
+      offset += 1;
+      continue;
+    }
+    const marker = bytes[offset + 1];
+    if (marker === 255) {
+      offset += 1;
+      continue;
+    }
+    if (marker === 216 || marker === 217 || marker >= 208 && marker <= 215 || marker === 1) {
+      offset += 2;
+      continue;
+    }
+    const segmentLength = view.getUint16(offset + 2);
+    if (segmentLength < 2) return void 0;
+    if (JPEG_SOF_MARKERS.has(marker)) {
+      if (offset + 9 > bytes.length) return void 0;
+      return { height: view.getUint16(offset + 5), width: view.getUint16(offset + 7) };
+    }
+    offset += 2 + segmentLength;
+  }
+  return void 0;
+}
+
 // src/exporter.ts
 var OFD_MIME = "application/ofd";
 var CHART_OPTION_KEYS = [
@@ -1407,7 +1452,14 @@ var OfdResourceContext = class {
     const ext = format === "jpeg" ? "jpg" : "png";
     const mediaFile = `img_${id}.${ext}`;
     this.resFiles[`Doc_0/Res/${mediaFile}`] = bytes;
-    const def = { id, format: format === "jpeg" ? "JPG" : "PNG", mediaFile };
+    const size = readImagePixelSize(bytes, format);
+    const def = {
+      id,
+      format: format === "jpeg" ? "JPG" : "PNG",
+      mediaFile,
+      widthPx: size?.width,
+      heightPx: size?.height
+    };
     this.medias.push(def);
     return def;
   }
@@ -2068,12 +2120,33 @@ async function renderProbedPageToOfdObjects(page, resCtx, options, emitWarning) 
         );
         objects.push(...svgObjs);
       } else {
+        const box = { boxWidth: cmd.widthMm, boxHeight: cmd.heightMm };
+        const intrinsic = {
+          imageWidth: pixelsToMm2(media.def.widthPx ?? 0),
+          imageHeight: pixelsToMm2(media.def.heightPx ?? 0)
+        };
+        let fit = fitImageRect({
+          ...box,
+          ...intrinsic,
+          fit: cmd.objectFit,
+          objectPosition: cmd.objectPosition,
+          scale: cmd.fitScale
+        });
+        if (fit.clip) {
+          emitWarning({
+            code: "IMAGE_FIT_APPROXIMATED",
+            elementId: cmd.elementId,
+            pageIndex: page.pageIndex,
+            message: `\u56FE\u7247\u5143\u7D20${cmd.elementId ? `\uFF08${cmd.elementId}\uFF09` : ""}\u7684 object-fit \u9700\u8981\u88C1\u526A\uFF0COFD \u6682\u4E0D\u652F\u6301\uFF0C\u5DF2\u6309 contain \u8FD1\u4F3C\u8F93\u51FA`
+          });
+          fit = fitImageRect({ ...box, ...intrinsic, fit: "contain" });
+        }
         objects.push({
           kind: "image",
           id: resCtx.allocId(),
-          boundary: [cmd.xMm, cmd.yMm, cmd.widthMm, cmd.heightMm],
+          boundary: [cmd.xMm + fit.x, cmd.yMm + fit.y, fit.width, fit.height],
           resourceId: media.def.id,
-          ctm: [cmd.widthMm, 0, 0, cmd.heightMm, 0, 0],
+          ctm: [fit.width, 0, 0, fit.height, 0, 0],
           alpha
         });
       }
