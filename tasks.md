@@ -31,7 +31,6 @@
 | 4 | 采样登记表的**最终模板**本身：字段位置、字号、格线按 PDF 对齐 | 定稿 §1、§13.3；`docs/print-template-requirements/sample-registration-form.pdf` | 设计定稿明确"不是最终模板"；A/B 已可用、C 未落地，是否等 C 再打磨由 owner 决定 |
 | 11 | 两级容器：`layoutContainer` + `loopContainer`，单元格/普通容器承载单行固定宽度循环项 | `docs/superpowers/specs/2026-12-12-nested-container-design.md` §3–§13 | 等 P3 的 `TableCell.children` 与 `ElementPath` 落地；先注册 core 容器 kind 与递归渲染，再做 canvas 编辑态和 3/5/5/3 动物类别验收 |
 | 12 | 可变长度文本：`checkboxLabel` 标签按内容自适应宽度（可设 `maxWidth`），`text` 元素宽度同样支持可变 | `docs/superpowers/specs/2026-12-12-checkbox-label-auto-width-design.md`（需把 `text` 宽度可变并入同一能力） | 先在 core 定测量/截断单一真源，再接 `checkboxLabel` 与 `text` 的三端渲染、属性台与契约 |
-| 14 | 纵横混排示例（`multipage-mixed-orientation`）导出 PDF 异常：复现并修复 | `demos/templates/template-multipage-mixed-orientation.json`；`docs/superpowers/verification/2026-12-13-mixed-orientation-pdf/{REPORT,ROTATION-REPORT}.md` | **已复现并定位**：`outputRotation ≠ 0` 时 export-pdf 的 `dom-probe.ts` 不继承祖先转子角度、坐标取自 `getBoundingClientRect()` 的旋转后空间，字形未旋转且文本退化为逐字命令（90/180/270、纵向页均复现；浏览器打印与客户端打印正常）。下一步：统一坐标空间并继承转子角度，补 90/180/270 回归 |
 
 ### 验收缺口
 

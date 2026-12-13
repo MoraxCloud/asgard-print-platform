@@ -155,6 +155,15 @@ function parseRotationDeg(transform, rotateProp) {
   }
   return void 0;
 }
+function rotorAngleOf(el, cs) {
+  for (const angle of [90, 180, 270]) {
+    if (el.classList?.contains(`print-page-rotor-${angle}`)) return angle;
+  }
+  const deg = parseRotationDeg(cs.transform, cs.rotate);
+  if (deg === void 0) return void 0;
+  const normalized = (Math.round(deg / 90) * 90 % 360 + 360) % 360;
+  return normalized === 90 || normalized === 180 || normalized === 270 ? normalized : void 0;
+}
 function extractTextLineBoxes(textNode, doc, parentRect) {
   const raw = textNode.nodeValue ?? "";
   if (!raw.trim()) return [];
@@ -459,8 +468,32 @@ function probeDocument(doc, options) {
         }
       }
     };
-    walk(root, void 0, 1);
-    pages.push({ pageIndex, widthMm, heightMm, commands });
+    const rotorEl = root.querySelector(".print-page-rotor");
+    let rotor;
+    let restoreRotorTransform;
+    if (rotorEl) {
+      const angle = rotorAngleOf(rotorEl, getStyle(rotorEl));
+      if (angle) {
+        const rotorHost = rotorEl;
+        const previousTransform = rotorHost.style.transform;
+        rotorHost.style.transform = "none";
+        restoreRotorTransform = () => {
+          rotorHost.style.transform = previousTransform;
+        };
+        const rotorRect = rotorEl.getBoundingClientRect();
+        const designWidthMm = rotorRect.width > 0 ? pxToMm(rotorRect.width) : parseCssMm(rotorHost.style.width) ?? 0;
+        const designHeightMm = rotorRect.height > 0 ? pxToMm(rotorRect.height) : parseCssMm(rotorHost.style.height) ?? 0;
+        if (designWidthMm > 0 && designHeightMm > 0) {
+          rotor = { angle, designWidthMm, designHeightMm };
+        }
+      }
+    }
+    try {
+      walk(root, void 0, 1);
+    } finally {
+      restoreRotorTransform?.();
+    }
+    pages.push({ pageIndex, widthMm, heightMm, commands, ...rotor ? { rotor } : {} });
   }
   return pages;
 }
@@ -536,6 +569,7 @@ async function mountHiddenIframe(html, viewportWidthMm, fontFaceCss) {
 import {
   StandardFonts,
   clip as clip2,
+  concatTransformationMatrix,
   degrees,
   endPath as endPath2,
   popGraphicsState as popGraphicsState2,
@@ -779,7 +813,18 @@ function drawCropMarks(pdfPage, xPt, yBottomPt, wPt, hPt) {
     });
   }
 }
-async function drawCommandsOntoRect(pdfDoc, pdfPage, commands, pageIndex, originXPt, originTopPt, scale, fontRegistry, mediaCache, courierCache, opts, lastYield) {
+function rotorCtm(rotor, originXPt, originTopPt, scale) {
+  const wPt = mmToPt(rotor.designWidthMm) * scale;
+  const hPt = mmToPt(rotor.designHeightMm) * scale;
+  if (rotor.angle === 90) {
+    return [0, -1, 1, 0, originXPt + hPt - originTopPt, originTopPt + originXPt];
+  }
+  if (rotor.angle === 180) {
+    return [-1, 0, 0, -1, 2 * originXPt + wPt, 2 * originTopPt - hPt];
+  }
+  return [0, 1, -1, 0, originXPt + originTopPt, originTopPt - originXPt - wPt];
+}
+async function drawCommandsOntoRect(pdfDoc, pdfPage, commands, pageIndex, originXPt, originTopPt, scale, rotor, fontRegistry, mediaCache, courierCache, opts, lastYield) {
   const toX = (xMm) => originXPt + mmToPt(xMm) * scale;
   const toYTop = (yMm) => originTopPt - mmToPt(yMm) * scale;
   const ensureCourier = async () => {
@@ -812,6 +857,8 @@ async function drawCommandsOntoRect(pdfDoc, pdfPage, commands, pageIndex, origin
       return courier;
     };
   };
+  const ctm = rotor ? rotorCtm(rotor, originXPt, originTopPt, scale) : void 0;
+  if (ctm) pdfPage.pushOperators(pushGraphicsState2(), concatTransformationMatrix(...ctm));
   for (const cmd of commands) {
     const p = maybeYield(lastYield, opts.chunkBudgetMs);
     if (p) await p;
@@ -959,6 +1006,7 @@ async function drawCommandsOntoRect(pdfDoc, pdfPage, commands, pageIndex, origin
       }
     }
   }
+  if (ctm) pdfPage.pushOperators(popGraphicsState2());
 }
 async function drawProbedPages(pdfDoc, pages, fontRegistry, opts) {
   const mediaCache = /* @__PURE__ */ new Map();
@@ -980,6 +1028,7 @@ async function drawProbedPages(pdfDoc, pages, fontRegistry, opts) {
         0,
         hPt,
         1,
+        page.rotor,
         fontRegistry,
         mediaCache,
         courierCache,
@@ -1043,6 +1092,7 @@ async function drawProbedPages(pdfDoc, pages, fontRegistry, opts) {
         originXPt,
         originTopPt,
         scale,
+        page.rotor,
         fontRegistry,
         mediaCache,
         courierCache,

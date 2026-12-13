@@ -84,6 +84,11 @@ export interface ProbedPage {
   widthMm: number
   heightMm: number
   commands: DrawCommand[]
+  /**
+   * 出纸转子：整页内容旋转角度与设计稿尺寸（mm）。
+   * 存在时，commands 已按设计稿坐标系探测，绘制端需用 `rotorCtm` 再施加整页旋转。
+   */
+  rotor?: { angle: 90 | 180 | 270; designWidthMm: number; designHeightMm: number }
 }
 
 export interface ProbeDocumentOptions {
@@ -206,6 +211,17 @@ function parseRotationDeg(transform?: string | null, rotateProp?: string | null)
     }
   }
   return undefined
+}
+
+/** 转子层的整页旋转角度：优先读 `.print-page-rotor-N` 类，缺省解析 computed transform */
+function rotorAngleOf(el: Element, cs: CSSStyleDeclaration): 90 | 180 | 270 | undefined {
+  for (const angle of [90, 180, 270] as const) {
+    if (el.classList?.contains(`print-page-rotor-${angle}`)) return angle
+  }
+  const deg = parseRotationDeg(cs.transform, (cs as unknown as { rotate?: string }).rotate)
+  if (deg === undefined) return undefined
+  const normalized = ((Math.round(deg / 90) * 90) % 360 + 360) % 360
+  return normalized === 90 || normalized === 180 || normalized === 270 ? normalized : undefined
 }
 
 interface TextLineBox {
@@ -587,8 +603,37 @@ export function probeDocument(
       }
     }
 
-    walk(root, undefined, 1)
-    pages.push({ pageIndex, widthMm, heightMm, commands })
+    // 出纸转子：暂时去掉整页 transform，让所有量测（元素盒、Range 行盒）落在设计稿坐标系；
+    // 旋转在绘制端用 rotorCtm 统一施加，避免"坐标已旋转、字形未旋转"的错位。
+    const rotorEl = root.querySelector('.print-page-rotor')
+    let rotor: ProbedPage['rotor']
+    let restoreRotorTransform: (() => void) | undefined
+    if (rotorEl) {
+      const angle = rotorAngleOf(rotorEl, getStyle(rotorEl))
+      if (angle) {
+        const rotorHost = rotorEl as HTMLElement
+        const previousTransform = rotorHost.style.transform
+        rotorHost.style.transform = 'none'
+        restoreRotorTransform = () => {
+          rotorHost.style.transform = previousTransform
+        }
+        const rotorRect = rotorEl.getBoundingClientRect()
+        const designWidthMm =
+          rotorRect.width > 0 ? pxToMm(rotorRect.width) : (parseCssMm(rotorHost.style.width) ?? 0)
+        const designHeightMm =
+          rotorRect.height > 0 ? pxToMm(rotorRect.height) : (parseCssMm(rotorHost.style.height) ?? 0)
+        if (designWidthMm > 0 && designHeightMm > 0) {
+          rotor = { angle, designWidthMm, designHeightMm }
+        }
+      }
+    }
+
+    try {
+      walk(root, undefined, 1)
+    } finally {
+      restoreRotorTransform?.()
+    }
+    pages.push({ pageIndex, widthMm, heightMm, commands, ...(rotor ? { rotor } : {}) })
   }
 
   return pages

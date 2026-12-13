@@ -75,6 +75,32 @@ describe('dom-probe (happy-dom)', () => {
     expect(pages[0]!.commands.some(c => c.kind === 'svg' && c.elementId === 'chart-1')).toBe(true)
   })
 
+  it('出纸转子：在设计稿坐标系内探测，并记录角度与设计尺寸', () => {
+    const parser = new DOMParser()
+    const doc = parser.parseFromString(
+      `<!DOCTYPE html><html><body>
+        <section class="print-page" style="width:210mm;height:297mm;position:relative;">
+          <div class="print-page-rotor print-page-rotor-90" style="position:absolute;top:0;left:0;width:297mm;height:210mm;padding:0;box-sizing:border-box;transform:translate(210mm, 0mm) rotate(90deg);transform-origin:0 0;">
+            <div data-element-id="rot-text" style="position:absolute;left:10mm;top:20mm;width:40mm;height:10mm;font-family:TestFont;font-size:12pt;">转子文本</div>
+          </div>
+        </section>
+      </body></html>`,
+      'text/html',
+    )
+
+    const pages = probeDocument(doc, { pagePaperMm: [{ widthMm: 210, heightMm: 297 }] })
+
+    expect(pages[0]!.rotor).toEqual({ angle: 90, designWidthMm: 297, designHeightMm: 210 })
+    const text = pages[0]!.commands.find(c => c.kind === 'textLine')
+    // 设计稿坐标（10,20），不是转子变换后的坐标
+    expect(text?.xMm).toBeCloseTo(10, 1)
+    expect(text?.yMm).toBeCloseTo(20, 1)
+    // 探测结束后恢复转子自身的 transform，不改动输入文档
+    expect((doc.querySelector('.print-page-rotor') as HTMLElement).style.transform).toBe(
+      'translate(210mm, 0mm) rotate(90deg)',
+    )
+  })
+
   it('挂载隐藏 iframe 时先写入 srcdoc 再插入 DOM，避免首次 load 命中 about:blank', async () => {
     const original = document.body.appendChild.bind(document.body)
     let srcdocAtAppend = ''
