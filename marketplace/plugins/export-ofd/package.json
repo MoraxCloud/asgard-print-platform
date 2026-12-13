@@ -1,6 +1,6 @@
 {
   "name": "@worm-print-platform/plugin-export-ofd",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "description": "OFD 版式文档（GB/T 33190）导出插件：复用同构分页结果，优先矢量文本与路径对象，支持整页位图回退、字体嵌入与缺字告警，import 即注册。",
   "license": "MIT",
@@ -20,7 +20,7 @@
   ],
   "wormPrint": {
     "id": "export-ofd",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "entry": "dist/index.js",
     "author": {
       "name": "allyn0303",
@@ -43,7 +43,7 @@
       "ofd"
     ],
     "peerDeps": {
-      "@worm-print-platform/core": "^1.6.9"
+      "@worm-print-platform/core": "^1.6.10"
     }
   },
   "scripts": {
@@ -53,7 +53,7 @@
     "test:visual": "vitest run src/__tests__/chart-export.visual.spec.ts src/__tests__/font-fallback.visual.spec.ts && node scripts/visual-verify-chart-ofd.mjs && node scripts/visual-verify-font-fallback-ofd.mjs"
   },
   "dependencies": {
-    "@worm-print-platform/core": "^1.6.9",
+    "@worm-print-platform/core": "^1.6.10",
     "fflate": "^0.8.2"
   },
   "devDependencies": {
