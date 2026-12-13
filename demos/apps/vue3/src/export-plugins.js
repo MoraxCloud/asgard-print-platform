@@ -45,7 +45,8 @@ async function resolveExportPages(templateJson, printData, baseUrl) {
 
 /** 组装插件公共选项，避免把无关键塞给插件 */
 async function buildPluginOptions(baseUrl, templateJson) {
-  const options = baseUrl ? { baseUrl } : {}
+  // 导出与预览同用系统字体回退口径：模板未声明在线字体时回落本机/宿主字体并告警，不阻断导出。
+  const options = { fontPolicy: 'system-fallback', ...(baseUrl ? { baseUrl } : {}) }
   // 宿主字体：族名 → 字节，插件按族名合并模板声明；只注入模板真正引用的族名，
   // 避免 OFD 这类按声明全量嵌入字体的格式把未使用字体也打进产物。
   const fontBytes = await loadDemoFontBytes(baseUrl)
