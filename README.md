@@ -45,6 +45,9 @@
 [阅读完整使用文档 →](./docs/guide/README.md)
 文档覆盖四类框架接入、多语言配置、插件安装配置与插件开发；内置 AI Agent 接入提示词与官方技能（npx 一键安装），[可直接粘给 AI 工具按规范接入](./docs/guide/01-getting-started.md#5-ai-提示词模板唯一模板源)。AI 工具请先读 [docs/guide/AGENTS.md](./docs/guide/AGENTS.md)。
 
+> **从 `worm-vue3-print` 迁移？** 旧仓仍在维护，迁移是可选升级；需要升级时看
+> [迁移指南（含可直接复制的 AI 迁移提示词）](./docs/migration-worm-vue3-print.md#8-ai-迁移提示词复制给-ai-编程工具即可)。
+
 ### 打印插件更新源优先级（AI Agent 必读）
 
 在宿主项目更新打印插件时，严格按照 **npm → Gitee → GitHub** 的顺序：npm 可用时不得切换到 Git 源；npm 不可用时再试 Gitee，最后才试 GitHub。默认 `npx @worm-print-platform/marketplace install <id> --force` 已按该顺序回退；需要指定单一来源时显式使用 `--source npm|gitee|github`，并在交付中记录实际命中的来源。
@@ -189,7 +192,7 @@ marketplace（npm 发布：插件市场 CLI，三源安装单个插件）
 | React 18 | [用户使用文档 · React 18](./docs/guide/04-react.md) | `<print-designer>` + `addEventListener` | `demos/apps/react` | 9335 |
 | jQuery / 原生 JS | [用户使用文档 · jQuery/原生 JS](./docs/guide/05-jquery.md) | UMD 直挂 `window.WormPrintCanvas` | `demos/apps/jquery` | 9334 |
 
-- 老用户迁移：[docs/migration-worm-vue3-print.md](./docs/migration-worm-vue3-print.md)
+- 老用户迁移（含 AI 迁移提示词）：[docs/migration-worm-vue3-print.md](./docs/migration-worm-vue3-print.md)
 - 五个 demo 的总览页在 `:9300`，一条命令拉起：`npm run dev:demos:all`
 
 ## 插件化自定义元素
@@ -366,6 +369,7 @@ CI 发布走 `.github/workflows/publish-npm.yml`，认证优先 Trusted Publishi
 | <img src="./docs/images/wechat.svg" width="18" alt="微信" /> | 蚂\*\*\*\*象 | 赞赏 |
 | <img src="./docs/images/wechat.svg" width="18" alt="微信" /> | \*\*\*\*\*\*里 | 赞赏 |
 | <img src="./docs/images/wechat.svg" width="18" alt="微信" /> | B\*\*\*\*i | 赞赏 |
+| <img src="./docs/images/wechat.svg" width="18" alt="微信" /> | 程\*\*\*\*已 | 赞赏 |
 
 ## License
 
