@@ -59,8 +59,8 @@
         ],
         "tableDefaultBorders": {
           "top": {
-            "width": 0,
-            "style": "none",
+            "width": 0.75,
+            "style": "solid",
             "color": "#000000"
           },
           "right": {
