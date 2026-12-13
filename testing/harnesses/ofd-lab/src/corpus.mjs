@@ -42,7 +42,7 @@ export function buildDefaultFontDecl() {
 export const SAMPLE_PNG_DATA_URI =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAADklEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 
-function normalizeTemplateFontsForOffline(tpl) {
+export function normalizeTemplateFontsForOffline(tpl) {
   const clone = JSON.parse(JSON.stringify(tpl))
   const pages = Array.isArray(clone.pages) ? clone.pages : [clone]
   const defaultDecl = buildDefaultFontDecl()
@@ -430,6 +430,7 @@ export function loadFullCorpus() {
     ['template-purchase-receipt.json', '真实6：采购收货单'],
     ['template-sampling-form.json', '真实7：采样登记表'],
     ['template-unified-font-pagination.json', '真实8：统一字体分页'],
+    ['template-health-report.json', '真实9：健康体检报告'],
   ]
 
   const realCorpus = realFiles.map(([filename, title]) => {
@@ -439,7 +440,10 @@ export function loadFullCorpus() {
       category: 'real',
       title,
       template: loadDemoTemplate(filename),
-      printData: makeSamplePrintData(id),
+      // 体检报告有专属业务数据，复用 export-lab 的同源语料（不是通用示例数据）
+      printData: id === 'template-health-report'
+        ? JSON.parse(readFileSync(resolve(REPO_ROOT, 'tools/export-lab/fixtures/health-report.data.json'), 'utf8'))
+        : makeSamplePrintData(id),
     }
   })
 

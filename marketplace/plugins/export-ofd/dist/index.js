@@ -166,14 +166,38 @@ function extractBorders(cs) {
   }
   return any ? out : void 0;
 }
-function toCharAdvancesMm(charLeftsPx) {
+function toCharAdvancesMm(charLeftsPx, fontSizePx, onFallback) {
   if (charLeftsPx.length < 2) return void 0;
-  const advances = [];
-  for (let i = 0; i < charLeftsPx.length - 1; i++) {
-    const step = pxToMm(charLeftsPx[i + 1] - charLeftsPx[i]);
-    advances.push(Number.isFinite(step) && step > 0 ? step : 0);
-  }
+  const steps = charLeftsPx.slice(1).map((left, i) => pxToMm(left - charLeftsPx[i]));
+  const isPositive = (v) => Number.isFinite(v) && v > 0;
+  const medianOf = (values) => {
+    if (values.length === 0) return void 0;
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+  };
+  const allPositive = steps.filter(isPositive);
+  const fontStep = pxToMm(fontSizePx);
+  let repaired = false;
+  const advances = steps.map((step, i) => {
+    if (isPositive(step)) return step;
+    repaired = true;
+    const neighbors = [steps[i - 1], steps[i + 1]].filter((v) => v !== void 0 && isPositive(v));
+    return medianOf(neighbors) ?? medianOf(allPositive) ?? (fontStep > 0 ? fontStep : 1);
+  });
+  if (repaired) onFallback?.();
   return advances;
+}
+function firstBacktrackingChar(raw, charRectAt, start, end, tolLeft) {
+  let prevIdx = start;
+  for (let i = start + 1; i < end; ) {
+    const prev = charRectAt(prevIdx);
+    const cur = charRectAt(i);
+    if (cur.height > 0 && prev.height > 0 && cur.left < prev.left - tolLeft) return i;
+    prevIdx = i;
+    const code = raw.charCodeAt(i);
+    i += code >= 55296 && code <= 56319 && i + 1 < raw.length ? 2 : 1;
+  }
+  return void 0;
 }
 function extractTextLineBoxes(textNode, doc, parentRect) {
   const raw = textNode.nodeValue ?? "";
@@ -234,6 +258,8 @@ function extractTextLineBoxes(textNode, doc, parentRect) {
               end++;
             }
           }
+          const backtrack = firstBacktrackingChar(raw, charRectAt, pos, end, Math.max(1, startRect.height * 0.5));
+          if (backtrack !== void 0) end = backtrack;
           const lineText = raw.slice(pos, end).replace(/\r+$/g, "");
           if (lineText.trim().length > 0) {
             const box = spanRect(pos, end);
@@ -285,6 +311,18 @@ function probeDocument(doc, options) {
   const pages = [];
   const warnedStyleKeys = /* @__PURE__ */ new Set();
   const warnedChartIds = /* @__PURE__ */ new Set();
+  const warnedDeltaKeys = /* @__PURE__ */ new Set();
+  const warnDeltaFallback = (pageIndex, elementId) => {
+    const key = `${pageIndex}|${elementId ?? ""}|deltaX`;
+    if (warnedDeltaKeys.has(key)) return;
+    warnedDeltaKeys.add(key);
+    options?.emitWarning?.({
+      code: "DELTA_X_FALLBACK",
+      pageIndex,
+      elementId,
+      message: t("export-ofd.warning.deltaXFallback", { id: elementId ?? "-" })
+    });
+  };
   const warnChart = (pageIndex, elementId) => {
     const key = elementId ?? `page:${pageIndex}`;
     if (warnedChartIds.has(key)) return;
@@ -422,7 +460,7 @@ function probeDocument(doc, options) {
               rotationDeg: effectiveRot,
               opacity,
               elementId,
-              charAdvancesMm: line.charLeftsPx ? toCharAdvancesMm(line.charLeftsPx) : void 0
+              charAdvancesMm: line.charLeftsPx ? toCharAdvancesMm(line.charLeftsPx, fontSizePx, () => warnDeltaFallback(pageIndex, elementId)) : void 0
             });
           }
         } else {
@@ -2344,7 +2382,8 @@ var zh_CN_default = {
     "export-ofd.warning.bitmapMissing": "\u7B2C {pageIndex} \u9875\u542F\u7528\u4E86\u6574\u9875\u4F4D\u56FE\u6A21\u5F0F\uFF0C\u4F46\u672A\u63D0\u4F9B\u6709\u6548\u4F4D\u56FE\u6E32\u67D3\u7ED3\u679C\uFF0C\u5DF2\u56DE\u9000\u77E2\u91CF\u8F93\u51FA",
     "export-ofd.warning.chartUnsupported": "\u56FE\u8868\u5143\u7D20\uFF08{id}\uFF09\u6682\u4E0D\u652F\u6301\u5BFC\u51FA\uFF0C\u5DF2\u4FDD\u7559\u53EF\u8FD8\u539F\u7684\u90E8\u5206\u5185\u5BB9",
     "export-ofd.warning.fontSystemFallback": "\u5B57\u4F53\u300C{family}\u300D\u672A\u63D0\u4F9B\u5728\u7EBF\u6587\u4EF6\uFF0C\u5DF2\u4F7F\u7528\u672C\u673A\u7CFB\u7EDF\u5B57\u4F53\u300C{match}\u300D",
-    "export-ofd.warning.fontEmbedForbidden": "\u7CFB\u7EDF\u5B57\u4F53\u300C{family}\u300D\u7684\u5D4C\u5165\u8BB8\u53EF\u7981\u6B62\u5D4C\u5165 OFD\uFF08fsType={fsType}\uFF09\uFF0C\u8BF7\u6539\u7528\u53EF\u5D4C\u5165\u7684\u5728\u7EBF\u5B57\u4F53"
+    "export-ofd.warning.fontEmbedForbidden": "\u7CFB\u7EDF\u5B57\u4F53\u300C{family}\u300D\u7684\u5D4C\u5165\u8BB8\u53EF\u7981\u6B62\u5D4C\u5165 OFD\uFF08fsType={fsType}\uFF09\uFF0C\u8BF7\u6539\u7528\u53EF\u5D4C\u5165\u7684\u5728\u7EBF\u5B57\u4F53",
+    "export-ofd.warning.deltaXFallback": "\u5143\u7D20\u300C{id}\u300D\u7684\u5B57\u7B26\u6B65\u8FDB\u91CF\u6D4B\u51FA\u73B0\u975E\u6B63\u503C\uFF0C\u5DF2\u56DE\u9000\u4E3A\u6B63\u6B65\u8FDB\uFF0C\u8BF7\u68C0\u67E5\u8BE5\u6587\u672C\u7684\u884C\u8DDD\u4E0E\u6362\u884C\u8BBE\u7F6E"
   }
 };
 
@@ -2358,7 +2397,8 @@ var en_US_default = {
     "export-ofd.warning.bitmapMissing": "Page {pageIndex} requested bitmap mode without bitmap output; fell back to vector mode",
     "export-ofd.warning.chartUnsupported": "Chart element ({id}) is not supported for export yet; any recoverable content was kept",
     "export-ofd.warning.fontSystemFallback": 'Font "{family}" has no online file; using local system font "{match}"',
-    "export-ofd.warning.fontEmbedForbidden": 'System font "{family}" cannot be embedded in OFD due to its fsType permission ({fsType}); use an embeddable online font'
+    "export-ofd.warning.fontEmbedForbidden": 'System font "{family}" cannot be embedded in OFD due to its fsType permission ({fsType}); use an embeddable online font',
+    "export-ofd.warning.deltaXFallback": 'Element "{id}" had a non-positive measured character advance; a positive fallback was used. Check its line height and wrapping settings'
   }
 };
 
@@ -2391,11 +2431,13 @@ export {
   escapeXml,
   exportOfdPlugin,
   exportToOfd,
+  extractTextLineBoxes,
   fmtMm,
   parseCssColor,
   parseCssColorToRgb,
   parseSvgVector,
   probeDocument,
   resolveFontUrl,
-  svgToOfdObjects
+  svgToOfdObjects,
+  toCharAdvancesMm
 };

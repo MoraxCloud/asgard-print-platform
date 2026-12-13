@@ -233,6 +233,27 @@ interface TextLineBox {
 }
 
 /**
+ * 软换行检测：相邻码点的 left 明显回退（行首回到左侧）即断行。
+ * line-height 小于字号时两行的 top 只差几像素，单靠 top 容差会误并为一行。
+ */
+function firstBacktrackingChar(
+  raw: string,
+  charRectAt: (idx: number) => DOMRect,
+  start: number,
+  end: number,
+  tolLeft: number,
+): number | undefined {
+  let prevIdx = start
+  for (let i = start + 1; i < end; i++) {
+    const prev = charRectAt(prevIdx)
+    const cur = charRectAt(i)
+    if (cur.height > 0 && prev.height > 0 && cur.left < prev.left - tolLeft) return i
+    prevIdx = i
+  }
+  return undefined
+}
+
+/**
  * 通过 Range.getBoundingClientRect() 逐行切分文本节点（支持软换行与硬换行）。
  * 长文本（> 64 字符）使用二分查找行尾偏移，将探测复杂度控制在 O(L log N)；
  * 在无真实排版引擎的测试环境（如 happy-dom）中自动回退到父元素矩形。
@@ -305,6 +326,9 @@ export function extractTextLineBoxes(
               end++
             }
           }
+          // 二分分支与线性分支都要按 left 回退截断：top 只差 2px 的软换行不会被上面的判定捕获
+          const backtrack = firstBacktrackingChar(raw, charRectAt, pos, end, Math.max(1, startRect.height * 0.5))
+          if (backtrack !== undefined) end = backtrack
 
           const lineText = raw.slice(pos, end).replace(/\r+$/g, '')
           if (lineText.trim().length > 0) {

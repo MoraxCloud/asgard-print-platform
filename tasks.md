@@ -31,7 +31,6 @@
 | 4 | 采样登记表的**最终模板**本身：字段位置、字号、格线按 PDF 对齐 | 定稿 §1、§13.3；`docs/print-template-requirements/sample-registration-form.pdf` | 设计定稿明确"不是最终模板"；A/B 已可用、C 未落地，是否等 C 再打磨由 owner 决定 |
 | 11 | 两级容器：`layoutContainer` + `loopContainer`，单元格/普通容器承载单行固定宽度循环项 | `docs/superpowers/specs/2026-12-12-nested-container-design.md` §3–§13 | 等 P3 的 `TableCell.children` 与 `ElementPath` 落地；先注册 core 容器 kind 与递归渲染，再做 canvas 编辑态和 3/5/5/3 动物类别验收 |
 | 12 | 可变长度文本：`checkboxLabel` 标签按内容自适应宽度（可设 `maxWidth`），`text` 元素宽度同样支持可变 | `docs/superpowers/specs/2026-12-12-checkbox-label-auto-width-design.md`（需把 `text` 宽度可变并入同一能力） | 先在 core 定测量/截断单一真源，再接 `checkboxLabel` 与 `text` 的三端渲染、属性台与契约 |
-| 16 | export-ofd 文字 DeltaX 非法（字符叠绘）：旋转档系统性缺陷 + 基线单字零宽回退 | `tools/export-lab/reports/full.md`（2026-12-13：OFD 轨 4/9）——EXP-MIX-L180/L270/P270-ofd 各 27–90 条 A2；EXP-HEALTH-P270-ofd 29 条；EXP-HEALTH-R0-ofd 基线 1 条（长文本单字「如」DeltaX=0，宽度测量回退） | 90° 全绿而 180/270° 全挂，先查转子 DeltaX 符号/累加路径；再隔离基线零宽单字。修后 `npm run export:lab` 全矩阵（含 OFD 门禁档 L180/HEALTH-R0）绿方可关闭 |
 
 ### 验收缺口
 

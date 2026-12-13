@@ -30,7 +30,7 @@ export const disposeExportOfdPlugin = registerExportPlugin(exportOfdPlugin)
 
 export { exportToOfd, resolveFontUrl }
 export { OfdFontValidationError }
-export { probeDocument, parseCssColor } from './dom-probe.js'
+export { probeDocument, parseCssColor, toCharAdvancesMm, extractTextLineBoxes } from './dom-probe.js'
 export { parseSvgVector, svgToOfdObjects } from './svg-vector.js'
 export {
   OFD_NS,

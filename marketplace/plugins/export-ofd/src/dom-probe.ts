@@ -214,15 +214,59 @@ function extractBorders(
   return any ? out : undefined
 }
 
-/** 把字符级横坐标（px）换算为相邻字符步进（mm），供 OFD TextCode 的 DeltaX 使用 */
-function toCharAdvancesMm(charLeftsPx: readonly number[]): number[] | undefined {
+/**
+ * 把字符级横坐标（px）换算为相邻字符步进（mm），供 OFD TextCode 的 DeltaX 使用。
+ * Range 量测在极窄行距/特殊字形下仍可能给出非正步，这里兜底为正值，禁止输出 0/负数。
+ * @param fontSizePx 当前元素字号（px），所有正步都不可用时按一个码点宽度估计
+ * @param onFallback 发生兜底时回调一次，供调用方发告警
+ */
+export function toCharAdvancesMm(
+  charLeftsPx: readonly number[],
+  fontSizePx: number,
+  onFallback?: () => void,
+): number[] | undefined {
   if (charLeftsPx.length < 2) return undefined
-  const advances: number[] = []
-  for (let i = 0; i < charLeftsPx.length - 1; i++) {
-    const step = pxToMm(charLeftsPx[i + 1]! - charLeftsPx[i]!)
-    advances.push(Number.isFinite(step) && step > 0 ? step : 0)
+  const steps = charLeftsPx.slice(1).map((left, i) => pxToMm(left - charLeftsPx[i]!))
+  const isPositive = (v: number) => Number.isFinite(v) && v > 0
+  const medianOf = (values: readonly number[]) => {
+    if (values.length === 0) return undefined
+    const sorted = [...values].sort((a, b) => a - b)
+    return sorted[Math.floor(sorted.length / 2)]!
   }
+  const allPositive = steps.filter(isPositive)
+  const fontStep = pxToMm(fontSizePx)
+  let repaired = false
+  const advances = steps.map((step, i) => {
+    if (isPositive(step)) return step
+    repaired = true
+    const neighbors = [steps[i - 1], steps[i + 1]].filter((v): v is number => v !== undefined && isPositive(v))
+    return medianOf(neighbors) ?? medianOf(allPositive) ?? (fontStep > 0 ? fontStep : 1)
+  })
+  if (repaired) onFallback?.()
   return advances
+}
+
+/**
+ * 软换行检测：相邻码点的 left 明显回退（行首回到左侧）即断行。
+ * line-height 小于字号时两行的 top 只差几像素，单靠 top 容差会误并为一行。
+ */
+function firstBacktrackingChar(
+  raw: string,
+  charRectAt: (idx: number) => DOMRect,
+  start: number,
+  end: number,
+  tolLeft: number,
+): number | undefined {
+  let prevIdx = start
+  for (let i = start + 1; i < end;) {
+    const prev = charRectAt(prevIdx)
+    const cur = charRectAt(i)
+    if (cur.height > 0 && prev.height > 0 && cur.left < prev.left - tolLeft) return i
+    prevIdx = i
+    const code = raw.charCodeAt(i)
+    i += code >= 0xd800 && code <= 0xdbff && i + 1 < raw.length ? 2 : 1
+  }
+  return undefined
 }
 
 interface TextLineBox {
@@ -238,7 +282,7 @@ interface TextLineBox {
   charLeftsPx?: number[]
 }
 
-function extractTextLineBoxes(
+export function extractTextLineBoxes(
   textNode: Text,
   doc: Document,
   parentRect: { left: number; top: number; width: number; height: number },
@@ -299,6 +343,10 @@ function extractTextLineBoxes(
               end++
             }
           }
+          // 二分分支与线性分支都要按 left 回退截断：top 只差 2px 的软换行不会被上面的判定捕获
+          const backtrack = firstBacktrackingChar(raw, charRectAt, pos, end, Math.max(1, startRect.height * 0.5))
+          if (backtrack !== undefined) end = backtrack
+
           const lineText = raw.slice(pos, end).replace(/\r+$/g, '')
           if (lineText.trim().length > 0) {
             const box = spanRect(pos, end)
@@ -356,6 +404,18 @@ export function probeDocument(doc: Document, options?: ProbeDocumentOptions): Pr
   const pages: ProbedPage[] = []
   const warnedStyleKeys = new Set<string>()
   const warnedChartIds = new Set<string>()
+  const warnedDeltaKeys = new Set<string>()
+  const warnDeltaFallback = (pageIndex: number, elementId: string | undefined) => {
+    const key = `${pageIndex}|${elementId ?? ''}|deltaX`
+    if (warnedDeltaKeys.has(key)) return
+    warnedDeltaKeys.add(key)
+    options?.emitWarning?.({
+      code: 'DELTA_X_FALLBACK',
+      pageIndex,
+      elementId,
+      message: t('export-ofd.warning.deltaXFallback', { id: elementId ?? '-' }),
+    })
+  }
 
   // 图表插件的 DOM 渲染容器；矢量导出暂不能完整还原图表，先明确告警但不中断探测。
   const warnChart = (pageIndex: number, elementId: string | undefined) => {
@@ -519,7 +579,9 @@ export function probeDocument(doc: Document, options?: ProbeDocumentOptions): Pr
               rotationDeg: effectiveRot,
               opacity,
               elementId,
-              charAdvancesMm: line.charLeftsPx ? toCharAdvancesMm(line.charLeftsPx) : undefined,
+              charAdvancesMm: line.charLeftsPx
+                ? toCharAdvancesMm(line.charLeftsPx, fontSizePx, () => warnDeltaFallback(pageIndex, elementId))
+                : undefined,
             })
           }
         } else {

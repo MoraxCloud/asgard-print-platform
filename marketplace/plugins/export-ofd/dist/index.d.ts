@@ -14,7 +14,7 @@ declare class OfdFontValidationError extends Error {
     constructor(issues: readonly OfdFontIssue[], message?: string);
 }
 interface OfdExportWarning {
-    code: 'MISSING_GLYPH' | 'FONT_GLYPH_MISSING' | 'FONT_WEIGHT_MISSING' | 'FONT_ALIAS_CONFLICT' | 'FONT_NOT_EMBEDDED' | 'UNSUPPORTED_STYLE' | 'BITMAP_FALLBACK_USED' | 'BITMAP_RENDER_MISSING' | 'IMAGE_SKIPPED' | 'IMAGE_FIT_APPROXIMATED' | 'CHART_UNSUPPORTED' | 'FONT_SYSTEM_FALLBACK';
+    code: 'MISSING_GLYPH' | 'FONT_GLYPH_MISSING' | 'FONT_WEIGHT_MISSING' | 'FONT_ALIAS_CONFLICT' | 'FONT_NOT_EMBEDDED' | 'UNSUPPORTED_STYLE' | 'BITMAP_FALLBACK_USED' | 'BITMAP_RENDER_MISSING' | 'IMAGE_SKIPPED' | 'IMAGE_FIT_APPROXIMATED' | 'CHART_UNSUPPORTED' | 'FONT_SYSTEM_FALLBACK' | 'DELTA_X_FALLBACK';
     fontFamily?: string;
     missingChars?: string[];
     elementId?: string;
@@ -195,6 +195,31 @@ interface ProbeDocumentOptions {
     emitWarning?: (w: OfdExportWarning) => void;
 }
 declare function parseCssColor(raw?: string | null): RgbaColor | undefined;
+/**
+ * 把字符级横坐标（px）换算为相邻字符步进（mm），供 OFD TextCode 的 DeltaX 使用。
+ * Range 量测在极窄行距/特殊字形下仍可能给出非正步，这里兜底为正值，禁止输出 0/负数。
+ * @param fontSizePx 当前元素字号（px），所有正步都不可用时按一个码点宽度估计
+ * @param onFallback 发生兜底时回调一次，供调用方发告警
+ */
+declare function toCharAdvancesMm(charLeftsPx: readonly number[], fontSizePx: number, onFallback?: () => void): number[] | undefined;
+interface TextLineBox {
+    text: string;
+    leftPx: number;
+    topPx: number;
+    widthPx: number;
+    heightPx: number;
+    /**
+     * 逐字符横坐标（px，含行首字符），用于推导 OFD TextCode 的 DeltaX。
+     * 缺省表示当前环境拿不到字符级布局（如无 Range 布局能力），调用方不得虚构步进。
+     */
+    charLeftsPx?: number[];
+}
+declare function extractTextLineBoxes(textNode: Text, doc: Document, parentRect: {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+}): TextLineBox[];
 /** 探测宿主渲染的 HTML Document，提取逐页 OFD 矢量绘制指令（与 export-pdf 同口径） */
 declare function probeDocument(doc: Document, options?: ProbeDocumentOptions): ProbedPage[];
 
@@ -300,4 +325,4 @@ declare const exportOfdPlugin: PrintExportPlugin;
 /** 模块加载时自动注册到 core 全局导出插件注册表 */
 declare const disposeExportOfdPlugin: () => void;
 
-export { type DrawCommand, type FontGlyphChecker, OFD_NS, type OfdExportOptions, type OfdExportResult, type OfdExportWarning, type OfdFontAsset, OfdFontValidationError, type OfdRenderMode, PLUGIN_ID, PLUGIN_VERSION, type PageBitmapPayload, type PageBitmapRenderer, type ProbedPage, buildDocumentResXml, buildDocumentXml, buildOfdRootXml, buildPageContentXml, buildPublicResXml, buildSignaturesXml, disposeExportOfdPlugin, escapeXml, exportOfdPlugin, exportToOfd, fmtMm, parseCssColor, parseCssColorToRgb, probeDocument, resolveFontUrl, svgToOfdObjects };
+export { type DrawCommand, type FontGlyphChecker, OFD_NS, type OfdExportOptions, type OfdExportResult, type OfdExportWarning, type OfdFontAsset, OfdFontValidationError, type OfdRenderMode, PLUGIN_ID, PLUGIN_VERSION, type PageBitmapPayload, type PageBitmapRenderer, type ProbedPage, buildDocumentResXml, buildDocumentXml, buildOfdRootXml, buildPageContentXml, buildPublicResXml, buildSignaturesXml, disposeExportOfdPlugin, escapeXml, exportOfdPlugin, exportToOfd, extractTextLineBoxes, fmtMm, parseCssColor, parseCssColorToRgb, probeDocument, resolveFontUrl, svgToOfdObjects, toCharAdvancesMm };

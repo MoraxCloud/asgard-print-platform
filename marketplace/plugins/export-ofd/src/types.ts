@@ -38,6 +38,7 @@ export interface OfdExportWarning {
     | 'IMAGE_FIT_APPROXIMATED'
     | 'CHART_UNSUPPORTED'
     | 'FONT_SYSTEM_FALLBACK'
+    | 'DELTA_X_FALLBACK'
   fontFamily?: string
   missingChars?: string[]
   elementId?: string

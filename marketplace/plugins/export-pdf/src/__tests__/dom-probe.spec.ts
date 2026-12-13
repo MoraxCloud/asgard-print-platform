@@ -5,13 +5,34 @@ import { describe, expect, it } from 'vitest'
 import { PDFDocument } from 'pdf-lib'
 import type { PrintTemplateData } from '@worm-print-platform/core'
 import { exportToPdf, probeDocument } from '../index.js'
-import { mountHiddenIframe } from '../dom-probe.js'
+import { extractTextLineBoxes, mountHiddenIframe } from '../dom-probe.js'
 import type { PdfExportWarning } from '../types.js'
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../..')
 const DEMO_TTF_BYTES = new Uint8Array(
   readFileSync(resolve(REPO_ROOT, 'demos/assets/fonts/ZCOOLQingKeHuangYou-Regular.ttf')),
 )
+
+/** 可控 Range 桩：backtrackIdx 起 left 回退行首、top 仅差 2px（窄 line-height 的软换行） */
+function installWrapRange(doc: Document, length: number, backtrackIdx: number, charPx = 10) {
+  const leftAt = (idx: number) => (idx >= backtrackIdx ? 10 + (idx - backtrackIdx) * charPx : 10 + idx * charPx)
+  const topAt = (idx: number) => (idx >= backtrackIdx ? 102 : 100)
+  doc.createRange = (() => {
+    let start = 0
+    let end = 0
+    return {
+      setStart: (_node: Node, offset: number) => { start = offset },
+      setEnd: (_node: Node, offset: number) => { end = offset },
+      selectNodeContents: () => { start = 0; end = length },
+      getBoundingClientRect: () => {
+        const left = leftAt(start)
+        const top = topAt(start)
+        const width = end > start ? Math.max(charPx, (end - start) * charPx) : 0
+        return { left, top, width, height: 17, right: left + width, bottom: top + 17, x: left, y: top } as DOMRect
+      },
+    }
+  }) as unknown as Document['createRange']
+}
 
 describe('dom-probe (happy-dom)', () => {
   it('探测 .print-page 内的文本、矩形背景边框、SVG、图片与 UNSUPPORTED_STYLE 告警', () => {
@@ -234,5 +255,29 @@ describe('dom-probe (happy-dom)', () => {
     ])
     const loaded = await PDFDocument.load(await res.blob.arrayBuffer())
     expect(loaded.getPageCount()).toBe(2)
+  })
+
+  it('软换行：left 回退且 top 只差 2px 时也拆成两个 textLine（线性分支）', () => {
+    const doc = new DOMParser().parseFromString(
+      '<!DOCTYPE html><html><body><div id="t">ABCDEFGHIJKL</div></body></html>',
+      'text/html',
+    )
+    const textNode = doc.getElementById('t')!.firstChild as Text
+    installWrapRange(doc, textNode.nodeValue!.length, 8)
+
+    const lines = extractTextLineBoxes(textNode, doc, { left: 10, top: 100, width: 120, height: 17 })
+    expect(lines.map(l => l.text)).toEqual(['ABCDEFGH', 'IJKL'])
+  })
+
+  it('软换行：长文本二分分支也要按 left 回退截断', () => {
+    const doc = new DOMParser().parseFromString(
+      `<!DOCTYPE html><html><body><div id="t">${'A'.repeat(80)}</div></body></html>`,
+      'text/html',
+    )
+    const textNode = doc.getElementById('t')!.firstChild as Text
+    installWrapRange(doc, textNode.nodeValue!.length, 70)
+
+    const lines = extractTextLineBoxes(textNode, doc, { left: 10, top: 100, width: 800, height: 17 })
+    expect(lines.map(l => l.text.length)).toEqual([70, 10])
   })
 })

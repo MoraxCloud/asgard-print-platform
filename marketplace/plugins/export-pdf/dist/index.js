@@ -164,6 +164,16 @@ function rotorAngleOf(el, cs) {
   const normalized = (Math.round(deg / 90) * 90 % 360 + 360) % 360;
   return normalized === 90 || normalized === 180 || normalized === 270 ? normalized : void 0;
 }
+function firstBacktrackingChar(raw, charRectAt, start, end, tolLeft) {
+  let prevIdx = start;
+  for (let i = start + 1; i < end; i++) {
+    const prev = charRectAt(prevIdx);
+    const cur = charRectAt(i);
+    if (cur.height > 0 && prev.height > 0 && cur.left < prev.left - tolLeft) return i;
+    prevIdx = i;
+  }
+  return void 0;
+}
 function extractTextLineBoxes(textNode, doc, parentRect) {
   const raw = textNode.nodeValue ?? "";
   if (!raw.trim()) return [];
@@ -220,6 +230,8 @@ function extractTextLineBoxes(textNode, doc, parentRect) {
               end++;
             }
           }
+          const backtrack = firstBacktrackingChar(raw, charRectAt, pos, end, Math.max(1, startRect.height * 0.5));
+          if (backtrack !== void 0) end = backtrack;
           const lineText = raw.slice(pos, end).replace(/\r+$/g, "");
           if (lineText.trim().length > 0) {
             const box = spanRect(pos, end);

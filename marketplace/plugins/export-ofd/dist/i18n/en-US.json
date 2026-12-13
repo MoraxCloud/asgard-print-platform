@@ -7,6 +7,7 @@
     "export-ofd.warning.bitmapMissing": "Page {pageIndex} requested bitmap mode without bitmap output; fell back to vector mode",
     "export-ofd.warning.chartUnsupported": "Chart element ({id}) is not supported for export yet; any recoverable content was kept",
     "export-ofd.warning.fontSystemFallback": "Font \"{family}\" has no online file; using local system font \"{match}\"",
-    "export-ofd.warning.fontEmbedForbidden": "System font \"{family}\" cannot be embedded in OFD due to its fsType permission ({fsType}); use an embeddable online font"
+    "export-ofd.warning.fontEmbedForbidden": "System font \"{family}\" cannot be embedded in OFD due to its fsType permission ({fsType}); use an embeddable online font",
+    "export-ofd.warning.deltaXFallback": "Element \"{id}\" had a non-positive measured character advance; a positive fallback was used. Check its line height and wrapping settings"
   }
 }

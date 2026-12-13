@@ -7,6 +7,7 @@
     "export-ofd.warning.bitmapMissing": "第 {pageIndex} 页启用了整页位图模式，但未提供有效位图渲染结果，已回退矢量输出",
     "export-ofd.warning.chartUnsupported": "图表元素（{id}）暂不支持导出，已保留可还原的部分内容",
     "export-ofd.warning.fontSystemFallback": "字体「{family}」未提供在线文件，已使用本机系统字体「{match}」",
-    "export-ofd.warning.fontEmbedForbidden": "系统字体「{family}」的嵌入许可禁止嵌入 OFD（fsType={fsType}），请改用可嵌入的在线字体"
+    "export-ofd.warning.fontEmbedForbidden": "系统字体「{family}」的嵌入许可禁止嵌入 OFD（fsType={fsType}），请改用可嵌入的在线字体",
+    "export-ofd.warning.deltaXFallback": "元素「{id}」的字符步进量测出现非正值，已回退为正步进，请检查该文本的行距与换行设置"
   }
 }
