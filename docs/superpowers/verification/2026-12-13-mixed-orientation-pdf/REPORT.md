@@ -90,4 +90,4 @@
 2. 用户环境与本次环境是否同版本构建未知；dev server 可能已被更新，历史缺陷可能已修复。
 3. 服务端 PDF（render 微服务）链路因服务离线未覆盖。
 4. 插件内部告警未采集，无法判断是否存在「非阻断但异常」的字体/样式警告。
-5. OFD 导出不在本任务范围，未测试（仓库 `tools/ofd-lab/reports/*` 的历史记录显示该模板 OFD 曾 PASS）。
+5. OFD 导出不在本任务范围，未测试（仓库 `testing/harnesses/ofd-lab/reports/*` 的历史记录显示该模板 OFD 曾 PASS）。

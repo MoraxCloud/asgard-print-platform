@@ -60,7 +60,7 @@
   - `packages/mcp`（`@worm-print-platform/mcp`）：桌面客户端 MCP 协议实现（不发布，随 client 打包）。
   - `services/render`（`@worm-print-platform/render`）：基于 Playwright（Headless Chromium）的 PDF/截图打印渲染微服务，Docker 部署。
   - `clients/client`（`@worm-print-platform/client`）：跨平台静默打印桌面客户端（Electron，本地 WebSocket + core 同构渲染）。
-- 其他目录：`marketplace`（插件市场索引 `marketplace.json` 与插件源码/产物，常驻本仓、不创建独立仓库）、`demos`（Vue3 / Vue2 / React / jQuery 四宿主接入示例 + print-demo 业务接入示例，彼此独立的 npm 工程）、`demos/templates`（契约校验用的真实模板 JSON）、`demos/shared`（桌面客户端 AI 助手通道参考实现）。
+- 其他目录：`marketplace`（插件市场索引 `marketplace.json` 与插件源码/产物，常驻本仓、不创建独立仓库）、`testing`（独立验收测试模块：`plans/` 判据真源 + `harnesses/` 产物级验收 harness，区别于包内单元测试；**新增此类测试必须按 `testing/README.md` 的 SOP 执行**）、`demos`（Vue3 / Vue2 / React / jQuery 四宿主接入示例 + print-demo 业务接入示例，彼此独立的 npm 工程）、`demos/templates`（契约校验用的真实模板 JSON）、`demos/shared`（桌面客户端 AI 助手通道参考实现）。
 - 边界约定：`core`（纯逻辑）→ `plugin-kit`（插件 UI 契约）→ `canvas`（Web Components 设计器）→ 宿主应用；`echarts` 依赖 `core` 与 `plugin-kit`；`render` / `client` 只依赖 `core`（+ `echarts` / `contract` / `mcp`），分层不得破坏。
 - 开发命令：`npm install` / `npm run build` / `npm test`。
 - 发布到 npm 的正式包为 `core`、`plugin-kit`、`canvas`、`echarts`、`skills`、`marketplace`、`i18n` 七个（`publish:npm`）；百度图表插件 `@worm-print-platform/plugin-echarts` 不再单独发 npm，通过插件市场 CLI 分发；`skills` 为命令行安装器（bin：`worm-print-skills`，npx 调用 `@worm-print-platform/skills`），默认从本仓 GitHub → Gitee 双源拉取技能到 `.agents/skills/`；`marketplace` 为插件市场安装器（bin：`worm-print-marketplace`，npx 调用 `@worm-print-platform/marketplace`），支持 npm / GitHub / Gitee 三源安装单个插件、缺省最新稳定版；补发 canvas 用 `publish:canvas`；`contract` / `mcp` / `render` / `client` 不发布。
@@ -124,3 +124,4 @@
 2. 构建验证：`npm run build`；必要时按改动范围运行对应 workspace 的构建或测试。
 3. 运行验证：运行与改动直接相关的测试；涉及渲染管线时执行 `npm run test -w @worm-print-platform/render`；涉及客户端或 SDK 时运行对应 workspace 测试。
 4. 分页强制回归：改动 `packages/core/src/render/pagination-engine.ts`，或任何影响分页的行为（表格切片、尾元素落位、表脚/小计、连续纸、多页模板）时，必须执行 `npm run test:pagination` 并全绿；不得只跑单个局部用例。该脚本不含 core 全量，分页改动还要跑 `npm test -w @worm-print-platform/core`。
+5. PDF/OFD 导出强制回归：改动涉及 PDF 导出或 OFD 导出链路（`marketplace/plugins/export-pdf`、`marketplace/plugins/export-ofd`、core 转子/导出参数组装、`services/render` 出纸）时，必须执行 `npm run export:lab`（`testing/harnesses/export-lab/`，判据与矩阵的唯一真源为 `testing/plans/pdf-ofd-export.md`）并全绿：固定样例「健康体检报告 + 纵横混排」缺一不可，双路径（浏览器打印引擎 vs 直接导出）逐页比对页尺寸、文字旋转方向、文本退化与页脚连续性；不得只跑插件单元用例结案。

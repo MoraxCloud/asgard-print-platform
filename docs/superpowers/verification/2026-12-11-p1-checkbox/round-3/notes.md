@@ -38,7 +38,7 @@
 
 - 无产品实现缺陷；无需改实现。
 - 三项如实记录为未验证：客户端真机打印 PDF 的字节级比对（需真机保留产物，`cross-end.parity.mjs` 不接 CI）、生产字体加载的 PDF 字节校验（本任务未改字体链路）。按 spec §11.6 口径写明，非本 B 元素改动面。
-- `tools/ofd-lab/reports/report-latest.*` 为 ofd:lab 生成物，已归档到本轮 evidence 并从仓库根清理。
+- `testing/harnesses/ofd-lab/reports/report-latest.*` 为 ofd:lab 生成物，已归档到本轮 evidence 并从仓库根清理。
 
 ## 门槛与结论
 

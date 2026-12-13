@@ -1,0 +1,84 @@
+{
+  "approach": "A_PRIME",
+  "timestamp": "2026-12-13T11:29:58.361Z",
+  "readerOnly": true,
+  "dpi": 144,
+  "totals": {
+    "structurePassCount": 2,
+    "totalErrors": 0,
+    "a6Errors": 0,
+    "a2Errors": 0,
+    "allPass": true
+  },
+  "items": [
+    {
+      "id": "template-multipage-mixed-orientation",
+      "category": "real",
+      "title": "真实3：多页混排",
+      "ofdMs": 225,
+      "pdfMs": 190,
+      "warningsCount": 0,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1128409,
+        "stats": {
+          "pageCount": 3,
+          "textCount": 100,
+          "pathStrokeCount": 2,
+          "pathFillCount": 19,
+          "imageCount": 0,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": null,
+      "geometryDiff": null,
+      "pixelDiff": null,
+      "pass": true
+    },
+    {
+      "id": "synth-mixed-paper",
+      "category": "synthetic",
+      "title": "合成8：多页混纸型宿主分页",
+      "ofdMs": 147,
+      "pdfMs": 0,
+      "warningsCount": 0,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1123591,
+        "stats": {
+          "pageCount": 2,
+          "textCount": 2,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 0,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": null,
+      "geometryDiff": null,
+      "pixelDiff": null,
+      "pass": true
+    }
+  ],
+  "negativeCases": [
+    {
+      "id": "neg-undeclared-font",
+      "pass": true,
+      "detail": "正确阻断 FONT_UNDECLARED"
+    },
+    {
+      "id": "neg-font-load-failed",
+      "pass": true,
+      "detail": "正确阻断 FONT_LOAD_FAILED"
+    },
+    {
+      "id": "neg-missing-glyph",
+      "pass": true,
+      "detail": "MISSING_GLYPH告警=true, strictGlyphs阻断=true"
+    }
+  ]
+}

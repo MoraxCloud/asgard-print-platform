@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-export const REPO_ROOT = resolve(import.meta.dirname, '../../..')
+export const REPO_ROOT = resolve(import.meta.dirname, '../../../..')
 export const TEMPLATES_DIR = resolve(REPO_ROOT, 'demos/templates')
 export const FONTS_DIR = resolve(REPO_ROOT, 'demos/assets/fonts')
 
@@ -442,7 +442,7 @@ export function loadFullCorpus() {
       template: loadDemoTemplate(filename),
       // 体检报告有专属业务数据，复用 export-lab 的同源语料（不是通用示例数据）
       printData: id === 'template-health-report'
-        ? JSON.parse(readFileSync(resolve(REPO_ROOT, 'tools/export-lab/fixtures/health-report.data.json'), 'utf8'))
+        ? JSON.parse(readFileSync(resolve(REPO_ROOT, 'testing/harnesses/export-lab/fixtures/health-report.data.json'), 'utf8'))
         : makeSamplePrintData(id),
     }
   })

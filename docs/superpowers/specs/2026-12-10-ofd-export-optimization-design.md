@@ -2,9 +2,9 @@
 
 - 日期：2026-12-10
 - 状态：已评审并进入实施（v1.1 修订：补齐实测产物缺陷、全环境独立渲染器及硬性验收闭环）
-- 范围：`marketplace/plugins/export-ofd`、评测与验收工具链 `tools/ofd-lab`
+- 范围：`marketplace/plugins/export-ofd`、评测与验收工具链 `testing/harnesses/ofd-lab`
 - 关联：`@worm-print-platform/plugin-export-pdf`、`demos/templates/*`、GB/T 33190-2016
-- 本轮交付：优化后的本设计文档 + `tools/ofd-lab` 评测验收工具链 + 方案对比与决策报告 + `export-ofd` 源码实施 + 全量验收测试
+- 本轮交付：优化后的本设计文档 + `testing/harnesses/ofd-lab` 评测验收工具链 + 方案对比与决策报告 + `export-ofd` 源码实施 + 全量验收测试
 
 ## 1. 背景与问题
 
@@ -21,7 +21,7 @@ OFD 插件是官方核心导出插件之一，当前采用「HTML 探测 → 矢
 
 ### 2.1 目标
 
-- **G1 建立零依赖阻塞的 OFD 产物读取与评估工具链（`tools/ofd-lab/`）**：包含 GB/T 33190 结构解析与严格校验器（`ofd-reader`）、不依赖 Java 的 Chromium Canvas 独立 OFD 渲染器（`ofd-canvas-renderer`，可选配 Java `ofdrw-converter` 交叉验证）、PDF 文本与图像读取器（`pdfjs-dist`）以及文本/几何/像素三重 diff 与落盘报告。
+- **G1 建立零依赖阻塞的 OFD 产物读取与评估工具链（`testing/harnesses/ofd-lab/`）**：包含 GB/T 33190 结构解析与严格校验器（`ofd-reader`）、不依赖 Java 的 Chromium Canvas 独立 OFD 渲染器（`ofd-canvas-renderer`，可选配 Java `ofdrw-converter` 交叉验证）、PDF 文本与图像读取器（`pdfjs-dist`）以及文本/几何/像素三重 diff 与落盘报告。
 - **G2 实测多候选技术路线**：在同一 16 项语料矩阵（8 个真实模板 + 8 个合成边界用例）上验证 **A（现状基线）**、**A′（GB/T 33190 完整矢量修复）**、**C（整页位图）** 及 **D（混合降级策略）**，以实际产物指标定胜负。
 - **G3 产出可追溯的基线报告、对比报告与择优决策**：`report-baseline.md`、`report-compare.md`、`decision.md` 及逐页对比渲染图。
 - **G4 落地最优方案并完成不打折扣的全量验收测试**：修复全部 P0/P1 缺陷、补齐单测与全语料矩阵验收，所有一票否决项 0 缺陷通过。
@@ -78,7 +78,7 @@ OFD 插件是官方核心导出插件之一，当前采用「HTML 探测 → 矢
   4. WPS 人工抽检（终裁参考）。
 - **一条命令可复现**：`npm run ofd:lab` 全量跑通并产出报告与可视化图。
 
-### 4.2 工具链（`tools/ofd-lab/`）
+### 4.2 工具链（`testing/harnesses/ofd-lab/`）
 
 | 组件 | 职责 | 技术选型 |
 | --- | --- | --- |
@@ -171,8 +171,8 @@ OFD 插件是官方核心导出插件之一，当前采用「HTML 探测 → 矢
 
 | 阶段 | 内容 | 交付物 |
 | --- | --- | --- |
-| **P0** | 搭建 `tools/ofd-lab/` 完整工具链（语料、Chromium 生成器、GB/T 33190 严格 reader、独立 Canvas 渲染器、可选 Java ofdrw 渲染器、PDF 读取器、三重 diff、报告器）并配置根 `package.json` 脚本 `ofd:lab` | `tools/ofd-lab/` 可一条命令跑通 |
-| **P1** | 运行现状基线 A（优化前），量化记录现存全部缺陷（含 `B` 闭合符、旋转缺失、虚线/圆角/透明度缺失等） | `tools/ofd-lab/reports/report-baseline.md` & `.json` |
+| **P0** | 搭建 `testing/harnesses/ofd-lab/` 完整工具链（语料、Chromium 生成器、GB/T 33190 严格 reader、独立 Canvas 渲染器、可选 Java ofdrw 渲染器、PDF 读取器、三重 diff、报告器）并配置根 `package.json` 脚本 `ofd:lab` | `testing/harnesses/ofd-lab/` 可一条命令跑通 |
+| **P1** | 运行现状基线 A（优化前），量化记录现存全部缺陷（含 `B` 闭合符、旋转缺失、虚线/圆角/透明度缺失等） | `testing/harnesses/ofd-lab/reports/report-baseline.md` & `.json` |
 | **P2** | 实施 **方案 A′ + D**：修复 `svg-vector.ts`（`B→C`）、`dom-probe.ts`（码点 `DeltaX`、CSS `transform` 旋转、圆角 `borderRadius`、虚线 `borderStyle`、透明度 `opacity`）、`ofd-xml.ts`（`CTM`、`DashPattern`、`Alpha`、`Charset="unicode"`、圆角贝塞尔路径、码点估算）、`exporter.ts`（完整透传与内置 TTF `cmap` 轻解析缺字校验） | `marketplace/plugins/export-ofd` 源码与构建产物 |
 | **P3** | 复跑全量 16 项语料 + 负面用例对比矩阵（A′ 矢量 vs C 位图 vs PDF），生成对比报告与决策结论；同时补齐 `export-ofd` 单元测试 | `report-compare.md`、`decision.md`、逐页渲染图、单测全绿 |
 

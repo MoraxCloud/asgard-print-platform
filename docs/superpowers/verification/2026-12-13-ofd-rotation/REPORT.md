@@ -15,10 +15,10 @@
 | 真实 UI 复现（90°，修复前） | `node /tmp/ofd-repro/ui.mjs 90`（同上，`value=90`） | 0 | 产物 `/tmp/ofd-repro/out/ui-mix-rot90.ofd`（修复前 6,385,390 B），`hasRotor=true`，无 console/page error |
 | 独立 harness 复现 | `node /tmp/ofd-repro/run.mjs --samples mix --cases R0,L90 --format ofd` | 0 | 产出基线/90° OFD 与逐页 HTML，统计表头填充路径 |
 | 可视化确认 | `node /tmp/ofd-repro/render.mjs <ofd>` 用 ofd-lab Canvas 渲染器出逐页 PNG | 0 | 修复前 90° 第 2 页填充块散落；修复后成连续表头带 |
-| 协调者的 harness 直跑 | `npm run export:lab -- --corpus mix --rot R0,L90 --format ofd --report ofd-bug-baseline --keep-artifacts` | **1** | **失败**：`tools/export-lab/src/harness.mjs` 的 `runDirectExport` 存在参数名错配（evaluate 回调收 `{tpl,data,urlBase,fmt}`，实传 `{template,printData,baseUrl,format}`），模板为 undefined，在 `isMultiPageTemplate` 抛错；未改动该文件，改用 `/tmp` 独立 runner 复用其 helper |
+| 协调者的 harness 直跑 | `npm run export:lab -- --corpus mix --rot R0,L90 --format ofd --report ofd-bug-baseline --keep-artifacts` | **1** | **失败**：`testing/harnesses/export-lab/src/harness.mjs` 的 `runDirectExport` 存在参数名错配（evaluate 回调收 `{tpl,data,urlBase,fmt}`，实传 `{template,printData,baseUrl,format}`），模板为 undefined，在 `isMultiPageTemplate` 抛错；未改动该文件，改用 `/tmp` 独立 runner 复用其 helper |
 | 单测 | `npm test -w @worm-print-platform/plugin-export-ofd` | 0 | 10 文件 / 55 用例全绿（新增 5 例） |
 | 构建 | `npm run build -w @worm-print-platform/plugin-export-ofd` | 0 | tsup + dts + i18n dist 重建成功 |
-| ofd:lab 混排 | `npm run ofd:lab -- --corpus template-multipage-mixed-orientation --report ofd-rotation-mix` | 0 | `ok=true err=0 miss=0 pix=0.599%`，报告 `tools/ofd-lab/reports/ofd-rotation-mix.md` |
+| ofd:lab 混排 | `npm run ofd:lab -- --corpus template-multipage-mixed-orientation --report ofd-rotation-mix` | 0 | `ok=true err=0 miss=0 pix=0.599%`，报告 `testing/harnesses/ofd-lab/reports/ofd-rotation-mix.md` |
 | ofd:lab 体检 | `npm run ofd:lab -- --corpus template-health-report --report ofd-rotation-health` | 0（进程）/ **审计 FAIL** | `err=1`，A2：`template-health-report` 第 1 页 `TextObject ID=27` 的 `DeltaX` 含一个 `0`；见第 6 节 |
 
 复现中用 `addInitScript` 劫持 `HTMLIFrameElement.prototype.srcdoc` 捕获打印 HTML，再 `setContent + emulateMedia({media:'print'})` 读 computed style；无 pageerror / 非白名单 console error。修复后无需清 Vite 缓存，9331 dev server 直接加载了新 dist，结束时仍在线（HTTP 200）。
@@ -90,7 +90,7 @@
 | `src/__tests__/dom-probe.spec.ts` | 新增转子探测用例：设计稿坐标 `(10,20)`、不逐元素旋转、transform 事后恢复 |
 | `src/__tests__/rotor.spec.ts` | 新增 4 例：三档转子盒/CTM 与 core CSS 物理映射逐角点一致；CTM 复合正确性 |
 | `dist/index.js`、`dist/index.d.ts`、`dist/i18n/*` | `npm run build -w @worm-print-platform/plugin-export-ofd` 重建 |
-| `tools/ofd-lab/src/corpus.mjs` | 仅追加「真实9：健康体检报告」登记，`printData` 复用 `tools/export-lab/fixtures/health-report.data.json`（任务许可的登记改动） |
+| `testing/harnesses/ofd-lab/src/corpus.mjs` | 仅追加「真实9：健康体检报告」登记，`printData` 复用 `testing/harnesses/export-lab/fixtures/health-report.data.json`（任务许可的登记改动） |
 
 自测：`npm test -w @worm-print-platform/plugin-export-ofd` → 55/55 通过；`npm run build -w ...` → 成功。未改 `export-pdf`、`demos/templates`、`AGENTS.md`、验收技能文档；未执行 `git add -A`、未提交（工作树中其他会话的未提交改动保持原样）。
 
@@ -116,9 +116,9 @@
 
 ## 6. 未覆盖与不确定点
 
-1. **体检报告 ofd:lab 审计 FAIL（非本次引入）**：`TextObject ID=27`（文本「3. 三个月后复查血脂、血压；如有头晕胸闷请及时就诊。」）的 `DeltaX` 中有一个 `0`，触发 A2「非正/NaN DeltaX」。该用例 `outputRotation=0`、无转子，本次修复的两处入口（`page.rotor` / `.print-page-rotor`）均不执行，因此与本次改动无关；属于既有的字符级 Range 测步问题，建议单独立项。报告：`tools/ofd-lab/reports/ofd-rotation-health.md`。
-2. **协调者 harness 不可直接运行**：`tools/export-lab/src/harness.mjs:55,95` 的参数名错配导致 `npm run export:lab` 一开跑即失败（退出码 1）。本次未改该文件（不在授权范围），改用 `/tmp/ofd-repro/run.mjs` 复用其 helper 并以正确参数执行同一矩阵；建议协调者修正该错配后复跑以补齐官方 harness 记录。
+1. **体检报告 ofd:lab 审计 FAIL（非本次引入）**：`TextObject ID=27`（文本「3. 三个月后复查血脂、血压；如有头晕胸闷请及时就诊。」）的 `DeltaX` 中有一个 `0`，触发 A2「非正/NaN DeltaX」。该用例 `outputRotation=0`、无转子，本次修复的两处入口（`page.rotor` / `.print-page-rotor`）均不执行，因此与本次改动无关；属于既有的字符级 Range 测步问题，建议单独立项。报告：`testing/harnesses/ofd-lab/reports/ofd-rotation-health.md`。
+2. **协调者 harness 不可直接运行**：`testing/harnesses/export-lab/src/harness.mjs:55,95` 的参数名错配导致 `npm run export:lab` 一开跑即失败（退出码 1）。本次未改该文件（不在授权范围），改用 `/tmp/ofd-repro/run.mjs` 复用其 helper 并以正确参数执行同一矩阵；建议协调者修正该错配后复跑以补齐官方 harness 记录。
 3. **OFD 侧未做浏览器打印 PDF 的 transform 符号硬比对**：`export.md` §2 的文字 transform 判据针对 PDF；OFD 的 `CTM` 语义不同，本次以「对象有效盒 vs core 转子 CSS 物理映射 + 打印 HTML computed 色值/几何」替代，并用 ofd-lab 三重 diff 旁证，未硬套 A3/A4。
 4. **服务端 PDF / 客户端静默打印链路**：本次只涉及 OFD 导出插件，未验证 render 微服务与桌面客户端出纸；按 §4 记为未覆盖。
-5. **工具登记改动**：为满足 §6，向 `tools/ofd-lab/src/corpus.mjs` 追加了体检报告语料（任务明确许可「该登记改动可提交说明」）。这是唯一超出 `export-ofd/**` 的改动；若协调者希望严格限定范围，可回退该条登记（体检 ofd:lab 仍会因此 FAIL 而不是 PASS）。
+5. **工具登记改动**：为满足 §6，向 `testing/harnesses/ofd-lab/src/corpus.mjs` 追加了体检报告语料（任务明确许可「该登记改动可提交说明」）。这是唯一超出 `export-ofd/**` 的改动；若协调者希望严格限定范围，可回退该条登记（体检 ofd:lab 仍会因此 FAIL 而不是 PASS）。
 6. **位图回退模式**：`renderMode:'bitmap'` 时页面按已交换尺寸输出整页位图，不走矢量转子路径；本次未单独覆盖该模式下的旋转用例。

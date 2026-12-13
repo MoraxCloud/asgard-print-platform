@@ -2,8 +2,8 @@
 name: worm-print-acceptance
 description: Use when 在 worm-print-platform 完成一处改动、准备提交/合并/发版前要验收，或改动命中分页、服务端渲染与字体、设计器交互、插件与交付链路中任一面。提供按变更面组织的必跑命令矩阵、断言强度自检（识别假绿）、证据留存规范与失败分层排查路径。关键词：验收、自测、回归、提交前检查、test:pagination、假绿、断言强度、出图字体、续页留白、PDF 字节校验、PR 交付。
 metadata:
-  version: "0.1.0"
-  updated: "2026-12-09"
+  version: "0.2.0"
+  updated: "2026-12-13"
 ---
 
 # worm-print-platform 验收
@@ -28,12 +28,14 @@ metadata:
 | `packages/canvas` / 设计器交互 | `npm test -w @worm-print-platform/canvas` + `npm run typecheck -w @worm-print-platform/canvas` | 全绿 + 浏览器实测交互 |
 | `packages/plugin-kit`、`packages/contract` | 对应 `npm test -w <包名>` | 全绿 |
 | `marketplace/plugins/*` | 对应包 `npm test -w <包名>` + `npm run build` | 全绿，dist 由 src 生成 |
+| PDF、OFD 导出链路（export-pdf、export-ofd 插件、core 转子与导出参数组装、render 出纸） | `npm test -w <插件包>` **和** `npm run export:lab`（判据与矩阵真源：`testing/plans/pdf-ofd-export.md`；路由见 `references/export.md`） | harness 退出码 0（全矩阵：两固定样例 × 旋转档 × PDF、OFD × 双路径逐页比对全绿）；不得只跑插件单元用例结案 |
 | 仅文档 / 技能 | `npm run verify:i18n`（若动 i18n）、链接核验、受影响包不回归 | 无坏链，无包被误改 |
 
 注意两条常被忽略的边界：
 
 - root `test:pagination` 已包含 core 的 9 个分页测试文件与 render 的 6 个集成文件，但**不含 core 全量**；只跑它无法发现非分页模块回归。
 - 设计器相关改动即使单测全绿，也必须在真实浏览器里点一遍改动路径；单测不验证布局与事件时序。
+- **PDF / OFD 导出改动即使插件单测全绿，也不算验收**：必须按 `references/export.md` 用浏览器或无头浏览器（Playwright headless Chromium）跑「体检报告 + 纵横混排」两个固定样例，分别产出**浏览器打印引擎**与**直接导出**两份产物并逐页比对（页尺寸、文字旋转 transform、文本命令数、页脚连续），任何一侧异常即判红。
 
 ## 2. 验收五步
 
@@ -84,5 +86,6 @@ metadata:
 
 - 分页验收矩阵、断言公式与已知坑：`references/pagination.md`
 - 服务端渲染与字体（CORS、内联、字节校验、降级）：`references/render-service.md`
+- PDF / OFD 导出强制样例与双路径浏览器对照：`references/export.md`
 - 构建、PR 与双远端交付：`references/delivery.md`
 - 症状 → 排查路径索引：`references/troubleshooting.md`

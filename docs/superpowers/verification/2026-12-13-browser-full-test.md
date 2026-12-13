@@ -10,7 +10,7 @@
 - 全部用例在 Orca 内置可见浏览器中完成：`orca snapshot` 读取无障碍树判断内容与页数，`orca screenshot` 保存 PNG，`orca click/fill/upload/dialog` 操作界面。
 - 证据目录：`/private/var/folders/39/6rt7hq197qgf52v6_xv8p1gc0000gn/T/opencode/worm-print-tests/`（`snaps/`、`shots/`、`exports/`、`fixtures/`、`data/`）。
 - 限制一：截图仅作为人工复核证据保存；本次运行无法对 PNG 做可靠的视觉判读，通过/失败主要依据无障碍快照与导出产物解析。
-- 限制二：本机没有 OFD 阅读器；OFD 产物用仓库 `tools/ofd-lab/src/ofd-reader.mjs`（纯 Node，不涉及浏览器）做结构、字体与字形审计。PDF 用 macOS `qlmanage`（PDFKit）实际打开生成缩略图，并用 `pdfjs-dist` 提取文本。
+- 限制二：本机没有 OFD 阅读器；OFD 产物用仓库 `testing/harnesses/ofd-lab/src/ofd-reader.mjs`（纯 Node，不涉及浏览器）做结构、字体与字形审计。PDF 用 macOS `qlmanage`（PDFKit）实际打开生成缩略图，并用 `pdfjs-dist` 提取文本。
 
 ## 总览
 
@@ -134,7 +134,7 @@
 ## B5 产物实际打开检查
 
 - PDF：用 macOS Quick Look/PDFKit（`qlmanage -t`）实际打开并生成缩略图成功（`renders/font-set-kaiti.pdf.png`），并用 `pdfjs-dist` 提取文本，无缺字乱码。
-- OFD：本机无 OFD 阅读器；用仓库 `tools/ofd-lab/src/ofd-reader.mjs` 解包审计（页面、文本、字体 cmap、字形），未发现缺字。此项只能算结构级验证，不能替代人工目视出纸。
+- OFD：本机无 OFD 阅读器；用仓库 `testing/harnesses/ofd-lab/src/ofd-reader.mjs` 解包审计（页面、文本、字体 cmap、字形），未发现缺字。此项只能算结构级验证，不能替代人工目视出纸。
 
 ---
 
