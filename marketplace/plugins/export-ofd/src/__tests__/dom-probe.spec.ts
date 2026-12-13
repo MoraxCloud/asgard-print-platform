@@ -120,6 +120,30 @@ describe('export-ofd DOM 探测与严格字体校验 (happy-dom)', () => {
     expect(strFromU8(files['Doc_0/PublicRes.xml']!)).toContain('TestFont')
   })
 
+  it('出纸转子：在设计稿坐标系内探测并记录角度/尺寸，探测后恢复转子 transform', () => {
+    const doc = new DOMParser().parseFromString(
+      `<!DOCTYPE html><html><body>
+        <section class="print-page" style="width:210mm;height:297mm;position:relative;">
+          <div class="print-page-rotor print-page-rotor-90" style="position:absolute;top:0;left:0;width:297mm;height:210mm;padding:0;box-sizing:border-box;transform:translate(210mm, 0mm) rotate(90deg);transform-origin:0 0;">
+            <div data-element-id="rot-cell" style="position:absolute;left:10mm;top:20mm;width:40mm;height:10mm;background-color:#eef2f7;">转子单元格</div>
+          </div>
+        </section>
+      </body></html>`,
+      'text/html',
+    )
+
+    const pages = probeDocument(doc, { pagePaperMm: [{ widthMm: 210, heightMm: 297 }] })
+    expect(pages[0]!.rotor).toEqual({ angle: 90, designWidthMm: 297, designHeightMm: 210 })
+    const rect = pages[0]!.commands.find(c => c.kind === 'rect')
+    // 量测落在设计稿坐标（10,20），而非转子变换后的包围盒；且不再逐元素重复旋转
+    expect(rect?.xMm).toBeCloseTo(10, 1)
+    expect(rect?.yMm).toBeCloseTo(20, 1)
+    expect(rect?.kind === 'rect' && rect.rotationDeg).toBeUndefined()
+    expect((doc.querySelector('.print-page-rotor') as HTMLElement).style.transform).toBe(
+      'translate(210mm, 0mm) rotate(90deg)',
+    )
+  })
+
   it('挂载隐藏 iframe 时先写入 srcdoc 再插入 DOM，避免首次 load 命中 about:blank', async () => {
     const original = document.body.appendChild.bind(document.body)
     let srcdocAtAppend = ''

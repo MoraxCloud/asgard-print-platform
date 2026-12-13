@@ -334,6 +334,14 @@ function probeDocument(doc, options) {
       }
       return 0;
     };
+    const rotorAngleOf = (el, cs) => {
+      for (const angle of [90, 180, 270]) {
+        if (el.classList?.contains(`print-page-rotor-${angle}`)) return angle;
+      }
+      const deg = parseRotationDeg(cs.transform || el.style?.transform);
+      const normalized = (Math.round(deg / 90) * 90 % 360 + 360) % 360;
+      return normalized === 90 || normalized === 180 || normalized === 270 ? normalized : void 0;
+    };
     const walk = (node, inheritedElementId, inheritedOpacity, inheritedRotationDeg) => {
       if (node.nodeType !== 1) return;
       const el = node;
@@ -422,8 +430,32 @@ function probeDocument(doc, options) {
         }
       }
     };
-    walk(root, void 0, 1, 0);
-    pages.push({ pageIndex, widthMm, heightMm, commands });
+    const rotorEl = root.querySelector(".print-page-rotor");
+    let rotor;
+    let restoreRotorTransform;
+    if (rotorEl) {
+      const angle = rotorAngleOf(rotorEl, getStyle(rotorEl));
+      if (angle) {
+        const rotorHost = rotorEl;
+        const previousTransform = rotorHost.style.transform;
+        rotorHost.style.transform = "none";
+        restoreRotorTransform = () => {
+          rotorHost.style.transform = previousTransform;
+        };
+        const rotorRect = rotorEl.getBoundingClientRect();
+        const designWidthMm = rotorRect.width > 0 ? pxToMm(rotorRect.width) : parseCssMm(rotorHost.style.width) ?? 0;
+        const designHeightMm = rotorRect.height > 0 ? pxToMm(rotorRect.height) : parseCssMm(rotorHost.style.height) ?? 0;
+        if (designWidthMm > 0 && designHeightMm > 0) {
+          rotor = { angle, designWidthMm, designHeightMm };
+        }
+      }
+    }
+    try {
+      walk(root, void 0, 1, 0);
+    } finally {
+      restoreRotorTransform?.();
+    }
+    pages.push({ pageIndex, widthMm, heightMm, commands, ...rotor ? { rotor } : {} });
   }
   return pages;
 }
@@ -525,6 +557,28 @@ function buildCenterRotationCtm(angleDeg, widthMm, heightMm) {
   const e = cx - cos * cx + sin * cy;
   const f = cy - sin * cx - cos * cy;
   return [cos, sin, -sin, cos, e, f];
+}
+function buildRotorObjectTransform(boundary, angle, designWidthMm, designHeightMm) {
+  const [x, y, w, h] = boundary;
+  if (angle === 90) {
+    return { boundary: [designHeightMm - y - h, x, h, w], ctm: [0, 1, -1, 0, h, 0] };
+  }
+  if (angle === 180) {
+    return { boundary: [designWidthMm - x - w, designHeightMm - y - h, w, h], ctm: [-1, 0, 0, -1, w, h] };
+  }
+  return { boundary: [y, designWidthMm - x - w, h, w], ctm: [0, -1, 1, 0, 0, w] };
+}
+function composeOfdCtm(outer, inner) {
+  const [a1, b1, c1, d1, e1, f1] = outer;
+  const [a2, b2, c2, d2, e2, f2] = inner;
+  return [
+    a1 * a2 + c1 * b2,
+    b1 * a2 + d1 * b2,
+    a1 * c2 + c1 * d2,
+    b1 * c2 + d1 * d2,
+    a1 * e2 + c1 * f2 + e1,
+    b1 * e2 + d1 * f2 + f1
+  ];
 }
 function parseCssColorToRgb(color) {
   if (!color) return void 0;
@@ -2007,6 +2061,14 @@ async function renderProbedPageToOfdObjects(page, resCtx, options, emitWarning) 
           alpha
         });
       }
+    }
+  }
+  if (page.rotor) {
+    const { angle, designWidthMm, designHeightMm } = page.rotor;
+    for (const obj of objects) {
+      const rotated = buildRotorObjectTransform(obj.boundary, angle, designWidthMm, designHeightMm);
+      obj.boundary = rotated.boundary;
+      obj.ctm = obj.ctm ? composeOfdCtm(rotated.ctm, obj.ctm) : rotated.ctm;
     }
   }
   return objects;

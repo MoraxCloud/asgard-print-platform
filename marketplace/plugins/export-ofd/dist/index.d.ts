@@ -177,6 +177,15 @@ interface ProbedPage {
     widthMm: number;
     heightMm: number;
     commands: DrawCommand[];
+    /**
+     * 出纸转子：整页内容旋转角度与设计稿尺寸（mm）。
+     * 存在时 commands 已按设计稿坐标系探测，绘制端需把对象整体旋到出纸页面。
+     */
+    rotor?: {
+        angle: 90 | 180 | 270;
+        designWidthMm: number;
+        designHeightMm: number;
+    };
 }
 interface ProbeDocumentOptions {
     pagePaperMm?: ReadonlyArray<{

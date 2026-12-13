@@ -47,6 +47,8 @@ import {
 } from './dom-probe.js'
 import {
   buildCenterRotationCtm,
+  buildRotorObjectTransform,
+  composeOfdCtm,
   buildDocumentResXml,
   buildDocumentXml,
   buildOfdRootXml,
@@ -983,6 +985,16 @@ async function renderProbedPageToOfdObjects(
           alpha,
         })
       }
+    }
+  }
+
+  // 出纸转子：对象已按设计稿坐标系探测，这里统一旋到出纸页面（与 export-pdf 的 rotorCtm 同口径）。
+  if (page.rotor) {
+    const { angle, designWidthMm, designHeightMm } = page.rotor
+    for (const obj of objects) {
+      const rotated = buildRotorObjectTransform(obj.boundary, angle, designWidthMm, designHeightMm)
+      obj.boundary = rotated.boundary
+      obj.ctm = obj.ctm ? composeOfdCtm(rotated.ctm, obj.ctm) : rotated.ctm
     }
   }
 
