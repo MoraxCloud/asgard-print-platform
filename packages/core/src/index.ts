@@ -230,3 +230,5 @@ export type {
   ExportInput,
   ExportResult,
 } from './designer/export-plugin-registry.js'
+
+export * from './render/svg-vector.js'

@@ -1,4 +1,5 @@
 import { RenderedPage, FontPolicy, SystemFontProvider, CodeRenderer, ExportResult, FontIssue, ExportInput, PrintExportPlugin } from '@worm-print-platform/core';
+export { parseSvgVector } from '@worm-print-platform/core';
 
 /** 渲染模式：默认矢量（TextObject + PathObject），可选整页位图回退 */
 type OfdRenderMode = 'vector' | 'bitmap';
@@ -277,45 +278,6 @@ declare function buildDocumentResXml(medias: readonly OfdMediaDef[]): string;
 declare function buildSignaturesXml(): string;
 declare function buildPageContentXml(page: OfdPageModel): string;
 
-/**
- * 轻量 SVG 子集解析器（与 export-pdf 方案 A+ 同源契约）：
- * 支持 <g transform="translate" fill> 继承、<rect>、<path>、<text>（含 style 简写与 XML 实体），
- * 输出标准 OFD PathObject 与 TextObject 矢量对象。
- */
-
-interface ParsedSvgRect {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    fill?: string;
-}
-interface ParsedSvgPath {
-    d: string;
-    fill?: string;
-    stroke?: string;
-    strokeWidth?: number;
-    translateX?: number;
-    translateY?: number;
-}
-interface ParsedSvgText {
-    x: number;
-    y: number;
-    text: string;
-    fontSize: number;
-    fontFamily?: string;
-    textAnchor?: 'start' | 'middle' | 'end';
-    fill?: string;
-}
-interface ParsedSvgVector {
-    viewBoxWidth: number;
-    viewBoxHeight: number;
-    rects: ParsedSvgRect[];
-    paths: ParsedSvgPath[];
-    texts: ParsedSvgText[];
-}
-declare function parseSvgVector(svg: string): ParsedSvgVector | null;
-/** 将 SVG 子集转为 OFD PathObject 与 TextObject（全部以 mm 坐标落纸） */
 declare function svgToOfdObjects(svg: string, box: {
     xMm: number;
     yMm: number;
@@ -329,4 +291,4 @@ declare const exportOfdPlugin: PrintExportPlugin;
 /** 模块加载时自动注册到 core 全局导出插件注册表 */
 declare const disposeExportOfdPlugin: () => void;
 
-export { type DrawCommand, type FontGlyphChecker, OFD_NS, type OfdExportOptions, type OfdExportResult, type OfdExportWarning, type OfdFontAsset, OfdFontValidationError, type OfdRenderMode, PLUGIN_ID, PLUGIN_VERSION, type PageBitmapPayload, type PageBitmapRenderer, type ProbedPage, buildDocumentResXml, buildDocumentXml, buildOfdRootXml, buildPageContentXml, buildPublicResXml, buildSignaturesXml, disposeExportOfdPlugin, escapeXml, exportOfdPlugin, exportToOfd, fmtMm, parseCssColor, parseCssColorToRgb, parseSvgVector, probeDocument, resolveFontUrl, svgToOfdObjects };
+export { type DrawCommand, type FontGlyphChecker, OFD_NS, type OfdExportOptions, type OfdExportResult, type OfdExportWarning, type OfdFontAsset, OfdFontValidationError, type OfdRenderMode, PLUGIN_ID, PLUGIN_VERSION, type PageBitmapPayload, type PageBitmapRenderer, type ProbedPage, buildDocumentResXml, buildDocumentXml, buildOfdRootXml, buildPageContentXml, buildPublicResXml, buildSignaturesXml, disposeExportOfdPlugin, escapeXml, exportOfdPlugin, exportToOfd, fmtMm, parseCssColor, parseCssColorToRgb, probeDocument, resolveFontUrl, svgToOfdObjects };

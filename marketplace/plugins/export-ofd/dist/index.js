@@ -672,6 +672,7 @@ ${objectLines}
 }
 
 // src/svg-vector.ts
+import { parseSvgVector } from "@worm-print-platform/core";
 var PATH_PARAM_COUNT = {
   M: 2,
   L: 2,
@@ -891,193 +892,47 @@ function resolveSvgPaint(raw) {
   if (!normalized || normalized === "none" || normalized === "transparent") return void 0;
   return parseCssColorToRgb(raw) ?? void 0;
 }
-function decodeXmlEntities(raw) {
-  return raw.replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16))).replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10))).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-}
-function getAttr(tag, name) {
-  const re = new RegExp(`\\b${name}\\s*=\\s*["']([^"']*)["']`, "i");
-  const raw = tag.match(re)?.[1];
-  return raw === void 0 ? void 0 : decodeXmlEntities(raw);
-}
-function parseStyleProp(style, prop) {
-  if (!style) return void 0;
-  const re = new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`, "i");
-  return style.match(re)?.[1]?.trim();
-}
-function parseCssFontShorthand(fontDecl) {
-  if (!fontDecl) return {};
-  const m = fontDecl.match(/([\d.]+)\s*(?:px|pt)?(?:\s*\/\s*[\d.]+(?:px|pt)?)?\s+(.+)$/i);
-  if (!m) return {};
-  const size = Number(m[1]);
-  const rawFamily = m[2].split(",")[0]?.replace(/^["']|["']$/g, "").trim();
-  return {
-    fontSize: Number.isFinite(size) && size > 0 ? size : void 0,
-    fontFamily: rawFamily || void 0
-  };
-}
-function parseTranslate(attrs) {
-  const transform = getAttr(attrs, "transform");
-  if (!transform) return { x: 0, y: 0 };
-  let x = 0;
-  let y = 0;
-  for (const match of transform.matchAll(/translate\s*\(\s*(-?[\d.eE+]+)(?:[\s,]+(-?[\d.eE+]+))?\s*\)/gi)) {
-    x += Number(match[1] ?? 0);
-    y += Number(match[2] ?? 0);
-  }
-  return { x, y };
-}
-function polygonPointsToPath(name, attrs) {
-  if (name !== "polygon" && name !== "polyline") return void 0;
-  const points = getAttr(attrs, "points");
-  if (!points) return void 0;
-  const nums = points.trim().split(/[\s,]+/).map(Number).filter((n) => Number.isFinite(n));
-  if (nums.length < 4) return void 0;
-  const pairs = [];
-  for (let i = 0; i + 1 < nums.length; i += 2) pairs.push(`${nums[i]} ${nums[i + 1]}`);
-  return `M ${pairs[0]} ${pairs.slice(1).map((p) => `L ${p}`).join(" ")}${name === "polygon" ? " Z" : ""}`;
-}
-function parseSvgVector(svg) {
-  if (!svg || !svg.includes("<svg")) return null;
-  const svgTag = svg.match(/<svg\b[^>]*>/i)?.[0] ?? "";
-  const viewBox = getAttr(svgTag, "viewBox");
-  let viewBoxWidth = Number(getAttr(svgTag, "width")?.replace(/[^\d.]/g, "") ?? 0);
-  let viewBoxHeight = Number(getAttr(svgTag, "height")?.replace(/[^\d.]/g, "") ?? 0);
-  if (viewBox) {
-    const parts = viewBox.trim().split(/[\s,]+/).map(Number);
-    if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
-      viewBoxWidth = parts[2];
-      viewBoxHeight = parts[3];
-    }
-  }
-  if (viewBoxWidth <= 0 || viewBoxHeight <= 0) return null;
-  const rects = [];
-  const paths = [];
-  const texts = [];
-  const stack = [];
-  let state = { x: 0, y: 0, fill: void 0 };
-  const tokenRe = /<\/(g)\s*>|<(text)\b([^>]*)>([\s\S]*?)<\/text\s*>|<(g|rect|path|polygon|polyline)\b([^>]*)>/gi;
-  for (const match of svg.matchAll(tokenRe)) {
-    if (match[1]) {
-      state = stack.pop() ?? { x: 0, y: 0, fill: void 0 };
-      continue;
-    }
-    if (match[2]) {
-      const attrs2 = match[3] ?? "";
-      const content = decodeXmlEntities((match[4] ?? "").replace(/<[^>]+>/g, "")).trim();
-      if (!content) continue;
-      const styleAttr2 = getAttr(attrs2, "style");
-      const shorthand = parseCssFontShorthand(parseStyleProp(styleAttr2, "font"));
-      const rawSize = getAttr(attrs2, "font-size") ?? parseStyleProp(styleAttr2, "font-size");
-      const parsedSize = rawSize ? Number(rawSize.replace(/[^\d.]/g, "")) : NaN;
-      const fontSize = Number.isFinite(parsedSize) && parsedSize > 0 ? parsedSize : shorthand.fontSize ?? 10;
-      const rawFamily = getAttr(attrs2, "font-family") ?? parseStyleProp(styleAttr2, "font-family") ?? shorthand.fontFamily;
-      const fontFamily = rawFamily?.split(",")[0]?.replace(/^["']|["']$/g, "").trim() || void 0;
-      const anchorRaw = (getAttr(attrs2, "text-anchor") ?? parseStyleProp(styleAttr2, "text-anchor") ?? "").toLowerCase();
-      const textAnchor = anchorRaw === "middle" || anchorRaw === "end" || anchorRaw === "start" ? anchorRaw : void 0;
-      const fill2 = getAttr(attrs2, "fill") ?? parseStyleProp(styleAttr2, "fill") ?? state.fill;
-      const own2 = parseTranslate(attrs2);
-      const x = Number(getAttr(attrs2, "x") ?? 0) + state.x + own2.x;
-      const y = Number(getAttr(attrs2, "y") ?? 0) + state.y + own2.y;
-      texts.push({ x, y, text: content, fontSize, fontFamily, textAnchor, fill: fill2 });
-      continue;
-    }
-    const name = match[5].toLowerCase();
-    const attrs = match[6] ?? "";
-    const styleAttr = getAttr(attrs, "style");
-    if (name === "g") {
-      if (/\/\s*$/.test(attrs)) continue;
-      const shift = parseTranslate(attrs);
-      const gFill = getAttr(attrs, "fill") ?? parseStyleProp(styleAttr, "fill");
-      stack.push(state);
-      state = {
-        x: state.x + shift.x,
-        y: state.y + shift.y,
-        fill: gFill ?? state.fill
-      };
-      continue;
-    }
-    if (name === "rect") {
-      const own2 = parseTranslate(attrs);
-      const x = Number(getAttr(attrs, "x") ?? 0) + state.x + own2.x;
-      const y = Number(getAttr(attrs, "y") ?? 0) + state.y + own2.y;
-      const width = Number(getAttr(attrs, "width") ?? 0);
-      const height = Number(getAttr(attrs, "height") ?? 0);
-      const fill2 = getAttr(attrs, "fill") ?? parseStyleProp(styleAttr, "fill") ?? state.fill;
-      if (width > 0 && height > 0) {
-        rects.push({ x, y, width, height, fill: fill2 });
-      }
-      continue;
-    }
-    const d = getAttr(attrs, "d") ?? polygonPointsToPath(name, attrs);
-    if (!d) continue;
-    const fill = getAttr(attrs, "fill") ?? parseStyleProp(styleAttr, "fill") ?? state.fill;
-    const stroke = getAttr(attrs, "stroke") ?? parseStyleProp(styleAttr, "stroke");
-    const sw = Number(getAttr(attrs, "stroke-width") ?? 0);
-    const own = parseTranslate(attrs);
-    paths.push({
-      d,
-      fill,
-      stroke,
-      strokeWidth: sw > 0 ? sw : void 0,
-      translateX: state.x + own.x,
-      translateY: state.y + own.y
-    });
-  }
-  return { viewBoxWidth, viewBoxHeight, rects, paths, texts };
-}
 function svgToOfdObjects(svg, box, allocId, resolveTextFontId) {
   const parsed = parseSvgVector(svg);
   if (!parsed) return [];
   const scaleX = box.widthMm / parsed.viewBoxWidth;
   const scaleY = box.heightMm / parsed.viewBoxHeight;
   const out = [];
-  const rectByColor = /* @__PURE__ */ new Map();
-  for (const r of parsed.rects) {
-    const rgb = parseCssColorToRgb(r.fill ?? "#000000");
-    if (!rgb) continue;
-    const key = rgb.join(",");
-    let bucket = rectByColor.get(key);
-    if (!bucket) {
-      bucket = { rgb, segs: [] };
-      rectByColor.set(key, bucket);
-    }
-    const rx = r.x * scaleX;
-    const ry = r.y * scaleY;
-    const rw = r.width * scaleX;
-    const rh = r.height * scaleY;
-    bucket.segs.push(
-      `M ${fmtMm(rx)} ${fmtMm(ry)} L ${fmtMm(rx + rw)} ${fmtMm(ry)} L ${fmtMm(rx + rw)} ${fmtMm(ry + rh)} L ${fmtMm(rx)} ${fmtMm(ry + rh)} C`
-    );
-  }
-  for (const bucket of rectByColor.values()) {
-    out.push({
-      kind: "path",
-      id: allocId(),
-      boundary: [box.xMm, box.yMm, box.widthMm, box.heightMm],
-      abbreviatedData: bucket.segs.join(" "),
-      fill: true,
-      stroke: false,
-      fillColorRgb: bucket.rgb
-    });
-  }
+  const bounds = (area) => area ? [box.xMm + area.x * scaleX, box.yMm + area.y * scaleY, area.width * scaleX, area.height * scaleY] : [box.xMm, box.yMm, box.widthMm, box.heightMm];
+  const alpha = (value) => value === void 0 ? void 0 : Math.round(value * 255);
+  const rects = parsed.rects.map((r) => ({
+    ...r,
+    scale: 1,
+    translateX: r.x,
+    translateY: r.y,
+    d: `M0 0 L${r.width} 0 L${r.width} ${r.height} L0 ${r.height} Z`
+  }));
   const pathByStyle = /* @__PURE__ */ new Map();
-  for (const p of parsed.paths) {
+  const shapes = [...rects, ...parsed.paths];
+  for (const p of shapes.flatMap((shape) => {
+    if (shape.stroke && shape.fill !== "none" && shape.fillOpacity !== shape.strokeOpacity) {
+      return [{ ...shape, stroke: void 0 }, { ...shape, fill: "none" }];
+    }
+    return [shape];
+  })) {
     const fillRgb = resolveSvgPaint(p.fill);
     const strokeRgb = resolveSvgPaint(p.stroke === void 0 ? "none" : p.stroke);
     if (!fillRgb && !strokeRgb) continue;
     const segments = flattenSvgPath(p.d);
     if (segments.length === 0) continue;
-    const lineWidthMm = strokeRgb && p.strokeWidth !== void 0 ? p.strokeWidth * Math.min(scaleX, scaleY) : void 0;
-    const key = `${fillRgb?.join(",") ?? "none"}|${strokeRgb?.join(",") ?? "none"}|${lineWidthMm ?? ""}`;
+    const scale = p.scale ?? 1;
+    const lineWidthMm = strokeRgb && p.strokeWidth !== void 0 ? p.strokeWidth * scale * Math.min(scaleX, scaleY) : void 0;
+    const opacity = alpha(fillRgb ? p.fillOpacity : p.strokeOpacity);
+    const key = `${opacity}|${JSON.stringify(p.clip)}|${fillRgb?.join(",") ?? "none"}|${strokeRgb?.join(",") ?? "none"}|${lineWidthMm ?? ""}`;
     let bucket = pathByStyle.get(key);
     if (!bucket) {
-      bucket = { fill: fillRgb, stroke: strokeRgb, lineWidthMm, segs: [] };
+      bucket = { alpha: opacity, clip: p.clip, fill: fillRgb, stroke: strokeRgb, lineWidthMm, segs: [] };
       pathByStyle.set(key, bucket);
     }
-    const translateX = p.translateX ?? 0;
-    const translateY = p.translateY ?? 0;
-    const mapX = (value) => (value + translateX) * scaleX;
-    const mapY = (value) => (value + translateY) * scaleY;
+    const translateX = (p.translateX ?? 0) - (p.clip?.x ?? 0);
+    const translateY = (p.translateY ?? 0) - (p.clip?.y ?? 0);
+    const mapX = (value) => (value * scale + translateX) * scaleX;
+    const mapY = (value) => (value * scale + translateY) * scaleY;
     for (const segment of segments) {
       if (segment.cmd === "Z") {
         bucket.segs.push("C");
@@ -1102,7 +957,8 @@ function svgToOfdObjects(svg, box, allocId, resolveTextFontId) {
     out.push({
       kind: "path",
       id: allocId(),
-      boundary: [box.xMm, box.yMm, box.widthMm, box.heightMm],
+      boundary: bounds(bucket.clip),
+      alpha: bucket.alpha,
       abbreviatedData: bucket.segs.join(" "),
       fill: bucket.fill !== void 0,
       stroke: bucket.stroke !== void 0,
@@ -1124,12 +980,13 @@ function svgToOfdObjects(svg, box, allocId, resolveTextFontId) {
     out.push({
       kind: "text",
       id: allocId(),
-      boundary: [box.xMm, box.yMm, box.widthMm, box.heightMm],
+      boundary: bounds(t3.clip),
+      alpha: alpha(t3.fillOpacity),
       fontId,
       sizeMm,
       fillColorRgb: rgb,
-      textX,
-      textY,
+      textX: textX - (t3.clip?.x ?? 0) * scaleX,
+      textY: textY - (t3.clip?.y ?? 0) * scaleY,
       text: t3.text,
       deltaX: estimateCharAdvancesMm(t3.text, sizeMm)
     });
