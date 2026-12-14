@@ -1,6 +1,6 @@
 {
   "approach": "A_PRIME",
-  "timestamp": "2026-12-13T14:49:20.399Z",
+  "timestamp": "2026-12-14T03:48:14.485Z",
   "readerOnly": false,
   "dpi": 144,
   "totals": {
@@ -15,12 +15,12 @@
       "id": "template-comprehensive-showcase",
       "category": "real",
       "title": "真实1：综合示例",
-      "ofdMs": 1251,
-      "pdfMs": 462,
+      "ofdMs": 1376,
+      "pdfMs": 488,
       "warningsCount": 0,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 9759606,
+        "fileSizeBytes": 9759608,
         "stats": {
           "pageCount": 2,
           "textCount": 85,
@@ -48,10 +48,10 @@
       },
       "pixelDiff": {
         "pageDiffs": [
-          2.424,
-          0.905
+          2.437,
+          0.882
         ],
-        "avgDiffPercent": 1.664
+        "avgDiffPercent": 1.659
       },
       "pass": true
     },
@@ -59,12 +59,12 @@
       "id": "template-dot-matrix-triplicate",
       "category": "real",
       "title": "真实2：针式三联单",
-      "ofdMs": 152,
-      "pdfMs": 89,
+      "ofdMs": 172,
+      "pdfMs": 98,
       "warningsCount": 0,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1128662,
+        "fileSizeBytes": 1128663,
         "stats": {
           "pageCount": 3,
           "textCount": 36,
@@ -92,11 +92,11 @@
       },
       "pixelDiff": {
         "pageDiffs": [
-          0.276,
-          0.02,
+          0.47,
+          0.019,
           0.077
         ],
-        "avgDiffPercent": 0.124
+        "avgDiffPercent": 0.189
       },
       "pass": true
     },
@@ -104,12 +104,12 @@
       "id": "template-multipage-mixed-orientation",
       "category": "real",
       "title": "真实3：多页混排",
-      "ofdMs": 128,
-      "pdfMs": 113,
+      "ofdMs": 141,
+      "pdfMs": 102,
       "warningsCount": 0,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1128409,
+        "fileSizeBytes": 1128410,
         "stats": {
           "pageCount": 3,
           "textCount": 100,
@@ -149,12 +149,12 @@
       "id": "template-pagination-edge",
       "category": "real",
       "title": "真实4：分页边界",
-      "ofdMs": 160,
-      "pdfMs": 141,
+      "ofdMs": 159,
+      "pdfMs": 149,
       "warningsCount": 4,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1133710,
+        "fileSizeBytes": 1133711,
         "stats": {
           "pageCount": 7,
           "textCount": 93,
@@ -223,7 +223,7 @@
       },
       "pixelDiff": {
         "pageDiffs": [
-          0.328,
+          0.326,
           0.292,
           0.128,
           0.037,
@@ -239,8 +239,8 @@
       "id": "template-payment-request",
       "category": "real",
       "title": "真实5：付款申请单",
-      "ofdMs": 129,
-      "pdfMs": 108,
+      "ofdMs": 135,
+      "pdfMs": 94,
       "warningsCount": 0,
       "audit": {
         "ok": true,
@@ -283,12 +283,12 @@
       "id": "template-purchase-receipt",
       "category": "real",
       "title": "真实6：采购收货单",
-      "ofdMs": 121,
-      "pdfMs": 93,
+      "ofdMs": 137,
+      "pdfMs": 85,
       "warningsCount": 2,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1125736,
+        "fileSizeBytes": 1125737,
         "stats": {
           "pageCount": 2,
           "textCount": 29,
@@ -316,10 +316,10 @@
       },
       "pixelDiff": {
         "pageDiffs": [
-          0.305,
-          0.388
+          0.304,
+          0.387
         ],
-        "avgDiffPercent": 0.347
+        "avgDiffPercent": 0.346
       },
       "pass": true
     },
@@ -327,8 +327,8 @@
       "id": "template-sampling-form",
       "category": "real",
       "title": "真实7：采样登记表",
-      "ofdMs": 131,
-      "pdfMs": 118,
+      "ofdMs": 143,
+      "pdfMs": 124,
       "warningsCount": 2,
       "audit": {
         "ok": true,
@@ -502,9 +502,9 @@
       },
       "pixelDiff": {
         "pageDiffs": [
-          0.744
+          0.604
         ],
-        "avgDiffPercent": 0.744
+        "avgDiffPercent": 0.604
       },
       "pass": true
     },
@@ -512,12 +512,12 @@
       "id": "template-unified-font-pagination",
       "category": "real",
       "title": "真实8：统一字体分页",
-      "ofdMs": 190,
-      "pdfMs": 164,
+      "ofdMs": 198,
+      "pdfMs": 165,
       "warningsCount": 3,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1148471,
+        "fileSizeBytes": 1148470,
         "stats": {
           "pageCount": 2,
           "textCount": 85,
@@ -545,10 +545,10 @@
       },
       "pixelDiff": {
         "pageDiffs": [
-          0.743,
-          0.905
+          0.709,
+          0.882
         ],
-        "avgDiffPercent": 0.824
+        "avgDiffPercent": 0.795
       },
       "pass": true
     },
@@ -556,12 +556,12 @@
       "id": "template-health-report",
       "category": "real",
       "title": "真实9：健康体检报告",
-      "ofdMs": 148,
-      "pdfMs": 116,
+      "ofdMs": 142,
+      "pdfMs": 121,
       "warningsCount": 3,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1128348,
+        "fileSizeBytes": 1128347,
         "stats": {
           "pageCount": 2,
           "textCount": 101,
@@ -630,10 +630,10 @@
       },
       "pixelDiff": {
         "pageDiffs": [
-          0.323,
-          0.534
+          0.324,
+          0.531
         ],
-        "avgDiffPercent": 0.428
+        "avgDiffPercent": 0.427
       },
       "pass": true
     },
@@ -641,12 +641,12 @@
       "id": "synth-cjk-wrap-surrogate",
       "category": "synthetic",
       "title": "合成1：中英混排自动换行与代理对码点",
-      "ofdMs": 114,
-      "pdfMs": 69,
+      "ofdMs": 124,
+      "pdfMs": 75,
       "warningsCount": 0,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1123599,
+        "fileSizeBytes": 1123600,
         "stats": {
           "pageCount": 1,
           "textCount": 5,
@@ -684,12 +684,12 @@
       "id": "synth-table-multipage-dashed",
       "category": "synthetic",
       "title": "合成2：跨页表格与虚线/实线边框",
-      "ofdMs": 120,
+      "ofdMs": 128,
       "pdfMs": 65,
       "warningsCount": 0,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1128722,
+        "fileSizeBytes": 1128721,
         "stats": {
           "pageCount": 2,
           "textCount": 95,
@@ -717,10 +717,10 @@
       },
       "pixelDiff": {
         "pageDiffs": [
-          1.959,
-          1.39
+          1.957,
+          1.389
         ],
-        "avgDiffPercent": 1.675
+        "avgDiffPercent": 1.673
       },
       "pass": true
     },
@@ -728,12 +728,12 @@
       "id": "synth-barcode-qrcode",
       "category": "synthetic",
       "title": "合成3：条码与二维码 SVG 矢量化（检验 C 闭合）",
-      "ofdMs": 116,
-      "pdfMs": 54,
+      "ofdMs": 128,
+      "pdfMs": 56,
       "warningsCount": 0,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1128128,
+        "fileSizeBytes": 1128129,
         "stats": {
           "pageCount": 1,
           "textCount": 2,
@@ -761,9 +761,9 @@
       },
       "pixelDiff": {
         "pageDiffs": [
-          0.235
+          0.229
         ],
-        "avgDiffPercent": 0.235
+        "avgDiffPercent": 0.229
       },
       "pass": true
     },
@@ -771,8 +771,8 @@
       "id": "synth-svg-path-arcs",
       "category": "synthetic",
       "title": "合成4：SVG 复杂路径（圆弧/贝塞尔/闭合）",
-      "ofdMs": 125,
-      "pdfMs": 49,
+      "ofdMs": 114,
+      "pdfMs": 40,
       "warningsCount": 0,
       "audit": {
         "ok": true,
@@ -814,12 +814,12 @@
       "id": "synth-images-opacity",
       "category": "synthetic",
       "title": "合成5：PNG 图片与透明度 Alpha",
-      "ofdMs": 113,
-      "pdfMs": 43,
+      "ofdMs": 118,
+      "pdfMs": 41,
       "warningsCount": 0,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1123442,
+        "fileSizeBytes": 1123441,
         "stats": {
           "pageCount": 1,
           "textCount": 1,
@@ -857,12 +857,12 @@
       "id": "synth-rotation-watermark",
       "category": "synthetic",
       "title": "合成6：旋转元素 90/180/270 与水印",
-      "ofdMs": 108,
+      "ofdMs": 115,
       "pdfMs": 40,
       "warningsCount": 0,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1123198,
+        "fileSizeBytes": 1123199,
         "stats": {
           "pageCount": 1,
           "textCount": 4,
@@ -900,12 +900,12 @@
       "id": "synth-rounded-dashed-card",
       "category": "synthetic",
       "title": "合成7：圆角卡片与点虚线边框",
-      "ofdMs": 105,
-      "pdfMs": 39,
+      "ofdMs": 113,
+      "pdfMs": 40,
       "warningsCount": 0,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1123237,
+        "fileSizeBytes": 1123236,
         "stats": {
           "pageCount": 1,
           "textCount": 1,
@@ -943,12 +943,12 @@
       "id": "synth-mixed-paper",
       "category": "synthetic",
       "title": "合成8：多页混纸型宿主分页",
-      "ofdMs": 105,
+      "ofdMs": 132,
       "pdfMs": 0,
       "warningsCount": 0,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1123593,
+        "fileSizeBytes": 1123592,
         "stats": {
           "pageCount": 2,
           "textCount": 2,
