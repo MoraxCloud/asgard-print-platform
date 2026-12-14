@@ -2,12 +2,13 @@
 
 import { registerElementPlugin } from '../element-plugin-registry.js'
 import { LAYOUT_CONTAINER_PLUGIN } from './layout-container.js'
+import { LOOP_CONTAINER_PLUGIN } from './loop-container.js'
 
 let disposers: Array<() => void> = []
 
 export function ensureBuiltinContainerPlugins(): void {
   if (disposers.length) return
-  disposers = [registerElementPlugin(LAYOUT_CONTAINER_PLUGIN)]
+  disposers = [registerElementPlugin(LAYOUT_CONTAINER_PLUGIN), registerElementPlugin(LOOP_CONTAINER_PLUGIN)]
 }
 
 export function resetBuiltinContainerPlugins(): void {

@@ -245,6 +245,12 @@ export type {
   LayoutFlowConfig,
   LayoutPlacement,
 } from './designer/plugins/layout-container.js'
+export {
+  LOOP_CONTAINER_PLUGIN,
+  computeLoopCapacity,
+  layoutLoopItems,
+} from './designer/plugins/loop-container.js'
+export type { LoopCapacityInput } from './designer/plugins/loop-container.js'
 export { ensureBuiltinContainerPlugins } from './designer/plugins/builtin-containers.js'
 
 // 导出插件注册表（浏览器侧导出 Excel/Word 等；状态同样挂在 globalThis 上跨 bundle 单实例）
