@@ -172,6 +172,11 @@ async function main() {
         const baselineBytes = c.format === 'pdf' ? printBytes : printBaselineBytes.get(baselineKey)
         if (!baselineBytes) {
           entry.a7 = { status: 'skipped', reason: '同场景打印基线未生成（OFD 用例需同时运行对应 PDF 用例）' }
+          a7Problems.push({
+            caseId: c.caseId,
+            assert: 'A7',
+            message: 'A7 缺少同场景打印基线；OFD 用例必须与对应 PDF 用例一起运行',
+          })
         } else {
           const directPngs = c.format === 'pdf' && directBytes
             ? (await readAndRenderPdf(page, directBytes, baseUrl, opts.a7Dpi)).map(p => p.pngBuffer)

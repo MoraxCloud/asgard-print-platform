@@ -72,6 +72,7 @@ async function main() {
         const sFooters = st.footers.join(',')
         const bFooters = bt.footers.join(',')
         if (bFooters && sFooters !== bFooters) problems.push(`第 ${i + 1} 页页脚不一致：服务端「${sFooters}」/ 打印「${bFooters}」`)
+        if (bt.chars > 0 && st.chars < bt.chars) problems.push(`第 ${i + 1} 页文字数量减少：服务端 ${st.chars} 字 / 打印 ${bt.chars} 字`)
         if (st.chars > 20 && st.items > st.chars * 0.8) problems.push(`第 ${i + 1} 页文字逐字退化：${st.items} 条 / ${st.chars} 字`)
         if (bt.items > 0 && st.items === 0) problems.push(`第 ${i + 1} 页服务端无文字，打印有 ${bt.items} 条`)
         if (st.dominantTransform !== bt.dominantTransform) {
@@ -106,8 +107,9 @@ async function main() {
   }
   writeFileSync(join(REPORTS_DIR, 'l5-server.json'), JSON.stringify(summary, null, 2) + '\n')
   const failed = results.filter(r => r.status === 'fail').length
-  console.log(`[l5] 汇总：通过 ${results.filter(r => r.status === 'pass').length}/${results.length}，失败 ${failed}，跳过 ${results.filter(r => r.status === 'skipped').length}`)
-  process.exit(failed ? 1 : 0)
+  const skipped = results.filter(r => r.status === 'skipped').length
+  console.log(`[l5] 汇总：通过 ${results.filter(r => r.status === 'pass').length}/${results.length}，失败 ${failed}，跳过 ${skipped}`)
+  process.exit(failed || skipped ? 1 : 0)
 }
 
 main().catch(err => {

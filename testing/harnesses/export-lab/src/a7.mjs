@@ -17,7 +17,7 @@ export const A7_DEFAULTS = {
   noiseFloorMm2: 0.5,
   offsetLimitMm: 5,
   inkThreshold: 250,
-  /** 质心偏移只对紧凑差异域有意义；超过该包围盒对角线的宽域单独计数，不参与偏移判红。 */
+  /** 宽域仅用于诊断计数；偏移判红仍严格适用于所有匹配域。 */
   maxBlobDiagonalMm: 40,
 }
 
@@ -230,9 +230,8 @@ export function comparePagePng(basePng, artifactPng, opts = {}) {
 
   const sorted = offsets.map(x => x.offsetMm).sort((a, b) => a - b)
   const maxOffsetMm = sorted.length ? sorted[sorted.length - 1] : 0
-  const compactOffsets = offsets.filter(x => x.diagonalMm <= o.maxBlobDiagonalMm)
-  const offsetViolations = compactOffsets.filter(x => x.offsetMm > o.offsetLimitMm).length
-  const wideBlobs = offsets.length - compactOffsets.length
+  const offsetViolations = offsets.filter(x => x.offsetMm > o.offsetLimitMm).length
+  const wideBlobs = offsets.filter(x => x.diagonalMm > o.maxBlobDiagonalMm).length
   const missingRegions = baseRegions.length - offsets.length
   const addedRegions = artifactRegions.length - offsets.length
   const verdict = offsetViolations > 0
@@ -293,7 +292,7 @@ export function comparePagePng(basePng, artifactPng, opts = {}) {
     missingAreaMm2: Number((missingAreaPx * pxToMm * pxToMm).toFixed(3)),
     addedAreaMm2: Number((addedAreaPx * pxToMm * pxToMm).toFixed(3)),
     minMatchIoU: offsets.length ? Number(Math.min(...offsets.map(x => x.iou)).toFixed(3)) : null,
-    topOffsets: compactOffsets
+    topOffsets: offsets
       .filter(x => x.offsetMm > o.offsetLimitMm)
       .sort((a, b) => b.offsetMm - a.offsetMm)
       .slice(0, 5)
