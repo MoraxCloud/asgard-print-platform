@@ -163,6 +163,13 @@ Vue 3 门面同名 props：`theme="dark"` + `:theme-config="{ overrides: { ... }
 
 `showPreview` / `showSave` 控制工具栏「预览 / 保存」按钮显隐，默认显示，置 `false` 隐藏（Vue 3 门面同名 props）。隐藏只影响按钮出图：`save()` 方法、`save` / `preview` 事件照常可用，宿主可接管打印与预览业务逻辑。
 
+## 容器与嵌套编辑
+
+- 属性台按当前选择作用域工作：选中嵌套子元素时写回其真实路径（`nestedSelection`），根祖先同时保持选中；选择变更不置脏。
+- 支持拖放到容器落点、表格叶子格与循环容器互转、嵌套子树复制粘贴；插行 / 删除 / 合并 / 拆分等结构操作会清空或重定位失效路径。
+- 容器 UI 由插件经 `defineElementUI` 提供（见 `@worm-print-platform/plugin-kit`），画布只提供通用递归渲染、命中与结构守卫。
+- 规格：[容器与嵌套统一设计](../../docs/superpowers/specs/2026-12-14-container-nesting-unified-design.md)。
+
 ## 统一元素注册表
 
 内置元素与第三方插件**同权**：

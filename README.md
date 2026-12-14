@@ -30,6 +30,7 @@
 - 🔗 **同构渲染管线** — 同一份模板与数据，浏览器预览、服务端 PDF、桌面客户端静默打印三条链路产出完全一致
 - ⚡ **表达式引擎** — 自研词法/语法/安全求值器，支持 `formatMoney` / `sum` / `concat` 等内置函数
 - 🧾 **专业版式能力** — 表格分页、重复表头、小计/汇总、合并单元格、连续纸、拼版（多标签铺满 A4）、水印
+- 🧱 **容器与嵌套** — `layoutContainer` 流式布局容器与 `loopContainer` 循环容器；表格单元格可放叶子或一个循环容器，页面三区与布局容器可嵌一层循环容器，固定深度不开放任意递归。见[设计文档](docs/superpowers/specs/2026-12-14-container-nesting-unified-design.md)与[实施计划](docs/superpowers/plans/2026-12-14-container-nesting-unified.md)。
 - 📊 **可选 ECharts** — SVG SSR 图表元素包，十类图表设计态可配置
 - 🤖 **MCP / AI 友好** — 桌面客户端提供 MCP 工具，AI Agent 可实时读写画布、生成校验模板
 
