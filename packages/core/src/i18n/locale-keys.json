@@ -713,6 +713,7 @@
   "table.k479",
   "table.lastColumn",
   "table.lastRow",
+  "table.nestedCellStructure",
   "table.partialOverlap",
   "table.subtotalAfterData",
   "table.subtotalBeforeData",

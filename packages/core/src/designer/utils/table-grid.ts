@@ -102,6 +102,8 @@ export function syncGridRows(o: GridOptions, edited?: CellRect): void {
       const cell = template[gridColumn(c, prefix, group)]!
       return { ...JSON.parse(JSON.stringify(cell)) as TableCell, id }
     })
+    // 网格行是纯展示结构：同步模板时不允许把嵌套子元素带进网格行
+    if (row.type === 'grid') for (const cell of row.cells) delete (cell as { children?: unknown }).children
   }
 }
 

@@ -737,3 +737,12 @@ describe('scaleTableMatrix 表格整体缩放', () => {
     expect(tailOnLast).toBe(true)
   })
 })
+
+describe('嵌套子元素的结构守卫', () => {
+  it('含子元素的单元格禁止合并/拆分', () => {
+    const rows = makeRows(1, 2)
+    rows[0]!.cells[0]!.children = [{ id: 't', type: 'text', options: {} } as never]
+    expect(() => mergeCells(rows, { r1: 0, c1: 0, r2: 0, c2: 1 })).toThrow(/子元素/)
+    expect(() => splitCells(rows, { r1: 0, c1: 0, r2: 0, c2: 0 })).toThrow(/子元素/)
+  })
+})

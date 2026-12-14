@@ -583,7 +583,7 @@ function executeMatrix(
   ctx.store.recordHistory()
   run(rows, cols)
   syncGridRows(ctx.real.options, ctx.selection ?? undefined)
-  ctx.store.setTableSelection(null) // 结构变化后选区坐标失效，清空
+  ctx.store.resetSelection() // 结构变化后旧 ElementPath / 单元格坐标都会失效，清空
   syncTableElementSize(ctx.real.options)
   ctx.store.emit()
   return true
