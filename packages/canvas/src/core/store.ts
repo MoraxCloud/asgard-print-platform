@@ -12,7 +12,7 @@ import {
 import { createDefaultTemplate } from './default-template'
 
 import { t } from '@worm-print-platform/core/i18n'
-import { resolveElementAutoWidthMm } from '@worm-print-platform/core'
+import { resolveElementAutoWidthMm, stripRuntimeOptionFields } from '@worm-print-platform/core'
 
 /** 自动宽度投影（§5.3）：autoWidth 且内容非空时按 Core 结算写回 options.width；空内容/非自动跳过。 */
 function projectAutoWidth(el: RuntimeElement): void {
@@ -687,11 +687,13 @@ export class DesignerStore {
     const pages = this.pages.map(serializePage)
     // 多页 wrapper 与 Vue 3 轨同形：`{ version: 1, pages }`，单页直接导出页对象
     const single = pages.length === 1 ? pages[0] : { version: 1, pages }
-    return JSON.stringify(single)
+    // 绑定期写入的运行时字段（循环项等）不得进入模板 JSON
+    return JSON.stringify(stripRuntimeOptionFields(single))
   }
 
   loadTemplate(input: TemplateData | MultiPageTemplateData) {
-    this.pages = resolveInitialPages(input)
+    // 导入即剥离：旧文件里残留的运行时字段不进入编辑态
+    this.pages = resolveInitialPages(stripRuntimeOptionFields(input))
     this.activePageIndex = 0
     this.resetSelection()
     // Vue 3 轨的 loadTemplate 只在装载后压一个检查点（装载前的模板不可撤销），
