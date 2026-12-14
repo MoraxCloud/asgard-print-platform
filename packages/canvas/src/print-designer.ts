@@ -52,6 +52,7 @@ import { hydrateCodes } from './shell/code'
 import { renderLeftPanel, renderPageTabs, renderStatusBar } from './shell/panels'
 import { renderPropertyPanel } from './shell/property-panel'
 import { disposeAllElementUI } from './shell/plugin-ui'
+import { installContainerUIs } from './plugins/containers/ui'
 import { abortTableColResize, renderTableContextMenu } from './shell/table'
 import type { TableMenuState } from './shell/table'
 import { renderExpressionEditor, normalizeFieldDisplay } from './shell/expression-editor'
@@ -67,6 +68,9 @@ import type { ShellCtx, ShellState } from './shell/controls'
 import { drawRuler } from './shell/ruler'
 import type { RulerGeom } from './shell/ruler'
 import designerCss from './styles/designer.css?inline'
+
+// 内置容器（布局 / 循环）的插件设计器 UI：画布空壳 + 属性台行的统一注册。
+installContainerUIs()
 
 const RULER_THICK = 20
 

@@ -44,7 +44,7 @@ import {
 } from '@worm-print-platform/core'
 import type { ElementPath, ElementPathStep, PrintFontDeclaration } from '@worm-print-platform/core'
 import { h } from '../core/h'
-import { getPluginElement } from '../core/plugin'
+import { getCanvasElementUI } from '../core/plugin'
 import {
   getElementDefinition, registerElementRenderers,
 } from '../core/element-definitions'
@@ -451,14 +451,14 @@ function content(el: RuntimeElement, designMode: boolean, host?: ContentHost) {
   const renderer = getElementDefinition(type)?.renderContent
   if (renderer) return renderer(el, designMode, host)
   // 插件元素：优先消费 plugin-kit 的框架无关画布渲染；未注册 UI 仍按类型名占位
-  const pluginEl = getPluginElement(type)
-  if (!pluginEl) return h('div', { text: type })
+  const ui = getCanvasElementUI(type)
+  if (!ui) return h('div', { text: type })
   const box = document.createElement('div')
   box.className = 'plugin-kit-canvas'
   box.style.width = '100%'
   box.style.height = '100%'
   try {
-    mountElementUIResult(`canvas:${el.id}`, pluginEl.ui.renderCanvas({
+    mountElementUIResult(`canvas:${el.id}`, ui.renderCanvas({
       element: el,
       // 宿主注入真实业务数据时优先用之，未注入维持历史口径（内置 demo 数据）
       data: host?.designData?.length ? host.designData : [DEFAULT_DEMO_DATA],
