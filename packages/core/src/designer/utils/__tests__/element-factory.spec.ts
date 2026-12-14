@@ -86,6 +86,23 @@ describe('findBlockedElementPaths 路径口径', () => {
     ])
   })
 
+  it('嵌套容器：路径追加在所属顶层元素之后（children / itemTemplate / 单元格 children）', () => {
+    expect(findBlockedElementPaths({
+      paperSize: 'A4', margins: {},
+      elements: [
+        { id: 'l1', type: 'layoutContainer', options: { children: [{ id: 'h1', type: 'html' }] } },
+        { id: 'lp1', type: 'loopContainer', options: { itemTemplate: [{ id: 'h2', printElementType: { type: 'html' } }] } },
+        { id: 'tb', type: 'table', options: { tableRows: [{ id: 'r', type: 'data', height: 5, cells: [
+          { id: 'c1', formatter: '', children: [{ id: 'h3', type: 'html' }] },
+        ] }] } },
+      ],
+    })).toEqual([
+      'elements[0].children[h1].type',
+      'elements[1].itemTemplate[h2].type',
+      'elements[2].tableRows[0].cells[0].children[h3].type',
+    ])
+  })
+
   it('无封禁元素返回空数组', () => {
     expect(findBlockedElementPaths({ paperSize: 'A4', margins: {}, elements: [okEl] })).toEqual([])
   })

@@ -127,7 +127,7 @@ export function forEachNestedElement<E extends NestedElementLike>(
   const walk = (el: E, path: ElementPath): void => {
     visit(el, path)
     if (elementType(el) === 'table') {
-      const rows = (el.options as any).tableRows
+      const rows = (el.options as any)?.tableRows
       if (Array.isArray(rows)) {
         rows.forEach((row: any, rowIndex: number) => {
           if (!Array.isArray(row?.cells)) return
@@ -140,13 +140,13 @@ export function forEachNestedElement<E extends NestedElementLike>(
         })
       }
     }
-    const children = (el.options as any).children
+    const children = (el.options as any)?.children
     if (Array.isArray(children)) {
       for (const child of children as E[]) {
         walk(child, { rootId: path.rootId, steps: [...path.steps, { relation: 'children', id: child.id }] })
       }
     }
-    const itemTemplate = (el.options as any).itemTemplate
+    const itemTemplate = (el.options as any)?.itemTemplate
     if (Array.isArray(itemTemplate)) {
       for (const child of itemTemplate as E[]) {
         walk(child, { rootId: path.rootId, steps: [...path.steps, { relation: 'itemTemplate', id: child.id }] })
