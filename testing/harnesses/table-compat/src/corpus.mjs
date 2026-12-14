@@ -49,6 +49,23 @@ export function loadRealTemplate(name) {
   return Array.isArray(json.pages) ? json.pages[0] : json
 }
 
+/** A7 用完整模板文件（多页示例保留 pages 包装，不做第一页截断）。 */
+export function loadFullTemplate(name) {
+  return JSON.parse(readFileSync(resolve(ROOT, 'demos/templates', name), 'utf8'))
+}
+
+/** A7 容器示例的统一示例数据，与模板里的占位字段一一对应。 */
+export const CONTAINER_EXAMPLE_DATA = {
+  title: '容器分页示例',
+  subtitle: '容器嵌套演示',
+  date: '2026-12-15',
+  signer: '张三',
+  company: '示例公司',
+  items: ['甲', '乙', '丙', '丁', '戊', '己'].map((name, i) => ({ name, price: (i + 1) * 10 })),
+  rows: Array.from({ length: 60 }, (_, i) => ({ seq: i + 1, name: `行${i + 1}`, count: i + 1, note: i % 2 ? '偶数行' : '奇数行' })),
+  total: 60,
+}
+
 export function buildCases() {
   const list = fixtures.loopList
   const rows = fixtures.tableRows
@@ -108,6 +125,9 @@ export function buildCases() {
       { id: 'table-paging', group: 'A4', template: pagingTemplate, printData: { rows }, tableId: 'paging-table' },
       { id: 'cell-child', group: 'A5', template: cellChildTemplate, printData: { rows }, marker: 'CHILD-IN-CELL' },
       { id: 'path-ops', group: 'A6', template: pathTemplate },
+      { id: 'container-one-page-multi', group: 'A7', kind: 'single', template: loadRealTemplate('template-loop-page-multi.json'), printData: CONTAINER_EXAMPLE_DATA },
+      { id: 'container-pagination', group: 'A7', kind: 'single', template: loadRealTemplate('template-container-pagination.json'), printData: CONTAINER_EXAMPLE_DATA, tableId: 'ex-rows-table' },
+      { id: 'container-multipage', group: 'A7', kind: 'multipage', template: loadFullTemplate('template-container-multipage.json'), printData: CONTAINER_EXAMPLE_DATA },
     ],
   }
 }

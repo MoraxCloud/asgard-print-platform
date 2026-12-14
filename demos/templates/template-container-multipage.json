@@ -1,0 +1,392 @@
+{
+  "version": 1,
+  "pages": [
+    {
+      "unit": "mm",
+      "paperSize": "A4",
+      "orientation": "portrait",
+      "name": "封面",
+      "margins": {
+        "top": 20,
+        "right": 15,
+        "bottom": 15,
+        "left": 15
+      },
+      "header": {
+        "height": 0,
+        "elements": []
+      },
+      "footer": {
+        "height": 10,
+        "elements": [
+          {
+            "id": "mp-cover-footer",
+            "type": "text",
+            "options": {
+              "left": 0,
+              "top": 0,
+              "width": 180,
+              "height": 8,
+              "formatter": "第 {pageIndex} 页 / 共 {totalPages} 页",
+              "fontSize": 8,
+              "textAlign": "center",
+              "verticalAlign": "middle"
+            },
+            "printElementType": {
+              "type": "text"
+            }
+          }
+        ]
+      },
+      "elements": [
+        {
+          "id": "mp-cover-box",
+          "type": "layoutContainer",
+          "options": {
+            "left": 10,
+            "top": 60,
+            "width": 160,
+            "height": 70,
+            "direction": "column",
+            "wrap": false,
+            "gap": 6,
+            "padding": 6,
+            "overflow": "hidden",
+            "children": [
+              {
+                "id": "mp-cover-title",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 0,
+                  "width": 148,
+                  "height": 16,
+                  "formatter": "{title}",
+                  "fontSize": 22,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "printElementType": {
+                  "type": "text"
+                }
+              },
+              {
+                "id": "mp-cover-sub",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 0,
+                  "width": 148,
+                  "height": 10,
+                  "formatter": "{subtitle}",
+                  "fontSize": 12,
+                  "textAlign": "center"
+                },
+                "printElementType": {
+                  "type": "text"
+                }
+              },
+              {
+                "id": "mp-cover-date",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 0,
+                  "width": 148,
+                  "height": 8,
+                  "formatter": "{date}",
+                  "fontSize": 10,
+                  "textAlign": "center",
+                  "color": "#666666"
+                },
+                "printElementType": {
+                  "type": "text"
+                }
+              }
+            ]
+          },
+          "printElementType": {
+            "type": "layoutContainer"
+          }
+        }
+      ]
+    },
+    {
+      "unit": "mm",
+      "paperSize": "A4",
+      "orientation": "portrait",
+      "name": "列表",
+      "margins": {
+        "top": 12,
+        "right": 10,
+        "bottom": 12,
+        "left": 10
+      },
+      "header": {
+        "height": 10,
+        "elements": [
+          {
+            "id": "mp-list-header",
+            "type": "text",
+            "options": {
+              "left": 0,
+              "top": 0,
+              "width": 190,
+              "height": 8,
+              "formatter": "明细列表",
+              "fontSize": 12,
+              "verticalAlign": "middle"
+            },
+            "printElementType": {
+              "type": "text"
+            }
+          }
+        ]
+      },
+      "footer": {
+        "height": 10,
+        "elements": [
+          {
+            "id": "mp-list-footer",
+            "type": "text",
+            "options": {
+              "left": 0,
+              "top": 0,
+              "width": 190,
+              "height": 8,
+              "formatter": "第 {pageIndex} 页 / 共 {totalPages} 页",
+              "fontSize": 8,
+              "textAlign": "center",
+              "verticalAlign": "middle"
+            },
+            "printElementType": {
+              "type": "text"
+            }
+          }
+        ]
+      },
+      "elements": [
+        {
+          "id": "mp-list-loop",
+          "type": "loopContainer",
+          "options": {
+            "left": 0,
+            "top": 0,
+            "width": 190,
+            "height": 120,
+            "dataSource": "items",
+            "wrap": true,
+            "itemWidth": 60,
+            "itemHeight": 18,
+            "itemGapX": 5,
+            "itemGapY": 4,
+            "padding": 2,
+            "itemTemplate": [
+              {
+                "id": "mp-list-name",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 0,
+                  "width": 58,
+                  "height": 8,
+                  "formatter": "{name}",
+                  "fontSize": 10
+                },
+                "printElementType": {
+                  "type": "text"
+                }
+              },
+              {
+                "id": "mp-list-price",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 8,
+                  "width": 58,
+                  "height": 8,
+                  "formatter": "{price} 元",
+                  "fontSize": 9,
+                  "color": "#666666"
+                },
+                "printElementType": {
+                  "type": "text"
+                }
+              }
+            ]
+          },
+          "printElementType": {
+            "type": "loopContainer"
+          }
+        }
+      ]
+    },
+    {
+      "unit": "mm",
+      "paperSize": "A4",
+      "orientation": "portrait",
+      "name": "网格",
+      "margins": {
+        "top": 12,
+        "right": 10,
+        "bottom": 12,
+        "left": 10
+      },
+      "header": {
+        "height": 10,
+        "elements": [
+          {
+            "id": "mp-grid-header",
+            "type": "text",
+            "options": {
+              "left": 0,
+              "top": 0,
+              "width": 190,
+              "height": 8,
+              "formatter": "标签网格",
+              "fontSize": 12,
+              "verticalAlign": "middle"
+            },
+            "printElementType": {
+              "type": "text"
+            }
+          }
+        ]
+      },
+      "footer": {
+        "height": 10,
+        "elements": [
+          {
+            "id": "mp-grid-footer",
+            "type": "text",
+            "options": {
+              "left": 0,
+              "top": 0,
+              "width": 190,
+              "height": 8,
+              "formatter": "第 {pageIndex} 页 / 共 {totalPages} 页",
+              "fontSize": 8,
+              "textAlign": "center",
+              "verticalAlign": "middle"
+            },
+            "printElementType": {
+              "type": "text"
+            }
+          }
+        ]
+      },
+      "elements": [
+        {
+          "id": "mp-grid-box",
+          "type": "layoutContainer",
+          "options": {
+            "left": 0,
+            "top": 0,
+            "width": 190,
+            "height": 60,
+            "direction": "row",
+            "wrap": true,
+            "gap": 4,
+            "padding": 2,
+            "overflow": "hidden",
+            "children": [
+              {
+                "id": "mp-grid-1",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 0,
+                  "width": 28,
+                  "height": 12,
+                  "formatter": "格一",
+                  "textAlign": "center"
+                },
+                "printElementType": {
+                  "type": "text"
+                }
+              },
+              {
+                "id": "mp-grid-2",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 0,
+                  "width": 28,
+                  "height": 12,
+                  "formatter": "格二",
+                  "textAlign": "center"
+                },
+                "printElementType": {
+                  "type": "text"
+                }
+              },
+              {
+                "id": "mp-grid-3",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 0,
+                  "width": 28,
+                  "height": 12,
+                  "formatter": "格三",
+                  "textAlign": "center"
+                },
+                "printElementType": {
+                  "type": "text"
+                }
+              },
+              {
+                "id": "mp-grid-4",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 0,
+                  "width": 28,
+                  "height": 12,
+                  "formatter": "格四",
+                  "textAlign": "center"
+                },
+                "printElementType": {
+                  "type": "text"
+                }
+              },
+              {
+                "id": "mp-grid-5",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 0,
+                  "width": 28,
+                  "height": 12,
+                  "formatter": "格五",
+                  "textAlign": "center"
+                },
+                "printElementType": {
+                  "type": "text"
+                }
+              },
+              {
+                "id": "mp-grid-6",
+                "type": "text",
+                "options": {
+                  "left": 0,
+                  "top": 0,
+                  "width": 28,
+                  "height": 12,
+                  "formatter": "格六",
+                  "textAlign": "center"
+                },
+                "printElementType": {
+                  "type": "text"
+                }
+              }
+            ]
+          },
+          "printElementType": {
+            "type": "layoutContainer"
+          }
+        }
+      ]
+    }
+  ]
+}

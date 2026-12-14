@@ -147,3 +147,88 @@ export async function assertA6({ core, c }) {
   }
   return result('PASS', '删除/合并/拆分后的路径解析符合预期', { mergedIds })
 }
+
+/** A7：容器嵌套示例（demos/templates）的真实渲染判据：一页多个 / 分页 / 多页。 */
+export async function assertA7({ core, c }) {
+  if (c.kind === 'multipage') return assertA7Multipage(core, c)
+
+  const { bound, pages, html } = render(core, c.template, c.printData)
+  const count = (needle) => html.split(needle).length - 1
+
+  if (c.id === 'container-one-page-multi') {
+    const metrics = { pages: pages.length }
+    if (pages.length !== 1) return result('FAIL', `一页多个示例应只占一页，实际 ${pages.length} 页`, metrics)
+    const items = count('data-loop-index="')
+    metrics.items = items
+    if (items !== c.printData.items.length) {
+      return result('FAIL', `循环项渲染 ${items} 个 ≠ 期望 ${c.printData.items.length}`, metrics)
+    }
+    if (!html.includes(c.printData.items[0].name)) {
+      return result('FAIL', '循环项文本未插值', metrics)
+    }
+    const lefts = [...html.matchAll(/class="print-loop-item"[^>]*left:([\d.]+)mm/g)].map(m => Number(m[1]))
+    const columns = new Set(lefts).size
+    metrics.columns = columns
+    if (columns < 2) return result('FAIL', `循环项未形成多列（distinct left = ${columns}）`, metrics)
+    const missingTags = ['标签一', '标签二', '标签三', '标签四', '标签五', '标签六'].filter(t => !html.includes(t))
+    if (missingTags.length) return result('FAIL', `布局容器子元素缺失：${missingTags.join(',')}`, metrics)
+    return result('PASS', `一页内 ${items} 个循环项（${columns} 列）与 6 个布局子元素全部渲染`, metrics)
+  }
+
+  if (c.id === 'container-pagination') {
+    const metrics = { pages: pages.length }
+    if (pages.length < 2) return result('FAIL', `分页示例未跨页（只有 ${pages.length} 页）`, metrics)
+    const headerCopies = count(c.printData.title)
+    const footerCopies = count(c.printData.company)
+    const counters = count(' 页 / 共 ')
+    metrics.headerCopies = headerCopies
+    metrics.footerCopies = footerCopies
+    if (headerCopies !== pages.length) return result('FAIL', `页眉容器文本出现 ${headerCopies} 次 ≠ 页数 ${pages.length}`, metrics)
+    if (footerCopies !== pages.length) return result('FAIL', `页脚容器文本出现 ${footerCopies} 次 ≠ 页数 ${pages.length}`, metrics)
+    if (counters !== pages.length) return result('FAIL', `页码文本出现 ${counters} 次 ≠ 页数 ${pages.length}`, metrics)
+    if (!html.includes(`共 ${pages.length} 页`)) return result('FAIL', '总页数未写入页码文本', metrics)
+    const table = findElement(bound.elements, c.tableId)
+    const rows = table.options._renderRows ?? []
+    const dataStart = Number(table.options._dataStartIdx ?? 0)
+    const ranges = sliceDataRanges(pages, c.tableId, dataStart, rows.length)
+    const seen = new Map()
+    for (const [start, end] of ranges) for (let i = start; i < end; i++) seen.set(i, (seen.get(i) ?? 0) + 1)
+    const expected = rows.length - dataStart
+    const missing = [...Array(expected)].map((_, i) => i + dataStart).filter(i => !seen.has(i))
+    const duplicated = [...seen].filter(([, n]) => n > 1).map(([i]) => i)
+    metrics.expectedRows = expected
+    if (missing.length || duplicated.length) {
+      return result('FAIL', '表格数据行跨页有重复或丢失', { ...metrics, missing: missing.slice(0, 5), duplicated: duplicated.slice(0, 5) })
+    }
+    const tablePages = pages.filter(p => p.sections.some(s => s.type === 'table-slice')).length
+    const tableFooterCopies = count('合计')
+    const lastPageAt = html.lastIndexOf('class="print-page')
+    const footerAt = html.indexOf('合计')
+    metrics.tablePages = tablePages
+    metrics.tableFooterCopies = tableFooterCopies
+    if (tableFooterCopies !== 1) return result('FAIL', `表脚应只在末页出现一次，实际 ${tableFooterCopies} 次`, metrics)
+    if (lastPageAt < 0 || footerAt < lastPageAt) return result('FAIL', '表脚不在末页', metrics)
+    return result('PASS', `${expected} 个数据行跨 ${pages.length} 页各出现一次，页眉/页脚容器逐页重复，表脚在末页`, metrics)
+  }
+
+  return result('FAIL', `未知 A7 样例：${c.id}`)
+}
+
+/** A7 多页示例：每页模板独立渲染且只占一页，页内标记齐全。 */
+function assertA7Multipage(core, c) {
+  const pageList = Array.isArray(c.template.pages) ? c.template.pages : []
+  const metrics = { pages: pageList.length }
+  if (pageList.length !== 3) return result('FAIL', `多页示例页数 ${pageList.length} ≠ 3`, metrics)
+  const checks = [
+    html => [c.printData.title, c.printData.subtitle, c.printData.date].every(t => html.includes(t)),
+    html => (html.split('data-loop-index="').length - 1) === c.printData.items.length && html.includes(c.printData.items[0].name),
+    html => ['格一', '格二', '格三', '格四', '格五', '格六'].every(t => html.includes(t)),
+  ]
+  for (let i = 0; i < pageList.length; i++) {
+    const { pages, html } = render(core, pageList[i], c.printData)
+    if (pages.length !== 1) return result('FAIL', `第 ${i + 1} 页模板应只占一页，实际 ${pages.length} 页`, metrics)
+    if (!html.includes('第 1 页 / 共 1 页')) return result('FAIL', `第 ${i + 1} 页页脚页码未渲染`, metrics)
+    if (!checks[i](html)) return result('FAIL', `第 ${i + 1} 页内容不完整（容器子元素或插值缺失）`, metrics)
+  }
+  return result('PASS', '3 页模板各自单页渲染，封面/列表/网格的容器子元素与插值齐全', metrics)
+}

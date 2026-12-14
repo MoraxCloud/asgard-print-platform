@@ -4,10 +4,10 @@
 // 退出码：0 全部通过（允许显式 SKIP）；1 断言失败；2 环境错误。
 import { loadCore, loadContract, EnvironmentError } from './harness.mjs'
 import { buildCases } from './corpus.mjs'
-import { assertA1, assertA2, assertA3, assertA4, assertA5, assertA6 } from './assert.mjs'
+import { assertA1, assertA2, assertA3, assertA4, assertA5, assertA6, assertA7 } from './assert.mjs'
 import { writeReport } from './report.mjs'
 
-const ASSERTIONS = { A1: assertA1, A2: assertA2, A3: assertA3, A4: assertA4, A5: assertA5, A6: assertA6 }
+const ASSERTIONS = { A1: assertA1, A2: assertA2, A3: assertA3, A4: assertA4, A5: assertA5, A6: assertA6, A7: assertA7 }
 
 export function parseCliArgs(argv) {
   const out = { updateBaseline: false, keepArtifacts: false, coreModule: undefined, suite: 'table' }
@@ -45,11 +45,16 @@ async function main(argv) {
   const started = Date.now()
   const entries = []
   if (args.suite === 'designer' || args.suite === 'all') {
-    const { runDesignerSuite } = await import('./designer.mjs')
+    const { runDesignerSuite, runDesignerExamplesSuite } = await import('./designer.mjs')
     const { chromium } = await import('playwright')
     const outcome = await runDesignerSuite({ chromium })
     entries.push({ group: 'D1', id: 'designer-nested', ...outcome })
     console.log(`${outcome.status.padEnd(4)} D1 designer-nested — ${outcome.detail}`)
+    const examples = await runDesignerExamplesSuite({ chromium })
+    for (const entry of examples) {
+      entries.push(entry)
+      console.log(`${entry.status.padEnd(4)} ${entry.group} ${entry.id} — ${entry.detail}`)
+    }
   }
   if (args.suite === 'designer') {
     return finish(entries, args, argv, started)
