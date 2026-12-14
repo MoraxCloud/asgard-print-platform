@@ -52,6 +52,7 @@ import {
 import { cropStyleDeclarations } from './crop-style.js'
 import { injectSystemVariables } from './data-binder.js'
 import { ensurePrintCsp } from './security.js'
+import { ensureBuiltinContainerPlugins } from '../designer/plugins/builtin-containers.js'
 import { evaluateTemplate } from './expression-eval.js'
 import { renderWatermarkLayerHtml } from './watermark.js'
 import { splittableDesignBottom } from './pagination-engine.js'
@@ -150,6 +151,8 @@ export function generateHtml(
   printData?: Record<string, any>,
   options?: GenerateOptions,
 ): string {
+  // 内置容器插件在首次渲染前幂等登记：素材台与渲染共用同一份 kind 声明
+  ensureBuiltinContainerPlugins()
   // 模板声明的字体与页面 CSS 同批注入：测量趟与最终趟必须一致，否则分页会按兜底字体算
   const css = buildFontFaceCss(template.fonts) + buildPageCss(template, options?.pageHeightMm)
   const isMeasure = options?.isMeasurementPass === true
@@ -788,6 +791,8 @@ function renderElementBody(el: TemplateElement, input: ElementBodyInput): Elemen
           heightMm: fitHeight ?? height ?? 0,
           fontFamily: opts.fontFamily,
           key: assetSpecKey({ type, ...opts }),
+          // 嵌套渲染能力只注入本次调用的 spec，不写入模板 options，也不参与稳定键
+          renderNested: (child: TemplateElement) => renderNestedElement(child, { ctx }),
         }
         const renderer = ctx?.renderers?.[type]
         try {

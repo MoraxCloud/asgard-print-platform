@@ -235,6 +235,18 @@ export type {
   PluginConfig,
 } from './designer/element-plugin-registry.js'
 
+// 内置容器插件与流式排布：宿主初始化/渲染前幂等登记
+export {
+  LAYOUT_CONTAINER_PLUGIN,
+  layoutContainerChildren,
+} from './designer/plugins/layout-container.js'
+export type {
+  LayoutChildSize,
+  LayoutFlowConfig,
+  LayoutPlacement,
+} from './designer/plugins/layout-container.js'
+export { ensureBuiltinContainerPlugins } from './designer/plugins/builtin-containers.js'
+
 // 导出插件注册表（浏览器侧导出 Excel/Word 等；状态同样挂在 globalThis 上跨 bundle 单实例）
 export {
   defineExportPlugin,

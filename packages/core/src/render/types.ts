@@ -300,6 +300,8 @@ export interface ElementRenderSpec {
   type: string
   /** 稳定键：缺省时由主体按 spec 内容生成 */
   key?: string
+  /** 主体注入：把子元素渲染为嵌套 HTML（容器类插件使用，不写入模板 options） */
+  renderNested?: (child: TemplateElement) => string
   [field: string]: unknown
 }
 
