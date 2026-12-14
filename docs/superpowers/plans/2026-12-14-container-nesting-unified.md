@@ -2298,3 +2298,4 @@ git commit -m "docs: 容器与嵌套能力文档与最终验收"
 | Task 18 表格兼容验收能力 | 完成 | 已提交 4abab67 | 判据真源 `testing/plans/table-compat.md`；A1 基线由 63251d0 旧 core 构建产物生成（worktree 内构建后写入）；`references/table.md` 在本仓不存在故未登记，验收技能镜像无对应源码故未改镜像，`tasks.md` 按维护规则不记录已完成能力；harness 自带 `.gitignore` 忽略 `out/` 与 `reports/` |
 | Task 19 历史模板基线全量回归 | 完成 | 已提交 0707a50 | A1 扩到 `demos/templates` 全部 10 个真实模板的 `pages[0]`，列表在 `corpus.mjs` 显式维护；证据 `docs/superpowers/verification/2026-12-14-container-nesting/table-compat.md` |
 | Task 20 三端一致验收 | 完成 | 已提交 69f7eb9 | 发现并修复 `layoutContainer` 缺 `binding.bind`、生产管线绑定前未注册容器插件的真实缺陷；harness 文本表达式由 `{{name}}` 改为单大括号；designer 套件需 `WormPrintCanvas.registerAll()` 并复用本机 Chromium 1228；证据 `docs/superpowers/verification/2026-12-14-container-nesting/three-ends.md` |
+| Task 21 文档收尾与最终全量验收 | 完成 | 已提交 b89e203 | 三份 README 补容器用途/禁止项/扩展方式；最终矩阵全部退出码 0，证据 `docs/superpowers/verification/2026-12-14-container-nesting/final.md` |
