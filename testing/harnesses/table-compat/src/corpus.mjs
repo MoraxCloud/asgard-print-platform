@@ -5,6 +5,20 @@ import { ROOT } from './harness.mjs'
 
 const fixtures = JSON.parse(readFileSync(resolve(ROOT, 'testing/harnesses/table-compat/fixtures/tables.json'), 'utf8'))
 
+// demos/templates 下全部真实模板（多页取第一页）；列表显式维护，避免新增文件悄悄改变基线集合。
+const A1_TEMPLATES = [
+  'template-comprehensive-showcase.json',
+  'template-dot-matrix-triplicate.json',
+  'template-health-report.json',
+  'template-multipage-mixed-orientation.json',
+  'template-pagination-edge.json',
+  'template-payment-request.json',
+  'template-purchase-receipt.json',
+  'template-sampling-form.json',
+  'template-table-grid-sampling.json',
+  'template-unified-font-pagination.json',
+]
+
 function base(elements) {
   return {
     paperSize: 'A4',
@@ -83,8 +97,12 @@ export function buildCases() {
   return {
     fixtures,
     cases: [
-      { id: 'health-report', group: 'A1', template: loadRealTemplate('template-health-report.json'), baseline: 'health-report.html' },
-      { id: 'grid-sampling', group: 'A1', template: loadRealTemplate('template-table-grid-sampling.json'), baseline: 'grid-sampling.html' },
+      ...A1_TEMPLATES.map(name => ({
+        id: name.replace(/^template-|\.json$/g, ''),
+        group: 'A1',
+        template: loadRealTemplate(name),
+        baseline: `${name.replace(/^template-|\.json$/g, '')}.html`,
+      })),
       { id: 'loop-capacity', group: 'A2', template: loopTemplate, printData: { list }, loopId: 'loop' },
       { id: 'grid-row-child', group: 'A3', template: gridTemplate, printData: { rows } },
       { id: 'table-paging', group: 'A4', template: pagingTemplate, printData: { rows }, tableId: 'paging-table' },
