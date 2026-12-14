@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   elementPathKey, parseElementPathKey, isElementPathPrefix, resolveElementPath, resolveElementPathAddress,
+  collectNestedElements, STRUCTURE_OPTION_FIELDS, isStructureOptionField,
 } from './element-path.js'
+import type { ElementPath } from './element-path.js'
 
 const item = { id: 'i1', type: 'text', options: {} }
 const loop = { id: 'n1', type: 'loopContainer', options: { itemTemplate: [item] } }
@@ -19,11 +21,11 @@ const fixture = {
 
 describe('element path', () => {
   it('路径键可往返（id 取自同一父数组）', () => {
-    const path = { rootId: 't1', steps: [
+    const path: ElementPath = { rootId: 't1', steps: [
       { relation: 'cell', row: 0, column: 1 },
       { relation: 'children', id: 'n1' },
       { relation: 'itemTemplate', id: 'i1' },
-    ] } as const
+    ] }
     expect(parseElementPathKey(elementPathKey(path))).toEqual(path)
   })
   it('解析表格单元格子树与循环项模板', () => {
@@ -40,9 +42,18 @@ describe('element path', () => {
     expect(children?.siblings[0]?.id).toBe('n2')
   })
   it('前缀判定按段边界', () => {
-    const a = { rootId: 'l1', steps: [{ relation: 'children', id: 'n2' }] } as const
-    const b = { rootId: 'l1', steps: [{ relation: 'children', id: 'n2' }, { relation: 'itemTemplate', id: 'x' }] } as const
+    const a: ElementPath = { rootId: 'l1', steps: [{ relation: 'children', id: 'n2' }] }
+    const b: ElementPath = { rootId: 'l1', steps: [{ relation: 'children', id: 'n2' }, { relation: 'itemTemplate', id: 'x' }] }
     expect(isElementPathPrefix(a, b)).toBe(true)
     expect(isElementPathPrefix(b, a)).toBe(false)
+  })
+  it('递归遍历覆盖三区、单元格子树与项模板', () => {
+    const visited = collectNestedElements(fixture).map((entry) => entry.element.id)
+    expect(visited).toEqual(['t1', 'n1', 'i1', 'l1', 'n2'])
+  })
+  it('结构字段登记与判断', () => {
+    expect([...STRUCTURE_OPTION_FIELDS]).toEqual(['tableRows', 'children', 'itemTemplate'])
+    expect(isStructureOptionField('children')).toBe(true)
+    expect(isStructureOptionField('left')).toBe(false)
   })
 })

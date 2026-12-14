@@ -89,7 +89,7 @@ export function resolveElementPath<E extends NestedElementLike>(template: Templa
   if (!root) return undefined
   let node: PathNode<E> = { kind: 'element', element: root }
   for (const step of path.steps) {
-    const next = descend(node, step)
+    const next: PathNode<E> | undefined = descend(node, step)
     if (!next) return undefined
     node = next
   }
@@ -102,7 +102,7 @@ export function resolveElementPathAddress<E extends NestedElementLike>(template:
   if (!root) return undefined
   let node: PathNode<E> = { kind: 'element', element: root }
   for (const step of path.steps.slice(0, -1)) {
-    const next = descend(node, step)
+    const next: PathNode<E> | undefined = descend(node, step)
     if (!next) return undefined
     node = next
   }
@@ -112,4 +112,70 @@ export function resolveElementPathAddress<E extends NestedElementLike>(template:
   if (!Array.isArray(siblings)) return undefined
   const index = siblings.findIndex((el: E) => el.id === last.id)
   return index < 0 ? undefined : { siblings, index }
+}
+
+export const STRUCTURE_OPTION_FIELDS = ['tableRows', 'children', 'itemTemplate'] as const
+export type StructureOptionField = (typeof STRUCTURE_OPTION_FIELDS)[number]
+export function isStructureOptionField(key: string): key is StructureOptionField {
+  return (STRUCTURE_OPTION_FIELDS as readonly string[]).includes(key)
+}
+
+export function forEachNestedElement<E extends NestedElementLike>(
+  template: TemplateInput<E>,
+  visit: (element: E, path: ElementPath) => void,
+): void {
+  const walk = (el: E, path: ElementPath): void => {
+    visit(el, path)
+    if (elementType(el) === 'table') {
+      const rows = (el.options as any).tableRows
+      if (Array.isArray(rows)) {
+        rows.forEach((row: any, rowIndex: number) => {
+          if (!Array.isArray(row?.cells)) return
+          row.cells.forEach((cell: any, columnIndex: number) => {
+            if (!Array.isArray(cell?.children)) return
+            for (const child of cell.children as E[]) {
+              walk(child, { rootId: path.rootId, steps: [...path.steps, { relation: 'cell', row: rowIndex, column: columnIndex }, { relation: 'children', id: child.id }] })
+            }
+          })
+        })
+      }
+    }
+    const children = (el.options as any).children
+    if (Array.isArray(children)) {
+      for (const child of children as E[]) {
+        walk(child, { rootId: path.rootId, steps: [...path.steps, { relation: 'children', id: child.id }] })
+      }
+    }
+    const itemTemplate = (el.options as any).itemTemplate
+    if (Array.isArray(itemTemplate)) {
+      for (const child of itemTemplate as E[]) {
+        walk(child, { rootId: path.rootId, steps: [...path.steps, { relation: 'itemTemplate', id: child.id }] })
+      }
+    }
+  }
+  for (const page of getTemplatePages(template)) {
+    for (const el of page.elements) walk(el, { rootId: el.id, steps: [] })
+    for (const el of page.header?.elements ?? []) walk(el, { rootId: el.id, steps: [] })
+    for (const el of page.footer?.elements ?? []) walk(el, { rootId: el.id, steps: [] })
+  }
+}
+
+export function collectNestedElements<E extends NestedElementLike>(template: TemplateInput<E>): Array<{ element: E; path: ElementPath }> {
+  const out: Array<{ element: E; path: ElementPath }> = []
+  forEachNestedElement(template, (element, path) => out.push({ element, path }))
+  return out
+}
+
+export function getAncestorContainerTypes<E extends NestedElementLike>(template: TemplateInput<E>, path: ElementPath): string[] {
+  const root = findRoot(template, path.rootId)
+  if (!root) return []
+  const types: string[] = [elementType(root) ?? ''].filter(Boolean)
+  let node: PathNode<E> = { kind: 'element', element: root }
+  for (const step of path.steps) {
+    const next: PathNode<E> | undefined = descend(node, step)
+    if (!next) return types
+    node = next
+    if (next.kind === 'element') types.push(elementType(next.element) ?? '')
+  }
+  return types.filter(Boolean)
 }
