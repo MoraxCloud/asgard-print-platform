@@ -1,0 +1,599 @@
+{
+  "tool": "export-lab",
+  "timestamp": "2026-12-13T14:46:07.739Z",
+  "args": {
+    "corpus": [
+      "health"
+    ],
+    "rot": [
+      "R0"
+    ],
+    "format": null
+  },
+  "spec": "testing/plans/pdf-ofd-export.md",
+  "results": [
+    {
+      "caseId": "EXP-HEALTH-R0-pdf",
+      "sampleId": "health",
+      "tier": "R0",
+      "format": "pdf",
+      "gate": true,
+      "note": "基线 outputRotation=0",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": null,
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 249,
+      "warnings": [
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：²）"
+        },
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        }
+      ],
+      "direct": {
+        "byteSize": 46989,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 413,
+            "items": 46,
+            "dominantTransform": "h",
+            "footers": [
+              "第 1 页 / 共 2 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 357,
+            "items": 53,
+            "dominantTransform": "h",
+            "footers": [
+              "第 2 页 / 共 2 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 46,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 2,
+            "items": 54,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 57917,
+            "diffRatio": 0.026628995475778863,
+            "blobs": 78,
+            "matched": 49,
+            "maxOffsetMm": 14.627,
+            "p95OffsetMm": 6.523,
+            "medianOffsetMm": 0.832,
+            "offsetViolations": 6,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 26,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 390.881,
+            "minMatchIoU": 0.015,
+            "topOffsets": [
+              {
+                "offsetMm": 14.63,
+                "iou": 0.048,
+                "bboxMm": [
+                  155.1,
+                  69.1,
+                  157.1,
+                  71.6
+                ],
+                "baseArea": 28,
+                "artifactArea": 1313
+              },
+              {
+                "offsetMm": 7.42,
+                "iou": 0.196,
+                "bboxMm": [
+                  72.1,
+                  96.2,
+                  77.6,
+                  98.7
+                ],
+                "baseArea": 236,
+                "artifactArea": 994
+              },
+              {
+                "offsetMm": 6.52,
+                "iou": 0.4,
+                "bboxMm": [
+                  10,
+                  11.2,
+                  19.5,
+                  13.7
+                ],
+                "baseArea": 248,
+                "artifactArea": 873
+              },
+              {
+                "offsetMm": 6.46,
+                "iou": 0.364,
+                "bboxMm": [
+                  75.5,
+                  48.8,
+                  85.2,
+                  51.3
+                ],
+                "baseArea": 172,
+                "artifactArea": 952
+              },
+              {
+                "offsetMm": 5.4,
+                "iou": 0.05,
+                "bboxMm": [
+                  151,
+                  199.5,
+                  152.9,
+                  200.2
+                ],
+                "baseArea": 27,
+                "artifactArea": 553
+              }
+            ],
+            "missingBoxes": [],
+            "addedBoxes": [
+              {
+                "bboxMm": [
+                  85.5,
+                  36.4,
+                  124.1,
+                  42.5
+                ],
+                "areaMm2": 89.43
+              },
+              {
+                "bboxMm": [
+                  103.3,
+                  48.4,
+                  134.5,
+                  51.1
+                ],
+                "areaMm2": 31.31
+              },
+              {
+                "bboxMm": [
+                  107.2,
+                  67.9,
+                  122.6,
+                  71.5
+                ],
+                "areaMm2": 28.24
+              }
+            ],
+            "verdict": "offsets"
+          },
+          {
+            "page": 2,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 41470,
+            "diffRatio": 0.01906701732445654,
+            "blobs": 87,
+            "matched": 44,
+            "maxOffsetMm": 8.682,
+            "p95OffsetMm": 6.523,
+            "medianOffsetMm": 0.954,
+            "offsetViolations": 3,
+            "wideBlobs": 0,
+            "missingRegions": 1,
+            "addedRegions": 40,
+            "missingAreaMm2": 5.219,
+            "addedAreaMm2": 319.196,
+            "minMatchIoU": 0.041,
+            "topOffsets": [
+              {
+                "offsetMm": 8.68,
+                "iou": 0.358,
+                "bboxMm": [
+                  158.5,
+                  101.8,
+                  183.6,
+                  104.5
+                ],
+                "baseArea": 159,
+                "artifactArea": 326
+              },
+              {
+                "offsetMm": 8.03,
+                "iou": 0.382,
+                "bboxMm": [
+                  16.6,
+                  161.9,
+                  26.2,
+                  164.6
+                ],
+                "baseArea": 252,
+                "artifactArea": 985
+              },
+              {
+                "offsetMm": 6.52,
+                "iou": 0.4,
+                "bboxMm": [
+                  10,
+                  11.2,
+                  19.5,
+                  13.7
+                ],
+                "baseArea": 248,
+                "artifactArea": 873
+              }
+            ],
+            "missingBoxes": [
+              {
+                "bboxMm": [
+                  50.8,
+                  104.6,
+                  85.7,
+                  104.6
+                ],
+                "areaMm2": 5.22
+              }
+            ],
+            "addedBoxes": [
+              {
+                "bboxMm": [
+                  12.2,
+                  94.3,
+                  55.9,
+                  97
+                ],
+                "areaMm2": 61.36
+              },
+              {
+                "bboxMm": [
+                  100.9,
+                  144.4,
+                  121.1,
+                  147.2
+                ],
+                "areaMm2": 23.46
+              },
+              {
+                "bboxMm": [
+                  177.3,
+                  279.7,
+                  198.5,
+                  281.8
+                ],
+                "areaMm2": 19.76
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "FONT_GLYPH_MISSING,FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-HEALTH-R0-ofd",
+      "sampleId": "health",
+      "tier": "R0",
+      "format": "ofd",
+      "gate": true,
+      "note": "基线 outputRotation=0",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": null,
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 257,
+      "warnings": [
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：²）"
+        },
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        },
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        }
+      ],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 101,
+      "ofdPages": [
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "ofdIssues": [],
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 71453,
+            "diffRatio": 0.03285255820796704,
+            "blobs": 82,
+            "matched": 52,
+            "maxOffsetMm": 14.646,
+            "p95OffsetMm": 7.461,
+            "medianOffsetMm": 0.787,
+            "offsetViolations": 7,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 27,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 492.071,
+            "minMatchIoU": 0.005,
+            "topOffsets": [
+              {
+                "offsetMm": 14.65,
+                "iou": 0.045,
+                "bboxMm": [
+                  155.1,
+                  69.1,
+                  157.1,
+                  71.6
+                ],
+                "baseArea": 36,
+                "artifactArea": 1293
+              },
+              {
+                "offsetMm": 7.62,
+                "iou": 0.659,
+                "bboxMm": [
+                  61,
+                  135.3,
+                  85,
+                  138
+                ],
+                "baseArea": 83,
+                "artifactArea": 1259
+              },
+              {
+                "offsetMm": 7.46,
+                "iou": 0.189,
+                "bboxMm": [
+                  72.1,
+                  96.2,
+                  77.6,
+                  98.7
+                ],
+                "baseArea": 275,
+                "artifactArea": 1104
+              },
+              {
+                "offsetMm": 6.06,
+                "iou": 0.375,
+                "bboxMm": [
+                  10,
+                  11.2,
+                  19.6,
+                  13.7
+                ],
+                "baseArea": 317,
+                "artifactArea": 1015
+              },
+              {
+                "offsetMm": 5.98,
+                "iou": 0.314,
+                "bboxMm": [
+                  75.9,
+                  48.9,
+                  85.3,
+                  51.3
+                ],
+                "baseArea": 217,
+                "artifactArea": 1125
+              }
+            ],
+            "missingBoxes": [],
+            "addedBoxes": [
+              {
+                "bboxMm": [
+                  85.5,
+                  36.2,
+                  124.6,
+                  42.8
+                ],
+                "areaMm2": 117.1
+              },
+              {
+                "bboxMm": [
+                  103.3,
+                  48.3,
+                  134.1,
+                  51.1
+                ],
+                "areaMm2": 31.83
+              },
+              {
+                "bboxMm": [
+                  95.5,
+                  95.5,
+                  114.1,
+                  98.4
+                ],
+                "areaMm2": 30.57
+              }
+            ],
+            "verdict": "offsets"
+          },
+          {
+            "page": 2,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 40822,
+            "diffRatio": 0.018769080810681574,
+            "blobs": 89,
+            "matched": 47,
+            "maxOffsetMm": 45.622,
+            "p95OffsetMm": 6.525,
+            "medianOffsetMm": 0.883,
+            "offsetViolations": 2,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 40,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 315.412,
+            "minMatchIoU": 0.041,
+            "topOffsets": [
+              {
+                "offsetMm": 8.03,
+                "iou": 0.382,
+                "bboxMm": [
+                  16.6,
+                  161.9,
+                  26.2,
+                  164.6
+                ],
+                "baseArea": 252,
+                "artifactArea": 985
+              },
+              {
+                "offsetMm": 6.53,
+                "iou": 0.4,
+                "bboxMm": [
+                  10,
+                  11.2,
+                  19.5,
+                  13.7
+                ],
+                "baseArea": 248,
+                "artifactArea": 877
+              }
+            ],
+            "missingBoxes": [],
+            "addedBoxes": [
+              {
+                "bboxMm": [
+                  36.1,
+                  94.5,
+                  59.6,
+                  97
+                ],
+                "areaMm2": 31.66
+              },
+              {
+                "bboxMm": [
+                  12.2,
+                  94.5,
+                  33.9,
+                  97.2
+                ],
+                "areaMm2": 26.35
+              },
+              {
+                "bboxMm": [
+                  100.9,
+                  144.4,
+                  121.1,
+                  147.2
+                ],
+                "areaMm2": 23.74
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "MISSING_GLYPH,MISSING_GLYPH,MISSING_GLYPH"
+    }
+  ],
+  "problems": [
+    {
+      "caseId": "EXP-HEALTH-R0-pdf",
+      "assert": "A7",
+      "message": "A7 丢失域面积 5.22mm² 超过阈值 0mm²（像素对照发现内容丢失）"
+    }
+  ],
+  "uncovered": [
+    "服务端 PDF（render 微服务）未纳入本 harness，属 L5 三端对照",
+    "客户端静默打印未纳入本 harness，属 L5 三端对照",
+    "OFD 文字旋转方向未做与浏览器打印的 transform 对照（OFD @Transform 语义不同，判据 A3/A4 不硬套）"
+  ]
+}

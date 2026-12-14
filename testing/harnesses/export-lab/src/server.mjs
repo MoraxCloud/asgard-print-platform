@@ -7,6 +7,12 @@ import { existsSync, readFileSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
 import { FONTS_DIR, REPO_ROOT } from '../../ofd-lab/src/corpus.mjs'
 
+/** 最小合法 1x1 32bpp ICO：避免浏览器自动请求 /favicon.ico 得到 404 而污染 A5 console 判据。 */
+const FAVICON_ICO = Buffer.from(
+  '00000100010001010000010020003000000016000000280000000100000002000000010020000000000000000000000000000000000000000000000000000000000000000000',
+  'hex',
+)
+
 const MIME_MAP = {
   '.js': 'application/javascript; charset=utf-8',
   '.mjs': 'application/javascript; charset=utf-8',
@@ -34,6 +40,11 @@ export function startLabServer({ bundleJs, harnessHtml }) {
       if (urlPath === '/lab-bundle.js') {
         res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' })
         res.end(bundleJs)
+        return
+      }
+      if (urlPath === '/favicon.ico') {
+        res.writeHead(200, { 'Content-Type': 'image/x-icon', 'Cache-Control': 'public, max-age=86400' })
+        res.end(FAVICON_ICO)
         return
       }
       if (urlPath.startsWith('/__print/')) {
