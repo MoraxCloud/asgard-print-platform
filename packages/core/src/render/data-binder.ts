@@ -22,6 +22,8 @@ import {
 } from './flow-list.js'
 import { getElementPlugin } from '../designer/element-plugin-registry.js'
 import { migrateCheckboxLegacyOptions } from './checkbox.js'
+import { resolveElementAutoWidthMm } from './auto-width.js'
+import { resolveElementType } from '../designer/utils/element-type.js'
 
 /**
  * 将模板中元素的 formatter 表达式求值为实际值。
@@ -233,6 +235,14 @@ function bindElement(
     if (patched && typeof patched === 'object') {
       Object.assign(cloned.options, patched)
     }
+  }
+  // 自动宽度投影（§5.1）：绑定后按求值内容写实际宽度；放在末尾保证插件/表格等后续写入不被覆盖。
+  // 顶层 type 与 printElementType.type 都覆盖；空内容返回 null 时保留原宽。
+  const boundType = resolveElementType(cloned)
+  if (cloned.options.autoWidth === true && (boundType === 'checkboxLabel' || boundType === 'text')) {
+    const label = String(cloned.options.formatter ?? cloned.options.testData ?? '')
+    const width = resolveElementAutoWidthMm(cloned, label)
+    if (width !== null) cloned.options.width = width
   }
   return cloned
 }

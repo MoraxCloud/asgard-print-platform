@@ -399,7 +399,8 @@ export function isBlockingFontIssue(issue: FontIssue): boolean {
   return issue.severity === 'error'
 }
 
-function parseNumericWeight(raw: unknown): number {
+/** 归一化字重：bold/bolder→700、数值原样、字符串数值解析、其余→400。text-width 与 OFD 共用。 */
+export function normalizeFontWeight(raw: unknown): number {
   if (typeof raw === 'number' && Number.isFinite(raw)) return raw
   if (typeof raw === 'string') {
     const lower = raw.trim().toLowerCase()
@@ -409,6 +410,9 @@ function parseNumericWeight(raw: unknown): number {
   }
   return 400
 }
+
+// 内部既有调用沿用旧名，避免大范围改名；语义与 normalizeFontWeight 完全一致。
+const parseNumericWeight = normalizeFontWeight
 
 const TEXT_BEARING_TYPES = new Set(['text', 'longText', 'pageNumber', 'html', 'barcode', 'qrcode'])
 

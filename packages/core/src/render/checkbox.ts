@@ -2,6 +2,10 @@
 // 出纸（html-generator）与画布（canvas shell）共用本文件，禁止任何一端再写一份坐标或线宽公式。
 
 import { contentBoxSize, resolveContentPadding } from './element-padding.js'
+import { elementBorderSideMm } from './element-border.js'
+import { estimateTextWidthMm, settleAutoWidthMm } from './text-width.js'
+import { normalizeFontWeight } from '../print/fonts.js'
+import type { ElementOptions } from '../designer/types.js'
 import { pointsToMm } from '../unit-system.js'
 
 export type CheckboxCheckedStyle = 'check' | 'cross' | 'fill'
@@ -333,4 +337,47 @@ export function resolveDesignChecked(value: unknown): boolean {
   if (typeof value === 'boolean') return value
   if (typeof value === 'string' && value.includes('{')) return false
   return isCheckedValue(value)
+}
+
+// ─── 自动宽度（§4.1，checkboxLabel）：固定构件与宽度结算 ────────────────────
+
+export interface CheckboxAutoWidthInput extends CheckboxSizingFields {
+  readonly fontWeight?: string
+  readonly letterSpacing?: number
+  readonly labelGap?: number
+  readonly labelPosition?: CheckboxLabelPosition
+  readonly borderWidth?: number
+  readonly borderStyle?: string
+  readonly borderColor?: string
+  readonly borders?: ElementOptions['borders']
+  readonly maxWidth?: number
+}
+
+/**
+ * checkboxLabel 自动宽度固定构件（mm）：左右元素边框 + 左右内边距 + 方框边长 + 标签间距。
+ * 空标签间距 0。方框用临时 width 提升避免读到投影宽形成自反馈（§4.3）。
+ */
+export function resolveCheckboxAutoWidthFixedMm(o: CheckboxAutoWidthInput, label: string): number {
+  const pad = resolveContentPadding(o)
+  const border = elementBorderSideMm(o, 'left') + elementBorderSideMm(o, 'right')
+  const tempWidth = Math.max(o.width ?? 0, (o.height ?? 0) + pad.left + pad.right)
+  const box = resolveCheckboxBoxSizeFromOptions('label', { ...o, width: tempWidth }).edgeMm
+  const gap = label.trim().length === 0 ? 0 : (Number.isFinite(o.labelGap) ? o.labelGap! : 1.5)
+  return border + pad.left + pad.right + box + gap
+}
+
+/**
+ * checkboxLabel 自动宽度（mm）：固定构件 + 文本宽，按 §4.5 结算。
+ * 空标签不再跳过：固定构件里 gap=0、文本宽 0，宽度收敛到方框 + 内边距 + 元素边框，
+ * 即「没有文字也只显示方框」（§4.5/§8 空标签口径修订）。
+ */
+export function resolveCheckboxAutoWidthMm(o: CheckboxAutoWidthInput, label: string): number {
+  const normalized = String(label ?? '').replace(/\s+/g, ' ').trim()
+  const fixed = resolveCheckboxAutoWidthFixedMm(o, normalized)
+  const weight = normalizeFontWeight(o.fontWeight)
+  const textWidth = estimateTextWidthMm(normalized, o.fontSize ?? CHECKBOX_DEFAULT_FONT_SIZE_PT, {
+    bold: weight >= 600,
+    letterSpacingPt: Number.isFinite(o.letterSpacing) ? o.letterSpacing : 0,
+  })
+  return settleAutoWidthMm(fixed, textWidth, o.maxWidth)
 }

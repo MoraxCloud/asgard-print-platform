@@ -76,7 +76,16 @@ import {
   resolveCheckboxSvgSpec,
   resolveLabelCheckboxEdgeMm,
   CHECKBOX_LABEL_DEFAULT_VERTICAL_ALIGN,
+  resolveCheckboxAutoWidthFixedMm,
 } from './checkbox.js'
+import {
+  normalizeAutoWidthLabel,
+  resolveTextAutoWidthFixedMm,
+  resolveElementAutoWidthMm,
+} from './auto-width.js'
+import { truncateTextToWidthMm } from './text-width.js'
+import { normalizeFontWeight } from '../print/fonts.js'
+import { resolveElementType } from '../designer/utils/element-type.js'
 
 /** 渲染上下文：贯穿两遍渲染的可选依赖 */
 export interface RenderCtx {
@@ -356,7 +365,16 @@ function withPageNumbers(template: TemplateData, vars: PageVars): TemplateData {
   const mapEl = (el: TemplateElement): TemplateElement => {
     const raw = el.options?.rawFormatter
     if (typeof raw !== 'string') return el
-    return { ...el, options: { ...el.options, formatter: evaluateTemplate(raw, context) } }
+    const formatter = evaluateTemplate(raw, context)
+    const next: TemplateElement = { ...el, options: { ...el.options, formatter } }
+    // 自动宽度（§5.2）：页码标签按本页求值内容重算实际宽度；空内容保留原宽。
+    const type = resolveElementType(next)
+    if (next.options.autoWidth === true && (type === 'checkboxLabel' || type === 'text')) {
+      const label = String(next.options.formatter ?? next.options.testData ?? '')
+      const width = resolveElementAutoWidthMm(next, label)
+      if (width !== null) next.options.width = width
+    }
+    return next
   }
   const mapArea = (area: TemplateData['header']) =>
     area ? { ...area, elements: (area.elements ?? []).map(mapEl) } : area
@@ -621,7 +639,10 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
     case 'oval':
       return `<div class="print-element" style="${style};border:${opts.borderWidth || 1}pt ${opts.borderStyle || 'solid'} ${opts.borderColor || '#333'};border-radius:50%;"${measureAttr}></div>`
     case 'checkboxLabel': {
-      const label = String(opts.formatter ?? opts.testData ?? '')
+      const autoWidth = opts.autoWidth === true
+      const labelRaw = String(opts.formatter ?? opts.testData ?? '')
+      // 自动模式：内容归一化后用于排版/截断；非自动保持原文逐字不变。
+      const label = autoWidth ? normalizeAutoWidthLabel(labelRaw) : labelRaw
       const box = resolveCheckboxBoxStyle(opts)
       // 纯方框模式：标签为空（含纯空白）时元素盒就是方框；元素边框/背景落外层，方框边框/圆角/背景按尺寸策略落位
       if (label.trim() === '') {
@@ -671,17 +692,32 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
         box.backgroundColor ? `background-color:${box.backgroundColor}` : '',
       ].filter(Boolean).join(';') + ';'
       const gap = layout.gap
+      // 自动模式：可见文本由 Core 按真实内容盒宽截断（§6.1），样式强制单行、跳过 fit。
+      let visibleLabel = label
+      let autoLabelStyle = ''
+      let autoFitAttr = fitAttr
+      if (autoWidth) {
+        const boxFixedMm = resolveCheckboxAutoWidthFixedMm(opts, label)
+        const labelWidthMm = Math.max(0, width - boxFixedMm)
+        const weight = normalizeFontWeight(opts.fontWeight)
+        visibleLabel = truncateTextToWidthMm(label, labelWidthMm, opts.fontSize ?? 12, {
+          bold: weight >= 600,
+          letterSpacingPt: typeof opts.letterSpacing === 'number' && Number.isFinite(opts.letterSpacing) ? opts.letterSpacing : 0,
+        }).text
+        autoLabelStyle = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
+        autoFitAttr = ''
+      }
       // 标签与文本同口径吃全套文字样式；垂直对齐缺省「中」保持存量居中外观，
       // 撑满盒高 + 自裁剪让 shrink 测量趟能判溢出（data-fit 标记落在标签而非外层 flex 容器）
       const labelStyle = [
         textStyle({ ...opts, verticalAlign: opts.verticalAlign ?? CHECKBOX_LABEL_DEFAULT_VERTICAL_ALIGN, backgroundColor: undefined }, undefined, ctx?.fonts),
-        whiteSpaceStyle(opts),
-        elementFitStyle(fit, opts),
+        autoWidth ? autoLabelStyle : whiteSpaceStyle(opts),
+        autoWidth ? '' : elementFitStyle(fit, opts),
         'flex:1;min-width:0;align-self:stretch;overflow:hidden;',
         layout.order[0] === 'box' ? `margin-left:${checkboxMm(gap)};` : `margin-right:${checkboxMm(gap)};`,
       ].join('')
       const boxHtml = `<div class="print-checkbox-box" style="${boxStyle}">${checkboxSvgMarkup('label', opts, layout.boxSize)}</div>`
-      const labelHtml = `<div class="print-checkbox-label-text" style="${labelStyle}"${fitAttr}>${esc(label)}</div>`
+      const labelHtml = `<div class="print-checkbox-label-text" style="${labelStyle}"${autoFitAttr}>${esc(visibleLabel)}</div>`
       const children = layout.order[0] === 'box' ? boxHtml + labelHtml : labelHtml + boxHtml
       const outerStyle = `${style}box-sizing:border-box;display:flex;align-items:center;${opts.backgroundColor ? `background-color:${opts.backgroundColor};` : ''}`
       return `<div class="print-element" style="${outerStyle}"${measureAttr}>${children}</div>`
@@ -751,7 +787,28 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
         }
       }
       // 普通文本（text）与未单列的类型都走这里：判据只在显式打开新档时出声明，缺省逐字不变
-      return `<div class="print-element" style="${style}${textStyle(opts, undefined, ctx?.fonts)}${whiteSpaceStyle(opts)}${elementFitStyle(fit, opts)}"${measureAttr}${fitAttr}>${esc(opts.formatter ?? opts.testData ?? '')}</div>`
+      const rawText = String(opts.formatter ?? opts.testData ?? '')
+      const isTextType = type === 'text'
+      let visibleText = rawText
+      let textAutoStyle = ''
+      let textAutoFitAttr = fitAttr
+      let textAutoApplied = false
+      if (opts.autoWidth === true && isTextType) {
+        const label = normalizeAutoWidthLabel(rawText)
+        if (label) {
+          const fixedMm = resolveTextAutoWidthFixedMm(opts)
+          const labelWidthMm = Math.max(0, width - fixedMm)
+          const weight = normalizeFontWeight(opts.fontWeight)
+          visibleText = truncateTextToWidthMm(label, labelWidthMm, opts.fontSize ?? 12, {
+            bold: weight >= 600,
+            letterSpacingPt: typeof opts.letterSpacing === 'number' && Number.isFinite(opts.letterSpacing) ? opts.letterSpacing : 0,
+          }).text
+          textAutoStyle = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
+          textAutoFitAttr = ''
+          textAutoApplied = true
+        }
+      }
+      return `<div class="print-element" style="${style}${textStyle(opts, undefined, ctx?.fonts)}${textAutoApplied ? textAutoStyle : whiteSpaceStyle(opts)}${textAutoApplied ? '' : elementFitStyle(fit, opts)}"${measureAttr}${textAutoFitAttr}>${esc(visibleText)}</div>`
     }
   }
 }

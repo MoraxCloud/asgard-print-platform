@@ -36,6 +36,10 @@ import {
   resolveCheckboxLabelLayout,
   resolveCheckboxSvgSpec,
   resolveContentPadding,
+  normalizeAutoWidthLabel,
+  normalizeFontWeight,
+  elementBorderSideMm,
+  truncateTextToWidthMm,
   resolveEmbeddableSystemFontFamily,
   resolveFontDeclaration,
   selectNearestFontFile
@@ -1698,13 +1702,18 @@ function buildNodeFallbackPages(artifact, options, emitWarning) {
         return;
       }
       if (type === "checkboxLabel") {
-        const label = String(o.formatter ?? o.testData ?? "");
+        const rawLabel = String(o.formatter ?? o.testData ?? "");
+        const label = o.autoWidth === true ? normalizeAutoWidthLabel(rawLabel) : rawLabel;
         const isEmpty = label.trim() === "";
         const padding = resolveContentPadding(o);
-        const cx = xMm + padding.left;
-        const cy = yMm + padding.top;
-        const cw = Math.max(0, wMm - padding.left - padding.right);
-        const ch = Math.max(0, hMm - padding.top - padding.bottom);
+        const borderLeft = o.autoWidth === true ? elementBorderSideMm(o, "left") : 0;
+        const borderRight = o.autoWidth === true ? elementBorderSideMm(o, "right") : 0;
+        const borderTop = o.autoWidth === true ? elementBorderSideMm(o, "top") : 0;
+        const borderBottom = o.autoWidth === true ? elementBorderSideMm(o, "bottom") : 0;
+        const cx = xMm + borderLeft + padding.left;
+        const cy = yMm + borderTop + padding.top;
+        const cw = Math.max(0, wMm - borderLeft - borderRight - padding.left - padding.right);
+        const ch = Math.max(0, hMm - borderTop - borderBottom - padding.top - padding.bottom);
         const boxEdgeMm = resolveCheckboxBoxSizeFromOptions(isEmpty ? "box" : "label", o).edgeMm;
         const layout = isEmpty ? void 0 : resolveCheckboxLabelLayout({
           width: cw,
@@ -1778,16 +1787,21 @@ function buildNodeFallbackPages(artifact, options, emitWarning) {
           });
         }
         if (layout) {
+          const weight2 = normalizeFontWeight(o.fontWeight);
+          const visible = o.autoWidth === true ? truncateTextToWidthMm(label, layout.labelWidth, Number(o.fontSize ?? 12), {
+            bold: weight2 >= 600,
+            letterSpacingPt: typeof o.letterSpacing === "number" && Number.isFinite(o.letterSpacing) ? o.letterSpacing : 0
+          }).text : label;
           commands.push({
             kind: "textLine",
-            text: label,
+            text: visible,
             xMm: layout.order[0] === "box" ? boxX + boxW + layout.gap : cx,
             yMm: cy,
             widthMm: layout.labelWidth,
             heightMm: ch,
             fontFamily: String(o.fontFamily ?? ""),
             fontSizePt: Number(o.fontSize ?? 12),
-            fontWeight: o.fontWeight === "bold" ? 700 : 400,
+            fontWeight: weight2,
             color: parseCssColor(o.color) ?? { r: 51, g: 51, b: 51, a: 1 },
             opacity: 1,
             elementId: el.id
@@ -1894,24 +1908,34 @@ function buildNodeFallbackPages(artifact, options, emitWarning) {
         return;
       }
       const rawText = String(o.formatter ?? o.testData ?? o.title ?? "").replace(/\{pageIndex\}/g, String(pageIndex + 1)).replace(/\{totalPages\}/g, String(layouts.length));
-      const lines = rawText.split(/\r?\n/).filter((l) => l.trim().length > 0);
+      const textAuto = type === "text" && o.autoWidth === true;
+      const normalizedLabel = textAuto ? normalizeAutoWidthLabel(rawText) : rawText;
+      const lines = (textAuto && normalizedLabel ? [normalizedLabel] : rawText.split(/\r?\n/)).filter((l) => l.trim().length > 0);
       const fontSizePt = Number(o._fitFontSize ?? o.fontSize ?? 12);
       const stepMm = ptToMm(fontSizePt) * 1.35;
       const textPadding = type === "text" || type === "longText" ? resolveContentPadding(o) : void 0;
-      const contentX = xMm + (textPadding?.left ?? 0);
-      const contentY = yMm + (textPadding?.top ?? 0);
-      const contentWidth = Math.max(0, wMm - (textPadding?.left ?? 0) - (textPadding?.right ?? 0));
+      const bLeft = textAuto ? elementBorderSideMm(o, "left") : 0;
+      const bRight = textAuto ? elementBorderSideMm(o, "right") : 0;
+      const bTop = textAuto ? elementBorderSideMm(o, "top") : 0;
+      const contentX = xMm + bLeft + (textPadding?.left ?? 0);
+      const contentY = yMm + bTop + (textPadding?.top ?? 0);
+      const contentWidth = Math.max(0, wMm - bLeft - bRight - (textPadding?.left ?? 0) - (textPadding?.right ?? 0));
+      const weight = normalizeFontWeight(o.fontWeight);
       for (let li = 0; li < lines.length; li++) {
+        const visible = textAuto ? truncateTextToWidthMm(lines[li], contentWidth, fontSizePt, {
+          bold: weight >= 600,
+          letterSpacingPt: typeof o.letterSpacing === "number" && Number.isFinite(o.letterSpacing) ? o.letterSpacing : 0
+        }).text : lines[li];
         commands.push({
           kind: "textLine",
-          text: lines[li],
+          text: visible,
           xMm: contentX,
           yMm: contentY + li * stepMm,
           widthMm: contentWidth,
           heightMm: stepMm,
           fontFamily: String(o.fontFamily ?? ""),
           fontSizePt,
-          fontWeight: o.fontWeight === "bold" ? 700 : 400,
+          fontWeight: weight,
           color: parseCssColor(o.color) ?? { r: 51, g: 51, b: 51, a: 1 },
           opacity: 1,
           elementId: el.id

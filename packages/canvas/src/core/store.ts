@@ -12,6 +12,18 @@ import {
 import { createDefaultTemplate } from './default-template'
 
 import { t } from '@worm-print-platform/core/i18n'
+import { resolveElementAutoWidthMm } from '@worm-print-platform/core'
+
+/** 自动宽度投影（§5.3）：autoWidth 且内容非空时按 Core 结算写回 options.width；空内容/非自动跳过。 */
+function projectAutoWidth(el: RuntimeElement): void {
+  const o = el.options as RuntimeElement['options'] & { autoWidth?: boolean }
+  if (o.autoWidth !== true) return
+  const type = el.printElementType?.type
+  if (type !== 'checkboxLabel' && type !== 'text') return
+  const label = String(o.formatter ?? o.testData ?? '')
+  const width = resolveElementAutoWidthMm(el as never, label)
+  if (width !== null) o.width = width
+}
 
 /** 拼版模板只允许单页：中文别名保留兼容，运行时按 locale 取译文 */
 export const TILING_SINGLE_PAGE_TIP = '开启拼版后只能有一个设计页面'
@@ -73,6 +85,7 @@ function resolveInitialPages(initial?: TemplateData | MultiPageTemplateData): Te
   // 无名页面补固定默认名：页签显示若依赖位置回退，页面重排后索引变化会让名漂移
   const withDefaultName = (p: TemplateData, i: number): TemplateData => {
     const rt = toRuntimePool(normalizeTemplateUnits(p))
+    for (const el of rt.elements as RuntimeElement[]) projectAutoWidth(el)
     if (!rt.name) rt.name = `页面 ${i + 1}`
     return rt
   }
@@ -130,6 +143,7 @@ export class DesignerStore {
     if (opts.initialElements?.length) {
       const page = this.pages[0]!
       page.elements = [...(page.elements as RuntimeElement[]), ...opts.initialElements]
+      for (const el of opts.initialElements) projectAutoWidth(el)
     }
   }
 
@@ -343,7 +357,9 @@ export class DesignerStore {
     const base = (this.templateData.elements as RuntimeElement[]).find((e) => e.id === id)
     if (!base) return
     const prev = this.live.get(id) ?? base
-    this.live.set(id, { ...prev, options: { ...prev.options, ...patch } })
+    const next = { ...prev, options: { ...prev.options, ...patch } }
+    projectAutoWidth(next)
+    this.live.set(id, next)
   }
 
   /** 交互结束：把 live 层落回元素并记一条历史（与 Vue 3 轨的「一次拖拽一条记录」同口径） */
@@ -353,7 +369,10 @@ export class DesignerStore {
     const els = this.templateData.elements as RuntimeElement[]
     for (const [id, el] of this.live) {
       const target = els.find((e) => e.id === id)
-      if (target) Object.assign(target.options, el.options)
+      if (target) {
+        Object.assign(target.options, el.options)
+        projectAutoWidth(target)
+      }
     }
     this.live.clear()
     this.emit()
@@ -421,6 +440,7 @@ export class DesignerStore {
       if (patch.tableRows) syncGridRows(el.options, this.tableSelection?.elementId === id ? this.tableSelection : undefined)
       syncTableElementSize(el.options)
     }
+    projectAutoWidth(el)
     this.emit()
   }
 
@@ -456,6 +476,7 @@ export class DesignerStore {
         Object.assign(el.options, safePatch)
         if (el.printElementType.type === 'table') syncTableElementSize(el.options)
       }
+      projectAutoWidth(el)
     }
     this.emit()
   }

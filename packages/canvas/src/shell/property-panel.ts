@@ -16,7 +16,12 @@ import {
   isCheckedValue, resolveCheckboxGeometry, resolveLabelCheckboxEdgeMm,
   getElementCapabilities,
 } from '@worm-print-platform/core/designer'
-import { computeMaxColumns } from '@worm-print-platform/core'
+import {
+  computeMaxColumns,
+  normalizeAutoWidthLabel,
+  resolveTextAutoWidthFixedMm,
+  resolveCheckboxAutoWidthFixedMm,
+} from '@worm-print-platform/core'
 import type { BorderPreset, ElementBorderFieldKey, ElementBorderSide, ElementOptions, RuntimeElement } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
 import type { El } from '../core/h'
@@ -43,6 +48,68 @@ import type { ShellCtx } from './controls'
 function numField(_ctx: ShellCtx, label: string, value: number | undefined, onCommit: (v: number) => void,
   opts: { min?: number; max?: number; step?: number; placeholder?: string } = {}, reset?: El) {
   return field(label, stepper({ value, ...opts, onCommit }), undefined, reset)
+}
+
+/** 自动宽度：归一化内容是否为空（空内容时自动宽度不生效） */
+function autoWidthLabelEmpty(o: ElementOptions): boolean {
+  return normalizeAutoWidthLabel(o.formatter ?? o.testData ?? '').length === 0
+}
+
+/** 自动模式 W 最小值（§4.5/§7.1）：max(4, ceil(fixed*2)/2) */
+function autoWidthMin(o: ElementOptions, type: string): number {
+  const label = normalizeAutoWidthLabel(o.formatter ?? o.testData ?? '')
+  const fixed = type === 'checkboxLabel'
+    ? resolveCheckboxAutoWidthFixedMm(o as never, label)
+    : resolveTextAutoWidthFixedMm(o as never)
+  return Math.max(4, Math.ceil(fixed * 2) / 2)
+}
+
+/** 自动模式 W 字段（读写 maxWidth，带帮助/恢复按钮；空内容禁用） */
+function autoWidthWField(ctx: ShellCtx, o: ElementOptions, type: string, patch: (p: Record<string, unknown>) => void, FACTORY: Record<string, any>): El {
+  const empty = autoWidthLabelEmpty(o)
+  // 空标签的 checkboxLabel 仍按方框宽投影（只显示方框），W 可用；仅 text 空文本禁用。
+  const disabled = empty && type === 'text'
+  const wMin = autoWidthMin(o, type)
+  const value = typeof o.maxWidth === 'number' && o.maxWidth > 0 ? o.maxWidth : o.width
+  const reset = resetButton({
+    target: o as Record<string, any>, base: FACTORY, propKey: 'maxWidth',
+    tipOverride: tr(ctx, 'propertyTips.ps-width-auto'),
+    write: () => patch({ maxWidth: undefined }),
+  })
+  return fieldHelp(
+    `W${tr(ctx, 'propertyPanel.k329')}`,
+    stepper({
+      value: disabled ? o.width : value,
+      min: disabled ? undefined : wMin,
+      step: 0.5,
+      disabled,
+      onCommit: (v: number) => patch({ maxWidth: v }),
+    }),
+    disabled
+      ? tr(ctx, 'propertyTips.ps-width-auto') + '（内容为空，自动宽度不生效）'
+      : tr(ctx, 'propertyTips.ps-width-auto'),
+    reset,
+  )
+}
+
+/** 自动宽度开关行（§7.1/§7.4） */
+function autoWidthSwitch(ctx: ShellCtx, o: ElementOptions, type: string, patch: (p: Record<string, unknown>) => void): El {
+  return gateItem(ctx, 'cb-auto-width', switchField(
+    ctx,
+    tr(ctx, 'propertyPanel.k361'),
+    o.autoWidth === true,
+    (v: boolean) => {
+      if (v) {
+        const wMin = autoWidthMin(o, type)
+        const cap = typeof o.maxWidth === 'number' && o.maxWidth > 0 ? o.maxWidth : (o.width ?? 0)
+        patch({ autoWidth: true, maxWidth: Math.max(cap, wMin) })
+      } else {
+        patch({ autoWidth: false })
+      }
+    },
+    undefined,
+    tr(ctx, type === 'checkboxLabel' ? 'propertyTips.cb-auto-width' : 'propertyTips.tx-auto-width'),
+  ))
 }
 
 /** 下拉属性行 */
@@ -94,6 +161,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
   // 统一注册表派生：插件可通过 propertyGroup 复用内置属性分组，也可覆盖内置分组
   const propertyGroup = getElementPropertyGroup(type)
   const isText = propertyGroup === 'text'
+  const autoMode = o.autoWidth === true && (type === 'checkboxLabel' || type === 'text')
   const isCode = propertyGroup === 'code'
   const isTable = propertyGroup === 'table'
   /** 单元格选中态：单元格位置与宽高由行高/列宽控制，「位置与尺寸」分组让位（Vue 3 轨 isTableCellSelected） */
@@ -127,7 +195,10 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         h('div', { class: 'position-grid' }, [
           gateItem(ctx, 'ps-left', numField(ctx, `X${tr(ctx, 'propertyPanel.k329')}`, o.left, v => patch({ left: v }), { min: 0 })),
           gateItem(ctx, 'ps-top', numField(ctx, `Y${tr(ctx, 'propertyPanel.k329')}`, o.top, v => patch({ top: v }), { min: 0 })),
-          gateItem(ctx, 'ps-width', numField(ctx, `W${tr(ctx, 'propertyPanel.k329')}`, o.width, v => patch({ width: v }), { min: 4 })),
+          gateItem(ctx, 'ps-width',
+            (type === 'text' || type === 'checkboxLabel') && o.autoWidth === true
+              ? autoWidthWField(ctx, o, type, patch, FACTORY)
+              : numField(ctx, `W${tr(ctx, 'propertyPanel.k329')}`, o.width, v => patch({ width: v }), { min: 4 })),
           gateItem(ctx, 'ps-height', numField(ctx, `H${tr(ctx, 'propertyPanel.k329')}`, o.height, v => patch({ height: v }), { min: 4 })),
         ]),
         h('h3', { class: 'pd-divider', text: tr(ctx, 'propertyPanel.k186') }),
@@ -189,6 +260,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
 
   rows.push(group(ctx, 'appearance', tr(ctx, 'propertyPanel.k196'), 'Brush', [
     h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, isText ? [
+      autoWidthSwitch(ctx, o, type, patch),
       gateItem(ctx, 'ap-font-family', field(tr(ctx, 'propertyPanel.k197'), renderFontSelect({
         id: 'prop-font',
         state: ctx.state,
@@ -214,18 +286,18 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
       ]),
       gateItem(ctx, 'ap-line-height', numField(ctx, tr(ctx, 'propertyPanel.k218'), o.lineHeight, v => patch({ lineHeight: v || undefined }), { min: 0, max: 100 }, reset('lineHeight', 'ap-line-height'))),
       gateItem(ctx, 'ap-letter-spacing', numField(ctx, tr(ctx, 'propertyPanel.k219'), o.letterSpacing, v => patch({ letterSpacing: v || undefined }), { min: 0, max: 20, step: 0.5 }, reset('letterSpacing', 'ap-letter-spacing'))),
-      gateItem(ctx, 'ap-text-fit', selectField(ctx, tr(ctx, 'propertyPanel.k220'), resolveElementTextFit(type, o), [
+      !autoMode ? gateItem(ctx, 'ap-text-fit', selectField(ctx, tr(ctx, 'propertyPanel.k220'), resolveElementTextFit(type, o), [
         { value: 'clip', label: tr(ctx, 'propertyPanel.k221') }, { value: 'shrink', label: tr(ctx, 'propertyPanel.k222') },
         // fixedHeight 类型（复选框等）高度钉死，autoHeight 会破坏几何夹取：不出该档（与 core resolveElementTextFit 同判据）
         ...(getElementCapabilities(type).fixedHeight === true ? [] : [{ value: 'autoHeight', label: tr(ctx, 'propertyPanel.k223') }]),
-      ], v => patch({ textFit: v }), undefined, reset('textFit', 'ap-text-fit'))),
-      o.textFit === 'shrink' ? gateItem(ctx, 'ap-shrink-min', field(tr(ctx, 'propertyPanel.k224'), stepper({
+      ], v => patch({ textFit: v }), undefined, reset('textFit', 'ap-text-fit'))) : '',
+      !autoMode && o.textFit === 'shrink' ? gateItem(ctx, 'ap-shrink-min', field(tr(ctx, 'propertyPanel.k224'), stepper({
         value: o.shrinkMinFontSize, min: 1, max: 72, step: 0.5, placeholder: tr(ctx, 'propertyPanel.k225'),
         onCommit: v => patch({ shrinkMinFontSize: v || undefined }),
       }), undefined, reset('shrinkMinFontSize', 'ap-shrink-min'))) : '',
       type === 'longText' ? gateItem(ctx, 'ap-long-text-indent', fieldHelp(tr(ctx, 'propertyPanel.k226'), stepper({ value: o.longTextIndent, min: 0, max: 10, placeholder: tr(ctx, 'propertyPanel.k227'), onCommit: v => patch({ longTextIndent: v || undefined }) }), tr(ctx, 'propertyTips.ap-long-text-indent'), reset('longTextIndent', 'ap-long-text-indent'))) : '',
-      gateItem(ctx, 'ap-word-wrap', switchField(ctx, tr(ctx, 'propertyPanel.k228'), o.wordWrap !== false, v => patch({ wordWrap: v ? undefined : false }), reset('wordWrap', 'ap-word-wrap'))),
-      gateItem(ctx, 'ap-keep-line-breaks', switchField(ctx, tr(ctx, 'propertyPanel.k229'), o.keepLineBreaks === true, v => patch({ keepLineBreaks: v ? true : undefined }), reset('keepLineBreaks', 'ap-keep-line-breaks'))),
+      !autoMode ? gateItem(ctx, 'ap-word-wrap', switchField(ctx, tr(ctx, 'propertyPanel.k228'), o.wordWrap !== false, v => patch({ wordWrap: v ? undefined : false }), reset('wordWrap', 'ap-word-wrap'))) : '',
+      !autoMode ? gateItem(ctx, 'ap-keep-line-breaks', switchField(ctx, tr(ctx, 'propertyPanel.k229'), o.keepLineBreaks === true, v => patch({ keepLineBreaks: v ? true : undefined }), reset('keepLineBreaks', 'ap-keep-line-breaks'))) : '',
       rotateRow,
       rotateNote,
     ] : [

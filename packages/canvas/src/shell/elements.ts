@@ -34,6 +34,12 @@ import {
   resolveCanvasFontFamily,
   resolveContentPadding,
   safeEval,
+  normalizeAutoWidthLabel,
+  normalizeFontWeight,
+  truncateTextToWidthMm,
+  resolveCheckboxAutoWidthFixedMm,
+  resolveTextAutoWidthFixedMm,
+  resolveElementAutoWidthMm,
 } from '@worm-print-platform/core'
 import type { PrintFontDeclaration } from '@worm-print-platform/core'
 import { h } from '../core/h'
@@ -222,7 +228,9 @@ function checkboxSvg(el: RuntimeElement, variant: 'box' | 'label') {
 
 function checkboxLabelContent(el: RuntimeElement, host?: ContentHost) {
   const o = el.options
-  const label = String(o.formatter ?? o.testData ?? '')
+  const autoWidth = o.autoWidth === true
+  const labelRaw = String(o.formatter ?? o.testData ?? '')
+  const label = autoWidth ? normalizeAutoWidthLabel(labelRaw) : labelRaw
   const widthMm = o.width ?? 0
   const heightMm = o.height ?? 0
   // 纯方框模式：标签为空（含纯空白）时元素盒就是方框；
@@ -274,18 +282,32 @@ function checkboxLabelContent(el: RuntimeElement, host?: ContentHost) {
     { ...el, options: { ...o, verticalAlign: o.verticalAlign ?? CHECKBOX_LABEL_DEFAULT_VERTICAL_ALIGN } },
     host?.fonts,
   )
+  // 自动模式：可见文本由 Core 按内容盒宽截断；样式强制单行、去 data-fit（§6.2）
+  let visibleLabel = label
+  let autoTextStyle: Record<string, string> = {}
+  if (autoWidth) {
+    const fixedMm = resolveCheckboxAutoWidthFixedMm(o, label)
+    const labelWidthMm = Math.max(0, widthMm - fixedMm)
+    const weight = normalizeFontWeight(o.fontWeight)
+    visibleLabel = truncateTextToWidthMm(label, labelWidthMm, o.fontSize ?? 12, {
+      bold: weight >= 600,
+      letterSpacingPt: typeof o.letterSpacing === 'number' && Number.isFinite(o.letterSpacing) ? o.letterSpacing : 0,
+    }).text
+    autoTextStyle = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
+  }
   const labelNode = h('div', {
     class: 'print-checkbox-label-text',
     style: {
       ...textStyle,
+      ...(autoWidth ? autoTextStyle : {}),
       width: 'auto', flex: '1 1 0', minWidth: '0',
       backgroundColor: 'transparent',
       ...(layout.order[0] === 'box'
         ? { marginLeft: `${layout.gap}mm` }
         : { marginRight: `${layout.gap}mm` }),
     },
-    dataset: fitDataset(el),
-    text: label,
+    dataset: autoWidth ? undefined : fitDataset(el),
+    text: visibleLabel,
   })
   return h('div', {
     class: 'print-checkbox-label',
@@ -335,9 +357,28 @@ const BUILTIN_CONTENT_RENDERERS: Readonly<Record<string, ElementContentRenderer>
     const { style } = textLikeStyle(el, host?.fonts)
     const o = el.options
     // 设计态显示原始表达式（与 Vue 3 轨的 displayText 口径一致），不做数据求值
+    const raw = String(o.testData || o.formatter || '')
+    let visible = raw || trG('elements.k41')
+    let autoStyle: Record<string, string> = {}
+    let autoDataset: Record<string, string> | undefined = fitDataset(el)
+    if (o.autoWidth === true) {
+      const label = normalizeAutoWidthLabel(raw)
+      if (label) {
+        // text 固定构件仅左右边框 + 内边距，与出纸同口径
+        const widthMm = (o.width ?? 0)
+        const labelWidthMm = Math.max(0, widthMm - resolveTextAutoWidthFixedMm(o))
+        const weight = normalizeFontWeight(o.fontWeight)
+        visible = truncateTextToWidthMm(label, labelWidthMm, o.fontSize ?? 12, {
+          bold: weight >= 600,
+          letterSpacingPt: typeof o.letterSpacing === 'number' && Number.isFinite(o.letterSpacing) ? o.letterSpacing : 0,
+        }).text
+        autoStyle = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
+        autoDataset = undefined
+      }
+    }
     return h('div', {
-      class: 'print-text', style, dataset: fitDataset(el),
-      text: String(o.testData || o.formatter || '') || trG( 'elements.k41'),
+      class: 'print-text', style: { ...style, ...autoStyle }, dataset: autoDataset,
+      text: visible,
     })
   },
   longText: (el, _designMode, host) => {
@@ -455,7 +496,19 @@ export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement, hideHandl
   const previewed = s.previewIds.has(el.id)
   const designData = ctx.host.designData?.[0] ?? DEFAULT_DEMO_DATA
   const resolved = resolveDynamicDesignElement(el, designData)
-  const previewEl = resolved.el
+  let previewEl = resolved.el
+  // 自动宽度 + dynamic：在克隆的预览副本上按求值内容重算 width，不写回 store（§6.2）。
+  // 无 dynamic 时 resolveDynamicDesignElement 返回 store 元素本身，必须克隆后再改。
+  const previewType = previewEl.printElementType?.type
+  if (
+    previewEl.options.autoWidth === true
+    && (previewType === 'checkboxLabel' || previewType === 'text')
+  ) {
+    previewEl = { ...previewEl, options: { ...previewEl.options } }
+    const label = normalizeAutoWidthLabel(previewEl.options.formatter ?? previewEl.options.testData ?? '')
+    const width = resolveElementAutoWidthMm(previewEl, label)
+    if (width !== null) previewEl.options.width = width
+  }
   const o = previewEl.options
   const zone = el.zone || 'content'
   const children: unknown[] = [content(previewEl, true, {

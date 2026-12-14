@@ -29,6 +29,17 @@ describe('复选框契约', () => {
     }
   })
 
+  it('autoWidth 登记为 flag：接受布尔、拒绝字符串/数字', () => {
+    // auto-width-v1：autoWidth 是 boolean flag，strict 校验下未知键会报错（见 §9）
+    const ok = validateTemplateJson(withCheckbox('checkboxLabel', { autoWidth: true }))
+    expect(ok.ok).toBe(true)
+    expect(ok.unknownKeys).not.toContain('elements[0].options.autoWidth')
+    for (const bad of ['true', 1]) {
+      const r = validateTemplateJson(withCheckbox('checkboxLabel', { autoWidth: bad }))
+      expect(r.ok, String(bad)).toBe(false)
+    }
+  })
+
   it('checked 拒绝对象', () => {
     const r = validateTemplateJson(withCheckbox('checkboxLabel', { checked: {} }))
     expect(r.ok).toBe(false)

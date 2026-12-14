@@ -349,6 +349,8 @@ export interface ElementOptions {
   fontSize?: number
   fontWeight?: string
   fontFamily?: string
+  /** 内容自适应宽度：checkboxLabel/text 消费；内容非空时总宽由内容决定，受 maxWidth 封顶；缺省 false */
+  autoWidth?: boolean
   color?: string
   backgroundColor?: string
   textAlign?: TextAlign
