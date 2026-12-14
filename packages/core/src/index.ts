@@ -201,6 +201,8 @@ export type { RenderFinalPagesOptions } from './render/html-generator.js'
 
 // 容器父子放置规则与叶子白名单（单一真源，contract/canvas/MCP 只引用或对拍）
 export * from './designer/container-rules.js'
+// 嵌套节点编辑地址（ElementPath）与模板内解析
+export * from './designer/element-path.js'
 
 // 通用元素插件注册表（主入口与 /designer 子路径同源；状态挂在 globalThis 上，双实例不漂移）
 export {
