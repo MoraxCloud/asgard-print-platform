@@ -4,7 +4,7 @@
 状态：待批准（仅方案，不含实现）
 涉及包：`packages/core`、`packages/contract`、`packages/canvas`、`packages/mcp`（只读）、`demos`
 
-> 2026-12-14：阶段二已由 [表格单元格容器设计（P3 v2）](2026-12-14-table-cell-container-design.md) 重写。本文 §6 只保留旧方案，不能作为实现依据；checkbox 部分也仅保留历史讨论，当前代码只有 `checkboxLabel`。
+> 2026-12-14：阶段二已整合进 [容器与嵌套统一设计（单元格容器 + 布局容器 + 循环容器）](2026-12-14-container-nesting-unified-design.md)。本文 §6 只保留旧方案，不能作为实现依据；checkbox 部分也仅保留历史讨论，当前代码只有 `checkboxLabel`。
 
 ## 1 意图与背景
 

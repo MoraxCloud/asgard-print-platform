@@ -1,5 +1,7 @@
 # 表格单元格容器设计（P3 v2）
 
+> 2026-12-14：本文已整合进 [容器与嵌套统一设计（单元格容器 + 布局容器 + 循环容器）](2026-12-14-container-nesting-unified-design.md)。本文仅供追溯，不再作为实现依据。
+
 日期：2026-12-14
 状态：修订稿，待复审，不含实现
 涉及包：`packages/core`、`packages/contract`、`packages/canvas`、`packages/mcp`
