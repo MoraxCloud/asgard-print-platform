@@ -51,8 +51,8 @@ export async function launchBrowser() {
  * @returns {{ html: string, pageCount: number, pagePaperMm: Array, artifactBase64: string,
  *            selfReportedSizesMm: Array, warnings: Array, exportError: string|null, elapsedMs: number }}
  */
-export async function runDirectExport(page, { template, printData, baseUrl, format, caseId }) {
-  return page.evaluate(async ({ template: tpl, printData: data, baseUrl: urlBase, format: fmt, caseId: id }) => {
+export async function runDirectExport(page, { template, printData, baseUrl, format, caseId, exportOptions = null }) {
+  return page.evaluate(async ({ template: tpl, printData: data, baseUrl: urlBase, format: fmt, caseId: id, extraOptions }) => {
     const { renderHtmlPages, browserCodeRenderer, exportToPdf, exportToOfd } = window.__EXPORT_LAB__
     const t0 = performance.now()
     const rendered = await renderHtmlPages(tpl, data, urlBase, browserCodeRenderer, { fontBaseUrl: urlBase })
@@ -61,7 +61,7 @@ export async function runDirectExport(page, { template, printData, baseUrl, form
       return { html: idx === 0 ? rendered.html : '', widthMm: paper.width, heightMm: paper.height }
     })
     const input = { pages, template: tpl, printData: data }
-    const opts = { baseUrl: urlBase, fontBaseUrl: urlBase, filename: id }
+    const opts = { baseUrl: urlBase, fontBaseUrl: urlBase, filename: id, ...(extraOptions ?? {}) }
     let blob = null
     let selfReportedSizesMm = null
     let warnings = []
@@ -92,5 +92,5 @@ export async function runDirectExport(page, { template, printData, baseUrl, form
       exportError,
       elapsedMs: Math.round(performance.now() - t0),
     }
-  }, { template: template, printData, baseUrl, format, caseId })
+  }, { template: template, printData, baseUrl, format, caseId, extraOptions: exportOptions })
 }
