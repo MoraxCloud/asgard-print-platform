@@ -12,7 +12,7 @@ import {
 import { createDefaultTemplate } from './default-template'
 
 import { t } from '@worm-print-platform/core/i18n'
-import { resolveElementAutoWidthMm, stripRuntimeOptionFields } from '@worm-print-platform/core'
+import { resolveElementAutoWidthMm, resolveElementPath, stripRuntimeOptionFields, type ElementPath } from '@worm-print-platform/core'
 
 /** 自动宽度投影（§5.3）：autoWidth 且内容非空时按 Core 结算写回 options.width；空内容/非自动跳过。 */
 function projectAutoWidth(el: RuntimeElement): void {
@@ -117,6 +117,8 @@ export class DesignerStore {
   selectedIds = new Set<string>()
   previewIds = new Set<string>()
   tableSelection: TableSelection | null = null
+  /** 嵌套容器内的当前选择（rootId + steps）：与 tableSelection 互斥，根祖先仍留在 selectedIds */
+  nestedSelection: ElementPath | null = null
   /** 正在拖拽的元素 id：对应 Vue 3 轨 BaseElement 的 useDrag isDragging，驱动 `.drag-ghost` + `.drag-preview` */
   draggingIds = new Set<string>()
 
@@ -272,8 +274,58 @@ export class DesignerStore {
     const id = this.selectedIds.values().next().value
     return id ? this.elements.find((e) => e.id === id) ?? null : null
   }
-  resetSelection() { this.selectedIds = new Set(); this.tableSelection = null; this.onSelectionChanged?.() }
-  setTableSelection(s: TableSelection | null) { this.tableSelection = s; this.emit(false) }
+  resetSelection() {
+    this.selectedIds = new Set()
+    this.tableSelection = null
+    this.nestedSelection = null
+    this.onSelectionChanged?.()
+  }
+  setTableSelection(s: TableSelection | null) {
+    this.nestedSelection = null
+    this.tableSelection = s
+    this.emit(false)
+  }
+
+  /** 解析嵌套路径：root 限定在当前页内容区（与顶层编辑作用域一致） */
+  resolvePath(path: ElementPath): { root: RuntimeElement; element: RuntimeElement } | null {
+    const roots = this.templateData.elements as RuntimeElement[]
+    const root = roots.find((el) => el.id === path.rootId)
+    if (!root) return null
+    const element = path.steps.length === 0 ? root : resolveElementPath({ elements: roots }, path)
+    return element ? { root, element: element as RuntimeElement } : null
+  }
+
+  resolveSelection(): { root: RuntimeElement; element: RuntimeElement } | null {
+    return this.nestedSelection ? this.resolvePath(this.nestedSelection) : null
+  }
+
+  setNestedSelection(path: ElementPath | null): void {
+    const resolved = path ? this.resolvePath(path) : null
+    this.nestedSelection = resolved ? path : null
+    if (!resolved) { this.emit(false); return }
+    this.tableSelection = null
+    this.selectedIds = new Set([resolved.root.id])
+    this.onSelectionChanged?.()
+    this.emit(false)
+  }
+
+  /**
+   * 嵌套目标的属性更新：就地改目标 options（历史快照在改前记录）。
+   * 只有目标是表格根时仍走表格矩阵同步，单元格内子元素只做普通 patch。
+   */
+  updateElementAtPath(path: ElementPath, patch: Partial<RuntimeElement['options']>, record = true): boolean {
+    const resolved = this.resolvePath(path)
+    if (!resolved) return false
+    if (record) this.recordHistory()
+    Object.assign(resolved.element.options, patch)
+    if (resolved.element === resolved.root && resolved.root.printElementType?.type === 'table') {
+      if (patch.tableRows) syncGridRows(resolved.root.options, this.tableSelection?.elementId === resolved.root.id ? this.tableSelection : undefined)
+      syncTableElementSize(resolved.root.options)
+    }
+    projectAutoWidth(resolved.element)
+    this.emit()
+    return true
+  }
   setPreview(ids: Set<string>) { this.previewIds = ids; this.emit(false) }
   commitPreview() { this.previewIds = new Set(); this.emit(false) }
 
