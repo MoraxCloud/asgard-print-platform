@@ -75,6 +75,7 @@ export const BUILTIN_ELEMENT_DEFINITIONS: readonly ElementDefinition[] = Object.
   { type: 'vline', label: trG( 'elementDefinitions.k561'), icon: 'SeparatorVertical', material: true, propertyGroup: 'general', origin: 'builtin' },
   { type: 'rect', label: trG( 'elementDefinitions.k562'), icon: 'Square', material: true, propertyGroup: 'general', origin: 'builtin' },
   { type: 'oval', label: trG( 'elementDefinitions.k563'), icon: 'Circle', material: true, propertyGroup: 'general', origin: 'builtin' },
+  { type: 'checkboxLabel', label: trG( 'elementDefinitions.k568'), icon: 'SquareCheckBig', material: true, propertyGroup: 'text', dblEditableField: 'formatter', origin: 'builtin' },
   // 无素材入口但可加载：html 属 core 屏蔽类型，pageNumber 由页眉/页脚自动放置
   { type: 'html', label: 'HTML', icon: 'Code', material: false, propertyGroup: 'general', origin: 'builtin' },
   // 图标用 Shapes 以对齐历史口径（旧静态表未收录 pageNumber → 回落 Shapes）

@@ -1,0 +1,71 @@
+{
+  "ok": true,
+  "pageCount": 1,
+  "page": 1,
+  "pageSizeMm": {
+    "width": 210,
+    "height": 297
+  },
+  "widthPx": 1588,
+  "heightPx": 2246,
+  "mmPerPx": 0.1322,
+  "elementBoxes": [
+    {
+      "id": "cb-a",
+      "leftMm": 20,
+      "topMm": 20,
+      "widthMm": 8,
+      "heightMm": 8,
+      "zone": "content"
+    },
+    {
+      "id": "cb-b",
+      "leftMm": 40,
+      "topMm": 20,
+      "widthMm": 8,
+      "heightMm": 8,
+      "zone": "content"
+    },
+    {
+      "id": "cb-c",
+      "leftMm": 20,
+      "topMm": 40,
+      "widthMm": 60,
+      "heightMm": 8,
+      "zone": "content"
+    },
+    {
+      "id": "cb-d",
+      "leftMm": 20,
+      "topMm": 60,
+      "widthMm": 60,
+      "heightMm": 8,
+      "zone": "content"
+    },
+    {
+      "id": "cb-e",
+      "leftMm": 20,
+      "topMm": 80,
+      "widthMm": 60,
+      "heightMm": 8,
+      "zone": "content"
+    },
+    {
+      "id": "cb-f",
+      "leftMm": 20,
+      "topMm": 100,
+      "widthMm": 8,
+      "heightMm": 8,
+      "zone": "content"
+    },
+    {
+      "id": "cb-g",
+      "leftMm": 40,
+      "topMm": 100,
+      "widthMm": 8,
+      "heightMm": 8,
+      "zone": "content"
+    }
+  ],
+  "note": "下方附本页渲染 PNG。elementBoxes 是每个元素的实际渲染包围盒（mm）：content 元素相对内容区左上角，header/footer 元素分别相对 .page-header / .page-footer 容器左上角（看 zone 字段）；可与模板里写的 left/top/width/height 直接对照；连续纸的 top 按探针推导纸高计算。自评清单：元素对齐与间距、文字密度（过大/过挤）、留白均衡、有无溢出/裁切、条码是否清晰。"
+}

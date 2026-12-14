@@ -16,6 +16,9 @@ export interface OfdMediaDef {
   id: number
   format: 'PNG' | 'JPG'
   mediaFile: string
+  /** 图片像素尺寸（读不出时为 undefined，绘制时退化为铺满）。 */
+  widthPx?: number
+  heightPx?: number
 }
 
 export interface OfdTextObject {
@@ -156,6 +159,44 @@ export function buildCenterRotationCtm(
   const e = cx - cos * cx + sin * cy
   const f = cy - sin * cx - cos * cy
   return [cos, sin, -sin, cos, e, f]
+}
+
+/**
+ * 出纸转子：把设计稿坐标系中的对象外接框旋到出纸页面。
+ * 设计稿 (x,y) → 出纸：90° (Hd-y, x)、180° (Wd-x, Hd-y)、270° (y, Wd-x)。
+ * 返回值的外接框为旋转后的轴对齐盒，CTM 把对象局部坐标映射到该盒（相对盒原点）。
+ */
+export function buildRotorObjectTransform(
+  boundary: readonly [number, number, number, number],
+  angle: 90 | 180 | 270,
+  designWidthMm: number,
+  designHeightMm: number,
+): { boundary: [number, number, number, number]; ctm: [number, number, number, number, number, number] } {
+  const [x, y, w, h] = boundary
+  if (angle === 90) {
+    return { boundary: [designHeightMm - y - h, x, h, w], ctm: [0, 1, -1, 0, h, 0] }
+  }
+  if (angle === 180) {
+    return { boundary: [designWidthMm - x - w, designHeightMm - y - h, w, h], ctm: [-1, 0, 0, -1, w, h] }
+  }
+  return { boundary: [y, designWidthMm - x - w, h, w], ctm: [0, -1, 1, 0, 0, w] }
+}
+
+/** 复合两个 OFD CTM：先应用 inner，再应用 outer。 */
+export function composeOfdCtm(
+  outer: readonly [number, number, number, number, number, number],
+  inner: readonly [number, number, number, number, number, number],
+): [number, number, number, number, number, number] {
+  const [a1, b1, c1, d1, e1, f1] = outer
+  const [a2, b2, c2, d2, e2, f2] = inner
+  return [
+    a1 * a2 + c1 * b2,
+    b1 * a2 + d1 * b2,
+    a1 * c2 + c1 * d2,
+    b1 * c2 + d1 * d2,
+    a1 * e2 + c1 * f2 + e1,
+    b1 * e2 + d1 * f2 + f1,
+  ]
 }
 
 export function parseCssColorToRgb(color?: string): [number, number, number] | undefined {

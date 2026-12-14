@@ -1,10 +1,11 @@
-import { PrintTemplateData, MultiPageTemplateData, CodeRenderer, ExportResult, FontIssue, mmToPoints, mmToPixels, pointsToMm, pixelsToMm, ExportInput, PrintExportPlugin } from '@worm-print-platform/core';
+import { PrintTemplateData, MultiPageTemplateData, FontPolicy, SystemFontProvider, CodeRenderer, ExportResult, FontIssue, mmToPoints, mmToPixels, pointsToMm, pixelsToMm, ExportInput, PrintExportPlugin } from '@worm-print-platform/core';
+export { parseSvgVector } from '@worm-print-platform/core';
 import { PDFPage, PDFFont } from 'pdf-lib';
 
 /** 输出纸张模式：按模板纸张裁切 / 按 A4 拼版 */
 type PdfLayoutMode = 'crop' | 'a4-tile';
 /** 插件额外的字体问题码：核心只负责声明校验，加载/字形覆盖失败由导出阶段产生 */
-type PdfFontIssueCode = FontIssue['code'] | 'FONT_LOAD_FAILED' | 'FONT_GLYPH_MISSING';
+type PdfFontIssueCode = FontIssue['code'] | 'FONT_LOAD_FAILED' | 'FONT_GLYPH_MISSING' | 'FONT_EMBED_FORBIDDEN';
 interface PdfFontIssue extends Omit<FontIssue, 'code'> {
     code: PdfFontIssueCode;
 }
@@ -15,7 +16,7 @@ declare class PdfFontValidationError extends Error {
     constructor(issues: readonly PdfFontIssue[], message?: string);
 }
 interface PdfExportWarning {
-    code: 'UNSUPPORTED_STYLE' | 'FONT_WEIGHT_MISSING' | 'FONT_ALIAS_CONFLICT' | 'FONT_GLYPH_MISSING' | 'CODE_RENDER_FAILED' | 'IMAGE_UNSUPPORTED' | 'CHART_UNSUPPORTED' | 'TEMPLATE_EVAL_FAILED' | 'MIXED_PAGE_SIZES_TILED' | 'PAGE_EXCEEDS_A4';
+    code: 'UNSUPPORTED_STYLE' | 'FONT_WEIGHT_MISSING' | 'FONT_ALIAS_CONFLICT' | 'FONT_GLYPH_MISSING' | 'FONT_SYSTEM_FALLBACK' | 'CODE_RENDER_FAILED' | 'IMAGE_UNSUPPORTED' | 'CHART_UNSUPPORTED' | 'TEMPLATE_EVAL_FAILED' | 'MIXED_PAGE_SIZES_TILED' | 'PAGE_EXCEEDS_A4';
     elementId?: string;
     elementType?: string;
     fontFamily?: string;
@@ -50,6 +51,16 @@ interface PdfExportOptions {
     fonts?: Record<string, Uint8Array | ArrayBuffer>;
     /** 自定义字体 URL 加载器（缺省使用 fetch） */
     fontLoader?: FontBytesLoader;
+    /**
+     * 字体解析策略：
+     * - 'online-only'：仅使用模板声明的在线字体（严格三端一致，缺省）
+     * - 'system-fallback'：缺少在线字体时使用渲染机已装字体
+     */
+    fontPolicy?: FontPolicy;
+    /** 系统字体提供者；Node 端可用 createNodeSystemFontProvider() 注入 */
+    systemFontProvider?: SystemFontProvider;
+    /** fontFamily 留空时的默认族名；缺省按全局兜底栈挑选本机已装字体 */
+    defaultFontFamily?: string;
     /** 条码/二维码 SVG 渲染器；提供后以矢量路径写入 PDF */
     codeRenderer?: CodeRenderer;
     /** 可选自定义 HTML→PDF 钩子（如 Electron/Playwright 引擎）；字体校验通过后直接接管出图 */
@@ -143,6 +154,9 @@ type DrawCommand = {
     widthMm: number;
     heightMm: number;
     objectFit?: string;
+    objectPosition?: string;
+    /** 剪裁剪裁档的 transform 放大系数（100% 为 1） */
+    fitScale?: number;
     fontFamily?: string;
     opacity: number;
     rotationDeg?: number;
@@ -164,6 +178,15 @@ interface ProbedPage {
     widthMm: number;
     heightMm: number;
     commands: DrawCommand[];
+    /**
+     * 出纸转子：整页内容旋转角度与设计稿尺寸（mm）。
+     * 存在时，commands 已按设计稿坐标系探测，绘制端需用 `rotorCtm` 再施加整页旋转。
+     */
+    rotor?: {
+        angle: 90 | 180 | 270;
+        designWidthMm: number;
+        designHeightMm: number;
+    };
 }
 interface ProbeDocumentOptions {
     /** 每页物理尺寸（mm），由宿主或 core 分页结果给出；缺省从 DOM 实测 */
@@ -200,38 +223,6 @@ declare function extractTextLineBoxes(textNode: Text, doc: Document, parentRect:
  */
 declare function probeDocument(doc: Document, options?: ProbeDocumentOptions): ProbedPage[];
 
-interface ParsedSvgRect {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    fill?: string;
-}
-interface ParsedSvgPath {
-    d: string;
-    fill?: string;
-    stroke?: string;
-    strokeWidth?: number;
-    /** 父级 <g transform> 累积的平移（SVG 用户坐标） */
-    translateX?: number;
-    translateY?: number;
-}
-interface ParsedSvgText {
-    x: number;
-    y: number;
-    text: string;
-    fontSize: number;
-    fontFamily?: string;
-    textAnchor?: 'start' | 'middle' | 'end';
-    fill?: string;
-}
-interface ParsedSvgVector {
-    viewBoxWidth: number;
-    viewBoxHeight: number;
-    rects: ParsedSvgRect[];
-    paths: ParsedSvgPath[];
-    texts: ParsedSvgText[];
-}
 interface DrawSvgVectorOptions {
     /** 解析 SVG <text> 所用的 PDF 字体（已嵌入的声明字体优先，否则回落 PDF 标准等宽 Courier） */
     resolveTextFont?: (fontFamily: string | undefined, text: string) => PDFFont | undefined;
@@ -241,11 +232,6 @@ declare function parseHexRgb(color?: string): {
     g: number;
     b: number;
 } | undefined;
-/**
- * 轻量解析条码/二维码产出的 SVG 子集（<g> / <rect> / <path> / <text>），避免引入 DOM 依赖，支持 Worker 运行。
- * 逐标签扫描并维护 <g> 栈，继承 <g transform="translate"> 偏移与 <g fill> 颜色（方案 A+，由 core 契约测试锁定）。
- */
-declare function parseSvgVector(svg: string): ParsedSvgVector | null;
 /** 将解析出的 SVG 矢量绘制到指定 PDF 矩形框（PDF 左下角坐标系） */
 declare function drawSvgVectorOnPdfPage(page: PDFPage, svg: string, boxXPt: number, boxTopFromBottomPt: number, boxWidthPt: number, boxHeightPt: number, options?: DrawSvgVectorOptions): boolean;
 
@@ -255,4 +241,4 @@ declare const exportPdfPlugin: PrintExportPlugin;
 /** 模块加载时自动注册到 core 全局导出插件注册表 */
 declare const disposeExportPdfPlugin: () => void;
 
-export { type DrawCommand, type FontBytesLoader, type HtmlToPdfHookInput, MM_TO_PT, PLUGIN_ID, PLUGIN_VERSION, type PdfExportOptions, type PdfExportResult, type PdfExportWarning, type PdfFontIssue, type PdfFontIssueCode, PdfFontValidationError, type PdfLayoutMode, type ProbedBorderEdge, type ProbedPage, type RgbaColor, disposeExportPdfPlugin, drawSvgVectorOnPdfPage, exportPdfPlugin, exportToPdf, extractTextLineBoxes, mmToPt, mmToPx, parseCssColor, parseHexRgb, parseSvgVector, probeDocument, ptToMm, pxToMm, pxToPt };
+export { type DrawCommand, type FontBytesLoader, type HtmlToPdfHookInput, MM_TO_PT, PLUGIN_ID, PLUGIN_VERSION, type PdfExportOptions, type PdfExportResult, type PdfExportWarning, type PdfFontIssue, type PdfFontIssueCode, PdfFontValidationError, type PdfLayoutMode, type ProbedBorderEdge, type ProbedPage, type RgbaColor, disposeExportPdfPlugin, drawSvgVectorOnPdfPage, exportPdfPlugin, exportToPdf, extractTextLineBoxes, mmToPt, mmToPx, parseCssColor, parseHexRgb, probeDocument, ptToMm, pxToMm, pxToPt };

@@ -1,0 +1,1583 @@
+{
+  "tool": "export-lab",
+  "timestamp": "2026-12-13T11:47:44.167Z",
+  "args": {
+    "corpus": null,
+    "rot": null,
+    "format": null
+  },
+  "spec": "testing/plans/pdf-ofd-export.md",
+  "results": [
+    {
+      "caseId": "EXP-MIX-R0-pdf",
+      "sampleId": "mix",
+      "tier": "R0",
+      "format": "pdf",
+      "gate": true,
+      "note": "基线 outputRotation=0",
+      "rotPage": null,
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "elapsedMs": 309,
+      "warnings": [
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "direct": {
+        "byteSize": 72618,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 297,
+            "heightMm": 210,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 357,
+            "items": 29,
+            "dominantTransform": "h",
+            "footers": [
+              "第 1 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 553,
+            "items": 124,
+            "dominantTransform": "h",
+            "footers": [
+              "第 2 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 3,
+            "chars": 375,
+            "items": 17,
+            "dominantTransform": "h",
+            "footers": [
+              "第 3 页 / 共 3 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 297,
+            "heightMm": 209.9,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 29,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 2,
+            "items": 125,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 3,
+            "items": 17,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "warningNote": "FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-MIX-R0-ofd",
+      "sampleId": "mix",
+      "tier": "R0",
+      "format": "ofd",
+      "gate": true,
+      "note": "基线 outputRotation=0",
+      "rotPage": null,
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "elapsedMs": 345,
+      "warnings": [
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 166,
+      "ofdPages": [
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "ofdIssues": [],
+      "warningNote": "MISSING_GLYPH"
+    },
+    {
+      "caseId": "EXP-MIX-L90-pdf",
+      "sampleId": "mix",
+      "tier": "L90",
+      "format": "pdf",
+      "gate": true,
+      "note": "横向页 90°",
+      "rotPage": {
+        "index": 1,
+        "name": "明细",
+        "angle": 90
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "elapsedMs": 218,
+      "warnings": [
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "direct": {
+        "byteSize": 72631,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 357,
+            "items": 29,
+            "dominantTransform": "h",
+            "footers": [
+              "第 1 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 553,
+            "items": 124,
+            "dominantTransform": "r90",
+            "footers": [
+              "第 2 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 3,
+            "chars": 375,
+            "items": 17,
+            "dominantTransform": "h",
+            "footers": [
+              "第 3 页 / 共 3 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 29,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 2,
+            "items": 125,
+            "dominantTransform": "r90"
+          },
+          {
+            "page": 3,
+            "items": 17,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "warningNote": "FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-MIX-L90-ofd",
+      "sampleId": "mix",
+      "tier": "L90",
+      "format": "ofd",
+      "gate": true,
+      "note": "横向页 90°",
+      "rotPage": {
+        "index": 1,
+        "name": "明细",
+        "angle": 90
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "elapsedMs": 274,
+      "warnings": [
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 166,
+      "ofdPages": [
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "ofdIssues": [],
+      "warningNote": "MISSING_GLYPH"
+    },
+    {
+      "caseId": "EXP-MIX-L180-pdf",
+      "sampleId": "mix",
+      "tier": "L180",
+      "format": "pdf",
+      "gate": true,
+      "note": "横向页 180°（页尺寸不变，最易漏检）",
+      "rotPage": {
+        "index": 1,
+        "name": "明细",
+        "angle": 180
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "elapsedMs": 209,
+      "warnings": [
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "direct": {
+        "byteSize": 72646,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 297,
+            "heightMm": 210,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 357,
+            "items": 29,
+            "dominantTransform": "h",
+            "footers": [
+              "第 1 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 553,
+            "items": 124,
+            "dominantTransform": "r180",
+            "footers": [
+              "第 2 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 3,
+            "chars": 375,
+            "items": 17,
+            "dominantTransform": "h",
+            "footers": [
+              "第 3 页 / 共 3 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 297,
+            "heightMm": 209.9,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 29,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 2,
+            "items": 125,
+            "dominantTransform": "r180"
+          },
+          {
+            "page": 3,
+            "items": 17,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "warningNote": "FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-MIX-L180-ofd",
+      "sampleId": "mix",
+      "tier": "L180",
+      "format": "ofd",
+      "gate": true,
+      "note": "横向页 180°（页尺寸不变，最易漏检）",
+      "rotPage": {
+        "index": 1,
+        "name": "明细",
+        "angle": 180
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "elapsedMs": 257,
+      "warnings": [
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 166,
+      "ofdPages": [
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "ofdIssues": [],
+      "warningNote": "MISSING_GLYPH"
+    },
+    {
+      "caseId": "EXP-MIX-L270-pdf",
+      "sampleId": "mix",
+      "tier": "L270",
+      "format": "pdf",
+      "gate": false,
+      "note": "横向页 270°",
+      "rotPage": {
+        "index": 1,
+        "name": "明细",
+        "angle": 270
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "elapsedMs": 188,
+      "warnings": [
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "direct": {
+        "byteSize": 72635,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 357,
+            "items": 29,
+            "dominantTransform": "h",
+            "footers": [
+              "第 1 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 553,
+            "items": 124,
+            "dominantTransform": "r270",
+            "footers": [
+              "第 2 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 3,
+            "chars": 375,
+            "items": 17,
+            "dominantTransform": "h",
+            "footers": [
+              "第 3 页 / 共 3 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 29,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 2,
+            "items": 125,
+            "dominantTransform": "r270"
+          },
+          {
+            "page": 3,
+            "items": 17,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "warningNote": "FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-MIX-L270-ofd",
+      "sampleId": "mix",
+      "tier": "L270",
+      "format": "ofd",
+      "gate": false,
+      "note": "横向页 270°",
+      "rotPage": {
+        "index": 1,
+        "name": "明细",
+        "angle": 270
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "elapsedMs": 256,
+      "warnings": [
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 166,
+      "ofdPages": [
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "ofdIssues": [],
+      "warningNote": "MISSING_GLYPH"
+    },
+    {
+      "caseId": "EXP-MIX-P90-pdf",
+      "sampleId": "mix",
+      "tier": "P90",
+      "format": "pdf",
+      "gate": true,
+      "note": "纵向页 90°",
+      "rotPage": {
+        "index": 0,
+        "name": "封面",
+        "angle": 90
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 2,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "elapsedMs": 205,
+      "warnings": [
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "direct": {
+        "byteSize": 72661,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 297,
+            "heightMm": 210,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 297,
+            "heightMm": 210,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 357,
+            "items": 29,
+            "dominantTransform": "r90",
+            "footers": [
+              "第 1 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 553,
+            "items": 124,
+            "dominantTransform": "h",
+            "footers": [
+              "第 2 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 3,
+            "chars": 375,
+            "items": 17,
+            "dominantTransform": "h",
+            "footers": [
+              "第 3 页 / 共 3 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 297,
+            "heightMm": 209.9,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 297,
+            "heightMm": 209.9,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 23,
+            "dominantTransform": "r90"
+          },
+          {
+            "page": 2,
+            "items": 125,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 3,
+            "items": 17,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "warningNote": "FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-MIX-P90-ofd",
+      "sampleId": "mix",
+      "tier": "P90",
+      "format": "ofd",
+      "gate": true,
+      "note": "纵向页 90°",
+      "rotPage": {
+        "index": 0,
+        "name": "封面",
+        "angle": 90
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 2,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "elapsedMs": 251,
+      "warnings": [
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 166,
+      "ofdPages": [
+        {
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "ofdIssues": [],
+      "warningNote": "MISSING_GLYPH"
+    },
+    {
+      "caseId": "EXP-MIX-P270-pdf",
+      "sampleId": "mix",
+      "tier": "P270",
+      "format": "pdf",
+      "gate": false,
+      "note": "纵向页 270°",
+      "rotPage": {
+        "index": 0,
+        "name": "封面",
+        "angle": 270
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 2,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "elapsedMs": 194,
+      "warnings": [
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "direct": {
+        "byteSize": 72661,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 297,
+            "heightMm": 210,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 297,
+            "heightMm": 210,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 357,
+            "items": 29,
+            "dominantTransform": "r270",
+            "footers": [
+              "第 1 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 553,
+            "items": 124,
+            "dominantTransform": "h",
+            "footers": [
+              "第 2 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 3,
+            "chars": 375,
+            "items": 17,
+            "dominantTransform": "h",
+            "footers": [
+              "第 3 页 / 共 3 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 297,
+            "heightMm": 209.9,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 297,
+            "heightMm": 209.9,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 23,
+            "dominantTransform": "r270"
+          },
+          {
+            "page": 2,
+            "items": 125,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 3,
+            "items": 17,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "warningNote": "FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-MIX-P270-ofd",
+      "sampleId": "mix",
+      "tier": "P270",
+      "format": "ofd",
+      "gate": false,
+      "note": "纵向页 270°",
+      "rotPage": {
+        "index": 0,
+        "name": "封面",
+        "angle": 270
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 2,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "elapsedMs": 275,
+      "warnings": [
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 166,
+      "ofdPages": [
+        {
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "ofdIssues": [],
+      "warningNote": "MISSING_GLYPH"
+    },
+    {
+      "caseId": "EXP-HEALTH-R0-pdf",
+      "sampleId": "health",
+      "tier": "R0",
+      "format": "pdf",
+      "gate": true,
+      "note": "基线 outputRotation=0",
+      "rotPage": null,
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "elapsedMs": 211,
+      "warnings": [
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：²）"
+        },
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        }
+      ],
+      "direct": {
+        "byteSize": 46318,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 413,
+            "items": 46,
+            "dominantTransform": "h",
+            "footers": [
+              "第 1 页 / 共 2 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 357,
+            "items": 53,
+            "dominantTransform": "h",
+            "footers": [
+              "第 2 页 / 共 2 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 46,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 2,
+            "items": 57,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "warningNote": "FONT_GLYPH_MISSING,FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-HEALTH-R0-ofd",
+      "sampleId": "health",
+      "tier": "R0",
+      "format": "ofd",
+      "gate": true,
+      "note": "基线 outputRotation=0",
+      "rotPage": null,
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "elapsedMs": 250,
+      "warnings": [
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：²）"
+        },
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        },
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        }
+      ],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 101,
+      "ofdPages": [
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "ofdIssues": [],
+      "warningNote": "MISSING_GLYPH,MISSING_GLYPH,MISSING_GLYPH"
+    },
+    {
+      "caseId": "EXP-HEALTH-P90-pdf",
+      "sampleId": "health",
+      "tier": "P90",
+      "format": "pdf",
+      "gate": true,
+      "note": "纵向页 90°",
+      "rotPage": {
+        "index": 0,
+        "name": "封面与总检结论",
+        "angle": 90
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "elapsedMs": 155,
+      "warnings": [
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：²）"
+        },
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        }
+      ],
+      "direct": {
+        "byteSize": 46374,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 297,
+            "heightMm": 210,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 413,
+            "items": 46,
+            "dominantTransform": "r90",
+            "footers": [
+              "第 1 页 / 共 2 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 357,
+            "items": 53,
+            "dominantTransform": "h",
+            "footers": [
+              "第 2 页 / 共 2 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 297,
+            "heightMm": 209.9,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 44,
+            "dominantTransform": "r90"
+          },
+          {
+            "page": 2,
+            "items": 57,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "warningNote": "FONT_GLYPH_MISSING,FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-HEALTH-P90-ofd",
+      "sampleId": "health",
+      "tier": "P90",
+      "format": "ofd",
+      "gate": true,
+      "note": "纵向页 90°",
+      "rotPage": {
+        "index": 0,
+        "name": "封面与总检结论",
+        "angle": 90
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "elapsedMs": 232,
+      "warnings": [
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：²）"
+        },
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        },
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        }
+      ],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 101,
+      "ofdPages": [
+        {
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "ofdIssues": [],
+      "warningNote": "MISSING_GLYPH,MISSING_GLYPH,MISSING_GLYPH"
+    },
+    {
+      "caseId": "EXP-HEALTH-P270-pdf",
+      "sampleId": "health",
+      "tier": "P270",
+      "format": "pdf",
+      "gate": false,
+      "note": "纵向页 270°",
+      "rotPage": {
+        "index": 0,
+        "name": "封面与总检结论",
+        "angle": 270
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "elapsedMs": 151,
+      "warnings": [
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：²）"
+        },
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        }
+      ],
+      "direct": {
+        "byteSize": 46370,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 297,
+            "heightMm": 210,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 413,
+            "items": 46,
+            "dominantTransform": "r270",
+            "footers": [
+              "第 1 页 / 共 2 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 357,
+            "items": 53,
+            "dominantTransform": "h",
+            "footers": [
+              "第 2 页 / 共 2 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 297,
+            "heightMm": 209.9,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 44,
+            "dominantTransform": "r270"
+          },
+          {
+            "page": 2,
+            "items": 57,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "warningNote": "FONT_GLYPH_MISSING,FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-HEALTH-P270-ofd",
+      "sampleId": "health",
+      "tier": "P270",
+      "format": "ofd",
+      "gate": false,
+      "note": "纵向页 270°",
+      "rotPage": {
+        "index": 0,
+        "name": "封面与总检结论",
+        "angle": 270
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "elapsedMs": 289,
+      "warnings": [
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：²）"
+        },
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        },
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        }
+      ],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 101,
+      "ofdPages": [
+        {
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "ofdIssues": [],
+      "warningNote": "MISSING_GLYPH,MISSING_GLYPH,MISSING_GLYPH"
+    }
+  ],
+  "problems": [],
+  "uncovered": [
+    "服务端 PDF（render 微服务）未纳入本 harness，属 L5 三端对照",
+    "客户端静默打印未纳入本 harness，属 L5 三端对照",
+    "OFD 文字旋转方向未做与浏览器打印的 transform 对照（OFD @Transform 语义不同，判据 A3/A4 不硬套）"
+  ]
+}

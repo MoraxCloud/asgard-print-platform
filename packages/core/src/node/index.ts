@@ -3,6 +3,16 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { ExecutorBundle } from '../print/driver.js'
 
+export {
+  createNodeSystemFontResolver,
+  createNodeSystemFontProvider,
+  defaultSystemFontDirs,
+  type NodeSystemFontFace,
+  type NodeSystemFontLoadResult,
+  type NodeSystemFontResolver,
+  type NodeSystemFontResolverOptions,
+} from './system-fonts.js'
+
 /** 与 dist/node/index.{js,cjs} 同级目录定位产物：不依赖包自引用解析，ESM/CJS 都成立 */
 const EXECUTOR_FILE = new URL('../dom-executor.iife.global.js', import.meta.url)
 const FONT_DETECTION_FILE = new URL('../font-detection.iife.global.js', import.meta.url)

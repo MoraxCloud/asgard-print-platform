@@ -4,7 +4,7 @@ import type { TableRow, TableRowType } from '../../types.js'
 import {
   createDefaultTable, createCell,
   normalizeSelection, canMergeReason, mergeCells, splitCells,
-  insertRow, deleteRow, insertCol, deleteCol, setRowType, applyBorderPreset, setCellBorderEdge, resolveCellBorderDisplay,
+  insertRow, deleteRow, insertCol, deleteCol, setRowType, setRowTypeRange, applyBorderPreset, setCellBorderEdge, resolveCellBorderDisplay,
   syncTableElementSize, resolveCellBorderCss, GHOST_BORDER_CSS,
   clampResizedColumnWidth, MIN_COL_WIDTH_MM, MIN_ROW_HEIGHT_MM, scaleTableMatrix, setHeaderRepeat, setFooterRepeat,
   collectWritableCells, resolveCellGroupMode, resolveSharedCellType,
@@ -238,6 +238,55 @@ describe('行类型约束 setRowType', () => {
     expect(rows.filter(r => r.type === 'footer').every(r => r.repeatOnPage === true)).toBe(true)
     setFooterRepeat(rows, false)
     expect(rows.filter(r => r.type === 'footer').every(r => r.repeatOnPage === false)).toBe(true)
+  })
+})
+
+describe('批量行类型 setRowTypeRange', () => {
+  it('单行区间委托 setRowType', () => {
+    const rows = makeTypedRows(['header', 'data', 'summary'], 2)
+    expect(setRowTypeRange(rows, 1, 1, 'subtotal')).toBeNull()
+    expect(rows[1]!.type).toBe('subtotal')
+  })
+
+  it('多行设为 header：正序应用并继承相邻表头的重复设置', () => {
+    const rows = makeTypedRows(['header', 'data', 'summary'], 2)
+    rows[0]!.repeatOnPage = true
+    expect(setRowTypeRange(rows, 1, 2, 'header')).toBeNull()
+    expect(rows.map(r => r.type)).toEqual(['header', 'header', 'header'])
+    expect(rows[1]!.repeatOnPage).toBe(true)
+    expect(rows[2]!.repeatOnPage).toBe(true)
+  })
+
+  it('多行设为 footer：正序会因后续非表脚行被拒，倒序可整块靠尾', () => {
+    const rows = makeTypedRows(['header', 'data', 'summary', 'summary'], 2)
+    expect(setRowTypeRange(rows, 2, 3, 'footer')).toBeNull()
+    expect(rows.map(r => r.type)).toEqual(['header', 'data', 'footer', 'footer'])
+  })
+
+  it('多行设为 summary：倒序先消掉下方小计才能通过', () => {
+    const rows = makeTypedRows(['header', 'data', 'subtotal', 'subtotal'], 2)
+    expect(setRowTypeRange(rows, 2, 3, 'summary')).toBeNull()
+    expect(rows.map(r => r.type)).toEqual(['header', 'data', 'summary', 'summary'])
+  })
+
+  it('多行设数据行：整表唯一，直接拒绝且不改数据', () => {
+    const rows = makeTypedRows(['header', 'data', 'header'], 2)
+    expect(setRowTypeRange(rows, 1, 2, 'data')).toContain('数据行')
+    expect(rows.map(r => r.type)).toEqual(['header', 'data', 'header'])
+  })
+
+  it('整批不合法时原子回滚，不留半截结果', () => {
+    const rows = makeTypedRows(['header', 'data', 'header'], 2)
+    // 倒序会先把数据行改成小计，随后第 0 行因缺少数据行被拒
+    expect(setRowTypeRange(rows, 0, 1, 'subtotal')).toContain('数据行')
+    expect(rows.map(r => r.type)).toEqual(['header', 'data', 'header'])
+  })
+
+  it('倒序区间入参按闭区间处理', () => {
+    const rows = makeTypedRows(['header', 'data', 'summary'], 2)
+    expect(setRowTypeRange(rows, 2, 1, 'subtotal')).toBeNull()
+    expect(rows[1]!.type).toBe('subtotal')
+    expect(rows[2]!.type).toBe('subtotal')
   })
 })
 

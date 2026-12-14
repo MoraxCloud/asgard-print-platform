@@ -7,11 +7,23 @@ import type {
 import {
   clampToZone, createFieldElement, createFieldLabelElement, createRuntimeElement, finalizeElementZone, generateGroupId,
   generateId, getPaperDimensions, getZoneRects, MIN_SCALE_PERCENT, normalizeTemplateUnits,
-  syncTableElementSize, useAlign, useGroup, isZoneAllowedType, zoneFromPaperPoint,
+  scaleTableMatrix, syncGridRows, syncTableElementSize, useAlign, useGroup, isZoneAllowedType, zoneFromPaperPoint,
 } from '@worm-print-platform/core/designer'
 import { createDefaultTemplate } from './default-template'
 
 import { t } from '@worm-print-platform/core/i18n'
+import { resolveElementAutoWidthMm } from '@worm-print-platform/core'
+
+/** 自动宽度投影（§5.3）：autoWidth 且内容非空时按 Core 结算写回 options.width；空内容/非自动跳过。 */
+function projectAutoWidth(el: RuntimeElement): void {
+  const o = el.options as RuntimeElement['options'] & { autoWidth?: boolean }
+  if (o.autoWidth !== true) return
+  const type = el.printElementType?.type
+  if (type !== 'checkboxLabel' && type !== 'text') return
+  const label = String(o.formatter ?? o.testData ?? '')
+  const width = resolveElementAutoWidthMm(el as never, label)
+  if (width !== null) o.width = width
+}
 
 /** 拼版模板只允许单页：中文别名保留兼容，运行时按 locale 取译文 */
 export const TILING_SINGLE_PAGE_TIP = '开启拼版后只能有一个设计页面'
@@ -73,6 +85,7 @@ function resolveInitialPages(initial?: TemplateData | MultiPageTemplateData): Te
   // 无名页面补固定默认名：页签显示若依赖位置回退，页面重排后索引变化会让名漂移
   const withDefaultName = (p: TemplateData, i: number): TemplateData => {
     const rt = toRuntimePool(normalizeTemplateUnits(p))
+    for (const el of rt.elements as RuntimeElement[]) projectAutoWidth(el)
     if (!rt.name) rt.name = `页面 ${i + 1}`
     return rt
   }
@@ -94,7 +107,7 @@ export class DesignerStore {
   scale = 100
   showRuler = true
   showGrid = true
-  snapToGrid = false
+  snapToGrid = true
   showTableGhostBorder = true
   dirty = false
 
@@ -115,6 +128,8 @@ export class DesignerStore {
   private clipboard: RuntimeElement[] = []
   private moveSessionActive = false
   private moveTimer: ReturnType<typeof setTimeout> | null = null
+  private resizeSessionActive = false
+  private resizeTimer: ReturnType<typeof setTimeout> | null = null
   private dragBefore: Map<string, string> | null = null
   private undoStack: HistorySnapshot[] = []
   private redoStack: HistorySnapshot[] = []
@@ -128,6 +143,7 @@ export class DesignerStore {
     if (opts.initialElements?.length) {
       const page = this.pages[0]!
       page.elements = [...(page.elements as RuntimeElement[]), ...opts.initialElements]
+      for (const el of opts.initialElements) projectAutoWidth(el)
     }
   }
 
@@ -341,7 +357,9 @@ export class DesignerStore {
     const base = (this.templateData.elements as RuntimeElement[]).find((e) => e.id === id)
     if (!base) return
     const prev = this.live.get(id) ?? base
-    this.live.set(id, { ...prev, options: { ...prev.options, ...patch } })
+    const next = { ...prev, options: { ...prev.options, ...patch } }
+    projectAutoWidth(next)
+    this.live.set(id, next)
   }
 
   /** 交互结束：把 live 层落回元素并记一条历史（与 Vue 3 轨的「一次拖拽一条记录」同口径） */
@@ -351,16 +369,33 @@ export class DesignerStore {
     const els = this.templateData.elements as RuntimeElement[]
     for (const [id, el] of this.live) {
       const target = els.find((e) => e.id === id)
-      if (target) Object.assign(target.options, el.options)
+      if (target) {
+        Object.assign(target.options, el.options)
+        projectAutoWidth(target)
+      }
     }
     this.live.clear()
     this.emit()
   }
 
-  /** 拖拽跟手集合（对应 Vue 3 轨 BaseElement：主元素 + 同组元素，不含其它选中项） */
+  /** 拖拽跟手集合：多选状态下拖动任一已选元素时带动同区全部未锁定选中项；否则主元素 + 同组元素 */
   dragIds(id: string): string[] {
     const el = (this.templateData.elements as RuntimeElement[]).find(e => e.id === id)
     if (!el || el.options.locked) return []
+    const zone = el.zone || 'content'
+    if (this.selectedIds.size > 1 && this.selectedIds.has(id)) {
+      const ids = new Set<string>()
+      for (const item of this.elements) {
+        if (this.selectedIds.has(item.id) && !item.options.locked && (item.zone || 'content') === zone) {
+          ids.add(item.id)
+        }
+      }
+      for (const gid of this.group.getGroupedIds(this.elements, id)) {
+        const gEl = this.elements.find(e => e.id === gid)
+        if (gEl && !gEl.options.locked && (gEl.zone || 'content') === zone) ids.add(gid)
+      }
+      return Array.from(ids)
+    }
     return Array.from(this.group.getGroupedIds(this.elements, id))
   }
 
@@ -401,7 +436,48 @@ export class DesignerStore {
     const el = (this.templateData.elements as RuntimeElement[]).find((e) => e.id === id)
     if (!el) return
     Object.assign(el.options, patch)
-    if (el.printElementType.type === 'table') syncTableElementSize(el.options)
+    if (el.printElementType.type === 'table') {
+      if (patch.tableRows) syncGridRows(el.options, this.tableSelection?.elementId === id ? this.tableSelection : undefined)
+      syncTableElementSize(el.options)
+    }
+    projectAutoWidth(el)
+    this.emit()
+  }
+
+  /** 批量更新多个元素属性（单条历史记录，跳过锁定元素，表格自动按比例同步列宽/行高矩阵） */
+  updateElements(ids: Iterable<string>, patch: Partial<RuntimeElement['options']>, record = true) {
+    const idSet = new Set(ids)
+    const targets = (this.templateData.elements as RuntimeElement[])
+      .filter((e) => idSet.has(e.id) && !e.options.locked)
+    if (!targets.length) return
+    const safePatch: Partial<RuntimeElement['options']> = { ...patch }
+    if (typeof safePatch.width === 'number') safePatch.width = Math.max(3.5, safePatch.width)
+    if (typeof safePatch.height === 'number') safePatch.height = Math.max(3.5, safePatch.height)
+    const zoneRects = getZoneRects(this.templateData)
+    if (record) this.recordHistory()
+    for (const el of targets) {
+      if (
+        el.printElementType.type === 'table'
+        && (typeof safePatch.width === 'number' || typeof safePatch.height === 'number')
+        && safePatch.tableColWidths === undefined
+        && safePatch.tableRows === undefined
+      ) {
+        const { width, height, ...rest } = safePatch
+        Object.assign(el.options, rest)
+        const maxWidth = zoneRects[el.zone || 'content'].width
+        const targetW = typeof width === 'number' ? width : el.options.width
+        const targetH = typeof height === 'number' ? height : el.options.height
+        const scaled = scaleTableMatrix(el.options, targetW, targetH, maxWidth)
+        el.options.tableColWidths = scaled.tableColWidths
+        el.options.tableRows = scaled.tableRows
+        el.options.width = scaled.width
+        el.options.height = scaled.height
+      } else {
+        Object.assign(el.options, safePatch)
+        if (el.printElementType.type === 'table') syncTableElementSize(el.options)
+      }
+      projectAutoWidth(el)
+    }
     this.emit()
   }
 
@@ -524,6 +600,35 @@ export class DesignerStore {
     }
     if (this.moveTimer) clearTimeout(this.moveTimer)
     this.moveTimer = setTimeout(() => { this.moveSessionActive = false; this.moveTimer = null }, 300)
+    this.emit()
+  }
+
+  /** 键盘批量调节选中元素尺寸（跳过锁定元素，表格自动按比例同步矩阵，300ms 内连按合并为独立历史会话） */
+  resizeSelected(dw: number, dh: number, minW = 3.5, minH = 3.5) {
+    const resizable = this.selectedElements.filter(e => !e.options.locked)
+    if (!resizable.length) return
+    if (!this.resizeSessionActive) {
+      this.resizeSessionActive = true
+      this.recordHistory()
+    }
+    const zoneRects = getZoneRects(this.templateData)
+    for (const el of resizable) {
+      const nextW = dw !== 0 ? Math.max(minW, el.options.width + dw) : el.options.width
+      const nextH = dh !== 0 ? Math.max(minH, el.options.height + dh) : el.options.height
+      if (el.printElementType.type === 'table') {
+        const maxWidth = zoneRects[el.zone || 'content'].width
+        const scaled = scaleTableMatrix(el.options, nextW, nextH, maxWidth)
+        el.options.tableColWidths = scaled.tableColWidths
+        el.options.tableRows = scaled.tableRows
+        el.options.width = scaled.width
+        el.options.height = scaled.height
+      } else {
+        if (dw !== 0) el.options.width = nextW
+        if (dh !== 0) el.options.height = nextH
+      }
+    }
+    if (this.resizeTimer) clearTimeout(this.resizeTimer)
+    this.resizeTimer = setTimeout(() => { this.resizeSessionActive = false; this.resizeTimer = null }, 300)
     this.emit()
   }
 

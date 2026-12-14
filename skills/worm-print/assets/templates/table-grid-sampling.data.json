@@ -1,0 +1,14 @@
+{
+  "samples": [
+    { "earTag": "E1001", "sampleNo": "S001" },
+    { "earTag": "E1002", "sampleNo": "S002" },
+    { "earTag": "E1003", "sampleNo": "S003" },
+    { "earTag": "E1004", "sampleNo": "S004" },
+    { "earTag": "E1005", "sampleNo": "S005" },
+    { "earTag": "E1006", "sampleNo": "S006" },
+    { "earTag": "E1007", "sampleNo": "S007" },
+    { "earTag": "E1008", "sampleNo": "S008" },
+    { "earTag": "E1009", "sampleNo": "S009" },
+    { "earTag": "E1010", "sampleNo": "S010" }
+  ]
+}

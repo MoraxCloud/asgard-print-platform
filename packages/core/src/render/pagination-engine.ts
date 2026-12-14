@@ -7,6 +7,7 @@
 //    npm run test:pagination
 // 该入口覆盖 core 分页单测 + render 真实 Chromium 集成（含首页表格长高不拆页、续页坐标、表脚/小计、连续纸、多页）。
 
+import { gridSettings } from '../designer/utils/table-grid.js'
 import { t as tr } from '../i18n/index.js'
 import { formatNumber, getLocale } from '../i18n/index.js'
 import type {
@@ -907,8 +908,9 @@ export function paginate(
       (sectionRank.get(a.elementId) ?? Number.MAX_SAFE_INTEGER)
       - (sectionRank.get(b.elementId) ?? Number.MAX_SAFE_INTEGER))
 
-    // 重复/固定元素物理告警：连续纸内容高无限，不会触发。
-    for (const el of [...topRepeated, ...bottomRepeated, ...fixedSorted]) {
+    // 重复元素物理告警：连续纸内容高无限，不会触发。
+    // 固定元素按浮动/绝对定位模型处理，刻意越界不置 overflow、也不出 overflowTop。
+    for (const el of [...topRepeated, ...bottomRepeated]) {
       const settle = rotatedSettlement(el, measuredElements)
       const offset = bottomRepeatedIds.has(el.id) ? 0 : isRepeatedEl(el) ? repeatOffset : 0
       if (settle.outerBottom + offset > contentHeight) page.overflow = true
@@ -1199,6 +1201,73 @@ export function paginate(
       throw new Error(
         tr('diagnostic.pagination.tableFooterOverflow', { id: el.id, footer: formatNumber(footerH, getLocale()), avail: formatNumber(freshAvail, getLocale()) }),
       )
+    }
+
+    // 网格已在绑定时按整组投影为数据行。只对该表限制行数，其他锚点仍走原切片策略。
+    const grid = gridSettings(opts)
+    if (grid.rows.length && opts._gridBlank) {
+      const height = grid.rows[0]!.height
+      const headers = bodyRows.findIndex(row => row.type === 'data')
+      const headerCount = headers < 0 ? bodyRows.length : headers
+      const headerH = bodyRows.slice(0, headerCount)
+        .reduce((sum, row, i) => sum + (bodyHeights[i] ?? row.height), 0)
+      // 折叠边框有一部分位于首末行矩形之外。每片只扣一次差额，避免续页的后续表格压线。
+      const outerBorder = rowHeights.length
+        ? Math.max(0, (measured.get(el.id)?.measuredHeight ?? 0) - rowHeights.reduce((sum, h) => sum + h, 0))
+        : 0
+      let left = bodyRows.length - headerCount
+      let cursor = headerCount
+      let first = true
+      let top = landing
+      for (;;) {
+        const space = Math.min(remainingIn(tb), contentHeight - safetyMargin - bottomReserve - top)
+        const base = elementChrome + outerBorder + (first ? headerH : repeatH)
+        const capacity = (foot: number) => Math.min(grid.limit, Math.floor((space - base - foot + 1e-7) / height))
+        const finalCap = capacity(footerH)
+        const final = left <= finalCap
+        // 末片独占的表脚必须带着最后一行，不能为表脚单独开页。
+        const cap = final ? finalCap : capacity(repeatFooter ? footerH : 0)
+        const take = final ? left : Math.min(left - 1, cap)
+        if (take < 0 || (left > 0 && take === 0)) {
+          if (currentPage.length) {
+            finishPage()
+            top = sectionTop(el, tb)
+            continue
+          }
+          throw new Error(tr('grid.page-capacity', { id: el.id, count: 0 }))
+        }
+        if (cap < grid.limit && (grid.fixed || left > cap)) {
+          pendingWarnings.push(tr('grid.page-capacity', { id: el.id, count: cap }))
+        }
+        const footer = hasFooter && (final || repeatFooter)
+        const filled = grid.fixed ? cap : take
+        // 非重复表脚可能把最后一条记录挤到下一页，当前页仍需保留完整空位。
+        for (let i = take; i < filled; i++) bodyRows.splice(cursor + i, 0, opts._gridBlank)
+        currentPage.push({
+          elementId: el.id, type: 'table-slice', startRow: first ? 0 : cursor,
+          endRow: cursor + filled, renderTop: top,
+          ...(!first && repeatCount > 0 ? { repeatHeader: true } : {}),
+          ...(footer ? { footer: true } : {}),
+        })
+        lastSliceTop = top
+        lastSliceH = base + filled * height + (footer ? footerH : 0)
+        occupy(tb, lastSliceH)
+        if (final) {
+          const bottom = top + lastSliceH
+          if (bottom > tailTop + 0.01) {
+            const designBottom = splittableDesignBottom(el) + elementMargins.bottom
+            if (!planSuffixShift(el, bottom - designBottom - (pageShiftById.get(el.id) ?? 0))) {
+              dropTailBelow(el, bottom)
+            }
+          }
+          return finishAnchor()
+        }
+        left -= take
+        cursor += filled
+        first = false
+        finishPage()
+        top = sectionTop(el, tb)
+      }
     }
 
     // 无正文行：输出空切片（汇总行整表总计仍可渲染）

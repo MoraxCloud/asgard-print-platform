@@ -3,7 +3,7 @@
 [← 返回目录](./README.md) | ← 上一篇：[插件开发](./08-plugin-dev.md) | 下一篇：[数据格式转换](./10-data-transform.md) →
 
 > 适用对象：`@worm-vue3-print/*` 老用户，以及遇到接入问题的开发者。
-> 版本口径：本仓当前稳定主线 1.6.8；老迁移文档中的「1.5.x 主线」是历史表述，以 workspace `package.json` 版本为准。
+> 版本口径：本仓当前稳定主线 1.6.10；老迁移文档中的「1.5.x 主线」是历史表述，以 workspace `package.json` 版本为准。
 
 ## 1. 从 @worm-vue3-print 迁移（摘要）
 
@@ -41,7 +41,7 @@
 - **跨副本注册失效**：core 与 plugin-kit 用 `Symbol.for` 全局注册表保证单实例；若出现「注册了却找不到」，检查是否打包出多份 core / plugin-kit，并做 `dedupe`。
 - **打印不出纸**：按三条链路分别排查——浏览器打印确认 iframe 已加载且调用 `contentWindow.print()`；服务端 PDF 确认 `services/render` 已部署且后端持密钥代理；静默打印确认本机客户端已启动且监听 `127.0.0.1:17521`。
 
-更完整的诊断步骤、常见报错与环境检查见 integration 技能的 [troubleshooting.md](../../skills/worm-print-platform-integration/references/troubleshooting.md)；服务端 PDF 与静默打印分别见同目录的 `server-render.md` 与 `silent-print.md`。
+更完整的诊断步骤、常见报错与环境检查见统一官方技能 worm-print 的 [troubleshooting.md](../../skills/worm-print/references/topics/troubleshooting.md)；服务端 PDF 与静默打印分别见同目录的 `server-render.md` 与 `silent-print.md`。
 
 ## 3. AI 工具集成提示词（迁移场景）
 

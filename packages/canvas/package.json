@@ -1,6 +1,6 @@
 {
   "name": "@worm-print-platform/canvas",
-  "version": "1.6.8",
+  "version": "1.6.10",
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org"
@@ -46,7 +46,7 @@
     "framework-agnostic"
   ],
   "scripts": {
-    "styles": "node scripts/gen-styles.mjs && node scripts/gen-icons.mjs && node scripts/gen-version.mjs",
+    "styles": "node scripts/gen-theme-tokens.mjs && node scripts/gen-styles.mjs && node scripts/gen-icons.mjs && node scripts/gen-version.mjs",
     "build": "npm run styles && vite build && vite build -c vite.bundle.config.ts && vite build -c vite.vue3.config.ts && tsc -p tsconfig.build.json && node ../../scripts/inject-license-banner.mjs dist",
     "dev": "npm run styles && vite build --watch",
     "typecheck": "npm run styles && tsc -p tsconfig.json --noEmit",
@@ -54,8 +54,8 @@
     "pretest": "npm run typecheck"
   },
   "dependencies": {
-    "@worm-print-platform/core": "^1.6.8",
-    "@worm-print-platform/plugin-kit": "^1.6.8",
+    "@worm-print-platform/core": "^1.6.10",
+    "@worm-print-platform/plugin-kit": "^1.6.10",
     "dompurify": "^3.4.12",
     "jsbarcode": "^3.12.3",
     "qrcode": "^1.5.4"

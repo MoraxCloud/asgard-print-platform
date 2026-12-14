@@ -1,0 +1,14 @@
+PASS 拖入 checkboxLabel elements 3 → 4：checkboxLabel
+PASS 载入受控模板（纯方框 + 复合 + 表达式） 空标签外层带边框且无内层；非空标签有内层方框
+PASS 选中纯方框并看到勾选分组 分组数 1
+PASS 属性台改 checked 字面布尔 checked=true
+PASS 属性台改 checkedStyle=cross cross
+PASS 属性台写 checked 表达式 {isVaccinated}
+PASS 属性台改 borderStyle=none none
+PASS 属性台改 labelPosition=right / labelGap=3 right / 3
+PASS 属性改动后截图 canvas-after-single.png
+PASS 打开打印预览 预览面板已出现
+PASS 打印预览截图 print-preview-single.png
+PASS 预览 iframe 内含勾选 SVG path=2 rect=1
+
+12/12 checks passed

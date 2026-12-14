@@ -13,8 +13,15 @@ import {
   ELEMENT_BORDER_APPLY_HINT_KEY,
   resolveFlowColumns, resolveFlowGapX, resolveFlowLayoutMode, resolveFlowMaxSpan, resolveFlowPadding, resolveFlowRowHeight, suggestFlowColumns,
   resolveCellGroupMode, matchKeywords,
+  isCheckedValue, resolveCheckboxGeometry, resolveLabelCheckboxEdgeMm,
+  getElementCapabilities,
 } from '@worm-print-platform/core/designer'
-import { computeMaxColumns } from '@worm-print-platform/core'
+import {
+  computeMaxColumns,
+  normalizeAutoWidthLabel,
+  resolveTextAutoWidthFixedMm,
+  resolveCheckboxAutoWidthFixedMm,
+} from '@worm-print-platform/core'
 import type { BorderPreset, ElementBorderFieldKey, ElementBorderSide, ElementOptions, RuntimeElement } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
 import type { El } from '../core/h'
@@ -43,6 +50,68 @@ function numField(_ctx: ShellCtx, label: string, value: number | undefined, onCo
   return field(label, stepper({ value, ...opts, onCommit }), undefined, reset)
 }
 
+/** 自动宽度：归一化内容是否为空（空内容时自动宽度不生效） */
+function autoWidthLabelEmpty(o: ElementOptions): boolean {
+  return normalizeAutoWidthLabel(o.formatter ?? o.testData ?? '').length === 0
+}
+
+/** 自动模式 W 最小值（§4.5/§7.1）：max(4, ceil(fixed*2)/2) */
+function autoWidthMin(o: ElementOptions, type: string): number {
+  const label = normalizeAutoWidthLabel(o.formatter ?? o.testData ?? '')
+  const fixed = type === 'checkboxLabel'
+    ? resolveCheckboxAutoWidthFixedMm(o as never, label)
+    : resolveTextAutoWidthFixedMm(o as never)
+  return Math.max(4, Math.ceil(fixed * 2) / 2)
+}
+
+/** 自动模式 W 字段（读写 maxWidth，带帮助/恢复按钮；空内容禁用） */
+function autoWidthWField(ctx: ShellCtx, o: ElementOptions, type: string, patch: (p: Record<string, unknown>) => void, FACTORY: Record<string, any>): El {
+  const empty = autoWidthLabelEmpty(o)
+  // 空标签的 checkboxLabel 仍按方框宽投影（只显示方框），W 可用；仅 text 空文本禁用。
+  const disabled = empty && type === 'text'
+  const wMin = autoWidthMin(o, type)
+  const value = typeof o.maxWidth === 'number' && o.maxWidth > 0 ? o.maxWidth : o.width
+  const reset = resetButton({
+    target: o as Record<string, any>, base: FACTORY, propKey: 'maxWidth',
+    tipOverride: tr(ctx, 'propertyTips.ps-width-auto'),
+    write: () => patch({ maxWidth: undefined }),
+  })
+  return fieldHelp(
+    `W${tr(ctx, 'propertyPanel.k329')}`,
+    stepper({
+      value: disabled ? o.width : value,
+      min: disabled ? undefined : wMin,
+      step: 0.5,
+      disabled,
+      onCommit: (v: number) => patch({ maxWidth: v }),
+    }),
+    disabled
+      ? tr(ctx, 'propertyTips.ps-width-auto') + '（内容为空，自动宽度不生效）'
+      : tr(ctx, 'propertyTips.ps-width-auto'),
+    reset,
+  )
+}
+
+/** 自动宽度开关行（§7.1/§7.4） */
+function autoWidthSwitch(ctx: ShellCtx, o: ElementOptions, type: string, patch: (p: Record<string, unknown>) => void): El {
+  return gateItem(ctx, 'cb-auto-width', switchField(
+    ctx,
+    tr(ctx, 'propertyPanel.k361'),
+    o.autoWidth === true,
+    (v: boolean) => {
+      if (v) {
+        const wMin = autoWidthMin(o, type)
+        const cap = typeof o.maxWidth === 'number' && o.maxWidth > 0 ? o.maxWidth : (o.width ?? 0)
+        patch({ autoWidth: true, maxWidth: Math.max(cap, wMin) })
+      } else {
+        patch({ autoWidth: false })
+      }
+    },
+    undefined,
+    tr(ctx, type === 'checkboxLabel' ? 'propertyTips.cb-auto-width' : 'propertyTips.tx-auto-width'),
+  ))
+}
+
 /** 下拉属性行 */
 /** 下拉属性行（导出仅供单测断言未设置态，包公开入口不导出） */
 export function selectField(_ctx: ShellCtx, label: string, value: string, options: { value: string; label: string }[], onCommit: (v: string) => void, tip?: string, reset?: El) {
@@ -63,13 +132,14 @@ export function selectField(_ctx: ShellCtx, label: string, value: string, option
   return tip ? fieldHelp(label, select, tip, reset) : field(label, select, undefined, reset)
 }
 
-function switchField(_ctx: ShellCtx, label: string, checked: boolean, onCommit: (v: boolean) => void, reset?: El) {
+function switchField(_ctx: ShellCtx, label: string, checked: boolean, onCommit: (v: boolean) => void, reset?: El, tip?: string) {
   // 派生样式把 .pd-switch 定义在 input 本体上（appearance:none + ::after 滑块），
   // 用 label 包一层会让开关样式失效，故与 Vue 3 轨一致直接给 input 挂类
-  return field(label, h('input', {
+  const control = h('input', {
     type: 'checkbox', class: 'pd-switch', checked,
     onChange: (ev: Event) => onCommit((ev.target as HTMLInputElement).checked),
-  }), undefined, reset)
+  })
+  return tip ? fieldHelp(label, control, tip, reset) : field(label, control, undefined, reset)
 }
 
 /** 元素边框入口：档位、边位与文案与 Vue 3 轨的 BorderBgGroup.vue 逐项一致 */
@@ -91,6 +161,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
   // 统一注册表派生：插件可通过 propertyGroup 复用内置属性分组，也可覆盖内置分组
   const propertyGroup = getElementPropertyGroup(type)
   const isText = propertyGroup === 'text'
+  const autoMode = o.autoWidth === true && (type === 'checkboxLabel' || type === 'text')
   const isCode = propertyGroup === 'code'
   const isTable = propertyGroup === 'table'
   /** 单元格选中态：单元格位置与宽高由行高/列宽控制，「位置与尺寸」分组让位（Vue 3 轨 isTableCellSelected） */
@@ -115,12 +186,19 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     })
   }
   if (!cellSelected) {
+    // 内容内边距：作用于边框内的内容盒（文字换行/自动缩小与复选框方框都按扣减后的区域结算）。
+    // 与「外边距」同一分组、同一网格样式；复选框仅复合模式（有标签）可调。
+    const showsContentPadding = type === 'text' || type === 'longText'
+      || (type === 'checkboxLabel' && String(o.formatter ?? o.testData ?? '').trim() !== '')
     rows.push(group(ctx, 'position-size', tr(ctx, 'propertyPanel.k185'), 'Location', [
       h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
         h('div', { class: 'position-grid' }, [
           gateItem(ctx, 'ps-left', numField(ctx, `X${tr(ctx, 'propertyPanel.k329')}`, o.left, v => patch({ left: v }), { min: 0 })),
           gateItem(ctx, 'ps-top', numField(ctx, `Y${tr(ctx, 'propertyPanel.k329')}`, o.top, v => patch({ top: v }), { min: 0 })),
-          gateItem(ctx, 'ps-width', numField(ctx, `W${tr(ctx, 'propertyPanel.k329')}`, o.width, v => patch({ width: v }), { min: 4 })),
+          gateItem(ctx, 'ps-width',
+            (type === 'text' || type === 'checkboxLabel') && o.autoWidth === true
+              ? autoWidthWField(ctx, o, type, patch, FACTORY)
+              : numField(ctx, `W${tr(ctx, 'propertyPanel.k329')}`, o.width, v => patch({ width: v }), { min: 4 })),
           gateItem(ctx, 'ps-height', numField(ctx, `H${tr(ctx, 'propertyPanel.k329')}`, o.height, v => patch({ height: v }), { min: 4 })),
         ]),
         h('h3', { class: 'pd-divider', text: tr(ctx, 'propertyPanel.k186') }),
@@ -130,6 +208,16 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
           gateItem(ctx, 'ps-margin-bottom', numField(ctx, tr(ctx, 'propertyPanel.k189'), o.marginBottom, v => patch({ marginBottom: v === 0 ? undefined : v }), {}, reset('marginBottom', 'ps-margin-bottom'))),
           gateItem(ctx, 'ps-margin-left', numField(ctx, tr(ctx, 'propertyPanel.k190'), o.marginLeft, v => patch({ marginLeft: v === 0 ? undefined : v }), {}, reset('marginLeft', 'ps-margin-left'))),
         ]),
+        ...(showsContentPadding ? [
+          h('h3', { class: 'pd-divider', text: tr(ctx, 'propertyPanel.k355') }),
+          h('div', { class: 'margin-grid' }, [
+            gateItem(ctx, 'cp-top', numField(ctx, tr(ctx, 'propertyPanel.k356'), o.contentPaddingTop || undefined, v => patch({ contentPaddingTop: v === 0 ? undefined : v }), { min: 0, max: 100, step: 0.5 }, reset('contentPaddingTop', 'cp-top'))),
+            gateItem(ctx, 'cp-right', numField(ctx, tr(ctx, 'propertyPanel.k357'), o.contentPaddingRight || undefined, v => patch({ contentPaddingRight: v === 0 ? undefined : v }), { min: 0, max: 100, step: 0.5 }, reset('contentPaddingRight', 'cp-right'))),
+            gateItem(ctx, 'cp-bottom', numField(ctx, tr(ctx, 'propertyPanel.k358'), o.contentPaddingBottom || undefined, v => patch({ contentPaddingBottom: v === 0 ? undefined : v }), { min: 0, max: 100, step: 0.5 }, reset('contentPaddingBottom', 'cp-bottom'))),
+            gateItem(ctx, 'cp-left', numField(ctx, tr(ctx, 'propertyPanel.k359'), o.contentPaddingLeft || undefined, v => patch({ contentPaddingLeft: v === 0 ? undefined : v }), { min: 0, max: 100, step: 0.5 }, reset('contentPaddingLeft', 'cp-left'))),
+          ]),
+          h('p', { class: 'pd-hint', text: tr(ctx, 'propertyPanel.k360') }),
+        ] : []),
       ]),
     ]))
   }
@@ -172,6 +260,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
 
   rows.push(group(ctx, 'appearance', tr(ctx, 'propertyPanel.k196'), 'Brush', [
     h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, isText ? [
+      autoWidthSwitch(ctx, o, type, patch),
       gateItem(ctx, 'ap-font-family', field(tr(ctx, 'propertyPanel.k197'), renderFontSelect({
         id: 'prop-font',
         state: ctx.state,
@@ -190,24 +279,25 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
       ], o.textAlign || 'left', v => patch({ textAlign: v })), undefined, reset('textAlign', 'ap-align'))),
       gateItem(ctx, 'ap-vertical-align', field(tr(ctx, 'propertyPanel.k210'), radioGroup('va', [
         { value: 'top', label: tr(ctx, 'propertyPanel.k211') }, { value: 'middle', label: tr(ctx, 'propertyPanel.k212') }, { value: 'bottom', label: tr(ctx, 'propertyPanel.k213') },
-      ], o.verticalAlign || 'top', v => patch({ verticalAlign: v })), undefined, reset('verticalAlign', 'ap-vertical-align'))),
+      ], o.verticalAlign || (type === 'checkboxLabel' ? 'middle' : 'top'), v => patch({ verticalAlign: v })), undefined, reset('verticalAlign', 'ap-vertical-align'))),
       h('div', { class: 'color-row' }, [
         gateItem(ctx, 'ap-color', field(tr(ctx, 'propertyPanel.k214'), colorTrigger(o.color, v => patch({ color: v }), tr(ctx, 'propertyPanel.k215')), undefined, reset('color', 'ap-color'))),
         gateItem(ctx, 'ap-bg-color', field(tr(ctx, 'propertyPanel.k216'), colorTrigger(o.backgroundColor, v => patch({ backgroundColor: v }), tr(ctx, 'propertyPanel.k217')), undefined, reset('backgroundColor', 'ap-bg-color'))),
       ]),
       gateItem(ctx, 'ap-line-height', numField(ctx, tr(ctx, 'propertyPanel.k218'), o.lineHeight, v => patch({ lineHeight: v || undefined }), { min: 0, max: 100 }, reset('lineHeight', 'ap-line-height'))),
       gateItem(ctx, 'ap-letter-spacing', numField(ctx, tr(ctx, 'propertyPanel.k219'), o.letterSpacing, v => patch({ letterSpacing: v || undefined }), { min: 0, max: 20, step: 0.5 }, reset('letterSpacing', 'ap-letter-spacing'))),
-      gateItem(ctx, 'ap-text-fit', selectField(ctx, tr(ctx, 'propertyPanel.k220'), resolveElementTextFit(type, o), [
+      !autoMode ? gateItem(ctx, 'ap-text-fit', selectField(ctx, tr(ctx, 'propertyPanel.k220'), resolveElementTextFit(type, o), [
         { value: 'clip', label: tr(ctx, 'propertyPanel.k221') }, { value: 'shrink', label: tr(ctx, 'propertyPanel.k222') },
-        { value: 'autoHeight', label: tr(ctx, 'propertyPanel.k223') },
-      ], v => patch({ textFit: v }), undefined, reset('textFit', 'ap-text-fit'))),
-      o.textFit === 'shrink' ? gateItem(ctx, 'ap-shrink-min', field(tr(ctx, 'propertyPanel.k224'), stepper({
+        // fixedHeight 类型（复选框等）高度钉死，autoHeight 会破坏几何夹取：不出该档（与 core resolveElementTextFit 同判据）
+        ...(getElementCapabilities(type).fixedHeight === true ? [] : [{ value: 'autoHeight', label: tr(ctx, 'propertyPanel.k223') }]),
+      ], v => patch({ textFit: v }), undefined, reset('textFit', 'ap-text-fit'))) : '',
+      !autoMode && o.textFit === 'shrink' ? gateItem(ctx, 'ap-shrink-min', field(tr(ctx, 'propertyPanel.k224'), stepper({
         value: o.shrinkMinFontSize, min: 1, max: 72, step: 0.5, placeholder: tr(ctx, 'propertyPanel.k225'),
         onCommit: v => patch({ shrinkMinFontSize: v || undefined }),
       }), undefined, reset('shrinkMinFontSize', 'ap-shrink-min'))) : '',
       type === 'longText' ? gateItem(ctx, 'ap-long-text-indent', fieldHelp(tr(ctx, 'propertyPanel.k226'), stepper({ value: o.longTextIndent, min: 0, max: 10, placeholder: tr(ctx, 'propertyPanel.k227'), onCommit: v => patch({ longTextIndent: v || undefined }) }), tr(ctx, 'propertyTips.ap-long-text-indent'), reset('longTextIndent', 'ap-long-text-indent'))) : '',
-      gateItem(ctx, 'ap-word-wrap', switchField(ctx, tr(ctx, 'propertyPanel.k228'), o.wordWrap !== false, v => patch({ wordWrap: v ? undefined : false }), reset('wordWrap', 'ap-word-wrap'))),
-      gateItem(ctx, 'ap-keep-line-breaks', switchField(ctx, tr(ctx, 'propertyPanel.k229'), o.keepLineBreaks === true, v => patch({ keepLineBreaks: v ? true : undefined }), reset('keepLineBreaks', 'ap-keep-line-breaks'))),
+      !autoMode ? gateItem(ctx, 'ap-word-wrap', switchField(ctx, tr(ctx, 'propertyPanel.k228'), o.wordWrap !== false, v => patch({ wordWrap: v ? undefined : false }), reset('wordWrap', 'ap-word-wrap'))) : '',
+      !autoMode ? gateItem(ctx, 'ap-keep-line-breaks', switchField(ctx, tr(ctx, 'propertyPanel.k229'), o.keepLineBreaks === true, v => patch({ keepLineBreaks: v ? true : undefined }), reset('keepLineBreaks', 'ap-keep-line-breaks'))) : '',
       rotateRow,
       rotateNote,
     ] : [
@@ -231,6 +321,63 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
       type === 'flowList' ? h('p', { class: 'pd-empty', text: tr(ctx, 'propertyPanel.k232') }) : '',
     ].filter(Boolean)),
   ]))
+
+  if (type === 'checkboxLabel') {
+    const labelText = String(o.formatter ?? o.testData ?? '')
+    const geometry = resolveCheckboxGeometry({
+      variant: labelText.trim() === '' ? 'box' : 'label',
+      width: o.width ?? 0,
+      height: o.height ?? 0,
+      boxEdgeMm: labelText.trim() === '' ? undefined : resolveLabelCheckboxEdgeMm(o),
+      checkedPadding: typeof o.checkedPadding === 'number' ? o.checkedPadding : 0.6,
+      checkedLineWidth: typeof o.checkedLineWidth === 'number' ? o.checkedLineWidth : 0.6,
+    })
+    rows.push(group(ctx, 'checkbox', tr(ctx, 'propertyPanel.k331'), 'SquareCheckBig', [
+      h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
+        gateItem(ctx, 'cb-checked-style', selectField(ctx, tr(ctx, 'propertyPanel.k332'), String(o.checkedStyle ?? 'check'), [
+          { value: 'check', label: tr(ctx, 'propertyPanel.k333') },
+          { value: 'cross', label: tr(ctx, 'propertyPanel.k334') },
+          { value: 'fill', label: tr(ctx, 'propertyPanel.k335') },
+        ], v => patch({ checkedStyle: v as 'check' | 'cross' | 'fill' }), undefined, reset('checkedStyle', 'cb-checked-style'))),
+        gateItem(ctx, 'cb-checked-color', field(tr(ctx, 'propertyPanel.k336'), colorTrigger(o.checkedColor, v => patch({ checkedColor: v }), '#333333'), undefined, reset('checkedColor', 'cb-checked-color'))),
+        gateItem(ctx, 'cb-checked-line-width', numField(ctx, tr(ctx, 'propertyPanel.k337'), o.checkedLineWidth, v => patch({ checkedLineWidth: v }), { min: 0, max: 20, step: 0.1 }, reset('checkedLineWidth', 'cb-checked-line-width'))),
+        gateItem(ctx, 'cb-checked-padding', numField(ctx, tr(ctx, 'propertyPanel.k338'), o.checkedPadding, v => patch({ checkedPadding: v }), { min: 0, max: 20, step: 0.1 }, reset('checkedPadding', 'cb-checked-padding'))),
+        gateItem(ctx, 'cb-checkbox-radius', numField(ctx, tr(ctx, 'propertyPanel.k339'), o.checkboxRadius, v => patch({ checkboxRadius: v }), { min: 0, max: 20, step: 0.5 }, reset('checkboxRadius', 'cb-checkbox-radius'))),
+        // 方框边框走 boxBorder* 专属字段；「边框与背景」组的 borderWidth 是元素边框（同文本），二者互不混用
+        gateItem(ctx, 'cb-box-border-style', selectField(ctx, tr(ctx, 'propertyPanel.k282'), String(o.boxBorderStyle ?? 'solid'),
+          BORDER_LINE_STYLES.map(s => ({ value: s.value, label: tr(ctx, s.labelKey) })),
+          v => patch({ boxBorderStyle: v === 'solid' ? undefined : v }), undefined, reset('boxBorderStyle', 'cb-box-border-style'))),
+        h('div', { class: 'border-row' }, [
+          gateItem(ctx, 'cb-box-border-width', numField(ctx, tr(ctx, 'propertyPanel.k283'), o.boxBorderWidth,
+            v => patch({ boxBorderWidth: v }), { min: 0, max: 20, step: 0.25 }, reset('boxBorderWidth', 'cb-box-border-width'))),
+          gateItem(ctx, 'cb-box-border-color', field(tr(ctx, 'propertyPanel.k285'), colorTrigger(o.boxBorderColor, v => patch({ boxBorderColor: v }), '#333'), undefined, reset('boxBorderColor', 'cb-box-border-color'))),
+        ]),
+        gateItem(ctx, 'cb-box-bg-color', field(tr(ctx, 'propertyPanel.k353'), colorTrigger(o.boxBackgroundColor, v => patch({ boxBackgroundColor: v }), tr(ctx, 'propertyPanel.k288')), undefined, reset('boxBackgroundColor', 'cb-box-bg-color'))),
+        h('p', { class: 'pd-hint', text: tr(ctx, 'propertyPanel.k354') }),
+        // 布尔开关写字面值；表达式走下一行文本输入，二者都落同一个 checked 键
+        gateItem(ctx, 'cb-checked', switchField(ctx, tr(ctx, 'propertyPanel.k340'), isCheckedValue(o.checked), v => patch({ checked: v }))),
+        gateItem(ctx, 'cb-checked-expression', field(tr(ctx, 'propertyPanel.k341'), h('input', {
+          class: 'pd-input',
+          value: typeof o.checked === 'string' ? o.checked : '',
+          placeholder: '{isVaccinated}',
+          onChange: (ev: Event) => patch({ checked: (ev.target as HTMLInputElement).value || undefined }),
+        }))),
+        gateItem(ctx, 'cb-label-position', field(tr(ctx, 'propertyPanel.k342'), radioGroup('cb-label-pos', [
+          { value: 'left', label: tr(ctx, 'propertyPanel.k343') },
+          { value: 'right', label: tr(ctx, 'propertyPanel.k344') },
+        ], o.labelPosition || 'left', v => patch({ labelPosition: v as 'left' | 'right' })), undefined, reset('labelPosition', 'cb-label-position'))),
+        gateItem(ctx, 'cb-label-gap', numField(ctx, tr(ctx, 'propertyPanel.k345'), o.labelGap, v => patch({ labelGap: v }), { min: 0, max: 50, step: 0.5 }, reset('labelGap', 'cb-label-gap'))),
+        gateItem(ctx, 'cb-box-size', selectField(ctx, tr(ctx, 'propertyPanel.k347'), String(o.checkboxSizeMode ?? 'height'), [
+          { value: 'height', label: tr(ctx, 'propertyPanel.k348') },
+          { value: 'fontSize', label: tr(ctx, 'propertyPanel.k349') },
+        ], v => patch({ checkboxSizeMode: v === 'height' ? undefined : v as 'fontSize' }), undefined, reset('checkboxSizeMode', 'cb-box-size'))),
+        // 上限跟容器高度：与 core 的边长夹取同口径，不在面板里写出会溢出纸面的值
+        gateItem(ctx, 'cb-box-size-mm', numField(ctx, tr(ctx, 'propertyPanel.k350'), o.checkboxSize, v => patch({ checkboxSize: v }), { min: 0, max: Math.max(o.height ?? 0, 0.5), step: 0.5 }, reset('checkboxSize', 'cb-box-size-mm'))),
+        h('p', { class: 'pd-hint', text: tr(ctx, 'propertyPanel.k351') }),
+        geometry.ok ? '' : h('p', { class: 'pd-hint', text: tr(ctx, 'propertyPanel.k346') }),
+      ].flat().filter(Boolean)),
+    ]))
+  }
 
   if (isCode) {
     const isBarcode = type === 'barcode'
@@ -446,14 +593,14 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     ]),
   ]))
 
-  rows.push(paginationGroup(ctx, el))
+  if (!isTable || !o.tableRows?.some(row => row.type === 'grid')) rows.push(paginationGroup(ctx, el))
 
   rows.push(group(ctx, 'advanced', tr(ctx, 'propertyPanel.k289'), 'Setting', [
     h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
       h('div', { class: 'advanced-row' }, [
         gateItem(ctx, 'ad-locked', switchField(ctx, tr(ctx, 'propertyPanel.k290'), !!o.locked, v => patch({ locked: v }), reset('locked', 'ad-locked'))),
         gateItem(ctx, 'ad-fixed', switchField(ctx, tr(ctx, 'propertyPanel.k291'), !!o.repeatOnEveryPage, v => patch({ repeatOnEveryPage: v }), reset('repeatOnEveryPage', 'ad-fixed'))),
-        gateItem(ctx, 'ad-fixed-position', switchField(ctx, tr(ctx, 'propertyPanel.k292'), !!o.fixed, v => patch({ fixed: v }), reset('fixed', 'ad-fixed-position'))),
+        gateItem(ctx, 'ad-fixed-position', switchField(ctx, tr(ctx, 'propertyPanel.k292'), !!o.fixed, v => patch({ fixed: v }), reset('fixed', 'ad-fixed-position'), tr(ctx, 'propertyTips.ad-fixed-position'))),
       ]),
       gateItem(ctx, 'ad-z-index', numField(ctx, tr(ctx, 'propertyPanel.k293'), o.zIndex, v => patch({ zIndex: v }), { min: 0, max: 999 }, reset('zIndex', 'ad-z-index'))),
       h('div', { class: 'pd-field' }, [
@@ -606,10 +753,54 @@ function customPane(ctx: ShellCtx, el: RuntimeElement, custom: PluginPropertyTab
   }, [content])
 }
 
+/** 计算多个选中元素的公共数值：全部一致时返回该值，不一致返回 undefined（显示多值占位） */
+function sharedNumericValue(els: readonly RuntimeElement[], pick: (el: RuntimeElement) => number): number | undefined {
+  if (!els.length) return undefined
+  const first = pick(els[0]!)
+  for (let i = 1; i < els.length; i++) {
+    if (Math.abs(pick(els[i]!) - first) > 1e-6) return undefined
+  }
+  return first
+}
+
+/**
+ * 多选属性台：参照 FastReport Object Inspector 语义，
+ * 展示选中数量并支持批量绝对赋值位置/尺寸（单条历史记录；表格自动按比例同步列宽/行高矩阵）。
+ */
+function multiElementPane(ctx: ShellCtx, els: readonly RuntimeElement[]) {
+  const s = ctx.store
+  const ids = els.map(e => e.id)
+  const mixed = tr(ctx, 'propertyPanel.mixed')
+  const patchAll = (p: Partial<RuntimeElement['options']>) => s.updateElements(ids, p)
+  const leftVal = sharedNumericValue(els, e => e.options.left)
+  const topVal = sharedNumericValue(els, e => e.options.top)
+  const widthVal = sharedNumericValue(els, e => e.options.width)
+  const heightVal = sharedNumericValue(els, e => e.options.height)
+
+  return h('div', { class: 'property-content multi-select-panel' }, [
+    h('p', {
+      class: 'pd-hint multi-select-summary',
+      text: tr(ctx, 'propertyPanel.multiSelectedCount', { count: els.length }),
+    }),
+    group(ctx, 'position-size', tr(ctx, 'propertyPanel.k185'), 'Location', [
+      h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
+        h('div', { class: 'position-grid' }, [
+          gateItem(ctx, 'ps-left', numField(ctx, 'X', leftVal, v => patchAll({ left: v }), { min: 0, placeholder: leftVal === undefined ? mixed : undefined })),
+          gateItem(ctx, 'ps-top', numField(ctx, 'Y', topVal, v => patchAll({ top: v }), { min: 0, placeholder: topVal === undefined ? mixed : undefined })),
+          gateItem(ctx, 'ps-width', numField(ctx, 'W', widthVal, v => patchAll({ width: v }), { min: 3.5, placeholder: widthVal === undefined ? mixed : undefined })),
+          gateItem(ctx, 'ps-height', numField(ctx, 'H', heightVal, v => patchAll({ height: v }), { min: 3.5, placeholder: heightVal === undefined ? mixed : undefined })),
+        ]),
+      ]),
+    ]),
+  ])
+}
+
 export function renderPropertyPanel(ctx: ShellCtx) {
   const s = ctx.store
   const st = ctx.state
-  const el = s.selectedElement
+  const selectedEls = s.selectedElements
+  const isMulti = selectedEls.length > 1
+  const el = isMulti ? null : s.selectedElement
   // 有插件 UI 且 hasProperties 通过时，页签表第一项为「自定义属性」（Vue 3 轨 同口径）
   const customTab = el ? getPluginPropertyTab(el) : undefined
   if (st.propCollapsed) {
@@ -635,7 +826,8 @@ export function renderPropertyPanel(ctx: ShellCtx) {
     ])
   }
   // 无选中恒回「页面属性」；插件 UI 消失（如 hasProperties 变 false）时回退「元素属性」
-  const tab = !el ? 'page' : st.propTab === 'custom' && !customTab ? 'element' : st.propTab
+  const hasSelection = isMulti || !!el
+  const tab = !hasSelection ? 'page' : st.propTab === 'custom' && !customTab ? 'element' : st.propTab
   return h('div', { class: 'property-panel' }, [
     h('div', { class: 'prop-head' }, [
       h('span', { class: 'prop-title', text: tr(ctx, 'propertyPanel.k323') }),
@@ -667,10 +859,12 @@ export function renderPropertyPanel(ctx: ShellCtx) {
         class: 'pd-tab-pane', role: 'tabpanel',
         dataset: { pane: 'prop:element' },
         style: tab === 'element' ? '' : { display: 'none' },
-      }, el
-        // canvas：元素页签内先渲染 PropertySearch，再是 .property-content 分组们
-        ? [renderPropertySearch(ctx), elementPane(ctx, el)]
-        : [h('p', { class: 'pd-empty', text: tr(ctx, 'propertyPanel.k327') })]),
+      }, isMulti
+        ? [renderPropertySearch(ctx), multiElementPane(ctx, selectedEls)]
+        : el
+          // canvas：元素页签内先渲染 PropertySearch，再是 .property-content 分组们
+          ? [renderPropertySearch(ctx), elementPane(ctx, el)]
+          : [h('p', { class: 'pd-empty', text: tr(ctx, 'propertyPanel.k327') })]),
       h('div', {
         class: 'pd-tab-pane', role: 'tabpanel',
         dataset: { pane: 'prop:page' },

@@ -188,8 +188,8 @@ Vue 3 项目迁移的目标是**业务代码零改动**，只换依赖与 import
 ```diff
 - "@worm-vue3-print/canvas": "^1.4.8"
 - "@worm-vue3-print/core": "^1.4.8"
-+ "@worm-print-platform/canvas": "^1.6.8"
-+ "@worm-print-platform/core": "^1.6.8"
++ "@worm-print-platform/canvas": "^1.6.10"
++ "@worm-print-platform/core": "^1.6.10"
 + "vue": "^3.5.0"
 ```
 
@@ -256,4 +256,4 @@ const rendered = await renderHtmlPages(
 
 服务端/纯 Node 侧用 `bindData` → `measureElements` → `paginate` → `generateHtml`（见 `core` 主入口导出）。三端测量共用 core 的 DOM 执行器（服务端经 Playwright driver 执行）。
 
-拼版、旋转、水印、重复行等模板级能力见 [MCP 模板规范](../worm-print-platform-mcp/references/template-schema.md)，它们写在模板 JSON 里随模板走三端自动一致，不需要改后端协议。若用户要服务端 PDF，引导其接入 monorepo 内的 `services/render`（`@worm-print-platform/render`）；接入方业务仓库不要虚构 `/render/pdf` 实现。
+拼版、旋转、水印、重复行等模板级能力见 [模板 Schema](template-schema.md)，它们写在模板 JSON 里随模板走三端自动一致，不需要改后端协议。若用户要服务端 PDF，引导其接入 monorepo 内的 `services/render`（`@worm-print-platform/render`）；接入方业务仓库不要虚构 `/render/pdf` 实现。

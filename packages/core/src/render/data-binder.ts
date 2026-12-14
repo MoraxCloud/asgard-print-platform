@@ -2,6 +2,10 @@
 // 模板表达式求值 + 表格数据绑定
 
 import type { TemplateData, TemplateElement, RenderRow, RenderCell, DynamicDiagnostic, DynamicLayoutMeta } from './types.js'
+import { t as tr } from '../i18n/index.js'
+import { gridColumn, gridError, gridSettings, type GridOptions } from '../designer/utils/table-grid.js'
+import { buildMergeOverlay } from './row-merge.js'
+import { layoutGrid, type GridBody } from './grid-layout.js'
 import { evaluateTemplate, safeEval } from './expression-eval.js'
 import { expressionReferencesPageNumbers, isDynamicOptionKey, assertDynamicOptionValue } from './dynamic-rules.js'
 import { getDefaultExampleValue } from '../designer/element-capabilities.js'
@@ -17,6 +21,9 @@ import {
   resolveFlowLayoutMode,
 } from './flow-list.js'
 import { getElementPlugin } from '../designer/element-plugin-registry.js'
+import { migrateCheckboxLegacyOptions } from './checkbox.js'
+import { resolveElementAutoWidthMm } from './auto-width.js'
+import { resolveElementType } from '../designer/utils/element-type.js'
 
 /**
  * 将模板中元素的 formatter 表达式求值为实际值。
@@ -164,6 +171,11 @@ function bindElement(
   baseUrl?: string,
 ): TemplateElement {
   const cloned = { ...el, options: { ...el.options } }
+  // 复选框存量边框语义迁移（borderWidth → boxBorderWidth）：出纸与 OFD 都经 bindData，
+  // 在绑定入口单点归一，渲染分支拿到的恒为新口径
+  if (cloned.type === 'checkboxLabel' || cloned.printElementType?.type === 'checkboxLabel') {
+    cloned.options = migrateCheckboxLegacyOptions(cloned.options)
+  }
   // 流式列表的 formatter 是「每行一项」的模板，不能按整份数据求值：
   // 表达式里的列表路径（{drugs.name}）对整份数据求值会得到空串，模板就被抹平了
   const isFlowList = cloned.type === 'flowList' || cloned.printElementType?.type === 'flowList'
@@ -183,6 +195,11 @@ function bindElement(
         : getDefaultExampleValue(elementType)
       cloned.options.formatter = evaluateTemplate(raw, data, example)
     }
+  }
+  // 复选框 checked：字符串按当前行数据求值（真值判定在渲染分支统一走 isCheckedValue）。
+  // 缺字段求值失败回落空串，即按假处理，不把 `{expr}` 原文泄漏到纸面。
+  if (typeof cloned.options.checked === 'string' && cloned.options.checked !== '') {
+    cloned.options.checked = evaluateTemplate(cloned.options.checked, data, '')
   }
   // 图片元素 src：{字段} 表达式求值（动态传参），相对路径拼接服务端 base URL
   const isImage = cloned.type === 'image' || cloned.printElementType?.type === 'image'
@@ -218,6 +235,14 @@ function bindElement(
     if (patched && typeof patched === 'object') {
       Object.assign(cloned.options, patched)
     }
+  }
+  // 自动宽度投影（§5.1）：绑定后按求值内容写实际宽度；放在末尾保证插件/表格等后续写入不被覆盖。
+  // 顶层 type 与 printElementType.type 都覆盖；空内容返回 null 时保留原宽。
+  const boundType = resolveElementType(cloned)
+  if (cloned.options.autoWidth === true && (boundType === 'checkboxLabel' || boundType === 'text')) {
+    const label = String(cloned.options.formatter ?? cloned.options.testData ?? '')
+    const width = resolveElementAutoWidthMm(cloned, label)
+    if (width !== null) cloned.options.width = width
   }
   return cloned
 }
@@ -278,12 +303,58 @@ function resolveListSource(opts: any, data: Record<string, any>): { list: Record
   return { list: [], key: explicitKey }
 }
 
+export function bindGridRows(
+  opts: GridOptions & { dataSource?: string },
+  data: Record<string, unknown>,
+  source = resolveListSource(opts, data),
+): GridBody {
+  const error = gridError(opts)
+  if (error) throw new Error(tr(error))
+  const { rows: [row], prefix } = gridSettings(opts)
+  if (!row) throw new Error(tr('grid.template-count'))
+  const { key, list } = source
+  const template = makeRenderRow({ ...row, type: 'data' }, () => '')
+  for (let i = 0; i < prefix; i++) {
+    const cell = template.cells[i]!
+    if (!cell.merged) cell.content = resolveCellText(row.cells[i], data)
+    if (cell.rawFormatter) cell.gridContext = data
+  }
+  return layoutGrid(opts, template, list, (item, cells) => {
+    const ctx = key ? { ...data, ...item, [key]: item } : { ...data, ...item }
+    return cells.map(cell => ({
+      content: resolveCellText(cell, ctx),
+      ...(referencesPageNumbers(cell.formatter) ? { rawFormatter: cell.formatter, gridContext: ctx } : {}),
+    }))
+  })
+}
+
+/** 设计态只投影画布上的行。返回独立副本，自动跨列与按值合并不回写选区模型。 */
+export function previewGridRows(opts: GridOptions & { dataSource?: string }, data: Record<string, unknown>) {
+  const { rows: templates, prefix, group } = gridSettings(opts)
+  if (!templates.length || gridError(opts)) return undefined
+  const { rows, blank } = bindGridRows(opts, data)
+  const display = templates.map((_, i) => rows[i] ?? blank)
+  const overlay = buildMergeOverlay(display, 0, display.length)
+  return display.map((row, i) => row.cells.map((value, c) => {
+    const source = templates[0]!.cells[gridColumn(c, prefix, group)]!
+    return {
+      ...source, id: templates[i]!.cells[c]!.id,
+      formatter: rows.length ? value.content : source.formatter,
+      padding: value.padding, wordWrap: false, textFit: 'clip' as const,
+      colspan: value.colspan, rowspan: overlay?.rowspan.get(`${i}:${c}`) ?? value.rowspan,
+      merged: value.merged || !!overlay?.merged.has(`${i}:${c}`),
+    }
+  }))
+}
+
 function bindTableData(el: TemplateElement, data: Record<string, any>): void {
   const opts = el.options
   const rows: any[] | undefined = opts.tableRows
   if (!Array.isArray(rows) || rows.length === 0) return
 
-  const mode: string = opts.tableMode ?? 'dynamic'
+  delete opts._gridBlank
+  const grid = rows.find(r => r.type === 'grid')
+  const mode: string = grid ? 'dynamic' : opts.tableMode ?? 'dynamic'
   const { list, key } = mode === 'dynamic' ? resolveListSource(opts, data) : { list: [], key: undefined }
   // 行上下文：同时暴露列表前缀（{goods.name}）与行内字段（{name}）
   const itemCtx = (item: Record<string, any>): Record<string, any> =>
@@ -299,6 +370,15 @@ function bindTableData(el: TemplateElement, data: Record<string, any>): void {
   let dataStartIdx = -1
 
   for (const row of rows) {
+    if (row.type === 'grid') {
+      if (row !== grid) continue
+      const body = bindGridRows(opts, data, { key, list })
+      opts._gridBlank = body.blank
+      for (const physical of body.rows) renderRows.push(physical)
+      // 固定模式的空表也要能参与测量。末页补齐由分页器按本页剩余高度决定。
+      if (!body.rows.length && opts.tableGridMode !== 'dynamic') renderRows.push(body.blank)
+      continue
+    }
     if (mode === 'dynamic' && row.type === 'data') {
       // 归一化：dynamic 数据行按列表逐项复制，模板上的静态纵向 span 会随每行复制导致错位，一律重置。
       // 只清「被上方行跨行覆盖」的占位格；横向合并（colspan 主格 + 同行占位格）必须保留，

@@ -2,10 +2,32 @@
 import { describe, expect, it } from 'vitest'
 import { strFromU8, unzipSync } from 'fflate'
 import type { PrintTemplateData } from '@worm-print-platform/core'
-import { OfdFontValidationError, exportToOfd, probeDocument, parseSvgVector } from '../index.js'
-import { mountHiddenIframe } from '../dom-probe.js'
+import { OfdFontValidationError, exportToOfd, probeDocument, parseSvgVector, toCharAdvancesMm } from '../index.js'
+import { extractTextLineBoxes, mountHiddenIframe } from '../dom-probe.js'
+import type { OfdExportWarning } from '../types.js'
 
 const FAKE_TTF = new Uint8Array([0, 1, 0, 0, 1, 2, 3, 4])
+
+/** 可控 Range 桩：backtrackIdx 起 left 回退行首、top 仅差 2px（窄 line-height 的软换行） */
+function installWrapRange(doc: Document, length: number, backtrackIdx: number, charPx = 10) {
+  const leftAt = (idx: number) => (idx >= backtrackIdx ? 10 + (idx - backtrackIdx) * charPx : 10 + idx * charPx)
+  const topAt = (idx: number) => (idx >= backtrackIdx ? 102 : 100)
+  doc.createRange = (() => {
+    let start = 0
+    let end = 0
+    return {
+      setStart: (_node: Node, offset: number) => { start = offset },
+      setEnd: (_node: Node, offset: number) => { end = offset },
+      selectNodeContents: () => { start = 0; end = length },
+      getBoundingClientRect: () => {
+        const left = leftAt(start)
+        const top = topAt(start)
+        const width = end > start ? Math.max(charPx, (end - start) * charPx) : 0
+        return { left, top, width, height: 17, right: left + width, bottom: top + 17, x: left, y: top } as DOMRect
+      },
+    }
+  }) as unknown as Document['createRange']
+}
 
 describe('export-ofd DOM 探测与严格字体校验 (happy-dom)', () => {
   it('未声明字体时抛出 OfdFontValidationError(FONT_UNDECLARED) 阻断导出', async () => {
@@ -120,6 +142,30 @@ describe('export-ofd DOM 探测与严格字体校验 (happy-dom)', () => {
     expect(strFromU8(files['Doc_0/PublicRes.xml']!)).toContain('TestFont')
   })
 
+  it('出纸转子：在设计稿坐标系内探测并记录角度/尺寸，探测后恢复转子 transform', () => {
+    const doc = new DOMParser().parseFromString(
+      `<!DOCTYPE html><html><body>
+        <section class="print-page" style="width:210mm;height:297mm;position:relative;">
+          <div class="print-page-rotor print-page-rotor-90" style="position:absolute;top:0;left:0;width:297mm;height:210mm;padding:0;box-sizing:border-box;transform:translate(210mm, 0mm) rotate(90deg);transform-origin:0 0;">
+            <div data-element-id="rot-cell" style="position:absolute;left:10mm;top:20mm;width:40mm;height:10mm;background-color:#eef2f7;">转子单元格</div>
+          </div>
+        </section>
+      </body></html>`,
+      'text/html',
+    )
+
+    const pages = probeDocument(doc, { pagePaperMm: [{ widthMm: 210, heightMm: 297 }] })
+    expect(pages[0]!.rotor).toEqual({ angle: 90, designWidthMm: 297, designHeightMm: 210 })
+    const rect = pages[0]!.commands.find(c => c.kind === 'rect')
+    // 量测落在设计稿坐标（10,20），而非转子变换后的包围盒；且不再逐元素重复旋转
+    expect(rect?.xMm).toBeCloseTo(10, 1)
+    expect(rect?.yMm).toBeCloseTo(20, 1)
+    expect(rect?.kind === 'rect' && rect.rotationDeg).toBeUndefined()
+    expect((doc.querySelector('.print-page-rotor') as HTMLElement).style.transform).toBe(
+      'translate(210mm, 0mm) rotate(90deg)',
+    )
+  })
+
   it('挂载隐藏 iframe 时先写入 srcdoc 再插入 DOM，避免首次 load 命中 about:blank', async () => {
     const original = document.body.appendChild.bind(document.body)
     let srcdocAtAppend = ''
@@ -184,5 +230,55 @@ describe('export-ofd DOM 探测与严格字体校验 (happy-dom)', () => {
     expect(textLine.charAdvancesMm).toHaveLength(2)
     expect(textLine.charAdvancesMm![0]).toBeCloseTo(2.6458, 3)
     expect(textLine.charAdvancesMm![1]).toBeCloseTo(2.6458, 3)
+  })
+
+  it('软换行：left 回退且 top 只差 2px 时拆成两个 textLine，且所有步进为正（线性分支）', () => {
+    const doc = new DOMParser().parseFromString(
+      '<!DOCTYPE html><html><body><section class="print-page" style="width:210mm;height:297mm;position:relative;"><div data-element-id="t1" style="font-size:12pt;">ABCDEFGHIJKL</div></section></body></html>',
+      'text/html',
+    )
+    const textNode = doc.querySelector('[data-element-id="t1"]')!.firstChild as Text
+    installWrapRange(doc, textNode.nodeValue!.length, 8)
+
+    const warnings: OfdExportWarning[] = []
+    const pages = probeDocument(doc, { emitWarning: w => warnings.push(w) })
+    const texts = pages[0]!.commands.filter(c => c.kind === 'textLine')
+    expect(texts.map(c => (c.kind === 'textLine' ? c.text : ''))).toEqual(['ABCDEFGH', 'IJKL'])
+    for (const cmd of texts) {
+      if (cmd.kind !== 'textLine') continue
+      expect(cmd.charAdvancesMm).toBeDefined()
+      expect(cmd.charAdvancesMm!.every(step => step > 0)).toBe(true)
+    }
+    expect(warnings.some(w => w.code === 'DELTA_X_FALLBACK')).toBe(false)
+  })
+
+  it('软换行：长文本二分分支也按 left 回退截断', () => {
+    const doc = new DOMParser().parseFromString(
+      `<!DOCTYPE html><html><body><div id="t">${'A'.repeat(80)}</div></body></html>`,
+      'text/html',
+    )
+    const textNode = doc.getElementById('t')!.firstChild as Text
+    installWrapRange(doc, textNode.nodeValue!.length, 70)
+
+    const lines = extractTextLineBoxes(textNode, doc, { left: 10, top: 100, width: 800, height: 17 })
+    expect(lines.map(l => l.text.length)).toEqual([70, 10])
+  })
+
+  it('toCharAdvancesMm：非正步回退到相邻正步进中位数且发出一次告警', () => {
+    let calls = 0
+    const advances = toCharAdvancesMm([0, 10, 5, 15], 12, () => { calls++ })
+    // 10px=2.6458mm，-5px 用相邻正步 10px 的中位数替换
+    expect(advances).toHaveLength(3)
+    expect(advances!.every(step => step > 0)).toBe(true)
+    expect(advances![0]).toBeCloseTo(2.6458, 3)
+    expect(advances![1]).toBeCloseTo(2.6458, 3)
+    expect(calls).toBe(1)
+
+    // 没有正步时按字号估计，绝不输出 0
+    let fallbackCalls = 0
+    const allBad = toCharAdvancesMm([0, 0, 0, 0], 12, () => { fallbackCalls++ })
+    expect(allBad).toHaveLength(3)
+    expect(allBad!.every(step => Math.abs(step - 3.175) < 1e-6)).toBe(true)
+    expect(fallbackCalls).toBe(1)
   })
 })

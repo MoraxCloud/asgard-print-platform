@@ -1,6 +1,7 @@
 // 浏览器端入口：与 print-render / print-client 走同一份 core 管线，仅 driver 不同。
 import { createBrowserPrintRuntime } from './browser-runtime.js'
 import { prepareDocument } from '../print/pipeline.js'
+import type { FontPolicy } from '../print/fonts.js'
 import type {
   CodeRenderer,
   DynamicDiagnostic,
@@ -39,6 +40,11 @@ export interface BrowserRenderOptions {
    * 传值则拼在该基址上，供字体与页面不同源的宿主使用。
    */
   fontBaseUrl?: string
+  /**
+   * 字体缺失策略：`system-fallback` 时模板声明字体缺失不再产生阻断级字体告警，
+   * 交由调用方回落本机字体；缺省 `online-only`。
+   */
+  fontPolicy?: FontPolicy
   /** 是否启用本机已装同名体优先；缺省 false */
   preferInstalledFonts?: boolean
   /** 宿主探测到的本机已装字体族名；为空表示全部保留 URL 字体 */
@@ -71,6 +77,7 @@ export async function renderHtmlPages(
       printData,
       baseUrl,
       fontBaseUrl: options?.fontBaseUrl ?? '',
+      fontPolicy: options?.fontPolicy,
       preferInstalledFonts: options?.preferInstalledFonts,
       installedFontFamilies: options?.installedFontFamilies,
       paperHeightMm: options?.paperHeightMm,

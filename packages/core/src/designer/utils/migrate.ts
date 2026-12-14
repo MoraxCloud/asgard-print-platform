@@ -3,6 +3,7 @@
 import type { TemplateData, PrintElementData, WatermarkOptions } from '../types.js'
 import { pixelsToMm } from '../../unit-system.js'
 import { WATERMARK_DEFAULTS } from '../../render/watermark.js'
+import { migrateCheckboxLegacyOptions } from '../../render/checkbox.js'
 import { ptToMm } from './units.js'
 import { isBlockedElementType } from './element-factory.js'
 
@@ -69,6 +70,20 @@ function round4(n: number): number {
   return Math.round(n * 10000) / 10000
 }
 
+/** 复选框存量边框语义迁移（borderWidth → boxBorder*）：与 unit 标记无关，三区统一过一遍 */
+function migrateCheckboxBorders(data: TemplateData): TemplateData {
+  const map = (els: PrintElementData[]): PrintElementData[] =>
+    els.map(el => elementTypeOf(el) === 'checkboxLabel'
+      ? { ...el, options: migrateCheckboxLegacyOptions(el.options) }
+      : el)
+  return {
+    ...data,
+    elements: data.elements ? map(data.elements) : data.elements,
+    header: data.header ? { ...data.header, elements: map(data.header.elements) } : data.header,
+    footer: data.footer ? { ...data.footer, elements: map(data.footer.elements) } : data.footer,
+  }
+}
+
 export function normalizeTemplateUnits(data: TemplateData): TemplateData {
   // 1.3.5 起首页叠加区已移除：残留该键的旧模板一律剥离，既不换算也不再进渲染
   const rest: Record<string, unknown> = { ...data }
@@ -77,8 +92,10 @@ export function normalizeTemplateUnits(data: TemplateData): TemplateData {
   rest.watermark = migrateWatermarkTile(rest.watermark as WatermarkOptions | undefined)
   // 屏蔽元素类型（html）一律剥离：画布上能看见却永不出纸的元素，导入后不该继续留着骗人
   const stripped = stripBlockedElements(rest as unknown as TemplateData)
-  if (stripped.unit === 'mm') return stripped
-  const src = stripped as unknown as TemplateData
+  // 复选框边框语义迁移同样与 unit 标记无关：mm 模板也要搬字段，否则面板把方框边框回显成元素边框
+  const migrated = migrateCheckboxBorders(stripped)
+  if (migrated.unit === 'mm') return migrated
+  const src = migrated
   const convert = (els?: PrintElementData[]): PrintElementData[] => els?.map(convertElement) ?? []
   return {
     ...src,

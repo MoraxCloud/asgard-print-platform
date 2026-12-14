@@ -4,7 +4,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/npm-v1.6.8-384BFF" alt="npm">
+  <img src="https://img.shields.io/badge/npm-v1.6.10-384BFF" alt="npm">
   <img src="https://img.shields.io/badge/license-MIT-9A9A9A" alt="license">
   <a href="/vue3">
     <img src="https://img.shields.io/badge/vue-optional%20peer-42b883" alt="vue peer">
@@ -149,6 +149,8 @@ el.fonts = [...el.fonts, { family: 'STHeiti', label: '黑体' }]
 - 参数：`theme="auto" | "light" | "dark"` 选预设，`theme-config` 传细粒度色值覆盖。
 
 优先级：`theme-config.overrides` > 显式 `theme="dark"|"light"` > `auto` 跟随系统 `prefers-color-scheme` > CSS 令牌 > 内置浅色。内置暗色预设只改设计器外壳，纸张、画布背景、标尺与手柄保持原值，预览所见即所得不受影响；宿主如需连画布外围一起换色，可显式覆盖 `--pd-canvas-bg`。
+
+令牌分层、换肤与派生链说明见 [设计令牌](../../docs/guide/11-design-tokens.md)。
 
 ```html
 <print-designer

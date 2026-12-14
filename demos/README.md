@@ -76,7 +76,7 @@ node scripts/install-all.mjs   # 五个工程各自 npm install（file: 依赖�
 node scripts/dev-all.mjs       # 一次起五个 dev server + :9300 总览页
 ```
 
-示例字体（OFL，三款）统一收在 `assets/fonts/`，跑 demo 前拷进宿主 `public/fonts/`（详见 `assets/fonts/README.md`）。
+示例字体（OFL，四款）统一收在 `assets/fonts/`，跑 demo 前拷进宿主 `public/fonts/`（详见 `assets/fonts/README.md`）。
 
 或者只跑一个：
 

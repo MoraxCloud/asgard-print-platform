@@ -26,6 +26,8 @@ export default {
   <li><strong>Effect:</strong> the element keeps the same designed coordinates on every page, does not participate in body pagination, does not consume body height and is not included in the table tail pre-check.</li>
   <li><strong>Suitable for:</strong> right-side vertical attachments, fixed page-edge marks, seam hints, text or graphics that should appear at the same position on every page. Sheet paper outputs each page; continuous paper outputs once.</li>
   <li><strong>Table note:</strong> fixing a whole table repeats it entirely. When details need pagination, let the table paginate normally and use the table row option "Repeat header on every page".</li>
+  <li><strong>Stacking:</strong> when Z-Order is not set, fixed elements are automatically placed above other elements and can be used as floating page-edge marks; an explicit Z-Order still applies.</li>
+  <li><strong>Overflow:</strong> fixed elements are excluded from page overflow checks; intentional page-edge marks extending past the sheet will not be flagged or block output.</li>
 </ul>
 
 <h3>Z-Order</h3>

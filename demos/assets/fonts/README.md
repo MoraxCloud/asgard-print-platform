@@ -1,6 +1,6 @@
-# 示例字体（OFL 开源字体，共 3 款）
+# 示例字体（OFL 开源字体，共 4 款）
 
-这三个文件是**示例模板的离线字体预设**：模板 `fonts[]` 声明它们，设计器字体下拉也只列出已声明字体，
+这四个文件是**示例模板的离线字体预设**：模板 `fonts[]` 声明它们，设计器字体下拉也只列出已声明字体，
 因此浏览器渲染与出纸都需要字体文件可访问。每个宿主工程从自己的 `public/fonts/` 静态目录按
 `/fonts/<文件名>` 提供（路径原样可用）。
 
@@ -24,8 +24,13 @@ done
 | MaShanZheng-Regular.ttf | 马善政毛笔楷书，OFL（SIL Open Font License） |
 | ZCOOLKuaiLe-Regular.ttf | 站酷快乐体，OFL |
 | ZCOOLQingKeHuangYou-Regular.ttf | 站酷庆科黄油体，OFL |
+| NotoSansSC-Regular.ttf | Noto Sans SC 常规体（由 Google Fonts 可变字体实例化 wght=400），OFL |
 
-示例模板不强制使用这三款，仅用于演示「模板声明 → `@font-face` 注入 → 字体下拉候选」这一条离线字体链路。
+`NotoSansSC-Regular.ttf` 同时是四个宿主示例的**默认正文字体**：`demo-ui.css` 为它注册 `@font-face`
+并作为 `<print-designer>` 的默认字体，`export-plugins.js` 再把它作为宿主字体注入导出插件，
+因此未声明字体的模板在浏览器拿不到本机字体时也能预览与导出（预览/出纸同字面）。
+
+示例模板不强制使用这四款，仅用于演示「模板声明 → `@font-face` 注入 → 字体下拉候选」这一条离线字体链路。
 
 ## 不传 `files` 的字体声明（本机离线字体）
 

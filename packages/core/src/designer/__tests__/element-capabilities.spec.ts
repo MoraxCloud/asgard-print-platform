@@ -20,14 +20,14 @@ afterEach(() => {
 })
 
 describe('元素能力位注册表：内置基线', () => {
-  it('13 类内置元素全部预注册，顺序稳定', () => {
+  it('14 类内置元素全部预注册，顺序稳定', () => {
     const types = getElementCapabilityTypes()
-    expect(types).toHaveLength(13)
+    expect(types).toHaveLength(14)
     expect(types).toEqual(Object.keys(BUILTIN_ELEMENT_CAPABILITIES))
   })
 
   it('六处历史白名单取值与基线逐项一致（零回归）', () => {
-    expect(getZoneAllowedTypes()).toEqual(['text', 'barcode', 'qrcode', 'image', 'hline', 'vline', 'rect', 'oval'])
+    expect(getZoneAllowedTypes()).toEqual(['text', 'barcode', 'qrcode', 'image', 'hline', 'vline', 'rect', 'oval', 'checkboxLabel'])
     expect(ZONE_ALLOWED_TYPES).toEqual(getZoneAllowedTypes())
     expect(isZoneAllowedType('table')).toBe(false)
     expect(BLOCKED_ELEMENT_TYPES).toEqual(['html'])
@@ -48,6 +48,17 @@ describe('元素能力位注册表：内置基线', () => {
   it('出厂默认值只有一个出口：base 盒来自共享源', () => {
     expect(createDefaultOptions('pageNumber')).toEqual({ left: 7, top: 17.6, width: 42.3, height: 7.1 })
     expect(createDefaultOptions('table').tablePagination).toEqual({ enabled: true })
+  })
+
+  it('checkboxLabel 与文本同口径吃元素边框，定高禁 autoHeight', () => {
+    expect(acceptsElementBorder('checkboxLabel')).toBe(true)
+    expect(resolveElementBorder('checkboxLabel', { borderWidth: 1 })?.all).toEqual({
+      borderWidth: '1pt', borderStyle: 'solid', borderColor: '#000',
+    })
+    expect(getElementCapabilities('checkboxLabel')).toMatchObject({ fixedHeight: true, defaultTextFit: 'clip' })
+    expect(resolveElementTextFit('checkboxLabel', {})).toBe('clip')
+    expect(resolveElementTextFit('checkboxLabel', { textFit: 'shrink' })).toBe('shrink')
+    expect(resolveElementTextFit('checkboxLabel', { textFit: 'autoHeight' })).toBe('clip')
   })
 })
 

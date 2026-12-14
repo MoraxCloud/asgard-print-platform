@@ -976,6 +976,20 @@ describe('元素 z-index 渲染', () => {
     expect(html).toContain('z-index:10')
   })
 
+  it('每页固定且未设 zIndex 时输出高位层级，显式 zIndex 仍原样输出', () => {
+    const t = makeTemplate({})
+    ;(t.elements as any[]) = [
+      { id: 'f1', type: 'text', options: { left: 0, top: 0, width: 40, height: 8, fixed: true, testData: 'F' } },
+      { id: 'f2', type: 'text', options: { left: 0, top: 10, width: 40, height: 8, fixed: true, zIndex: 3, testData: 'G' } },
+    ]
+    const html = generateHtml(t, pageWith([
+      { elementId: 'f1', type: 'element' },
+      { elementId: 'f2', type: 'element' },
+    ]))
+    expect(html).toContain('z-index:2147483000')
+    expect(html).toContain('z-index:3')
+  })
+
   it('未设置 zIndex 时不输出 z-index（存量模板层叠回退 DOM 顺序）', () => {
     const t = makeAreaTemplate({
       header: { height: 15, elements: [makeAreaEl('text', { testData: 'X' })] as any },

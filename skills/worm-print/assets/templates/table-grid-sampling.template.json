@@ -1,0 +1,306 @@
+{
+  "unit": "mm",
+  "paperSize": "A4",
+  "orientation": "portrait",
+  "margins": {
+    "top": 0,
+    "right": 0,
+    "bottom": 0,
+    "left": 0
+  },
+  "header": {
+    "height": 0,
+    "elements": []
+  },
+  "footer": {
+    "height": 0,
+    "elements": []
+  },
+  "elements": [
+    {
+      "id": "title",
+      "type": "text",
+      "options": {
+        "left": 60.0,
+        "top": 12.0,
+        "width": 90.0,
+        "height": 8.0,
+        "formatter": "采样登记表（样品部分）",
+        "fontSize": 18,
+        "fontFamily": "KaiTi",
+        "fontWeight": "bold",
+        "verticalAlign": "middle",
+        "textAlign": "center",
+        "letterSpacing": 2
+      },
+      "printElementType": {"type":"text","title":"文本"}
+    },
+    {
+      "id": "sample-grid",
+      "type": "table",
+      "options": {
+        "left": 15.86,
+        "top": 30.0,
+        "width": 176.01,
+        "height": 130.8,
+        "dataSource": "samples",
+        "tableDefaultFontSize": 10,
+        "tableDefaultFontFamily": "SimSun",
+        "tableDefaultColor": "#000000",
+        "tableDefaultPadding": 0.6,
+        "tableColWidths": [
+          17.71,
+          28.29,
+          23.8,
+          27.23,
+          25.65,
+          27.24,
+          26.09
+        ],
+        "tableDefaultBorders": {
+          "top": {
+            "width": 0,
+            "style": "none",
+            "color": "#000000"
+          },
+          "right": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "bottom": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "left": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          }
+        },
+        "tablePagination": {
+          "enabled": false
+        },
+        "tableGridMode": "fixed",
+        "tableGridPrefixColumns": 1,
+        "tableGridCellsPerRecord": 2,
+        "tableRows": [
+          {
+            "id": "g-h",
+            "type": "header",
+            "height": 8.72,
+            "repeatOnPage": true,
+            "cells": [
+              {"id":"g-h-c1","formatter":"","align":"center"},
+              {"id":"g-h-c2","formatter":"耳标号/栏舍号","align":"center"},
+              {"id":"g-h-c3","formatter":"样品编号","align":"center"},
+              {"id":"g-h-c4","formatter":"耳标号/栏舍号","align":"center"},
+              {"id":"g-h-c5","formatter":"样品编号","align":"center"},
+              {"id":"g-h-c6","formatter":"耳标号/栏舍号","align":"center"},
+              {"id":"g-h-c7","formatter":"样品编号","align":"center"}
+            ]
+          },
+          {
+            "id": "g-r1",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {"id":"g-r1-c1","formatter":"样品信息","align":"center","mergeSameValue":true},
+              {"id":"g-r1-c2","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r1-c3","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r1-c4","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r1-c5","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r1-c6","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r1-c7","formatter":"{samples.sampleNo}","align":"center"}
+            ]
+          },
+          {
+            "id": "g-r2",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {"id":"g-r2-c1","formatter":"样品信息","align":"center","mergeSameValue":true},
+              {"id":"g-r2-c2","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r2-c3","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r2-c4","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r2-c5","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r2-c6","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r2-c7","formatter":"{samples.sampleNo}","align":"center"}
+            ]
+          },
+          {
+            "id": "g-r3",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {"id":"g-r3-c1","formatter":"样品信息","align":"center","mergeSameValue":true},
+              {"id":"g-r3-c2","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r3-c3","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r3-c4","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r3-c5","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r3-c6","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r3-c7","formatter":"{samples.sampleNo}","align":"center"}
+            ]
+          },
+          {
+            "id": "g-r4",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {"id":"g-r4-c1","formatter":"样品信息","align":"center","mergeSameValue":true},
+              {"id":"g-r4-c2","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r4-c3","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r4-c4","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r4-c5","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r4-c6","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r4-c7","formatter":"{samples.sampleNo}","align":"center"}
+            ]
+          },
+          {
+            "id": "g-r5",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {"id":"g-r5-c1","formatter":"样品信息","align":"center","mergeSameValue":true},
+              {"id":"g-r5-c2","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r5-c3","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r5-c4","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r5-c5","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r5-c6","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r5-c7","formatter":"{samples.sampleNo}","align":"center"}
+            ]
+          },
+          {
+            "id": "g-r6",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {"id":"g-r6-c1","formatter":"样品信息","align":"center","mergeSameValue":true},
+              {"id":"g-r6-c2","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r6-c3","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r6-c4","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r6-c5","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r6-c6","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r6-c7","formatter":"{samples.sampleNo}","align":"center"}
+            ]
+          },
+          {
+            "id": "g-r7",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {"id":"g-r7-c1","formatter":"样品信息","align":"center","mergeSameValue":true},
+              {"id":"g-r7-c2","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r7-c3","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r7-c4","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r7-c5","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r7-c6","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r7-c7","formatter":"{samples.sampleNo}","align":"center"}
+            ]
+          },
+          {
+            "id": "g-r8",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {"id":"g-r8-c1","formatter":"样品信息","align":"center","mergeSameValue":true},
+              {"id":"g-r8-c2","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r8-c3","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r8-c4","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r8-c5","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r8-c6","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r8-c7","formatter":"{samples.sampleNo}","align":"center"}
+            ]
+          },
+          {
+            "id": "g-r9",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {"id":"g-r9-c1","formatter":"样品信息","align":"center","mergeSameValue":true},
+              {"id":"g-r9-c2","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r9-c3","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r9-c4","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r9-c5","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r9-c6","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r9-c7","formatter":"{samples.sampleNo}","align":"center"}
+            ]
+          },
+          {
+            "id": "g-r10",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {"id":"g-r10-c1","formatter":"样品信息","align":"center","mergeSameValue":true},
+              {"id":"g-r10-c2","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r10-c3","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r10-c4","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r10-c5","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r10-c6","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r10-c7","formatter":"{samples.sampleNo}","align":"center"}
+            ]
+          },
+          {
+            "id": "g-r11",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {"id":"g-r11-c1","formatter":"样品信息","align":"center","mergeSameValue":true},
+              {"id":"g-r11-c2","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r11-c3","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r11-c4","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r11-c5","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r11-c6","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r11-c7","formatter":"{samples.sampleNo}","align":"center"}
+            ]
+          },
+          {
+            "id": "g-r12",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {"id":"g-r12-c1","formatter":"样品信息","align":"center","mergeSameValue":true},
+              {"id":"g-r12-c2","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r12-c3","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r12-c4","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r12-c5","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r12-c6","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r12-c7","formatter":"{samples.sampleNo}","align":"center"}
+            ]
+          },
+          {
+            "id": "g-r13",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {"id":"g-r13-c1","formatter":"样品信息","align":"center","mergeSameValue":true},
+              {"id":"g-r13-c2","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r13-c3","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r13-c4","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r13-c5","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r13-c6","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r13-c7","formatter":"{samples.sampleNo}","align":"center"}
+            ]
+          },
+          {
+            "id": "g-r14",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {"id":"g-r14-c1","formatter":"样品信息","align":"center","mergeSameValue":true},
+              {"id":"g-r14-c2","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r14-c3","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r14-c4","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r14-c5","formatter":"{samples.sampleNo}","align":"center"},
+              {"id":"g-r14-c6","formatter":"{samples.earTag}","align":"center"},
+              {"id":"g-r14-c7","formatter":"{samples.sampleNo}","align":"center"}
+            ]
+          }
+        ]
+      },
+      "printElementType": {"type":"table","title":"表格"}
+    }
+  ],
+  "name": "采样登记表 · 表格网格（样品部分）"
+}

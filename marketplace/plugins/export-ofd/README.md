@@ -21,6 +21,12 @@ const { filename, blob, pageCount, warnings } = await plugin.export(
     filename: '电子公文.ofd',
     renderMode: 'vector', // 默认矢量，复杂 CSS 可切 'bitmap' 或 fallbackToBitmap: true
     fonts: { SimSun: { bytes: simsunBytes, format: 'ttf' } },
+    // 字体策略：'system-fallback'（缺在线字体时用本机字体）或 'online-only'（严格）
+    fontPolicy: 'system-fallback',
+    // systemFontProvider: createNodeSystemFontProvider(), // Node 端接入本机字体解析器
+    // 浏览器端也可用 Local Font Access API（需用户授权）：
+    // systemFontProvider: createBrowserSystemFontProvider(),
+    // defaultFontFamily: 'PingFang SC', // fontFamily 留空时的默认族
   },
 )
 ```
@@ -32,4 +38,5 @@ const { filename, blob, pageCount, warnings } = await plugin.export(
 - 元素边框与线条宽度按 pt 输入、mm 输出；混纸型文档的公共 `PageArea` 取全部页面的最大宽高。
 - 矢量优先输出 `TextObject` 与 `PathObject`；提供整页位图回退开关（`fallbackToBitmap`）。
 - 字体缺字或未嵌入时必须产出结构化告警（`MISSING_GLYPH` / `FONT_NOT_EMBEDDED`），绝不静默替换字形。
-- 暂不支持图表元素：ECharts 图表元素暂不能完整矢量还原，矢量模式下导出时产出 `CHART_UNSUPPORTED` 告警并保留可还原的部分内容；整页位图回退模式不受影响。
+- 字体策略与 PDF 插件同口径：`system-fallback` 下无在线字体时嵌入本机已装字体并告警 `FONT_SYSTEM_FALLBACK`；默认族命中 `fsType` 禁止嵌入的系统字体时自动改用下一个可嵌入本机字体，显式声明的字体禁止嵌入时以 `FONT_EMBED_FORBIDDEN` 阻断；`online-only` 保持严格校验。
+- 图表元素：已注册 `@worm-print-platform/plugin-echarts` 时，ECharts SSR SVG 在矢量模式（DOM 实测与纯 Node 回退）下转为 `PathObject` 与 `TextObject`；仅当图表插件未注册时才产出 `CHART_UNSUPPORTED` 告警。整页位图回退模式不受影响。

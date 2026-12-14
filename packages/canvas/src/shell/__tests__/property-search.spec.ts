@@ -48,11 +48,22 @@ describe('property-search 纯逻辑（core searchProperties 的门控口径）',
     expect(res.groups.length).toBeGreaterThan(0)
   })
 
-  it('关键字命中集合与 Vue 3 轨 注册表同源', () => {
+  it('关键字命中集合与 core 注册表同源', () => {
     const res = propertySearch('字体')
     expect(res.searching).toBe(true)
+    // 复选框字体项已并入外观组（与文本同口径），「字体」只点亮 appearance
     expect(res.groups).toEqual(['appearance'])
-    expect([...res.keys].sort()).toEqual(['ap-font-family', 'ap-font-size', 'ap-font-weight'])
+    expect([...res.keys].sort()).toEqual([
+      'ap-font-family', 'ap-font-size', 'ap-font-weight',
+    ])
+  })
+
+  it('「方框边框」点亮复选框组的方框专属边框项', () => {
+    const res = propertySearch('方框边框')
+    expect(res.groups).toEqual(['checkbox'])
+    expect([...res.keys].sort()).toEqual([
+      'cb-box-border-color', 'cb-box-border-style', 'cb-box-border-width',
+    ])
   })
 
   it('Common 分组 key → 注册表分组 key 的映射：表格设置挂在 content 下', () => {
@@ -118,13 +129,20 @@ describe('property-search 门控（对照 filteredGroups / matchedKeys / searchi
     expect(visibleItemKeys(host)).toEqual(['bb-border-style', 'bb-border-width', 'bb-border-color', 'bb-bg-color'])
   })
 
-  it('「位置」：命中位置与尺寸分组的八个字段', () => {
+  it('「位置」：命中位置与尺寸分组的十二个字段（含内边距）', () => {
     const { host } = paint('text', '位置')
     expect(visibleGroups(host)).toEqual(['位置与尺寸'])
     expect(visibleItemKeys(host)).toEqual([
       'ps-left', 'ps-top', 'ps-width', 'ps-height',
       'ps-margin-top', 'ps-margin-right', 'ps-margin-bottom', 'ps-margin-left',
+      'cp-top', 'cp-right', 'cp-bottom', 'cp-left',
     ])
+  })
+
+  it('「内边距」：并入位置与尺寸分组，只留四个内边距字段', () => {
+    const { host } = paint('text', '内边距')
+    expect(visibleGroups(host)).toEqual(['位置与尺寸'])
+    expect(visibleItemKeys(host)).toEqual(['cp-top', 'cp-right', 'cp-bottom', 'cp-left'])
   })
 
   it('「外边距」：只显示四个外边距字段', () => {
@@ -208,6 +226,7 @@ describe('issue #4 新增字段：首行缩进与图片缩放/锚点', () => {
     expect(visibleItemKeys(pos.host)).toEqual([
       'ps-left', 'ps-top', 'ps-width', 'ps-height',
       'ps-margin-top', 'ps-margin-right', 'ps-margin-bottom', 'ps-margin-left',
+      'cp-top', 'cp-right', 'cp-bottom', 'cp-left',
     ])
   })
 })

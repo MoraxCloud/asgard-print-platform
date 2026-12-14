@@ -80,6 +80,7 @@ const ELEMENT_LABEL_KEYS: Record<string, string> = {
   image: 'elementDefinitions.k556', table: 'elementDefinitions.k557', longText: 'elementDefinitions.k558',
   flowList: 'elementDefinitions.k559', hline: 'elementDefinitions.k560', vline: 'elementDefinitions.k561',
   rect: 'elementDefinitions.k562', oval: 'elementDefinitions.k563', pageNumber: 'elementDefinitions.k564',
+  checkboxLabel: 'elementDefinitions.k568',
   // 图表插件十类（键在 echarts 插件语言包；旧的数字后缀键已废弃，统一用语义键）
   barChart: 'echarts.series.typeNames.bar', barHChart: 'echarts.series.typeNames.barH',
   lineChart: 'echarts.series.typeNames.line', areaChart: 'echarts.series.typeNames.area',
@@ -146,6 +147,7 @@ function fieldsPane(ctx: ShellCtx) {
     h('div', { class: 'panel-title', text: tr(ctx, 'panels.k147') }),
     h('input', {
       class: 'pd-input search-input', type: 'search', placeholder: tr(ctx, 'panels.k148'),
+      dataset: { focusKey: 'field-search' },
       'aria-label': tr(ctx, 'panels.k149'), value: st.fieldSearch ?? '',
       onInput: (ev: Event) => { st.fieldSearch = (ev.target as HTMLInputElement).value },
       onChange: () => ctx.repaint(),
@@ -265,7 +267,7 @@ export function renderPageTabs(ctx: ShellCtx) {
       if (st.renamingPage === i) {
         return h('input', {
           class: 'page-tab-rename',
-          dataset: { test: 'page-rename-input' },
+          dataset: { test: 'page-rename-input', focusKey: `page-rename:${i}` },
           value: st.renameText ?? '',
           onInput: (ev: Event) => { st.renameText = (ev.target as HTMLInputElement).value },
           onBlur: () => commitRename(),

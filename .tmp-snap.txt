@@ -1,0 +1,145 @@
+- generic [ref=f27e3]:
+  - banner [ref=f27e4]:
+    - generic [ref=f27e5]: worm-print-platform
+    - generic [ref=f27e6]: 打印模板设计器 Demo
+    - group [ref=f27e8]:
+      - generic "宿主示例：Vue3▾" [ref=f27e9] [cursor=pointer]
+    - generic "桌面客户端未连接：请启动客户端并开启 AI 助手" [ref=f27e10]: AI 助手：未连接
+    - button "自定义字段与数据" [ref=f27e12] [cursor=pointer]
+    - button "加载示例" [active] [ref=f27e14] [cursor=pointer]
+    - generic "开启后浏览器预览/打印、客户端静默打印、服务端 PDF 均传入 3 份数据数组，由打印插件合并为一个作业" [ref=f27e16] [cursor=pointer]:
+      - checkbox "批量打印（3 份）" [ref=f27e17]
+      - generic [ref=f27e18]: 批量打印（3 份）
+    - button "更多" [ref=f27e20] [cursor=pointer]
+    - button "数据源预览" [ref=f27e27] [cursor=pointer]
+    - button "配置" [ref=f27e28] [cursor=pointer]
+    - button "打印输出" [ref=f27e29] [cursor=pointer]
+  - main [ref=f27e30]:
+    - generic [ref=f27e32]:
+      - generic [ref=f27e33]:
+        - generic [ref=f27e38]
+        - generic [ref=f27e41]
+        - generic [ref=f27e50]
+        - generic [ref=f27e99]
+        - generic [ref=f27e117]
+        - generic [ref=f27e134]
+        - button "?" [ref=f27e144] [cursor=pointer]
+        - generic [ref=f27e146]
+      - generic [ref=f27e149]:
+        - button "页面 1" [ref=f27e151] [cursor=pointer]
+        - generic [ref=f27e152]
+      - generic [ref=f27e158]:
+        - generic [ref=f27e159]
+        - generic [ref=f27e301]
+        - generic [ref=f27e428]
+      - generic [ref=f27e599]:
+        - generic [ref=f27e600]: 缩放 100%
+        - generic [ref=f27e601]: 元素 8
+        - generic [ref=f27e602]: v1.6.8
+        - generic [ref=f27e603]: A4 210×297mm 横向 297×210mm
+  - generic [ref=f27e605]:
+    - generic [ref=f27e606]:
+      - generic [ref=f27e607]: 选择示例模板
+      - generic [ref=f27e608]: 24 个示例 · 全部使用静态数据
+      - button "×" [ref=f27e609] [cursor=pointer]
+    - generic [ref=f27e610]:
+      - button "全部 24" [ref=f27e611] [cursor=pointer]:
+        - text: 全部
+        - generic [ref=f27e612]: "24"
+      - button "单据 12" [ref=f27e613] [cursor=pointer]:
+        - text: 单据
+        - generic [ref=f27e614]: "12"
+      - button "标签 7" [ref=f27e615] [cursor=pointer]:
+        - text: 标签
+        - generic [ref=f27e616]: "7"
+      - button "小票 1" [ref=f27e617] [cursor=pointer]:
+        - text: 小票
+        - generic [ref=f27e618]: "1"
+      - button "图表 2" [ref=f27e619] [cursor=pointer]:
+        - text: 图表
+        - generic [ref=f27e620]: "2"
+      - button "字体 2" [ref=f27e621] [cursor=pointer]:
+        - text: 字体
+        - generic [ref=f27e622]: "2"
+    - generic [ref=f27e623]:
+      - generic [ref=f27e624] [cursor=pointer]:
+        - generic [ref=f27e625]: 客户签字：
+        - generic [ref=f27e644]
+      - generic [ref=f27e648] [cursor=pointer]:
+        - generic [ref=f27e650]
+        - generic [ref=f27e676]
+      - generic [ref=f27e680] [cursor=pointer]:
+        - generic [ref=f27e681]: 附件单据：12 张
+        - generic [ref=f27e697]
+      - generic [ref=f27e701] [cursor=pointer]:
+        - generic [ref=f27e703]
+        - generic [ref=f27e732]
+      - generic [ref=f27e736] [cursor=pointer]:
+        - generic [ref=f27e738]
+        - generic [ref=f27e746]
+      - generic [ref=f27e750] [cursor=pointer]:
+        - generic [ref=f27e752]
+        - generic [ref=f27e793]
+      - generic [ref=f27e797] [cursor=pointer]:
+        - generic [ref=f27e799]
+        - generic [ref=f27e826]
+      - generic [ref=f27e830] [cursor=pointer]:
+        - generic [ref=f27e832]
+        - generic [ref=f27e845]
+      - generic [ref=f27e849] [cursor=pointer]:
+        - generic [ref=f27e851]
+        - generic [ref=f27e865]
+      - generic [ref=f27e869] [cursor=pointer]:
+        - generic [ref=f27e871]
+        - generic [ref=f27e892]
+      - generic [ref=f27e896] [cursor=pointer]:
+        - generic [ref=f27e898]
+        - generic [ref=f27e915]
+      - generic [ref=f27e919] [cursor=pointer]:
+        - generic [ref=f27e921]
+        - generic [ref=f27e933]
+      - generic [ref=f27e938] [cursor=pointer]:
+        - generic [ref=f27e940]
+        - generic [ref=f27e958]
+      - generic [ref=f27e963] [cursor=pointer]:
+        - generic [ref=f27e965]
+        - generic [ref=f27e983]
+      - generic [ref=f27e1001] [cursor=pointer]:
+        - generic [ref=f27e1002]: 电池模块标签（含 SN 条码）
+        - generic [ref=f27e1003]: 95×75mm 自定义纸（单枚一页）
+        - generic [ref=f27e1004]: 95×75mm 单枚出货标签：四列栅格 + SN 码 128 条码行，全黑体，条码倍率 3 / 条高 7mm / 203dpi
+      - generic [ref=f27e1018] [cursor=pointer]:
+        - generic [ref=f27e1019]: 电池模块标签（无 SN 标签格）
+        - generic [ref=f27e1020]: 95×75mm 自定义纸（单枚一页）
+        - generic [ref=f27e1021]: 条码保留并合并到整行（跨 4 列）、文本字号 10，取消「SN」文字格；其余声明与含 SN 版一致
+      - generic [ref=f27e1022] [cursor=pointer]:
+        - generic [ref=f27e1024]
+        - generic [ref=f27e1059]
+      - generic [ref=f27e1063] [cursor=pointer]:
+        - generic [ref=f27e1065]
+        - generic [ref=f27e1087]
+      - generic [ref=f27e1091] [cursor=pointer]:
+        - generic [ref=f27e1093]
+        - generic [ref=f27e1110]
+      - generic [ref=f27e1114] [cursor=pointer]:
+        - generic [ref=f27e1116]
+        - generic [ref=f27e1143]
+      - generic [ref=f27e1147] [cursor=pointer]:
+        - generic [ref=f27e1148]: 图表数据标签示例
+        - generic [ref=f27e1154]
+      - generic [ref=f27e1158] [cursor=pointer]:
+        - generic [ref=f27e1160]
+        - generic [ref=f27e1219]
+      - generic [ref=f27e1223] [cursor=pointer]:
+        - generic [ref=f27e1225]
+        - generic [ref=f27e1252]
+      - generic [ref=f27e1257] [cursor=pointer]:
+        - generic [ref=f27e1258]: 2026 年销售趋势
+        - generic [ref=f27e1264]
+    - generic [ref=f27e1268]:
+      - generic [ref=f27e1269]: 选中后将覆盖当前画布内容（可撤销）
+      - generic [ref=f27e1270]:
+        - button "取消" [ref=f27e1271] [cursor=pointer]
+        - button "使用该模板" [ref=f27e1272] [cursor=pointer]
+  - button "开始自动演示" [ref=f27e1273] [cursor=pointer]:
+    - generic [ref=f27e1275]: 自动演示

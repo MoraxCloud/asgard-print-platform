@@ -28,11 +28,11 @@ const REVIEWED_EXEMPTIONS: ReadonlyArray<{ file: string; line: number; reason: s
   { file: 'packages/core/src/render/css-builder.ts', line: 54, reason: '@media screen 内的预览阴影与页间距，打印时被抵消，不落纸' },
   { file: 'packages/core/src/render/css-builder.ts', line: 378, reason: '@media screen 内的预览阴影与页间距，打印时被抵消，不落纸' },
   { file: 'packages/core/src/designer/utils/clipboard.ts', line: 28, reason: '隐藏 textarea 的屏幕定位，纯 DOM 交互' },
-  { file: 'packages/core/src/designer/utils/table-matrix.ts', line: 519, reason: '设计器拖拽时的幽灵边框，只用于界面提示' },
+  { file: 'packages/core/src/designer/utils/table-matrix.ts', line: 593, reason: '设计器拖拽时的幽灵边框，只用于界面提示' },
 ]
 
 function isExempt(file: string, line: number): boolean {
-  const rel = relative(REPO_ROOT, file)
+  const rel = relative(REPO_ROOT, file).replaceAll('\\', '/')
   return REVIEWED_EXEMPTIONS.some((e) => e.file === rel && e.line === line)
 }
 
@@ -89,7 +89,7 @@ describe('px 单位铁律（纸面与模板数据禁止 px）', () => {
     const violations: string[] = []
     for (const root of GUARDED_ROOTS) {
       for (const file of sourceFiles(resolve(REPO_ROOT, root))) {
-        if (UI_ONLY.test(relative(REPO_ROOT, file))) continue
+        if (UI_ONLY.test(relative(REPO_ROOT, file).replaceAll('\\', '/'))) continue
         const lines = readFileSync(file, 'utf8').split(/\r?\n/)
         const state = { inBlock: false }
         lines.forEach((line, index) => {

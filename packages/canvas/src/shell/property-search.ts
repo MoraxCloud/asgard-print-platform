@@ -105,6 +105,7 @@ export function renderPropertySearch(ctx: ShellCtx): El {
     h('input', {
       class: 'pd-input',
       type: 'search',
+      dataset: { focusKey: 'prop-search' },
       placeholder: tr(ctx, 'propertySearch.k328'),
       'aria-label': tr(ctx, 'propertySearch.k329'),
       value: ctx.state.propSearch ?? '',

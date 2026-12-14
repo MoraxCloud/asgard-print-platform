@@ -5,6 +5,7 @@ import { OPTION_META, OPTION_KEYS, DEPRECATED_OPTION_KEYS } from '../option-meta
 
 const ALL_TYPES: ElementType[] = [
   'text', 'image', 'longText', 'table', 'flowList', 'hline', 'vline', 'rect', 'oval',
+  'checkboxLabel',
   'barcode', 'qrcode', 'html', 'pageNumber',
 ]
 

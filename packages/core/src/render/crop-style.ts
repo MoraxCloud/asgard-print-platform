@@ -52,3 +52,147 @@ export function cropStyleDeclarations(
   }
   return out
 }
+
+/** object-position 解析后的锚点比例（0~1，左上为原点）。 */
+export interface CropAnchor {
+  x: number
+  y: number
+}
+
+const OBJECT_POSITION_KEYWORDS: Record<string, number> = {
+  left: 0,
+  top: 0,
+  center: 0.5,
+  right: 1,
+  bottom: 1,
+}
+
+/**
+ * 解析 object-position 为锚点比例：支持百分比与 left/top/center/right/bottom 关键字。
+ * 长度值（px 等）依赖盒子尺寸，此处不参与；无法解析的轴按 50%。
+ */
+export function parseObjectPosition(value?: string): CropAnchor {
+  const tokens = sanitizeObjectPosition(value).split(/\s+/).filter(Boolean)
+  const resolve = (token: string | undefined, axis: 'x' | 'y'): number | undefined => {
+    if (!token) return undefined
+    const lower = token.toLowerCase()
+    if (lower.endsWith('%')) {
+      const n = Number.parseFloat(lower)
+      return Number.isFinite(n) ? n / 100 : undefined
+    }
+    const keyword = OBJECT_POSITION_KEYWORDS[lower]
+    if (keyword === undefined) return undefined
+    // 关键字有轴向：top/bottom 只作用于 y，left/right 只作用于 x，center 两轴皆可
+    if (axis === 'x' && (lower === 'top' || lower === 'bottom')) return undefined
+    if (axis === 'y' && (lower === 'left' || lower === 'right')) return undefined
+    return keyword
+  }
+  const first = resolve(tokens[0], 'x')
+  const second = resolve(tokens[1], 'y')
+  if (tokens.length <= 1) {
+    const only = tokens[0]?.toLowerCase()
+    if (only === 'top' || only === 'bottom') return { x: 0.5, y: OBJECT_POSITION_KEYWORDS[only]! }
+    return { x: first ?? 0.5, y: 0.5 }
+  }
+  return { x: first ?? 0.5, y: second ?? 0.5 }
+}
+
+/** 从 CSS transform 矩阵读取等比缩放系数（非 matrix 或非法值返回 1）。 */
+export function parseTransformScale(transform?: string): number {
+  const match = /matrix\(([^)]+)\)/i.exec(transform ?? '')
+  if (!match) return 1
+  const [a, b] = match[1]!.split(',').map(v => Number.parseFloat(v.trim()))
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return 1
+  const scale = Math.hypot(a!, b!)
+  return scale > 0 ? scale : 1
+}
+
+export interface ImageFitInput {
+  boxWidth: number
+  boxHeight: number
+  /** 图片内在尺寸，必须与盒子同单位 */
+  imageWidth: number
+  imageHeight: number
+  fit?: string
+  objectPosition?: string
+  /** transform 放大系数（剪裁剪裁档的 fitScale），缺省 1 */
+  scale?: number
+}
+
+export interface ImageFitResult {
+  /** 相对盒子左上角的绘制矩形 */
+  x: number
+  y: number
+  width: number
+  height: number
+  /** 绘制矩形是否超出盒子（需要裁剪） */
+  clip: boolean
+}
+
+/**
+ * 按 CSS object-fit / object-position（含剪裁放大）计算图片在盒子内的绘制矩形，
+ * 供 PDF / OFD 等出纸端与浏览器打印对齐。内在尺寸未知时退化为铺满。
+ */
+export function fitImageRect(input: ImageFitInput): ImageFitResult {
+  const { boxWidth: bw, boxHeight: bh, imageWidth: iw, imageHeight: ih } = input
+  const fit = input.fit || 'fill'
+  const anchor = parseObjectPosition(input.objectPosition)
+  const valid = iw > 0 && ih > 0 && bw > 0 && bh > 0
+  let width = bw
+  let height = bh
+  if (valid) {
+    const containScale = Math.min(bw / iw, bh / ih)
+    if (fit === 'contain') {
+      width = iw * containScale
+      height = ih * containScale
+    } else if (fit === 'cover') {
+      const coverScale = Math.max(bw / iw, bh / ih)
+      width = iw * coverScale
+      height = ih * coverScale
+    } else if (fit === 'none') {
+      width = iw
+      height = ih
+    } else if (fit === 'scale-down') {
+      const s = Math.min(1, containScale)
+      width = iw * s
+      height = ih * s
+    }
+  }
+  let x = (bw - width) * anchor.x
+  let y = (bh - height) * anchor.y
+  const scale = input.scale !== undefined && Number.isFinite(input.scale) && input.scale > 0 ? input.scale : 1
+  if (scale !== 1) {
+    // transform-origin 与 object-position 同点：以锚点为不动点放大
+    const ax = bw * anchor.x
+    const ay = bh * anchor.y
+    x = ax + (x - ax) * scale
+    y = ay + (y - ay) * scale
+    width *= scale
+    height *= scale
+  }
+  const eps = 0.01
+  const clip = x < -eps || y < -eps || x + width > bw + eps || y + height > bh + eps
+  return { x, y, width, height, clip }
+}
+
+/**
+ * 从含 transform 的包围盒反推布局盒：transform-origin 为 object-position 锚点，
+ * 即 `rect = origin + (layout - origin) * scale`。
+ */
+export function unscaleTransformedRect(
+  rect: { x: number; y: number; width: number; height: number },
+  scale: number,
+  objectPosition?: string,
+): { x: number; y: number; width: number; height: number } {
+  if (!(scale > 0) || scale === 1) return rect
+  const anchor = parseObjectPosition(objectPosition)
+  const width = rect.width / scale
+  const height = rect.height / scale
+  return {
+    x: rect.x + width * anchor.x * (scale - 1),
+    y: rect.y + height * anchor.y * (scale - 1),
+    width,
+    height,
+  }
+}
+

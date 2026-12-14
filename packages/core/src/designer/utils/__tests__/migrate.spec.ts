@@ -99,6 +99,41 @@ describe('stripBlockedElements', () => {
   })
 })
 
+describe('复选框存量边框语义迁移（装载路径）', () => {
+  const legacy = () => ({
+    unit: 'mm',
+    elements: [
+      { id: 'cb', type: 'checkboxLabel', options: { left: 10, top: 10, width: 20, height: 3.5, borderWidth: 1, borderStyle: 'dashed', borderColor: '#ff0000' } },
+      { id: 'tx', type: 'text', options: { left: 10, top: 20, width: 20, height: 5, borderWidth: 1 } },
+    ],
+    header: { height: 10, elements: [{ id: 'hcb', type: 'checkboxLabel', options: { borderWidth: 0.75 } }] },
+    footer: { height: 10, elements: [{ id: 'fcb', printElementType: { type: 'checkboxLabel' }, options: { borderColor: '#123456' } }] },
+  } as unknown as TemplateData)
+
+  it('三区 checkboxLabel 的旧边框键搬到 boxBorder*，文本元素不受影响', () => {
+    const out = normalizeTemplateUnits(legacy())
+    expect(out.elements![0]!.options).toMatchObject({ boxBorderWidth: 1, boxBorderStyle: 'dashed', boxBorderColor: '#ff0000' })
+    expect(out.elements![0]!.options).not.toHaveProperty('borderWidth')
+    expect(out.elements![1]!.options).toMatchObject({ borderWidth: 1 })
+    expect(out.header!.elements[0]!.options).toMatchObject({ boxBorderWidth: 0.75 })
+    expect(out.footer!.elements[0]!.options).toMatchObject({ boxBorderWidth: 0.75, boxBorderColor: '#123456' })
+  })
+
+  it('迁移幂等：二次装载不再改动', () => {
+    const once = normalizeTemplateUnits(legacy())
+    expect(normalizeTemplateUnits(once)).toEqual(once)
+  })
+
+  it('已写 boxBorderWidth 的新模板保留元素边框字段', () => {
+    const tpl = {
+      unit: 'mm',
+      elements: [{ id: 'cb', type: 'checkboxLabel', options: { boxBorderWidth: 0.5, borderWidth: 2 } }],
+    } as unknown as TemplateData
+    const out = normalizeTemplateUnits(tpl)
+    expect(out.elements![0]!.options).toMatchObject({ boxBorderWidth: 0.5, borderWidth: 2 })
+  })
+})
+
 describe('元素外边距单位迁移', () => {
   it('旧 pt 模板换算四边距，mm 模板幂等', () => {
     const tpl = {

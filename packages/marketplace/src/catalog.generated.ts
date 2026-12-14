@@ -65,7 +65,7 @@ export const BUNDLED_CATALOG: MarketIndex = {
         "zh-CN": "基于 ECharts 的十类打印图表元素，浏览器与服务端同构出图。本插件通过插件市场 CLI 分发，不再单独发布 npm；兼容库 @worm-print-platform/echarts 继续独立发布。",
         "en": "Ten print chart elements based on ECharts, rendered isomorphically in browser and server. Distributed via the plugin marketplace CLI."
       },
-      "version": "1.6.8",
+      "version": "1.6.10",
       "npmName": "@worm-print-platform/plugin-echarts",
       "path": "plugins/echarts",
       "entry": "dist/marketplace.js",
@@ -100,7 +100,7 @@ export const BUNDLED_CATALOG: MarketIndex = {
       },
       "versions": [
         {
-          "version": "1.6.8",
+          "version": "1.6.10",
           "publishTimestamp": 1795530080,
           "engines": {
             "core": ">=1.5.2 <2"
@@ -121,7 +121,7 @@ export const BUNDLED_CATALOG: MarketIndex = {
         "zh-CN": "把 designData 按 JSON 形态解析为多 tab 表单/表格预览，由宿主按需挂载入口。",
         "en": "Parses designData as JSON into multi-tab form/table previews; the host mounts the entry point."
       },
-      "version": "0.1.0",
+      "version": "0.1.1",
       "npmName": "@worm-print-platform/plugin-data-preview",
       "path": "plugins/data-preview",
       "entry": "dist/index.js",
@@ -170,7 +170,7 @@ export const BUNDLED_CATALOG: MarketIndex = {
         "zh-CN": "纯前端矢量 PDF 导出插件：基于 pdf-lib 与 fontkit，支持字体子集嵌入、矢量条码/二维码/表格、按模板裁切与 A4 拼版模式及时间片防阻塞。",
         "en": "Pure frontend vector PDF export plugin using pdf-lib & fontkit: font subsetting, vector barcodes/QR/tables, crop & A4 tiling modes, non-blocking chunked rendering."
       },
-      "version": "0.1.0",
+      "version": "0.1.2",
       "npmName": "@worm-print-platform/plugin-export-pdf",
       "author": {
         "name": "allyn0303",
@@ -192,9 +192,9 @@ export const BUNDLED_CATALOG: MarketIndex = {
       ],
       "homepage": "https://github.com/worm-longliu/worm-print-platform/tree/master/marketplace/plugins/export-pdf",
       "license": "MIT",
-      "minCoreVersion": "1.6.8",
+      "minCoreVersion": "1.6.10",
       "engines": {
-        "core": ">=1.6.8 <2"
+        "core": ">=1.6.10 <2"
       },
       "publishTimestamp": 1796722800,
       "metadata": {
@@ -211,7 +211,7 @@ export const BUNDLED_CATALOG: MarketIndex = {
           "version": "0.1.0",
           "publishTimestamp": 1796722800,
           "engines": {
-            "core": ">=1.6.8 <2"
+            "core": ">=1.6.10 <2"
           }
         }
       ]
@@ -229,7 +229,7 @@ export const BUNDLED_CATALOG: MarketIndex = {
         "zh-CN": "符合 GB/T 33190 的 OFD 版式文档导出插件：复用同构分页，优先矢量文字与路径对象，支持整页位图回退、字体嵌入与缺字告警。",
         "en": "GB/T 33190 OFD document export plugin: vector text & paths with optional bitmap fallback, font embedding, and missing glyph warnings."
       },
-      "version": "0.1.0",
+      "version": "0.1.2",
       "npmName": "@worm-print-platform/plugin-export-ofd",
       "author": {
         "name": "allyn0303",
@@ -251,9 +251,9 @@ export const BUNDLED_CATALOG: MarketIndex = {
       ],
       "homepage": "https://github.com/worm-longliu/worm-print-platform/tree/master/marketplace/plugins/export-ofd",
       "license": "MIT",
-      "minCoreVersion": "1.6.8",
+      "minCoreVersion": "1.6.10",
       "engines": {
-        "core": ">=1.6.8 <2"
+        "core": ">=1.6.10 <2"
       },
       "publishTimestamp": 1796722800,
       "metadata": {
@@ -270,7 +270,7 @@ export const BUNDLED_CATALOG: MarketIndex = {
           "version": "0.1.0",
           "publishTimestamp": 1796722800,
           "engines": {
-            "core": ">=1.6.8 <2"
+            "core": ">=1.6.10 <2"
           }
         }
       ]

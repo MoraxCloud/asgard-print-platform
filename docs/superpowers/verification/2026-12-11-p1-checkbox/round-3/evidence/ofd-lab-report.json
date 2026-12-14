@@ -1,0 +1,901 @@
+{
+  "approach": "A_PRIME",
+  "timestamp": "2026-12-11T06:16:20.476Z",
+  "readerOnly": false,
+  "dpi": 144,
+  "totals": {
+    "structurePassCount": 16,
+    "totalErrors": 0,
+    "a6Errors": 0,
+    "a2Errors": 0,
+    "allPass": true
+  },
+  "items": [
+    {
+      "id": "template-comprehensive-showcase",
+      "category": "real",
+      "title": "真实1：综合示例",
+      "ofdMs": 1282,
+      "pdfMs": 449,
+      "warningsCount": 0,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 9759606,
+        "stats": {
+          "pageCount": 2,
+          "textCount": 85,
+          "pathStrokeCount": 0,
+          "pathFillCount": 58,
+          "imageCount": 8,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": {
+        "ofdCharCount": 596,
+        "pdfCharCount": 596,
+        "missingInOfd": 0,
+        "extraInOfd": 0,
+        "missingChars": [],
+        "recall": 1
+      },
+      "geometryDiff": {
+        "matchedCount": 85,
+        "totalPdfLines": 138,
+        "medianCenterDistMm": 0.572,
+        "p95CenterDistMm": 0.952
+      },
+      "pixelDiff": {
+        "pageDiffs": [
+          2.437,
+          0.882
+        ],
+        "avgDiffPercent": 1.659
+      },
+      "pass": true
+    },
+    {
+      "id": "template-dot-matrix-triplicate",
+      "category": "real",
+      "title": "真实2：针式三联单",
+      "ofdMs": 145,
+      "pdfMs": 85,
+      "warningsCount": 0,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1128663,
+        "stats": {
+          "pageCount": 3,
+          "textCount": 36,
+          "pathStrokeCount": 22,
+          "pathFillCount": 3,
+          "imageCount": 0,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": {
+        "ofdCharCount": 228,
+        "pdfCharCount": 228,
+        "missingInOfd": 0,
+        "extraInOfd": 0,
+        "missingChars": [],
+        "recall": 1
+      },
+      "geometryDiff": {
+        "matchedCount": 36,
+        "totalPdfLines": 58,
+        "medianCenterDistMm": 0.667,
+        "p95CenterDistMm": 16.204
+      },
+      "pixelDiff": {
+        "pageDiffs": [
+          0.47,
+          0.019,
+          0.077
+        ],
+        "avgDiffPercent": 0.189
+      },
+      "pass": true
+    },
+    {
+      "id": "template-multipage-mixed-orientation",
+      "category": "real",
+      "title": "真实3：多页混排",
+      "ofdMs": 119,
+      "pdfMs": 90,
+      "warningsCount": 0,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1128409,
+        "stats": {
+          "pageCount": 3,
+          "textCount": 100,
+          "pathStrokeCount": 2,
+          "pathFillCount": 19,
+          "imageCount": 0,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": {
+        "ofdCharCount": 796,
+        "pdfCharCount": 796,
+        "missingInOfd": 0,
+        "extraInOfd": 0,
+        "missingChars": [],
+        "recall": 1
+      },
+      "geometryDiff": {
+        "matchedCount": 100,
+        "totalPdfLines": 177,
+        "medianCenterDistMm": 0.572,
+        "p95CenterDistMm": 0.898
+      },
+      "pixelDiff": {
+        "pageDiffs": [
+          0.129,
+          0.271,
+          0.061
+        ],
+        "avgDiffPercent": 0.154
+      },
+      "pass": true
+    },
+    {
+      "id": "template-pagination-edge",
+      "category": "real",
+      "title": "真实4：分页边界",
+      "ofdMs": 126,
+      "pdfMs": 100,
+      "warningsCount": 4,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1133711,
+        "stats": {
+          "pageCount": 7,
+          "textCount": 93,
+          "pathStrokeCount": 4,
+          "pathFillCount": 3,
+          "imageCount": 0,
+          "errorCount": 0,
+          "warningCount": 4
+        },
+        "issues": [
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 1 页 TextObject ID=46 存在字体 cmap 缺失字形：↑",
+            "pageIdx": 0,
+            "id": 46,
+            "missing": [
+              "↑"
+            ]
+          },
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 2 页 TextObject ID=49 存在字体 cmap 缺失字形：→",
+            "pageIdx": 1,
+            "id": 49,
+            "missing": [
+              "→"
+            ]
+          },
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 5 页 TextObject ID=105 存在字体 cmap 缺失字形：→",
+            "pageIdx": 4,
+            "id": 105,
+            "missing": [
+              "→"
+            ]
+          },
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 6 页 TextObject ID=110 存在字体 cmap 缺失字形：→",
+            "pageIdx": 5,
+            "id": 110,
+            "missing": [
+              "→"
+            ]
+          }
+        ]
+      },
+      "textDiff": {
+        "ofdCharCount": 887,
+        "pdfCharCount": 883,
+        "missingInOfd": 0,
+        "extraInOfd": 4,
+        "missingChars": [],
+        "recall": 1
+      },
+      "geometryDiff": {
+        "matchedCount": 91,
+        "totalPdfLines": 153,
+        "medianCenterDistMm": 0.578,
+        "p95CenterDistMm": 0.671
+      },
+      "pixelDiff": {
+        "pageDiffs": [
+          0.326,
+          0.292,
+          0.128,
+          0.037,
+          0.191,
+          0.251,
+          0.034
+        ],
+        "avgDiffPercent": 0.18
+      },
+      "pass": true
+    },
+    {
+      "id": "template-payment-request",
+      "category": "real",
+      "title": "真实5：付款申请单",
+      "ofdMs": 114,
+      "pdfMs": 81,
+      "warningsCount": 0,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1127267,
+        "stats": {
+          "pageCount": 2,
+          "textCount": 70,
+          "pathStrokeCount": 80,
+          "pathFillCount": 16,
+          "imageCount": 0,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": {
+        "ofdCharCount": 336,
+        "pdfCharCount": 336,
+        "missingInOfd": 0,
+        "extraInOfd": 0,
+        "missingChars": [],
+        "recall": 1
+      },
+      "geometryDiff": {
+        "matchedCount": 64,
+        "totalPdfLines": 100,
+        "medianCenterDistMm": 0.572,
+        "p95CenterDistMm": 0.96
+      },
+      "pixelDiff": {
+        "pageDiffs": [
+          0.344,
+          0.343
+        ],
+        "avgDiffPercent": 0.344
+      },
+      "pass": true
+    },
+    {
+      "id": "template-purchase-receipt",
+      "category": "real",
+      "title": "真实6：采购收货单",
+      "ofdMs": 116,
+      "pdfMs": 85,
+      "warningsCount": 2,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1125737,
+        "stats": {
+          "pageCount": 2,
+          "textCount": 29,
+          "pathStrokeCount": 65,
+          "pathFillCount": 4,
+          "imageCount": 0,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": {
+        "ofdCharCount": 106,
+        "pdfCharCount": 106,
+        "missingInOfd": 0,
+        "extraInOfd": 0,
+        "missingChars": [],
+        "recall": 1
+      },
+      "geometryDiff": {
+        "matchedCount": 27,
+        "totalPdfLines": 42,
+        "medianCenterDistMm": 0.578,
+        "p95CenterDistMm": 7.945
+      },
+      "pixelDiff": {
+        "pageDiffs": [
+          0.304,
+          0.387
+        ],
+        "avgDiffPercent": 0.346
+      },
+      "pass": true
+    },
+    {
+      "id": "template-sampling-form",
+      "category": "real",
+      "title": "真实7：采样登记表",
+      "ofdMs": 121,
+      "pdfMs": 94,
+      "warningsCount": 2,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1130008,
+        "stats": {
+          "pageCount": 1,
+          "textCount": 129,
+          "pathStrokeCount": 362,
+          "pathFillCount": 0,
+          "imageCount": 0,
+          "errorCount": 0,
+          "warningCount": 12
+        },
+        "issues": [
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 1 页 TextObject ID=30 存在字体 cmap 缺失字形：□□□",
+            "pageIdx": 0,
+            "id": 30,
+            "missing": [
+              "□",
+              "□",
+              "□"
+            ]
+          },
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 1 页 TextObject ID=31 存在字体 cmap 缺失字形：□□□□□",
+            "pageIdx": 0,
+            "id": 31,
+            "missing": [
+              "□",
+              "□",
+              "□",
+              "□",
+              "□"
+            ]
+          },
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 1 页 TextObject ID=32 存在字体 cmap 缺失字形：□□□□□",
+            "pageIdx": 0,
+            "id": 32,
+            "missing": [
+              "□",
+              "□",
+              "□",
+              "□",
+              "□"
+            ]
+          },
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 1 页 TextObject ID=33 存在字体 cmap 缺失字形：□□□",
+            "pageIdx": 0,
+            "id": 33,
+            "missing": [
+              "□",
+              "□",
+              "□"
+            ]
+          },
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 1 页 TextObject ID=41 存在字体 cmap 缺失字形：□□□",
+            "pageIdx": 0,
+            "id": 41,
+            "missing": [
+              "□",
+              "□",
+              "□"
+            ]
+          },
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 1 页 TextObject ID=42 存在字体 cmap 缺失字形：□□□",
+            "pageIdx": 0,
+            "id": 42,
+            "missing": [
+              "□",
+              "□",
+              "□"
+            ]
+          },
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 1 页 TextObject ID=43 存在字体 cmap 缺失字形：□□□",
+            "pageIdx": 0,
+            "id": 43,
+            "missing": [
+              "□",
+              "□",
+              "□"
+            ]
+          },
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 1 页 TextObject ID=51 存在字体 cmap 缺失字形：□□",
+            "pageIdx": 0,
+            "id": 51,
+            "missing": [
+              "□",
+              "□"
+            ]
+          },
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 1 页 TextObject ID=52 存在字体 cmap 缺失字形：□□",
+            "pageIdx": 0,
+            "id": 52,
+            "missing": [
+              "□",
+              "□"
+            ]
+          },
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 1 页 TextObject ID=53 存在字体 cmap 缺失字形：□□",
+            "pageIdx": 0,
+            "id": 53,
+            "missing": [
+              "□",
+              "□"
+            ]
+          },
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 1 页 TextObject ID=61 存在字体 cmap 缺失字形：□",
+            "pageIdx": 0,
+            "id": 61,
+            "missing": [
+              "□"
+            ]
+          },
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 1 页 TextObject ID=62 存在字体 cmap 缺失字形：□",
+            "pageIdx": 0,
+            "id": 62,
+            "missing": [
+              "□"
+            ]
+          }
+        ]
+      },
+      "textDiff": {
+        "ofdCharCount": 491,
+        "pdfCharCount": 458,
+        "missingInOfd": 0,
+        "extraInOfd": 33,
+        "missingChars": [],
+        "recall": 1
+      },
+      "geometryDiff": {
+        "matchedCount": 119,
+        "totalPdfLines": 211,
+        "medianCenterDistMm": 0.579,
+        "p95CenterDistMm": 0.579
+      },
+      "pixelDiff": {
+        "pageDiffs": [
+          0.604
+        ],
+        "avgDiffPercent": 0.604
+      },
+      "pass": true
+    },
+    {
+      "id": "template-unified-font-pagination",
+      "category": "real",
+      "title": "真实8：统一字体分页",
+      "ofdMs": 171,
+      "pdfMs": 144,
+      "warningsCount": 3,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1148471,
+        "stats": {
+          "pageCount": 2,
+          "textCount": 85,
+          "pathStrokeCount": 0,
+          "pathFillCount": 58,
+          "imageCount": 8,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": {
+        "ofdCharCount": 612,
+        "pdfCharCount": 612,
+        "missingInOfd": 0,
+        "extraInOfd": 0,
+        "missingChars": [],
+        "recall": 1
+      },
+      "geometryDiff": {
+        "matchedCount": 85,
+        "totalPdfLines": 138,
+        "medianCenterDistMm": 0.572,
+        "p95CenterDistMm": 0.952
+      },
+      "pixelDiff": {
+        "pageDiffs": [
+          0.709,
+          0.882
+        ],
+        "avgDiffPercent": 0.795
+      },
+      "pass": true
+    },
+    {
+      "id": "synth-cjk-wrap-surrogate",
+      "category": "synthetic",
+      "title": "合成1：中英混排自动换行与代理对码点",
+      "ofdMs": 112,
+      "pdfMs": 65,
+      "warningsCount": 0,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1123599,
+        "stats": {
+          "pageCount": 1,
+          "textCount": 5,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 0,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": {
+        "ofdCharCount": 109,
+        "pdfCharCount": 109,
+        "missingInOfd": 0,
+        "extraInOfd": 0,
+        "missingChars": [],
+        "recall": 1
+      },
+      "geometryDiff": {
+        "matchedCount": 5,
+        "totalPdfLines": 5,
+        "medianCenterDistMm": 0.579,
+        "p95CenterDistMm": 0.959
+      },
+      "pixelDiff": {
+        "pageDiffs": [
+          0.064
+        ],
+        "avgDiffPercent": 0.064
+      },
+      "pass": true
+    },
+    {
+      "id": "synth-table-multipage-dashed",
+      "category": "synthetic",
+      "title": "合成2：跨页表格与虚线/实线边框",
+      "ofdMs": 119,
+      "pdfMs": 64,
+      "warningsCount": 0,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1128722,
+        "stats": {
+          "pageCount": 2,
+          "textCount": 95,
+          "pathStrokeCount": 365,
+          "pathFillCount": 5,
+          "imageCount": 0,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": {
+        "ofdCharCount": 399,
+        "pdfCharCount": 399,
+        "missingInOfd": 0,
+        "extraInOfd": 0,
+        "missingChars": [],
+        "recall": 1
+      },
+      "geometryDiff": {
+        "matchedCount": 95,
+        "totalPdfLines": 171,
+        "medianCenterDistMm": 0.572,
+        "p95CenterDistMm": 0.572
+      },
+      "pixelDiff": {
+        "pageDiffs": [
+          1.957,
+          1.389
+        ],
+        "avgDiffPercent": 1.673
+      },
+      "pass": true
+    },
+    {
+      "id": "synth-barcode-qrcode",
+      "category": "synthetic",
+      "title": "合成3：条码与二维码 SVG 矢量化（检验 C 闭合）",
+      "ofdMs": 113,
+      "pdfMs": 52,
+      "warningsCount": 0,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1128130,
+        "stats": {
+          "pageCount": 1,
+          "textCount": 2,
+          "pathStrokeCount": 0,
+          "pathFillCount": 3,
+          "imageCount": 0,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": {
+        "ofdCharCount": 24,
+        "pdfCharCount": 24,
+        "missingInOfd": 0,
+        "extraInOfd": 0,
+        "missingChars": [],
+        "recall": 1
+      },
+      "geometryDiff": {
+        "matchedCount": 2,
+        "totalPdfLines": 2,
+        "medianCenterDistMm": 3.749,
+        "p95CenterDistMm": 3.749
+      },
+      "pixelDiff": {
+        "pageDiffs": [
+          0.229
+        ],
+        "avgDiffPercent": 0.229
+      },
+      "pass": true
+    },
+    {
+      "id": "synth-svg-path-arcs",
+      "category": "synthetic",
+      "title": "合成4：SVG 复杂路径（圆弧/贝塞尔/闭合）",
+      "ofdMs": 117,
+      "pdfMs": 40,
+      "warningsCount": 0,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1123282,
+        "stats": {
+          "pageCount": 1,
+          "textCount": 1,
+          "pathStrokeCount": 3,
+          "pathFillCount": 0,
+          "imageCount": 0,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": {
+        "ofdCharCount": 9,
+        "pdfCharCount": 9,
+        "missingInOfd": 0,
+        "extraInOfd": 0,
+        "missingChars": [],
+        "recall": 1
+      },
+      "geometryDiff": {
+        "matchedCount": 1,
+        "totalPdfLines": 1,
+        "medianCenterDistMm": 0.762,
+        "p95CenterDistMm": 0.762
+      },
+      "pixelDiff": {
+        "pageDiffs": [
+          0.058
+        ],
+        "avgDiffPercent": 0.058
+      },
+      "pass": true
+    },
+    {
+      "id": "synth-images-opacity",
+      "category": "synthetic",
+      "title": "合成5：PNG 图片与透明度 Alpha",
+      "ofdMs": 113,
+      "pdfMs": 43,
+      "warningsCount": 0,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1123441,
+        "stats": {
+          "pageCount": 1,
+          "textCount": 1,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 2,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": {
+        "ofdCharCount": 19,
+        "pdfCharCount": 19,
+        "missingInOfd": 0,
+        "extraInOfd": 0,
+        "missingChars": [],
+        "recall": 1
+      },
+      "geometryDiff": {
+        "matchedCount": 1,
+        "totalPdfLines": 1,
+        "medianCenterDistMm": 0.762,
+        "p95CenterDistMm": 0.762
+      },
+      "pixelDiff": {
+        "pageDiffs": [
+          2.882
+        ],
+        "avgDiffPercent": 2.882
+      },
+      "pass": true
+    },
+    {
+      "id": "synth-rotation-watermark",
+      "category": "synthetic",
+      "title": "合成6：旋转元素 90/180/270 与水印",
+      "ofdMs": 106,
+      "pdfMs": 41,
+      "warningsCount": 0,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1123198,
+        "stats": {
+          "pageCount": 1,
+          "textCount": 4,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 0,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": {
+        "ofdCharCount": 23,
+        "pdfCharCount": 23,
+        "missingInOfd": 0,
+        "extraInOfd": 0,
+        "missingChars": [],
+        "recall": 1
+      },
+      "geometryDiff": {
+        "matchedCount": 4,
+        "totalPdfLines": 6,
+        "medianCenterDistMm": 0.671,
+        "p95CenterDistMm": 0.671
+      },
+      "pixelDiff": {
+        "pageDiffs": [
+          0.01
+        ],
+        "avgDiffPercent": 0.01
+      },
+      "pass": true
+    },
+    {
+      "id": "synth-rounded-dashed-card",
+      "category": "synthetic",
+      "title": "合成7：圆角卡片与点虚线边框",
+      "ofdMs": 104,
+      "pdfMs": 40,
+      "warningsCount": 0,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1123236,
+        "stats": {
+          "pageCount": 1,
+          "textCount": 1,
+          "pathStrokeCount": 1,
+          "pathFillCount": 0,
+          "imageCount": 0,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": {
+        "ofdCharCount": 8,
+        "pdfCharCount": 8,
+        "missingInOfd": 0,
+        "extraInOfd": 0,
+        "missingChars": [],
+        "recall": 1
+      },
+      "geometryDiff": {
+        "matchedCount": 1,
+        "totalPdfLines": 1,
+        "medianCenterDistMm": 0.761,
+        "p95CenterDistMm": 0.761
+      },
+      "pixelDiff": {
+        "pageDiffs": [
+          0.093
+        ],
+        "avgDiffPercent": 0.093
+      },
+      "pass": true
+    },
+    {
+      "id": "synth-mixed-paper",
+      "category": "synthetic",
+      "title": "合成8：多页混纸型宿主分页",
+      "ofdMs": 127,
+      "pdfMs": 0,
+      "warningsCount": 0,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1123592,
+        "stats": {
+          "pageCount": 2,
+          "textCount": 2,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 0,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": null,
+      "geometryDiff": null,
+      "pixelDiff": null,
+      "pass": true
+    }
+  ],
+  "negativeCases": [
+    {
+      "id": "neg-undeclared-font",
+      "pass": true,
+      "detail": "正确阻断 FONT_UNDECLARED"
+    },
+    {
+      "id": "neg-font-load-failed",
+      "pass": true,
+      "detail": "正确阻断 FONT_LOAD_FAILED"
+    },
+    {
+      "id": "neg-missing-glyph",
+      "pass": true,
+      "detail": "MISSING_GLYPH告警=true, strictGlyphs阻断=true"
+    }
+  ]
+}

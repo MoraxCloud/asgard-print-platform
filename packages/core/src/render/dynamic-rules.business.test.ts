@@ -24,6 +24,7 @@ const expectedRenderKeys = [
   'tableDefaultPadding', 'tableDefaultBorders', 'flowColumns', 'flowRowHeight',
   'flowGapX', 'flowAutoSpan', 'flowMaxSpan', 'flowLayoutMode',
   'flowPaddingTop', 'flowPaddingRight', 'flowPaddingBottom', 'flowPaddingLeft',
+  'checked',
 ] as const
 
 describe('A 方案属性覆盖', () => {
@@ -153,6 +154,14 @@ describe('A 方案表达式与元素类型', () => {
       options: { left: 0, top: 0, width: 10, height: 10, dynamic: { visible: 'false' } },
     }
     expect(bindData(template([target]), {}).elements).toHaveLength(0)
+  })
+
+  it('checkboxLabel 的 checked 可被 dynamic 规则逐行驱动', () => {
+    const bound = bindData(template([element('cb', 'checkboxLabel', {
+      dynamic: { checked: "flag === 'Y'" },
+    })]), { flag: 'Y' })
+    expect(bound.elements[0]?.options.checked).toBe(true)
+    expect(bound._dynamicDiagnostics ?? []).toHaveLength(0)
   })
 
   it('非法枚举与越界数值保留原值并诊断', () => {

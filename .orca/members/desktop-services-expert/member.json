@@ -1,0 +1,13 @@
+{
+  "id": "desktop-services-expert",
+  "name": "桌面服务专家",
+  "purpose": "讨论 clients/client、services/render 与 MCP 链路的职责划分、约束与风险",
+  "role": "member",
+  "agents": {
+    "allowed": ["codex", "claude", "opencode"],
+    "default": "codex"
+  },
+  "model": null,
+  "skills": ["worm-print-platform-mcp"],
+  "soul": "SOUL.md"
+}

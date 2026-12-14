@@ -1,13 +1,20 @@
 import {
   StandardFonts,
+  clip,
+  concatTransformationMatrix,
   degrees,
+  endPath,
+  popGraphicsState,
+  pushGraphicsState,
+  rectangle,
   rgb,
   type PDFDocument,
   type PDFFont,
   type PDFImage,
   type PDFPage,
 } from 'pdf-lib'
-import { mmToPt } from './units.js'
+import { fitImageRect } from '@worm-print-platform/core'
+import { mmToPt, pxToPt } from './units.js'
 import type { DrawCommand, ProbedPage, RgbaColor } from './dom-probe.js'
 import type { PdfFontRegistry } from './fonts.js'
 import { drawSvgVectorOnPdfPage } from './svg-vector.js'
@@ -168,6 +175,29 @@ function drawCropMarks(
   }
 }
 
+/**
+ * 出纸转子在 PDF 用户空间的仿射矩阵 `[a,b,c,d,e,f]`。
+ * 与 core `buildRotorCss` 在 top-down 空间的映射共轭：
+ *   90°: (x,y)→(Hd−y,x)；180°: (x,y)→(Wd−x,Hd−y)；270°: (x,y)→(y,Wd−x)
+ * 其中 Wd/Hd 为设计稿宽高（mm），再经绘制端的原点与缩放换算到 PDF 坐标。
+ */
+export function rotorCtm(
+  rotor: NonNullable<ProbedPage['rotor']>,
+  originXPt: number,
+  originTopPt: number,
+  scale: number,
+): [number, number, number, number, number, number] {
+  const wPt = mmToPt(rotor.designWidthMm) * scale
+  const hPt = mmToPt(rotor.designHeightMm) * scale
+  if (rotor.angle === 90) {
+    return [0, -1, 1, 0, originXPt + hPt - originTopPt, originTopPt + originXPt]
+  }
+  if (rotor.angle === 180) {
+    return [-1, 0, 0, -1, 2 * originXPt + wPt, 2 * originTopPt - hPt]
+  }
+  return [0, 1, -1, 0, originXPt + originTopPt, originTopPt - originXPt - wPt]
+}
+
 async function drawCommandsOntoRect(
   pdfDoc: PDFDocument,
   pdfPage: PDFPage,
@@ -176,6 +206,7 @@ async function drawCommandsOntoRect(
   originXPt: number,
   originTopPt: number,
   scale: number,
+  rotor: ProbedPage['rotor'],
   fontRegistry: PdfFontRegistry,
   mediaCache: Map<string, DecodedMedia>,
   courierCache: { font?: PDFFont },
@@ -228,6 +259,8 @@ async function drawCommandsOntoRect(
     }
   }
 
+  const ctm = rotor ? rotorCtm(rotor, originXPt, originTopPt, scale) : undefined
+  if (ctm) pdfPage.pushOperators(pushGraphicsState(), concatTransformationMatrix(...ctm))
   for (const cmd of commands) {
     const p = maybeYield(lastYield, opts.chunkBudgetMs)
     if (p) await p
@@ -362,21 +395,40 @@ async function drawCommandsOntoRect(
       const h = mmToPt(cmd.heightMm) * scale
       const x = toX(cmd.xMm)
       const yTop = toYTop(cmd.yMm)
-      const yBottom = yTop - h
       if (media.kind === 'svg') {
         const resolveTextFont = await makeSvgTextFontResolver(media.svgHtml, cmd.fontFamily, cmd.elementId)
         drawSvgVectorOnPdfPage(pdfPage, media.svgHtml, x, yTop, w, h, resolveTextFont ? { resolveTextFont } : undefined)
       } else {
+        // 与浏览器打印的 object-fit / object-position 一致；cover 等溢出时裁到元素盒。
+        const fit = fitImageRect({
+          boxWidth: w,
+          boxHeight: h,
+          imageWidth: pxToPt(media.image.width),
+          imageHeight: pxToPt(media.image.height),
+          fit: cmd.objectFit,
+          objectPosition: cmd.objectPosition,
+          scale: cmd.fitScale,
+        })
+        if (fit.clip) {
+          pdfPage.pushOperators(
+            pushGraphicsState(),
+            rectangle(x, yTop - h, w, h),
+            clip(),
+            endPath(),
+          )
+        }
         pdfPage.drawImage(media.image, {
-          x,
-          y: yBottom,
-          width: w,
-          height: h,
+          x: x + fit.x,
+          y: yTop - fit.y - fit.height,
+          width: fit.width,
+          height: fit.height,
           opacity: cmd.opacity,
         })
+        if (fit.clip) pdfPage.pushOperators(popGraphicsState())
       }
     }
   }
+  if (ctm) pdfPage.pushOperators(popGraphicsState())
 }
 
 /**
@@ -409,6 +461,7 @@ export async function drawProbedPages(
         0,
         hPt,
         1,
+        page.rotor,
         fontRegistry,
         mediaCache,
         courierCache,
@@ -481,6 +534,7 @@ export async function drawProbedPages(
         originXPt,
         originTopPt,
         scale,
+        page.rotor,
         fontRegistry,
         mediaCache,
         courierCache,

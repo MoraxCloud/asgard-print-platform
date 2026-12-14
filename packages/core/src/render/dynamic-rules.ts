@@ -18,7 +18,7 @@ const optionKinds: Record<string, readonly string[]> = {
   zIndex: ['number'], borderWidth: ['number'], borderStyle: ['string'], borderColor: ['string'],
   borders: ['object'], contentPaddingLeft: ['number'], contentPaddingTop: ['number'],
   contentPaddingRight: ['number'], contentPaddingBottom: ['number'], textDecoration: ['string'],
-  src: ['string'], formatter: ['string'], rotate: ['number'],
+  src: ['string'], formatter: ['string'], checked: ['boolean', 'string', 'number'], rotate: ['number'],
   textType: ['string'], barcodeType: ['string'], barWidth: ['number'], barQuietZone: ['number'],
   barHeight: ['number'], barAutoWidth: ['string'], showBarcodeText: ['boolean'], printerDpi: ['number'],
   qrCodeLevel: ['string'], qrQuietZone: ['number'], fit: ['string'], objectPosition: ['string'],

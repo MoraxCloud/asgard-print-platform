@@ -3,7 +3,17 @@
 // 判据要点：只有「剪裁」（cover）消费放大比例；放大用 transform:scale，且 transform-origin
 // 必须与 object-position 同一个值——锚点是画面的钉住点，也是放大的不动点，两者错位就会跑偏。
 import { describe, it, expect } from 'vitest'
-import { sanitizeObjectPosition, cropScalePct, cropStyleDeclarations, CROP_SCALE_MAX } from '../crop-style.js'
+import {
+  sanitizeObjectPosition,
+  cropScalePct,
+  cropStyleDeclarations,
+  parseObjectPosition,
+  parseTransformScale,
+  fitImageRect,
+  unscaleTransformedRect,
+  CROP_SCALE_MAX,
+} from '../crop-style.js'
+
 
 describe('sanitizeObjectPosition 锚点值净化', () => {
   it('合法两值/关键字原样给出，首尾空白去掉', () => {
@@ -60,5 +70,91 @@ describe('cropStyleDeclarations 三端共用声明', () => {
     expect(cropStyleDeclarations('contain', 135, '50% 0%')).toEqual({ objectPosition: '50% 0%' })
     expect(cropStyleDeclarations('cover', 100, '50% 0%')).toEqual({ objectPosition: '50% 0%' })
     expect(cropStyleDeclarations('contain', undefined, undefined)).toEqual({})
+  })
+})
+
+describe('parseObjectPosition 锚点解析', () => {
+  it('百分比与关键字，缺省居中', () => {
+    expect(parseObjectPosition('50% 0%')).toEqual({ x: 0.5, y: 0 })
+    expect(parseObjectPosition('left top')).toEqual({ x: 0, y: 0 })
+    expect(parseObjectPosition('right bottom')).toEqual({ x: 1, y: 1 })
+    expect(parseObjectPosition(undefined)).toEqual({ x: 0.5, y: 0.5 })
+  })
+  it('单值：top/bottom 作用于 y 轴，其余作用于 x 轴', () => {
+    expect(parseObjectPosition('top')).toEqual({ x: 0.5, y: 0 })
+    expect(parseObjectPosition('25%')).toEqual({ x: 0.25, y: 0.5 })
+  })
+})
+
+describe('parseTransformScale 读取等比缩放', () => {
+  it('matrix 取模长，非 matrix 或非法值按 1', () => {
+    expect(parseTransformScale('matrix(1.35, 0, 0, 1.35, 0, 0)')).toBeCloseTo(1.35)
+    expect(parseTransformScale('none')).toBe(1)
+    expect(parseTransformScale(undefined)).toBe(1)
+    expect(parseTransformScale('matrix(0, 0, 0, 0, 0, 0)')).toBe(1)
+  })
+})
+
+describe('fitImageRect object-fit 几何', () => {
+  const box = { boxWidth: 22, boxHeight: 10 }
+  it('contain：等比缩放居中留白', () => {
+    expect(fitImageRect({ ...box, imageWidth: 400, imageHeight: 400, fit: 'contain' })).toEqual({
+      x: 6, y: 0, width: 10, height: 10, clip: false,
+    })
+  })
+  it('fill/缺省：铺满盒子', () => {
+    expect(fitImageRect({ ...box, imageWidth: 400, imageHeight: 400 })).toEqual({
+      x: 0, y: 0, width: 22, height: 10, clip: false,
+    })
+  })
+  it('cover：等比铺满并标记需要裁剪', () => {
+    const r = fitImageRect({ ...box, imageWidth: 400, imageHeight: 400, fit: 'cover' })
+    expect(r.width).toBe(22)
+    expect(r.height).toBe(22)
+    expect(r.x).toBe(0)
+    expect(r.y).toBe(-6)
+    expect(r.clip).toBe(true)
+  })
+  it('cover + 锚点：按 object-position 取位', () => {
+    const r = fitImageRect({ ...box, imageWidth: 400, imageHeight: 400, fit: 'cover', objectPosition: '50% 0%' })
+    expect(r.y).toBeCloseTo(0)
+  })
+  it('none：按内在尺寸居中', () => {
+    const r = fitImageRect({ ...box, imageWidth: 10, imageHeight: 10, fit: 'none' })
+    expect(r).toEqual({ x: 6, y: 0, width: 10, height: 10, clip: false })
+  })
+  it('scale-down：小于盒子时保持原尺寸，大于时等同 contain', () => {
+    expect(fitImageRect({ ...box, imageWidth: 10, imageHeight: 10, fit: 'scale-down' })).toEqual({
+      x: 6, y: 0, width: 10, height: 10, clip: false,
+    })
+    expect(fitImageRect({ ...box, imageWidth: 400, imageHeight: 200, fit: 'scale-down' })).toEqual({
+      x: 1, y: 0, width: 20, height: 10, clip: false,
+    })
+  })
+  it('剪裁放大：以锚点为不动点放大并标记裁剪', () => {
+    const r = fitImageRect({
+      ...box, imageWidth: 400, imageHeight: 400, fit: 'cover', objectPosition: '50% 0%', scale: 2,
+    })
+    expect(r.width).toBe(44)
+    expect(r.height).toBe(44)
+    expect(r.y).toBe(0)
+    expect(r.clip).toBe(true)
+  })
+  it('内在尺寸未知时退化为铺满', () => {
+    expect(fitImageRect({ ...box, imageWidth: 0, imageHeight: 0, fit: 'contain' })).toEqual({
+      x: 0, y: 0, width: 22, height: 10, clip: false,
+    })
+  })
+})
+
+describe('unscaleTransformedRect 反推布局盒', () => {
+  it('scale=1 原样返回', () => {
+    const rect = { x: 1, y: 2, width: 3, height: 4 }
+    expect(unscaleTransformedRect(rect, 1)).toEqual(rect)
+  })
+  it('以锚点为中心放大后可反推回原盒', () => {
+    // 布局盒 20×10 位于 (5,5)，锚点居中，scale=2 → 变换后包围盒 40×20 位于 (-5,0)
+    const transformed = { x: -5, y: 0, width: 40, height: 20 }
+    expect(unscaleTransformedRect(transformed, 2, '50% 50%')).toEqual({ x: 5, y: 5, width: 20, height: 10 })
   })
 })

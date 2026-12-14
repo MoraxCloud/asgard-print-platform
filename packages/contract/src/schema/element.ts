@@ -1,12 +1,13 @@
 import { z } from 'zod'
 import type { BuiltinElementType } from '@worm-print-platform/core/designer'
-import { DYNAMIC_OPTION_KEYS } from '@worm-print-platform/core/designer'
+import { DYNAMIC_OPTION_KEYS, gridError, type GridOptions } from '@worm-print-platform/core/designer'
 import { OPTION_META, OPTION_KEYS } from '../option-meta.js'
 import type { OptionMeta } from '../units.js'
 
 /** 主体内置元素类型：与 core `BuiltinElementType` 逐字对齐（文件末尾有双向漂移闸门） */
 export const elementTypeSchema = z.enum([
   'text', 'image', 'longText', 'table', 'flowList', 'hline', 'vline', 'rect', 'oval',
+  'checkboxLabel',
   'barcode', 'qrcode', 'html', 'pageNumber',
 ])
 
@@ -47,12 +48,13 @@ export const tableCellSchema = z.object({
   rowspan: z.number().int().positive().optional(),
   colspan: z.number().int().positive().optional(),
   merged: z.boolean().optional(),
+  gridMaxSpan: z.number().int().positive().optional(),
   mergeSameValue: z.boolean().optional(),
 }).catchall(z.unknown())
 
 export const tableRowSchema = z.object({
   id: z.string().optional(),
-  type: z.enum(['header', 'data', 'subtotal', 'footer', 'summary']).optional(),
+  type: z.enum(['header', 'data', 'grid', 'subtotal', 'footer', 'summary']).optional(),
   height: z.number().finite().nonnegative(),
   repeatOnPage: z.boolean().optional(),
   cells: z.array(tableCellSchema),
@@ -78,6 +80,8 @@ const bordersSchema = z.object({
  * 存量兼容优先：内部字段一律 optional，只校验「出现了就必须是合法形状」。
  */
 const STRUCTURED_OVERRIDES: Record<string, z.ZodTypeAny> = {
+  // checked 同时接受布尔字面值与表达式字符串；OPTION_META 只有 text 一档，单档放不下
+  checked: z.union([z.boolean(), z.string()]),
   dynamic: z.object(Object.fromEntries(
     DYNAMIC_OPTION_KEYS.map(key => [key, z.string().optional()]),
   )).strict(),
@@ -88,6 +92,9 @@ const STRUCTURED_OVERRIDES: Record<string, z.ZodTypeAny> = {
     pageable: z.boolean().optional(),
     keepWithNext: z.boolean().optional(),
   }).catchall(z.unknown()),
+  tableGridPrefixColumns: z.number().int().nonnegative(),
+  tableGridCellsPerRecord: z.number().int().positive(),
+  tableGridRowsPerPage: z.number().int().positive(),
   tablePagination: z.object({ enabled: z.boolean().optional() }).catchall(z.unknown()),
   tableColWidths: z.array(z.number().finite().nonnegative()),
   tableRows: z.array(tableRowSchema),
@@ -108,7 +115,10 @@ export const elementOptionsSchema = z.object({
   top: z.number().finite(),
   width: z.number().finite().nonnegative(),
   height: z.number().finite().nonnegative(),
-}).catchall(z.unknown())
+}).catchall(z.unknown()).superRefine((value, ctx) => {
+  const error = gridError(value as GridOptions)
+  if (error) ctx.addIssue({ code: z.ZodIssueCode.custom, message: error, path: ['tableRows'] })
+})
 
 /**
  * 按「元素类型 schema」构造元素 schema：默认仍是内置类型的严格 enum，

@@ -15,22 +15,41 @@ import {
   bindData,
   collectFontIssues,
   composeContinuousHeight,
+  escapeCssString,
+  FALLBACK_FONT_STACK,
   generateHtml,
+  getElementPlugin,
   getPaperDimensions,
   isBlockingFontIssue,
+  isCheckboxSizeOverridden,
+  isCheckedValue,
   isContinuousPaper,
+  isSfntEmbeddingAllowed,
   mergeFontDeclarations,
   mergeHostAndTemplateFonts,
   normalizeFontQuery,
   normalizeTemplate,
   paginate,
+  pickDefaultSystemFontFamily,
+  resolveCheckboxBoxSizeFromOptions,
+  resolveCheckboxGeometry,
+  resolveCheckboxLabelLayout,
+  resolveCheckboxSvgSpec,
+  resolveContentPadding,
+  normalizeAutoWidthLabel,
+  normalizeFontWeight,
+  elementBorderSideMm,
+  truncateTextToWidthMm,
+  resolveEmbeddableSystemFontFamily,
   resolveFontDeclaration,
   selectNearestFontFile
 } from "@worm-print-platform/core";
 import { t as t2 } from "@worm-print-platform/core/i18n";
+import { fitImageRect, pixelsToMm as pixelsToMm2 } from "@worm-print-platform/core";
 
 // src/dom-probe.ts
 import { t } from "@worm-print-platform/core/i18n";
+import { parseTransformScale, unscaleTransformedRect } from "@worm-print-platform/core";
 
 // src/units.ts
 import {
@@ -151,14 +170,38 @@ function extractBorders(cs) {
   }
   return any ? out : void 0;
 }
-function toCharAdvancesMm(charLeftsPx) {
+function toCharAdvancesMm(charLeftsPx, fontSizePx, onFallback) {
   if (charLeftsPx.length < 2) return void 0;
-  const advances = [];
-  for (let i = 0; i < charLeftsPx.length - 1; i++) {
-    const step = pxToMm(charLeftsPx[i + 1] - charLeftsPx[i]);
-    advances.push(Number.isFinite(step) && step > 0 ? step : 0);
-  }
+  const steps = charLeftsPx.slice(1).map((left, i) => pxToMm(left - charLeftsPx[i]));
+  const isPositive = (v) => Number.isFinite(v) && v > 0;
+  const medianOf = (values) => {
+    if (values.length === 0) return void 0;
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+  };
+  const allPositive = steps.filter(isPositive);
+  const fontStep = pxToMm(fontSizePx);
+  let repaired = false;
+  const advances = steps.map((step, i) => {
+    if (isPositive(step)) return step;
+    repaired = true;
+    const neighbors = [steps[i - 1], steps[i + 1]].filter((v) => v !== void 0 && isPositive(v));
+    return medianOf(neighbors) ?? medianOf(allPositive) ?? (fontStep > 0 ? fontStep : 1);
+  });
+  if (repaired) onFallback?.();
   return advances;
+}
+function firstBacktrackingChar(raw, charRectAt, start, end, tolLeft) {
+  let prevIdx = start;
+  for (let i = start + 1; i < end; ) {
+    const prev = charRectAt(prevIdx);
+    const cur = charRectAt(i);
+    if (cur.height > 0 && prev.height > 0 && cur.left < prev.left - tolLeft) return i;
+    prevIdx = i;
+    const code = raw.charCodeAt(i);
+    i += code >= 55296 && code <= 56319 && i + 1 < raw.length ? 2 : 1;
+  }
+  return void 0;
 }
 function extractTextLineBoxes(textNode, doc, parentRect) {
   const raw = textNode.nodeValue ?? "";
@@ -219,6 +262,8 @@ function extractTextLineBoxes(textNode, doc, parentRect) {
               end++;
             }
           }
+          const backtrack = firstBacktrackingChar(raw, charRectAt, pos, end, Math.max(1, startRect.height * 0.5));
+          if (backtrack !== void 0) end = backtrack;
           const lineText = raw.slice(pos, end).replace(/\r+$/g, "");
           if (lineText.trim().length > 0) {
             const box = spanRect(pos, end);
@@ -270,6 +315,18 @@ function probeDocument(doc, options) {
   const pages = [];
   const warnedStyleKeys = /* @__PURE__ */ new Set();
   const warnedChartIds = /* @__PURE__ */ new Set();
+  const warnedDeltaKeys = /* @__PURE__ */ new Set();
+  const warnDeltaFallback = (pageIndex, elementId) => {
+    const key = `${pageIndex}|${elementId ?? ""}|deltaX`;
+    if (warnedDeltaKeys.has(key)) return;
+    warnedDeltaKeys.add(key);
+    options?.emitWarning?.({
+      code: "DELTA_X_FALLBACK",
+      pageIndex,
+      elementId,
+      message: t("export-ofd.warning.deltaXFallback", { id: elementId ?? "-" })
+    });
+  };
   const warnChart = (pageIndex, elementId) => {
     const key = elementId ?? `page:${pageIndex}`;
     if (warnedChartIds.has(key)) return;
@@ -319,6 +376,14 @@ function probeDocument(doc, options) {
       }
       return 0;
     };
+    const rotorAngleOf = (el, cs) => {
+      for (const angle of [90, 180, 270]) {
+        if (el.classList?.contains(`print-page-rotor-${angle}`)) return angle;
+      }
+      const deg = parseRotationDeg(cs.transform || el.style?.transform);
+      const normalized = (Math.round(deg / 90) * 90 % 360 + 360) % 360;
+      return normalized === 90 || normalized === 180 || normalized === 270 ? normalized : void 0;
+    };
     const walk = (node, inheritedElementId, inheritedOpacity, inheritedRotationDeg) => {
       if (node.nodeType !== 1) return;
       const el = node;
@@ -354,8 +419,15 @@ function probeDocument(doc, options) {
       }
       if (tag === "img") {
         const src = el.getAttribute("src") ?? "";
-        if (src && wMm > 0 && hMm > 0) {
-          commands.push({ kind: "image", src, xMm, yMm, widthMm: wMm, heightMm: hMm, fontFamily: cs.fontFamily || void 0, rotationDeg: effectiveRot, opacity, elementId });
+        const fitScale = parseTransformScale(cs.transform);
+        const objectPosition = cs.objectPosition || void 0;
+        const layout = unscaleTransformedRect(
+          { x: xMm, y: yMm, width: wMm, height: hMm },
+          fitScale,
+          objectPosition
+        );
+        if (src && layout.width > 0 && layout.height > 0) {
+          commands.push({ kind: "image", src, xMm: layout.x, yMm: layout.y, widthMm: layout.width, heightMm: layout.height, objectFit: cs.objectFit || "contain", objectPosition, fitScale, fontFamily: cs.fontFamily || void 0, rotationDeg: effectiveRot, opacity, elementId });
         }
         return;
       }
@@ -392,7 +464,7 @@ function probeDocument(doc, options) {
               rotationDeg: effectiveRot,
               opacity,
               elementId,
-              charAdvancesMm: line.charLeftsPx ? toCharAdvancesMm(line.charLeftsPx) : void 0
+              charAdvancesMm: line.charLeftsPx ? toCharAdvancesMm(line.charLeftsPx, fontSizePx, () => warnDeltaFallback(pageIndex, elementId)) : void 0
             });
           }
         } else {
@@ -400,8 +472,32 @@ function probeDocument(doc, options) {
         }
       }
     };
-    walk(root, void 0, 1, 0);
-    pages.push({ pageIndex, widthMm, heightMm, commands });
+    const rotorEl = root.querySelector(".print-page-rotor");
+    let rotor;
+    let restoreRotorTransform;
+    if (rotorEl) {
+      const angle = rotorAngleOf(rotorEl, getStyle(rotorEl));
+      if (angle) {
+        const rotorHost = rotorEl;
+        const previousTransform = rotorHost.style.transform;
+        rotorHost.style.transform = "none";
+        restoreRotorTransform = () => {
+          rotorHost.style.transform = previousTransform;
+        };
+        const rotorRect = rotorEl.getBoundingClientRect();
+        const designWidthMm = rotorRect.width > 0 ? pxToMm(rotorRect.width) : parseCssMm(rotorHost.style.width) ?? 0;
+        const designHeightMm = rotorRect.height > 0 ? pxToMm(rotorRect.height) : parseCssMm(rotorHost.style.height) ?? 0;
+        if (designWidthMm > 0 && designHeightMm > 0) {
+          rotor = { angle, designWidthMm, designHeightMm };
+        }
+      }
+    }
+    try {
+      walk(root, void 0, 1, 0);
+    } finally {
+      restoreRotorTransform?.();
+    }
+    pages.push({ pageIndex, widthMm, heightMm, commands, ...rotor ? { rotor } : {} });
   }
   return pages;
 }
@@ -503,6 +599,28 @@ function buildCenterRotationCtm(angleDeg, widthMm, heightMm) {
   const e = cx - cos * cx + sin * cy;
   const f = cy - sin * cx - cos * cy;
   return [cos, sin, -sin, cos, e, f];
+}
+function buildRotorObjectTransform(boundary, angle, designWidthMm, designHeightMm) {
+  const [x, y, w, h] = boundary;
+  if (angle === 90) {
+    return { boundary: [designHeightMm - y - h, x, h, w], ctm: [0, 1, -1, 0, h, 0] };
+  }
+  if (angle === 180) {
+    return { boundary: [designWidthMm - x - w, designHeightMm - y - h, w, h], ctm: [-1, 0, 0, -1, w, h] };
+  }
+  return { boundary: [y, designWidthMm - x - w, h, w], ctm: [0, -1, 1, 0, 0, w] };
+}
+function composeOfdCtm(outer, inner) {
+  const [a1, b1, c1, d1, e1, f1] = outer;
+  const [a2, b2, c2, d2, e2, f2] = inner;
+  return [
+    a1 * a2 + c1 * b2,
+    b1 * a2 + d1 * b2,
+    a1 * c2 + c1 * d2,
+    b1 * c2 + d1 * d2,
+    a1 * e2 + c1 * f2 + e1,
+    b1 * e2 + d1 * f2 + f1
+  ];
 }
 function parseCssColorToRgb(color) {
   if (!color) return void 0;
@@ -650,6 +768,7 @@ ${objectLines}
 }
 
 // src/svg-vector.ts
+import { parseSvgVector } from "@worm-print-platform/core";
 var PATH_PARAM_COUNT = {
   M: 2,
   L: 2,
@@ -869,180 +988,47 @@ function resolveSvgPaint(raw) {
   if (!normalized || normalized === "none" || normalized === "transparent") return void 0;
   return parseCssColorToRgb(raw) ?? void 0;
 }
-function decodeXmlEntities(raw) {
-  return raw.replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16))).replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10))).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-}
-function getAttr(tag, name) {
-  const re = new RegExp(`\\b${name}\\s*=\\s*["']([^"']*)["']`, "i");
-  const raw = tag.match(re)?.[1];
-  return raw === void 0 ? void 0 : decodeXmlEntities(raw);
-}
-function parseStyleProp(style, prop) {
-  if (!style) return void 0;
-  const re = new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`, "i");
-  return style.match(re)?.[1]?.trim();
-}
-function parseCssFontShorthand(fontDecl) {
-  if (!fontDecl) return {};
-  const m = fontDecl.match(/([\d.]+)\s*(?:px|pt)?(?:\s*\/\s*[\d.]+(?:px|pt)?)?\s+(.+)$/i);
-  if (!m) return {};
-  const size = Number(m[1]);
-  const rawFamily = m[2].split(",")[0]?.replace(/^["']|["']$/g, "").trim();
-  return {
-    fontSize: Number.isFinite(size) && size > 0 ? size : void 0,
-    fontFamily: rawFamily || void 0
-  };
-}
-function parseTranslate(attrs) {
-  const transform = getAttr(attrs, "transform");
-  if (!transform) return { x: 0, y: 0 };
-  let x = 0;
-  let y = 0;
-  for (const match of transform.matchAll(/translate\s*\(\s*(-?[\d.eE+]+)(?:[\s,]+(-?[\d.eE+]+))?\s*\)/gi)) {
-    x += Number(match[1] ?? 0);
-    y += Number(match[2] ?? 0);
-  }
-  return { x, y };
-}
-function parseSvgVector(svg) {
-  if (!svg || !svg.includes("<svg")) return null;
-  const svgTag = svg.match(/<svg\b[^>]*>/i)?.[0] ?? "";
-  const viewBox = getAttr(svgTag, "viewBox");
-  let viewBoxWidth = Number(getAttr(svgTag, "width")?.replace(/[^\d.]/g, "") ?? 0);
-  let viewBoxHeight = Number(getAttr(svgTag, "height")?.replace(/[^\d.]/g, "") ?? 0);
-  if (viewBox) {
-    const parts = viewBox.trim().split(/[\s,]+/).map(Number);
-    if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
-      viewBoxWidth = parts[2];
-      viewBoxHeight = parts[3];
-    }
-  }
-  if (viewBoxWidth <= 0 || viewBoxHeight <= 0) return null;
-  const rects = [];
-  const paths = [];
-  const texts = [];
-  const stack = [];
-  let state = { x: 0, y: 0, fill: void 0 };
-  const tokenRe = /<\/(g)\s*>|<(text)\b([^>]*)>([\s\S]*?)<\/text\s*>|<(g|rect|path)\b([^>]*)>/gi;
-  for (const match of svg.matchAll(tokenRe)) {
-    if (match[1]) {
-      state = stack.pop() ?? { x: 0, y: 0, fill: void 0 };
-      continue;
-    }
-    if (match[2]) {
-      const attrs2 = match[3] ?? "";
-      const content = decodeXmlEntities((match[4] ?? "").replace(/<[^>]+>/g, "")).trim();
-      if (!content) continue;
-      const styleAttr2 = getAttr(attrs2, "style");
-      const shorthand = parseCssFontShorthand(parseStyleProp(styleAttr2, "font"));
-      const rawSize = getAttr(attrs2, "font-size") ?? parseStyleProp(styleAttr2, "font-size");
-      const parsedSize = rawSize ? Number(rawSize.replace(/[^\d.]/g, "")) : NaN;
-      const fontSize = Number.isFinite(parsedSize) && parsedSize > 0 ? parsedSize : shorthand.fontSize ?? 10;
-      const rawFamily = getAttr(attrs2, "font-family") ?? parseStyleProp(styleAttr2, "font-family") ?? shorthand.fontFamily;
-      const fontFamily = rawFamily?.split(",")[0]?.replace(/^["']|["']$/g, "").trim() || void 0;
-      const anchorRaw = (getAttr(attrs2, "text-anchor") ?? parseStyleProp(styleAttr2, "text-anchor") ?? "").toLowerCase();
-      const textAnchor = anchorRaw === "middle" || anchorRaw === "end" || anchorRaw === "start" ? anchorRaw : void 0;
-      const fill2 = getAttr(attrs2, "fill") ?? parseStyleProp(styleAttr2, "fill") ?? state.fill;
-      const x = Number(getAttr(attrs2, "x") ?? 0) + state.x;
-      const y = Number(getAttr(attrs2, "y") ?? 0) + state.y;
-      texts.push({ x, y, text: content, fontSize, fontFamily, textAnchor, fill: fill2 });
-      continue;
-    }
-    const name = match[5].toLowerCase();
-    const attrs = match[6] ?? "";
-    const styleAttr = getAttr(attrs, "style");
-    if (name === "g") {
-      if (/\/\s*$/.test(attrs)) continue;
-      const shift = parseTranslate(attrs);
-      const gFill = getAttr(attrs, "fill") ?? parseStyleProp(styleAttr, "fill");
-      stack.push(state);
-      state = {
-        x: state.x + shift.x,
-        y: state.y + shift.y,
-        fill: gFill ?? state.fill
-      };
-      continue;
-    }
-    if (name === "rect") {
-      const x = Number(getAttr(attrs, "x") ?? 0) + state.x;
-      const y = Number(getAttr(attrs, "y") ?? 0) + state.y;
-      const width = Number(getAttr(attrs, "width") ?? 0);
-      const height = Number(getAttr(attrs, "height") ?? 0);
-      const fill2 = getAttr(attrs, "fill") ?? parseStyleProp(styleAttr, "fill") ?? state.fill;
-      if (width > 0 && height > 0) {
-        rects.push({ x, y, width, height, fill: fill2 });
-      }
-      continue;
-    }
-    const d = getAttr(attrs, "d");
-    if (!d) continue;
-    const fill = getAttr(attrs, "fill") ?? parseStyleProp(styleAttr, "fill") ?? state.fill;
-    const stroke = getAttr(attrs, "stroke") ?? parseStyleProp(styleAttr, "stroke");
-    const sw = Number(getAttr(attrs, "stroke-width") ?? 0);
-    paths.push({
-      d,
-      fill,
-      stroke,
-      strokeWidth: sw > 0 ? sw : void 0,
-      translateX: state.x,
-      translateY: state.y
-    });
-  }
-  return { viewBoxWidth, viewBoxHeight, rects, paths, texts };
-}
 function svgToOfdObjects(svg, box, allocId, resolveTextFontId) {
   const parsed = parseSvgVector(svg);
   if (!parsed) return [];
   const scaleX = box.widthMm / parsed.viewBoxWidth;
   const scaleY = box.heightMm / parsed.viewBoxHeight;
   const out = [];
-  const rectByColor = /* @__PURE__ */ new Map();
-  for (const r of parsed.rects) {
-    const rgb = parseCssColorToRgb(r.fill ?? "#000000");
-    if (!rgb) continue;
-    const key = rgb.join(",");
-    let bucket = rectByColor.get(key);
-    if (!bucket) {
-      bucket = { rgb, segs: [] };
-      rectByColor.set(key, bucket);
-    }
-    const rx = r.x * scaleX;
-    const ry = r.y * scaleY;
-    const rw = r.width * scaleX;
-    const rh = r.height * scaleY;
-    bucket.segs.push(
-      `M ${fmtMm(rx)} ${fmtMm(ry)} L ${fmtMm(rx + rw)} ${fmtMm(ry)} L ${fmtMm(rx + rw)} ${fmtMm(ry + rh)} L ${fmtMm(rx)} ${fmtMm(ry + rh)} C`
-    );
-  }
-  for (const bucket of rectByColor.values()) {
-    out.push({
-      kind: "path",
-      id: allocId(),
-      boundary: [box.xMm, box.yMm, box.widthMm, box.heightMm],
-      abbreviatedData: bucket.segs.join(" "),
-      fill: true,
-      stroke: false,
-      fillColorRgb: bucket.rgb
-    });
-  }
+  const bounds = (area) => area ? [box.xMm + area.x * scaleX, box.yMm + area.y * scaleY, area.width * scaleX, area.height * scaleY] : [box.xMm, box.yMm, box.widthMm, box.heightMm];
+  const alpha = (value) => value === void 0 ? void 0 : Math.round(value * 255);
+  const rects = parsed.rects.map((r) => ({
+    ...r,
+    scale: 1,
+    translateX: r.x,
+    translateY: r.y,
+    d: `M0 0 L${r.width} 0 L${r.width} ${r.height} L0 ${r.height} Z`
+  }));
   const pathByStyle = /* @__PURE__ */ new Map();
-  for (const p of parsed.paths) {
+  const shapes = [...rects, ...parsed.paths];
+  for (const p of shapes.flatMap((shape) => {
+    if (shape.stroke && shape.fill !== "none" && shape.fillOpacity !== shape.strokeOpacity) {
+      return [{ ...shape, stroke: void 0 }, { ...shape, fill: "none" }];
+    }
+    return [shape];
+  })) {
     const fillRgb = resolveSvgPaint(p.fill);
     const strokeRgb = resolveSvgPaint(p.stroke === void 0 ? "none" : p.stroke);
     if (!fillRgb && !strokeRgb) continue;
     const segments = flattenSvgPath(p.d);
     if (segments.length === 0) continue;
-    const lineWidthMm = strokeRgb && p.strokeWidth !== void 0 ? p.strokeWidth * Math.min(scaleX, scaleY) : void 0;
-    const key = `${fillRgb?.join(",") ?? "none"}|${strokeRgb?.join(",") ?? "none"}|${lineWidthMm ?? ""}`;
+    const scale = p.scale ?? 1;
+    const lineWidthMm = strokeRgb && p.strokeWidth !== void 0 ? p.strokeWidth * scale * Math.min(scaleX, scaleY) : void 0;
+    const opacity = alpha(fillRgb ? p.fillOpacity : p.strokeOpacity);
+    const key = `${opacity}|${JSON.stringify(p.clip)}|${fillRgb?.join(",") ?? "none"}|${strokeRgb?.join(",") ?? "none"}|${lineWidthMm ?? ""}`;
     let bucket = pathByStyle.get(key);
     if (!bucket) {
-      bucket = { fill: fillRgb, stroke: strokeRgb, lineWidthMm, segs: [] };
+      bucket = { alpha: opacity, clip: p.clip, fill: fillRgb, stroke: strokeRgb, lineWidthMm, segs: [] };
       pathByStyle.set(key, bucket);
     }
-    const translateX = p.translateX ?? 0;
-    const translateY = p.translateY ?? 0;
-    const mapX = (value) => (value + translateX) * scaleX;
-    const mapY = (value) => (value + translateY) * scaleY;
+    const translateX = (p.translateX ?? 0) - (p.clip?.x ?? 0);
+    const translateY = (p.translateY ?? 0) - (p.clip?.y ?? 0);
+    const mapX = (value) => (value * scale + translateX) * scaleX;
+    const mapY = (value) => (value * scale + translateY) * scaleY;
     for (const segment of segments) {
       if (segment.cmd === "Z") {
         bucket.segs.push("C");
@@ -1067,7 +1053,8 @@ function svgToOfdObjects(svg, box, allocId, resolveTextFontId) {
     out.push({
       kind: "path",
       id: allocId(),
-      boundary: [box.xMm, box.yMm, box.widthMm, box.heightMm],
+      boundary: bounds(bucket.clip),
+      alpha: bucket.alpha,
       abbreviatedData: bucket.segs.join(" "),
       fill: bucket.fill !== void 0,
       stroke: bucket.stroke !== void 0,
@@ -1089,12 +1076,13 @@ function svgToOfdObjects(svg, box, allocId, resolveTextFontId) {
     out.push({
       kind: "text",
       id: allocId(),
-      boundary: [box.xMm, box.yMm, box.widthMm, box.heightMm],
+      boundary: bounds(t3.clip),
+      alpha: alpha(t3.fillOpacity),
       fontId,
       sizeMm,
       fillColorRgb: rgb,
-      textX,
-      textY,
+      textX: textX - (t3.clip?.x ?? 0) * scaleX,
+      textY: textY - (t3.clip?.y ?? 0) * scaleY,
       text: t3.text,
       deltaX: estimateCharAdvancesMm(t3.text, sizeMm)
     });
@@ -1235,6 +1223,42 @@ var OfdFontValidationError = class extends Error {
   }
 };
 
+// src/image-size.ts
+var PNG_SIGNATURE = [137, 80, 78, 71];
+var JPEG_SOF_MARKERS = /* @__PURE__ */ new Set([192, 193, 194, 195, 197, 198, 199, 201, 202, 203, 205, 206, 207]);
+function readImagePixelSize(bytes, format) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (format === "png") {
+    if (bytes.length < 24 || !PNG_SIGNATURE.every((v, i) => bytes[i] === v)) return void 0;
+    return { width: view.getUint32(16), height: view.getUint32(20) };
+  }
+  if (bytes.length < 4 || bytes[0] !== 255 || bytes[1] !== 216) return void 0;
+  let offset = 2;
+  while (offset + 4 <= bytes.length) {
+    if (bytes[offset] !== 255) {
+      offset += 1;
+      continue;
+    }
+    const marker = bytes[offset + 1];
+    if (marker === 255) {
+      offset += 1;
+      continue;
+    }
+    if (marker === 216 || marker === 217 || marker >= 208 && marker <= 215 || marker === 1) {
+      offset += 2;
+      continue;
+    }
+    const segmentLength = view.getUint16(offset + 2);
+    if (segmentLength < 2) return void 0;
+    if (JPEG_SOF_MARKERS.has(marker)) {
+      if (offset + 9 > bytes.length) return void 0;
+      return { height: view.getUint16(offset + 5), width: view.getUint16(offset + 7) };
+    }
+    offset += 2 + segmentLength;
+  }
+  return void 0;
+}
+
 // src/exporter.ts
 var OFD_MIME = "application/ofd";
 var CHART_OPTION_KEYS = [
@@ -1252,6 +1276,22 @@ function isChartElement(type, options) {
 function normalizeFilename(raw, templateName) {
   const base = (raw?.trim() || templateName?.trim() || "document").replace(/[\\/:*?"<>|]/g, "_");
   return base.toLowerCase().endsWith(".ofd") ? base : `${base}.ofd`;
+}
+function firstTemplateFontFamily(template) {
+  const items = Array.isArray(template) ? template : [template];
+  for (const item of items) {
+    const pages = Array.isArray(item?.pages) && item.pages.length > 0 ? item.pages : [item];
+    for (const page of pages) {
+      const family = page?.fonts?.find((font) => typeof font?.family === "string" && font.family.trim())?.family;
+      if (family) return family.trim();
+    }
+  }
+  return void 0;
+}
+function defaultFontRootCss(family) {
+  if (!family) return "";
+  const escaped = escapeCssString(family);
+  return `.print-page, .print-sheet { font-family: "${escaped}", ${FALLBACK_FONT_STACK.join(", ")}; }`;
 }
 function toUint8Array(data) {
   return data instanceof Uint8Array ? data : new Uint8Array(data);
@@ -1331,7 +1371,13 @@ var OfdResourceContext = class {
     __publicField(this, "declarations");
     __publicField(this, "warnedGlyphKeys", /* @__PURE__ */ new Set());
     __publicField(this, "mediaCache", /* @__PURE__ */ new Map());
+    /** system-fallback 下缺失字体优先回落的默认族 */
+    __publicField(this, "defaultFamily");
     this.declarations = declarations;
+  }
+  /** 指定缺失字体优先回落的系统默认族（需已注册到 loadedByKey 才生效） */
+  setDefaultFamily(family) {
+    this.defaultFamily = family;
   }
   allocId() {
     return this.nextId++;
@@ -1359,7 +1405,14 @@ var OfdResourceContext = class {
     const ext = format === "jpeg" ? "jpg" : "png";
     const mediaFile = `img_${id}.${ext}`;
     this.resFiles[`Doc_0/Res/${mediaFile}`] = bytes;
-    const def = { id, format: format === "jpeg" ? "JPG" : "PNG", mediaFile };
+    const size = readImagePixelSize(bytes, format);
+    const def = {
+      id,
+      format: format === "jpeg" ? "JPG" : "PNG",
+      mediaFile,
+      widthPx: size?.width,
+      heightPx: size?.height
+    };
     this.medias.push(def);
     return def;
   }
@@ -1413,6 +1466,9 @@ var OfdResourceContext = class {
     const decl = resolveFontDeclaration(cleaned, this.declarations);
     const canonical = decl?.family ?? cleaned;
     let entry = this.loadedByKey.get(normalizeFontQuery(canonical));
+    if (!entry && this.defaultFamily) {
+      entry = this.loadedByKey.get(normalizeFontQuery(this.defaultFamily));
+    }
     if (!entry) {
       entry = this.loadedByKey.values().next().value;
     }
@@ -1487,7 +1543,7 @@ var OfdResourceContext = class {
       } else {
         srcUrl = `data:font/ttf;base64,${bytesToBase64(entry.bytes)}`;
       }
-      const safeFam = entry.def.familyName.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const safeFam = escapeCssString(entry.def.familyName);
       rules.push(`@font-face{font-family:"${safeFam}";src:url("${srcUrl}");font-display:block;}`);
     }
     return {
@@ -1582,20 +1638,51 @@ function buildNodeFallbackPages(artifact, options, emitWarning) {
       const o = el.options ?? {};
       if (o.visible === false) return;
       const type = String(el.type ?? el.printElementType?.type ?? "");
-      if (isChartElement(type, o) && !warnedChartIds.has(el.id)) {
-        warnedChartIds.add(el.id);
-        emitWarning({
-          code: "CHART_UNSUPPORTED",
-          elementId: el.id,
-          elementType: type,
-          pageIndex,
-          message: t2("export-ofd.warning.chartUnsupported", { id: el.id })
-        });
-      }
       const xMm = ox + Number(o.left ?? 0);
       const yMm = oy + Number(o.top ?? 0);
       const wMm = Number(o.width ?? 0);
       const hMm = Number(o.height ?? 0);
+      if (isChartElement(type, o)) {
+        let svg;
+        try {
+          const markup = getElementPlugin(type)?.render?.html?.({
+            type,
+            ...o,
+            widthMm: wMm,
+            heightMm: hMm,
+            fontFamily: o.fontFamily,
+            key: `node-fallback:${el.id}`
+          });
+          svg = typeof markup === "string" ? /<svg[\s\S]*?<\/svg>/i.exec(markup)?.[0] : void 0;
+        } catch {
+          svg = void 0;
+        }
+        if (svg) {
+          commands.push({
+            kind: "svg",
+            svgHtml: svg,
+            xMm,
+            yMm,
+            widthMm: wMm,
+            heightMm: hMm,
+            fontFamily: typeof o.fontFamily === "string" ? o.fontFamily : void 0,
+            opacity: 1,
+            elementId: el.id
+          });
+          return;
+        }
+        if (!warnedChartIds.has(el.id)) {
+          warnedChartIds.add(el.id);
+          emitWarning({
+            code: "CHART_UNSUPPORTED",
+            elementId: el.id,
+            elementType: type,
+            pageIndex,
+            message: t2("export-ofd.warning.chartUnsupported", { id: el.id })
+          });
+        }
+        return;
+      }
       if (type === "hline" || type === "vline" || type === "rect" || type === "oval") {
         const bw = Number(o.borderWidth ?? o.lineWidth ?? (type === "rect" || type === "oval" ? 1 : 0.75));
         const bc = parseCssColor(o.borderColor) ?? { r: 51, g: 51, b: 51, a: 1 };
@@ -1612,6 +1699,114 @@ function buildNodeFallbackPages(artifact, options, emitWarning) {
           opacity: 1,
           elementId: el.id
         });
+        return;
+      }
+      if (type === "checkboxLabel") {
+        const rawLabel = String(o.formatter ?? o.testData ?? "");
+        const label = o.autoWidth === true ? normalizeAutoWidthLabel(rawLabel) : rawLabel;
+        const isEmpty = label.trim() === "";
+        const padding = resolveContentPadding(o);
+        const borderLeft = o.autoWidth === true ? elementBorderSideMm(o, "left") : 0;
+        const borderRight = o.autoWidth === true ? elementBorderSideMm(o, "right") : 0;
+        const borderTop = o.autoWidth === true ? elementBorderSideMm(o, "top") : 0;
+        const borderBottom = o.autoWidth === true ? elementBorderSideMm(o, "bottom") : 0;
+        const cx = xMm + borderLeft + padding.left;
+        const cy = yMm + borderTop + padding.top;
+        const cw = Math.max(0, wMm - borderLeft - borderRight - padding.left - padding.right);
+        const ch = Math.max(0, hMm - borderTop - borderBottom - padding.top - padding.bottom);
+        const boxEdgeMm = resolveCheckboxBoxSizeFromOptions(isEmpty ? "box" : "label", o).edgeMm;
+        const layout = isEmpty ? void 0 : resolveCheckboxLabelLayout({
+          width: cw,
+          height: ch,
+          label,
+          labelGap: typeof o.labelGap === "number" ? o.labelGap : void 0,
+          labelPosition: o.labelPosition === "right" ? "right" : "left",
+          boxEdgeMm
+        });
+        const boxW = layout ? layout.boxSize : isCheckboxSizeOverridden(o) ? boxEdgeMm : cw;
+        const boxH = layout ? layout.boxSize : isCheckboxSizeOverridden(o) ? boxEdgeMm : ch;
+        const boxX = layout && layout.order[0] === "label" ? cx + cw - boxW : cx;
+        const boxY = cy + (ch - boxH) / 2;
+        const bw = Number(o.boxBorderWidth ?? 0.75);
+        const bc = parseCssColor(o.boxBorderColor) ?? { r: 51, g: 51, b: 51, a: 1 };
+        const hasBorder = String(o.boxBorderStyle ?? "solid") !== "none" && Number.isFinite(bw) && bw > 0;
+        const edge = { widthPt: bw, style: String(o.boxBorderStyle ?? "solid"), color: bc };
+        const elementFill = parseCssColor(o.backgroundColor);
+        if (elementFill) {
+          commands.push({
+            kind: "rect",
+            xMm,
+            yMm,
+            widthMm: wMm,
+            heightMm: hMm,
+            fillColor: elementFill,
+            opacity: 1,
+            elementId: el.id
+          });
+        }
+        const boxFill = parseCssColor(o.boxBackgroundColor);
+        if (hasBorder || boxFill) {
+          commands.push({
+            kind: "rect",
+            xMm: boxX,
+            yMm: boxY,
+            widthMm: boxW,
+            heightMm: boxH,
+            fillColor: boxFill,
+            borders: hasBorder ? { top: edge, right: edge, bottom: edge, left: edge } : void 0,
+            opacity: 1,
+            elementId: el.id
+          });
+        }
+        const geometry = resolveCheckboxGeometry({
+          variant: layout ? "label" : "box",
+          width: cw,
+          height: ch,
+          // 标签模式方框恒为 core 解析出的正方形；纯方框模式仅显式改过尺寸时按边长收窄
+          boxEdgeMm: layout ? layout.boxSize : isCheckboxSizeOverridden(o) ? boxEdgeMm : void 0,
+          checkedPadding: typeof o.checkedPadding === "number" ? o.checkedPadding : 0.6,
+          checkedLineWidth: typeof o.checkedLineWidth === "number" ? o.checkedLineWidth : 0.6
+        });
+        if (geometry.ok && isCheckedValue(o.checked)) {
+          const spec = resolveCheckboxSvgSpec({
+            checkedStyle: o.checkedStyle,
+            checkedColor: o.checkedColor,
+            strokeWidth: geometry.strokeWidth
+          });
+          const inner = spec.kind === "rect" ? `<rect x="0" y="0" width="100" height="100" fill="${spec.fill}"></rect>` : `<path d="${spec.d}" fill="none" stroke="${spec.stroke}" stroke-width="${spec.strokeWidth}" stroke-linecap="round"></path>`;
+          const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="${geometry.sizeMm}" height="${geometry.sizeMm}">${inner}</svg>`;
+          commands.push({
+            kind: "svg",
+            svgHtml: svg,
+            xMm: boxX + (boxW - geometry.sizeMm) / 2,
+            yMm: boxY + (boxH - geometry.sizeMm) / 2,
+            widthMm: geometry.sizeMm,
+            heightMm: geometry.sizeMm,
+            opacity: 1,
+            elementId: el.id
+          });
+        }
+        if (layout) {
+          const weight2 = normalizeFontWeight(o.fontWeight);
+          const visible = o.autoWidth === true ? truncateTextToWidthMm(label, layout.labelWidth, Number(o.fontSize ?? 12), {
+            bold: weight2 >= 600,
+            letterSpacingPt: typeof o.letterSpacing === "number" && Number.isFinite(o.letterSpacing) ? o.letterSpacing : 0
+          }).text : label;
+          commands.push({
+            kind: "textLine",
+            text: visible,
+            xMm: layout.order[0] === "box" ? boxX + boxW + layout.gap : cx,
+            yMm: cy,
+            widthMm: layout.labelWidth,
+            heightMm: ch,
+            fontFamily: String(o.fontFamily ?? ""),
+            fontSizePt: Number(o.fontSize ?? 12),
+            fontWeight: weight2,
+            color: parseCssColor(o.color) ?? { r: 51, g: 51, b: 51, a: 1 },
+            opacity: 1,
+            elementId: el.id
+          });
+        }
         return;
       }
       if (type === "image") {
@@ -1713,20 +1908,34 @@ function buildNodeFallbackPages(artifact, options, emitWarning) {
         return;
       }
       const rawText = String(o.formatter ?? o.testData ?? o.title ?? "").replace(/\{pageIndex\}/g, String(pageIndex + 1)).replace(/\{totalPages\}/g, String(layouts.length));
-      const lines = rawText.split(/\r?\n/).filter((l) => l.trim().length > 0);
+      const textAuto = type === "text" && o.autoWidth === true;
+      const normalizedLabel = textAuto ? normalizeAutoWidthLabel(rawText) : rawText;
+      const lines = (textAuto && normalizedLabel ? [normalizedLabel] : rawText.split(/\r?\n/)).filter((l) => l.trim().length > 0);
       const fontSizePt = Number(o._fitFontSize ?? o.fontSize ?? 12);
       const stepMm = ptToMm(fontSizePt) * 1.35;
+      const textPadding = type === "text" || type === "longText" ? resolveContentPadding(o) : void 0;
+      const bLeft = textAuto ? elementBorderSideMm(o, "left") : 0;
+      const bRight = textAuto ? elementBorderSideMm(o, "right") : 0;
+      const bTop = textAuto ? elementBorderSideMm(o, "top") : 0;
+      const contentX = xMm + bLeft + (textPadding?.left ?? 0);
+      const contentY = yMm + bTop + (textPadding?.top ?? 0);
+      const contentWidth = Math.max(0, wMm - bLeft - bRight - (textPadding?.left ?? 0) - (textPadding?.right ?? 0));
+      const weight = normalizeFontWeight(o.fontWeight);
       for (let li = 0; li < lines.length; li++) {
+        const visible = textAuto ? truncateTextToWidthMm(lines[li], contentWidth, fontSizePt, {
+          bold: weight >= 600,
+          letterSpacingPt: typeof o.letterSpacing === "number" && Number.isFinite(o.letterSpacing) ? o.letterSpacing : 0
+        }).text : lines[li];
         commands.push({
           kind: "textLine",
-          text: lines[li],
-          xMm,
-          yMm: yMm + li * stepMm,
-          widthMm: wMm,
+          text: visible,
+          xMm: contentX,
+          yMm: contentY + li * stepMm,
+          widthMm: contentWidth,
           heightMm: stepMm,
           fontFamily: String(o.fontFamily ?? ""),
           fontSizePt,
-          fontWeight: o.fontWeight === "bold" ? 700 : 400,
+          fontWeight: weight,
           color: parseCssColor(o.color) ?? { r: 51, g: 51, b: 51, a: 1 },
           opacity: 1,
           elementId: el.id
@@ -1884,15 +2093,44 @@ async function renderProbedPageToOfdObjects(page, resCtx, options, emitWarning) 
         );
         objects.push(...svgObjs);
       } else {
+        const box = { boxWidth: cmd.widthMm, boxHeight: cmd.heightMm };
+        const intrinsic = {
+          imageWidth: pixelsToMm2(media.def.widthPx ?? 0),
+          imageHeight: pixelsToMm2(media.def.heightPx ?? 0)
+        };
+        let fit = fitImageRect({
+          ...box,
+          ...intrinsic,
+          fit: cmd.objectFit,
+          objectPosition: cmd.objectPosition,
+          scale: cmd.fitScale
+        });
+        if (fit.clip) {
+          emitWarning({
+            code: "IMAGE_FIT_APPROXIMATED",
+            elementId: cmd.elementId,
+            pageIndex: page.pageIndex,
+            message: `\u56FE\u7247\u5143\u7D20${cmd.elementId ? `\uFF08${cmd.elementId}\uFF09` : ""}\u7684 object-fit \u9700\u8981\u88C1\u526A\uFF0COFD \u6682\u4E0D\u652F\u6301\uFF0C\u5DF2\u6309 contain \u8FD1\u4F3C\u8F93\u51FA`
+          });
+          fit = fitImageRect({ ...box, ...intrinsic, fit: "contain" });
+        }
         objects.push({
           kind: "image",
           id: resCtx.allocId(),
-          boundary: [cmd.xMm, cmd.yMm, cmd.widthMm, cmd.heightMm],
+          boundary: [cmd.xMm + fit.x, cmd.yMm + fit.y, fit.width, fit.height],
           resourceId: media.def.id,
-          ctm: [cmd.widthMm, 0, 0, cmd.heightMm, 0, 0],
+          ctm: [fit.width, 0, 0, fit.height, 0, 0],
           alpha
         });
       }
+    }
+  }
+  if (page.rotor) {
+    const { angle, designWidthMm, designHeightMm } = page.rotor;
+    for (const obj of objects) {
+      const rotated = buildRotorObjectTransform(obj.boundary, angle, designWidthMm, designHeightMm);
+      obj.boundary = rotated.boundary;
+      obj.ctm = obj.ctm ? composeOfdCtm(rotated.ctm, obj.ctm) : rotated.ctm;
     }
   }
   return objects;
@@ -1906,17 +2144,25 @@ async function exportToOfd(input, options = {}) {
   const template = input.template;
   const effectiveFontBaseUrl = options.fontBaseUrl ?? options.baseUrl;
   const hostFontDecls = buildHostFontDeclarations(options.fonts);
+  const fontPolicy = options.fontPolicy ?? "online-only";
+  const defaultFontFamily = options.defaultFontFamily ?? (fontPolicy === "system-fallback" ? firstTemplateFontFamily(template) : void 0);
+  const installedSystemFonts = fontPolicy === "system-fallback" && options.systemFontProvider?.listFamilies ? await options.systemFontProvider.listFamilies() : void 0;
+  const embeddableDefault = fontPolicy === "system-fallback" ? await resolveEmbeddableSystemFontFamily(options.systemFontProvider, installedSystemFonts ?? [], defaultFontFamily) : void 0;
+  const effectiveDefaultFontFamily = embeddableDefault?.family ?? defaultFontFamily;
   const fontIssues = collectFontIssues(template, {
     hostFonts: hostFontDecls,
     fontBaseUrl: effectiveFontBaseUrl,
-    strictWeights: options.strictWeights
+    strictWeights: options.strictWeights,
+    fontPolicy,
+    availableSystemFonts: installedSystemFonts,
+    defaultFontFamily: effectiveDefaultFontFamily
   });
   const blocking = fontIssues.filter(isBlockingFontIssue);
   if (blocking.length > 0) {
     throw new OfdFontValidationError(blocking);
   }
   for (const issue of fontIssues) {
-    if (issue.code === "FONT_WEIGHT_MISSING" || issue.code === "FONT_ALIAS_CONFLICT") {
+    if (issue.code === "FONT_WEIGHT_MISSING" || issue.code === "FONT_ALIAS_CONFLICT" || issue.code === "FONT_SYSTEM_FALLBACK") {
       emitWarning({
         code: issue.code,
         fontFamily: issue.fontFamily,
@@ -1947,7 +2193,7 @@ async function exportToOfd(input, options = {}) {
         input.printData ?? {},
         options.baseUrl,
         options.codeRenderer ?? browserCore.browserCodeRenderer,
-        { fontBaseUrl: options.fontBaseUrl }
+        { fontBaseUrl: options.fontBaseUrl, fontPolicy, installedFontFamilies: installedSystemFonts }
       );
       html = rendered.html;
       pageSizesMm = Array.from({ length: rendered.pageCount }, (_, idx) => {
@@ -1973,7 +2219,16 @@ async function exportToOfd(input, options = {}) {
     if (key && v) hostMap.set(key, normalizeHostFontAsset(v));
   }
   const loadFailures = [];
-  for (const decl of mergedDecls) {
+  const systemFallback = fontPolicy === "system-fallback";
+  const provider = systemFallback ? options.systemFontProvider : void 0;
+  const installedFamilies = provider?.listFamilies ? await provider.listFamilies() : [];
+  const defaultFamily = systemFallback ? pickDefaultSystemFontFamily(installedFamilies, effectiveDefaultFontFamily) : void 0;
+  resCtx.setDefaultFamily(defaultFamily);
+  const effectiveDecls = [...mergedDecls];
+  if (defaultFamily && !effectiveDecls.some((d) => normalizeFontQuery(d.family) === normalizeFontQuery(defaultFamily))) {
+    effectiveDecls.push({ family: defaultFamily });
+  }
+  for (const decl of effectiveDecls) {
     const normKey = normalizeFontQuery(decl.family);
     const hostAsset = hostMap.get(normKey);
     if (hostAsset) {
@@ -1981,7 +2236,39 @@ async function exportToOfd(input, options = {}) {
       continue;
     }
     const file = selectNearestFontFile(decl, 400, "normal", effectiveFontBaseUrl);
-    if (!file?.url?.trim()) continue;
+    if (!file?.url?.trim()) {
+      if (provider) {
+        const match = await provider.load({ family: decl.family, weight: 400, style: "normal" });
+        if (match) {
+          if (match.fsType !== void 0 && !isSfntEmbeddingAllowed(match.fsType)) {
+            loadFailures.push({
+              code: "FONT_EMBED_FORBIDDEN",
+              severity: "error",
+              fontFamily: decl.family,
+              message: t2("export-ofd.warning.fontEmbedForbidden", {
+                family: match.family,
+                fsType: match.fsType
+              })
+            });
+            continue;
+          }
+          const format = match.source && /\.otf$/i.test(match.source) ? "otf" : "ttf";
+          resCtx.registerLoadedFont(decl.family, { bytes: match.bytes, format });
+          if (normalizeFontQuery(match.family) !== normKey) {
+            resCtx.registerLoadedFont(match.family, { bytes: match.bytes, format });
+          }
+          emitWarning({
+            code: "FONT_SYSTEM_FALLBACK",
+            fontFamily: decl.family,
+            message: t2("export-ofd.warning.fontSystemFallback", {
+              family: decl.family,
+              match: match.family
+            })
+          });
+        }
+      }
+      continue;
+    }
     const resolvedUrl = resolveFontUrl(file.url, options.fontBaseUrl, options.baseUrl);
     try {
       const raw = options.fontLoader ? await options.fontLoader(resolvedUrl, decl.family) : await defaultFetchFontBytes(resolvedUrl);
@@ -2041,10 +2328,11 @@ async function exportToOfd(input, options = {}) {
     let probedPages = [];
     if (hasDom) {
       const { css: iframeFontCss, revoke } = resCtx.buildIframeFontFaceCss();
+      const measureFontCss = [iframeFontCss, defaultFontRootCss(effectiveDefaultFontFamily)].filter(Boolean).join("\n");
       const maxW = pageSizesMm.length > 0 ? Math.max(...pageSizesMm.map((p) => p.widthMm)) : 210;
       let cleanupIframe;
       try {
-        const mounted = await mountHiddenIframe(html, maxW, iframeFontCss);
+        const mounted = await mountHiddenIframe(html, maxW, measureFontCss);
         cleanupIframe = mounted.cleanup;
         probedPages = probeDocument(mounted.doc, { pagePaperMm: pageSizesMm, emitWarning });
       } finally {
@@ -2116,7 +2404,10 @@ var zh_CN_default = {
     "export-ofd.warning.missingGlyph": "\u5B57\u4F53\u300C{family}\u300D\u7F3A\u5C11\u5B57\u5F62\uFF08{chars}\uFF09\uFF0C\u672A\u9759\u9ED8\u66FF\u6362\u5B57\u5F62\uFF0C\u8BF7\u5D4C\u5165\u5BF9\u5E94\u5B57\u5E93",
     "export-ofd.warning.bitmapFallback": "\u7B2C {pageIndex} \u9875\u5DF2\u542F\u7528\u6574\u9875\u4F4D\u56FE\u6A21\u5F0F\u8F93\u51FA",
     "export-ofd.warning.bitmapMissing": "\u7B2C {pageIndex} \u9875\u542F\u7528\u4E86\u6574\u9875\u4F4D\u56FE\u6A21\u5F0F\uFF0C\u4F46\u672A\u63D0\u4F9B\u6709\u6548\u4F4D\u56FE\u6E32\u67D3\u7ED3\u679C\uFF0C\u5DF2\u56DE\u9000\u77E2\u91CF\u8F93\u51FA",
-    "export-ofd.warning.chartUnsupported": "\u56FE\u8868\u5143\u7D20\uFF08{id}\uFF09\u6682\u4E0D\u652F\u6301\u5BFC\u51FA\uFF0C\u5DF2\u4FDD\u7559\u53EF\u8FD8\u539F\u7684\u90E8\u5206\u5185\u5BB9"
+    "export-ofd.warning.chartUnsupported": "\u56FE\u8868\u5143\u7D20\uFF08{id}\uFF09\u6682\u4E0D\u652F\u6301\u5BFC\u51FA\uFF0C\u5DF2\u4FDD\u7559\u53EF\u8FD8\u539F\u7684\u90E8\u5206\u5185\u5BB9",
+    "export-ofd.warning.fontSystemFallback": "\u5B57\u4F53\u300C{family}\u300D\u672A\u63D0\u4F9B\u5728\u7EBF\u6587\u4EF6\uFF0C\u5DF2\u4F7F\u7528\u672C\u673A\u7CFB\u7EDF\u5B57\u4F53\u300C{match}\u300D",
+    "export-ofd.warning.fontEmbedForbidden": "\u7CFB\u7EDF\u5B57\u4F53\u300C{family}\u300D\u7684\u5D4C\u5165\u8BB8\u53EF\u7981\u6B62\u5D4C\u5165 OFD\uFF08fsType={fsType}\uFF09\uFF0C\u8BF7\u6539\u7528\u53EF\u5D4C\u5165\u7684\u5728\u7EBF\u5B57\u4F53",
+    "export-ofd.warning.deltaXFallback": "\u5143\u7D20\u300C{id}\u300D\u7684\u5B57\u7B26\u6B65\u8FDB\u91CF\u6D4B\u51FA\u73B0\u975E\u6B63\u503C\uFF0C\u5DF2\u56DE\u9000\u4E3A\u6B63\u6B65\u8FDB\uFF0C\u8BF7\u68C0\u67E5\u8BE5\u6587\u672C\u7684\u884C\u8DDD\u4E0E\u6362\u884C\u8BBE\u7F6E"
   }
 };
 
@@ -2128,7 +2419,10 @@ var en_US_default = {
     "export-ofd.warning.missingGlyph": 'Font "{family}" is missing glyphs ({chars}); glyphs were not silently substituted',
     "export-ofd.warning.bitmapFallback": "Page {pageIndex} exported in whole-page bitmap mode",
     "export-ofd.warning.bitmapMissing": "Page {pageIndex} requested bitmap mode without bitmap output; fell back to vector mode",
-    "export-ofd.warning.chartUnsupported": "Chart element ({id}) is not supported for export yet; any recoverable content was kept"
+    "export-ofd.warning.chartUnsupported": "Chart element ({id}) is not supported for export yet; any recoverable content was kept",
+    "export-ofd.warning.fontSystemFallback": 'Font "{family}" has no online file; using local system font "{match}"',
+    "export-ofd.warning.fontEmbedForbidden": 'System font "{family}" cannot be embedded in OFD due to its fsType permission ({fsType}); use an embeddable online font',
+    "export-ofd.warning.deltaXFallback": 'Element "{id}" had a non-positive measured character advance; a positive fallback was used. Check its line height and wrapping settings'
   }
 };
 
@@ -2161,11 +2455,13 @@ export {
   escapeXml,
   exportOfdPlugin,
   exportToOfd,
+  extractTextLineBoxes,
   fmtMm,
   parseCssColor,
   parseCssColorToRgb,
   parseSvgVector,
   probeDocument,
   resolveFontUrl,
-  svgToOfdObjects
+  svgToOfdObjects,
+  toCharAdvancesMm
 };

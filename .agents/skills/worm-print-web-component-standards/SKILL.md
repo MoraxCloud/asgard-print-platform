@@ -2,8 +2,8 @@
 name: worm-print-web-component-standards
 description: Use when 在 worm-print-platform 开发或修改 Custom Elements / Shadow DOM 设计器外壳（packages/canvas），包括 <print-designer>、宿主契约、生命周期、attribute/property、CustomEvent、Shadow DOM 样式、可访问性与测试。关键词：Web Components、Custom Elements、Shadow DOM、print-designer、HTMLElement、customElements.define、connectedCallback、attributeChangedCallback。
 metadata:
-  version: "0.1.0"
-  updated: "2026-12-08"
+  version: "0.1.2"
+  updated: "2026-12-12"
   status: draft-for-review
 ---
 
@@ -181,6 +181,8 @@ attributeChangedCallback(name: string, oldValue: string | null, value: string | 
 
 ## 4. Shadow DOM 与样式
 
+> 属性台/面板的通行样式规则（令牌消费、浮层裁剪、真实浏览器验收）见 `worm-print-ui-design-standards`。
+
 ### WC-19 MUST 使用 open shadow root
 
 统一 `attachShadow({ mode: 'open' })`，便于宿主调试、测试和契约测试访问；不要用 closed 模式。
@@ -195,7 +197,7 @@ attributeChangedCallback(name: string, oldValue: string | null, value: string | 
 
 - 颜色、间距、圆角、阴影使用 `--pd-*` 或 core 共享 token；不要在 shell 里散落品牌色。
 - 宿主可通过 `theme` / `themeConfig` 覆盖；覆盖只影响外壳，不影响画布纸张与元素渲染。
-- 新增 token 同步 `host-contract.ts` 的 `PRINT_DESIGNER_THEME_TOKENS`。
+- 新增宿主可见主题令牌需同步 `host-contract.ts` 的 `PRINT_DESIGNER_THEME_TOKENS` 与 `core/styles/theme.css`；内部刻度令牌（间距/字号/圆角/动效/层级）只写 theme.css，不进宿主契约。
 
 ### WC-22 MUST 不手改生成文件
 

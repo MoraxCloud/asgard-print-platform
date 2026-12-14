@@ -1,0 +1,736 @@
+{
+  "pages": [
+    {
+      "unit": "mm",
+      "paperSize": "A4",
+      "orientation": "portrait",
+      "margins": {
+        "top": 10.0,
+        "right": 10.0,
+        "bottom": 10.0,
+        "left": 10.0
+      },
+      "header": {
+        "height": 14.0,
+        "elements": [
+          {
+            "id": "el1",
+            "type": "text",
+            "options": {
+              "left": 0.0,
+              "top": 0.0,
+              "width": 120.0,
+              "height": 5.0,
+              "formatter": "{report.org}",
+              "fontSize": 8.5,
+              "color": "#6b7c8f",
+              "verticalAlign": "middle"
+            },
+            "printElementType": {
+              "type": "text",
+              "title": "文本"
+            }
+          },
+          {
+            "id": "el2",
+            "type": "text",
+            "options": {
+              "left": 120.0,
+              "top": 0.0,
+              "width": 70.0,
+              "height": 5.0,
+              "formatter": "{report.no} · {report.name}",
+              "fontSize": 8.5,
+              "color": "#6b7c8f",
+              "textAlign": "right",
+              "verticalAlign": "middle"
+            },
+            "printElementType": {
+              "type": "text",
+              "title": "文本"
+            }
+          }
+        ]
+      },
+      "footer": {
+        "height": 8.0,
+        "elements": [
+          {
+            "id": "el1",
+            "type": "text",
+            "options": {
+              "left": 0.0,
+              "top": 0.0,
+              "width": 95.0,
+              "height": 4.0,
+              "formatter": "第 {pageIndex} 页 / 共 {totalPages} 页",
+              "fontSize": 7.5,
+              "color": "#6b7c8f",
+              "verticalAlign": "middle"
+            },
+            "printElementType": {
+              "type": "text",
+              "title": "文本"
+            }
+          },
+          {
+            "id": "el2",
+            "type": "text",
+            "options": {
+              "left": 95.0,
+              "top": 0.0,
+              "width": 95.0,
+              "height": 4.0,
+              "formatter": "本报告仅供健康参考，不作为临床诊断依据。",
+              "fontSize": 7,
+              "color": "#8a97a8",
+              "textAlign": "right",
+              "verticalAlign": "middle"
+            },
+            "printElementType": {
+              "type": "text",
+              "title": "文本"
+            }
+          }
+        ]
+      },
+      "elements": [
+        {
+          "id": "el1",
+          "type": "text",
+          "options": {
+            "left": 20.0,
+            "top": 10.0,
+            "width": 150.0,
+            "height": 12.0,
+            "formatter": "健康体检报告",
+            "fontSize": 20,
+            "fontWeight": "bold",
+            "textAlign": "center",
+            "verticalAlign": "middle"
+          },
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          }
+        },
+        {
+          "id": "el2",
+          "type": "text",
+          "options": {
+            "left": 20.0,
+            "top": 23.0,
+            "width": 150.0,
+            "height": 6.0,
+            "formatter": "{report.org} · 体检日期 {report.examDate}",
+            "fontSize": 9,
+            "color": "#6b7c8f",
+            "textAlign": "center",
+            "verticalAlign": "middle"
+          },
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          }
+        },
+        {
+          "id": "el3",
+          "type": "table",
+          "options": {
+            "left": 0.0,
+            "top": 34.0,
+            "width": 190.0,
+            "height": 24.0,
+            "tableColWidths": [
+              20.0,
+              75.0,
+              20.0,
+              75.0
+            ],
+            "tableRows": [
+              {
+                "id": "r1",
+                "type": "header",
+                "height": 8.0,
+                "cells": [
+                  {
+                    "id": "c1",
+                    "formatter": "姓名",
+                    "align": "center"
+                  },
+                  {
+                    "id": "c2",
+                    "formatter": "{report.name}"
+                  },
+                  {
+                    "id": "c3",
+                    "formatter": "性别",
+                    "align": "center"
+                  },
+                  {
+                    "id": "c4",
+                    "formatter": "{report.sex}"
+                  }
+                ]
+              },
+              {
+                "id": "r2",
+                "type": "header",
+                "height": 8.0,
+                "cells": [
+                  {
+                    "id": "c5",
+                    "formatter": "年龄",
+                    "align": "center"
+                  },
+                  {
+                    "id": "c6",
+                    "formatter": "{report.age} 岁"
+                  },
+                  {
+                    "id": "c7",
+                    "formatter": "报告编号",
+                    "align": "center"
+                  },
+                  {
+                    "id": "c8",
+                    "formatter": "{report.no}"
+                  }
+                ]
+              },
+              {
+                "id": "r3",
+                "type": "header",
+                "height": 8.0,
+                "cells": [
+                  {
+                    "id": "c9",
+                    "formatter": "套餐",
+                    "align": "center"
+                  },
+                  {
+                    "id": "c10",
+                    "formatter": "{report.package}"
+                  },
+                  {
+                    "id": "c11",
+                    "formatter": "总检医师",
+                    "align": "center"
+                  },
+                  {
+                    "id": "c12",
+                    "formatter": "{report.doctor}"
+                  }
+                ]
+              }
+            ]
+          },
+          "printElementType": {
+            "type": "table",
+            "title": "表格"
+          }
+        },
+        {
+          "id": "el4",
+          "type": "text",
+          "options": {
+            "left": 0.0,
+            "top": 64.0,
+            "width": 190.0,
+            "height": 7.0,
+            "formatter": "一、总检结论",
+            "fontSize": 10.5,
+            "fontWeight": "bold",
+            "backgroundColor": "#eef2f7",
+            "verticalAlign": "middle"
+          },
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          }
+        },
+        {
+          "id": "el5",
+          "type": "longText",
+          "options": {
+            "left": 0.0,
+            "top": 73.0,
+            "width": 190.0,
+            "height": 26.0,
+            "formatter": "{summary.conclusion}",
+            "fontSize": 9,
+            "lineHeight": 1.5
+          },
+          "printElementType": {
+            "type": "longText",
+            "title": "长文"
+          }
+        },
+        {
+          "id": "el6",
+          "type": "text",
+          "options": {
+            "left": 0.0,
+            "top": 103.0,
+            "width": 190.0,
+            "height": 7.0,
+            "formatter": "二、健康建议",
+            "fontSize": 10.5,
+            "fontWeight": "bold",
+            "backgroundColor": "#eef2f7",
+            "verticalAlign": "middle"
+          },
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          }
+        },
+        {
+          "id": "el7",
+          "type": "longText",
+          "options": {
+            "left": 0.0,
+            "top": 112.0,
+            "width": 190.0,
+            "height": 22.0,
+            "formatter": "{summary.advice}",
+            "fontSize": 9,
+            "lineHeight": 1.5
+          },
+          "printElementType": {
+            "type": "longText",
+            "title": "长文"
+          }
+        },
+        {
+          "id": "el8",
+          "type": "text",
+          "options": {
+            "left": 0.0,
+            "top": 138.0,
+            "width": 190.0,
+            "height": 7.0,
+            "formatter": "三、异常指标汇总（共 {summary.abnormalCount} 项）",
+            "fontSize": 10.5,
+            "fontWeight": "bold",
+            "backgroundColor": "#eef2f7",
+            "verticalAlign": "middle"
+          },
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          }
+        },
+        {
+          "id": "el9",
+          "type": "table",
+          "options": {
+            "left": 0.0,
+            "top": 147.0,
+            "width": 190.0,
+            "height": 54.0,
+            "dataSource": "abnormals",
+            "tableDefaultPadding": 1,
+            "tableDefaultFontSize": 8.5,
+            "tableColWidths": [
+              22.0,
+              40.0,
+              28.0,
+              40.0,
+              60.0
+            ],
+            "tableRows": [
+              {
+                "id": "r1",
+                "type": "header",
+                "height": 8.0,
+                "cells": [
+                  {
+                    "id": "c13",
+                    "formatter": "科室",
+                    "align": "center"
+                  },
+                  {
+                    "id": "c14",
+                    "formatter": "异常项目",
+                    "align": "center"
+                  },
+                  {
+                    "id": "c15",
+                    "formatter": "本次结果",
+                    "align": "center"
+                  },
+                  {
+                    "id": "c16",
+                    "formatter": "参考区间",
+                    "align": "center"
+                  },
+                  {
+                    "id": "c17",
+                    "formatter": "处理建议",
+                    "align": "center"
+                  }
+                ],
+                "repeatOnPage": true
+              },
+              {
+                "id": "r2",
+                "type": "data",
+                "height": 8.0,
+                "cells": [
+                  {
+                    "id": "c18",
+                    "formatter": "{abnormals.dept}"
+                  },
+                  {
+                    "id": "c19",
+                    "formatter": "{abnormals.item}"
+                  },
+                  {
+                    "id": "c20",
+                    "formatter": "{abnormals.result}",
+                    "color": "#c0392b",
+                    "align": "right"
+                  },
+                  {
+                    "id": "c21",
+                    "formatter": "{abnormals.ref}",
+                    "align": "center"
+                  },
+                  {
+                    "id": "c22",
+                    "formatter": "{abnormals.advice}"
+                  }
+                ]
+              },
+              {
+                "id": "r3",
+                "type": "summary",
+                "height": 7.0,
+                "cells": [
+                  {
+                    "id": "c23",
+                    "formatter": "合计",
+                    "align": "right",
+                    "colspan": 4
+                  },
+                  {
+                    "id": "c24",
+                    "merged": true
+                  },
+                  {
+                    "id": "c25",
+                    "merged": true
+                  },
+                  {
+                    "id": "c26",
+                    "merged": true
+                  },
+                  {
+                    "id": "c27",
+                    "formatter": "{summary.abnormalCount} 项"
+                  }
+                ]
+              }
+            ]
+          },
+          "printElementType": {
+            "type": "table",
+            "title": "表格"
+          }
+        }
+      ],
+      "name": "封面与总检结论"
+    },
+    {
+      "unit": "mm",
+      "paperSize": "A4",
+      "orientation": "portrait",
+      "margins": {
+        "top": 10.0,
+        "right": 10.0,
+        "bottom": 10.0,
+        "left": 10.0
+      },
+      "header": {
+        "height": 14.0,
+        "elements": [
+          {
+            "id": "el1",
+            "type": "text",
+            "options": {
+              "left": 0.0,
+              "top": 0.0,
+              "width": 120.0,
+              "height": 5.0,
+              "formatter": "{report.org}",
+              "fontSize": 8.5,
+              "color": "#6b7c8f",
+              "verticalAlign": "middle"
+            },
+            "printElementType": {
+              "type": "text",
+              "title": "文本"
+            }
+          },
+          {
+            "id": "el2",
+            "type": "text",
+            "options": {
+              "left": 120.0,
+              "top": 0.0,
+              "width": 70.0,
+              "height": 5.0,
+              "formatter": "{report.no} · {report.name}",
+              "fontSize": 8.5,
+              "color": "#6b7c8f",
+              "textAlign": "right",
+              "verticalAlign": "middle"
+            },
+            "printElementType": {
+              "type": "text",
+              "title": "文本"
+            }
+          }
+        ]
+      },
+      "footer": {
+        "height": 8.0,
+        "elements": [
+          {
+            "id": "el1",
+            "type": "text",
+            "options": {
+              "left": 0.0,
+              "top": 0.0,
+              "width": 95.0,
+              "height": 4.0,
+              "formatter": "第 {pageIndex} 页 / 共 {totalPages} 页",
+              "fontSize": 7.5,
+              "color": "#6b7c8f",
+              "verticalAlign": "middle"
+            },
+            "printElementType": {
+              "type": "text",
+              "title": "文本"
+            }
+          },
+          {
+            "id": "el2",
+            "type": "text",
+            "options": {
+              "left": 95.0,
+              "top": 0.0,
+              "width": 95.0,
+              "height": 4.0,
+              "formatter": "本报告仅供健康参考，不作为临床诊断依据。",
+              "fontSize": 7,
+              "color": "#8a97a8",
+              "textAlign": "right",
+              "verticalAlign": "middle"
+            },
+            "printElementType": {
+              "type": "text",
+              "title": "文本"
+            }
+          }
+        ]
+      },
+      "elements": [
+        {
+          "id": "el1",
+          "type": "text",
+          "options": {
+            "left": 0.0,
+            "top": 0.0,
+            "width": 190.0,
+            "height": 7.0,
+            "formatter": "一、一般检查 / 体格测量",
+            "fontSize": 10.5,
+            "fontWeight": "bold",
+            "backgroundColor": "#eef2f7",
+            "verticalAlign": "middle"
+          },
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          }
+        },
+        {
+          "id": "el2",
+          "type": "table",
+          "options": {
+            "left": 0.0,
+            "top": 9.0,
+            "width": 190.0,
+            "height": 56.0,
+            "dataSource": "vitals",
+            "tableDefaultPadding": 1,
+            "tableDefaultFontSize": 8.5,
+            "tableColWidths": [
+              12.0,
+              50.0,
+              26.0,
+              20.0,
+              42.0,
+              40.0
+            ],
+            "tableRows": [
+              {
+                "id": "r1",
+                "type": "header",
+                "height": 8.0,
+                "cells": [
+                  {
+                    "id": "c1",
+                    "formatter": "序号",
+                    "align": "center"
+                  },
+                  {
+                    "id": "c2",
+                    "formatter": "检查项目",
+                    "align": "center"
+                  },
+                  {
+                    "id": "c3",
+                    "formatter": "结果",
+                    "align": "center"
+                  },
+                  {
+                    "id": "c4",
+                    "formatter": "单位",
+                    "align": "center"
+                  },
+                  {
+                    "id": "c5",
+                    "formatter": "参考区间",
+                    "align": "center"
+                  },
+                  {
+                    "id": "c6",
+                    "formatter": "提示",
+                    "align": "center"
+                  }
+                ],
+                "repeatOnPage": true
+              },
+              {
+                "id": "r2",
+                "type": "data",
+                "height": 8.0,
+                "cells": [
+                  {
+                    "id": "c7",
+                    "formatter": "{vitals.seq}",
+                    "align": "center"
+                  },
+                  {
+                    "id": "c8",
+                    "formatter": "{vitals.item}"
+                  },
+                  {
+                    "id": "c9",
+                    "formatter": "{vitals.result}",
+                    "align": "right"
+                  },
+                  {
+                    "id": "c10",
+                    "formatter": "{vitals.unit}",
+                    "align": "center"
+                  },
+                  {
+                    "id": "c11",
+                    "formatter": "{vitals.ref}",
+                    "align": "center"
+                  },
+                  {
+                    "id": "c12",
+                    "formatter": "{vitals.flag}",
+                    "color": "#c0392b",
+                    "align": "center"
+                  }
+                ]
+              }
+            ]
+          },
+          "printElementType": {
+            "type": "table",
+            "title": "表格"
+          }
+        },
+        {
+          "id": "el3",
+          "type": "image",
+          "options": {
+            "left": 0.0,
+            "top": 69.0,
+            "width": 190.0,
+            "height": 46.7,
+            "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22700%22%20height%3D%22172%22%20viewBox%3D%220%200%20700%20172%22%3E%0A%3Crect%20width%3D%22700%22%20height%3D%22172%22%20fill%3D%22%23ffffff%22%2F%3E%0A%3Ctext%20x%3D%228%22%20y%3D%2214%22%20font-size%3D%2211%22%20fill%3D%22%236b7c8f%22%3E%E7%81%B0%E5%B8%A6%E4%B8%BA%E5%8F%82%E8%80%83%E5%8C%BA%E9%97%B4%EF%BC%8C%E5%9C%86%E7%82%B9%E4%B8%BA%E6%9C%AC%E6%AC%A1%E6%B5%8B%E9%87%8F%E5%80%BC%3C%2Ftext%3E%0A%3Ctext%20x%3D%228%22%20y%3D%2244%22%20font-size%3D%2212%22%20fill%3D%22%2326364a%22%3E%E4%BD%93%E9%87%8D%E6%8C%87%E6%95%B0%20BMI%3C%2Ftext%3E%0A%3Cline%20x1%3D%22150%22%20y1%3D%2238%22%20x2%3D%22640%22%20y2%3D%2238%22%20stroke%3D%22%23dfe6ee%22%20stroke-width%3D%2210%22%2F%3E%0A%3Cline%20x1%3D%22280%22%20y1%3D%2238%22%20x2%3D%22470%22%20y2%3D%2238%22%20stroke%3D%22%23e9eff6%22%20stroke-width%3D%2210%22%2F%3E%0A%3Ccircle%20cx%3D%22594%22%20cy%3D%2238%22%20r%3D%228%22%20fill%3D%22%23d0453b%22%2F%3E%0A%3Ctext%20x%3D%22650%22%20y%3D%2243%22%20font-size%3D%2211%22%20fill%3D%22%23d0453b%22%3E27.4%20%E2%86%91%3C%2Ftext%3E%0A%3Ctext%20x%3D%228%22%20y%3D%2290%22%20font-size%3D%2212%22%20fill%3D%22%2326364a%22%3E%E6%94%B6%E7%BC%A9%E5%8E%8B%20mmHg%3C%2Ftext%3E%0A%3Cline%20x1%3D%22150%22%20y1%3D%2284%22%20x2%3D%22640%22%20y2%3D%2284%22%20stroke%3D%22%23dfe6ee%22%20stroke-width%3D%2210%22%2F%3E%0A%3Cline%20x1%3D%22243%22%20y1%3D%2284%22%20x2%3D%22496%22%20y2%3D%2284%22%20stroke%3D%22%23e9eff6%22%20stroke-width%3D%2210%22%2F%3E%0A%3Ccircle%20cx%3D%22491%22%20cy%3D%2284%22%20r%3D%228%22%20fill%3D%22%232e8b6b%22%2F%3E%0A%3Ctext%20x%3D%22650%22%20y%3D%2289%22%20font-size%3D%2211%22%20fill%3D%22%232e8b6b%22%3E138%3C%2Ftext%3E%0A%3Ctext%20x%3D%228%22%20y%3D%22136%22%20font-size%3D%2212%22%20fill%3D%22%2326364a%22%3E%E6%80%BB%E8%83%86%E5%9B%BA%E9%86%87%20mmol%2FL%3C%2Ftext%3E%0A%3Cline%20x1%3D%22150%22%20y1%3D%22130%22%20x2%3D%22640%22%20y2%3D%22130%22%20stroke%3D%22%23dfe6ee%22%20stroke-width%3D%2210%22%2F%3E%0A%3Cline%20x1%3D%22231%22%20y1%3D%22130%22%20x2%3D%22504%22%20y2%3D%22130%22%20stroke%3D%22%23e9eff6%22%20stroke-width%3D%2210%22%2F%3E%0A%3Ccircle%20cx%3D%22648%22%20cy%3D%22130%22%20r%3D%228%22%20fill%3D%22%23d0453b%22%2F%3E%0A%3Ctext%20x%3D%22650%22%20y%3D%22157%22%20font-size%3D%2211%22%20fill%3D%22%23d0453b%22%3E6.28%20%E2%86%91%3C%2Ftext%3E%0A%3C%2Fsvg%3E",
+            "fit": "contain"
+          },
+          "printElementType": {
+            "type": "image",
+            "title": "图片"
+          }
+        },
+        {
+          "id": "el4",
+          "type": "text",
+          "options": {
+            "left": 0.0,
+            "top": 119.0,
+            "width": 190.0,
+            "height": 6.0,
+            "formatter": "图：体重指数 / 血压 / 血脂对照（灰带为参考区间，圆点为本次测量值）",
+            "fontSize": 8,
+            "color": "#6b7c8f",
+            "textAlign": "center",
+            "verticalAlign": "middle"
+          },
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          }
+        },
+        {
+          "id": "el5",
+          "type": "text",
+          "options": {
+            "left": 0.0,
+            "top": 130.0,
+            "width": 190.0,
+            "height": 7.0,
+            "formatter": "二、医师提示",
+            "fontSize": 10.5,
+            "fontWeight": "bold",
+            "backgroundColor": "#eef2f7",
+            "verticalAlign": "middle"
+          },
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          }
+        },
+        {
+          "id": "el6",
+          "type": "longText",
+          "options": {
+            "left": 0.0,
+            "top": 139.0,
+            "width": 190.0,
+            "height": 24.0,
+            "formatter": "BMI 27.4 属超重区间，收缩压 138 mmHg 接近上限，总胆固醇 6.28 mmol/L 偏高。建议控制体重与油腻饮食，三个月后复查血脂与血压。",
+            "fontSize": 9,
+            "lineHeight": 1.5
+          },
+          "printElementType": {
+            "type": "longText",
+            "title": "长文"
+          }
+        }
+      ],
+      "name": "一般检查"
+    }
+  ]
+}

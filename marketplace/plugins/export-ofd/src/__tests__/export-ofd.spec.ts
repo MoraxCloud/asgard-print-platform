@@ -212,6 +212,180 @@ describe('plugin-export-ofd', () => {
     expect(pageXml).toContain('<ofd:PathObject')
   })
 
+  it('checkboxLabel 纯方框模式：方框与勾都进入 OFD，borderStyle:none 时只剩勾', async () => {
+    const checkbox = (options: Record<string, unknown>) => makeBlankTemplate({
+      elements: [{
+        id: 'cb-1',
+        type: 'checkboxLabel',
+        options: { left: 10, top: 10, width: 5, height: 5, checked: true, checkedStyle: 'check', borderWidth: 0.75, borderColor: '#333', ...options },
+        printElementType: { type: 'checkboxLabel' },
+      }],
+    })
+    const exportXml = async (options: Record<string, unknown>): Promise<string> => {
+      const res = await exportToOfd({ pages: [{ html: '' }], template: checkbox(options), printData: {} })
+      const files = await unzipOfd(res.blob)
+      return strFromU8(files['Doc_0/Pages/Page_0/Content.xml']!)
+    }
+    const withBox = await exportXml({})
+    expect((withBox.match(/<ofd:PathObject/g) ?? []).length).toBeGreaterThanOrEqual(2)
+    const withoutBox = await exportXml({ borderStyle: 'none' })
+    expect((withoutBox.match(/<ofd:PathObject/g) ?? []).length).toBe(1)
+  })
+
+  it('checkboxLabel 复合模式：方框、勾与标签文本都进入 OFD', async () => {
+    const tpl = makeBlankTemplate({
+      fonts: [TEST_FONT_DECL],
+      elements: [{
+        id: 'cb-2',
+        type: 'checkboxLabel',
+        options: { left: 10, top: 10, width: 20, height: 5, checked: true, checkedStyle: 'cross', formatter: '签名', fontFamily: 'SimSun', borderWidth: 0.75, borderColor: '#333' },
+        printElementType: { type: 'checkboxLabel' },
+      }],
+    })
+    const res = await exportToOfd(
+      { pages: [{ html: '' }], template: tpl, printData: {} },
+      { fonts: { SimSun: { bytes: FAKE_TTF_BYTES, format: 'ttf' } } },
+    )
+    const files = await unzipOfd(res.blob)
+    const pageXml = strFromU8(files['Doc_0/Pages/Page_0/Content.xml']!)
+    expect((pageXml.match(/<ofd:PathObject/g) ?? []).length).toBeGreaterThanOrEqual(2)
+    expect(pageXml).toContain('签名')
+  })
+
+  it('checkboxLabel 显式边长：方框按 checkboxSize 收窄，不再跟容器高度', async () => {
+    const tpl = makeBlankTemplate({
+      fonts: [TEST_FONT_DECL],
+      elements: [{
+        id: 'cb-3',
+        type: 'checkboxLabel',
+        options: {
+          left: 10, top: 10, width: 20, height: 8, checked: true, formatter: '签名',
+          fontFamily: 'SimSun', borderWidth: 0.75, borderColor: '#333', checkboxSize: 3,
+        },
+        printElementType: { type: 'checkboxLabel' },
+      }],
+    })
+    const res = await exportToOfd(
+      { pages: [{ html: '' }], template: tpl, printData: {} },
+      { fonts: { SimSun: { bytes: FAKE_TTF_BYTES, format: 'ttf' } } },
+    )
+    const files = await unzipOfd(res.blob)
+    const pageXml = strFromU8(files['Doc_0/Pages/Page_0/Content.xml']!)
+    // 方框矩形与勾都是 PathObject，方框边长应为 3 且垂直居中（不再是旧的 8×8）
+    const boundaries = pageXml.match(/Boundary="[^"]+"/g) ?? []
+    expect(boundaries).toContain('Boundary="10 12.5 3 3"')
+    expect(boundaries.some(b => b.endsWith(' 8 8"'))).toBe(false)
+  })
+
+  it('checkboxLabel 新口径：boxBorderStyle:none 直写即不画方框，只剩勾', async () => {
+    const tpl = makeBlankTemplate({
+      elements: [{
+        id: 'cb-4',
+        type: 'checkboxLabel',
+        options: { left: 10, top: 10, width: 5, height: 5, checked: true, boxBorderWidth: 0.75, boxBorderStyle: 'none' },
+        printElementType: { type: 'checkboxLabel' },
+      }],
+    })
+    const res = await exportToOfd({ pages: [{ html: '' }], template: tpl, printData: {} })
+    const files = await unzipOfd(res.blob)
+    const pageXml = strFromU8(files['Doc_0/Pages/Page_0/Content.xml']!)
+    expect((pageXml.match(/<ofd:PathObject/g) ?? []).length).toBe(1)
+  })
+
+  it('checkboxLabel 背景归属：backgroundColor 铺元素盒，boxBackgroundColor 只画方框', async () => {
+    const tpl = makeBlankTemplate({
+      elements: [{
+        id: 'cb-5',
+        type: 'checkboxLabel',
+        options: {
+          left: 10, top: 10, width: 8, height: 5, checked: false, formatter: '',
+          checkboxSize: 3, backgroundColor: '#ff0000', boxBackgroundColor: '#00ff00',
+        },
+        printElementType: { type: 'checkboxLabel' },
+      }],
+    })
+    const res = await exportToOfd({ pages: [{ html: '' }], template: tpl, printData: {} })
+    const files = await unzipOfd(res.blob)
+    const pageXml = strFromU8(files['Doc_0/Pages/Page_0/Content.xml']!)
+    // 元素背景矩形铺满 8×5 元素盒；方框背景矩形是 3×3 正方形且垂直居中
+    expect(pageXml).toContain('Boundary="10 10 8 5"')
+    expect(pageXml).toContain('FillColor Value="255 0 0"')
+    expect(pageXml).toContain('Boundary="10 11 3 3"')
+    expect(pageXml).toContain('FillColor Value="0 255 0"')
+  })
+
+  it('text 内容内边距：回退导出把文本盒收进内容盒', async () => {
+    const tpl = makeBlankTemplate({
+      fonts: [TEST_FONT_DECL],
+      elements: [{
+        id: 'txt-pad',
+        type: 'text',
+        options: {
+          left: 10, top: 10, width: 20, height: 8, formatter: 'AB', fontSize: 10, fontFamily: 'SimSun',
+          contentPaddingTop: 2, contentPaddingRight: 4, contentPaddingLeft: 3,
+        },
+        printElementType: { type: 'text' },
+      }],
+    })
+    const res = await exportToOfd(
+      { pages: [{ html: '' }], template: tpl, printData: {} },
+      { fonts: { SimSun: { bytes: FAKE_TTF_BYTES, format: 'ttf' } } },
+    )
+    const files = await unzipOfd(res.blob)
+    const pageXml = strFromU8(files['Doc_0/Pages/Page_0/Content.xml']!)
+    // x 10+3、y 10+2，宽 20-3-4=13
+    expect(pageXml).toContain('Boundary="13 12 13 ')
+    expect(pageXml).not.toContain('Boundary="10 10 20 ')
+  })
+
+  it('checkboxLabel 复合模式 + 内边距：方框与标签整体落在内容盒内', async () => {
+    const tpl = makeBlankTemplate({
+      fonts: [TEST_FONT_DECL],
+      elements: [{
+        id: 'cb-pad-1',
+        type: 'checkboxLabel',
+        options: {
+          left: 10, top: 10, width: 20, height: 8, checked: true, formatter: '签名',
+          fontFamily: 'SimSun', checkboxSize: 3,
+          contentPaddingTop: 1, contentPaddingRight: 1, contentPaddingBottom: 1, contentPaddingLeft: 2,
+        },
+        printElementType: { type: 'checkboxLabel' },
+      }],
+    })
+    const res = await exportToOfd(
+      { pages: [{ html: '' }], template: tpl, printData: {} },
+      { fonts: { SimSun: { bytes: FAKE_TTF_BYTES, format: 'ttf' } } },
+    )
+    const files = await unzipOfd(res.blob)
+    const pageXml = strFromU8(files['Doc_0/Pages/Page_0/Content.xml']!)
+    // 内容盒 x=12、y=11、高=6；方框 3×3 在内容盒内垂直居中
+    expect(pageXml).toContain('Boundary="12 12.5 3 3"')
+    expect(pageXml).not.toContain('Boundary="10 12.5 3 3"')
+  })
+
+  it('checkboxLabel 纯方框 + 内边距：方框下沉占满内容盒，元素背景仍铺满元素盒', async () => {
+    const tpl = makeBlankTemplate({
+      elements: [{
+        id: 'cb-pad-2',
+        type: 'checkboxLabel',
+        options: {
+          left: 10, top: 10, width: 8, height: 5, checked: true, formatter: '',
+          boxBorderWidth: 0.75, boxBorderColor: '#333',
+          backgroundColor: '#ff0000',
+          contentPaddingTop: 0.5, contentPaddingLeft: 1,
+        },
+        printElementType: { type: 'checkboxLabel' },
+      }],
+    })
+    const res = await exportToOfd({ pages: [{ html: '' }], template: tpl, printData: {} })
+    const files = await unzipOfd(res.blob)
+    const pageXml = strFromU8(files['Doc_0/Pages/Page_0/Content.xml']!)
+    // 内容盒 = 8-1 宽 × 5-0.5 高
+    expect(pageXml).toContain('Boundary="11 10.5 7 4.5"')
+    expect(pageXml).toContain('Boundary="10 10 8 5"')
+    expect(pageXml).toContain('FillColor Value="255 0 0"')
+  })
+
   it('严格字体声明校验：未声明字体抛出 OfdFontValidationError(FONT_UNDECLARED) 且不产出 OFD', async () => {
     const tpl = makeSampleTemplate(false)
     await expect(

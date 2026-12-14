@@ -128,6 +128,7 @@ export interface PluginElementTypeMap {}
 export type BuiltinElementType =
   | 'text' | 'image' | 'longText' | 'table' | 'flowList'
   | 'hline' | 'vline' | 'rect' | 'oval'
+  | 'checkboxLabel'
   | 'barcode' | 'qrcode' | 'html'
   | 'pageNumber'
 
@@ -190,7 +191,7 @@ export interface ElementRect {
 // ─── Excel 风格表格矩阵模型 ───
 
 /** 表格行类型：header 标题 / data 数据（全表唯一） / subtotal 当前页小计（每页末尾） / footer 表脚（整块原子） / summary 整表汇总 */
-export type TableRowType = 'header' | 'data' | 'subtotal' | 'footer' | 'summary'
+export type TableRowType = 'header' | 'data' | 'grid' | 'subtotal' | 'footer' | 'summary'
 
 /** 单边边框样式 */
 export interface TableCellBorder {
@@ -212,6 +213,8 @@ export type TableCellType = 'text' | 'barcode' | 'qrcode' | 'image'
 
 /** 单元格 */
 export interface TableCell {
+  /** 单格记录的跨列上限，缺省为循环区宽度 */
+  gridMaxSpan?: number
   id: string
   formatter?: string          // 表达式模板：data 行 {field}；subtotal/summary 行 {MONEY(SUM(field))}（subtotal 聚合当前页数据）；header 行 "文本: {field}"
   cellType?: TableCellType    // 内容类型，缺省 text
@@ -312,7 +315,7 @@ export const DYNAMIC_OPTION_KEYS = [
   'keepLineBreaks', 'repeatOnEveryPage', 'fixed', 'zIndex',
   'borderWidth', 'borderStyle', 'borderColor', 'borders',
   'contentPaddingLeft', 'contentPaddingTop', 'contentPaddingRight', 'contentPaddingBottom',
-  'textDecoration', 'src', 'formatter', 'rotate',
+  'textDecoration', 'src', 'formatter', 'checked', 'rotate',
   'textType', 'barcodeType', 'barWidth', 'barQuietZone', 'barHeight', 'barAutoWidth',
   'showBarcodeText', 'printerDpi', 'qrCodeLevel', 'qrQuietZone',
   'fit', 'objectPosition', 'fitScale', 'maxWidth', 'maxHeight', 'hideTitle',
@@ -346,6 +349,8 @@ export interface ElementOptions {
   fontSize?: number
   fontWeight?: string
   fontFamily?: string
+  /** 内容自适应宽度：checkboxLabel/text 消费；内容非空时总宽由内容决定，受 maxWidth 封顶；缺省 false */
+  autoWidth?: boolean
   color?: string
   backgroundColor?: string
   textAlign?: TextAlign
@@ -366,7 +371,7 @@ export interface ElementOptions {
   keepLineBreaks?: boolean
   /** 每页重复：首页保留设计 top；续页将整组重复元素归一到页眉底部 0 起排并保持相对间距，正文接在重复区后并扣减其预算；不参与编组或尾元素预检，表格/动态列表完整重复，连续纸仅输出一次 */
   repeatOnEveryPage?: boolean
-  /** 固定：每页保持首页设计 top/left，不参与正文分页结算、编组或尾元素预检；连续纸仅输出一次。与每页重复同时开启时优先固定 */
+  /** 固定：每页保持首页设计 top/left，不参与正文分页结算、编组、尾元素预检与越界阻断；未设 zIndex 时自动浮于其它元素上方（显式 zIndex 原样尊重）；连续纸仅输出一次。与每页重复同时开启时优先固定 */
   fixed?: boolean
   locked?: boolean
   /** 元素可见性（图层面板切换） */
@@ -444,6 +449,12 @@ export interface ElementOptions {
   pagination?: PaginationConfig
   // 表格分页配置（表格元素）
   tablePagination?: TablePaginationConfig
+  /** 固定模式以网格行数为准，动态模式只存一行模板 */
+  tableGridMode?: 'fixed' | 'dynamic'
+  tableGridPrefixColumns?: number
+  tableGridCellsPerRecord?: number
+  tableGridRowsPerPage?: number
+  tableGridAllowSpan?: boolean
   // Excel 风格表格矩阵模型
   /** @deprecated 静态布局模式已移除，所有表格统一使用动态模式 */
   tableMode?: 'dynamic' | 'static'       // 默认 dynamic
@@ -464,6 +475,38 @@ export interface ElementOptions {
   /** @deprecated 兼容存量表格模型；列表数据源优先使用 dataSource */
   fields?: ElementFieldBinding[]
   formatter?: string
+  // ─── 复选框（checkboxLabel，单类型兼容纯方框与带标签两种模式）特有 ───
+  /** 是否勾选：布尔字面值或表达式；缺省 false。表达式在绑定阶段按当前行数据求值 */
+  checked?: boolean | string
+  /** 勾选图形：勾 / 叉 / 实心，缺省 check */
+  checkedStyle?: 'check' | 'cross' | 'fill'
+  /** 勾选图形颜色，缺省 #333333 */
+  checkedColor?: string
+  /** 勾选线宽（pt），缺省 0.6 */
+  checkedLineWidth?: number
+  /** 勾选图形到方框内沿的留白（mm），缺省 0.6 */
+  checkedPadding?: number
+  /** 方框圆角（mm），缺省 0 */
+  checkboxRadius?: number
+  /** 仅 checkboxLabel：标签相对方框的位置，缺省 left（方框在前） */
+  labelPosition?: 'left' | 'right'
+  /** 仅 checkboxLabel：方框与标签间距（mm），缺省 1.5；标签为空时按 0 处理 */
+  labelGap?: number
+  /**
+   * 仅 checkboxLabel：方框边长来源。缺省（未写字段）沿用旧口径 height / 元素盒短边，
+   * 保证存量模板纸面版式不变；新模板由 defaultOptions 显式写 'fontSize' 与标签字号等大。
+   */
+  checkboxSizeMode?: 'height' | 'fontSize'
+  /** 仅 checkboxLabel：方框显式边长（mm），优先级高于 checkboxSizeMode */
+  checkboxSize?: number
+  /** 仅 checkboxLabel：方框边框宽（pt），缺省 0.75；元素边框走 borderWidth，二者互不混用 */
+  boxBorderWidth?: number
+  /** 仅 checkboxLabel：方框边框线型，缺省 solid；none 表示不画方框边框 */
+  boxBorderStyle?: string
+  /** 仅 checkboxLabel：方框边框颜色，缺省 #333 */
+  boxBorderColor?: string
+  /** 仅 checkboxLabel：方框背景色；元素背景走 backgroundColor */
+  boxBackgroundColor?: string
   styler?: string
   rowStyler?: string
   /** 属性动态规则：键为允许的渲染属性，值为不带花括号的纯表达式 */

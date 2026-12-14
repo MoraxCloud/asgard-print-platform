@@ -1,0 +1,21 @@
+===== @worm-print-platform/core =====
+ Test Files  122 passed (122)
+      Tests  1748 passed (1748)
+===== @worm-print-platform/contract =====
+ Test Files  12 passed (12)
+      Tests  128 passed (128)
+===== @worm-print-platform/canvas =====
+ Test Files  64 passed (64)
+      Tests  583 passed (583)
+===== @worm-print-platform/render =====
+ Test Files  19 passed (19)
+      Tests  89 passed (89)
+===== @worm-print-platform/client =====
+ Test Files  33 passed (33)
+      Tests  250 passed (250)
+===== @worm-print-platform/plugin-export-pdf =====
+ Test Files  4 passed (4)
+      Tests  32 passed (32)
+===== @worm-print-platform/plugin-export-ofd =====
+ Test Files  2 passed (2)
+      Tests  28 passed (28)

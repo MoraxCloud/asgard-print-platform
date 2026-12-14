@@ -1,0 +1,13 @@
+{
+  "id": "product-architect",
+  "name": "产品规划架构师",
+  "purpose": "拆解任务、规划架构、按任务组建群聊并汇总产出",
+  "role": "main",
+  "agents": {
+    "allowed": ["claude", "codex", "opencode"],
+    "default": "codex"
+  },
+  "model": null,
+  "skills": [],
+  "soul": "SOUL.md"
+}

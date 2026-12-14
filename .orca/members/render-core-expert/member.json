@@ -1,0 +1,13 @@
+{
+  "id": "render-core-expert",
+  "name": "渲染核心专家",
+  "purpose": "讨论 packages/core、分页与渲染管线的方案取舍、代价与失败模式",
+  "role": "member",
+  "agents": {
+    "allowed": ["codex", "claude", "opencode"],
+    "default": "codex"
+  },
+  "model": null,
+  "skills": ["worm-print-platform-integration", "worm-print-units-standards"],
+  "soul": "SOUL.md"
+}

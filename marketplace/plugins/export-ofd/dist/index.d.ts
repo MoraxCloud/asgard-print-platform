@@ -1,8 +1,9 @@
-import { RenderedPage, CodeRenderer, ExportResult, FontIssue, ExportInput, PrintExportPlugin } from '@worm-print-platform/core';
+import { RenderedPage, FontPolicy, SystemFontProvider, CodeRenderer, ExportResult, FontIssue, ExportInput, PrintExportPlugin } from '@worm-print-platform/core';
+export { parseSvgVector } from '@worm-print-platform/core';
 
 /** 渲染模式：默认矢量（TextObject + PathObject），可选整页位图回退 */
 type OfdRenderMode = 'vector' | 'bitmap';
-type OfdFontIssueCode = FontIssue['code'] | 'FONT_LOAD_FAILED' | 'FONT_GLYPH_MISSING';
+type OfdFontIssueCode = FontIssue['code'] | 'FONT_LOAD_FAILED' | 'FONT_GLYPH_MISSING' | 'FONT_EMBED_FORBIDDEN';
 interface OfdFontIssue extends Omit<FontIssue, 'code'> {
     code: OfdFontIssueCode;
 }
@@ -13,7 +14,7 @@ declare class OfdFontValidationError extends Error {
     constructor(issues: readonly OfdFontIssue[], message?: string);
 }
 interface OfdExportWarning {
-    code: 'MISSING_GLYPH' | 'FONT_GLYPH_MISSING' | 'FONT_WEIGHT_MISSING' | 'FONT_ALIAS_CONFLICT' | 'FONT_NOT_EMBEDDED' | 'UNSUPPORTED_STYLE' | 'BITMAP_FALLBACK_USED' | 'BITMAP_RENDER_MISSING' | 'IMAGE_SKIPPED' | 'CHART_UNSUPPORTED';
+    code: 'MISSING_GLYPH' | 'FONT_GLYPH_MISSING' | 'FONT_WEIGHT_MISSING' | 'FONT_ALIAS_CONFLICT' | 'FONT_NOT_EMBEDDED' | 'UNSUPPORTED_STYLE' | 'BITMAP_FALLBACK_USED' | 'BITMAP_RENDER_MISSING' | 'IMAGE_SKIPPED' | 'IMAGE_FIT_APPROXIMATED' | 'CHART_UNSUPPORTED' | 'FONT_SYSTEM_FALLBACK' | 'DELTA_X_FALLBACK';
     fontFamily?: string;
     missingChars?: string[];
     elementId?: string;
@@ -62,6 +63,16 @@ interface OfdExportOptions {
     strictWeights?: boolean;
     /** 缺字时是否阻断导出（缺省 false 仅告警） */
     strictGlyphs?: boolean;
+    /**
+     * 字体解析策略：
+     * - 'online-only'：仅使用模板声明的在线字体
+     * - 'system-fallback'：缺少在线字体时使用渲染机已装字体
+     */
+    fontPolicy?: FontPolicy;
+    /** 系统字体提供者；Node 端可用 createNodeSystemFontProvider() 注入 */
+    systemFontProvider?: SystemFontProvider;
+    /** fontFamily 留空时的默认族名；缺省按全局兜底栈挑选本机已装字体 */
+    defaultFontFamily?: string;
     /** 条码/二维码 SVG 渲染器；提供后转为 OFD PathObject + TextObject 矢量对象 */
     codeRenderer?: CodeRenderer;
     /** 文档元数据 */
@@ -142,6 +153,10 @@ type DrawCommand = {
     yMm: number;
     widthMm: number;
     heightMm: number;
+    objectFit?: string;
+    objectPosition?: string;
+    /** 剪裁剪裁档的 transform 放大系数（100% 为 1） */
+    fitScale?: number;
     fontFamily?: string;
     rotationDeg?: number;
     opacity: number;
@@ -162,6 +177,15 @@ interface ProbedPage {
     widthMm: number;
     heightMm: number;
     commands: DrawCommand[];
+    /**
+     * 出纸转子：整页内容旋转角度与设计稿尺寸（mm）。
+     * 存在时 commands 已按设计稿坐标系探测，绘制端需把对象整体旋到出纸页面。
+     */
+    rotor?: {
+        angle: 90 | 180 | 270;
+        designWidthMm: number;
+        designHeightMm: number;
+    };
 }
 interface ProbeDocumentOptions {
     pagePaperMm?: ReadonlyArray<{
@@ -171,6 +195,31 @@ interface ProbeDocumentOptions {
     emitWarning?: (w: OfdExportWarning) => void;
 }
 declare function parseCssColor(raw?: string | null): RgbaColor | undefined;
+/**
+ * 把字符级横坐标（px）换算为相邻字符步进（mm），供 OFD TextCode 的 DeltaX 使用。
+ * Range 量测在极窄行距/特殊字形下仍可能给出非正步，这里兜底为正值，禁止输出 0/负数。
+ * @param fontSizePx 当前元素字号（px），所有正步都不可用时按一个码点宽度估计
+ * @param onFallback 发生兜底时回调一次，供调用方发告警
+ */
+declare function toCharAdvancesMm(charLeftsPx: readonly number[], fontSizePx: number, onFallback?: () => void): number[] | undefined;
+interface TextLineBox {
+    text: string;
+    leftPx: number;
+    topPx: number;
+    widthPx: number;
+    heightPx: number;
+    /**
+     * 逐字符横坐标（px，含行首字符），用于推导 OFD TextCode 的 DeltaX。
+     * 缺省表示当前环境拿不到字符级布局（如无 Range 布局能力），调用方不得虚构步进。
+     */
+    charLeftsPx?: number[];
+}
+declare function extractTextLineBoxes(textNode: Text, doc: Document, parentRect: {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+}): TextLineBox[];
 /** 探测宿主渲染的 HTML Document，提取逐页 OFD 矢量绘制指令（与 export-pdf 同口径） */
 declare function probeDocument(doc: Document, options?: ProbeDocumentOptions): ProbedPage[];
 
@@ -189,6 +238,9 @@ interface OfdMediaDef {
     id: number;
     format: 'PNG' | 'JPG';
     mediaFile: string;
+    /** 图片像素尺寸（读不出时为 undefined，绘制时退化为铺满）。 */
+    widthPx?: number;
+    heightPx?: number;
 }
 interface OfdTextObject {
     kind: 'text';
@@ -260,45 +312,6 @@ declare function buildDocumentResXml(medias: readonly OfdMediaDef[]): string;
 declare function buildSignaturesXml(): string;
 declare function buildPageContentXml(page: OfdPageModel): string;
 
-/**
- * 轻量 SVG 子集解析器（与 export-pdf 方案 A+ 同源契约）：
- * 支持 <g transform="translate" fill> 继承、<rect>、<path>、<text>（含 style 简写与 XML 实体），
- * 输出标准 OFD PathObject 与 TextObject 矢量对象。
- */
-
-interface ParsedSvgRect {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    fill?: string;
-}
-interface ParsedSvgPath {
-    d: string;
-    fill?: string;
-    stroke?: string;
-    strokeWidth?: number;
-    translateX?: number;
-    translateY?: number;
-}
-interface ParsedSvgText {
-    x: number;
-    y: number;
-    text: string;
-    fontSize: number;
-    fontFamily?: string;
-    textAnchor?: 'start' | 'middle' | 'end';
-    fill?: string;
-}
-interface ParsedSvgVector {
-    viewBoxWidth: number;
-    viewBoxHeight: number;
-    rects: ParsedSvgRect[];
-    paths: ParsedSvgPath[];
-    texts: ParsedSvgText[];
-}
-declare function parseSvgVector(svg: string): ParsedSvgVector | null;
-/** 将 SVG 子集转为 OFD PathObject 与 TextObject（全部以 mm 坐标落纸） */
 declare function svgToOfdObjects(svg: string, box: {
     xMm: number;
     yMm: number;
@@ -312,4 +325,4 @@ declare const exportOfdPlugin: PrintExportPlugin;
 /** 模块加载时自动注册到 core 全局导出插件注册表 */
 declare const disposeExportOfdPlugin: () => void;
 
-export { type DrawCommand, type FontGlyphChecker, OFD_NS, type OfdExportOptions, type OfdExportResult, type OfdExportWarning, type OfdFontAsset, OfdFontValidationError, type OfdRenderMode, PLUGIN_ID, PLUGIN_VERSION, type PageBitmapPayload, type PageBitmapRenderer, type ProbedPage, buildDocumentResXml, buildDocumentXml, buildOfdRootXml, buildPageContentXml, buildPublicResXml, buildSignaturesXml, disposeExportOfdPlugin, escapeXml, exportOfdPlugin, exportToOfd, fmtMm, parseCssColor, parseCssColorToRgb, parseSvgVector, probeDocument, resolveFontUrl, svgToOfdObjects };
+export { type DrawCommand, type FontGlyphChecker, OFD_NS, type OfdExportOptions, type OfdExportResult, type OfdExportWarning, type OfdFontAsset, OfdFontValidationError, type OfdRenderMode, PLUGIN_ID, PLUGIN_VERSION, type PageBitmapPayload, type PageBitmapRenderer, type ProbedPage, buildDocumentResXml, buildDocumentXml, buildOfdRootXml, buildPageContentXml, buildPublicResXml, buildSignaturesXml, disposeExportOfdPlugin, escapeXml, exportOfdPlugin, exportToOfd, extractTextLineBoxes, fmtMm, parseCssColor, parseCssColorToRgb, probeDocument, resolveFontUrl, svgToOfdObjects, toCharAdvancesMm };

@@ -1,0 +1,181 @@
+{
+  "unit": "mm",
+  "fonts": [
+    {
+      "family": "ZCOOL QingKe HuangYou",
+      "label": "站酷庆科黄油体",
+      "files": [
+        {
+          "weight": 400,
+          "url": "http://127.0.0.1:9331/@fs/Users/worm/worm-print-platform/demos/assets/fonts/ZCOOLQingKeHuangYou-Regular.ttf"
+        }
+      ]
+    }
+  ],
+  "paperSize": "A4",
+  "orientation": "portrait",
+  "margins": {
+    "top": 10,
+    "right": 10,
+    "bottom": 10,
+    "left": 10
+  },
+  "header": {
+    "height": 0,
+    "elements": []
+  },
+  "footer": {
+    "height": 0,
+    "elements": []
+  },
+  "elements": [
+    {
+      "id": "cb-a",
+      "type": "checkboxLabel",
+      "printElementType": {
+        "type": "checkboxLabel",
+        "title": "纯方框-勾"
+      },
+      "options": {
+        "fontFamily": "ZCOOL QingKe HuangYou",
+        "left": 20,
+        "top": 20,
+        "width": 8,
+        "height": 8,
+        "checked": true,
+        "checkedStyle": "check",
+        "checkedColor": "#e11d48",
+        "checkedLineWidth": 0.8,
+        "checkedPadding": 1,
+        "borderWidth": 0.75,
+        "borderColor": "#333"
+      }
+    },
+    {
+      "id": "cb-b",
+      "type": "checkboxLabel",
+      "printElementType": {
+        "type": "checkboxLabel",
+        "title": "纯方框-空"
+      },
+      "options": {
+        "fontFamily": "ZCOOL QingKe HuangYou",
+        "left": 40,
+        "top": 20,
+        "width": 8,
+        "height": 8,
+        "checked": false,
+        "borderWidth": 0.75,
+        "borderColor": "#333"
+      }
+    },
+    {
+      "id": "cb-c",
+      "type": "checkboxLabel",
+      "printElementType": {
+        "type": "checkboxLabel",
+        "title": "复合左-叉"
+      },
+      "options": {
+        "fontFamily": "ZCOOL QingKe HuangYou",
+        "left": 20,
+        "top": 40,
+        "width": 60,
+        "height": 8,
+        "checked": true,
+        "checkedStyle": "cross",
+        "labelPosition": "left",
+        "labelGap": 1.5,
+        "formatter": "左标签",
+        "fontSize": 10,
+        "borderWidth": 0.75,
+        "borderColor": "#333"
+      }
+    },
+    {
+      "id": "cb-d",
+      "type": "checkboxLabel",
+      "printElementType": {
+        "type": "checkboxLabel",
+        "title": "复合右-填"
+      },
+      "options": {
+        "fontFamily": "ZCOOL QingKe HuangYou",
+        "left": 20,
+        "top": 60,
+        "width": 60,
+        "height": 8,
+        "checked": "{1}",
+        "checkedStyle": "fill",
+        "checkedColor": "#2563eb",
+        "labelPosition": "right",
+        "labelGap": 2,
+        "formatter": "右标签",
+        "fontSize": 10,
+        "borderWidth": 0.75,
+        "borderColor": "#333",
+        "backgroundColor": "#fff7e6"
+      }
+    },
+    {
+      "id": "cb-e",
+      "type": "checkboxLabel",
+      "printElementType": {
+        "type": "checkboxLabel",
+        "title": "复合-空表达式"
+      },
+      "options": {
+        "fontFamily": "ZCOOL QingKe HuangYou",
+        "left": 20,
+        "top": 80,
+        "width": 60,
+        "height": 8,
+        "checked": "{0}",
+        "labelPosition": "right",
+        "formatter": "空表达式",
+        "fontSize": 10,
+        "borderWidth": 0.75,
+        "borderColor": "#333"
+      }
+    },
+    {
+      "id": "cb-f",
+      "type": "checkboxLabel",
+      "printElementType": {
+        "type": "checkboxLabel",
+        "title": "无边框-背景"
+      },
+      "options": {
+        "fontFamily": "ZCOOL QingKe HuangYou",
+        "left": 20,
+        "top": 100,
+        "width": 8,
+        "height": 8,
+        "checked": true,
+        "borderStyle": "none",
+        "borderWidth": 0.75,
+        "backgroundColor": "#fde68a"
+      }
+    },
+    {
+      "id": "cb-g",
+      "type": "checkboxLabel",
+      "printElementType": {
+        "type": "checkboxLabel",
+        "title": "退化内边距"
+      },
+      "options": {
+        "fontFamily": "ZCOOL QingKe HuangYou",
+        "left": 40,
+        "top": 100,
+        "width": 8,
+        "height": 8,
+        "checked": true,
+        "checkedPadding": 4,
+        "checkedLineWidth": 0.6,
+        "borderWidth": 0.75,
+        "borderColor": "#333"
+      }
+    }
+  ]
+}

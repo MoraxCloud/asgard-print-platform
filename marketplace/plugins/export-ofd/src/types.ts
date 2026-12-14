@@ -1,9 +1,9 @@
-import type { CodeRenderer, ExportResult, FontIssue, RenderedPage } from '@worm-print-platform/core'
+import type { CodeRenderer, ExportResult, FontIssue, FontPolicy, RenderedPage, SystemFontProvider } from '@worm-print-platform/core'
 
 /** 渲染模式：默认矢量（TextObject + PathObject），可选整页位图回退 */
 export type OfdRenderMode = 'vector' | 'bitmap'
 
-export type OfdFontIssueCode = FontIssue['code'] | 'FONT_LOAD_FAILED' | 'FONT_GLYPH_MISSING'
+export type OfdFontIssueCode = FontIssue['code'] | 'FONT_LOAD_FAILED' | 'FONT_GLYPH_MISSING' | 'FONT_EMBED_FORBIDDEN'
 
 export interface OfdFontIssue extends Omit<FontIssue, 'code'> {
   code: OfdFontIssueCode
@@ -35,7 +35,10 @@ export interface OfdExportWarning {
     | 'BITMAP_FALLBACK_USED'
     | 'BITMAP_RENDER_MISSING'
     | 'IMAGE_SKIPPED'
+    | 'IMAGE_FIT_APPROXIMATED'
     | 'CHART_UNSUPPORTED'
+    | 'FONT_SYSTEM_FALLBACK'
+    | 'DELTA_X_FALLBACK'
   fontFamily?: string
   missingChars?: string[]
   elementId?: string
@@ -88,6 +91,16 @@ export interface OfdExportOptions {
   strictWeights?: boolean
   /** 缺字时是否阻断导出（缺省 false 仅告警） */
   strictGlyphs?: boolean
+  /**
+   * 字体解析策略：
+   * - 'online-only'：仅使用模板声明的在线字体
+   * - 'system-fallback'：缺少在线字体时使用渲染机已装字体
+   */
+  fontPolicy?: FontPolicy
+  /** 系统字体提供者；Node 端可用 createNodeSystemFontProvider() 注入 */
+  systemFontProvider?: SystemFontProvider
+  /** fontFamily 留空时的默认族名；缺省按全局兜底栈挑选本机已装字体 */
+  defaultFontFamily?: string
   /** 条码/二维码 SVG 渲染器；提供后转为 OFD PathObject + TextObject 矢量对象 */
   codeRenderer?: CodeRenderer
   /** 文档元数据 */

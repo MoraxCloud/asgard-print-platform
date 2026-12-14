@@ -2,15 +2,17 @@ import type {
   CodeRenderer,
   ExportResult,
   FontIssue,
+  FontPolicy,
   MultiPageTemplateData,
   PrintTemplateData,
+  SystemFontProvider,
 } from '@worm-print-platform/core'
 
 /** 输出纸张模式：按模板纸张裁切 / 按 A4 拼版 */
 export type PdfLayoutMode = 'crop' | 'a4-tile'
 
 /** 插件额外的字体问题码：核心只负责声明校验，加载/字形覆盖失败由导出阶段产生 */
-export type PdfFontIssueCode = FontIssue['code'] | 'FONT_LOAD_FAILED' | 'FONT_GLYPH_MISSING'
+export type PdfFontIssueCode = FontIssue['code'] | 'FONT_LOAD_FAILED' | 'FONT_GLYPH_MISSING' | 'FONT_EMBED_FORBIDDEN'
 
 export interface PdfFontIssue extends Omit<FontIssue, 'code'> {
   code: PdfFontIssueCode
@@ -37,6 +39,7 @@ export interface PdfExportWarning {
     | 'FONT_WEIGHT_MISSING'
     | 'FONT_ALIAS_CONFLICT'
     | 'FONT_GLYPH_MISSING'
+    | 'FONT_SYSTEM_FALLBACK'
     | 'CODE_RENDER_FAILED'
     | 'IMAGE_UNSUPPORTED'
     | 'CHART_UNSUPPORTED'
@@ -77,6 +80,16 @@ export interface PdfExportOptions {
   fonts?: Record<string, Uint8Array | ArrayBuffer>
   /** 自定义字体 URL 加载器（缺省使用 fetch） */
   fontLoader?: FontBytesLoader
+  /**
+   * 字体解析策略：
+   * - 'online-only'：仅使用模板声明的在线字体（严格三端一致，缺省）
+   * - 'system-fallback'：缺少在线字体时使用渲染机已装字体
+   */
+  fontPolicy?: FontPolicy
+  /** 系统字体提供者；Node 端可用 createNodeSystemFontProvider() 注入 */
+  systemFontProvider?: SystemFontProvider
+  /** fontFamily 留空时的默认族名；缺省按全局兜底栈挑选本机已装字体 */
+  defaultFontFamily?: string
   /** 条码/二维码 SVG 渲染器；提供后以矢量路径写入 PDF */
   codeRenderer?: CodeRenderer
   /** 可选自定义 HTML→PDF 钩子（如 Electron/Playwright 引擎）；字体校验通过后直接接管出图 */

@@ -8,7 +8,7 @@ import { createPdfLibFontkit } from '../fontkit-adapter.js'
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../..')
 const CJK_FONT_BYTES = new Uint8Array(
-  readFileSync(resolve(REPO_ROOT, 'demos/apps/vue3/public/fonts/MaShanZheng-Regular.ttf')),
+  readFileSync(resolve(REPO_ROOT, 'demos/assets/fonts/MaShanZheng-Regular.ttf')),
 )
 
 /** 从已保存的 PDF 中取出 FontFile2 字体程序（pdf-lib 解析后 contents 已解压） */

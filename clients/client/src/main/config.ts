@@ -9,6 +9,8 @@ export interface AppConfig {
   /** 监听端口；默认 17521，启动时若被占用自动递增（实际端口见运行态） */
   port: number
   autoStart: boolean
+  /** 是否已在首次启动时就开机自启授权询问过用户；只问一次 */
+  autoStartPrompted: boolean
   logLevel: LogLevel
   /** 排查用：保留每次打印生成的 PDF（默认关闭，打印完即删） */
   keepGeneratedPdf: boolean
@@ -28,7 +30,9 @@ export interface AppConfig {
 
 export const DEFAULT_CONFIG: AppConfig = {
   port: 17521,
-  autoStart: false,
+  // 安装后默认开启开机自启；无系统权限时首次启动再询问用户授权
+  autoStart: true,
+  autoStartPrompted: false,
   logLevel: 'info',
   keepGeneratedPdf: false,
   pdfOutputDir: '',
@@ -41,6 +45,11 @@ export const DEFAULT_CONFIG: AppConfig = {
 }
 
 const LOG_LEVELS: readonly LogLevel[] = ['debug', 'info', 'warn', 'error']
+
+/** 布尔字段：仅接受 boolean，其余（含缺字段）回退默认 */
+function parseBool(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback
+}
 
 /** 校验是否为 http(s) Origin（白名单项）；'x' 这类非 URL 或非 http 协议一律拒绝 */
 function isValidHttpOrigin(value: string): boolean {
@@ -76,7 +85,8 @@ export function parseConfig(raw: unknown): AppConfig {
     : []
   return {
     port,
-    autoStart: src.autoStart === true,
+    autoStart: parseBool(src.autoStart, DEFAULT_CONFIG.autoStart),
+    autoStartPrompted: parseBool(src.autoStartPrompted, DEFAULT_CONFIG.autoStartPrompted),
     logLevel,
     keepGeneratedPdf: src.keepGeneratedPdf === true,
     pdfOutputDir: typeof src.pdfOutputDir === 'string' ? src.pdfOutputDir.trim() : DEFAULT_CONFIG.pdfOutputDir,

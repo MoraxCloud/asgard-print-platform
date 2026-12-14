@@ -129,6 +129,7 @@ export function renderFontSelect(opts: FontSelectOptions): HTMLElement {
   wrap.className = 'font-select'
   const input = document.createElement('input')
   input.className = 'pd-input font-select-input'
+  input.dataset.focusKey = `font-select:${opts.id}`
   input.type = 'text'
   input.setAttribute('role', 'combobox')
   input.setAttribute('aria-autocomplete', 'list')

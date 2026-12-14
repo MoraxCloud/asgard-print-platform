@@ -4,9 +4,10 @@
 // 缩放口径：wrapper 用缩放后像素尺寸占位，纸张本体 width/height 用 mm + transform: scale(s)。
 import { tr, trG } from './controls.js'
 import { getPaperDimensions, mmToPx, resolveWatermarkLayout } from '@worm-print-platform/core'
+import { computeUnionRect, RESIZE_POINTS } from '@worm-print-platform/core/designer'
 import type { AlignLine, RuntimeElement, TemplateData } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
-import { renderDesignElement } from './elements'
+import { positionLabel, renderDesignElement } from './elements'
 import type { ShellCtx } from './controls'
 import type { RulerGeom } from './ruler'
 
@@ -89,7 +90,40 @@ function zoneLayer(ctx: ShellCtx, ui: CanvasUI, zone: 'header' | 'content' | 'fo
   const s = ctx.store
   const children: unknown[] = []
   if (zone !== 'content') children.push(h('span', { class: 'zone-label', text: zone === 'header' ? tr(ctx, 'canvas.k11') : tr(ctx, 'canvas.k12') }))
-  children.push(...els.map(el => renderDesignElement(ctx, el)))
+  const selectedInZone = els.filter(el => s.selectedIds.has(el.id) && !el.options.locked)
+  const selectedInZoneIds = new Set(selectedInZone.map(e => e.id))
+  const hasMultiBox = selectedInZone.length >= 2
+  children.push(...els.map(el => renderDesignElement(ctx, el, hasMultiBox && selectedInZoneIds.has(el.id))))
+  if (hasMultiBox) {
+    const unionBox = computeUnionRect(selectedInZone.map(e => e.options))
+    if (unionBox) {
+      children.push(h('div', {
+        class: 'multi-select-box',
+        dataset: { multiSelectZone: zone },
+        style: {
+          position: 'absolute',
+          left: `${unionBox.left}mm`,
+          top: `${unionBox.top}mm`,
+          width: `${unionBox.width}mm`,
+          height: `${unionBox.height}mm`,
+          border: '1px dashed var(--pd-accent, #165DFF)',
+          boxSizing: 'border-box',
+          pointerEvents: 'none',
+          zIndex: '999',
+        },
+      }, [
+        h('div', { class: 'resize-handles' }, RESIZE_POINTS.map((p: string) => h('div', {
+          class: `resize-handle handle-${p}`,
+          style: { pointerEvents: 'auto' },
+          dataset: { point: p, multiResize: zone },
+          onMousedown: (ev: Event) => ctx.fire('multi-resize-start', { event: ev as MouseEvent, zone, point: p }),
+        }))),
+        h('div', { class: 'selected-indicator' }, [
+          h('div', { class: 'position-label multi-position-label', text: positionLabel(unionBox) }),
+        ]),
+      ]))
+    }
+  }
   if (zone !== 'content') {
     const dir = zone === 'header' ? 'bottom' : 'top'
     children.push(h('div', {

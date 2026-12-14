@@ -47,6 +47,8 @@ function applyFontPreference(bound: TemplateData, job: PrintJob): void {
   }
   const issues = collectFontIssues(bound, {
     fontBaseUrl: job.fontBaseUrl ?? job.baseUrl,
+    fontPolicy: job.fontPolicy,
+    availableSystemFonts: job.installedFontFamilies,
   })
   const blocking = issues.filter(i => isBlockingFontIssue(i))
   if (blocking.length > 0) {

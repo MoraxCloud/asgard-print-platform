@@ -20,6 +20,7 @@ import {
 } from '../print/fonts.js'
 import { getPaperDimensions, isContinuousPaper, getOutputRotationAngle } from './types.js'
 import { buildPageCss, elementPositionStyle, mm } from './css-builder.js'
+import { resolveElementZIndex } from './fixed-layer.js'
 import { elementMarginCss, resolveElementBoxes, resolveElementMargins } from './element-margin.js'
 import {
   cellFitCapMm,
@@ -60,6 +61,31 @@ import { resolveElementRotation } from './rotation.js'
 import { assetSpecKey } from '../print/assets.js'
 import { getElementPlugin } from '../designer/element-plugin-registry.js'
 import { resolveAssetUrl } from './asset-url.js'
+import {
+  contentPaddingCss,
+  hasContentPadding,
+  resolveContentPadding,
+} from './element-padding.js'
+import {
+  isCheckedValue,
+  isCheckboxSizeOverridden,
+  resolveCheckboxBoxSizeFromOptions,
+  resolveCheckboxBoxStyle,
+  resolveCheckboxGeometry,
+  resolveCheckboxLabelLayout,
+  resolveCheckboxSvgSpec,
+  resolveLabelCheckboxEdgeMm,
+  CHECKBOX_LABEL_DEFAULT_VERTICAL_ALIGN,
+  resolveCheckboxAutoWidthFixedMm,
+} from './checkbox.js'
+import {
+  normalizeAutoWidthLabel,
+  resolveTextAutoWidthFixedMm,
+  resolveElementAutoWidthMm,
+} from './auto-width.js'
+import { truncateTextToWidthMm } from './text-width.js'
+import { normalizeFontWeight } from '../print/fonts.js'
+import { resolveElementType } from '../designer/utils/element-type.js'
 
 /** 渲染上下文：贯穿两遍渲染的可选依赖 */
 export interface RenderCtx {
@@ -339,7 +365,16 @@ function withPageNumbers(template: TemplateData, vars: PageVars): TemplateData {
   const mapEl = (el: TemplateElement): TemplateElement => {
     const raw = el.options?.rawFormatter
     if (typeof raw !== 'string') return el
-    return { ...el, options: { ...el.options, formatter: evaluateTemplate(raw, context) } }
+    const formatter = evaluateTemplate(raw, context)
+    const next: TemplateElement = { ...el, options: { ...el.options, formatter } }
+    // 自动宽度（§5.2）：页码标签按本页求值内容重算实际宽度；空内容保留原宽。
+    const type = resolveElementType(next)
+    if (next.options.autoWidth === true && (type === 'checkboxLabel' || type === 'text')) {
+      const label = String(next.options.formatter ?? next.options.testData ?? '')
+      const width = resolveElementAutoWidthMm(next, label)
+      if (width !== null) next.options.width = width
+    }
+    return next
   }
   const mapArea = (area: TemplateData['header']) =>
     area ? { ...area, elements: (area.elements ?? []).map(mapEl) } : area
@@ -364,7 +399,10 @@ function templateReferencesPageNumbers(template: TemplateData): boolean {
 function resolveCellContent(cell: RenderCell, ctx?: RenderCtx): string {
   const raw = cell.rawFormatter
   if (typeof raw === 'string' && raw !== '' && ctx?.pageVars) {
-    return evaluateTemplate(raw, pageVarsContext(ctx.pageVars))
+    const vars = ctx.pageVars
+    return evaluateTemplate(raw, cell.gridContext
+      ? { ...cell.gridContext, pageIndex: vars.pageIndex, totalPages: vars.totalPages }
+      : pageVarsContext(vars))
   }
   return cell.content
 }
@@ -481,6 +519,46 @@ function fitAttrs(fit: string, key: string, baseFontSizePt: number, opts: Record
   return ` data-fit="shrink" data-fit-key="${esc(key)}" data-fit-base="${baseFontSizePt}" data-fit-min="${min}"`
 }
 
+/** 复选框数值落纸：最多 3 位小数，避免浮点噪声进入内联样式/属性 */
+function checkboxNumber(value: number): string {
+  return String(Number(value.toFixed(3)))
+}
+
+function checkboxMm(value: number): string {
+  return `${checkboxNumber(value)}mm`
+}
+
+/**
+ * 勾选图形的 SVG 子集：只用 path/rect，stroke/stroke-width 写成标签属性，
+ * OFD 的 SVG 解析器才认（见 export-ofd svg-vector）。S <= 0 或未勾选时返回空串。
+ */
+function checkboxSvgMarkup(
+  variant: 'box' | 'label',
+  opts: Record<string, any>,
+  boxEdgeMm: number,
+): string {
+  const geometry = resolveCheckboxGeometry({
+    variant,
+    width: boxEdgeMm,
+    height: boxEdgeMm,
+    boxEdgeMm,
+    checkedPadding: typeof opts.checkedPadding === 'number' ? opts.checkedPadding : 0.6,
+    checkedLineWidth: typeof opts.checkedLineWidth === 'number' ? opts.checkedLineWidth : 0.6,
+  })
+  if (!geometry.ok || !isCheckedValue(opts.checked)) return ''
+  const spec = resolveCheckboxSvgSpec({
+    checkedStyle: opts.checkedStyle,
+    checkedColor: opts.checkedColor,
+    strokeWidth: geometry.strokeWidth,
+  })
+  const size = checkboxMm(geometry.sizeMm)
+  const open = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="${size}" height="${size}" style="display:block;flex:none;">`
+  if (spec.kind === 'rect') {
+    return `${open}<rect x="0" y="0" width="100" height="100" fill="${spec.fill}"></rect></svg>`
+  }
+  return `${open}<path d="${spec.d}" fill="none" stroke="${spec.stroke}" stroke-width="${checkboxNumber(spec.strokeWidth)}" stroke-linecap="round"></path></svg>`
+}
+
 function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?: string, overrideTop?: number, ctx?: RenderCtx): string {
   const opts = el.options ?? {}
   const left = opts.left ?? 0
@@ -494,7 +572,7 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
   // 自适应行高：不写死高度（两趟一致），盒子由内容撑开——
   // 实测高度即内容高度，分页与连续纸探针才能拿到真实占位；设计高度仍作为分页下限保留
   const fitHeight = fit === 'autoHeight' || dynamicFlow ? undefined : height
-  const baseStyle = containerStyle ?? elementPositionStyle(left, top, width, fitHeight, opts.zIndex, opts)
+  const baseStyle = containerStyle ?? elementPositionStyle(left, top, width, fitHeight, resolveElementZIndex(opts), opts)
   // 元素级边框统一追加（rect/oval/hline/vline/table 由 resolveElementBorder 排除，不双重边框）；
   // 先整圈后逐边，CSS 后者覆盖前者
   const elBorders = resolveElementBorder(type, opts)
@@ -507,6 +585,13 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
       const e = elBorders.edges[side]
       if (e) style += `border-${side}:${e.borderWidth} ${e.borderStyle} ${e.borderColor};`
     }
+  }
+  // 内容内边距只服务「框内有内容」的文本类与复选框；形状/条码/图片等不消费（quietZone 或 fit 自行留白）
+  const contentPadding = type === 'text' || type === 'longText' || type === 'checkboxLabel'
+    ? resolveContentPadding(opts)
+    : undefined
+  if (contentPadding && hasContentPadding(contentPadding)) {
+    style += `padding:${contentPaddingCss(contentPadding)};`
   }
   // 元素级旋转：测量趟不转（实测高须是设计盒高，分页才不假溢出）。
   // 用 CSS 独立属性 rotate（绕默认 transform-origin 即盒中心），不占 style.transform——设计器拖拽写 transform，两者互不覆盖。
@@ -553,6 +638,90 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
       return `<div class="print-element" style="${style};border:${opts.borderWidth || 1}pt ${opts.borderStyle || 'solid'} ${opts.borderColor || '#333'};"${measureAttr}></div>`
     case 'oval':
       return `<div class="print-element" style="${style};border:${opts.borderWidth || 1}pt ${opts.borderStyle || 'solid'} ${opts.borderColor || '#333'};border-radius:50%;"${measureAttr}></div>`
+    case 'checkboxLabel': {
+      const autoWidth = opts.autoWidth === true
+      const labelRaw = String(opts.formatter ?? opts.testData ?? '')
+      // 自动模式：内容归一化后用于排版/截断；非自动保持原文逐字不变。
+      const label = autoWidth ? normalizeAutoWidthLabel(labelRaw) : labelRaw
+      const box = resolveCheckboxBoxStyle(opts)
+      // 纯方框模式：标签为空（含纯空白）时元素盒就是方框；元素边框/背景落外层，方框边框/圆角/背景按尺寸策略落位
+      if (label.trim() === '') {
+        const overridden = isCheckboxSizeOverridden(opts)
+        // 边长单点在 core：显式 mm > 跟随字号 > 旧口径（元素盒短边）
+        const edgeMm = resolveCheckboxBoxSizeFromOptions('box', opts).edgeMm
+        const radiusCss = `border-radius:${box.borderRadius};`
+        let outerStyle = `${style}box-sizing:border-box;display:flex;align-items:center;justify-content:center;`
+        // 有元素边框或内边距时方框必须下沉内层：外层承载元素边框/背景/内边距，避免同一 div 上两圈 border 互相覆盖
+        const sink = overridden || elBorders !== null || (contentPadding !== undefined && hasContentPadding(contentPadding))
+        const svg = checkboxSvgMarkup('box', opts, edgeMm)
+        if (!sink) {
+          // 旧口径：元素盒就是方框，边框/圆角/背景/勾全部落外层，与改前逐字一致
+          if (box.border) outerStyle += `border:${box.border};`
+          outerStyle += radiusCss
+          const bg = box.backgroundColor || opts.backgroundColor
+          if (bg) outerStyle += `background-color:${bg};`
+          return `<div class="print-element" style="${outerStyle}"${measureAttr}>${svg}</div>`
+        }
+        // 下沉：外层铺元素背景并居中，方框边框/圆角/背景落在 edgeMm 正方形上
+        if (opts.backgroundColor) outerStyle += `background-color:${opts.backgroundColor};`
+        const innerStyle = `width:${checkboxMm(edgeMm)};height:${checkboxMm(edgeMm)};`
+          + 'box-sizing:border-box;display:flex;align-items:center;justify-content:center;'
+          + (box.border ? `border:${box.border};` : '') + radiusCss
+          + (box.backgroundColor ? `background-color:${box.backgroundColor};` : '')
+        return `<div class="print-element" style="${outerStyle}"${measureAttr}><div style="${innerStyle}">${svg}</div></div>`
+      }
+      // 复合模式：外层铺元素背景；方框是内层 edgeMm×edgeMm 的 div（垂直由外层居中），标签占剩余宽度
+      const layout = resolveCheckboxLabelLayout({
+        width,
+        height: height ?? 0,
+        label,
+        labelGap: opts.labelGap,
+        labelPosition: opts.labelPosition,
+        boxEdgeMm: resolveLabelCheckboxEdgeMm(opts),
+      })
+      const boxStyle = [
+        `width:${checkboxMm(layout.boxSize)}`,
+        `height:${checkboxMm(layout.boxSize)}`,
+        'flex:none',
+        'box-sizing:border-box',
+        'display:flex',
+        'align-items:center',
+        'justify-content:center',
+        box.border ? `border:${box.border}` : '',
+        `border-radius:${box.borderRadius}`,
+        box.backgroundColor ? `background-color:${box.backgroundColor}` : '',
+      ].filter(Boolean).join(';') + ';'
+      const gap = layout.gap
+      // 自动模式：可见文本由 Core 按真实内容盒宽截断（§6.1），样式强制单行、跳过 fit。
+      let visibleLabel = label
+      let autoLabelStyle = ''
+      let autoFitAttr = fitAttr
+      if (autoWidth) {
+        const boxFixedMm = resolveCheckboxAutoWidthFixedMm(opts, label)
+        const labelWidthMm = Math.max(0, width - boxFixedMm)
+        const weight = normalizeFontWeight(opts.fontWeight)
+        visibleLabel = truncateTextToWidthMm(label, labelWidthMm, opts.fontSize ?? 12, {
+          bold: weight >= 600,
+          letterSpacingPt: typeof opts.letterSpacing === 'number' && Number.isFinite(opts.letterSpacing) ? opts.letterSpacing : 0,
+        }).text
+        autoLabelStyle = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
+        autoFitAttr = ''
+      }
+      // 标签与文本同口径吃全套文字样式；垂直对齐缺省「中」保持存量居中外观，
+      // 撑满盒高 + 自裁剪让 shrink 测量趟能判溢出（data-fit 标记落在标签而非外层 flex 容器）
+      const labelStyle = [
+        textStyle({ ...opts, verticalAlign: opts.verticalAlign ?? CHECKBOX_LABEL_DEFAULT_VERTICAL_ALIGN, backgroundColor: undefined }, undefined, ctx?.fonts),
+        autoWidth ? autoLabelStyle : whiteSpaceStyle(opts),
+        autoWidth ? '' : elementFitStyle(fit, opts),
+        'flex:1;min-width:0;align-self:stretch;overflow:hidden;',
+        layout.order[0] === 'box' ? `margin-left:${checkboxMm(gap)};` : `margin-right:${checkboxMm(gap)};`,
+      ].join('')
+      const boxHtml = `<div class="print-checkbox-box" style="${boxStyle}">${checkboxSvgMarkup('label', opts, layout.boxSize)}</div>`
+      const labelHtml = `<div class="print-checkbox-label-text" style="${labelStyle}"${autoFitAttr}>${esc(visibleLabel)}</div>`
+      const children = layout.order[0] === 'box' ? boxHtml + labelHtml : labelHtml + boxHtml
+      const outerStyle = `${style}box-sizing:border-box;display:flex;align-items:center;${opts.backgroundColor ? `background-color:${opts.backgroundColor};` : ''}`
+      return `<div class="print-element" style="${outerStyle}"${measureAttr}>${children}</div>`
+    }
     case 'longText':
       return `<div class="print-element" style="${style}${textStyle(opts, '1.5', ctx?.fonts)}${indentStyle(opts)}${whiteSpaceStyle(opts)}${elementFitStyle(fit, opts)}"${measureAttr}${fitAttr}>${esc(opts.formatter ?? opts.testData ?? '')}</div>`
     case 'flowList': {
@@ -618,7 +787,28 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
         }
       }
       // 普通文本（text）与未单列的类型都走这里：判据只在显式打开新档时出声明，缺省逐字不变
-      return `<div class="print-element" style="${style}${textStyle(opts, undefined, ctx?.fonts)}${whiteSpaceStyle(opts)}${elementFitStyle(fit, opts)}"${measureAttr}${fitAttr}>${esc(opts.formatter ?? opts.testData ?? '')}</div>`
+      const rawText = String(opts.formatter ?? opts.testData ?? '')
+      const isTextType = type === 'text'
+      let visibleText = rawText
+      let textAutoStyle = ''
+      let textAutoFitAttr = fitAttr
+      let textAutoApplied = false
+      if (opts.autoWidth === true && isTextType) {
+        const label = normalizeAutoWidthLabel(rawText)
+        if (label) {
+          const fixedMm = resolveTextAutoWidthFixedMm(opts)
+          const labelWidthMm = Math.max(0, width - fixedMm)
+          const weight = normalizeFontWeight(opts.fontWeight)
+          visibleText = truncateTextToWidthMm(label, labelWidthMm, opts.fontSize ?? 12, {
+            bold: weight >= 600,
+            letterSpacingPt: typeof opts.letterSpacing === 'number' && Number.isFinite(opts.letterSpacing) ? opts.letterSpacing : 0,
+          }).text
+          textAutoStyle = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
+          textAutoFitAttr = ''
+          textAutoApplied = true
+        }
+      }
+      return `<div class="print-element" style="${style}${textStyle(opts, undefined, ctx?.fonts)}${textAutoApplied ? textAutoStyle : whiteSpaceStyle(opts)}${textAutoApplied ? '' : elementFitStyle(fit, opts)}"${measureAttr}${textAutoFitAttr}>${esc(visibleText)}</div>`
     }
   }
 }
@@ -707,7 +897,7 @@ function renderFlowListSlice(el: TemplateElement, section: PageSection, ctx?: Re
     section.renderTop ?? opts.top ?? 0,
     opts.width ?? 100,
     undefined,
-    opts.zIndex,
+    resolveElementZIndex(opts),
     opts,
   )
   const columns = resolveFlowColumns(opts.flowColumns)
@@ -893,7 +1083,10 @@ function renderMatrixRows(
         const span = `${rowspan > 1 ? ` rowspan="${rowspan}"` : ''}${cell.colspan > 1 ? ` colspan="${cell.colspan}"` : ''}`
         const colIndex = ci
         let inner: string
-        if (cell.cellType === 'barcode' || cell.cellType === 'qrcode') {
+        const grid = opts._gridBlank && row.type === 'data'
+        if (grid && !cell.content && !cell.rawFormatter) {
+          inner = ''
+        } else if (cell.cellType === 'barcode' || cell.cellType === 'qrcode') {
           // 单元格码值：外框负责居中与裁剪；条形码尺寸由渲染器结算后内联，二维码走 <img>
           const codeValue = resolveCellContent(cell, ctx)
           inner = `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;">${codeImgHtml(codeValue, cell.cellType as 'barcode' | 'qrcode', cell, {
@@ -924,6 +1117,9 @@ function renderMatrixRows(
           inner = `<div style="width:100%;${boxHeight};display:flex;align-items:center;justify-content:center;overflow:hidden;"><img src="${esc(src)}" style="${imgBox}object-fit:${fit};${cropStyle(fit, cell.fitScale, cell.objectPosition)}${maxWidth}${maxHeight}display:block;" /></div>`
         } else {
           inner = renderTextCellInner(renderRows, r, colIndex, ec, opts, fitOwner, defaultPadding, ctx)
+        }
+        if (grid && cell.cellType && cell.cellType !== 'text' && inner) {
+          inner = `<div style="height:${cellFitCapMm(renderRows, r, ec, defaultPadding)}mm;overflow:hidden">${inner}</div>`
         }
         return `<td${span} style="${matrixCellStyle(cell, opts, ctx?.fonts)}">${inner}</td>`
       })
@@ -988,7 +1184,7 @@ function renderTableElement(
   overrideTop?: number,
 ): string {
   const opts = el.options
-  const style = elementPositionStyle(opts.left ?? 0, overrideTop ?? opts.top ?? 0, opts.width ?? 100, undefined, opts.zIndex, opts)
+  const style = elementPositionStyle(opts.left ?? 0, overrideTop ?? opts.top ?? 0, opts.width ?? 100, undefined, resolveElementZIndex(opts), opts)
   const renderRows: RenderRow[] = opts._renderRows ?? []
   const bodyHtml = renderMatrixRows(renderRows, 0, renderRows.length, opts, isMeasure, ctx, { elementId: el.id, kind: 'b' })
   return `<div class="print-element" style="${style};overflow:visible;"${measureAttr}>
@@ -999,7 +1195,7 @@ function renderTableElement(
 function renderTableSlice(el: TemplateElement, section: PageSection, ctx?: RenderCtx): string {
   const opts = el.options
   // 续片在本页内容区从页顶(0)开始，首片用设计 top
-  const style = elementPositionStyle(opts.left ?? 0, section.renderTop ?? opts.top ?? 0, opts.width ?? 100, undefined, opts.zIndex, opts)
+  const style = elementPositionStyle(opts.left ?? 0, section.renderTop ?? opts.top ?? 0, opts.width ?? 100, undefined, resolveElementZIndex(opts), opts)
   const renderRows: RenderRow[] = opts._renderRows ?? []
   const startRow = section.startRow ?? 0
   const endRow = section.endRow ?? renderRows.length

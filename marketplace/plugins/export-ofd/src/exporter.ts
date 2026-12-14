@@ -3,15 +3,32 @@ import {
   bindData,
   collectFontIssues,
   composeContinuousHeight,
+  escapeCssString,
+  FALLBACK_FONT_STACK,
   generateHtml,
+  getElementPlugin,
   getPaperDimensions,
   isBlockingFontIssue,
+  isCheckboxSizeOverridden,
+  isCheckedValue,
   isContinuousPaper,
+  isSfntEmbeddingAllowed,
   mergeFontDeclarations,
   mergeHostAndTemplateFonts,
   normalizeFontQuery,
   normalizeTemplate,
   paginate,
+  pickDefaultSystemFontFamily,
+  resolveCheckboxBoxSizeFromOptions,
+  resolveCheckboxGeometry,
+  resolveCheckboxLabelLayout,
+  resolveCheckboxSvgSpec,
+  resolveContentPadding,
+  normalizeAutoWidthLabel,
+  normalizeFontWeight,
+  elementBorderSideMm,
+  truncateTextToWidthMm,
+  resolveEmbeddableSystemFontFamily,
   resolveFontDeclaration,
   selectNearestFontFile,
   type ExportInput,
@@ -23,6 +40,7 @@ import {
   type PrintTemplateElement,
 } from '@worm-print-platform/core'
 import { t } from '@worm-print-platform/core/i18n'
+import { fitImageRect, pixelsToMm } from '@worm-print-platform/core'
 import {
   mountHiddenIframe,
   parseCssColor,
@@ -33,6 +51,8 @@ import {
 } from './dom-probe.js'
 import {
   buildCenterRotationCtm,
+  buildRotorObjectTransform,
+  composeOfdCtm,
   buildDocumentResXml,
   buildDocumentXml,
   buildOfdRootXml,
@@ -58,6 +78,7 @@ import {
   type OfdFontIssue,
 } from './types.js'
 import { ptToMm } from './units.js'
+import { readImagePixelSize } from './image-size.js'
 
 const OFD_MIME = 'application/ofd'
 
@@ -79,6 +100,26 @@ function isChartElement(type: string, options: Record<string, unknown>): boolean
 function normalizeFilename(raw?: string, templateName?: string): string {
   const base = (raw?.trim() || templateName?.trim() || 'document').replace(/[\\/:*?"<>|]/g, '_')
   return base.toLowerCase().endsWith('.ofd') ? base : `${base}.ofd`
+}
+
+/** 模板声明的首个字体族：system-fallback 下空 fontFamily 的默认族。 */
+function firstTemplateFontFamily(template: ExportInput['template']): string | undefined {
+  const items = Array.isArray(template) ? template : [template]
+  for (const item of items) {
+    const pages = Array.isArray(item?.pages) && item.pages.length > 0 ? item.pages : [item]
+    for (const page of pages) {
+      const family = page?.fonts?.find((font: PrintFontDeclaration) => typeof font?.family === 'string' && font.family.trim())?.family
+      if (family) return family.trim()
+    }
+  }
+  return undefined
+}
+
+/** 注入实测 iframe 的根字体族：空 fontFamily 元素的测量字体与绘制字体保持一致。 */
+function defaultFontRootCss(family: string | undefined): string {
+  if (!family) return ''
+  const escaped = escapeCssString(family)
+  return `.print-page, .print-sheet { font-family: "${escaped}", ${FALLBACK_FONT_STACK.join(', ')}; }`
 }
 
 function toUint8Array(data: Uint8Array | ArrayBuffer): Uint8Array {
@@ -174,9 +215,16 @@ class OfdResourceContext {
   private readonly declarations: readonly PrintFontDeclaration[]
   private readonly warnedGlyphKeys = new Set<string>()
   private readonly mediaCache = new Map<string, { kind: 'image'; def: OfdMediaDef } | { kind: 'svg'; svgHtml: string } | null>()
+  /** system-fallback 下缺失字体优先回落的默认族 */
+  private defaultFamily?: string
 
   constructor(declarations: readonly PrintFontDeclaration[]) {
     this.declarations = declarations
+  }
+
+  /** 指定缺失字体优先回落的系统默认族（需已注册到 loadedByKey 才生效） */
+  setDefaultFamily(family?: string): void {
+    this.defaultFamily = family
   }
 
   allocId(): number {
@@ -209,7 +257,14 @@ class OfdResourceContext {
     const ext = format === 'jpeg' ? 'jpg' : 'png'
     const mediaFile = `img_${id}.${ext}`
     this.resFiles[`Doc_0/Res/${mediaFile}`] = bytes
-    const def: OfdMediaDef = { id, format: format === 'jpeg' ? 'JPG' : 'PNG', mediaFile }
+    const size = readImagePixelSize(bytes, format)
+    const def: OfdMediaDef = {
+      id,
+      format: format === 'jpeg' ? 'JPG' : 'PNG',
+      mediaFile,
+      widthPx: size?.width,
+      heightPx: size?.height,
+    }
     this.medias.push(def)
     return def
   }
@@ -277,6 +332,10 @@ class OfdResourceContext {
     const decl = resolveFontDeclaration(cleaned, this.declarations)
     const canonical = decl?.family ?? cleaned
     let entry = this.loadedByKey.get(normalizeFontQuery(canonical))
+    if (!entry && this.defaultFamily) {
+      // system-fallback：缺失字体优先回落到系统默认族，避免误用文档中其他已加载字体
+      entry = this.loadedByKey.get(normalizeFontQuery(this.defaultFamily))
+    }
     if (!entry) {
       // SVG <text font-family="monospace"> 兜底使用文档内已嵌入的首个声明字体（不虚构未声明字体）
       entry = this.loadedByKey.values().next().value
@@ -357,7 +416,7 @@ class OfdResourceContext {
       } else {
         srcUrl = `data:font/ttf;base64,${bytesToBase64(entry.bytes)}`
       }
-      const safeFam = entry.def.familyName.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+      const safeFam = escapeCssString(entry.def.familyName)
       rules.push(`@font-face{font-family:"${safeFam}";src:url("${srcUrl}");font-display:block;}`)
     }
 
@@ -473,20 +532,47 @@ function buildNodeFallbackPages(
       const o = (el.options ?? {}) as Record<string, any>
       if (o.visible === false) return
       const type = String(el.type ?? (el as any).printElementType?.type ?? '')
-      if (isChartElement(type, o) && !warnedChartIds.has(el.id)) {
-        warnedChartIds.add(el.id)
-        emitWarning({
-          code: 'CHART_UNSUPPORTED',
-          elementId: el.id,
-          elementType: type,
-          pageIndex,
-          message: t('export-ofd.warning.chartUnsupported', { id: el.id }),
-        })
-      }
       const xMm = ox + Number(o.left ?? 0)
       const yMm = oy + Number(o.top ?? 0)
       const wMm = Number(o.width ?? 0)
       const hMm = Number(o.height ?? 0)
+
+      if (isChartElement(type, o)) {
+        // 插件已注册时用同一 SSR 渲染器产出 SVG，再走矢量命令；未注册才告警丢弃
+        let svg: string | undefined
+        try {
+          const markup = getElementPlugin(type)?.render?.html?.({
+            type,
+            ...o,
+            widthMm: wMm,
+            heightMm: hMm,
+            fontFamily: o.fontFamily,
+            key: `node-fallback:${el.id}`,
+          })
+          svg = typeof markup === 'string' ? /<svg[\s\S]*?<\/svg>/i.exec(markup)?.[0] : undefined
+        } catch {
+          svg = undefined
+        }
+        if (svg) {
+          commands.push({
+            kind: 'svg', svgHtml: svg, xMm, yMm, widthMm: wMm, heightMm: hMm,
+            fontFamily: typeof o.fontFamily === 'string' ? o.fontFamily : undefined,
+            opacity: 1, elementId: el.id,
+          })
+          return
+        }
+        if (!warnedChartIds.has(el.id)) {
+          warnedChartIds.add(el.id)
+          emitWarning({
+            code: 'CHART_UNSUPPORTED',
+            elementId: el.id,
+            elementType: type,
+            pageIndex,
+            message: t('export-ofd.warning.chartUnsupported', { id: el.id }),
+          })
+        }
+        return
+      }
 
       if (type === 'hline' || type === 'vline' || type === 'rect' || type === 'oval') {
         const bw = Number(o.borderWidth ?? o.lineWidth ?? (type === 'rect' || type === 'oval' ? 1 : 0.75))
@@ -501,6 +587,100 @@ function buildNodeFallbackPages(
           fillColor: parseCssColor(o.backgroundColor),
           borders, opacity: 1, elementId: el.id,
         })
+        return
+      }
+
+
+      if (type === 'checkboxLabel') {
+        const rawLabel = String(o.formatter ?? o.testData ?? '')
+        const label = o.autoWidth === true ? normalizeAutoWidthLabel(rawLabel) : rawLabel
+        const isEmpty = label.trim() === ''
+        // 内容盒：内边距 + 元素边框落在元素框内（border-box，与 HTML 出纸同口径，§6.3）
+        const padding = resolveContentPadding(o)
+        const borderLeft = o.autoWidth === true ? elementBorderSideMm(o, 'left') : 0
+        const borderRight = o.autoWidth === true ? elementBorderSideMm(o, 'right') : 0
+        const borderTop = o.autoWidth === true ? elementBorderSideMm(o, 'top') : 0
+        const borderBottom = o.autoWidth === true ? elementBorderSideMm(o, 'bottom') : 0
+        const cx = xMm + borderLeft + padding.left
+        const cy = yMm + borderTop + padding.top
+        const cw = Math.max(0, wMm - borderLeft - borderRight - padding.left - padding.right)
+        const ch = Math.max(0, hMm - borderTop - borderBottom - padding.top - padding.bottom)
+        // 边长走 core 单点：显式 mm > 跟随字号 > 旧口径，三端一致
+        const boxEdgeMm = resolveCheckboxBoxSizeFromOptions(isEmpty ? 'box' : 'label', o).edgeMm
+        const layout = isEmpty ? undefined : resolveCheckboxLabelLayout({
+          width: cw, height: ch, label,
+          labelGap: typeof o.labelGap === 'number' ? o.labelGap : undefined,
+          labelPosition: o.labelPosition === 'right' ? 'right' : 'left',
+          boxEdgeMm,
+        })
+        // 纯方框未显式改尺寸时方框即内容盒；设了内边距就下沉到内容盒内
+        const boxW = layout ? layout.boxSize : (isCheckboxSizeOverridden(o) ? boxEdgeMm : cw)
+        const boxH = layout ? layout.boxSize : (isCheckboxSizeOverridden(o) ? boxEdgeMm : ch)
+        const boxX = layout && layout.order[0] === 'label' ? cx + cw - boxW : cx
+        const boxY = cy + (ch - boxH) / 2
+        const bw = Number(o.boxBorderWidth ?? 0.75)
+        const bc = parseCssColor(o.boxBorderColor) ?? { r: 51, g: 51, b: 51, a: 1 }
+        const hasBorder = String(o.boxBorderStyle ?? 'solid') !== 'none' && Number.isFinite(bw) && bw > 0
+        const edge: ProbedBorderEdge = { widthPt: bw, style: String(o.boxBorderStyle ?? 'solid'), color: bc }
+        // 元素背景铺整个元素盒（与 HTML 出纸同口径）；方框背景只画在正方形上
+        const elementFill = parseCssColor(o.backgroundColor)
+        if (elementFill) {
+          commands.push({
+            kind: 'rect', xMm, yMm, widthMm: wMm, heightMm: hMm,
+            fillColor: elementFill, opacity: 1, elementId: el.id,
+          })
+        }
+        const boxFill = parseCssColor(o.boxBackgroundColor)
+        if (hasBorder || boxFill) {
+          commands.push({
+            kind: 'rect', xMm: boxX, yMm: boxY, widthMm: boxW, heightMm: boxH,
+            fillColor: boxFill,
+            borders: hasBorder ? { top: edge, right: edge, bottom: edge, left: edge } : undefined,
+            opacity: 1, elementId: el.id,
+          })
+        }
+        const geometry = resolveCheckboxGeometry({
+          variant: layout ? 'label' : 'box',
+          width: cw, height: ch,
+          // 标签模式方框恒为 core 解析出的正方形；纯方框模式仅显式改过尺寸时按边长收窄
+          boxEdgeMm: layout ? layout.boxSize : (isCheckboxSizeOverridden(o) ? boxEdgeMm : undefined),
+          checkedPadding: typeof o.checkedPadding === 'number' ? o.checkedPadding : 0.6,
+          checkedLineWidth: typeof o.checkedLineWidth === 'number' ? o.checkedLineWidth : 0.6,
+        })
+        if (geometry.ok && isCheckedValue(o.checked)) {
+          const spec = resolveCheckboxSvgSpec({
+            checkedStyle: o.checkedStyle, checkedColor: o.checkedColor, strokeWidth: geometry.strokeWidth,
+          })
+          const inner = spec.kind === 'rect'
+            ? `<rect x="0" y="0" width="100" height="100" fill="${spec.fill}"></rect>`
+            : `<path d="${spec.d}" fill="none" stroke="${spec.stroke}" stroke-width="${spec.strokeWidth}" stroke-linecap="round"></path>`
+          const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="${geometry.sizeMm}" height="${geometry.sizeMm}">${inner}</svg>`
+          commands.push({
+            kind: 'svg', svgHtml: svg,
+            xMm: boxX + (boxW - geometry.sizeMm) / 2,
+            yMm: boxY + (boxH - geometry.sizeMm) / 2,
+            widthMm: geometry.sizeMm, heightMm: geometry.sizeMm,
+            opacity: 1, elementId: el.id,
+          })
+        }
+        if (layout) {
+          const weight = normalizeFontWeight(o.fontWeight)
+          const visible = o.autoWidth === true
+            ? truncateTextToWidthMm(label, layout.labelWidth, Number(o.fontSize ?? 12), {
+                bold: weight >= 600,
+                letterSpacingPt: typeof o.letterSpacing === 'number' && Number.isFinite(o.letterSpacing) ? o.letterSpacing : 0,
+              }).text
+            : label
+          commands.push({
+            kind: 'textLine', text: visible,
+            xMm: layout.order[0] === 'box' ? boxX + boxW + layout.gap : cx,
+            yMm: cy, widthMm: layout.labelWidth, heightMm: ch,
+            fontFamily: String(o.fontFamily ?? ''), fontSizePt: Number(o.fontSize ?? 12),
+            fontWeight: weight,
+            color: parseCssColor(o.color) ?? { r: 51, g: 51, b: 51, a: 1 },
+            opacity: 1, elementId: el.id,
+          })
+        }
         return
       }
 
@@ -583,14 +763,32 @@ function buildNodeFallbackPages(
       const rawText = String(o.formatter ?? o.testData ?? o.title ?? '')
         .replace(/\{pageIndex\}/g, String(pageIndex + 1))
         .replace(/\{totalPages\}/g, String(layouts.length))
-      const lines = rawText.split(/\r?\n/).filter(l => l.trim().length > 0)
+      const textAuto = type === 'text' && o.autoWidth === true
+      // 自动模式：内容归一化为单行（空内容保持原多行分支）；非自动逐字不变（§6.3）
+      const normalizedLabel = textAuto ? normalizeAutoWidthLabel(rawText) : rawText
+      const lines = (textAuto && normalizedLabel ? [normalizedLabel] : rawText.split(/\r?\n/)).filter(l => l.trim().length > 0)
       const fontSizePt = Number(o._fitFontSize ?? o.fontSize ?? 12)
       const stepMm = ptToMm(fontSizePt) * 1.35
+      // 文本内容内边距：只对支持该字段的 text/longText 生效，换行与行盒都在内容盒内起排
+      const textPadding = type === 'text' || type === 'longText' ? resolveContentPadding(o) : undefined
+      const bLeft = textAuto ? elementBorderSideMm(o, 'left') : 0
+      const bRight = textAuto ? elementBorderSideMm(o, 'right') : 0
+      const bTop = textAuto ? elementBorderSideMm(o, 'top') : 0
+      const contentX = xMm + bLeft + (textPadding?.left ?? 0)
+      const contentY = yMm + bTop + (textPadding?.top ?? 0)
+      const contentWidth = Math.max(0, wMm - bLeft - bRight - (textPadding?.left ?? 0) - (textPadding?.right ?? 0))
+      const weight = normalizeFontWeight(o.fontWeight)
       for (let li = 0; li < lines.length; li++) {
+        const visible = textAuto
+          ? truncateTextToWidthMm(lines[li]!, contentWidth, fontSizePt, {
+              bold: weight >= 600,
+              letterSpacingPt: typeof o.letterSpacing === 'number' && Number.isFinite(o.letterSpacing) ? o.letterSpacing : 0,
+            }).text
+          : lines[li]!
         commands.push({
-          kind: 'textLine', text: lines[li]!, xMm, yMm: yMm + li * stepMm,
-          widthMm: wMm, heightMm: stepMm, fontFamily: String(o.fontFamily ?? ''),
-          fontSizePt, fontWeight: o.fontWeight === 'bold' ? 700 : 400,
+          kind: 'textLine', text: visible, xMm: contentX, yMm: contentY + li * stepMm,
+          widthMm: contentWidth, heightMm: stepMm, fontFamily: String(o.fontFamily ?? ''),
+          fontSizePt, fontWeight: weight,
           color: parseCssColor(o.color) ?? { r: 51, g: 51, b: 51, a: 1 },
           opacity: 1, elementId: el.id,
         })
@@ -785,15 +983,47 @@ async function renderProbedPageToOfdObjects(
         )
         objects.push(...svgObjs)
       } else {
+        // 与浏览器打印的 object-fit / object-position 一致；OFD 无裁剪能力，溢出场景退化为 contain 并告警。
+        const box = { boxWidth: cmd.widthMm, boxHeight: cmd.heightMm }
+        const intrinsic = {
+          imageWidth: pixelsToMm(media.def.widthPx ?? 0),
+          imageHeight: pixelsToMm(media.def.heightPx ?? 0),
+        }
+        let fit = fitImageRect({
+          ...box,
+          ...intrinsic,
+          fit: cmd.objectFit,
+          objectPosition: cmd.objectPosition,
+          scale: cmd.fitScale,
+        })
+        if (fit.clip) {
+          emitWarning({
+            code: 'IMAGE_FIT_APPROXIMATED',
+            elementId: cmd.elementId,
+            pageIndex: page.pageIndex,
+            message: `图片元素${cmd.elementId ? `（${cmd.elementId}）` : ''}的 object-fit 需要裁剪，OFD 暂不支持，已按 contain 近似输出`,
+          })
+          fit = fitImageRect({ ...box, ...intrinsic, fit: 'contain' })
+        }
         objects.push({
           kind: 'image',
           id: resCtx.allocId(),
-          boundary: [cmd.xMm, cmd.yMm, cmd.widthMm, cmd.heightMm],
+          boundary: [cmd.xMm + fit.x, cmd.yMm + fit.y, fit.width, fit.height],
           resourceId: media.def.id,
-          ctm: [cmd.widthMm, 0, 0, cmd.heightMm, 0, 0],
+          ctm: [fit.width, 0, 0, fit.height, 0, 0],
           alpha,
         })
       }
+    }
+  }
+
+  // 出纸转子：对象已按设计稿坐标系探测，这里统一旋到出纸页面（与 export-pdf 的 rotorCtm 同口径）。
+  if (page.rotor) {
+    const { angle, designWidthMm, designHeightMm } = page.rotor
+    for (const obj of objects) {
+      const rotated = buildRotorObjectTransform(obj.boundary, angle, designWidthMm, designHeightMm)
+      obj.boundary = rotated.boundary
+      obj.ctm = obj.ctm ? composeOfdCtm(rotated.ctm, obj.ctm) : rotated.ctm
     }
   }
 
@@ -820,19 +1050,42 @@ export async function exportToOfd(
   const template = input.template
   const effectiveFontBaseUrl = options.fontBaseUrl ?? options.baseUrl
   const hostFontDecls = buildHostFontDeclarations(options.fonts)
+  // 缺省保持 online-only，确保三端一致；系统字体回退必须由调用方显式开启。
+  const fontPolicy = options.fontPolicy ?? 'online-only'
+  const defaultFontFamily =
+    options.defaultFontFamily ??
+    (fontPolicy === 'system-fallback' ? firstTemplateFontFamily(template) : undefined)
+  const installedSystemFonts =
+    fontPolicy === 'system-fallback' && options.systemFontProvider?.listFamilies
+      ? await options.systemFontProvider.listFamilies()
+      : undefined
+  // 默认族若嵌入许可受限（如 macOS PingFang SC 为 fsType=4），继续挑选可嵌入的本机字体，
+  // 保证测量字体与最终绘制字体一致
+  const embeddableDefault =
+    fontPolicy === 'system-fallback'
+      ? await resolveEmbeddableSystemFontFamily(options.systemFontProvider, installedSystemFonts ?? [], defaultFontFamily)
+      : undefined
+  const effectiveDefaultFontFamily = embeddableDefault?.family ?? defaultFontFamily
 
   // 1. 严格字体声明校验（与 export-pdf 同口径）
   const fontIssues = collectFontIssues(template, {
     hostFonts: hostFontDecls,
     fontBaseUrl: effectiveFontBaseUrl,
     strictWeights: options.strictWeights,
+    fontPolicy,
+    availableSystemFonts: installedSystemFonts,
+    defaultFontFamily: effectiveDefaultFontFamily,
   })
   const blocking = fontIssues.filter(isBlockingFontIssue)
   if (blocking.length > 0) {
     throw new OfdFontValidationError(blocking)
   }
   for (const issue of fontIssues) {
-    if (issue.code === 'FONT_WEIGHT_MISSING' || issue.code === 'FONT_ALIAS_CONFLICT') {
+    if (
+      issue.code === 'FONT_WEIGHT_MISSING' ||
+      issue.code === 'FONT_ALIAS_CONFLICT' ||
+      issue.code === 'FONT_SYSTEM_FALLBACK'
+    ) {
       emitWarning({
         code: issue.code,
         fontFamily: issue.fontFamily,
@@ -870,7 +1123,7 @@ export async function exportToOfd(
         (input.printData ?? {}) as Record<string, unknown>,
         options.baseUrl,
         options.codeRenderer ?? browserCore.browserCodeRenderer,
-        { fontBaseUrl: options.fontBaseUrl },
+        { fontBaseUrl: options.fontBaseUrl, fontPolicy, installedFontFamilies: installedSystemFonts },
       )
       html = rendered.html
       pageSizesMm = Array.from({ length: rendered.pageCount }, (_, idx) => {
@@ -900,7 +1153,18 @@ export async function exportToOfd(
   }
 
   const loadFailures: OfdFontIssue[] = []
-  for (const decl of mergedDecls) {
+  const systemFallback = fontPolicy === 'system-fallback'
+  const provider = systemFallback ? options.systemFontProvider : undefined
+  const installedFamilies = provider?.listFamilies ? await provider.listFamilies() : []
+  const defaultFamily = systemFallback
+    ? pickDefaultSystemFontFamily(installedFamilies, effectiveDefaultFontFamily)
+    : undefined
+  resCtx.setDefaultFamily(defaultFamily)
+  const effectiveDecls: PrintFontDeclaration[] = [...mergedDecls]
+  if (defaultFamily && !effectiveDecls.some(d => normalizeFontQuery(d.family) === normalizeFontQuery(defaultFamily))) {
+    effectiveDecls.push({ family: defaultFamily })
+  }
+  for (const decl of effectiveDecls) {
     const normKey = normalizeFontQuery(decl.family)
     const hostAsset = hostMap.get(normKey)
     if (hostAsset) {
@@ -908,7 +1172,39 @@ export async function exportToOfd(
       continue
     }
     const file = selectNearestFontFile(decl, 400, 'normal', effectiveFontBaseUrl)
-    if (!file?.url?.trim()) continue
+    if (!file?.url?.trim()) {
+      if (provider) {
+        const match = await provider.load({ family: decl.family, weight: 400, style: 'normal' })
+        if (match) {
+          if (match.fsType !== undefined && !isSfntEmbeddingAllowed(match.fsType)) {
+            loadFailures.push({
+              code: 'FONT_EMBED_FORBIDDEN',
+              severity: 'error',
+              fontFamily: decl.family,
+              message: t('export-ofd.warning.fontEmbedForbidden', {
+                family: match.family,
+                fsType: match.fsType,
+              }),
+            })
+            continue
+          }
+          const format: 'ttf' | 'otf' = match.source && /\.otf$/i.test(match.source) ? 'otf' : 'ttf'
+          resCtx.registerLoadedFont(decl.family, { bytes: match.bytes, format })
+          if (normalizeFontQuery(match.family) !== normKey) {
+            resCtx.registerLoadedFont(match.family, { bytes: match.bytes, format })
+          }
+          emitWarning({
+            code: 'FONT_SYSTEM_FALLBACK',
+            fontFamily: decl.family,
+            message: t('export-ofd.warning.fontSystemFallback', {
+              family: decl.family,
+              match: match.family,
+            }),
+          })
+        }
+      }
+      continue
+    }
     const resolvedUrl = resolveFontUrl(file.url, options.fontBaseUrl, options.baseUrl)
     try {
       const raw = options.fontLoader
@@ -973,10 +1269,11 @@ export async function exportToOfd(
     let probedPages: ProbedPage[] = []
     if (hasDom) {
       const { css: iframeFontCss, revoke } = resCtx.buildIframeFontFaceCss()
+      const measureFontCss = [iframeFontCss, defaultFontRootCss(effectiveDefaultFontFamily)].filter(Boolean).join('\n')
       const maxW = pageSizesMm.length > 0 ? Math.max(...pageSizesMm.map(p => p.widthMm)) : 210
       let cleanupIframe: (() => void) | undefined
       try {
-        const mounted = await mountHiddenIframe(html, maxW, iframeFontCss)
+        const mounted = await mountHiddenIframe(html, maxW, measureFontCss)
         cleanupIframe = mounted.cleanup
         probedPages = probeDocument(mounted.doc, { pagePaperMm: pageSizesMm, emitWarning })
       } finally {

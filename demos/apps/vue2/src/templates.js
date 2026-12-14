@@ -4,6 +4,7 @@
 // tableRows 行高之和 = 表格元素高度，明细行用 rowType 'data' + '{goods.xxx}' 表达式绑定列表。
 
 import samplingFormTemplate from '../../../templates/template-sampling-form.json' with { type: 'json' }
+import tableGridSamplingTemplate from '../../../templates/template-table-grid-sampling.json' with { type: 'json' }
 
 /** 全部示例：单据 / 标签 / 小票（group/paper/desc 供示例库卡片展示，口径同 demo） */
 export const SAMPLES = [
@@ -2986,7 +2987,6 @@ export const SAMPLES = [
                 top: 36,
                 width: 190,
                 height: 46.7,
-                pagination: { pageable: false },
                 src: 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20viewBox%3D%220%200%20700%20172%22%20preserveAspectRatio%3D%22none%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%22700%22%20height%3D%22172%22%20fill%3D%22%23ffffff%22%2F%3E%3Ctext%20x%3D%228%22%20y%3D%2214%22%20font-size%3D%2211%22%20fill%3D%22%236b7c8f%22%3E%E7%81%B0%E5%B8%A6%E4%B8%BA%E5%8F%82%E8%80%83%E5%8C%BA%E9%97%B4%EF%BC%8C%E5%9C%86%E7%82%B9%E4%B8%BA%E6%9C%AC%E6%AC%A1%E6%B5%8B%E9%87%8F%E5%80%BC%3C%2Ftext%3E%3Ctext%20x%3D%228%22%20y%3D%2244%22%20font-size%3D%2212%22%20fill%3D%22%2326364a%22%3E%E4%BD%93%E9%87%8D%E6%8C%87%E6%95%B0%20BMI%3C%2Ftext%3E%3Cline%20x1%3D%22150%22%20y1%3D%2238%22%20x2%3D%22640%22%20y2%3D%2238%22%20stroke%3D%22%23dfe6ee%22%20stroke-width%3D%2210%22%2F%3E%3Cline%20x1%3D%22280.6195965417868%22%20y1%3D%2238%22%20x2%3D%22471.25360230547557%22%20y2%3D%2238%22%20stroke%3D%22%23e9eff6%22%20stroke-width%3D%2210%22%2F%3E%3Ccircle%20cx%3D%22594.8126801152739%22%20cy%3D%2238%22%20r%3D%228%22%20fill%3D%22%23d0453b%22%2F%3E%3Ctext%20x%3D%22650%22%20y%3D%2243%22%20font-size%3D%2211%22%20fill%3D%22%23d0453b%22%3E27.4%20%E2%86%91%3C%2Ftext%3E%3Ctext%20x%3D%228%22%20y%3D%2290%22%20font-size%3D%2212%22%20fill%3D%22%2326364a%22%3E%E6%94%B6%E7%BC%A9%E5%8E%8B%20mmHg%3C%2Ftext%3E%3Cline%20x1%3D%22150%22%20y1%3D%2284%22%20x2%3D%22640%22%20y2%3D%2284%22%20stroke%3D%22%23dfe6ee%22%20stroke-width%3D%2210%22%2F%3E%3Cline%20x1%3D%22243.03797468354432%22%20y1%3D%2284%22%20x2%3D%22496.3080168776372%22%20y2%3D%2284%22%20stroke%3D%22%23e9eff6%22%20stroke-width%3D%2210%22%2F%3E%3Ccircle%20cx%3D%22491.1392405063292%22%20cy%3D%2284%22%20r%3D%228%22%20fill%3D%22%232e8b6b%22%2F%3E%3Ctext%20x%3D%22650%22%20y%3D%2289%22%20font-size%3D%2211%22%20fill%3D%22%232e8b6b%22%3E138%3C%2Ftext%3E%3Ctext%20x%3D%228%22%20y%3D%22136%22%20font-size%3D%2212%22%20fill%3D%22%2326364a%22%3E%E6%80%BB%E8%83%86%E5%9B%BA%E9%86%87%20mmol%2FL%3C%2Ftext%3E%3Cline%20x1%3D%22150%22%20y1%3D%22130%22%20x2%3D%22640%22%20y2%3D%22130%22%20stroke%3D%22%23dfe6ee%22%20stroke-width%3D%2210%22%2F%3E%3Cline%20x1%3D%22231.31691648822266%22%20y1%3D%22130%22%20x2%3D%22504.1220556745182%22%20y2%3D%22130%22%20stroke%3D%22%23e9eff6%22%20stroke-width%3D%2210%22%2F%3E%3Ccircle%20cx%3D%22648.3940042826554%22%20cy%3D%22130%22%20r%3D%228%22%20fill%3D%22%23d0453b%22%2F%3E%3Ctext%20x%3D%22650%22%20y%3D%22135%22%20font-size%3D%2211%22%20fill%3D%22%23d0453b%22%3E6.28%20%E2%86%91%3C%2Ftext%3E%3C%2Fsvg%3E',
                 borderWidth: 0.5,
                 borderColor: '#dfe6ee',
@@ -11555,4 +11555,65 @@ SAMPLES.push({
   fields: [],
   data: {},
   template: samplingFormTemplate,
+})
+
+// ───────────────────────── 示例：采样登记表样品部分（表格网格 · 固定 14 行） ─────────────────────────
+// 表格网格行（type: 'grid'）：前缀 1 列 + 每组 2 格，组内绑定同一条样品记录；固定模式每页 14 行。
+// 40 条样品 → 14 行，末行 1 组 + 2 个空组；每页容量 42 条，超过则整页组续页。
+SAMPLES.push({
+  id: 'table-grid-sampling',
+  name: '采样登记表 · 表格网格',
+  group: '单据',
+  desc: 'A4 纵向：7 列样品表，前缀 1 列按值合并，每组 2 格（耳标号/栏舍号 + 样品编号），固定 14 行、每行 3 组；40 条样品演示空槽补齐。',
+  paper: 'A4 纵向 · 176mm 版心',
+  fields: [
+    { id: '1', fieldKey: 'samples', fieldLabel: '样品明细', fieldType: 'list', sortOrder: 1 },
+    { id: '2', fieldKey: 'samples.earTag', fieldLabel: '耳标号/栏舍号', fieldType: 'string', sortOrder: 2 },
+    { id: '3', fieldKey: 'samples.sampleNo', fieldLabel: '样品编号', fieldType: 'string', sortOrder: 3 },
+  ],
+  data: {
+    samples: [
+      { earTag: 'E1001', sampleNo: 'S001' },
+      { earTag: 'E1002', sampleNo: 'S002' },
+      { earTag: 'E1003', sampleNo: 'S003' },
+      { earTag: 'E1004', sampleNo: 'S004' },
+      { earTag: 'E1005', sampleNo: 'S005' },
+      { earTag: 'E1006', sampleNo: 'S006' },
+      { earTag: 'E1007', sampleNo: 'S007' },
+      { earTag: 'E1008', sampleNo: 'S008' },
+      { earTag: 'E1009', sampleNo: 'S009' },
+      { earTag: 'E1010', sampleNo: 'S010' },
+      { earTag: 'E1011', sampleNo: 'S011' },
+      { earTag: 'E1012', sampleNo: 'S012' },
+      { earTag: 'E1013', sampleNo: 'S013' },
+      { earTag: 'E1014', sampleNo: 'S014' },
+      { earTag: 'E1015', sampleNo: 'S015' },
+      { earTag: 'E1016', sampleNo: 'S016' },
+      { earTag: 'E1017', sampleNo: 'S017' },
+      { earTag: 'E1018', sampleNo: 'S018' },
+      { earTag: 'E1019', sampleNo: 'S019' },
+      { earTag: 'E1020', sampleNo: 'S020' },
+      { earTag: 'E1021', sampleNo: 'S021' },
+      { earTag: 'E1022', sampleNo: 'S022' },
+      { earTag: 'E1023', sampleNo: 'S023' },
+      { earTag: 'E1024', sampleNo: 'S024' },
+      { earTag: 'E1025', sampleNo: 'S025' },
+      { earTag: 'E1026', sampleNo: 'S026' },
+      { earTag: 'E1027', sampleNo: 'S027' },
+      { earTag: 'E1028', sampleNo: 'S028' },
+      { earTag: 'E1029', sampleNo: 'S029' },
+      { earTag: 'E1030', sampleNo: 'S030' },
+      { earTag: 'E1031', sampleNo: 'S031' },
+      { earTag: 'E1032', sampleNo: 'S032' },
+      { earTag: 'E1033', sampleNo: 'S033' },
+      { earTag: 'E1034', sampleNo: 'S034' },
+      { earTag: 'E1035', sampleNo: 'S035' },
+      { earTag: 'E1036', sampleNo: 'S036' },
+      { earTag: 'E1037', sampleNo: 'S037' },
+      { earTag: 'E1038', sampleNo: 'S038' },
+      { earTag: 'E1039', sampleNo: 'S039' },
+      { earTag: 'E1040', sampleNo: 'S040' },
+    ],
+  },
+  template: tableGridSamplingTemplate,
 })

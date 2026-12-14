@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "main": "product-architect",
+  "members": [
+    "product-architect",
+    "monorepo-architect",
+    "red-team",
+    "render-core-expert",
+    "template-contract-expert",
+    "i18n-expert",
+    "designer-ui-expert",
+    "desktop-services-expert",
+    "code-reviewer"
+  ],
+  "assembly": {
+    "maxMembersPerTask": 5,
+    "allowNewMembers": "propose-with-approval"
+  },
+  "moderation": {
+    "host": "product-architect",
+    "rules": [
+      "R1 提案人不得裁定自己的方案；产品规划架构师提出的议题，该轮主持交给轮值成员。",
+      "R2 固定轮次与显式 @ 清单：一议题一轮，每轮只点名必要成员，超纲内容进 backlog。",
+      "R3 结构化决议：提议 / 反对 / 证据 / 结论，结论分为已决、分歧、待验证；字段或口径有歧义时记未决，不硬拍。",
+      "R4 术语与措辞的单一真源归国际化专家，主持人不改口径。",
+      "R5 反例必须逐条回应：采纳、反驳并给理由、转未决，三者必居其一，不许以已考虑带过。",
+      "R6 automation 兜底：议题超时未收敛或该轮无人主持时，automation 把议题推回 owner 待办。",
+      "R7 技术仲裁不归主持人：跨包技术争议由对应领域专家裁决，结果进决议条目，仲裁角色按议题轮换。"
+    ],
+    "escalation": {
+      "triggers": [
+        "同时活跃议题 ≥ 3 且连续两周每周新议题 ≥ 5",
+        "因无主持导致议题停滞 ≥ 2 次"
+      ],
+      "action": "新建专职主持人 bot，并把 R1–R7 移交。"
+    }
+  }
+}

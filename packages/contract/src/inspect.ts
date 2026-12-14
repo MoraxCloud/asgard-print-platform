@@ -1,7 +1,11 @@
 import type { TemplateData, PrintElementData, ElementZone } from '@worm-print-platform/core/designer'
 import { getPaperDimensions, getRotatedAabb, resolveElementRotation } from '@worm-print-platform/core'
 
+import { gridError, gridHints, gridSettings, type GridCode } from '@worm-print-platform/core/designer'
+import { t } from '@worm-print-platform/core/i18n'
+
 export type InspectCode =
+  | GridCode
   | 'LEGACY_UNIT'
   | 'OUT_OF_PAPER'
   | 'OUT_OF_CONTENT_AREA'
@@ -164,6 +168,19 @@ export function inspectTemplate(
         if (!(o.tableRows ?? []).length) {
           findings.push({ code: 'TABLE_MISSING_ROWS', level: 'error', path: p,
             message: '表格没有 tableRows，出纸为空' })
+        }
+        const error = gridError(o)
+        if (error) findings.push({ code: error, level: 'error', path: p, message: t(error) })
+        for (const code of gridHints(o)) {
+          findings.push({ code, level: 'warning', path: p, message: t(code) })
+        }
+        const grid = gridSettings(o)
+        if (!error && grid.rows.length) {
+          const bands = (o.tableRows ?? []).filter(row => row.type !== 'grid').reduce((h, row) => h + row.height, 0)
+          const height = zone === 'content' ? contentHeight : bandHeight
+          const count = Math.max(0, Math.floor((height - o.top - bands + tol) / grid.rows[0]!.height))
+          if (count < grid.limit) findings.push({ code: 'grid.page-capacity', level: 'warning', path: p,
+            message: t('grid.page-capacity', { id: element.id ?? p, count }) })
         }
         const widths = o.tableColWidths ?? []
         if (widths.length) {

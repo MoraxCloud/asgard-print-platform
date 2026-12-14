@@ -59,6 +59,15 @@ export { generateHtml } from './render/html-generator.js'
 export { ensurePrintCsp, PRINT_CSP } from './render/security.js'
 export type { GenerateOptions } from './render/html-generator.js'
 export { buildPageCss, elementPositionStyle, mm } from './render/css-builder.js'
+export {
+  parseObjectPosition,
+  parseTransformScale,
+  fitImageRect,
+  unscaleTransformedRect,
+} from './render/crop-style.js'
+export type { CropAnchor, ImageFitInput, ImageFitResult } from './render/crop-style.js'
+export { AUTO_FIXED_Z_INDEX, resolveElementZIndex } from './render/fixed-layer.js'
+export type { FixedLayerOptions } from './render/fixed-layer.js'
 export { paginate, tableDesignBottom, collectFollowMemberIds, DEFAULT_SAFETY_MARGIN } from './render/pagination-engine.js'
 export { compactDynamicLayout } from './render/dynamic-layout.js'
 export type { FollowJudgementInput } from './render/pagination-engine.js'
@@ -82,6 +91,55 @@ export {
   CODE_ROTATION_MIN_DPI,
 } from './render/rotation.js'
 export type { RotatedAabb } from './render/rotation.js'
+export {
+  resolveContentPadding,
+  hasContentPadding,
+  contentBoxSize,
+  contentPaddingCss,
+} from './render/element-padding.js'
+export type { ContentPadding, ContentPaddingFields } from './render/element-padding.js'
+export {
+  CHECKBOX_PATHS,
+  CHECKBOX_TRUTHY_VALUES,
+  CHECKBOX_DEFAULT_FONT_SIZE_PT,
+  isCheckedValue,
+  resolveCheckboxBoxSize,
+  resolveCheckboxBoxSizeFromOptions,
+  resolveLabelCheckboxEdgeMm,
+  isCheckboxSizeOverridden,
+  resolveCheckboxGeometry,
+  resolveCheckboxSvgSpec,
+  resolveCheckboxBorder,
+  resolveCheckboxBoxStyle,
+  resolveCheckboxLabelLayout,
+  resolveDesignChecked,
+} from './render/checkbox.js'
+export type {
+  CheckboxCheckedStyle,
+  CheckboxLabelPosition,
+  CheckboxSizeMode,
+  CheckboxSizingFields,
+  CheckboxBoxSize,
+  CheckboxGeometry,
+  CheckboxSvgSpec,
+  CheckboxBoxStyle,
+  CheckboxLabelLayout,
+} from './render/checkbox.js'
+export {
+  resolveCheckboxAutoWidthFixedMm,
+  resolveCheckboxAutoWidthMm,
+} from './render/checkbox.js'
+export {
+  normalizeAutoWidthLabel,
+  resolveTextAutoWidthFixedMm,
+  resolveTextAutoWidthMm,
+  resolveElementAutoWidthFixedMm,
+  resolveElementAutoWidthMm,
+} from './render/auto-width.js'
+export { normalizeFontWeight } from './print/fonts.js'
+export { elementBorderSideMm } from './render/element-border.js'
+export { estimateTextWidthMm, truncateTextToWidthMm, settleAutoWidthMm } from './render/text-width.js'
+export type { TextFitResult, TextWidthOptions } from './render/text-width.js'
 export {
   DEFAULT_SHRINK_MIN_FONT_SIZE_PT,
   MIN_SHRINK_FONT_SIZE_PT,
@@ -187,3 +245,5 @@ export type {
   ExportInput,
   ExportResult,
 } from './designer/export-plugin-registry.js'
+
+export * from './render/svg-vector.js'

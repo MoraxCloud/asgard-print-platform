@@ -17,9 +17,30 @@ import {
   resolveElementWhiteSpace,
   resolveElementNowrap,
   resolveShrinkMinFontSize,
+  resolveCheckboxBoxSizeFromOptions,
+  isCheckboxSizeOverridden,
+  resolveCheckboxBoxStyle,
+  resolveCheckboxGeometry,
+  resolveCheckboxLabelLayout,
+  resolveCheckboxSvgSpec,
+  resolveDesignChecked,
+  CHECKBOX_LABEL_DEFAULT_VERTICAL_ALIGN,
 } from '@worm-print-platform/core/designer'
 import type { RuntimeElement } from '@worm-print-platform/core/designer'
-import { resolveCanvasFontFamily, safeEval } from '@worm-print-platform/core'
+import {
+  AUTO_FIXED_Z_INDEX,
+  contentPaddingCss,
+  hasContentPadding,
+  resolveCanvasFontFamily,
+  resolveContentPadding,
+  safeEval,
+  normalizeAutoWidthLabel,
+  normalizeFontWeight,
+  truncateTextToWidthMm,
+  resolveCheckboxAutoWidthFixedMm,
+  resolveTextAutoWidthFixedMm,
+  resolveElementAutoWidthMm,
+} from '@worm-print-platform/core'
 import type { PrintFontDeclaration } from '@worm-print-platform/core'
 import { h } from '../core/h'
 import { getPluginElement } from '../core/plugin'
@@ -36,11 +57,19 @@ import { renderFlowListElement } from './flow-list'
 const V_ALIGN_FLEX: Record<string, string> = { top: 'flex-start', middle: 'center', bottom: 'flex-end' }
 const H_ALIGN_FLEX: Record<string, string> = { left: 'flex-start', center: 'center', right: 'flex-end' }
 
+/** 内容内边距只服务「框内有内容」的文本类与复选框；与出纸端同一类型白名单 */
+function elementContentPadding(el: RuntimeElement) {
+  const type = el.printElementType.type
+  if (type !== 'text' && type !== 'longText' && type !== 'checkboxLabel') return undefined
+  return resolveContentPadding(el.options)
+}
+
 /** 元素几何与边框（对齐 BaseElement.elementStyle） */
 export function elementStyle(el: RuntimeElement): Record<string, string> {
   const o = el.options
   const margin = resolveElementMargins(o)
   const borders = resolveElementBorder(el.printElementType.type, o)
+  const contentPadding = elementContentPadding(el)
   const borderStyles: Record<string, string> = {}
   if (borders?.all) {
     borderStyles.border = `${borders.all.borderWidth} ${borders.all.borderStyle} ${borders.all.borderColor}`
@@ -64,8 +93,13 @@ export function elementStyle(el: RuntimeElement): Record<string, string> {
     ...(margin.right !== 0 ? { marginRight: `${margin.right}mm` } : {}),
     ...(margin.bottom !== 0 ? { marginBottom: `${margin.bottom}mm` } : {}),
     ...(margin.left !== 0 ? { marginLeft: `${margin.left}mm` } : {}),
-    zIndex: String(o.zIndex || 'auto'),
+    // 每页固定且未设层级时用 core 同一高位常量浮于正文之上；显式值（含 0）保持既有口径
+    zIndex: String(o.fixed === true && o.zIndex === undefined ? AUTO_FIXED_Z_INDEX : (o.zIndex || 'auto')),
     ...borderStyles,
+    // 内边距统一落外层框：内容层 100% 填充内容盒，与出纸端逐字同口径
+    ...(contentPadding && hasContentPadding(contentPadding)
+      ? { padding: contentPaddingCss(contentPadding), boxSizing: 'border-box' }
+      : {}),
     // 元素级旋转：与 BaseElement/出纸端同一 CSS 独立属性 rotate（排除类型、码类低档吸附直角）
     ...rotateStyleRecord(el),
   }
@@ -102,10 +136,7 @@ export function textLikeStyle(el: RuntimeElement, fonts?: readonly PrintFontDecl
     overflow: autoHeight ? 'visible' : 'hidden',
     ...(isLong
       ? { wordBreak: 'break-all', textIndent: o.longTextIndent ? `${o.longTextIndent}em` : '0' }
-      : {
-          textDecoration: o.textDecoration || 'none',
-          padding: `${o.contentPaddingTop || 0}mm ${o.contentPaddingRight || 0}mm ${o.contentPaddingBottom || 0}mm ${o.contentPaddingLeft || 0}mm`,
-        }),
+      : { textDecoration: o.textDecoration || 'none' }),
   }
   if (resolveElementNowrap(o)) {
     style.whiteSpace = 'nowrap'
@@ -153,6 +184,141 @@ function shapeStyle(el: RuntimeElement): Record<string, string> {
   }
 }
 
+/** 复选框方框样式（画布与出纸共用 core 判据）：boxBorder* 边框/圆角/boxBackgroundColor，none 与 0 宽不画边 */
+function checkboxBoxStyle(el: RuntimeElement, withBackground: boolean): Record<string, string> {
+  const o = el.options
+  const box = resolveCheckboxBoxStyle(o)
+  return {
+    boxSizing: 'border-box',
+    borderRadius: box.borderRadius,
+    ...(box.border ? { border: box.border } : {}),
+    ...(withBackground && box.backgroundColor ? { backgroundColor: box.backgroundColor } : {}),
+  }
+}
+
+/** OFD 安全的勾选 SVG：path/rect + 标签属性描边，边长与几何一律取 core 单点 */
+function checkboxSvg(el: RuntimeElement, variant: 'box' | 'label') {
+  const o = el.options
+  const edgeMm = resolveCheckboxBoxSizeFromOptions(variant, o).edgeMm
+  const geometry = resolveCheckboxGeometry({
+    variant,
+    width: edgeMm,
+    height: edgeMm,
+    boxEdgeMm: edgeMm,
+    checkedPadding: typeof o.checkedPadding === 'number' ? o.checkedPadding : 0.6,
+    checkedLineWidth: typeof o.checkedLineWidth === 'number' ? o.checkedLineWidth : 0.6,
+  })
+  if (!geometry.ok || !resolveDesignChecked(o.checked)) return undefined
+  const spec = resolveCheckboxSvgSpec({
+    checkedStyle: o.checkedStyle,
+    checkedColor: o.checkedColor,
+    strokeWidth: geometry.strokeWidth,
+  })
+  const size = `${geometry.sizeMm}mm`
+  return h('svg', {
+    viewBox: '0 0 100 100', preserveAspectRatio: 'none', width: size, height: size,
+    style: { display: 'block', flex: 'none' },
+  }, spec.kind === 'rect'
+    ? [h('rect', { x: 0, y: 0, width: 100, height: 100, fill: spec.fill })]
+    : [h('path', {
+      d: spec.d, fill: 'none', stroke: spec.stroke,
+      'stroke-width': spec.strokeWidth, 'stroke-linecap': 'round',
+    })])
+}
+
+function checkboxLabelContent(el: RuntimeElement, host?: ContentHost) {
+  const o = el.options
+  const autoWidth = o.autoWidth === true
+  const labelRaw = String(o.formatter ?? o.testData ?? '')
+  const label = autoWidth ? normalizeAutoWidthLabel(labelRaw) : labelRaw
+  const widthMm = o.width ?? 0
+  const heightMm = o.height ?? 0
+  // 纯方框模式：标签为空（含纯空白）时元素盒就是方框；
+  // 显式尺寸或有元素边框时下沉一层，外层承载元素边框/背景，方框边框/圆角/背景画在正方形上
+  if (label.trim() === '') {
+    const edgeMm = resolveCheckboxBoxSizeFromOptions('box', o).edgeMm
+    const padding = elementContentPadding(el)
+    // 有元素边框或内边距时方框必须下沉内层：外层承载元素边框/背景/内边距（与出纸端同一判据）
+    const sink = isCheckboxSizeOverridden(o) || resolveElementBorder(el.printElementType.type, o) !== null
+      || (padding !== undefined && hasContentPadding(padding))
+    const svg = checkboxSvg(el, 'box')
+    const shell = { display: 'flex', alignItems: 'center', justifyContent: 'center' }
+    if (!sink) {
+      return h('div', {
+        class: 'print-checkbox',
+        style: {
+          width: '100%', height: '100%', ...shell,
+          ...checkboxBoxStyle(el, false),
+          backgroundColor: o.boxBackgroundColor || o.backgroundColor || 'transparent',
+        },
+      }, svg ? [svg] : [])
+    }
+    return h('div', {
+      class: 'print-checkbox',
+      style: { width: '100%', height: '100%', ...shell, backgroundColor: o.backgroundColor || 'transparent' },
+    }, [h('div', {
+      style: { width: `${edgeMm}mm`, height: `${edgeMm}mm`, ...shell, ...checkboxBoxStyle(el, true) },
+    }, svg ? [svg] : [])])
+  }
+  const layout = resolveCheckboxLabelLayout({
+    width: widthMm,
+    height: heightMm,
+    label,
+    labelGap: o.labelGap,
+    labelPosition: o.labelPosition,
+    boxEdgeMm: resolveCheckboxBoxSizeFromOptions('label', o).edgeMm,
+  })
+  const svg = checkboxSvg(el, 'label')
+  const box = h('div', {
+    class: 'print-checkbox-box',
+    style: {
+      width: `${layout.boxSize}mm`, height: `${layout.boxSize}mm`, flex: 'none',
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      ...checkboxBoxStyle(el, true),
+    },
+  }, svg ? [svg] : [])
+  // 标签与文本同口径：垂直对齐缺省「中」保持存量居中外观；撑满盒高让 shrink 探针能判溢出
+  const { style: textStyle } = textLikeStyle(
+    { ...el, options: { ...o, verticalAlign: o.verticalAlign ?? CHECKBOX_LABEL_DEFAULT_VERTICAL_ALIGN } },
+    host?.fonts,
+  )
+  // 自动模式：可见文本由 Core 按内容盒宽截断；样式强制单行、去 data-fit（§6.2）
+  let visibleLabel = label
+  let autoTextStyle: Record<string, string> = {}
+  if (autoWidth) {
+    const fixedMm = resolveCheckboxAutoWidthFixedMm(o, label)
+    const labelWidthMm = Math.max(0, widthMm - fixedMm)
+    const weight = normalizeFontWeight(o.fontWeight)
+    visibleLabel = truncateTextToWidthMm(label, labelWidthMm, o.fontSize ?? 12, {
+      bold: weight >= 600,
+      letterSpacingPt: typeof o.letterSpacing === 'number' && Number.isFinite(o.letterSpacing) ? o.letterSpacing : 0,
+    }).text
+    autoTextStyle = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
+  }
+  const labelNode = h('div', {
+    class: 'print-checkbox-label-text',
+    style: {
+      ...textStyle,
+      ...(autoWidth ? autoTextStyle : {}),
+      width: 'auto', flex: '1 1 0', minWidth: '0',
+      backgroundColor: 'transparent',
+      ...(layout.order[0] === 'box'
+        ? { marginLeft: `${layout.gap}mm` }
+        : { marginRight: `${layout.gap}mm` }),
+    },
+    dataset: autoWidth ? undefined : fitDataset(el),
+    text: visibleLabel,
+  })
+  return h('div', {
+    class: 'print-checkbox-label',
+    style: {
+      width: '100%', height: '100%', boxSizing: 'border-box',
+      display: 'flex', alignItems: 'center',
+      backgroundColor: o.backgroundColor || 'transparent',
+    },
+  }, layout.order[0] === 'box' ? [box, labelNode] : [labelNode, box])
+}
+
 export function imageStyle(el: RuntimeElement): Record<string, string> {
   const o = el.options
   return {
@@ -191,9 +357,28 @@ const BUILTIN_CONTENT_RENDERERS: Readonly<Record<string, ElementContentRenderer>
     const { style } = textLikeStyle(el, host?.fonts)
     const o = el.options
     // 设计态显示原始表达式（与 Vue 3 轨的 displayText 口径一致），不做数据求值
+    const raw = String(o.testData || o.formatter || '')
+    let visible = raw || trG('elements.k41')
+    let autoStyle: Record<string, string> = {}
+    let autoDataset: Record<string, string> | undefined = fitDataset(el)
+    if (o.autoWidth === true) {
+      const label = normalizeAutoWidthLabel(raw)
+      if (label) {
+        // text 固定构件仅左右边框 + 内边距，与出纸同口径
+        const widthMm = (o.width ?? 0)
+        const labelWidthMm = Math.max(0, widthMm - resolveTextAutoWidthFixedMm(o))
+        const weight = normalizeFontWeight(o.fontWeight)
+        visible = truncateTextToWidthMm(label, labelWidthMm, o.fontSize ?? 12, {
+          bold: weight >= 600,
+          letterSpacingPt: typeof o.letterSpacing === 'number' && Number.isFinite(o.letterSpacing) ? o.letterSpacing : 0,
+        }).text
+        autoStyle = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
+        autoDataset = undefined
+      }
+    }
     return h('div', {
-      class: 'print-text', style, dataset: fitDataset(el),
-      text: String(o.testData || o.formatter || '') || trG( 'elements.k41'),
+      class: 'print-text', style: { ...style, ...autoStyle }, dataset: autoDataset,
+      text: visible,
     })
   },
   longText: (el, _designMode, host) => {
@@ -209,6 +394,7 @@ const BUILTIN_CONTENT_RENDERERS: Readonly<Record<string, ElementContentRenderer>
   vline: (el) => h('div', { class: 'print-line', style: lineStyle(el) }),
   rect: (el) => h('div', { class: 'print-shape', style: shapeStyle(el) }),
   oval: (el) => h('div', { class: 'print-shape', style: shapeStyle(el) }),
+  checkboxLabel: (el, _designMode, host) => checkboxLabelContent(el, host),
   image: (el, _designMode, host) => {
     const o = el.options
     const raw = String(o.src ?? '')
@@ -304,13 +490,25 @@ function resolveDynamicDesignElement(el: RuntimeElement, data: Record<string, an
   return { el: hidden ? el : { ...el, options }, hidden }
 }
 
-export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement) {
+export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement, hideHandles = false) {
   const s = ctx.store
   const selected = s.selectedIds.has(el.id)
   const previewed = s.previewIds.has(el.id)
   const designData = ctx.host.designData?.[0] ?? DEFAULT_DEMO_DATA
   const resolved = resolveDynamicDesignElement(el, designData)
-  const previewEl = resolved.el
+  let previewEl = resolved.el
+  // 自动宽度 + dynamic：在克隆的预览副本上按求值内容重算 width，不写回 store（§6.2）。
+  // 无 dynamic 时 resolveDynamicDesignElement 返回 store 元素本身，必须克隆后再改。
+  const previewType = previewEl.printElementType?.type
+  if (
+    previewEl.options.autoWidth === true
+    && (previewType === 'checkboxLabel' || previewType === 'text')
+  ) {
+    previewEl = { ...previewEl, options: { ...previewEl.options } }
+    const label = normalizeAutoWidthLabel(previewEl.options.formatter ?? previewEl.options.testData ?? '')
+    const width = resolveElementAutoWidthMm(previewEl, label)
+    if (width !== null) previewEl.options.width = width
+  }
   const o = previewEl.options
   const zone = el.zone || 'content'
   const children: unknown[] = [content(previewEl, true, {
@@ -321,7 +519,7 @@ export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement) {
   })]
   // Vue 3 轨 BaseElement：拖拽中元素变淡（.drag-ghost）并叠加虚线副本框（.drag-preview）
   if (s.draggingIds.has(el.id)) children.push(h('div', { class: 'drag-preview' }))
-  if (selected) {
+  if (selected && !hideHandles) {
     children.push(h('div', { class: 'resize-handles' }, RESIZE_POINTS.map((p: string) => h('div', {
       class: `resize-handle handle-${p}`,
       dataset: { point: p, elId: el.id },

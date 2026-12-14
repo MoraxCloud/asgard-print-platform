@@ -7,6 +7,7 @@
 
 import type { ElementBorderSide, ElementOptions } from '../designer/types.js'
 import { getElementCapabilities } from '../designer/element-capabilities.js'
+import { pointsToMm } from '../unit-system.js'
 
 export interface ElementBorderCss {
   /** CSS 长度，pt 口径（与 rect/oval、单元格边框一致） */
@@ -71,4 +72,17 @@ export function resolveElementBorder(
   }
   if (!all && Object.keys(edges).length === 0) return null
   return { all, edges }
+}
+
+/**
+ * 元素单边边框宽度（mm）：按 edges[side] ?? all 取单边，borderWidth 的 `${width}pt` 解析后 pointsToMm。
+ * style === 'none' 或未设/宽度 ≤0 记 0。auto 固定构件与 OFD 内容盒扣减共用此口径。
+ * 调用方均为接受元素边框的 checkboxLabel/text，type 传 'text' 走同一解析口径即可。
+ */
+export function elementBorderSideMm(opts: BorderFields | undefined, side: ElementBorderSide): number {
+  const border = resolveElementBorder('text', opts)
+  const edge = border?.edges[side] ?? border?.all
+  if (!edge || edge.borderStyle === 'none') return 0
+  const pt = parseFloat(edge.borderWidth)
+  return Number.isFinite(pt) && pt > 0 ? pointsToMm(pt) : 0
 }

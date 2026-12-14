@@ -60,7 +60,7 @@
   - `packages/mcp`（`@worm-print-platform/mcp`）：桌面客户端 MCP 协议实现（不发布，随 client 打包）。
   - `services/render`（`@worm-print-platform/render`）：基于 Playwright（Headless Chromium）的 PDF/截图打印渲染微服务，Docker 部署。
   - `clients/client`（`@worm-print-platform/client`）：跨平台静默打印桌面客户端（Electron，本地 WebSocket + core 同构渲染）。
-- 其他目录：`marketplace`（插件市场索引 `marketplace.json` 与插件源码/产物，常驻本仓、不创建独立仓库）、`demos`（Vue3 / Vue2 / React / jQuery 四宿主接入示例 + print-demo 业务接入示例，彼此独立的 npm 工程）、`demos/templates`（契约校验用的真实模板 JSON）、`demos/shared`（桌面客户端 AI 助手通道参考实现）。
+- 其他目录：`marketplace`（插件市场索引 `marketplace.json` 与插件源码/产物，常驻本仓、不创建独立仓库）、`testing`（独立验收测试模块：`plans/` 判据真源 + `harnesses/` 产物级验收 harness，区别于包内单元测试；**新增此类测试必须按 `testing/README.md` 的 SOP 执行**）、`demos`（Vue3 / Vue2 / React / jQuery 四宿主接入示例 + print-demo 业务接入示例，彼此独立的 npm 工程）、`demos/templates`（契约校验用的真实模板 JSON）、`demos/shared`（桌面客户端 AI 助手通道参考实现）。
 - 边界约定：`core`（纯逻辑）→ `plugin-kit`（插件 UI 契约）→ `canvas`（Web Components 设计器）→ 宿主应用；`echarts` 依赖 `core` 与 `plugin-kit`；`render` / `client` 只依赖 `core`（+ `echarts` / `contract` / `mcp`），分层不得破坏。
 - 开发命令：`npm install` / `npm run build` / `npm test`。
 - 发布到 npm 的正式包为 `core`、`plugin-kit`、`canvas`、`echarts`、`skills`、`marketplace`、`i18n` 七个（`publish:npm`）；百度图表插件 `@worm-print-platform/plugin-echarts` 不再单独发 npm，通过插件市场 CLI 分发；`skills` 为命令行安装器（bin：`worm-print-skills`，npx 调用 `@worm-print-platform/skills`），默认从本仓 GitHub → Gitee 双源拉取技能到 `.agents/skills/`；`marketplace` 为插件市场安装器（bin：`worm-print-marketplace`，npx 调用 `@worm-print-platform/marketplace`），支持 npm / GitHub / Gitee 三源安装单个插件、缺省最新稳定版；补发 canvas 用 `publish:canvas`；`contract` / `mcp` / `render` / `client` 不发布。
@@ -71,10 +71,11 @@
 - 提交信息、PR、Issue 一律使用中文书写。
 - 如本文件与更细粒度的包内文档（如各包 README）冲突，以更细粒度的文档为准，但语言、编码原则与专家态度要求始终有效。
 - 与 Vue 3 组件轨（`worm-vue3-print` 仓库）的关系：两仓库同源分叉，canvas 侧的逐字 parity 测试留在主仓；本仓库 `canvas` 即权威实现。
+- **GitHub 网络访问**：`github.com` 的 HTTPS 直连可能不可达。GitHub API 相关操作（Release、Workflow、资产上传、PR / Issue 查询）优先使用 `gh` CLI；git 拉取与推送使用 SSH 远端；Electron、electron-builder 等外部二进制下载改用镜像（如 npmmirror），不要反复重试直连。
 
 ## 七、技能索引
 
-技能真源在 `.agents/skills/<name>/SKILL.md`（用户分发子集另在 `skills/`）。按任务命中加载相关项，不要整包加载。
+项目官方技能的真源在 `skills/<name>/`；`.agents/skills/` 中对应目录是由 `npm run skills:sync` 生成的镜像，严禁手改镜像。按任务命中加载相关项，不要整包加载。
 
 **编码与架构（改动前加载）**
 
@@ -85,6 +86,7 @@
 | `worm-print-architecture-standards` | 新增包/模块/子路径、跨包改动、调整依赖、插件设计、分层与包边界评审 |
 | `worm-print-web-component-standards` | 改 `<print-designer>`、Custom Elements 生命周期、Shadow DOM 样式与可访问性 |
 | `worm-print-vue3-standards` | 改 `demos/apps/vue3` 或 `packages/canvas/src/vue3` 门面 |
+| `worm-print-ui-design-standards` | 改设计器外壳样式/设计令牌/属性台布局契约：`core/src/styles`、面板浮层、圆角层级、属性台结构、主题换肤与真实浏览器验收 |
 
 **交付与验收**
 
@@ -122,3 +124,4 @@
 2. 构建验证：`npm run build`；必要时按改动范围运行对应 workspace 的构建或测试。
 3. 运行验证：运行与改动直接相关的测试；涉及渲染管线时执行 `npm run test -w @worm-print-platform/render`；涉及客户端或 SDK 时运行对应 workspace 测试。
 4. 分页强制回归：改动 `packages/core/src/render/pagination-engine.ts`，或任何影响分页的行为（表格切片、尾元素落位、表脚/小计、连续纸、多页模板）时，必须执行 `npm run test:pagination` 并全绿；不得只跑单个局部用例。该脚本不含 core 全量，分页改动还要跑 `npm test -w @worm-print-platform/core`。
+5. PDF/OFD 导出强制回归：改动涉及 PDF 导出或 OFD 导出链路（`marketplace/plugins/export-pdf`、`marketplace/plugins/export-ofd`、core 转子/导出参数组装、`services/render` 出纸）时，必须执行 `npm run export:lab`（`testing/harnesses/export-lab/`，判据与矩阵的唯一真源为 `testing/plans/pdf-ofd-export.md`）并全绿：固定样例「健康体检报告 + 纵横混排」缺一不可，双路径（浏览器打印引擎 vs 直接导出）逐页比对页尺寸、文字旋转方向、文本退化与页脚连续性；不得只跑插件单元用例结案。

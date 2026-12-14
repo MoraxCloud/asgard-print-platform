@@ -1,0 +1,15 @@
+PASS 素材面板拖入 checkboxLabel elements 3 → 4：checkboxLabel
+PASS 载入受控模板并检查画布结构 A svg=0.750h C box=1.000h D 首子=label E 空 G 无勾
+PASS 属性台：勾选分组 + checked 字面布尔 checked=true 且画布出现勾
+PASS 属性台：checkedStyle=cross + checked 表达式 cross / {isVaccinated}，设计态空框
+PASS 属性台：labelPosition=right / labelGap=3（blur 提交） right / 3
+PASS 属性台：退化内边距提示 出现 pd-hint
+PASS 打开打印预览 预览面板已出现
+PASS 预览：表达式求值 + SVG/几何 7 元素，path=3 rect=1，D 填充/E 空框
+PASS 导出 PDF（真实浏览器插件） download=页面 1.pdf
+PASS 导出 PDF 基线（全部未勾选，用于产物差分） download=页面 1.pdf
+PASS 导出 OFD（真实浏览器插件） download=页面 1.ofd
+PASS 服务端 PDF（demo → render 微服务） HTTP 200，8476 字节
+PASS 收尾截图 demo-final.png
+
+13/13 checks passed
