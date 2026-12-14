@@ -40,8 +40,9 @@ import {
   resolveCheckboxAutoWidthFixedMm,
   resolveTextAutoWidthFixedMm,
   resolveElementAutoWidthMm,
+  elementPathKey,
 } from '@worm-print-platform/core'
-import type { PrintFontDeclaration } from '@worm-print-platform/core'
+import type { ElementPath, ElementPathStep, PrintFontDeclaration } from '@worm-print-platform/core'
 import { h } from '../core/h'
 import { getPluginElement } from '../core/plugin'
 import {
@@ -435,7 +436,9 @@ const BUILTIN_CONTENT_RENDERERS: Readonly<Record<string, ElementContentRenderer>
     })
   },
   table: (el, _designMode, host) =>
-    host ? renderTable(el, host.store, host.fire, host.designData, host.fonts) : h('div', { class: 'print-table' }),
+    host
+      ? renderTable(el, host.store, host.fire, host.designData, host.fonts, host.path, host.renderNested)
+      : h('div', { class: 'print-table' }),
   flowList: (el, _designMode, host) => renderFlowListElement(el, undefined, host?.store, host?.fonts),
 }
 
@@ -490,7 +493,29 @@ function resolveDynamicDesignElement(el: RuntimeElement, data: Record<string, an
   return { el: hidden ? el : { ...el, options }, hidden }
 }
 
-export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement, hideHandles = false) {
+/** 显示路径追加一步：与 elementPathKey 的机器格式分离，保持 elements[i].children[id] 可读形态 */
+function appendDisplayStep(display: string, step: ElementPathStep): string {
+  return step.relation === 'cell'
+    ? `${display}.cell[${step.row},${step.column}]`
+    : `${display}.${step.relation}[${step.id}]`
+}
+
+/** 嵌套容器的子元素分组：统一读 options.children / options.itemTemplate */
+function nestedChildGroups(el: RuntimeElement): Array<{ relation: 'children' | 'itemTemplate'; list: RuntimeElement[] }> {
+  const o = el.options as unknown as Record<string, unknown>
+  const groups: Array<{ relation: 'children' | 'itemTemplate'; list: RuntimeElement[] }> = []
+  if (Array.isArray(o.children)) groups.push({ relation: 'children', list: o.children as RuntimeElement[] })
+  if (Array.isArray(o.itemTemplate)) groups.push({ relation: 'itemTemplate', list: o.itemTemplate as RuntimeElement[] })
+  return groups
+}
+
+export function renderDesignElement(
+  ctx: ShellCtx,
+  el: RuntimeElement,
+  hideHandles = false,
+  path?: ElementPath,
+  display?: string,
+) {
   const s = ctx.store
   const selected = s.selectedIds.has(el.id)
   const previewed = s.previewIds.has(el.id)
@@ -511,12 +536,35 @@ export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement, hideHandl
   }
   const o = previewEl.options
   const zone = el.zone || 'content'
+  const pathKey = path ? elementPathKey(path) : undefined
+  const pathSelected = pathKey !== undefined && s.nestedSelection !== null
+    && elementPathKey(s.nestedSelection) === pathKey
+  const renderNested = path && display !== undefined
+    ? (element: RuntimeElement, childPath: ElementPath) => {
+      const steps = childPath.steps.slice(path.steps.length)
+      const childDisplay = steps.reduce(appendDisplayStep, display)
+      return renderDesignElement(ctx, element, true, childPath, childDisplay)
+    }
+    : undefined
   const children: unknown[] = [content(previewEl, true, {
     store: s,
     fire: ctx.fire,
     designData: ctx.host.designData,
     fonts: ctx.host.fonts,
+    path,
+    renderNested,
   })]
+  // 嵌套容器子元素：children / itemTemplate 依次递归渲染，坐标相对容器自身
+  if (renderNested && path) {
+    for (const { relation, list } of nestedChildGroups(previewEl)) {
+      for (const child of list) {
+        children.push(renderNested(child, {
+          rootId: path.rootId,
+          steps: [...path.steps, { relation, id: child.id }],
+        }))
+      }
+    }
+  }
   // Vue 3 轨 BaseElement：拖拽中元素变淡（.drag-ghost）并叠加虚线副本框（.drag-preview）
   if (s.draggingIds.has(el.id)) children.push(h('div', { class: 'drag-preview' }))
   if (selected && !hideHandles) {
@@ -534,7 +582,7 @@ export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement, hideHandl
       'print-element',
       `type-${el.printElementType.type}`,
       `zone-${zone}`,
-      selected ? 'selected' : '',
+      selected || pathSelected ? 'selected' : '',
       previewed ? 'previewed' : '',
       s.draggingIds.has(el.id) ? 'drag-ghost' : '',
       'design-mode',
@@ -543,8 +591,16 @@ export function renderDesignElement(ctx: ShellCtx, el: RuntimeElement, hideHandl
       resolved.hidden ? 'dynamic-hidden' : '',
     ].filter(Boolean).join(' '),
     style: elementStyle(previewEl),
-    dataset: { elId: el.id },
-    onMousedown: (ev: Event) => ctx.fire('element-mousedown', { event: ev as MouseEvent, id: el.id }),
+    dataset: {
+      elId: el.id,
+      ...(path && display !== undefined ? { elementPath: display } : {}),
+      ...(pathKey !== undefined ? { elementPathKey: pathKey } : {}),
+    },
+    onMousedown: (ev: Event) => ctx.fire('element-mousedown', {
+      event: ev as MouseEvent,
+      id: el.id,
+      ...(pathKey !== undefined ? { pathKey } : {}),
+    }),
     // 双击判定在 print-designer 的 element-mousedown 分支（paint 全量重建会断掉原生 dblclick）
     onContextmenu: (ev: Event) => {
       ev.preventDefault()

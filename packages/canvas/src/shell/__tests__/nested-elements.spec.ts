@@ -1,0 +1,108 @@
+// @vitest-environment happy-dom
+// 画布嵌套渲染与命中选择：路径 dataset、嵌套子树递归、mousedown 写入 nestedSelection、表格单元格子树。
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { elementPathKey } from '@worm-print-platform/core'
+import type { ElementType, RuntimeElement, TableRow } from '@worm-print-platform/core/designer'
+import { DesignerStore } from '../../core/store'
+import { render, h } from '../../core/h'
+import { PrintDesignerElement, definePrintDesigner } from '../../print-designer'
+import { renderTable } from '../table'
+
+/** happy-dom 该版本未实现 Storage：面板折叠态读写需要 localStorage */
+function stubStorage() {
+  const map = new Map<string, string>()
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (k: string) => (map.has(k) ? map.get(k)! : null),
+      setItem: (k: string, v: string) => { map.set(k, String(v)) },
+      removeItem: (k: string) => { map.delete(k) },
+      clear: () => map.clear(),
+    },
+  })
+}
+
+/** repaint 走 requestAnimationFrame，断言前先等一帧 */
+function frame() {
+  return new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+}
+
+async function mountDesigner() {
+  definePrintDesigner()
+  const host = document.createElement('div')
+  document.body.replaceChildren(host)
+  const el = document.createElement('print-designer') as PrintDesignerElement
+  host.appendChild(el)
+  const store = (el as unknown as { store: DesignerStore }).store
+  await frame()
+  return { root: el.shadowRoot!, store }
+}
+
+// l1(布局) > l2(循环) > t1(文本)：三层嵌套覆盖 children 与 itemTemplate。
+// 经 addElement 构造以保证运行时 printElementType 完整，再把子元素从顶层池挪进容器。
+function buildNested(store: DesignerStore) {
+  const l1 = store.addElement('layoutContainer' as ElementType, { left: 10, top: 10, width: 100, height: 50 })
+  const l2 = store.addElement('loopContainer' as ElementType, { left: 12, top: 12, width: 90, height: 40 })
+  const t1 = store.addElement('text', { left: 0, top: 0, width: 40, height: 8, formatter: 'x' })
+  ;(l1.options as unknown as Record<string, unknown>).children = [l2]
+  ;(l2.options as unknown as Record<string, unknown>).itemTemplate = [t1]
+  store.templateData = { ...store.templateData, elements: [l1] }
+  return { l1, l2, t1 }
+}
+
+beforeEach(stubStorage)
+afterEach(() => document.body.replaceChildren())
+
+describe('画布嵌套渲染', () => {
+  it('嵌套容器递归渲染并带显示路径与元素 id', async () => {
+    const { root, store } = await mountDesigner()
+    const { l2, t1 } = buildNested(store)
+    store.emit()
+    await frame()
+    const nested = root.querySelector<HTMLElement>(`[data-element-path="elements[0].children[${l2.id}].itemTemplate[${t1.id}]"]`)
+    expect(nested).not.toBeNull()
+    expect(nested!.getAttribute('data-el-id')).toBe(t1.id)
+  })
+
+  it('mousedown 嵌套节点写入 nestedSelection，根祖先仍在 selectedIds', async () => {
+    const { root, store } = await mountDesigner()
+    const { l1, t1 } = buildNested(store)
+    store.selectOne(l1.id)
+    store.emit()
+    await frame()
+    const nested = root.querySelector<HTMLElement>(`[data-el-id="${t1.id}"]`)!
+    nested.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 5, clientY: 5 }))
+    const last = store.nestedSelection?.steps.at(-1)
+    expect(last).toMatchObject({ relation: 'itemTemplate', id: t1.id })
+    expect([...store.selectedIds]).toEqual([l1.id])
+  })
+
+  it('表格单元格子元素按 cell 路径渲染进 td', () => {
+    const rows: TableRow[] = [{
+      id: 'r1', type: 'data', height: 10,
+      cells: [{
+        id: 'c1', formatter: '{name}',
+        children: [{ id: 'n1', type: 'text', options: { left: 1, top: 1, width: 20, height: 5 } }] as never,
+      }],
+    }]
+    // 直接构造最小 store：表格元素走既有 addElement 默认工厂
+    const store = new DesignerStore()
+    store.addElement('table', {
+      left: 10, top: 10, width: 100, height: 10,
+      tableColWidths: [100], tableRows: rows,
+    } as never)
+    const el = store.elements[0]
+    const seen: string[] = []
+    const host = document.createElement('div')
+    render(h('div', {}, [renderTable(
+      el, store, () => {}, undefined, undefined,
+      { rootId: el.id, steps: [] },
+      (child: RuntimeElement, path) => {
+        seen.push(elementPathKey(path))
+        return h('div', { class: 'nested-marker', dataset: { elId: child.id } })
+      },
+    )]), host)
+    expect(host.querySelectorAll('.nested-marker').length).toBe(1)
+    expect(seen).toEqual([`${el.id}/cell:0:0/children:n1`])
+  })
+})
