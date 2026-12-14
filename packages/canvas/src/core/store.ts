@@ -25,6 +25,40 @@ function projectAutoWidth(el: RuntimeElement): void {
   if (width !== null) o.width = width
 }
 
+/** 递归遍历元素子树（children / itemTemplate / 表格单元格 children） */
+function walkElementSubtree(el: RuntimeElement, visit: (child: RuntimeElement) => void): void {
+  visit(el)
+  const opts = el.options as unknown as Record<string, unknown>
+  for (const key of ['children', 'itemTemplate'] as const) {
+    const list = opts[key]
+    if (Array.isArray(list)) for (const child of list) if (isElementLike(child)) walkElementSubtree(child, visit)
+  }
+  const rows = el.options.tableRows as Array<{ cells?: Array<{ children?: RuntimeElement[] }> }> | undefined
+  for (const row of rows ?? []) for (const cell of row.cells ?? []) for (const child of cell.children ?? []) walkElementSubtree(child, visit)
+}
+
+function isElementLike(value: unknown): value is RuntimeElement {
+  return !!value && typeof value === 'object' && 'id' in value && 'options' in value
+}
+
+/** 粘贴副本递归重生成 id（嵌套子树共享同一套 id 空间） */
+function regenerateSubtreeIds(el: RuntimeElement): void {
+  walkElementSubtree(el, (child) => { child.id = generateId() })
+}
+
+function collectSubtreeGroupCounts(el: RuntimeElement, counts: Map<string, number>): void {
+  walkElementSubtree(el, (child) => {
+    const gid = child.options.groupId
+    if (gid) counts.set(gid, (counts.get(gid) ?? 0) + 1)
+  })
+}
+
+function remapSubtreeGroupIds(el: RuntimeElement, map: Map<string, string | undefined>): void {
+  walkElementSubtree(el, (child) => {
+    child.options.groupId = child.options.groupId ? map.get(child.options.groupId) : undefined
+  })
+}
+
 /** 拼版模板只允许单页：中文别名保留兼容，运行时按 locale 取译文 */
 export const TILING_SINGLE_PAGE_TIP = '开启拼版后只能有一个设计页面'
 export const tilingSinglePageTip = (): string => t('store.tilingSinglePage')
@@ -128,6 +162,8 @@ export class DesignerStore {
   /** 拖拽/缩放进行中的实时元素覆盖，不落历史 */
   private live = new Map<string, RuntimeElement>()
   private clipboard: RuntimeElement[] = []
+  /** 剪贴板来源路径：嵌套作用域粘贴时据此定位目标容器 */
+  private clipboardPath: ElementPath | null = null
   private moveSessionActive = false
   private moveTimer: ReturnType<typeof setTimeout> | null = null
   private resizeSessionActive = false
@@ -395,7 +431,45 @@ export class DesignerStore {
     return true
   }
 
+  /** 路径前缀解析：length 为 0 时返回根元素 */
+  private resolvePrefix(path: ElementPath, length: number): RuntimeElement | null {
+    if (length === 0) return this.resolvePath({ rootId: path.rootId, steps: [] })?.root ?? null
+    return resolveElementPath(
+      { elements: this.templateData.elements as RuntimeElement[] },
+      { rootId: path.rootId, steps: path.steps.slice(0, length) },
+    ) ?? null
+  }
+
+  /** 路径最后一步所在的容器数组（容器 children / itemTemplate 或表格单元格 children） */
+  private containerListOf(path: ElementPath): unknown[] | null {
+    const last = path.steps[path.steps.length - 1]
+    if (!last || last.relation === 'cell') return null
+    const parentSteps = path.steps.slice(0, -1)
+    const prev = parentSteps[parentSteps.length - 1]
+    if (prev && prev.relation === 'cell') {
+      const table = this.resolvePrefix(path, parentSteps.length - 1)
+      const rows = table?.options.tableRows
+      return (rows?.[prev.row]?.cells?.[prev.column]?.children as unknown[] | undefined) ?? null
+    }
+    const parent = this.resolvePrefix(path, parentSteps.length)
+    const list = (parent?.options as Record<string, unknown> | undefined)?.[last.relation]
+    return Array.isArray(list) ? list : null
+  }
+
   deleteSelected() {
+    if (this.nestedSelection) {
+      const path = this.nestedSelection
+      const last = path.steps[path.steps.length - 1]
+      if (!last || last.relation === 'cell') { this.resetSelection(); this.emit(); return }
+      const list = this.containerListOf(path)
+      const index = list ? list.findIndex(item => (item as RuntimeElement).id === last.id) : -1
+      if (!list || index < 0) { this.resetSelection(); this.emit(); return }
+      this.recordHistory()
+      list.splice(index, 1)
+      this.resetSelection()
+      this.emit()
+      return
+    }
     if (!this.selectedIds.size) return
     this.recordHistory()
     this.templateData.elements = (this.templateData.elements as RuntimeElement[])
@@ -591,14 +665,51 @@ export class DesignerStore {
   // ─── 剪贴板 ───
   copy() {
     // Vue 3 轨无「有选中才复制」守卫：空选中会把剪贴板置空，覆盖上一次内容
-    this.clipboard = clone(this.selectedElements)
+    if (this.nestedSelection) {
+      const resolved = this.resolvePath(this.nestedSelection)
+      this.clipboard = resolved ? [clone(resolved.element)] : []
+      this.clipboardPath = resolved ? this.nestedSelection : null
+    } else {
+      this.clipboard = clone(this.selectedElements)
+      this.clipboardPath = null
+    }
     this.emit(false)
   }
 
   cutSelected() { this.copy(); this.deleteSelected() }
 
-  paste(offset = 10) {
-    if (!this.clipboard.length) return
+  paste(offset = 10): ElementPath | null {
+    if (!this.clipboard.length) return null
+    const scopePath = this.clipboardPath ?? this.nestedSelection
+    if (scopePath && scopePath.steps.length) {
+      const list = this.containerListOf(scopePath)
+      const last = scopePath.steps[scopePath.steps.length - 1]
+      if (list && last && last.relation !== 'cell') {
+        this.recordHistory()
+        // 子树内组身份同口径重映射：同组 ≥2 个一起粘贴才换新组 ID，单成员剥离组身份
+        const groupCounts = new Map<string, number>()
+        for (const item of this.clipboard) collectSubtreeGroupCounts(item, groupCounts)
+        const groupIdMap = new Map<string, string | undefined>()
+        for (const [gid, count] of groupCounts) {
+          groupIdMap.set(gid, count >= 2 ? generateGroupId() : undefined)
+        }
+        const inserted: RuntimeElement[] = []
+        for (const src of this.clipboard) {
+          const el = clone(src)
+          el.options.left += offset
+          el.options.top += offset
+          regenerateSubtreeIds(el)
+          remapSubtreeGroupIds(el, groupIdMap)
+          list.push(el)
+          inserted.push(el)
+        }
+        this.emit()
+        const first = inserted[0]
+        return first
+          ? { rootId: scopePath.rootId, steps: [...scopePath.steps.slice(0, -1), { relation: last.relation, id: first.id }] }
+          : null
+      }
+    }
     this.recordHistory()
     // 组 ID 重映射（与 Vue 3 轨 useClipboard.paste 同口径）：粘贴副本绝不能与原组共用 groupId；
     // 同组 ≥2 个成员一起粘贴才保留成组（换新 ID），只粘单个成员则剥离组身份
@@ -622,13 +733,15 @@ export class DesignerStore {
     }
     // Vue 3 轨的 paste() 不改动选中项（副本落在偏移处但不选中）
     this.emit()
+    return null
   }
 
   /** Ctrl+D 原地复制（对应 Vue 3 轨 duplicateSelected）：复用剪贴板，偏移 10+5 */
   duplicateSelected() {
     this.copy()
     if (!this.clipboard.length) return
-    this.paste(15)
+    const pastedPath = this.paste(15)
+    if (pastedPath) { this.setNestedSelection(pastedPath); return }
     const els = this.templateData.elements as RuntimeElement[]
     this.selectOne(els[els.length - this.clipboard.length]!.id)
   }
