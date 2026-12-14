@@ -560,7 +560,7 @@ function colWidthLimitError(colWidths: number[], index: number, maxW: number): s
 type MatrixAction =
   | 'insert-row-above' | 'insert-row-below' | 'delete-row'
   | 'insert-col-left' | 'insert-col-right' | 'delete-col'
-  | 'merge' | 'split' | 'set-row-type'
+  | 'merge' | 'split' | 'set-row-type' | 'convert-loop'
 
 /**
  * 结构操作：先在深拷贝上试算拿拒绝原因，通过后才入历史并执行 ——
@@ -591,6 +591,11 @@ function executeMatrix(
 
 function onMenuAction(ctx: TableCtx, name: MatrixAction, type?: TableRowType) {
   closeMenu(ctx.store, ctx.fire)
+  if (name === 'convert-loop') {
+    ctx.store.convertTableToLoop(ctx.el.id)
+    ctx.fire('table-convert-loop', { elementId: ctx.el.id })
+    return
+  }
   const s = ctx.selection
   if (!s) return
   let run: ((rows: TableRow[], cols: number[]) => string | null) | null = null
@@ -735,6 +740,10 @@ export function renderTableContextMenu(
       title: rowTypeReason(ctx, t.value) || '',
       active: currentRowType === t.value,
     })),
+    MENU_DIVIDER(),
+    menuItem(tr(ctx, 'table.convertLoop'), () => onMenuAction(ctx, 'convert-loop'), {
+      disabled: !ctx.rows.some(r => r.type === 'data'),
+    }),
   ])
 }
 

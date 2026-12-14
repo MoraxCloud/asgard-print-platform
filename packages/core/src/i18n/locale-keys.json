@@ -671,6 +671,7 @@
   "table.borderHint",
   "table.borderHintMixed",
   "table.borderHintMulti",
+  "table.convertLoop",
   "table.crossRowTypes",
   "table.dataRowExists",
   "table.dataVerticalMerge",

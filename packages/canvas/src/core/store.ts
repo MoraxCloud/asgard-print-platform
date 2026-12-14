@@ -12,7 +12,7 @@ import {
 import { createDefaultTemplate } from './default-template'
 
 import { t } from '@worm-print-platform/core/i18n'
-import { resolveElementAutoWidthMm, resolveElementPath, stripRuntimeOptionFields, type ElementPath } from '@worm-print-platform/core'
+import { resolveElementAutoWidthMm, resolveElementPath, stripRuntimeOptionFields, canPlaceContainerChild, getAncestorContainerTypes, type ContainerHost, type ElementPath } from '@worm-print-platform/core'
 
 /** 自动宽度投影（§5.3）：autoWidth 且内容非空时按 Core 结算写回 options.width；空内容/非自动跳过。 */
 function projectAutoWidth(el: RuntimeElement): void {
@@ -362,6 +362,138 @@ export class DesignerStore {
     this.emit()
     return true
   }
+  /**
+   * 拖入嵌套目标：容器 children / 循环项模板 / 表格单元格 children。
+   * 容器规则拒绝的类型直接返回 null（不记历史、不改模板）。
+   */
+  addNestedElement(
+    path: ElementPath,
+    input: { type?: Parameters<typeof createRuntimeElement>[0]; field?: PrintBusinessField; asLabel?: boolean; dropPoint?: PaperPoint },
+  ): RuntimeElement | null {
+    const last = path.steps[path.steps.length - 1]
+    const cellScope = last?.relation === 'cell'
+    const resolved = this.resolvePath(path)
+    if (!cellScope && !resolved) return null
+    let host: ContainerHost
+    let list: unknown[] | null = null
+    let listOwner: { children?: unknown[] } | Record<string, unknown> | null = null
+    let container: RuntimeElement | null = null
+    let relation: 'children' | 'itemTemplate' = 'children'
+    let cellRect: { width: number; height: number } | null = null
+    const childPath: ElementPath = { rootId: path.rootId, steps: [...path.steps] }
+
+    if (last?.relation === 'cell') {
+      const table = this.resolvePrefix(path, path.steps.length - 1)
+      const row = table?.options.tableRows?.[last.row]
+      const cell = row?.cells?.[last.column]
+      if (!table || !cell) return null
+      host = 'cell'
+      listOwner = cell
+      list = Array.isArray(cell.children) ? cell.children as unknown[] : null
+      cellRect = { width: table.options.tableColWidths?.[last.column] ?? 0, height: row?.height ?? 0 }
+      childPath.steps.push({ relation: 'children', id: '' })
+    } else {
+      const resolvedElement = resolved!.element
+      const targetType = String(resolvedElement.printElementType?.type ?? '')
+      const isContainer = targetType === 'layoutContainer' || targetType === 'loopContainer'
+      container = isContainer ? resolvedElement : this.resolvePrefix(path, Math.max(0, path.steps.length - 1))
+      if (!container) return null
+      const containerType = String(container.printElementType?.type ?? '')
+      const opts = container.options as unknown as Record<string, unknown>
+      if (containerType === 'layoutContainer') {
+        host = 'layout'
+        relation = 'children'
+        listOwner = opts
+        list = Array.isArray(opts.children) ? opts.children as unknown[] : null
+      } else if (containerType === 'loopContainer') {
+        host = 'loopItem'
+        relation = 'itemTemplate'
+        listOwner = opts
+        list = Array.isArray(opts.itemTemplate) ? opts.itemTemplate as unknown[] : null
+      } else return null
+      childPath.steps = [...path.steps.slice(0, -1), { relation, id: '' }]
+    }
+
+    const el = input.field
+      ? (input.asLabel ? createFieldLabelElement(input.field) : createFieldElement(input.field))
+      : input.type ? createRuntimeElement(input.type) : null
+    if (!el) return null
+    const childType = el.printElementType?.type ?? ''
+    if (!canPlaceContainerChild(host, childType, getAncestorContainerTypes({ elements: this.templateData.elements as RuntimeElement[] }, path))) return null
+
+    // 本地坐标：布局容器按落点减去容器绝对原点并钳制在内框；循环项/单元格从 (0,0) 起步
+    if (container && host === 'layout') {
+      const rect = getZoneRects(this.templateData)[container.zone || 'content']
+      const originLeft = rect.left + container.options.left
+      const originTop = rect.top + container.options.top
+      const maxLeft = Math.max(0, (container.options.width ?? 0) - (el.options.width ?? 0))
+      const maxTop = Math.max(0, (container.options.height ?? 0) - (el.options.height ?? 0))
+      const drop = input.dropPoint
+      el.options.left = drop ? Math.min(Math.max(drop.x - originLeft, 0), maxLeft) : 0
+      el.options.top = drop ? Math.min(Math.max(drop.y - originTop, 0), maxTop) : 0
+    } else {
+      el.options.left = 0
+      el.options.top = 0
+    }
+    if (cellRect) {
+      if (cellRect.width > 0) el.options.width = Math.min(el.options.width ?? 0, cellRect.width)
+      if (cellRect.height > 0) el.options.height = Math.min(el.options.height ?? 0, cellRect.height)
+    }
+
+    if (!list) {
+      list = []
+      ;(listOwner as Record<string, unknown>)[relation] = list
+    }
+    this.recordHistory()
+    list.push(el)
+    childPath.steps[childPath.steps.length - 1] = { relation, id: el.id }
+    this.setNestedSelection(childPath)
+    this.emit()
+    return el
+  }
+
+  /** 表格 → 循环容器：取 data 行单元格生成循环项模板，数据源沿用表格配置 */
+  convertTableToLoop(tableId: string): void {
+    const els = this.templateData.elements as RuntimeElement[]
+    const index = els.findIndex(e => e.id === tableId)
+    if (index < 0) return
+    const table = els[index]!
+    if (table.printElementType?.type !== 'table') return
+    const dataRow = table.options.tableRows?.find(r => r.type === 'data')
+    if (!dataRow) return
+    const widths = table.options.tableColWidths ?? dataRow.cells.map(() => (table.options.width ?? 0) / (dataRow.cells.length || 1))
+    const itemWidth = widths.reduce((a, b) => a + b, 0)
+    const itemTemplate = dataRow.cells.map((cell, i) => {
+      const opts: Record<string, unknown> = {
+        left: widths.slice(0, i).reduce((a, b) => a + b, 0),
+        top: 0,
+        width: widths[i] ?? 0,
+        height: dataRow.height,
+        formatter: cell.formatter ?? '',
+      }
+      if (cell.align) opts.align = cell.align
+      return createRuntimeElement('text', opts as Partial<RuntimeElement['options']>)
+    })
+    const loop = createRuntimeElement('loopContainer' as Parameters<typeof createRuntimeElement>[0], {
+      left: table.options.left,
+      top: table.options.top,
+      width: table.options.width,
+      height: table.options.height,
+      dataSource: table.options.dataSource ?? table.options.fields?.[0]?.dataSource ?? '',
+      itemWidth,
+      itemHeight: dataRow.height,
+      itemGapX: 0,
+      itemGapY: 0,
+      wrap: false,
+      autoHeight: false,
+      itemTemplate,
+    } as unknown as Partial<RuntimeElement['options']>)
+    this.recordHistory()
+    els[index] = loop
+    this.selectOne(loop.id)
+    this.emit()
+  }
+
   setPreview(ids: Set<string>) { this.previewIds = ids; this.emit(false) }
   commitPreview() { this.previewIds = new Set(); this.emit(false) }
 

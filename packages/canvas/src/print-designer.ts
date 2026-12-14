@@ -1275,6 +1275,19 @@ export class PrintDesignerElement extends HTMLElement {
     if (!pos) return
     // 尺寸一律走 core 的分类型默认值（Vue 3 轨 的 addElement 也只传落点），落点归区由 store 负责
     const point = { x: pos.left, y: pos.top }
+    // 落点命中最内层带路径的元素：容器/单元格/容器内子元素都可作为嵌套落点；
+    // 规则拒绝或不可嵌套时返回 null，回落到页面顶层添加。
+    const pathKey = ((ev.target as HTMLElement | null)?.closest?.('[data-element-path-key]') as HTMLElement | null)?.dataset.elementPathKey
+    const nestedPath = pathKey ? parseElementPathKey(pathKey) : undefined
+    if (nestedPath) {
+      if (type) {
+        if (this.store.addNestedElement(nestedPath, { type, dropPoint: point })) return
+      } else if (fieldKey) {
+        const field = this.store.fields.find(f => f.fieldKey === fieldKey)
+        const asLabel = ev.ctrlKey || ev.metaKey || (ev as DragEvent & { labelIntent?: boolean }).labelIntent === true
+        if (field && this.store.addNestedElement(nestedPath, { field, asLabel, dropPoint: point })) return
+      }
+    }
     if (type) {
       this.store.addElement(type, {}, point)
     } else if (fieldKey) {

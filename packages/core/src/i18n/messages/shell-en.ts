@@ -625,4 +625,5 @@ export const shellEn: Record<string, string> = {
   'propertyPanel.k359': "Left padding (mm)",
   'propertyPanel.k360': "Padding applies to the content box inside the border: text wrapping, auto-shrink and the checkbox box all use the reduced area. 0 or empty means unset",
   'propertyPanel.k361': "Auto width",
+  'table.convertLoop': "Convert to loop container",
 };
