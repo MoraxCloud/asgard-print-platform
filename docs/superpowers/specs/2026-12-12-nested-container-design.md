@@ -1,17 +1,18 @@
-# 两级布局容器与单行循环容器设计
+# 两级布局容器与可配置换行循环容器设计
 
 日期：2026-12-12
-状态：设计定稿，待实现（2026-12-13 按现有代码校准）
+状态：设计定稿，待实现（2026-12-14 更新换行要求）
 owner 决策：已批准本文的数据结构、父子约束、渲染绑定与溢出策略
 校准说明：本次修订只收敛与现有代码及其他设计文档的冲突，不扩大已批准的能力范围。本文是「单元格嵌套元素 + 两级容器」的当前规范来源；与 `2026-12-10-checkbox-element-and-cell-container-design.md` §6 冲突时以本文为准（见 §5.2、§7.4、§8）。校准依据：`TableCell` 尚无 `children`；`BuiltinElementType` 只有 `checkboxLabel`；`grid` 行已实现；`layoutContainer` / `loopContainer` 尚未存在。
+换行要求：2026-12-14 新增 owner 决策，`loopContainer` 是否换行必须可配置。换行只改变容器内部排列；容器外框的宽和高始终固定，不随项数、行数或内容自动变化。多行使用固定的 `itemHeight` 与 `itemGapY`。本文原「永不换行」的 D5、D8 及相关渲染规则由本次要求取代。
 关联需求：`docs/print-template-requirements/sample-registration-form.pdf`
 ## 1. 目标
 
 为采样登记表的动物类别等表单场景提供一组通用容器能力：
 
-1. 表格任意行类型的单元格都可作为容器，容纳多个叶子元素或一个单行循环容器。
-2. 页面三区可放置普通静态容器；静态容器可容纳多个叶子元素或一个单行循环容器。
-3. 循环容器按数组逐项重复固定宽度的项模板，支持动物类别每行 3/5/5/3 个选项。
+1. 表格任意行类型的单元格都可作为容器，容纳多个叶子元素或一个循环容器。
+2. 页面三区可放置普通静态容器；静态容器可容纳多个叶子元素或一个循环容器。
+3. 循环容器按数组逐项重复固定宽度的项模板，可按配置选择单行或换行，支持动物类别每行 3/5/5/3 个选项。
 4. 最大结构深度固定，不允许失控递归：
 
 ```text
@@ -26,7 +27,7 @@ owner 决策：已批准本文的数据结构、父子约束、渲染绑定与�
 
 - 不支持单元格内再放普通容器，即禁止 `单元格 > layoutContainer`（与其中再放什么无关）。
 - 不支持普通容器、循环容器或循环项继续嵌普通容器。
-- 不支持循环项换行、纵向循环、按内容自动改变项宽或按数据逐项设置宽度。
+- 不支持跨页继续循环、自动增高容器、按内容自动改变项宽或按数据逐项设置宽度。容器内部可以配置换行，但仍在固定宽高的外框内裁切。
 - 不支持容器内部再分页；顶层 `layoutContainer` 作为原子元素参与现有分页。
 - 不允许容器内嵌 `table`、`flowList`、`html`、`pageNumber` 或第三方插件元素。
 - 不新增 `repeat-grid`、`cellBox`、多态 `container` 等平行模型。
@@ -38,10 +39,10 @@ owner 决策：已批准本文的数据结构、父子约束、渲染绑定与�
 | D2 | 单元格通过 `TableCell.children` 进入容器模式；不存在该字段时保持现有叶子格行为。 |
 | D3 | 单元格与 `layoutContainer` 是并列外层宿主，单元格内禁止再放 `layoutContainer`。 |
 | D4 | 单元格容器不按表头/数据/小计/表脚/汇总行设门禁；展开型行（`grid` 行与记录网格数据行）v1 禁止 `children`，见 §5.4。 |
-| D5 | 循环容器单行水平排列，一个数组只生成一行，不换行。 |
-| D6 | 循环项统一固定宽度，由 `itemWidth` 控制；项高等于循环容器内容区高度。 |
+| D5 | 循环容器默认单行水平排列；是否允许换行由配置决定。开启换行后，数组按从左到右、从上到下排列，外框宽高仍保持固定。 |
+| D6 | 循环项统一固定宽度，由 `itemWidth` 控制。不换行时项高等于容器内容高；开启换行时所有项使用显式设置的固定 `itemHeight`，行之间使用 `itemGapY`。 |
 | D7 | 项间距由 `itemGapX` 控制，默认 1 mm，允许为 0。 |
-| D8 | 数据项超过可用宽度时只输出能完整放下的项，不压缩、不换行、不输出半个项。 |
+| D8 | 不换行时只排一行；允许换行时可在固定内容区内排多行。容量同时受可用宽度、高度和行间距限制，只输出能完整放下的项，不压缩、不自动增高、不跨页，不输出半个项。 |
 | D9 | 循环项和嵌套子元素不进入页面测量、字号回写与分页输入；容器内部超出即裁切。 |
 | D10 | 新类型经 `defineElementPlugin` 与 `defineElementUI` 双层注册；canvas 壳层不得按容器类型写死判断。 |
 | D11 | 存量模板零迁移；没有 `children` / `itemTemplate` 的模板行为不变。 |
@@ -71,6 +72,9 @@ interface ElementOptions {
   dataSource?: string                 // 复用现有列表源字段
   itemWidth?: number                  // 仅 loopContainer，mm
   itemGapX?: number                   // 仅 loopContainer，mm
+  wrap?: boolean                      // 仅 loopContainer；是否允许排到下一行
+  itemHeight?: number                 // 仅 loopContainer；开启换行时必填，mm
+  itemGapY?: number                   // 仅 loopContainer；开启换行时使用的行间距，mm
   itemTemplate?: PrintElementData[]   // 仅 loopContainer
 }
 ```
@@ -188,6 +192,9 @@ loopContainer.itemTemplate > layoutContainer
 
 - `dataSource` 必须是非空字符串，并解析为数组。
 - 显式 `dataSource` 优先；缺失或类型不符时渲染 0 项并产生诊断，不扫描其他顶层数组兜底。
+- `wrap` 只决定同一固定外框内是否允许排到下一行。它不参与尺寸计算，不会因为开启换行而把容器变成自动高度。
+- `itemHeight` 是开启换行后每个项盒统一使用的高度，不等于容器高度，也不由项模板内容反算。
+- `itemGapY` 是相邻两行之间的间距，只出现在行与行之间；末行之后不追加。关闭换行时不使用纵向间距。
 - 每个数据项上下文沿用表格与流式列表的既有口径：
 
 ```ts
@@ -218,12 +225,17 @@ options._loopItems?: BoundLoopItem[]
 
 ```text
 内容宽 = 循环容器宽 - 左右内边距 - 边框占用
-每项占位 = itemWidth + itemGapX
-容量 = floor((内容宽 + itemGapX + ε) / 每项占位)
+内容高 = 循环容器高 - 上下内边距 - 边框占用
+每项横向占位 = itemWidth + itemGapX
+每行可容纳数 = floor((内容宽 + itemGapX + ε) / 每项横向占位)
+可容纳行数 = wrap ? floor((内容高 + itemGapY + ε) / (itemHeight + itemGapY)) : 1
+总容量 = 每行可容纳数 × 可容纳行数
 ```
 
 - `itemWidth` 必须为有限正数。
 - `itemGapX` 必须为有限非负数；缺省 1 mm。
+- 开启换行时，`itemHeight` 必须显式配置为有限正数，不能省略，也不设通用默认值；`itemGapY` 必须是有限非负数，缺省为 0。关闭换行时沿用项高等于容器内容高的单行口径，不读取这两个字段决定布局。
+- 外框宽高始终来自元素自身。绑定后的项数、行数和内容高度都不能反写它们。多行内容超过 `可容纳行数` 时仍按上述容量截断，不扩高外框。
 - 容量为 0 时输出空容器并提示。
 - 只渲染前 `容量` 项；末项后不追加间距。
 - 设计器基于当前示例数据提示：“可容纳 N 项，共有 M 项”。
@@ -231,7 +243,7 @@ options._loopItems?: BoundLoopItem[]
 
 ### 6.3 项盒
 
-- 每个项盒宽 `itemWidth`，高等于循环容器内容高。
+- 每个项盒宽 `itemWidth`。不换行时项盒高等于循环容器内容高；开启换行时所有项盒高均等于 `itemHeight`，不能按内容或所在行改变。
 - 项盒默认透明、无边框、无内边距，视觉由项模板子元素自行绘制。
 - 项盒 `overflow:hidden`，子元素超出项盒时裁切。
 - 多个项共享同一份 `itemTemplate` 结构；绑定阶段逐项深拷贝，禁止共享可变对象。
@@ -249,8 +261,8 @@ options._loopItems?: BoundLoopItem[]
 ### 7.2 loopContainer
 
 - 外层按普通元素输出边框、背景与内边距。
-- 内层使用单行 flex 或等价确定性布局，从左到右排列完整项。
-- 不使用 CSS Grid 自动换行，不自动缩放 `itemWidth`。
+- 内层使用确定性的行式布局，从左到右排列完整项。`wrap` 关闭时只排一行；开启时排满一行后进入下一行，行间距使用统一配置。
+- 换行只决定内部排列，不改变容器宽高，也不自动缩放 `itemWidth` 或项高。
 - 每个项盒内建立独立定位上下文，递归输出 `itemTemplate`。
 - 循环容器自身不参与顶层分页；它只能存在于单元格或普通容器内部。
 
@@ -337,7 +349,7 @@ interface ElementPath {
 
 ### 8.4 循环项编辑
 
-- 循环容器编辑态显示示例数据生成的完整单行预览。
+- 循环容器编辑态显示示例数据按当前 `wrap` 配置生成的预览；开启换行时只预览固定外框容量内的内容。
 - 只有第一个完整项实例可交互；其余实例是同一模板的只读预览。
 - 修改第一个项实例等同修改 `itemTemplate`，不写某个数据项的私有字段。
 - 数据不足 1 项时显示一个使用空数据的临时项，供作者布置模板；临时项不进入序列化。
@@ -402,10 +414,13 @@ interface ElementUINestedContext {
 - 子元素和项模板 schema 使用白名单类型 enum，不允许递归 `table` / `flowList` /
   `layoutContainer` / `loopContainer` 越界。
 - 跨字段检查：
-  - 非对应类型携带 `children` / `itemTemplate` / `itemWidth` / `itemGapX`：error。
+  - 非对应类型携带 `children` / `itemTemplate` / `itemWidth` / `itemGapX` / `wrap` / `itemHeight` / `itemGapY`：error。
   - `grid` 行或记录网格数据格的单元格携带 `children`：error（§5.4）。
   - `itemWidth <= 0`：error。
   - `itemGapX < 0`：error。
+  - `wrap=true` 缺少 `itemHeight`，或 `itemHeight <= 0`：error。
+  - `itemGapY < 0`：error；缺省按 0。
+  - `wrap=false` 时不使用 `itemHeight` / `itemGapY` 决定布局，不能据此放宽或收紧单行容量。
   - 超出允许父子位置：error。
   - 嵌套 `autoHeight` / `shrink`：warning。
   - 子元素几何越界：warning。
@@ -423,7 +438,7 @@ interface ElementUINestedContext {
 
 - `print_element_kinds` 增加两种容器及 required option 说明。
 - MCP schema 快照包含 `children`、`itemTemplate`、`itemWidth`、`itemGapX`、
-  白名单与最大层级。
+  `wrap`、`itemHeight`、`itemGapY`、白名单与最大层级。
 - 整份模板写入允许合法容器结构，最终以 contract 递归校验为唯一门禁。
 - 逐元素工具命中嵌套路径时返回明确错误或按独立任务实现；
   不得静默修改顶层同 id 元素。
@@ -462,6 +477,8 @@ interface ElementUINestedContext {
 ### 12.3 渲染
 
 - 动物类别 3/5/5/3 项在固定 `itemWidth` 下完整输出。
+- `wrap=false` 只排一行；`wrap=true` 从左到右、从上到下排列，达到固定宽度或高度边界时整项换行或停止。
+- 开、关换行都不改变容器宽度和高度；项数或行数变化不能触发布局外框扩高。
 - 超出容量时只输出完整项，不输出半个项。
 - `itemGapX=0` 与大于 0 的边界。
 - 普通容器与单元格容器均裁切越界子元素。
@@ -494,7 +511,7 @@ interface ElementUINestedContext {
 1. 完成 P3 `TableCell.children` 与统一 `ElementPath`，把单元格容器先做到可用。
 2. 扩展 core 容器能力声明、白名单、绑定与递归渲染基础。
 3. 注册 `layoutContainer`，完成页面顶层静态容器与三端渲染。
-4. 注册 `loopContainer`，完成固定宽度单行循环、溢出容量与设计器项模板编辑。
+4. 注册 `loopContainer`，完成固定项宽的关闭/开启换行、二维容量、溢出裁切与设计器项模板编辑。
 5. 同步 contract、inspect、MCP、i18n、样式与默认值。
 6. 完成 canvas 编辑态、路径事件、复制/撤销和素材过滤。
 7. 用动物类别 3/5/5/3 跑通浏览器、PDF、client 与分页全量回归。
