@@ -18,6 +18,7 @@
 | --- | --- | --- |
 | PDF / OFD 导出双路径验收 | `npm run export:lab`（`harnesses/export-lab/`） | `plans/pdf-ofd-export.md`（AGENTS.md 验收清单第 5 条强制） |
 | OFD 语料回归 / 结构审计 | `npm run ofd:lab`（`harnesses/ofd-lab/`） | `plans/pdf-ofd-export.md` §2 L4 档 |
+| 表格嵌套兼容验收 | `npm run test:table-compat`（`harnesses/table-compat/`） | `plans/table-compat.md`（AGENTS.md 验收清单第 6 条强制） |
 
 ## 新增测试能力 SOP
 

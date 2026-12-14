@@ -73,6 +73,7 @@
     "publish:canvas:dry-run": "npm run build -w @worm-print-platform/core && npm run build -w @worm-print-platform/plugin-kit && npm run build -w @worm-print-platform/canvas && npm test -w @worm-print-platform/core && npm test -w @worm-print-platform/canvas && npm publish -w @worm-print-platform/canvas --dry-run --tag latest --registry=https://registry.npmjs.org --access public && node scripts/check-canvas-dist-tag.mjs --warn-only",
     "test:tokens": "node --test scripts/check-design-tokens.test.mjs",
     "test:chain": "node --test scripts/build-workspace-chain.test.mjs",
-    "test:export-lab": "node --test --test-concurrency=1 testing/harnesses/export-lab/src/a7.test.mjs testing/harnesses/export-lab/src/cli.test.mjs testing/harnesses/export-lab/src/l5-server.test.mjs"
+    "test:export-lab": "node --test --test-concurrency=1 testing/harnesses/export-lab/src/a7.test.mjs testing/harnesses/export-lab/src/cli.test.mjs testing/harnesses/export-lab/src/l5-server.test.mjs",
+    "test:table-compat": "node testing/harnesses/table-compat/src/cli.mjs"
   }
 }
