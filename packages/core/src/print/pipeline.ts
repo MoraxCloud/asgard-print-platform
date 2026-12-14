@@ -1,4 +1,5 @@
 import { bindData } from '../render/data-binder.js'
+import { ensureBuiltinContainerPlugins } from '../designer/plugins/builtin-containers.js'
 import {
   collectFontIssues,
   filterFontDeclarations,
@@ -253,6 +254,8 @@ async function prepareSingleWithSession(
   session: PrintSession,
   data: Record<string, any>,
 ): Promise<SinglePrepared> {
+  // 容器插件的数据绑定（循环项、布局子元素）依赖内置容器插件已注册；generateHtml 才注册就太晚了。
+  ensureBuiltinContainerPlugins()
   const bound = bindData(job.templateJson as TemplateData, data, job.baseUrl, job.fontBaseUrl)
   applyFontPreference(bound, job)
   const continuous = isContinuousPaper(bound)

@@ -68,6 +68,8 @@ export function measure(bound) {
 }
 
 export function render(core, template, printData = {}) {
+  // 与生产管线一致：绑定前先注册内置容器插件（循环项/布局子元素绑定依赖它）。
+  core.ensureBuiltinContainerPlugins?.()
   const bound = core.bindData(template, printData)
   const pages = core.paginate(bound, measure(bound))
   const html = core.generateHtml(bound, pages, printData)

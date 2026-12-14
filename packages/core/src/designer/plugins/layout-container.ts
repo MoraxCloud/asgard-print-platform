@@ -2,7 +2,9 @@
 // 排布只依赖子元素设计尺寸与内容区尺寸，浏览器、服务端与桌面客户端同构复用。
 
 import type { ElementOptions } from '../types.js'
+import type { TemplateElement } from '../../render/types.js'
 import { defineElementPlugin } from '../element-plugin-registry.js'
+import { bindNestedChildren } from '../../render/data-binder.js'
 
 export interface LayoutChildSize { width?: number; height?: number }
 export interface LayoutFlowConfig {
@@ -64,6 +66,11 @@ export const LAYOUT_CONTAINER_PLUGIN = defineElementPlugin({
       padding: { kind: 'mm' },
       overflow: { kind: 'enum', enum: ['visible', 'hidden'] },
     },
+    binding: { bind(options, data) {
+      const raw: unknown = options.children
+      const children = Array.isArray(raw) ? bindNestedChildren(raw as TemplateElement[], data) : undefined
+      return children ? { children } : {}
+    } },
     render: { html: (spec) => {
       const padding = typeof spec.padding === 'number' ? spec.padding : 2
       const gap = typeof spec.gap === 'number' ? spec.gap : 2

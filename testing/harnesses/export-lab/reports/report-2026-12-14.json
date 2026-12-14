@@ -1,6 +1,6 @@
 {
   "tool": "export-lab",
-  "timestamp": "2026-12-14T03:43:01.419Z",
+  "timestamp": "2026-12-14T17:40:35.519Z",
   "args": {
     "corpus": null,
     "rot": null,
@@ -36,7 +36,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 301,
+      "elapsedMs": 278,
       "warnings": [
         {
           "code": "FONT_GLYPH_MISSING",
@@ -146,32 +146,32 @@
             "page": 1,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 41132,
-            "diffRatio": 0.018911612167580093,
+            "diffPixels": 41123,
+            "diffRatio": 0.01890747416044433,
             "blobs": 60,
             "matched": 24,
-            "maxOffsetMm": 23.84,
+            "maxOffsetMm": 23.783,
             "p95OffsetMm": 10.186,
-            "medianOffsetMm": 1.428,
+            "medianOffsetMm": 1.43,
             "offsetViolations": 4,
             "wideBlobs": 1,
             "missingRegions": 0,
             "addedRegions": 28,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 325.619,
+            "addedAreaMm2": 324.817,
             "minMatchIoU": 0.063,
             "topOffsets": [
               {
-                "offsetMm": 23.84,
-                "iou": 0.983,
+                "offsetMm": 23.78,
+                "iou": 0.984,
                 "bboxMm": [
                   9.8,
                   135.8,
                   199.8,
                   146.1
                 ],
-                "baseArea": 2325,
-                "artifactArea": 9106
+                "baseArea": 2323,
+                "artifactArea": 9099
               },
               {
                 "offsetMm": 10.19,
@@ -186,7 +186,7 @@
                 "artifactArea": 382
               },
               {
-                "offsetMm": 5.75,
+                "offsetMm": 5.76,
                 "iou": 0.491,
                 "bboxMm": [
                   75,
@@ -195,10 +195,10 @@
                   144.9
                 ],
                 "baseArea": 337,
-                "artifactArea": 1225
+                "artifactArea": 1226
               },
               {
-                "offsetMm": 5.18,
+                "offsetMm": 5.19,
                 "iou": 0.562,
                 "bboxMm": [
                   86.5,
@@ -206,8 +206,8 @@
                   103,
                   49.1
                 ],
-                "baseArea": 273,
-                "artifactArea": 588
+                "baseArea": 274,
+                "artifactArea": 592
               }
             ],
             "missingBoxes": [],
@@ -219,7 +219,7 @@
                   131.7,
                   38.3
                 ],
-                "areaMm2": 54.45
+                "areaMm2": 54.22
               },
               {
                 "bboxMm": [
@@ -228,7 +228,7 @@
                   151,
                   49.1
                 ],
-                "areaMm2": 25.43
+                "areaMm2": 25.58
               },
               {
                 "bboxMm": [
@@ -237,7 +237,7 @@
                   29.6,
                   71.1
                 ],
-                "areaMm2": 24.49
+                "areaMm2": 24.43
               }
             ],
             "verdict": "offsets"
@@ -246,11 +246,11 @@
             "page": 2,
             "width": 1754,
             "height": 1240,
-            "diffPixels": 65776,
-            "diffRatio": 0.03024239526244161,
+            "diffPixels": 65758,
+            "diffRatio": 0.030234119248170082,
             "blobs": 147,
             "matched": 146,
-            "maxOffsetMm": 1.114,
+            "maxOffsetMm": 1.122,
             "p95OffsetMm": 0.622,
             "medianOffsetMm": 0.399,
             "offsetViolations": 0,
@@ -269,23 +269,23 @@
             "page": 3,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 31253,
-            "diffRatio": 0.014369459668223783,
+            "diffPixels": 30055,
+            "diffRatio": 0.013818644940596609,
             "blobs": 78,
             "matched": 42,
-            "maxOffsetMm": 14.746,
-            "p95OffsetMm": 12.112,
-            "medianOffsetMm": 0.302,
-            "offsetViolations": 6,
+            "maxOffsetMm": 14.731,
+            "p95OffsetMm": 13.365,
+            "medianOffsetMm": 0.296,
+            "offsetViolations": 7,
             "wideBlobs": 1,
             "missingRegions": 0,
             "addedRegions": 27,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 178.408,
+            "addedAreaMm2": 178.15,
             "minMatchIoU": 0.007,
             "topOffsets": [
               {
-                "offsetMm": 14.75,
+                "offsetMm": 14.73,
                 "iou": 0.262,
                 "bboxMm": [
                   107.9,
@@ -293,8 +293,8 @@
                   118.9,
                   52.3
                 ],
-                "baseArea": 222,
-                "artifactArea": 1052
+                "baseArea": 221,
+                "artifactArea": 1047
               },
               {
                 "offsetMm": 13.76,
@@ -306,7 +306,19 @@
                   68.2
                 ],
                 "baseArea": 9,
-                "artifactArea": 680
+                "artifactArea": 676
+              },
+              {
+                "offsetMm": 13.37,
+                "iou": 0.996,
+                "bboxMm": [
+                  9.8,
+                  22,
+                  199.6,
+                  85.9
+                ],
+                "baseArea": 1111,
+                "artifactArea": 1500
               },
               {
                 "offsetMm": 12.11,
@@ -331,18 +343,6 @@
                 ],
                 "baseArea": 11,
                 "artifactArea": 361
-              },
-              {
-                "offsetMm": 6.13,
-                "iou": 1,
-                "bboxMm": [
-                  10,
-                  183.4,
-                  35.9,
-                  186.4
-                ],
-                "baseArea": 384,
-                "artifactArea": 1535
               }
             ],
             "missingBoxes": [],
@@ -354,7 +354,7 @@
                   35.4,
                   283.8
                 ],
-                "areaMm2": 23.68
+                "areaMm2": 23.71
               },
               {
                 "bboxMm": [
@@ -363,7 +363,7 @@
                   152.6,
                   251.1
                 ],
-                "areaMm2": 16.63
+                "areaMm2": 16.66
               },
               {
                 "bboxMm": [
@@ -372,7 +372,7 @@
                   101.6,
                   68.4
                 ],
-                "areaMm2": 13.13
+                "areaMm2": 13.05
               }
             ],
             "verdict": "offsets"
@@ -409,7 +409,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 295,
+      "elapsedMs": 269,
       "warnings": [
         {
           "code": "MISSING_GLYPH",
@@ -444,23 +444,23 @@
             "page": 1,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 57980,
-            "diffRatio": 0.026657961525729208,
-            "blobs": 41,
-            "matched": 22,
-            "maxOffsetMm": 24.025,
-            "p95OffsetMm": 17.809,
-            "medianOffsetMm": 3.007,
+            "diffPixels": 57334,
+            "diffRatio": 0.026360944569095525,
+            "blobs": 42,
+            "matched": 23,
+            "maxOffsetMm": 23.98,
+            "p95OffsetMm": 17.849,
+            "medianOffsetMm": 2.953,
             "offsetViolations": 8,
             "wideBlobs": 1,
             "missingRegions": 0,
             "addedRegions": 18,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 309.132,
-            "minMatchIoU": 0.076,
+            "addedAreaMm2": 301.992,
+            "minMatchIoU": 0.069,
             "topOffsets": [
               {
-                "offsetMm": 24.02,
+                "offsetMm": 23.98,
                 "iou": 0.984,
                 "bboxMm": [
                   9.8,
@@ -468,11 +468,11 @@
                   200,
                   146.1
                 ],
-                "baseArea": 2678,
-                "artifactArea": 10117
+                "baseArea": 2675,
+                "artifactArea": 10102
               },
               {
-                "offsetMm": 17.81,
+                "offsetMm": 17.85,
                 "iou": 0.36,
                 "bboxMm": [
                   77.9,
@@ -480,12 +480,12 @@
                   98.7,
                   38.6
                 ],
-                "baseArea": 1339,
-                "artifactArea": 5540
+                "baseArea": 1335,
+                "artifactArea": 5530
               },
               {
-                "offsetMm": 15.27,
-                "iou": 0.576,
+                "offsetMm": 15.17,
+                "iou": 0.574,
                 "bboxMm": [
                   39.6,
                   77,
@@ -493,43 +493,43 @@
                   83.5
                 ],
                 "baseArea": 1290,
-                "artifactArea": 2520
+                "artifactArea": 2510
               },
               {
-                "offsetMm": 10.21,
-                "iou": 0.076,
+                "offsetMm": 10.2,
+                "iou": 0.069,
                 "bboxMm": [
                   169.2,
                   261.1,
-                  170.7,
+                  170.5,
                   261.3
                 ],
-                "baseArea": 18,
-                "artifactArea": 261
+                "baseArea": 17,
+                "artifactArea": 260
               },
               {
-                "offsetMm": 8.62,
-                "iou": 0.434,
+                "offsetMm": 8.58,
+                "iou": 0.441,
                 "bboxMm": [
-                  39.6,
+                  39.5,
                   90.1,
-                  52.3,
+                  52.5,
                   92.6
                 ],
-                "baseArea": 423,
-                "artifactArea": 1042
+                "baseArea": 437,
+                "artifactArea": 1059
               }
             ],
             "missingBoxes": [],
             "addedBoxes": [
               {
                 "bboxMm": [
-                  119.5,
+                  119.4,
                   46.4,
-                  150.5,
+                  150.7,
                   49.1
                 ],
-                "areaMm2": 30.31
+                "areaMm2": 27.67
               },
               {
                 "bboxMm": [
@@ -538,14 +538,14 @@
                   125,
                   71.1
                 ],
-                "areaMm2": 27.41
+                "areaMm2": 27.33
               },
               {
                 "bboxMm": [
-                  88.4,
-                  120.6,
-                  100.9,
-                  124.8
+                  115.1,
+                  121.1,
+                  135,
+                  125.1
                 ],
                 "areaMm2": 26.67
               }
@@ -556,11 +556,11 @@
             "page": 2,
             "width": 1754,
             "height": 1240,
-            "diffPixels": 65683,
-            "diffRatio": 0.030199635855372053,
+            "diffPixels": 65673,
+            "diffRatio": 0.03019503806966565,
             "blobs": 147,
             "matched": 146,
-            "maxOffsetMm": 0.662,
+            "maxOffsetMm": 0.671,
             "p95OffsetMm": 0.614,
             "medianOffsetMm": 0.398,
             "offsetViolations": 0,
@@ -579,14 +579,14 @@
             "page": 3,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 20741,
-            "diffRatio": 0.009536267333652114,
-            "blobs": 36,
+            "diffPixels": 19597,
+            "diffRatio": 0.00901028064883952,
+            "blobs": 37,
             "matched": 14,
-            "maxOffsetMm": 12.112,
-            "p95OffsetMm": 12.112,
-            "medianOffsetMm": 0.068,
-            "offsetViolations": 2,
+            "maxOffsetMm": 13.3,
+            "p95OffsetMm": 13.3,
+            "medianOffsetMm": 0.064,
+            "offsetViolations": 3,
             "wideBlobs": 1,
             "missingRegions": 0,
             "addedRegions": 21,
@@ -594,6 +594,18 @@
             "addedAreaMm2": 130.15,
             "minMatchIoU": 0.007,
             "topOffsets": [
+              {
+                "offsetMm": 13.3,
+                "iou": 0.996,
+                "bboxMm": [
+                  9.8,
+                  21.8,
+                  199.6,
+                  85.9
+                ],
+                "baseArea": 1112,
+                "artifactArea": 1503
+              },
               {
                 "offsetMm": 12.11,
                 "iou": 0.007,
@@ -607,7 +619,7 @@
                 "artifactArea": 386
               },
               {
-                "offsetMm": 6.13,
+                "offsetMm": 6.1,
                 "iou": 1,
                 "bboxMm": [
                   10,
@@ -615,8 +627,8 @@
                   35.9,
                   186.4
                 ],
-                "baseArea": 384,
-                "artifactArea": 1535
+                "baseArea": 383,
+                "artifactArea": 1538
               }
             ],
             "missingBoxes": [],
@@ -628,7 +640,7 @@
                   35.2,
                   283.8
                 ],
-                "areaMm2": 23.28
+                "areaMm2": 23.34
               },
               {
                 "bboxMm": [
@@ -637,7 +649,7 @@
                   152.6,
                   251.1
                 ],
-                "areaMm2": 16.63
+                "areaMm2": 16.66
               },
               {
                 "bboxMm": [
@@ -646,7 +658,7 @@
                   21.2,
                   78.9
                 ],
-                "areaMm2": 12.07
+                "areaMm2": 12.1
               }
             ],
             "verdict": "offsets"
@@ -687,7 +699,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 202,
+      "elapsedMs": 191,
       "warnings": [
         {
           "code": "FONT_GLYPH_MISSING",
@@ -797,11 +809,11 @@
             "page": 1,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 40726,
-            "diffRatio": 0.0187249420679001,
+            "diffPixels": 40720,
+            "diffRatio": 0.018722183396476258,
             "blobs": 70,
             "matched": 36,
-            "maxOffsetMm": 35.509,
+            "maxOffsetMm": 35.507,
             "p95OffsetMm": 19.761,
             "medianOffsetMm": 1.239,
             "offsetViolations": 4,
@@ -809,20 +821,20 @@
             "missingRegions": 0,
             "addedRegions": 28,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 344.429,
+            "addedAreaMm2": 343.913,
             "minMatchIoU": 0.016,
             "topOffsets": [
               {
                 "offsetMm": 35.51,
-                "iou": 0.403,
+                "iou": 0.984,
                 "bboxMm": [
                   9.8,
-                  142.1,
+                  136,
                   200,
                   146.1
                 ],
-                "baseArea": 1392,
-                "artifactArea": 4693
+                "baseArea": 1393,
+                "artifactArea": 4689
               },
               {
                 "offsetMm": 19.76,
@@ -837,7 +849,7 @@
                 "artifactArea": 2652
               },
               {
-                "offsetMm": 10.33,
+                "offsetMm": 10.36,
                 "iou": 0.016,
                 "bboxMm": [
                   169.5,
@@ -846,7 +858,7 @@
                   260.9
                 ],
                 "baseArea": 6,
-                "artifactArea": 381
+                "artifactArea": 380
               },
               {
                 "offsetMm": 9.05,
@@ -870,7 +882,7 @@
                   131.7,
                   38.3
                 ],
-                "areaMm2": 56.06
+                "areaMm2": 55.83
               },
               {
                 "bboxMm": [
@@ -879,7 +891,7 @@
                   48.1,
                   139.9
                 ],
-                "areaMm2": 39.71
+                "areaMm2": 39.63
               },
               {
                 "bboxMm": [
@@ -888,7 +900,7 @@
                   124.6,
                   71
                 ],
-                "areaMm2": 23.97
+                "areaMm2": 23.94
               }
             ],
             "verdict": "offsets"
@@ -897,19 +909,19 @@
             "page": 2,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 71595,
-            "diffRatio": 0.032917846764997975,
+            "diffPixels": 71587,
+            "diffRatio": 0.03291416853643286,
             "blobs": 146,
             "matched": 90,
             "maxOffsetMm": 6.593,
-            "p95OffsetMm": 3.842,
+            "p95OffsetMm": 3.84,
             "medianOffsetMm": 1.536,
             "offsetViolations": 3,
             "wideBlobs": 0,
             "missingRegions": 0,
             "addedRegions": 54,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 492.3,
+            "addedAreaMm2": 492.042,
             "minMatchIoU": 0,
             "topOffsets": [
               {
@@ -976,7 +988,7 @@
                   186.8,
                   60.8
                 ],
-                "areaMm2": 21.08
+                "areaMm2": 20.96
               }
             ],
             "verdict": "offsets"
@@ -985,23 +997,23 @@
             "page": 3,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 40339,
-            "diffRatio": 0.018547007761062273,
+            "diffPixels": 40236,
+            "diffRatio": 0.018499650568286313,
             "blobs": 68,
             "matched": 42,
-            "maxOffsetMm": 14.506,
-            "p95OffsetMm": 10.106,
-            "medianOffsetMm": 0.412,
+            "maxOffsetMm": 14.529,
+            "p95OffsetMm": 10.109,
+            "medianOffsetMm": 0.43,
             "offsetViolations": 6,
             "wideBlobs": 1,
             "missingRegions": 0,
             "addedRegions": 25,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 195.756,
+            "addedAreaMm2": 195.813,
             "minMatchIoU": 0.02,
             "topOffsets": [
               {
-                "offsetMm": 14.51,
+                "offsetMm": 14.53,
                 "iou": 0.269,
                 "bboxMm": [
                   107.9,
@@ -1010,10 +1022,10 @@
                   52.5
                 ],
                 "baseArea": 358,
-                "artifactArea": 1472
+                "artifactArea": 1466
               },
               {
-                "offsetMm": 13.34,
+                "offsetMm": 13.31,
                 "iou": 0.02,
                 "bboxMm": [
                   131.1,
@@ -1021,8 +1033,8 @@
                   132.4,
                   68.4
                 ],
-                "baseArea": 11,
-                "artifactArea": 981
+                "baseArea": 10,
+                "artifactArea": 976
               },
               {
                 "offsetMm": 10.11,
@@ -1033,11 +1045,11 @@
                   65,
                   68.4
                 ],
-                "baseArea": 147,
-                "artifactArea": 811
+                "baseArea": 146,
+                "artifactArea": 807
               },
               {
-                "offsetMm": 6.52,
+                "offsetMm": 6.69,
                 "iou": 0.997,
                 "bboxMm": [
                   9.8,
@@ -1045,7 +1057,7 @@
                   200,
                   85.9
                 ],
-                "baseArea": 1204,
+                "baseArea": 1200,
                 "artifactArea": 1881
               },
               {
@@ -1057,7 +1069,7 @@
                   35.9,
                   186.3
                 ],
-                "baseArea": 293,
+                "baseArea": 291,
                 "artifactArea": 1175
               }
             ],
@@ -1079,7 +1091,7 @@
                   35.4,
                   283.8
                 ],
-                "areaMm2": 20.3
+                "areaMm2": 20.42
               },
               {
                 "bboxMm": [
@@ -1088,7 +1100,7 @@
                   101.6,
                   68.4
                 ],
-                "areaMm2": 18.64
+                "areaMm2": 18.52
               }
             ],
             "verdict": "offsets"
@@ -1129,7 +1141,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 261,
+      "elapsedMs": 257,
       "warnings": [
         {
           "code": "MISSING_GLYPH",
@@ -1164,19 +1176,19 @@
             "page": 1,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 40230,
-            "diffRatio": 0.01849689189686247,
+            "diffPixels": 40232,
+            "diffRatio": 0.01849781145400375,
             "blobs": 72,
             "matched": 37,
-            "maxOffsetMm": 35.481,
+            "maxOffsetMm": 35.478,
             "p95OffsetMm": 10.37,
-            "medianOffsetMm": 1.148,
+            "medianOffsetMm": 1.145,
             "offsetViolations": 4,
             "wideBlobs": 1,
             "missingRegions": 0,
             "addedRegions": 30,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 362.867,
+            "addedAreaMm2": 362.465,
             "minMatchIoU": 0.016,
             "topOffsets": [
               {
@@ -1188,8 +1200,8 @@
                   200,
                   146.1
                 ],
-                "baseArea": 1394,
-                "artifactArea": 4697
+                "baseArea": 1395,
+                "artifactArea": 4693
               },
               {
                 "offsetMm": 10.37,
@@ -1204,7 +1216,7 @@
                 "artifactArea": 1861
               },
               {
-                "offsetMm": 10.33,
+                "offsetMm": 10.36,
                 "iou": 0.016,
                 "bboxMm": [
                   169.5,
@@ -1213,7 +1225,7 @@
                   260.9
                 ],
                 "baseArea": 6,
-                "artifactArea": 381
+                "artifactArea": 380
               },
               {
                 "offsetMm": 8.94,
@@ -1237,7 +1249,7 @@
                   131.7,
                   38.3
                 ],
-                "areaMm2": 56.14
+                "areaMm2": 55.77
               },
               {
                 "bboxMm": [
@@ -1246,7 +1258,7 @@
                   48.1,
                   139.9
                 ],
-                "areaMm2": 39.71
+                "areaMm2": 39.63
               },
               {
                 "bboxMm": [
@@ -1255,7 +1267,7 @@
                   124.6,
                   71
                 ],
-                "areaMm2": 23.97
+                "areaMm2": 23.94
               }
             ],
             "verdict": "offsets"
@@ -1264,19 +1276,19 @@
             "page": 2,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 71536,
-            "diffRatio": 0.032890719829330194,
+            "diffPixels": 71525,
+            "diffRatio": 0.03288566226505315,
             "blobs": 146,
             "matched": 90,
             "maxOffsetMm": 6.66,
-            "p95OffsetMm": 3.842,
+            "p95OffsetMm": 3.843,
             "medianOffsetMm": 1.554,
             "offsetViolations": 3,
             "wideBlobs": 0,
             "missingRegions": 0,
             "addedRegions": 54,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 492.243,
+            "addedAreaMm2": 492.214,
             "minMatchIoU": 0,
             "topOffsets": [
               {
@@ -1334,7 +1346,7 @@
                   186.8,
                   60.8
                 ],
-                "areaMm2": 21.19
+                "areaMm2": 21.1
               },
               {
                 "bboxMm": [
@@ -1352,23 +1364,23 @@
             "page": 3,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 36280,
-            "diffRatio": 0.016680766542832973,
+            "diffPixels": 36197,
+            "diffRatio": 0.01664260492146982,
             "blobs": 73,
             "matched": 47,
-            "maxOffsetMm": 13.859,
-            "p95OffsetMm": 10.06,
+            "maxOffsetMm": 13.865,
+            "p95OffsetMm": 10.197,
             "medianOffsetMm": 0.31,
             "offsetViolations": 6,
             "wideBlobs": 1,
             "missingRegions": 0,
             "addedRegions": 25,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 176.487,
+            "addedAreaMm2": 176.774,
             "minMatchIoU": 0.02,
             "topOffsets": [
               {
-                "offsetMm": 13.86,
+                "offsetMm": 13.87,
                 "iou": 0.271,
                 "bboxMm": [
                   107.9,
@@ -1376,8 +1388,8 @@
                   118.5,
                   52.5
                 ],
-                "baseArea": 301,
-                "artifactArea": 1258
+                "baseArea": 300,
+                "artifactArea": 1252
               },
               {
                 "offsetMm": 13.67,
@@ -1389,10 +1401,10 @@
                   68.4
                 ],
                 "baseArea": 7,
-                "artifactArea": 793
+                "artifactArea": 791
               },
               {
-                "offsetMm": 10.06,
+                "offsetMm": 10.2,
                 "iou": 0.271,
                 "bboxMm": [
                   57.4,
@@ -1400,11 +1412,11 @@
                   65,
                   68.2
                 ],
-                "baseArea": 118,
-                "artifactArea": 657
+                "baseArea": 116,
+                "artifactArea": 659
               },
               {
-                "offsetMm": 6.5,
+                "offsetMm": 6.57,
                 "iou": 0.997,
                 "bboxMm": [
                   9.8,
@@ -1412,8 +1424,8 @@
                   200,
                   85.9
                 ],
-                "baseArea": 1207,
-                "artifactArea": 1885
+                "baseArea": 1202,
+                "artifactArea": 1883
               },
               {
                 "offsetMm": 6.07,
@@ -1424,7 +1436,7 @@
                   35.9,
                   186.3
                 ],
-                "baseArea": 293,
+                "baseArea": 291,
                 "artifactArea": 1175
               }
             ],
@@ -1437,7 +1449,7 @@
                   93.3,
                   84.5
                 ],
-                "areaMm2": 21.05
+                "areaMm2": 21.02
               },
               {
                 "bboxMm": [
@@ -1446,7 +1458,7 @@
                   35.2,
                   283.8
                 ],
-                "areaMm2": 19.81
+                "areaMm2": 20.04
               },
               {
                 "bboxMm": [
@@ -1496,7 +1508,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 205,
+      "elapsedMs": 187,
       "warnings": [
         {
           "code": "FONT_GLYPH_MISSING",
@@ -1606,32 +1618,32 @@
             "page": 1,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 41132,
-            "diffRatio": 0.018911612167580093,
+            "diffPixels": 41123,
+            "diffRatio": 0.01890747416044433,
             "blobs": 60,
             "matched": 24,
-            "maxOffsetMm": 23.84,
+            "maxOffsetMm": 23.783,
             "p95OffsetMm": 10.186,
-            "medianOffsetMm": 1.428,
+            "medianOffsetMm": 1.43,
             "offsetViolations": 4,
             "wideBlobs": 1,
             "missingRegions": 0,
             "addedRegions": 28,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 325.619,
+            "addedAreaMm2": 324.817,
             "minMatchIoU": 0.063,
             "topOffsets": [
               {
-                "offsetMm": 23.84,
-                "iou": 0.983,
+                "offsetMm": 23.78,
+                "iou": 0.984,
                 "bboxMm": [
                   9.8,
                   135.8,
                   199.8,
                   146.1
                 ],
-                "baseArea": 2325,
-                "artifactArea": 9106
+                "baseArea": 2323,
+                "artifactArea": 9099
               },
               {
                 "offsetMm": 10.19,
@@ -1646,7 +1658,7 @@
                 "artifactArea": 382
               },
               {
-                "offsetMm": 5.75,
+                "offsetMm": 5.76,
                 "iou": 0.491,
                 "bboxMm": [
                   75,
@@ -1655,10 +1667,10 @@
                   144.9
                 ],
                 "baseArea": 337,
-                "artifactArea": 1225
+                "artifactArea": 1226
               },
               {
-                "offsetMm": 5.18,
+                "offsetMm": 5.19,
                 "iou": 0.562,
                 "bboxMm": [
                   86.5,
@@ -1666,8 +1678,8 @@
                   103,
                   49.1
                 ],
-                "baseArea": 273,
-                "artifactArea": 588
+                "baseArea": 274,
+                "artifactArea": 592
               }
             ],
             "missingBoxes": [],
@@ -1679,7 +1691,7 @@
                   131.7,
                   38.3
                 ],
-                "areaMm2": 54.45
+                "areaMm2": 54.22
               },
               {
                 "bboxMm": [
@@ -1688,7 +1700,7 @@
                   151,
                   49.1
                 ],
-                "areaMm2": 25.43
+                "areaMm2": 25.58
               },
               {
                 "bboxMm": [
@@ -1697,7 +1709,7 @@
                   29.6,
                   71.1
                 ],
-                "areaMm2": 24.49
+                "areaMm2": 24.43
               }
             ],
             "verdict": "offsets"
@@ -1706,13 +1718,13 @@
             "page": 2,
             "width": 1754,
             "height": 1240,
-            "diffPixels": 63081,
-            "diffRatio": 0.029003292014565786,
+            "diffPixels": 63079,
+            "diffRatio": 0.029002372457424503,
             "blobs": 142,
             "matched": 141,
-            "maxOffsetMm": 1.164,
+            "maxOffsetMm": 1.17,
             "p95OffsetMm": 0.585,
-            "medianOffsetMm": 0.392,
+            "medianOffsetMm": 0.394,
             "offsetViolations": 0,
             "wideBlobs": 0,
             "missingRegions": 0,
@@ -1729,23 +1741,23 @@
             "page": 3,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 31253,
-            "diffRatio": 0.014369459668223783,
+            "diffPixels": 30055,
+            "diffRatio": 0.013818644940596609,
             "blobs": 78,
             "matched": 42,
-            "maxOffsetMm": 14.746,
-            "p95OffsetMm": 12.112,
-            "medianOffsetMm": 0.302,
-            "offsetViolations": 6,
+            "maxOffsetMm": 14.731,
+            "p95OffsetMm": 13.365,
+            "medianOffsetMm": 0.296,
+            "offsetViolations": 7,
             "wideBlobs": 1,
             "missingRegions": 0,
             "addedRegions": 27,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 178.408,
+            "addedAreaMm2": 178.15,
             "minMatchIoU": 0.007,
             "topOffsets": [
               {
-                "offsetMm": 14.75,
+                "offsetMm": 14.73,
                 "iou": 0.262,
                 "bboxMm": [
                   107.9,
@@ -1753,8 +1765,8 @@
                   118.9,
                   52.3
                 ],
-                "baseArea": 222,
-                "artifactArea": 1052
+                "baseArea": 221,
+                "artifactArea": 1047
               },
               {
                 "offsetMm": 13.76,
@@ -1766,7 +1778,19 @@
                   68.2
                 ],
                 "baseArea": 9,
-                "artifactArea": 680
+                "artifactArea": 676
+              },
+              {
+                "offsetMm": 13.37,
+                "iou": 0.996,
+                "bboxMm": [
+                  9.8,
+                  22,
+                  199.6,
+                  85.9
+                ],
+                "baseArea": 1111,
+                "artifactArea": 1500
               },
               {
                 "offsetMm": 12.11,
@@ -1791,18 +1815,6 @@
                 ],
                 "baseArea": 11,
                 "artifactArea": 361
-              },
-              {
-                "offsetMm": 6.13,
-                "iou": 1,
-                "bboxMm": [
-                  10,
-                  183.4,
-                  35.9,
-                  186.4
-                ],
-                "baseArea": 384,
-                "artifactArea": 1535
               }
             ],
             "missingBoxes": [],
@@ -1814,7 +1826,7 @@
                   35.4,
                   283.8
                 ],
-                "areaMm2": 23.68
+                "areaMm2": 23.71
               },
               {
                 "bboxMm": [
@@ -1823,7 +1835,7 @@
                   152.6,
                   251.1
                 ],
-                "areaMm2": 16.63
+                "areaMm2": 16.66
               },
               {
                 "bboxMm": [
@@ -1832,7 +1844,7 @@
                   101.6,
                   68.4
                 ],
-                "areaMm2": 13.13
+                "areaMm2": 13.05
               }
             ],
             "verdict": "offsets"
@@ -1873,7 +1885,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 252,
+      "elapsedMs": 223,
       "warnings": [
         {
           "code": "MISSING_GLYPH",
@@ -1908,23 +1920,23 @@
             "page": 1,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 40377,
-            "diffRatio": 0.018564479346746605,
+            "diffPixels": 40368,
+            "diffRatio": 0.018560341339610844,
             "blobs": 54,
             "matched": 20,
-            "maxOffsetMm": 23.864,
-            "p95OffsetMm": 23.864,
-            "medianOffsetMm": 2.196,
+            "maxOffsetMm": 23.813,
+            "p95OffsetMm": 23.813,
+            "medianOffsetMm": 2.222,
             "offsetViolations": 4,
             "wideBlobs": 1,
             "missingRegions": 0,
             "addedRegions": 26,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 316.128,
+            "addedAreaMm2": 315.153,
             "minMatchIoU": 0.063,
             "topOffsets": [
               {
-                "offsetMm": 23.86,
+                "offsetMm": 23.81,
                 "iou": 0.984,
                 "bboxMm": [
                   9.8,
@@ -1932,8 +1944,8 @@
                   200,
                   146.1
                 ],
-                "baseArea": 2328,
-                "artifactArea": 9111
+                "baseArea": 2324,
+                "artifactArea": 9103
               },
               {
                 "offsetMm": 10.19,
@@ -1948,7 +1960,7 @@
                 "artifactArea": 382
               },
               {
-                "offsetMm": 5.75,
+                "offsetMm": 5.76,
                 "iou": 0.491,
                 "bboxMm": [
                   75,
@@ -1957,10 +1969,10 @@
                   144.9
                 ],
                 "baseArea": 337,
-                "artifactArea": 1225
+                "artifactArea": 1226
               },
               {
-                "offsetMm": 5.3,
+                "offsetMm": 5.29,
                 "iou": 0.562,
                 "bboxMm": [
                   86.5,
@@ -1968,8 +1980,8 @@
                   103,
                   49.1
                 ],
-                "baseArea": 258,
-                "artifactArea": 578
+                "baseArea": 259,
+                "artifactArea": 583
               }
             ],
             "missingBoxes": [],
@@ -1981,7 +1993,7 @@
                   131.7,
                   38.3
                 ],
-                "areaMm2": 54.39
+                "areaMm2": 54.02
               },
               {
                 "bboxMm": [
@@ -1990,7 +2002,7 @@
                   151,
                   49.1
                 ],
-                "areaMm2": 24.95
+                "areaMm2": 25.12
               },
               {
                 "bboxMm": [
@@ -1999,7 +2011,7 @@
                   29.6,
                   71.1
                 ],
-                "areaMm2": 24.49
+                "areaMm2": 24.43
               }
             ],
             "verdict": "offsets"
@@ -2008,13 +2020,13 @@
             "page": 2,
             "width": 1754,
             "height": 1240,
-            "diffPixels": 63028,
-            "diffRatio": 0.028978923750321847,
+            "diffPixels": 63027,
+            "diffRatio": 0.028978463971751203,
             "blobs": 143,
             "matched": 142,
             "maxOffsetMm": 0.666,
             "p95OffsetMm": 0.578,
-            "medianOffsetMm": 0.392,
+            "medianOffsetMm": 0.394,
             "offsetViolations": 0,
             "wideBlobs": 0,
             "missingRegions": 0,
@@ -2031,14 +2043,14 @@
             "page": 3,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 20741,
-            "diffRatio": 0.009536267333652114,
-            "blobs": 36,
+            "diffPixels": 19597,
+            "diffRatio": 0.00901028064883952,
+            "blobs": 37,
             "matched": 14,
-            "maxOffsetMm": 12.112,
-            "p95OffsetMm": 12.112,
-            "medianOffsetMm": 0.068,
-            "offsetViolations": 2,
+            "maxOffsetMm": 13.3,
+            "p95OffsetMm": 13.3,
+            "medianOffsetMm": 0.064,
+            "offsetViolations": 3,
             "wideBlobs": 1,
             "missingRegions": 0,
             "addedRegions": 21,
@@ -2046,6 +2058,18 @@
             "addedAreaMm2": 130.15,
             "minMatchIoU": 0.007,
             "topOffsets": [
+              {
+                "offsetMm": 13.3,
+                "iou": 0.996,
+                "bboxMm": [
+                  9.8,
+                  21.8,
+                  199.6,
+                  85.9
+                ],
+                "baseArea": 1112,
+                "artifactArea": 1503
+              },
               {
                 "offsetMm": 12.11,
                 "iou": 0.007,
@@ -2059,7 +2083,7 @@
                 "artifactArea": 386
               },
               {
-                "offsetMm": 6.13,
+                "offsetMm": 6.1,
                 "iou": 1,
                 "bboxMm": [
                   10,
@@ -2067,8 +2091,8 @@
                   35.9,
                   186.4
                 ],
-                "baseArea": 384,
-                "artifactArea": 1535
+                "baseArea": 383,
+                "artifactArea": 1538
               }
             ],
             "missingBoxes": [],
@@ -2080,7 +2104,7 @@
                   35.2,
                   283.8
                 ],
-                "areaMm2": 23.28
+                "areaMm2": 23.34
               },
               {
                 "bboxMm": [
@@ -2089,7 +2113,7 @@
                   152.6,
                   251.1
                 ],
-                "areaMm2": 16.63
+                "areaMm2": 16.66
               },
               {
                 "bboxMm": [
@@ -2098,7 +2122,7 @@
                   21.2,
                   78.9
                 ],
-                "areaMm2": 12.07
+                "areaMm2": 12.1
               }
             ],
             "verdict": "offsets"
@@ -2139,7 +2163,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 198,
+      "elapsedMs": 164,
       "warnings": [
         {
           "code": "FONT_GLYPH_MISSING",
@@ -2249,11 +2273,11 @@
             "page": 1,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 40726,
-            "diffRatio": 0.0187249420679001,
+            "diffPixels": 40720,
+            "diffRatio": 0.018722183396476258,
             "blobs": 70,
             "matched": 36,
-            "maxOffsetMm": 35.509,
+            "maxOffsetMm": 35.507,
             "p95OffsetMm": 19.761,
             "medianOffsetMm": 1.239,
             "offsetViolations": 4,
@@ -2261,20 +2285,20 @@
             "missingRegions": 0,
             "addedRegions": 28,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 344.429,
+            "addedAreaMm2": 343.913,
             "minMatchIoU": 0.016,
             "topOffsets": [
               {
                 "offsetMm": 35.51,
-                "iou": 0.403,
+                "iou": 0.984,
                 "bboxMm": [
                   9.8,
-                  142.1,
+                  136,
                   200,
                   146.1
                 ],
-                "baseArea": 1392,
-                "artifactArea": 4693
+                "baseArea": 1393,
+                "artifactArea": 4689
               },
               {
                 "offsetMm": 19.76,
@@ -2289,7 +2313,7 @@
                 "artifactArea": 2652
               },
               {
-                "offsetMm": 10.33,
+                "offsetMm": 10.36,
                 "iou": 0.016,
                 "bboxMm": [
                   169.5,
@@ -2298,7 +2322,7 @@
                   260.9
                 ],
                 "baseArea": 6,
-                "artifactArea": 381
+                "artifactArea": 380
               },
               {
                 "offsetMm": 9.05,
@@ -2322,7 +2346,7 @@
                   131.7,
                   38.3
                 ],
-                "areaMm2": 56.06
+                "areaMm2": 55.83
               },
               {
                 "bboxMm": [
@@ -2331,7 +2355,7 @@
                   48.1,
                   139.9
                 ],
-                "areaMm2": 39.71
+                "areaMm2": 39.63
               },
               {
                 "bboxMm": [
@@ -2340,7 +2364,7 @@
                   124.6,
                   71
                 ],
-                "areaMm2": 23.97
+                "areaMm2": 23.94
               }
             ],
             "verdict": "offsets"
@@ -2349,23 +2373,23 @@
             "page": 2,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 68504,
-            "diffRatio": 0.031496671203148564,
+            "diffPixels": 68491,
+            "diffRatio": 0.03149069408173024,
             "blobs": 141,
             "matched": 88,
-            "maxOffsetMm": 7.863,
-            "p95OffsetMm": 5.85,
+            "maxOffsetMm": 7.866,
+            "p95OffsetMm": 5.846,
             "medianOffsetMm": 1.323,
             "offsetViolations": 5,
             "wideBlobs": 0,
             "missingRegions": 0,
             "addedRegions": 52,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 380.157,
+            "addedAreaMm2": 379.555,
             "minMatchIoU": 0,
             "topOffsets": [
               {
-                "offsetMm": 7.86,
+                "offsetMm": 7.87,
                 "iou": 0.17,
                 "bboxMm": [
                   194.7,
@@ -2398,7 +2422,7 @@
                   16.8
                 ],
                 "baseArea": 28,
-                "artifactArea": 306
+                "artifactArea": 309
               },
               {
                 "offsetMm": 6.09,
@@ -2422,7 +2446,7 @@
                   267.9
                 ],
                 "baseArea": 45,
-                "artifactArea": 1038
+                "artifactArea": 1036
               }
             ],
             "missingBoxes": [],
@@ -2434,16 +2458,7 @@
                   25.7,
                   246.7
                 ],
-                "areaMm2": 22.77
-              },
-              {
-                "bboxMm": [
-                  12.4,
-                  236.2,
-                  15.4,
-                  247.6
-                ],
-                "areaMm2": 16.95
+                "areaMm2": 22.74
               },
               {
                 "bboxMm": [
@@ -2451,6 +2466,15 @@
                   105.2,
                   169.2,
                   117.5
+                ],
+                "areaMm2": 16.8
+              },
+              {
+                "bboxMm": [
+                  12.4,
+                  236.2,
+                  15.4,
+                  247.6
                 ],
                 "areaMm2": 16.8
               }
@@ -2461,23 +2485,23 @@
             "page": 3,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 40339,
-            "diffRatio": 0.018547007761062273,
+            "diffPixels": 40236,
+            "diffRatio": 0.018499650568286313,
             "blobs": 68,
             "matched": 42,
-            "maxOffsetMm": 14.506,
-            "p95OffsetMm": 10.106,
-            "medianOffsetMm": 0.412,
+            "maxOffsetMm": 14.529,
+            "p95OffsetMm": 10.109,
+            "medianOffsetMm": 0.43,
             "offsetViolations": 6,
             "wideBlobs": 1,
             "missingRegions": 0,
             "addedRegions": 25,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 195.756,
+            "addedAreaMm2": 195.813,
             "minMatchIoU": 0.02,
             "topOffsets": [
               {
-                "offsetMm": 14.51,
+                "offsetMm": 14.53,
                 "iou": 0.269,
                 "bboxMm": [
                   107.9,
@@ -2486,10 +2510,10 @@
                   52.5
                 ],
                 "baseArea": 358,
-                "artifactArea": 1472
+                "artifactArea": 1466
               },
               {
-                "offsetMm": 13.34,
+                "offsetMm": 13.31,
                 "iou": 0.02,
                 "bboxMm": [
                   131.1,
@@ -2497,8 +2521,8 @@
                   132.4,
                   68.4
                 ],
-                "baseArea": 11,
-                "artifactArea": 981
+                "baseArea": 10,
+                "artifactArea": 976
               },
               {
                 "offsetMm": 10.11,
@@ -2509,11 +2533,11 @@
                   65,
                   68.4
                 ],
-                "baseArea": 147,
-                "artifactArea": 811
+                "baseArea": 146,
+                "artifactArea": 807
               },
               {
-                "offsetMm": 6.52,
+                "offsetMm": 6.69,
                 "iou": 0.997,
                 "bboxMm": [
                   9.8,
@@ -2521,7 +2545,7 @@
                   200,
                   85.9
                 ],
-                "baseArea": 1204,
+                "baseArea": 1200,
                 "artifactArea": 1881
               },
               {
@@ -2533,7 +2557,7 @@
                   35.9,
                   186.3
                 ],
-                "baseArea": 293,
+                "baseArea": 291,
                 "artifactArea": 1175
               }
             ],
@@ -2555,7 +2579,7 @@
                   35.4,
                   283.8
                 ],
-                "areaMm2": 20.3
+                "areaMm2": 20.42
               },
               {
                 "bboxMm": [
@@ -2564,7 +2588,7 @@
                   101.6,
                   68.4
                 ],
-                "areaMm2": 18.64
+                "areaMm2": 18.52
               }
             ],
             "verdict": "offsets"
@@ -2605,7 +2629,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 262,
+      "elapsedMs": 228,
       "warnings": [
         {
           "code": "MISSING_GLYPH",
@@ -2640,19 +2664,19 @@
             "page": 1,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 40230,
-            "diffRatio": 0.01849689189686247,
+            "diffPixels": 40232,
+            "diffRatio": 0.01849781145400375,
             "blobs": 72,
             "matched": 37,
-            "maxOffsetMm": 35.481,
+            "maxOffsetMm": 35.478,
             "p95OffsetMm": 10.37,
-            "medianOffsetMm": 1.148,
+            "medianOffsetMm": 1.145,
             "offsetViolations": 4,
             "wideBlobs": 1,
             "missingRegions": 0,
             "addedRegions": 30,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 362.867,
+            "addedAreaMm2": 362.465,
             "minMatchIoU": 0.016,
             "topOffsets": [
               {
@@ -2664,8 +2688,8 @@
                   200,
                   146.1
                 ],
-                "baseArea": 1394,
-                "artifactArea": 4697
+                "baseArea": 1395,
+                "artifactArea": 4693
               },
               {
                 "offsetMm": 10.37,
@@ -2680,7 +2704,7 @@
                 "artifactArea": 1861
               },
               {
-                "offsetMm": 10.33,
+                "offsetMm": 10.36,
                 "iou": 0.016,
                 "bboxMm": [
                   169.5,
@@ -2689,7 +2713,7 @@
                   260.9
                 ],
                 "baseArea": 6,
-                "artifactArea": 381
+                "artifactArea": 380
               },
               {
                 "offsetMm": 8.94,
@@ -2713,7 +2737,7 @@
                   131.7,
                   38.3
                 ],
-                "areaMm2": 56.14
+                "areaMm2": 55.77
               },
               {
                 "bboxMm": [
@@ -2722,7 +2746,7 @@
                   48.1,
                   139.9
                 ],
-                "areaMm2": 39.71
+                "areaMm2": 39.63
               },
               {
                 "bboxMm": [
@@ -2731,7 +2755,7 @@
                   124.6,
                   71
                 ],
-                "areaMm2": 23.97
+                "areaMm2": 23.94
               }
             ],
             "verdict": "offsets"
@@ -2740,23 +2764,23 @@
             "page": 2,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 68547,
-            "diffRatio": 0.0315164416816861,
+            "diffPixels": 68534,
+            "diffRatio": 0.03151046456026777,
             "blobs": 141,
             "matched": 88,
-            "maxOffsetMm": 7.894,
-            "p95OffsetMm": 5.848,
-            "medianOffsetMm": 1.25,
+            "maxOffsetMm": 7.899,
+            "p95OffsetMm": 5.849,
+            "medianOffsetMm": 1.306,
             "offsetViolations": 5,
             "wideBlobs": 0,
             "missingRegions": 0,
             "addedRegions": 52,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 380.214,
+            "addedAreaMm2": 379.698,
             "minMatchIoU": 0,
             "topOffsets": [
               {
-                "offsetMm": 7.89,
+                "offsetMm": 7.9,
                 "iou": 0.17,
                 "bboxMm": [
                   194.7,
@@ -2764,8 +2788,8 @@
                   196.9,
                   268.6
                 ],
-                "baseArea": 91,
-                "artifactArea": 875
+                "baseArea": 92,
+                "artifactArea": 876
               },
               {
                 "offsetMm": 7.83,
@@ -2789,7 +2813,7 @@
                   16.8
                 ],
                 "baseArea": 28,
-                "artifactArea": 306
+                "artifactArea": 309
               },
               {
                 "offsetMm": 6.09,
@@ -2812,8 +2836,8 @@
                   13.9,
                   267.9
                 ],
-                "baseArea": 45,
-                "artifactArea": 1039
+                "baseArea": 44,
+                "artifactArea": 1036
               }
             ],
             "missingBoxes": [],
@@ -2829,19 +2853,19 @@
               },
               {
                 "bboxMm": [
-                  12.4,
-                  236.2,
-                  15.4,
-                  247.6
-                ],
-                "areaMm2": 16.95
-              },
-              {
-                "bboxMm": [
                   166.5,
                   105.2,
                   169.2,
                   117.5
+                ],
+                "areaMm2": 16.8
+              },
+              {
+                "bboxMm": [
+                  12.4,
+                  236.2,
+                  15.4,
+                  247.6
                 ],
                 "areaMm2": 16.8
               }
@@ -2852,23 +2876,23 @@
             "page": 3,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 36280,
-            "diffRatio": 0.016680766542832973,
+            "diffPixels": 36197,
+            "diffRatio": 0.01664260492146982,
             "blobs": 73,
             "matched": 47,
-            "maxOffsetMm": 13.859,
-            "p95OffsetMm": 10.06,
+            "maxOffsetMm": 13.865,
+            "p95OffsetMm": 10.197,
             "medianOffsetMm": 0.31,
             "offsetViolations": 6,
             "wideBlobs": 1,
             "missingRegions": 0,
             "addedRegions": 25,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 176.487,
+            "addedAreaMm2": 176.774,
             "minMatchIoU": 0.02,
             "topOffsets": [
               {
-                "offsetMm": 13.86,
+                "offsetMm": 13.87,
                 "iou": 0.271,
                 "bboxMm": [
                   107.9,
@@ -2876,8 +2900,8 @@
                   118.5,
                   52.5
                 ],
-                "baseArea": 301,
-                "artifactArea": 1258
+                "baseArea": 300,
+                "artifactArea": 1252
               },
               {
                 "offsetMm": 13.67,
@@ -2889,10 +2913,10 @@
                   68.4
                 ],
                 "baseArea": 7,
-                "artifactArea": 793
+                "artifactArea": 791
               },
               {
-                "offsetMm": 10.06,
+                "offsetMm": 10.2,
                 "iou": 0.271,
                 "bboxMm": [
                   57.4,
@@ -2900,11 +2924,11 @@
                   65,
                   68.2
                 ],
-                "baseArea": 118,
-                "artifactArea": 657
+                "baseArea": 116,
+                "artifactArea": 659
               },
               {
-                "offsetMm": 6.5,
+                "offsetMm": 6.57,
                 "iou": 0.997,
                 "bboxMm": [
                   9.8,
@@ -2912,8 +2936,8 @@
                   200,
                   85.9
                 ],
-                "baseArea": 1207,
-                "artifactArea": 1885
+                "baseArea": 1202,
+                "artifactArea": 1883
               },
               {
                 "offsetMm": 6.07,
@@ -2924,7 +2948,7 @@
                   35.9,
                   186.3
                 ],
-                "baseArea": 293,
+                "baseArea": 291,
                 "artifactArea": 1175
               }
             ],
@@ -2937,7 +2961,7 @@
                   93.3,
                   84.5
                 ],
-                "areaMm2": 21.05
+                "areaMm2": 21.02
               },
               {
                 "bboxMm": [
@@ -2946,7 +2970,7 @@
                   35.2,
                   283.8
                 ],
-                "areaMm2": 19.81
+                "areaMm2": 20.04
               },
               {
                 "bboxMm": [
@@ -2996,7 +3020,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 187,
+      "elapsedMs": 184,
       "warnings": [
         {
           "code": "FONT_GLYPH_MISSING",
@@ -3106,13 +3130,13 @@
             "page": 1,
             "width": 1754,
             "height": 1240,
-            "diffPixels": 38457,
-            "diffRatio": 0.017681704491117077,
+            "diffPixels": 38445,
+            "diffRatio": 0.017676187148269393,
             "blobs": 62,
             "matched": 43,
-            "maxOffsetMm": 8.633,
-            "p95OffsetMm": 0.664,
-            "medianOffsetMm": 0.224,
+            "maxOffsetMm": 8.623,
+            "p95OffsetMm": 0.686,
+            "medianOffsetMm": 0.231,
             "offsetViolations": 1,
             "wideBlobs": 1,
             "missingRegions": 0,
@@ -3122,16 +3146,16 @@
             "minMatchIoU": 0.765,
             "topOffsets": [
               {
-                "offsetMm": 8.63,
-                "iou": 0.981,
+                "offsetMm": 8.62,
+                "iou": 0.964,
                 "bboxMm": [
                   150.7,
                   10.2,
                   160.7,
                   199.6
                 ],
-                "baseArea": 6594,
-                "artifactArea": 5529
+                "baseArea": 6595,
+                "artifactArea": 5533
               }
             ],
             "missingBoxes": [],
@@ -3170,11 +3194,11 @@
             "page": 2,
             "width": 1754,
             "height": 1240,
-            "diffPixels": 66489,
-            "diffRatio": 0.030570217383308198,
+            "diffPixels": 66471,
+            "diffRatio": 0.03056194136903667,
             "blobs": 147,
             "matched": 146,
-            "maxOffsetMm": 1.114,
+            "maxOffsetMm": 1.122,
             "p95OffsetMm": 0.628,
             "medianOffsetMm": 0.407,
             "offsetViolations": 0,
@@ -3193,23 +3217,23 @@
             "page": 3,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 31253,
-            "diffRatio": 0.014369459668223783,
+            "diffPixels": 30055,
+            "diffRatio": 0.013818644940596609,
             "blobs": 78,
             "matched": 42,
-            "maxOffsetMm": 14.746,
-            "p95OffsetMm": 12.112,
-            "medianOffsetMm": 0.302,
-            "offsetViolations": 6,
+            "maxOffsetMm": 14.731,
+            "p95OffsetMm": 13.365,
+            "medianOffsetMm": 0.296,
+            "offsetViolations": 7,
             "wideBlobs": 1,
             "missingRegions": 0,
             "addedRegions": 27,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 178.408,
+            "addedAreaMm2": 178.15,
             "minMatchIoU": 0.007,
             "topOffsets": [
               {
-                "offsetMm": 14.75,
+                "offsetMm": 14.73,
                 "iou": 0.262,
                 "bboxMm": [
                   107.9,
@@ -3217,8 +3241,8 @@
                   118.9,
                   52.3
                 ],
-                "baseArea": 222,
-                "artifactArea": 1052
+                "baseArea": 221,
+                "artifactArea": 1047
               },
               {
                 "offsetMm": 13.76,
@@ -3230,7 +3254,19 @@
                   68.2
                 ],
                 "baseArea": 9,
-                "artifactArea": 680
+                "artifactArea": 676
+              },
+              {
+                "offsetMm": 13.37,
+                "iou": 0.996,
+                "bboxMm": [
+                  9.8,
+                  22,
+                  199.6,
+                  85.9
+                ],
+                "baseArea": 1111,
+                "artifactArea": 1500
               },
               {
                 "offsetMm": 12.11,
@@ -3255,18 +3291,6 @@
                 ],
                 "baseArea": 11,
                 "artifactArea": 361
-              },
-              {
-                "offsetMm": 6.13,
-                "iou": 1,
-                "bboxMm": [
-                  10,
-                  183.4,
-                  35.9,
-                  186.4
-                ],
-                "baseArea": 384,
-                "artifactArea": 1535
               }
             ],
             "missingBoxes": [],
@@ -3278,7 +3302,7 @@
                   35.4,
                   283.8
                 ],
-                "areaMm2": 23.68
+                "areaMm2": 23.71
               },
               {
                 "bboxMm": [
@@ -3287,7 +3311,7 @@
                   152.6,
                   251.1
                 ],
-                "areaMm2": 16.63
+                "areaMm2": 16.66
               },
               {
                 "bboxMm": [
@@ -3296,7 +3320,7 @@
                   101.6,
                   68.4
                 ],
-                "areaMm2": 13.13
+                "areaMm2": 13.05
               }
             ],
             "verdict": "offsets"
@@ -3337,7 +3361,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 255,
+      "elapsedMs": 226,
       "warnings": [
         {
           "code": "MISSING_GLYPH",
@@ -3372,13 +3396,13 @@
             "page": 1,
             "width": 1754,
             "height": 1240,
-            "diffPixels": 37708,
-            "diffRatio": 0.017337330341707435,
+            "diffPixels": 37697,
+            "diffRatio": 0.01733227277743039,
             "blobs": 57,
             "matched": 38,
             "maxOffsetMm": 8.623,
-            "p95OffsetMm": 0.753,
-            "medianOffsetMm": 0.273,
+            "p95OffsetMm": 0.758,
+            "medianOffsetMm": 0.284,
             "offsetViolations": 1,
             "wideBlobs": 1,
             "missingRegions": 0,
@@ -3396,8 +3420,8 @@
                   160.7,
                   199.6
                 ],
-                "baseArea": 6594,
-                "artifactArea": 5532
+                "baseArea": 6595,
+                "artifactArea": 5533
               }
             ],
             "missingBoxes": [],
@@ -3436,11 +3460,11 @@
             "page": 2,
             "width": 1754,
             "height": 1240,
-            "diffPixels": 66398,
-            "diffRatio": 0.030528377533379926,
+            "diffPixels": 66388,
+            "diffRatio": 0.03052377974767352,
             "blobs": 147,
             "matched": 146,
-            "maxOffsetMm": 0.662,
+            "maxOffsetMm": 0.671,
             "p95OffsetMm": 0.625,
             "medianOffsetMm": 0.405,
             "offsetViolations": 0,
@@ -3459,14 +3483,14 @@
             "page": 3,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 20741,
-            "diffRatio": 0.009536267333652114,
-            "blobs": 36,
+            "diffPixels": 19597,
+            "diffRatio": 0.00901028064883952,
+            "blobs": 37,
             "matched": 14,
-            "maxOffsetMm": 12.112,
-            "p95OffsetMm": 12.112,
-            "medianOffsetMm": 0.068,
-            "offsetViolations": 2,
+            "maxOffsetMm": 13.3,
+            "p95OffsetMm": 13.3,
+            "medianOffsetMm": 0.064,
+            "offsetViolations": 3,
             "wideBlobs": 1,
             "missingRegions": 0,
             "addedRegions": 21,
@@ -3474,6 +3498,18 @@
             "addedAreaMm2": 130.15,
             "minMatchIoU": 0.007,
             "topOffsets": [
+              {
+                "offsetMm": 13.3,
+                "iou": 0.996,
+                "bboxMm": [
+                  9.8,
+                  21.8,
+                  199.6,
+                  85.9
+                ],
+                "baseArea": 1112,
+                "artifactArea": 1503
+              },
               {
                 "offsetMm": 12.11,
                 "iou": 0.007,
@@ -3487,7 +3523,7 @@
                 "artifactArea": 386
               },
               {
-                "offsetMm": 6.13,
+                "offsetMm": 6.1,
                 "iou": 1,
                 "bboxMm": [
                   10,
@@ -3495,8 +3531,8 @@
                   35.9,
                   186.4
                 ],
-                "baseArea": 384,
-                "artifactArea": 1535
+                "baseArea": 383,
+                "artifactArea": 1538
               }
             ],
             "missingBoxes": [],
@@ -3508,7 +3544,7 @@
                   35.2,
                   283.8
                 ],
-                "areaMm2": 23.28
+                "areaMm2": 23.34
               },
               {
                 "bboxMm": [
@@ -3517,7 +3553,7 @@
                   152.6,
                   251.1
                 ],
-                "areaMm2": 16.63
+                "areaMm2": 16.66
               },
               {
                 "bboxMm": [
@@ -3526,7 +3562,7 @@
                   21.2,
                   78.9
                 ],
-                "areaMm2": 12.07
+                "areaMm2": 12.1
               }
             ],
             "verdict": "offsets"
@@ -3567,7 +3603,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 187,
+      "elapsedMs": 184,
       "warnings": [
         {
           "code": "FONT_GLYPH_MISSING",
@@ -3677,12 +3713,12 @@
             "page": 1,
             "width": 1754,
             "height": 1240,
-            "diffPixels": 37594,
-            "diffRatio": 0.01728491558465443,
+            "diffPixels": 37514,
+            "diffRatio": 0.0172481332990032,
             "blobs": 61,
             "matched": 44,
-            "maxOffsetMm": 6.909,
-            "p95OffsetMm": 0.72,
+            "maxOffsetMm": 5.919,
+            "p95OffsetMm": 0.731,
             "medianOffsetMm": 0.213,
             "offsetViolations": 1,
             "wideBlobs": 1,
@@ -3693,16 +3729,16 @@
             "minMatchIoU": 0.711,
             "topOffsets": [
               {
-                "offsetMm": 6.91,
-                "iou": 0.949,
+                "offsetMm": 5.92,
+                "iou": 0.95,
                 "bboxMm": [
                   136.1,
                   10.2,
                   146.1,
                   199.6
                 ],
-                "baseArea": 6598,
-                "artifactArea": 7836
+                "baseArea": 6590,
+                "artifactArea": 7768
               }
             ],
             "missingBoxes": [],
@@ -3741,11 +3777,11 @@
             "page": 2,
             "width": 1754,
             "height": 1240,
-            "diffPixels": 66489,
-            "diffRatio": 0.030570217383308198,
+            "diffPixels": 66471,
+            "diffRatio": 0.03056194136903667,
             "blobs": 147,
             "matched": 146,
-            "maxOffsetMm": 1.114,
+            "maxOffsetMm": 1.122,
             "p95OffsetMm": 0.628,
             "medianOffsetMm": 0.407,
             "offsetViolations": 0,
@@ -3764,23 +3800,23 @@
             "page": 3,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 31253,
-            "diffRatio": 0.014369459668223783,
+            "diffPixels": 30055,
+            "diffRatio": 0.013818644940596609,
             "blobs": 78,
             "matched": 42,
-            "maxOffsetMm": 14.746,
-            "p95OffsetMm": 12.112,
-            "medianOffsetMm": 0.302,
-            "offsetViolations": 6,
+            "maxOffsetMm": 14.731,
+            "p95OffsetMm": 13.365,
+            "medianOffsetMm": 0.296,
+            "offsetViolations": 7,
             "wideBlobs": 1,
             "missingRegions": 0,
             "addedRegions": 27,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 178.408,
+            "addedAreaMm2": 178.15,
             "minMatchIoU": 0.007,
             "topOffsets": [
               {
-                "offsetMm": 14.75,
+                "offsetMm": 14.73,
                 "iou": 0.262,
                 "bboxMm": [
                   107.9,
@@ -3788,8 +3824,8 @@
                   118.9,
                   52.3
                 ],
-                "baseArea": 222,
-                "artifactArea": 1052
+                "baseArea": 221,
+                "artifactArea": 1047
               },
               {
                 "offsetMm": 13.76,
@@ -3801,7 +3837,19 @@
                   68.2
                 ],
                 "baseArea": 9,
-                "artifactArea": 680
+                "artifactArea": 676
+              },
+              {
+                "offsetMm": 13.37,
+                "iou": 0.996,
+                "bboxMm": [
+                  9.8,
+                  22,
+                  199.6,
+                  85.9
+                ],
+                "baseArea": 1111,
+                "artifactArea": 1500
               },
               {
                 "offsetMm": 12.11,
@@ -3826,18 +3874,6 @@
                 ],
                 "baseArea": 11,
                 "artifactArea": 361
-              },
-              {
-                "offsetMm": 6.13,
-                "iou": 1,
-                "bboxMm": [
-                  10,
-                  183.4,
-                  35.9,
-                  186.4
-                ],
-                "baseArea": 384,
-                "artifactArea": 1535
               }
             ],
             "missingBoxes": [],
@@ -3849,7 +3885,7 @@
                   35.4,
                   283.8
                 ],
-                "areaMm2": 23.68
+                "areaMm2": 23.71
               },
               {
                 "bboxMm": [
@@ -3858,7 +3894,7 @@
                   152.6,
                   251.1
                 ],
-                "areaMm2": 16.63
+                "areaMm2": 16.66
               },
               {
                 "bboxMm": [
@@ -3867,7 +3903,7 @@
                   101.6,
                   68.4
                 ],
-                "areaMm2": 13.13
+                "areaMm2": 13.05
               }
             ],
             "verdict": "offsets"
@@ -3908,7 +3944,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 252,
+      "elapsedMs": 246,
       "warnings": [
         {
           "code": "MISSING_GLYPH",
@@ -3943,13 +3979,13 @@
             "page": 1,
             "width": 1754,
             "height": 1240,
-            "diffPixels": 36242,
-            "diffRatio": 0.016663294957148637,
+            "diffPixels": 36154,
+            "diffRatio": 0.016622834442932284,
             "blobs": 51,
             "matched": 32,
-            "maxOffsetMm": 6.911,
-            "p95OffsetMm": 0.729,
-            "medianOffsetMm": 0.297,
+            "maxOffsetMm": 5.938,
+            "p95OffsetMm": 0.732,
+            "medianOffsetMm": 0.296,
             "offsetViolations": 1,
             "wideBlobs": 1,
             "missingRegions": 0,
@@ -3959,7 +3995,7 @@
             "minMatchIoU": 0.765,
             "topOffsets": [
               {
-                "offsetMm": 6.91,
+                "offsetMm": 5.94,
                 "iou": 0.949,
                 "bboxMm": [
                   136.1,
@@ -3967,8 +4003,8 @@
                   146.1,
                   199.6
                 ],
-                "baseArea": 6598,
-                "artifactArea": 7839
+                "baseArea": 6590,
+                "artifactArea": 7772
               }
             ],
             "missingBoxes": [],
@@ -4007,11 +4043,11 @@
             "page": 2,
             "width": 1754,
             "height": 1240,
-            "diffPixels": 66398,
-            "diffRatio": 0.030528377533379926,
+            "diffPixels": 66388,
+            "diffRatio": 0.03052377974767352,
             "blobs": 147,
             "matched": 146,
-            "maxOffsetMm": 0.662,
+            "maxOffsetMm": 0.671,
             "p95OffsetMm": 0.625,
             "medianOffsetMm": 0.405,
             "offsetViolations": 0,
@@ -4030,14 +4066,14 @@
             "page": 3,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 20741,
-            "diffRatio": 0.009536267333652114,
-            "blobs": 36,
+            "diffPixels": 19597,
+            "diffRatio": 0.00901028064883952,
+            "blobs": 37,
             "matched": 14,
-            "maxOffsetMm": 12.112,
-            "p95OffsetMm": 12.112,
-            "medianOffsetMm": 0.068,
-            "offsetViolations": 2,
+            "maxOffsetMm": 13.3,
+            "p95OffsetMm": 13.3,
+            "medianOffsetMm": 0.064,
+            "offsetViolations": 3,
             "wideBlobs": 1,
             "missingRegions": 0,
             "addedRegions": 21,
@@ -4045,6 +4081,18 @@
             "addedAreaMm2": 130.15,
             "minMatchIoU": 0.007,
             "topOffsets": [
+              {
+                "offsetMm": 13.3,
+                "iou": 0.996,
+                "bboxMm": [
+                  9.8,
+                  21.8,
+                  199.6,
+                  85.9
+                ],
+                "baseArea": 1112,
+                "artifactArea": 1503
+              },
               {
                 "offsetMm": 12.11,
                 "iou": 0.007,
@@ -4058,7 +4106,7 @@
                 "artifactArea": 386
               },
               {
-                "offsetMm": 6.13,
+                "offsetMm": 6.1,
                 "iou": 1,
                 "bboxMm": [
                   10,
@@ -4066,8 +4114,8 @@
                   35.9,
                   186.4
                 ],
-                "baseArea": 384,
-                "artifactArea": 1535
+                "baseArea": 383,
+                "artifactArea": 1538
               }
             ],
             "missingBoxes": [],
@@ -4079,7 +4127,7 @@
                   35.2,
                   283.8
                 ],
-                "areaMm2": 23.28
+                "areaMm2": 23.34
               },
               {
                 "bboxMm": [
@@ -4088,7 +4136,7 @@
                   152.6,
                   251.1
                 ],
-                "areaMm2": 16.63
+                "areaMm2": 16.66
               },
               {
                 "bboxMm": [
@@ -4097,7 +4145,7 @@
                   21.2,
                   78.9
                 ],
-                "areaMm2": 12.07
+                "areaMm2": 12.1
               }
             ],
             "verdict": "offsets"
@@ -4129,7 +4177,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 188,
+      "elapsedMs": 165,
       "warnings": [
         {
           "code": "FONT_GLYPH_MISSING",
@@ -4201,7 +4249,7 @@
           },
           {
             "page": 2,
-            "items": 57,
+            "items": 54,
             "dominantTransform": "h"
           }
         ]
@@ -4217,19 +4265,19 @@
             "page": 1,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 57905,
-            "diffRatio": 0.02662347813293118,
+            "diffPixels": 57917,
+            "diffRatio": 0.026628995475778863,
             "blobs": 78,
             "matched": 49,
             "maxOffsetMm": 14.627,
-            "p95OffsetMm": 6.51,
+            "p95OffsetMm": 6.523,
             "medianOffsetMm": 0.832,
             "offsetViolations": 6,
             "wideBlobs": 0,
             "missingRegions": 0,
             "addedRegions": 26,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 390.709,
+            "addedAreaMm2": 390.881,
             "minMatchIoU": 0.015,
             "topOffsets": [
               {
@@ -4257,7 +4305,7 @@
                 "artifactArea": 994
               },
               {
-                "offsetMm": 6.51,
+                "offsetMm": 6.52,
                 "iou": 0.4,
                 "bboxMm": [
                   10,
@@ -4266,10 +4314,10 @@
                   13.7
                 ],
                 "baseArea": 248,
-                "artifactArea": 871
+                "artifactArea": 873
               },
               {
-                "offsetMm": 6.48,
+                "offsetMm": 6.46,
                 "iou": 0.364,
                 "bboxMm": [
                   75.5,
@@ -4278,7 +4326,7 @@
                   51.3
                 ],
                 "baseArea": 172,
-                "artifactArea": 945
+                "artifactArea": 952
               },
               {
                 "offsetMm": 5.4,
@@ -4311,7 +4359,7 @@
                   134.5,
                   51.1
                 ],
-                "areaMm2": 31.23
+                "areaMm2": 31.31
               },
               {
                 "bboxMm": [
@@ -4329,32 +4377,32 @@
             "page": 2,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 41940,
-            "diffRatio": 0.01928311325265752,
-            "blobs": 84,
-            "matched": 43,
-            "maxOffsetMm": 44.8,
-            "p95OffsetMm": 6.51,
+            "diffPixels": 41470,
+            "diffRatio": 0.01906701732445654,
+            "blobs": 87,
+            "matched": 44,
+            "maxOffsetMm": 8.682,
+            "p95OffsetMm": 6.523,
             "medianOffsetMm": 0.954,
             "offsetViolations": 3,
-            "wideBlobs": 1,
-            "missingRegions": 0,
-            "addedRegions": 39,
-            "missingAreaMm2": 0,
-            "addedAreaMm2": 319.971,
+            "wideBlobs": 0,
+            "missingRegions": 1,
+            "addedRegions": 40,
+            "missingAreaMm2": 5.219,
+            "addedAreaMm2": 319.196,
             "minMatchIoU": 0.041,
             "topOffsets": [
               {
-                "offsetMm": 44.8,
-                "iou": 0.3,
+                "offsetMm": 8.68,
+                "iou": 0.358,
                 "bboxMm": [
-                  50.8,
+                  158.5,
                   101.8,
                   183.6,
-                  104.6
+                  104.5
                 ],
-                "baseArea": 417,
-                "artifactArea": 329
+                "baseArea": 159,
+                "artifactArea": 326
               },
               {
                 "offsetMm": 8.03,
@@ -4369,7 +4417,7 @@
                 "artifactArea": 985
               },
               {
-                "offsetMm": 6.51,
+                "offsetMm": 6.52,
                 "iou": 0.4,
                 "bboxMm": [
                   10,
@@ -4378,10 +4426,20 @@
                   13.7
                 ],
                 "baseArea": 248,
-                "artifactArea": 871
+                "artifactArea": 873
               }
             ],
-            "missingBoxes": [],
+            "missingBoxes": [
+              {
+                "bboxMm": [
+                  50.8,
+                  104.6,
+                  85.7,
+                  104.6
+                ],
+                "areaMm2": 5.22
+              }
+            ],
             "addedBoxes": [
               {
                 "bboxMm": [
@@ -4390,7 +4448,7 @@
                   55.9,
                   97
                 ],
-                "areaMm2": 61.88
+                "areaMm2": 61.36
               },
               {
                 "bboxMm": [
@@ -4399,7 +4457,7 @@
                   121.1,
                   147.2
                 ],
-                "areaMm2": 23.34
+                "areaMm2": 23.46
               },
               {
                 "bboxMm": [
@@ -4408,7 +4466,7 @@
                   198.5,
                   281.8
                 ],
-                "areaMm2": 19.64
+                "areaMm2": 19.76
               }
             ],
             "verdict": "offsets"
@@ -4440,7 +4498,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 234,
+      "elapsedMs": 216,
       "warnings": [
         {
           "code": "MISSING_GLYPH",
@@ -4479,19 +4537,19 @@
             "page": 1,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 57919,
-            "diffRatio": 0.026629915032920146,
+            "diffPixels": 57933,
+            "diffRatio": 0.02663635193290911,
             "blobs": 78,
             "matched": 49,
             "maxOffsetMm": 14.671,
-            "p95OffsetMm": 6.51,
+            "p95OffsetMm": 6.525,
             "medianOffsetMm": 0.804,
             "offsetViolations": 6,
             "wideBlobs": 0,
             "missingRegions": 0,
             "addedRegions": 26,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 390.422,
+            "addedAreaMm2": 390.594,
             "minMatchIoU": 0.012,
             "topOffsets": [
               {
@@ -4519,7 +4577,7 @@
                 "artifactArea": 994
               },
               {
-                "offsetMm": 6.51,
+                "offsetMm": 6.53,
                 "iou": 0.4,
                 "bboxMm": [
                   10,
@@ -4528,10 +4586,10 @@
                   13.7
                 ],
                 "baseArea": 248,
-                "artifactArea": 874
+                "artifactArea": 877
               },
               {
-                "offsetMm": 6.48,
+                "offsetMm": 6.46,
                 "iou": 0.364,
                 "bboxMm": [
                   75.5,
@@ -4540,7 +4598,7 @@
                   51.3
                 ],
                 "baseArea": 172,
-                "artifactArea": 945
+                "artifactArea": 952
               },
               {
                 "offsetMm": 5.41,
@@ -4573,7 +4631,7 @@
                   134.5,
                   51.1
                 ],
-                "areaMm2": 31.23
+                "areaMm2": 31.31
               },
               {
                 "bboxMm": [
@@ -4591,23 +4649,23 @@
             "page": 2,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 41159,
-            "diffRatio": 0.018924026188987385,
-            "blobs": 87,
-            "matched": 46,
-            "maxOffsetMm": 44.872,
-            "p95OffsetMm": 6.51,
-            "medianOffsetMm": 0.898,
+            "diffPixels": 40822,
+            "diffRatio": 0.018769080810681574,
+            "blobs": 89,
+            "matched": 47,
+            "maxOffsetMm": 45.622,
+            "p95OffsetMm": 6.525,
+            "medianOffsetMm": 0.883,
             "offsetViolations": 3,
             "wideBlobs": 1,
             "missingRegions": 0,
-            "addedRegions": 39,
+            "addedRegions": 40,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 314.523,
+            "addedAreaMm2": 315.412,
             "minMatchIoU": 0.041,
             "topOffsets": [
               {
-                "offsetMm": 44.87,
+                "offsetMm": 45.62,
                 "iou": 0.3,
                 "bboxMm": [
                   50.8,
@@ -4615,7 +4673,7 @@
                   183.6,
                   104.6
                 ],
-                "baseArea": 416,
+                "baseArea": 395,
                 "artifactArea": 327
               },
               {
@@ -4631,7 +4689,7 @@
                 "artifactArea": 985
               },
               {
-                "offsetMm": 6.51,
+                "offsetMm": 6.53,
                 "iou": 0.4,
                 "bboxMm": [
                   10,
@@ -4640,7 +4698,7 @@
                   13.7
                 ],
                 "baseArea": 248,
-                "artifactArea": 874
+                "artifactArea": 877
               }
             ],
             "missingBoxes": [],
@@ -4652,7 +4710,7 @@
                   59.6,
                   97
                 ],
-                "areaMm2": 30.91
+                "areaMm2": 31.66
               },
               {
                 "bboxMm": [
@@ -4661,7 +4719,7 @@
                   33.9,
                   97.2
                 ],
-                "areaMm2": 26.78
+                "areaMm2": 26.35
               },
               {
                 "bboxMm": [
@@ -4670,7 +4728,7 @@
                   121.1,
                   147.2
                 ],
-                "areaMm2": 23.63
+                "areaMm2": 23.74
               }
             ],
             "verdict": "offsets"
@@ -4706,7 +4764,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 167,
+      "elapsedMs": 152,
       "warnings": [
         {
           "code": "FONT_GLYPH_MISSING",
@@ -4778,7 +4836,7 @@
           },
           {
             "page": 2,
-            "items": 57,
+            "items": 54,
             "dominantTransform": "h"
           }
         ]
@@ -4794,8 +4852,8 @@
             "page": 1,
             "width": 1754,
             "height": 1240,
-            "diffPixels": 58882,
-            "diffRatio": 0.02707268179644683,
+            "diffPixels": 58903,
+            "diffRatio": 0.02708233714643028,
             "blobs": 77,
             "matched": 68,
             "maxOffsetMm": 0.841,
@@ -4845,32 +4903,32 @@
             "page": 2,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 41940,
-            "diffRatio": 0.01928311325265752,
-            "blobs": 84,
-            "matched": 43,
-            "maxOffsetMm": 44.8,
-            "p95OffsetMm": 6.51,
+            "diffPixels": 41470,
+            "diffRatio": 0.01906701732445654,
+            "blobs": 87,
+            "matched": 44,
+            "maxOffsetMm": 8.682,
+            "p95OffsetMm": 6.523,
             "medianOffsetMm": 0.954,
             "offsetViolations": 3,
-            "wideBlobs": 1,
-            "missingRegions": 0,
-            "addedRegions": 39,
-            "missingAreaMm2": 0,
-            "addedAreaMm2": 319.971,
+            "wideBlobs": 0,
+            "missingRegions": 1,
+            "addedRegions": 40,
+            "missingAreaMm2": 5.219,
+            "addedAreaMm2": 319.196,
             "minMatchIoU": 0.041,
             "topOffsets": [
               {
-                "offsetMm": 44.8,
-                "iou": 0.3,
+                "offsetMm": 8.68,
+                "iou": 0.358,
                 "bboxMm": [
-                  50.8,
+                  158.5,
                   101.8,
                   183.6,
-                  104.6
+                  104.5
                 ],
-                "baseArea": 417,
-                "artifactArea": 329
+                "baseArea": 159,
+                "artifactArea": 326
               },
               {
                 "offsetMm": 8.03,
@@ -4885,7 +4943,7 @@
                 "artifactArea": 985
               },
               {
-                "offsetMm": 6.51,
+                "offsetMm": 6.52,
                 "iou": 0.4,
                 "bboxMm": [
                   10,
@@ -4894,10 +4952,20 @@
                   13.7
                 ],
                 "baseArea": 248,
-                "artifactArea": 871
+                "artifactArea": 873
               }
             ],
-            "missingBoxes": [],
+            "missingBoxes": [
+              {
+                "bboxMm": [
+                  50.8,
+                  104.6,
+                  85.7,
+                  104.6
+                ],
+                "areaMm2": 5.22
+              }
+            ],
             "addedBoxes": [
               {
                 "bboxMm": [
@@ -4906,7 +4974,7 @@
                   55.9,
                   97
                 ],
-                "areaMm2": 61.88
+                "areaMm2": 61.36
               },
               {
                 "bboxMm": [
@@ -4915,7 +4983,7 @@
                   121.1,
                   147.2
                 ],
-                "areaMm2": 23.34
+                "areaMm2": 23.46
               },
               {
                 "bboxMm": [
@@ -4924,7 +4992,7 @@
                   198.5,
                   281.8
                 ],
-                "areaMm2": 19.64
+                "areaMm2": 19.76
               }
             ],
             "verdict": "offsets"
@@ -4960,7 +5028,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 240,
+      "elapsedMs": 213,
       "warnings": [
         {
           "code": "MISSING_GLYPH",
@@ -4999,8 +5067,8 @@
             "page": 1,
             "width": 1754,
             "height": 1240,
-            "diffPixels": 58883,
-            "diffRatio": 0.027073141575017473,
+            "diffPixels": 58902,
+            "diffRatio": 0.02708187736785964,
             "blobs": 77,
             "matched": 68,
             "maxOffsetMm": 0.844,
@@ -5050,23 +5118,23 @@
             "page": 2,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 41159,
-            "diffRatio": 0.018924026188987385,
-            "blobs": 87,
-            "matched": 46,
-            "maxOffsetMm": 44.872,
-            "p95OffsetMm": 6.51,
-            "medianOffsetMm": 0.898,
+            "diffPixels": 40822,
+            "diffRatio": 0.018769080810681574,
+            "blobs": 89,
+            "matched": 47,
+            "maxOffsetMm": 45.622,
+            "p95OffsetMm": 6.525,
+            "medianOffsetMm": 0.883,
             "offsetViolations": 3,
             "wideBlobs": 1,
             "missingRegions": 0,
-            "addedRegions": 39,
+            "addedRegions": 40,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 314.523,
+            "addedAreaMm2": 315.412,
             "minMatchIoU": 0.041,
             "topOffsets": [
               {
-                "offsetMm": 44.87,
+                "offsetMm": 45.62,
                 "iou": 0.3,
                 "bboxMm": [
                   50.8,
@@ -5074,7 +5142,7 @@
                   183.6,
                   104.6
                 ],
-                "baseArea": 416,
+                "baseArea": 395,
                 "artifactArea": 327
               },
               {
@@ -5090,7 +5158,7 @@
                 "artifactArea": 985
               },
               {
-                "offsetMm": 6.51,
+                "offsetMm": 6.53,
                 "iou": 0.4,
                 "bboxMm": [
                   10,
@@ -5099,7 +5167,7 @@
                   13.7
                 ],
                 "baseArea": 248,
-                "artifactArea": 874
+                "artifactArea": 877
               }
             ],
             "missingBoxes": [],
@@ -5111,7 +5179,7 @@
                   59.6,
                   97
                 ],
-                "areaMm2": 30.91
+                "areaMm2": 31.66
               },
               {
                 "bboxMm": [
@@ -5120,7 +5188,7 @@
                   33.9,
                   97.2
                 ],
-                "areaMm2": 26.78
+                "areaMm2": 26.35
               },
               {
                 "bboxMm": [
@@ -5129,7 +5197,7 @@
                   121.1,
                   147.2
                 ],
-                "areaMm2": 23.63
+                "areaMm2": 23.74
               }
             ],
             "verdict": "offsets"
@@ -5165,7 +5233,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 166,
+      "elapsedMs": 141,
       "warnings": [
         {
           "code": "FONT_GLYPH_MISSING",
@@ -5237,7 +5305,7 @@
           },
           {
             "page": 2,
-            "items": 57,
+            "items": 54,
             "dominantTransform": "h"
           }
         ]
@@ -5253,8 +5321,8 @@
             "page": 1,
             "width": 1754,
             "height": 1240,
-            "diffPixels": 55206,
-            "diffRatio": 0.025382535770772797,
+            "diffPixels": 55231,
+            "diffRatio": 0.025394030235038806,
             "blobs": 79,
             "matched": 70,
             "maxOffsetMm": 0.847,
@@ -5304,32 +5372,32 @@
             "page": 2,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 41940,
-            "diffRatio": 0.01928311325265752,
-            "blobs": 84,
-            "matched": 43,
-            "maxOffsetMm": 44.8,
-            "p95OffsetMm": 6.51,
+            "diffPixels": 41470,
+            "diffRatio": 0.01906701732445654,
+            "blobs": 87,
+            "matched": 44,
+            "maxOffsetMm": 8.682,
+            "p95OffsetMm": 6.523,
             "medianOffsetMm": 0.954,
             "offsetViolations": 3,
-            "wideBlobs": 1,
-            "missingRegions": 0,
-            "addedRegions": 39,
-            "missingAreaMm2": 0,
-            "addedAreaMm2": 319.971,
+            "wideBlobs": 0,
+            "missingRegions": 1,
+            "addedRegions": 40,
+            "missingAreaMm2": 5.219,
+            "addedAreaMm2": 319.196,
             "minMatchIoU": 0.041,
             "topOffsets": [
               {
-                "offsetMm": 44.8,
-                "iou": 0.3,
+                "offsetMm": 8.68,
+                "iou": 0.358,
                 "bboxMm": [
-                  50.8,
+                  158.5,
                   101.8,
                   183.6,
-                  104.6
+                  104.5
                 ],
-                "baseArea": 417,
-                "artifactArea": 329
+                "baseArea": 159,
+                "artifactArea": 326
               },
               {
                 "offsetMm": 8.03,
@@ -5344,7 +5412,7 @@
                 "artifactArea": 985
               },
               {
-                "offsetMm": 6.51,
+                "offsetMm": 6.52,
                 "iou": 0.4,
                 "bboxMm": [
                   10,
@@ -5353,10 +5421,20 @@
                   13.7
                 ],
                 "baseArea": 248,
-                "artifactArea": 871
+                "artifactArea": 873
               }
             ],
-            "missingBoxes": [],
+            "missingBoxes": [
+              {
+                "bboxMm": [
+                  50.8,
+                  104.6,
+                  85.7,
+                  104.6
+                ],
+                "areaMm2": 5.22
+              }
+            ],
             "addedBoxes": [
               {
                 "bboxMm": [
@@ -5365,7 +5443,7 @@
                   55.9,
                   97
                 ],
-                "areaMm2": 61.88
+                "areaMm2": 61.36
               },
               {
                 "bboxMm": [
@@ -5374,7 +5452,7 @@
                   121.1,
                   147.2
                 ],
-                "areaMm2": 23.34
+                "areaMm2": 23.46
               },
               {
                 "bboxMm": [
@@ -5383,7 +5461,7 @@
                   198.5,
                   281.8
                 ],
-                "areaMm2": 19.64
+                "areaMm2": 19.76
               }
             ],
             "verdict": "offsets"
@@ -5419,7 +5497,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 229,
+      "elapsedMs": 205,
       "warnings": [
         {
           "code": "MISSING_GLYPH",
@@ -5458,8 +5536,8 @@
             "page": 1,
             "width": 1754,
             "height": 1240,
-            "diffPixels": 55187,
-            "diffRatio": 0.025373799977930628,
+            "diffPixels": 55211,
+            "diffRatio": 0.025384834663625996,
             "blobs": 81,
             "matched": 72,
             "maxOffsetMm": 0.847,
@@ -5509,23 +5587,23 @@
             "page": 2,
             "width": 1240,
             "height": 1754,
-            "diffPixels": 41159,
-            "diffRatio": 0.018924026188987385,
-            "blobs": 87,
-            "matched": 46,
-            "maxOffsetMm": 44.872,
-            "p95OffsetMm": 6.51,
-            "medianOffsetMm": 0.898,
+            "diffPixels": 40822,
+            "diffRatio": 0.018769080810681574,
+            "blobs": 89,
+            "matched": 47,
+            "maxOffsetMm": 45.622,
+            "p95OffsetMm": 6.525,
+            "medianOffsetMm": 0.883,
             "offsetViolations": 3,
             "wideBlobs": 1,
             "missingRegions": 0,
-            "addedRegions": 39,
+            "addedRegions": 40,
             "missingAreaMm2": 0,
-            "addedAreaMm2": 314.523,
+            "addedAreaMm2": 315.412,
             "minMatchIoU": 0.041,
             "topOffsets": [
               {
-                "offsetMm": 44.87,
+                "offsetMm": 45.62,
                 "iou": 0.3,
                 "bboxMm": [
                   50.8,
@@ -5533,7 +5611,7 @@
                   183.6,
                   104.6
                 ],
-                "baseArea": 416,
+                "baseArea": 395,
                 "artifactArea": 327
               },
               {
@@ -5549,7 +5627,7 @@
                 "artifactArea": 985
               },
               {
-                "offsetMm": 6.51,
+                "offsetMm": 6.53,
                 "iou": 0.4,
                 "bboxMm": [
                   10,
@@ -5558,7 +5636,7 @@
                   13.7
                 ],
                 "baseArea": 248,
-                "artifactArea": 874
+                "artifactArea": 877
               }
             ],
             "missingBoxes": [],
@@ -5570,7 +5648,7 @@
                   59.6,
                   97
                 ],
-                "areaMm2": 30.91
+                "areaMm2": 31.66
               },
               {
                 "bboxMm": [
@@ -5579,7 +5657,7 @@
                   33.9,
                   97.2
                 ],
-                "areaMm2": 26.78
+                "areaMm2": 26.35
               },
               {
                 "bboxMm": [
@@ -5588,7 +5666,7 @@
                   121.1,
                   147.2
                 ],
-                "areaMm2": 23.63
+                "areaMm2": 23.74
               }
             ],
             "verdict": "offsets"
@@ -5625,7 +5703,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 147,
+      "elapsedMs": 138,
       "warnings": [],
       "direct": {
         "byteSize": 25934,
@@ -5730,13 +5808,13 @@
             "page": 1,
             "width": 1423,
             "height": 825,
-            "diffPixels": 22064,
-            "diffRatio": 0.018794267339594113,
-            "blobs": 26,
+            "diffPixels": 22233,
+            "diffRatio": 0.018938222704912796,
+            "blobs": 24,
             "matched": 24,
             "maxOffsetMm": 0.416,
             "p95OffsetMm": 0.401,
-            "medianOffsetMm": 0.257,
+            "medianOffsetMm": 0.255,
             "offsetViolations": 0,
             "wideBlobs": 2,
             "missingRegions": 0,
@@ -5753,12 +5831,12 @@
             "page": 2,
             "width": 1423,
             "height": 825,
-            "diffPixels": 21759,
-            "diffRatio": 0.018534466236504184,
+            "diffPixels": 22828,
+            "diffRatio": 0.019445047807662003,
             "blobs": 17,
             "matched": 17,
-            "maxOffsetMm": 1.841,
-            "p95OffsetMm": 1.841,
+            "maxOffsetMm": 1.736,
+            "p95OffsetMm": 1.736,
             "medianOffsetMm": 0.402,
             "offsetViolations": 0,
             "wideBlobs": 1,
@@ -5826,7 +5904,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 237,
+      "elapsedMs": 211,
       "warnings": [],
       "ofdAuditOk": true,
       "ofdTextObjects": 36,
@@ -5856,13 +5934,13 @@
             "page": 1,
             "width": 1423,
             "height": 825,
-            "diffPixels": 22624,
-            "diffRatio": 0.01927127920100513,
-            "blobs": 26,
+            "diffPixels": 22870,
+            "diffRatio": 0.019480823697267828,
+            "blobs": 25,
             "matched": 25,
             "maxOffsetMm": 0.416,
             "p95OffsetMm": 0.401,
-            "medianOffsetMm": 0.255,
+            "medianOffsetMm": 0.253,
             "offsetViolations": 0,
             "wideBlobs": 2,
             "missingRegions": 0,
@@ -5879,12 +5957,12 @@
             "page": 2,
             "width": 1423,
             "height": 825,
-            "diffPixels": 21758,
-            "diffRatio": 0.018533614429608807,
+            "diffPixels": 22834,
+            "diffRatio": 0.019450158649034262,
             "blobs": 17,
             "matched": 17,
-            "maxOffsetMm": 1.851,
-            "p95OffsetMm": 1.851,
+            "maxOffsetMm": 1.744,
+            "p95OffsetMm": 1.744,
             "medianOffsetMm": 0.401,
             "offsetViolations": 0,
             "wideBlobs": 1,
@@ -5976,7 +6054,7 @@
           }
         ]
       },
-      "elapsedMs": 195,
+      "elapsedMs": 186,
       "warnings": [
         {
           "code": "MIXED_PAGE_SIZES_TILED",
@@ -6141,7 +6219,7 @@
           }
         ]
       },
-      "elapsedMs": 185,
+      "elapsedMs": 173,
       "warnings": [
         {
           "code": "PAGE_EXCEEDS_A4",

@@ -46,9 +46,16 @@ export async function assertA2({ core, contract, c }) {
   const expected = Math.min(c.printData.list.length, independentLoopCapacity(loop.options))
   const { html } = render(core, c.template, c.printData)
   const actual = (html.match(/data-loop-index="/g) ?? []).length
-  return actual === expected
-    ? result('PASS', `渲染项数 ${actual} = min(${c.printData.list.length}, ${expected})`, { expected, actual })
-    : result('FAIL', `渲染项数 ${actual} ≠ 期望 ${expected}`, { expected, actual })
+  if (actual !== expected) {
+    return result('FAIL', `渲染项数 ${actual} ≠ 期望 ${expected}`, { expected, actual })
+  }
+  // 项内文本必须真实插值（单大括号语法），否则「渲染了 N 项」可能只是空壳。
+  const firstName = c.printData.list[0]?.name
+  const marker = `ITEM-${firstName}`
+  if (firstName !== undefined && !html.includes(marker)) {
+    return result('FAIL', `循环项文本未插值：缺少 ${marker}`, { expected, actual, marker })
+  }
+  return result('PASS', `渲染项数 ${actual} = min(${c.printData.list.length}, ${expected})，项文本已插值`, { expected, actual })
 }
 
 export async function assertA3({ core, c }) {

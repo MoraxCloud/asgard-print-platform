@@ -10,11 +10,16 @@ import { writeReport } from './report.mjs'
 const ASSERTIONS = { A1: assertA1, A2: assertA2, A3: assertA3, A4: assertA4, A5: assertA5, A6: assertA6 }
 
 export function parseCliArgs(argv) {
-  const out = { updateBaseline: false, keepArtifacts: false, coreModule: undefined }
+  const out = { updateBaseline: false, keepArtifacts: false, coreModule: undefined, suite: 'table' }
   for (const arg of argv) {
     if (arg === '--update-baseline') out.updateBaseline = true
     else if (arg === '--keep-artifacts') out.keepArtifacts = true
     else if (arg.startsWith('--core-module=')) out.coreModule = arg.slice('--core-module='.length)
+    else if (arg.startsWith('--suite=')) {
+      const suite = arg.slice('--suite='.length)
+      if (!['table', 'designer', 'all'].includes(suite)) throw new EnvironmentError(`未知 suite：${suite}`)
+      out.suite = suite
+    }
     else if (arg === '-h' || arg === '--help') out.help = true
     else throw new EnvironmentError(`未知参数：${arg}`)
   }
@@ -25,6 +30,7 @@ const HELP = `用法：node testing/harnesses/table-compat/src/cli.mjs [选项]
   --update-baseline        用当前 core 模块重写 A1 基线（必须与 --core-module 指旧构建同时使用）
   --keep-artifacts         保留 out/ 中间产物
   --core-module=<path>     指定 core 的 dist/index.js（默认仓库内构建产物）
+  --suite=<table|designer|all>  选择用例面（默认 table）
   -h, --help               显示帮助`
 
 async function main(argv) {
@@ -37,10 +43,20 @@ async function main(argv) {
     throw new EnvironmentError('--update-baseline 必须配合 --core-module=<旧构建的 dist/index.js>，否则会用当前实现自证。')
   }
   const started = Date.now()
+  const entries = []
+  if (args.suite === 'designer' || args.suite === 'all') {
+    const { runDesignerSuite } = await import('./designer.mjs')
+    const { chromium } = await import('playwright')
+    const outcome = await runDesignerSuite({ chromium })
+    entries.push({ group: 'D1', id: 'designer-nested', ...outcome })
+    console.log(`${outcome.status.padEnd(4)} D1 designer-nested — ${outcome.detail}`)
+  }
+  if (args.suite === 'designer') {
+    return finish(entries, args, argv, started)
+  }
   const core = await loadCore(args.coreModule)
   const contract = await loadContract()
   const { cases } = buildCases()
-  const entries = []
   for (const c of cases) {
     const assertion = ASSERTIONS[c.group]
     if (!assertion) throw new EnvironmentError(`样例 ${c.id} 的判据 ${c.group} 未实现`)
@@ -49,6 +65,10 @@ async function main(argv) {
     entries.push({ group: c.group, id: c.id, ...outcome })
     console.log(`${outcome.status.padEnd(4)} ${c.group} ${c.id} — ${outcome.detail}`)
   }
+  return finish(entries, args, argv, started)
+}
+
+function finish(entries, args, argv, started) {
   const report = writeReport(entries, {
     command: `node testing/harnesses/table-compat/src/cli.mjs ${argv.join(' ')}`.trim(),
     coreModule: args.coreModule,

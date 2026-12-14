@@ -62,7 +62,7 @@ export function buildCases() {
         left: 10, top: 10, width: 60, height: 30,
         dataSource: 'list', itemWidth: 20, itemHeight: 10,
         itemGapX: 2, itemGapY: 2, padding: 2, wrap: true,
-        itemTemplate: [text('loop-item', 'ITEM-{{item.name}}')],
+        itemTemplate: [text('loop-item', 'ITEM-{name}')],
       },
     },
   ])
@@ -70,14 +70,14 @@ export function buildCases() {
   const pagingTemplate = base([
     table('paging-table', [
       { type: 'header', height: 12, cells: [{ text: '姓名', span: 1 }] },
-      { type: 'data', height: 12, cells: [{ formatter: '{{item.name}}', span: 1 }] },
+      { type: 'data', height: 12, cells: [{ formatter: '{item.name}', span: 1 }] },
     ], { dataSource: 'rows' }),
   ])
 
   const cellChildTemplate = base([
     table('child-table', [
       { type: 'header', cells: [{ text: '列', span: 1 }] },
-      { type: 'data', cells: [{ formatter: '{{item.name}}', span: 1, children: [text('cell-child', 'CHILD-IN-CELL')] }] },
+      { type: 'data', cells: [{ formatter: '{item.name}', span: 1, children: [text('cell-child', 'CHILD-IN-CELL')] }] },
     ], { dataSource: 'rows' }),
   ])
 
