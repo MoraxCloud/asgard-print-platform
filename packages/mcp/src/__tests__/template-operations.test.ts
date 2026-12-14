@@ -64,3 +64,54 @@ describe('模板摘要投影', () => {
     expect(() => projectTemplateSummary(template, { elementIds: [' '] })).toThrow('空白')
   })
 })
+
+describe('嵌套元素寻址与结构字段保护', () => {
+  const nested = () => ({
+    paperSize: 'A4', unit: 'mm', margins: {},
+    elements: [
+      { id: 'layout', type: 'layoutContainer', options: { children: [
+        { id: 'n1', type: 'text', options: { formatter: '旧值' } },
+      ] } },
+      { id: 'tb', type: 'table', options: { tableRows: [{ id: 'r', type: 'data', height: 5, cells: [
+        { id: 'c1', formatter: '', children: [{ id: 'dup', type: 'text', options: {} }] },
+        { id: 'c2', formatter: '', children: [{ id: 'dup', type: 'text', options: {} }] },
+      ] }] } },
+    ],
+  } as any)
+  const findById = (t: any, id: string): any => {
+    let hit: any
+    const walk = (els: any[] | undefined) => els?.forEach((el) => {
+      if (!hit && el?.id === id) hit = el
+      walk(el?.options?.children)
+      walk(el?.options?.itemTemplate)
+      el?.options?.tableRows?.forEach((row: any) => row.cells?.forEach((cell: any) => walk(cell.children)))
+    })
+    walk(t.elements)
+    return hit
+  }
+
+  it('可以按 id 更新嵌套子元素，变更路径带嵌套段', () => {
+    const result = applyTemplateOperations(nested(), [
+      { op: 'updateElement', elementId: 'n1', changes: { formatter: '新值' } },
+    ])
+    expect(findById(result.templateJson, 'n1').options.formatter).toBe('新值')
+    expect(result.changedPaths).toEqual(['elements[0].children[n1].options.formatter'])
+  })
+
+  it('结构字段只读', () => {
+    expect(() => applyTemplateOperations(nested(), [
+      { op: 'updateElement', elementId: 'n1', changes: { children: [] } },
+    ])).toThrow(/只读|STRUCTURE/)
+  })
+
+  it('跨单元格重复 id 拒绝并给出全部路径', () => {
+    expect(() => applyTemplateOperations(nested(), [
+      { op: 'updateElement', elementId: 'dup', changes: { formatter: 'x' } },
+    ])).toThrow(/dup.*tableRows\[0\]\.cells\[0\]\.children\[dup\].*tableRows\[0\]\.cells\[1\]\.children\[dup\]/)
+  })
+
+  it('摘要投影包含嵌套元素路径', () => {
+    const summary = projectTemplateSummary(nested(), { elementIds: ['n1'] }) as { elements: Array<Record<string, unknown>> }
+    expect(summary.elements[0]).toMatchObject({ id: 'n1', path: 'elements[0].children[n1]' })
+  })
+})

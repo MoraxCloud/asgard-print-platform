@@ -1,3 +1,7 @@
+import {
+  forEachNestedElement, isStructureOptionField, type ElementPathStep, type TemplateInput,
+} from '@worm-print-platform/core'
+
 export type TemplateOperation =
   | { op: 'updateElement'; elementId: string; changes: Record<string, unknown> }
   | { op: 'moveElement'; elementId: string; x: number; y: number }
@@ -28,6 +32,17 @@ function objectOf(value: unknown): Record<string, unknown> | null {
     : null
 }
 
+/** 嵌套段沿用顶层索引口径：.children[id] / .itemTemplate[id] / .tableRows[r].cells[c].children[id] */
+function nestedPath(prefix: string, steps: readonly ElementPathStep[]): string {
+  let out = prefix
+  for (const step of steps) {
+    out += step.relation === 'cell'
+      ? `.tableRows[${step.row}].cells[${step.column}]`
+      : `.${step.relation}[${step.id}]`
+  }
+  return out
+}
+
 function collectElements(template: unknown): ElementEntry[] {
   const root = objectOf(template)
   if (!root) return []
@@ -50,7 +65,17 @@ function collectElements(template: unknown): ElementEntry[] {
         if (!element) return
         const regionPath = region === 'content' ? '' : `${region}.`
         const prefix = pagePath ? `${pagePath}.` : ''
-        result.push({ element, path: `${prefix}${regionPath}elements[${index}]`, pageIndex, region })
+        const path = `${prefix}${regionPath}elements[${index}]`
+        result.push({ element, path, pageIndex, region })
+        // 嵌套容器：借用 core 遍历器下钻，路径接在所属顶层元素索引之后，既有顶层口径不变
+        forEachNestedElement({ elements: [element] } as unknown as TemplateInput, (nested, nestedElementPath) => {
+          if (nestedElementPath.steps.length === 0) return
+          result.push({
+            element: nested as unknown as Record<string, unknown>,
+            path: nestedPath(path, nestedElementPath.steps),
+            pageIndex, region,
+          })
+        })
       })
     }
   })
@@ -60,7 +85,9 @@ function collectElements(template: unknown): ElementEntry[] {
 function findUnique(entries: ElementEntry[], elementId: string): ElementEntry {
   const matches = entries.filter(entry => entry.element.id === elementId)
   if (matches.length === 0) throw new Error(`元素 ${elementId} 不存在，整批 Patch 已取消`)
-  if (matches.length > 1) throw new Error(`元素 ${elementId} 重复，无法安全定位，整批 Patch 已取消`)
+  if (matches.length > 1) {
+    throw new Error(`元素 ${elementId} 重复（${matches.map(entry => entry.path).join('、')}），无法安全定位，整批 Patch 已取消`)
+  }
   return matches[0]!
 }
 
@@ -72,6 +99,8 @@ function assertSafeChanges(changes: Record<string, unknown>): void {
   if (keys.length === 0) throw new Error('updateElement.changes 不能为空')
   for (const key of keys) {
     if (FORBIDDEN_KEYS.has(key)) throw new Error(`不允许修改字段 ${key}`)
+    // 结构字段必须整体替换并保持子树一致，只能走设计器的结构编辑入口
+    if (isStructureOptionField(key)) throw new Error(`字段 ${key} 为结构字段（只读），只能通过设计器编辑（STRUCTURE）`)
   }
 }
 
