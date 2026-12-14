@@ -219,6 +219,8 @@ export interface RenderCell {
   mergeSameValue?: boolean
   align?: string
   valign?: string
+  /** 单元格子树（表格单元格容器模式）：已按本行上下文绑定，渲染于单元格内容区原点。 */
+  children?: TemplateElement[]
   fontSize?: number       // pt
   /** 字体族名；未设置时单元格不输出 font-family，交还 CSS 继承 */
   fontFamily?: string

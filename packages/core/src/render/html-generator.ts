@@ -838,6 +838,23 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
   return `<div class="print-element" style="${style}"${measureAttr}${attrs ?? ''}>${body}</div>`
 }
 
+/** 嵌套元素包装：不带任何回填标识，shrink/autoHeight 降级为裁切（高度由外层确定）。 */
+export function renderNestedElement(el: TemplateElement, options: { isMeasure?: boolean; ctx?: RenderCtx } = {}): string {
+  const type = el.type || el.printElementType?.type || 'text'
+  if (type === 'table') return ''
+  const { style, body } = renderElementBody(el, {
+    isMeasure: options.isMeasure ?? false,
+    ctx: options.ctx,
+    suppressIdentifiers: true,
+  })
+  return `<div class="print-element print-nested-element" style="${style}">${body}</div>`
+}
+
+/** 按顺序渲染单元格/容器子树；未绑定时返回空串，调用方保持原输出逐字不变。 */
+export function renderNestedChildren(children: TemplateElement[] | undefined, options: { isMeasure?: boolean; ctx?: RenderCtx } = {}): string {
+  return (children ?? []).map((child) => renderNestedElement(child, options)).join('')
+}
+
 /** mm 数值落纸：钳 3 位小数，避免浮点噪声进入内联样式 */
 function flowMm(value: number): string {
   return `${Math.round(value * 1000) / 1000}mm`
@@ -1146,7 +1163,9 @@ function renderMatrixRows(
         if (grid && cell.cellType && cell.cellType !== 'text' && inner) {
           inner = `<div style="height:${cellFitCapMm(renderRows, r, ec, defaultPadding)}mm;overflow:hidden">${inner}</div>`
         }
-        return `<td${span} style="${matrixCellStyle(cell, opts, ctx?.fonts)}">${inner}</td>`
+        const nested = cell.children?.length ? renderNestedChildren(cell.children, { ctx }) : ''
+        if (!nested) return `<td${span} style="${matrixCellStyle(cell, opts, ctx?.fonts)}">${inner}</td>`
+        return `<td${span} style="${matrixCellStyle(cell, opts, ctx?.fonts)}position:relative;"><div style="position:relative;width:100%;height:100%;">${inner}${nested}</div></td>`
       })
       .join('')
     trs.push(`<tr${idxAttr} style="height:${row.height}mm;">${tds}</tr>`)
