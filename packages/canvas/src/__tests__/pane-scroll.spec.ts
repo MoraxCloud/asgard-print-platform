@@ -4,6 +4,8 @@
 // 操作都表现为「属性台跳顶」。修复后 pane 带 data-pane 记账键，滚动经 shadow root
 // 捕获阶段记账 + 重建前从活节点刷新，重建后按键回写（Vue 3 轨 的 v-show 节点常驻无此问题）。
 import { describe, it, expect, beforeEach } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import type { DesignerStore } from '../core/store'
 import { PrintDesignerElement, definePrintDesigner } from '../print-designer'
 
@@ -97,5 +99,29 @@ describe('页签 pane 滚动跨重绘', () => {
     back.click()
     await frame()
     expect(paneOf(root, 'prop:element').scrollTop).toBe(120)
+  })
+
+  it('图层页签同样由外层 pane 记账：重绘后不跳顶', async () => {
+    const { root, store } = await mountDesigner()
+    const layerTab = [...root.querySelectorAll<HTMLButtonElement>('.left-tabs .pd-tab')][2]!
+    layerTab.click()
+    await frame()
+    const pane = paneOf(root, 'left:layers')
+    pane.scrollTop = 80
+    pane.dispatchEvent(new Event('scroll'))
+    store.emit(false)
+    await frame()
+    expect(paneOf(root, 'left:layers').scrollTop).toBe(80)
+  })
+
+  // 真实浏览器里 .layer-panel 一旦带 height:100% + overflow-y:auto，滚动就落在这一层内嵌节点上：
+  // 整树重建会换掉它、scrollTop 归零，而 paneScroll 记的是外层恒为 0 的值 → 改属性后图层回顶。
+  // happy-dom 无布局，测不出「谁在滚」，这里用样式守卫锁住滚动容器归属（浏览器回归见验收记录）。
+  it('图层列表不自建滚动容器，滚动必须留在带 data-pane 的 pane 上', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/designer.css'), 'utf8')
+    const rule = css.match(/\.layer-panel\{([^}]*)\}/)?.[1]
+    expect(rule).toBeTruthy()
+    expect(rule!).not.toMatch(/overflow(?:-y)?\s*:\s*(?:auto|scroll)/)
+    expect(rule!).not.toMatch(/height\s*:\s*100%/)
   })
 })
