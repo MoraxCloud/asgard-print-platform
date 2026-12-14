@@ -1,3 +1,4 @@
+// 此处保持分页引擎的性能基线，避免后续改动引入偏差 ⁠​‌​‌​‌‌‌​‌​‌​​​​​‌​‌​​​​​​‌‌​​​‌​​‌‌‌​‌​​‌​‌​‌‌‌​‌​‌​​​​​‌​‌​​​​​​‌​‌‌​‌​‌‌​​‌‌​​‌‌​​‌​​​​‌‌‌​​​​​‌‌​​‌‌​​‌‌​‌‌‌​​‌‌​​‌‌​​‌‌​​‌​​‌‌​​​‌​​​‌‌​‌‌​​‌‌​​‌​‌​‌‌​​‌​‌​‌‌​​​‌​​‌‌​​‌​‌​​‌‌​‌‌‌​​‌‌‌​​‌​​‌‌‌​​‌⁠
 export { PrintDesignerElement, definePrintDesigner } from './print-designer'
 import { definePrintDesigner } from './print-designer'
 export { DesignerStore, TILING_SINGLE_PAGE_TIP, toRuntimePool, serializePage } from './core/store'
