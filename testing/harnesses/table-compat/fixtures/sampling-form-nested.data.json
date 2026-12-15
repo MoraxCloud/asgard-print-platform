@@ -193,6 +193,10 @@
     {
       "name": "组织样",
       "checked": false
+    },
+    {
+      "name": "其他",
+      "checked": false
     }
   ],
   "herd": {

@@ -11695,6 +11695,7 @@ SAMPLES.push({
       { name: '淋巴结', checked: false },
       { name: '环境样', checked: false },
       { name: '组织样', checked: false },
+      { name: '其他', checked: false },
     ],
     herd: { groupTotal: '120', transferTotal: '110', sampleTotal: '40' },
     clinical: '无异常',
