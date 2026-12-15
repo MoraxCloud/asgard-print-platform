@@ -19,6 +19,7 @@
   7. 表达式：{} 是否配对、函数名是否在已知清单内
   8. 分页属性：pagination.pageable=false 不是「每页固定」，普通正文设了会被表格长高覆盖；
      每页固定应使用 fixed:true
+  9. 嵌套容器：布局容器（overflow=hidden）内子项按自身宽高流式排布后是否超出可视区
 
 退出码：0 = 无 ERROR；1 = 存在 ERROR。
 """
@@ -299,6 +300,77 @@ def check_tiling(report: Report, t: Dict[str, Any]) -> None:
         report.error(scope, '标签高度 {:.1f}mm 超出纸面可用高度 {:.1f}mm，每张 0 行'.format(label_h, avail_h))
 
 
+def _nested_flow_children(children: List[Any]) -> List[Tuple[Optional[float], Optional[float], str]]:
+    """与 core 布局容器同口径：真实尺寸在 options.width/height，缺省宽=内宽、高=5mm。"""
+    out: List[Tuple[Optional[float], Optional[float], str]] = []
+    for c in children:
+        if not isinstance(c, dict):
+            continue
+        o = c.get('options') or {}
+        w = o.get('width', c.get('width'))
+        h = o.get('height', c.get('height'))
+        label = o.get('formatter') or o.get('text') or (c.get('printElementType') or {}).get('title') or '子元素'
+        out.append((w if isinstance(w, (int, float)) else None,
+                    h if isinstance(h, (int, float)) else None,
+                    str(label)[:20]))
+    return out
+
+
+def check_layout_container_children(report: Report, scope: str, o: Dict[str, Any]) -> None:
+    """布局容器内子项是否超出可视区（overflow=hidden 时超出即被裁掉，内容不可见）。"""
+    if o.get('overflow') == 'visible':
+        return
+    width, height = float(o.get('width') or 0), float(o.get('height') or 0)
+    if width <= 0 or height <= 0:
+        return
+    padding = float(o.get('padding', 2) or 0)
+    gap = float(o.get('gap', 2) or 0)
+    inner_w = max(0.0, width - 2 * padding)
+    inner_h = max(0.0, height - 2 * padding)
+    column = o.get('direction') == 'column'
+    wrap = o.get('wrap', True) is not False
+    main_limit = inner_h if column else inner_w
+    cross_limit = inner_w if column else inner_h
+    main = cross = line_cross = 0.0
+    for idx, (w, h, label) in enumerate(_nested_flow_children(o.get('children') or []), 1):
+        main_size = (h if h is not None else 5.0) if column else (w if w is not None else main_limit)
+        cross_size = (w if w is not None else main_limit) if column else (h if h is not None else 5.0)
+        if wrap and main > 0 and main + main_size > main_limit + EPS:
+            main = 0.0
+            cross += line_cross + gap
+            line_cross = 0.0
+        if main + main_size > main_limit + EPS:
+            report.error(scope, '嵌套子元素超出容器可视区：第{}项「{}」主{:.2f}+{:.2f} > 内{} {:.2f}mm（溢出 {:.2f}mm）'.format(
+                idx, label, main, main_size, '高' if column else '宽', main_limit, main + main_size - main_limit))
+        if cross + cross_size > cross_limit + EPS:
+            report.error(scope, '嵌套子元素超出容器可视区：第{}项「{}」纵向 {:.2f}+{:.2f} > 内高 {:.2f}mm（溢出 {:.2f}mm）'.format(
+                idx, label, cross, cross_size, cross_limit, cross + cross_size - cross_limit))
+        main += main_size + gap
+        line_cross = max(line_cross, cross_size)
+
+
+def check_nested_overflow(report: Report, scope: str, node: Any) -> None:
+    """递归检查布局容器子项（含表格单元格内的嵌套容器）。"""
+    if isinstance(node, list):
+        for item in node:
+            check_nested_overflow(report, scope, item)
+        return
+    if not isinstance(node, dict):
+        return
+    o = node.get('options')
+    kind = (node.get('printElementType') or {}).get('type') or node.get('type')
+    if isinstance(o, dict) and isinstance(o.get('children'), list) and o['children']:
+        if kind == 'layoutContainer':
+            check_layout_container_children(report, scope, o)
+        for child in o['children']:
+            check_nested_overflow(report, scope, child)
+    if isinstance(o, dict):
+        for row in o.get('tableRows') or []:
+            for cell in (row.get('cells') or []):
+                for child in (cell.get('children') or []):
+                    check_nested_overflow(report, scope, child)
+
+
 def check_page(report: Report, t: Dict[str, Any], label: str) -> None:
     if not isinstance(t, dict):
         report.error(label, '页面不是对象')
@@ -347,6 +419,7 @@ def check_page(report: Report, t: Dict[str, Any], label: str) -> None:
         check_content_options(report, scope, el, o)
         if el.get('type') == 'table':
             check_table(report, scope, o)
+        check_nested_overflow(report, scope, el)
 
     check_tiling(report, t)
 
