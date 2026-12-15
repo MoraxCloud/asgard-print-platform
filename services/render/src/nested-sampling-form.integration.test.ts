@@ -10,6 +10,7 @@ import { renderPdf } from './pdf-render.js'
 const here = dirname(fileURLToPath(import.meta.url))
 const template = JSON.parse(readFileSync(resolve(here, '../../../demos/templates/template-sampling-form-nested.json'), 'utf8'))
 const data = JSON.parse(readFileSync(resolve(here, '../../../testing/harnesses/table-compat/fixtures/sampling-form-nested.data.json'), 'utf8'))
+const requirements = JSON.parse(readFileSync(resolve(here, '../../../docs/print-template-requirements/sample-registration-form.requirements.json'), 'utf8'))
 
 /** 归一化：康熙部首→统一汉字、去空白与标点（数字日期在 PDF 里会丢点号） */
 const norm = (s: string): string => s.normalize('NFKC').replace(/[\s.,:：，。、]/g, '')
@@ -29,6 +30,15 @@ async function readPdf(bytes: Uint8Array): Promise<{ pages: number; widthPt: num
   }
   return { pages: doc.numPages, widthPt, heightPt, text }
 }
+
+describe('需求清单 fixture', () => {
+  it('无重复且覆盖全部分区', () => {
+    const labels = requirements.sections.map((s: { label: string }) => s.label)
+    expect(new Set(labels).size).toBe(labels.length)
+    expect(labels).toEqual(expect.arrayContaining(['动物类别', '样品类型', '场点类别', '采自动物', '免疫情况']))
+    expect(requirements.table).toEqual({ pairs: 3, rows: 40 })
+  })
+})
 
 describe('采样登记表嵌套模板出 PDF（真实 Chromium）', () => {
   it('需求字段全部进入文本层，单页 A4，无内容被裁', async () => {
