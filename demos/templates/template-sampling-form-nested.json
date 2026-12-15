@@ -731,7 +731,7 @@
                           "options": {
                             "left": 0,
                             "top": 0,
-                            "width": 24,
+                            "width": 37,
                             "height": 5,
                             "formatter": "种畜禽场",
                             "fontSize": 9,
@@ -750,7 +750,7 @@
                           "options": {
                             "left": 0,
                             "top": 0,
-                            "width": 24,
+                            "width": 37,
                             "height": 5,
                             "formatter": "商品代饲养场户",
                             "fontSize": 9,
@@ -769,7 +769,7 @@
                           "options": {
                             "left": 0,
                             "top": 0,
-                            "width": 24,
+                            "width": 37,
                             "height": 5,
                             "formatter": "散养户",
                             "fontSize": 9,
@@ -788,7 +788,7 @@
                           "options": {
                             "left": 0,
                             "top": 0,
-                            "width": 24,
+                            "width": 37,
                             "height": 5,
                             "formatter": "屠宰场",
                             "fontSize": 9,
@@ -807,7 +807,7 @@
                           "options": {
                             "left": 0,
                             "top": 0,
-                            "width": 24,
+                            "width": 37,
                             "height": 5,
                             "formatter": "市场",
                             "fontSize": 9,
@@ -826,7 +826,7 @@
                           "options": {
                             "left": 0,
                             "top": 0,
-                            "width": 24,
+                            "width": 37,
                             "height": 5,
                             "formatter": "其他",
                             "fontSize": 9,
@@ -1786,7 +1786,7 @@
           "enabled": false
         },
         "top": 218.4,
-        "height": 41.24,
+        "height": 44.05,
         "tableColWidths": [
           17.71,
           52.09,
@@ -1821,7 +1821,7 @@
           {
             "id": "f-r1",
             "type": "header",
-            "height": 6.35,
+            "height": 8.5,
             "cells": [
               {
                 "id": "f-r1-c1",
@@ -1904,7 +1904,7 @@
                         }
                       ],
                       "width": 158.3,
-                      "height": 6.35
+                      "height": 7.3
                     },
                     "printElementType": {
                       "type": "layoutContainer"
@@ -1989,7 +1989,7 @@
           {
             "id": "f-r3",
             "type": "header",
-            "height": 6.34,
+            "height": 7.0,
             "cells": [
               {
                 "id": "f-r3-c1",
