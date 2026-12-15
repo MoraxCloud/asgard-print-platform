@@ -116,6 +116,16 @@
 
 `grill-me` 仅由用户手动调用，代理不得自行加载。
 
+## 八、项目记忆
+
+1. `.memory/` 是本项目的代理记忆库：正文入 Git，`.memory/.index/` 不入库。
+2. 会话开始：读 `.memory/INDEX.md` 与 `.memory/projects/worm-print-platform/rules.md`；需要检索时一律走 CLI（`node scripts/memory.mjs search "<关键词>"`），不要凭记忆整本读大文件。
+3. 关键节点：立即追加记忆并跑 `npm run memory:index`。
+4. 会话结束：补 `INDEX.md` 摘要与下沉，跑 `npm run memory:check`。
+5. `decisions.md` / `pitfalls.md` 正文只追加；超尺寸后禁整读整写，经 `*-INDEX.md` 行偏移取段。
+6. `*-INDEX.md` 的 `L` 区间一律由 CLI 生成或校正，禁手写。
+7. 全文协议见 `docs/memory.md`。
+
 ## 验收清单
 
 执行验收前加载 `.agents/skills/worm-print-acceptance/SKILL.md`（按改动面选必跑矩阵、断言强度自检与失败分层）。

@@ -1,0 +1,20 @@
+# 记忆索引
+
+> **结构约束（后续会话须遵守）**
+> 1. 本文件 ≤120 行：只保留最近 7 天（当前 ≥2026-12-08）的会话级摘要行，逐字照写。
+> 2. 更早条目整段逐字下沉到 `.memory/projects/worm-print-platform/sessions/<日期>-<主题>.md`，本文件只留「一行指针 + 一句钩子」；下沉不改写原文，也不得摘要压缩。
+> 3. 本文件超 120 行或超 Read 上限时，把最旧的一天继续下沉，不要删内容、不要精简正文。
+> 4. `decisions.md` / `pitfalls.md` 变大后整本不可 Read，一律经同目录 `*-INDEX.md` 的行偏移定位后用 `Read(offset,limit)` 或 `sed -n 'A,Bp'` 取段；正文只追加、不删除。
+> 5. 检索优先：先跑 `node scripts/memory.mjs search "<关键词>"` 拿片段与真实行号，再按坐标取段，不要凭记忆中的旧行号整本读大文件。
+
+## 最近 7 天
+
+### 2026-12-15 08:45 (opencode)
+- 初始化代码索引：`code-index/` 分为 core / designer / plugins / delivery 四个域文件，覆盖单位、表达式、渲染分页、打印链路、设计器外壳与属性台、市场插件、render 服务、桌面客户端、验收 harness 与 demos；全部路径经 `memory.mjs check` 校验存在。
+
+### 2026-12-15 08:33 (opencode)
+- 建立项目记忆体系（蓝本 worm-base-ai，本仓裁决见 2026-12-05 设计）：`.memory/` 骨架 + `scripts/memory.mjs`（node:sqlite FTS5）+ `docs/memory.md` 协议；rules/decisions/pitfalls 用 AGENTS.md 与提交历史种子化。证据 `docs/superpowers/2026-12-05-memory-system/2026-12-05-memory-system-design.md`。
+
+## 更早会话
+
+（暂无；首次下沉后在此留一行指针）
