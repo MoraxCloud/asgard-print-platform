@@ -39,4 +39,12 @@ describe('表格单元格子元素', () => {
     ] } }] } as any, {} as any)
     expect(generateHtml(gridBound, [], undefined, { isMeasurementPass: true })).not.toContain('不应出现')
   })
+  it('含子元素的单元格顶部对齐，且 position:relative 是有效声明', () => {
+    const nestedIdx = html.indexOf('print-nested-element')
+    const tdStart = html.lastIndexOf('<td', nestedIdx)
+    const tdOpen = html.slice(tdStart, html.indexOf('>', tdStart) + 1)
+    expect(tdOpen).toContain('vertical-align:top')
+    expect(tdOpen).toContain(';position:relative;')
+    expect(tdOpen).not.toMatch(/#000000position/)
+  })
 })

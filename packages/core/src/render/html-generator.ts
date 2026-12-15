@@ -1170,7 +1170,7 @@ function renderMatrixRows(
         }
         const nested = cell.children?.length ? renderNestedChildren(cell.children, { ctx }) : ''
         if (!nested) return `<td${span} style="${matrixCellStyle(cell, opts, ctx?.fonts)}">${inner}</td>`
-        return `<td${span} style="${matrixCellStyle(cell, opts, ctx?.fonts)}position:relative;"><div style="position:relative;width:100%;height:100%;">${inner}${nested}</div></td>`
+        return `<td${span} style="${matrixCellStyle(cell, opts, ctx?.fonts)};position:relative;vertical-align:top;"><div style="position:relative;width:100%;height:100%;">${inner}${nested}</div></td>`
       })
       .join('')
     trs.push(`<tr${idxAttr} style="height:${row.height}mm;">${tds}</tr>`)
