@@ -29,3 +29,8 @@
 - Chromium 字体子集把部分汉字映射成康熙部首码位（人→⼈、日→⽇、血→⾎），标点也可能丢失；直接字符串匹配会误判为内容丢失。断言前 `normalize('NFKC')` 并去空白/标点。
 - 证据：`services/render/src/nested-sampling-form.integration.test.ts`；`pdf-text` 里「2026.06.20」抽出为「2026 06 20」。
 - 复核：`npm run test -w @worm-print-platform/render -- nested-sampling`。
+
+### 2026-12-15 10:05 (opencode) NFKC 不归一 CJK 部首补充
+- PDF 字体子集把部分汉字映射成部首码位：`⼈`（康熙部首，NFKC 可归一）、`⻦`（CJK 部首补充 U+2EE6，NFKC 不归一）；断言 PDF 文本前需 NFKC + 部首补充映射，并忽略空白与标点。
+- 证据：`services/render/src/nested-sampling-form.integration.test.ts`；需求表里的「野鸟」抽成「野⻦」。
+- 复核：`npm run test -w @worm-print-platform/render -- nested-sampling`。
