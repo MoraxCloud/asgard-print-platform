@@ -14,3 +14,18 @@
 ### 2026-12-15 08:33 (opencode) 派生产物手改会被下次构建覆盖
 - `designer.css`、`icons.ts`、`packages/echarts/dist` 都是生成物，手改后下一次构建即丢失；改真源再跑生成脚本。
 - 证据：`AGENTS.md:31`；生成脚本 `packages/canvas/scripts/gen-styles.mjs`、`packages/canvas/scripts/gen-icons.mjs`。
+
+### 2026-12-15 09:45 (opencode) 布局容器子项尺寸在 options 里
+- `layoutContainerChildren` 收到的是 `TemplateElement`，真实尺寸在 `child.options.width/height`；只读 `child.width` 会让每个子项按整容器宽度推进，内容被推出纸面裁掉。
+- 证据：`sampling-form-nested` 的「未接种」「接种日期」曾排到 352mm（纸宽 210mm）；修复提交 `2641685`。
+- 复核：`npm test -w @worm-print-platform/core -- --run layout-container`。
+
+### 2026-12-15 09:45 (opencode) 嵌套单元格内容按垂直居中锚定会被裁
+- 表格单元格里 `<div style="height:100%">` 的百分比高度解析为 0，绝对定位的嵌套内容锚在单元格中线；且 td style 拼接缺分号会吞掉 `position:relative`。含子元素的单元格应顶部对齐并保证声明有效。
+- 证据：PDF/预览中「已接种」等半截落在行外；修复提交 `59b965c`。
+- 复核：`npm test -w @worm-print-platform/core -- --run nested-cell`。
+
+### 2026-12-15 09:45 (opencode) PDF 文本断言必须先 NFKC 归一化
+- Chromium 字体子集把部分汉字映射成康熙部首码位（人→⼈、日→⽇、血→⾎），标点也可能丢失；直接字符串匹配会误判为内容丢失。断言前 `normalize('NFKC')` 并去空白/标点。
+- 证据：`services/render/src/nested-sampling-form.integration.test.ts`；`pdf-text` 里「2026.06.20」抽出为「2026 06 20」。
+- 复核：`npm run test -w @worm-print-platform/render -- nested-sampling`。

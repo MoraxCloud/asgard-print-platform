@@ -15,6 +15,9 @@
 ### 2026-12-15 08:33 (opencode)
 - 建立项目记忆体系（蓝本 worm-base-ai，本仓裁决见 2026-12-05 设计）：`.memory/` 骨架 + `scripts/memory.mjs`（node:sqlite FTS5）+ `docs/memory.md` 协议；rules/decisions/pitfalls 用 AGENTS.md 与提交历史种子化。证据 `docs/superpowers/2026-12-05-memory-system/2026-12-05-memory-system-design.md`。
 
+### 2026-12-15 09:45 (opencode)
+- 修复嵌套布局三处根因（布局容器读 options 尺寸、嵌套单元格顶部对齐+td style 分号、采样登记表行高），服务端 PDF 需求字段与 40 条明细齐全；`validate_template.py` 新增嵌套裁切检测。
+
 ## 更早会话
 
 （暂无；首次下沉后在此留一行指针）
