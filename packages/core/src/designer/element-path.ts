@@ -177,5 +177,7 @@ export function getAncestorContainerTypes<E extends NestedElementLike>(template:
     node = next
     if (next.kind === 'element') types.push(elementType(next.element) ?? '')
   }
+  // 末节点是路径目标元素本身，不是它的祖先。
+  if (node.kind === 'element') types.pop()
   return types.filter(Boolean)
 }

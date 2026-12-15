@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   elementPathKey, parseElementPathKey, isElementPathPrefix, resolveElementPath, resolveElementPathAddress,
-  collectNestedElements, STRUCTURE_OPTION_FIELDS, isStructureOptionField,
+  collectNestedElements, getAncestorContainerTypes, STRUCTURE_OPTION_FIELDS, isStructureOptionField,
 } from './element-path.js'
 import type { ElementPath } from './element-path.js'
 
@@ -50,6 +50,18 @@ describe('element path', () => {
   it('递归遍历覆盖三区、单元格子树与项模板', () => {
     const visited = collectNestedElements(fixture).map((entry) => entry.element.id)
     expect(visited).toEqual(['t1', 'n1', 'i1', 'l1', 'n2'])
+  })
+  it('祖先容器类型不包含目标元素自身', () => {
+    const loopPath: ElementPath = { rootId: 't1', steps: [
+      { relation: 'cell', row: 0, column: 1 },
+      { relation: 'children', id: 'n1' },
+    ] }
+    expect(getAncestorContainerTypes(fixture, loopPath)).toEqual(['table'])
+    const itemPath: ElementPath = { rootId: 't1', steps: [
+      ...loopPath.steps,
+      { relation: 'itemTemplate', id: 'i1' },
+    ] }
+    expect(getAncestorContainerTypes(fixture, itemPath)).toEqual(['table', 'loopContainer'])
   })
   it('结构字段登记与判断', () => {
     expect([...STRUCTURE_OPTION_FIELDS]).toEqual(['tableRows', 'children', 'itemTemplate'])
