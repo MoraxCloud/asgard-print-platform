@@ -9,6 +9,13 @@
 
 ## 最近 7 天
 
+### 2026-12-15 21:50 (opencode)
+- `npm run export:lab` 全矩阵 22/22 全绿（mix/health/cont/tile × 全旋转档 × PDF/OFD 双路径，真实 Chromium 双路径对照），确认图表矢量导出与系统字体回退改动未破坏出纸链路；上一轮改动已随 `29cda00 feat(export): 支持图表矢量导出与系统字体回退` 合入 master。
+- 证据：`testing/harnesses/export-lab/reports/gate-check.md`（命令 `npm run export:lab -- --report gate-check --keep-artifacts`）、提交 `29cda00`。
+
+### 2026-12-15 20:48 (opencode)
+- 验证 PDF 导出并补齐 demo 字体：浏览器 25/25 模板 PDF 通过（修复前 23/25 因缺字体失败）；新增 Noto Sans SC 正文宿主字体与 `demo-fonts.js` 按需映射（避免 OFD 全量嵌入 76MB），单元测试 4/4、demo 构建通过；OFD 全矩阵因浏览器工具撤回未复验。
+
 ### 2026-12-15 08:45 (opencode)
 - 初始化代码索引：`code-index/` 分为 core / designer / plugins / delivery 四个域文件，覆盖单位、表达式、渲染分页、打印链路、设计器外壳与属性台、市场插件、render 服务、桌面客户端、验收 harness 与 demos；全部路径经 `memory.mjs check` 校验存在。
 

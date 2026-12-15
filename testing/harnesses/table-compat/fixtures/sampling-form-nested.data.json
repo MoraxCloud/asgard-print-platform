@@ -199,6 +199,30 @@
       "checked": false
     }
   ],
+  "animalTypesRow1": [
+    { "name": "种", "checked": false },
+    { "name": "蛋", "checked": false },
+    { "name": "肉", "checked": false }
+  ],
+  "animalTypesRow2": [
+    { "name": "猪", "checked": false },
+    { "name": "种猪", "checked": false },
+    { "name": "仔猪", "checked": false },
+    { "name": "育肥猪", "checked": false },
+    { "name": "商品猪", "checked": false }
+  ],
+  "animalTypesRow3": [
+    { "name": "鸡", "checked": false },
+    { "name": "鸭", "checked": false },
+    { "name": "鹅", "checked": false },
+    { "name": "鸽子", "checked": false },
+    { "name": "野鸟", "checked": false }
+  ],
+  "animalTypesRow4": [
+    { "name": "奶牛", "checked": false },
+    { "name": "其他牛", "checked": false },
+    { "name": "羊", "checked": false }
+  ],
   "herd": {
     "groupTotal": "120",
     "transferTotal": "110",
