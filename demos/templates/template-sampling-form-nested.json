@@ -293,13 +293,14 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.6,
+                                  "width": 8.0,
                                   "height": 5,
                                   "formatter": "种",
                                   "fontSize": 9,
                                   "labelGap": 1,
                                   "checkboxSizeMode": "fontSize",
-                                  "checked": false
+                                  "checked": false,
+                                  "autoWidth": true
                                 },
                                 "printElementType": {
                                   "type": "checkboxLabel",
@@ -312,13 +313,14 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.6,
+                                  "width": 8.0,
                                   "height": 5,
                                   "formatter": "蛋",
                                   "fontSize": 9,
                                   "labelGap": 1,
                                   "checkboxSizeMode": "fontSize",
-                                  "checked": false
+                                  "checked": false,
+                                  "autoWidth": true
                                 },
                                 "printElementType": {
                                   "type": "checkboxLabel",
@@ -331,13 +333,14 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.6,
+                                  "width": 8.0,
                                   "height": 5,
                                   "formatter": "肉",
                                   "fontSize": 9,
                                   "labelGap": 1,
                                   "checkboxSizeMode": "fontSize",
-                                  "checked": false
+                                  "checked": false,
+                                  "autoWidth": true
                                 },
                                 "printElementType": {
                                   "type": "checkboxLabel",
@@ -370,13 +373,14 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.6,
+                                  "width": 8.0,
                                   "height": 5,
                                   "formatter": "猪",
                                   "fontSize": 9,
                                   "labelGap": 1,
                                   "checkboxSizeMode": "fontSize",
-                                  "checked": false
+                                  "checked": false,
+                                  "autoWidth": true
                                 },
                                 "printElementType": {
                                   "type": "checkboxLabel",
@@ -389,13 +393,14 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.6,
+                                  "width": 11.5,
                                   "height": 5,
                                   "formatter": "种猪",
                                   "fontSize": 9,
                                   "labelGap": 1,
                                   "checkboxSizeMode": "fontSize",
-                                  "checked": false
+                                  "checked": false,
+                                  "autoWidth": true
                                 },
                                 "printElementType": {
                                   "type": "checkboxLabel",
@@ -408,13 +413,14 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.6,
+                                  "width": 11.5,
                                   "height": 5,
                                   "formatter": "仔猪",
                                   "fontSize": 9,
                                   "labelGap": 1,
                                   "checkboxSizeMode": "fontSize",
-                                  "checked": false
+                                  "checked": false,
+                                  "autoWidth": true
                                 },
                                 "printElementType": {
                                   "type": "checkboxLabel",
@@ -427,13 +433,14 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.6,
+                                  "width": 14.5,
                                   "height": 5,
                                   "formatter": "育肥猪",
                                   "fontSize": 9,
                                   "labelGap": 1,
                                   "checkboxSizeMode": "fontSize",
-                                  "checked": false
+                                  "checked": false,
+                                  "autoWidth": true
                                 },
                                 "printElementType": {
                                   "type": "checkboxLabel",
@@ -446,13 +453,14 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.6,
+                                  "width": 14.5,
                                   "height": 5,
                                   "formatter": "商品猪",
                                   "fontSize": 9,
                                   "labelGap": 1,
                                   "checkboxSizeMode": "fontSize",
-                                  "checked": false
+                                  "checked": false,
+                                  "autoWidth": true
                                 },
                                 "printElementType": {
                                   "type": "checkboxLabel",
@@ -485,13 +493,14 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.6,
+                                  "width": 8.0,
                                   "height": 5,
                                   "formatter": "鸡",
                                   "fontSize": 9,
                                   "labelGap": 1,
                                   "checkboxSizeMode": "fontSize",
-                                  "checked": false
+                                  "checked": false,
+                                  "autoWidth": true
                                 },
                                 "printElementType": {
                                   "type": "checkboxLabel",
@@ -504,13 +513,14 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.6,
+                                  "width": 8.0,
                                   "height": 5,
                                   "formatter": "鸭",
                                   "fontSize": 9,
                                   "labelGap": 1,
                                   "checkboxSizeMode": "fontSize",
-                                  "checked": false
+                                  "checked": false,
+                                  "autoWidth": true
                                 },
                                 "printElementType": {
                                   "type": "checkboxLabel",
@@ -523,13 +533,14 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.6,
+                                  "width": 8.0,
                                   "height": 5,
                                   "formatter": "鹅",
                                   "fontSize": 9,
                                   "labelGap": 1,
                                   "checkboxSizeMode": "fontSize",
-                                  "checked": false
+                                  "checked": false,
+                                  "autoWidth": true
                                 },
                                 "printElementType": {
                                   "type": "checkboxLabel",
@@ -542,13 +553,14 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.6,
+                                  "width": 11.5,
                                   "height": 5,
                                   "formatter": "鸽子",
                                   "fontSize": 9,
                                   "labelGap": 1,
                                   "checkboxSizeMode": "fontSize",
-                                  "checked": false
+                                  "checked": false,
+                                  "autoWidth": true
                                 },
                                 "printElementType": {
                                   "type": "checkboxLabel",
@@ -561,13 +573,14 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.6,
+                                  "width": 11.5,
                                   "height": 5,
                                   "formatter": "野鸟",
                                   "fontSize": 9,
                                   "labelGap": 1,
                                   "checkboxSizeMode": "fontSize",
-                                  "checked": false
+                                  "checked": false,
+                                  "autoWidth": true
                                 },
                                 "printElementType": {
                                   "type": "checkboxLabel",
@@ -600,13 +613,14 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.6,
+                                  "width": 11.5,
                                   "height": 5,
                                   "formatter": "奶牛",
                                   "fontSize": 9,
                                   "labelGap": 1,
                                   "checkboxSizeMode": "fontSize",
-                                  "checked": false
+                                  "checked": false,
+                                  "autoWidth": true
                                 },
                                 "printElementType": {
                                   "type": "checkboxLabel",
@@ -619,13 +633,14 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.6,
+                                  "width": 14.5,
                                   "height": 5,
                                   "formatter": "其他牛",
                                   "fontSize": 9,
                                   "labelGap": 1,
                                   "checkboxSizeMode": "fontSize",
-                                  "checked": false
+                                  "checked": false,
+                                  "autoWidth": true
                                 },
                                 "printElementType": {
                                   "type": "checkboxLabel",
@@ -638,13 +653,14 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.6,
+                                  "width": 8.0,
                                   "height": 5,
                                   "formatter": "羊",
                                   "fontSize": 9,
                                   "labelGap": 1,
                                   "checkboxSizeMode": "fontSize",
-                                  "checked": false
+                                  "checked": false,
+                                  "autoWidth": true
                                 },
                                 "printElementType": {
                                   "type": "checkboxLabel",
