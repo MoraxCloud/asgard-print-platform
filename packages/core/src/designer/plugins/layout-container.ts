@@ -77,7 +77,12 @@ export const LAYOUT_CONTAINER_PLUGIN = defineElementPlugin({
       const innerWidth = Math.max(0, Number(spec.widthMm) - padding * 2)
       const innerHeight = Math.max(0, Number(spec.heightMm) - padding * 2)
       const children = Array.isArray(spec.children) ? spec.children : []
-      const placed = layoutContainerChildren(children, { innerWidth, innerHeight, gap, direction: spec.direction === 'column' ? 'column' : 'row', wrap: spec.wrap !== false })
+      // 子项是 TemplateElement：真实尺寸在 options.width/height；兼容已有纯尺寸对象
+      const sizes = children.map((c: any) => ({
+        width: c?.options?.width ?? c?.width,
+        height: c?.options?.height ?? c?.height,
+      }))
+      const placed = layoutContainerChildren(sizes, { innerWidth, innerHeight, gap, direction: spec.direction === 'column' ? 'column' : 'row', wrap: spec.wrap !== false })
       const layer = placed.map((p, i) => {
         const child = children[i] as any
         return spec.renderNested?.({ ...child, options: { ...child.options, left: p.left, top: p.top } })

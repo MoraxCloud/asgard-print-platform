@@ -34,4 +34,25 @@ describe('layoutContainer', () => {
     )
     expect(placed.map((p) => [p.left, p.top])).toEqual([[0, 0], [0, 4]])
   })
+  it('子元素是 TemplateElement 时按 options 尺寸排布，不按容器宽度', () => {
+    ensureBuiltinContainerPlugins()
+    const plugin = getElementPlugin('layoutContainer')
+    const placed: Array<[number, number]> = []
+    plugin?.render?.html?.({
+      widthMm: 70,
+      heightMm: 30,
+      padding: 1,
+      gap: 2,
+      children: [
+        { id: 'a', type: 'text', options: { width: 20, height: 5 } },
+        { id: 'b', type: 'text', options: { width: 20, height: 5 } },
+        { id: 'c', type: 'text', options: { width: 15, height: 5 } },
+      ],
+      renderNested: (child: any) => {
+        placed.push([child.options.left, child.options.top])
+        return ''
+      },
+    } as any)
+    expect(placed).toEqual([[0, 0], [22, 0], [44, 0]])
+  })
 })
