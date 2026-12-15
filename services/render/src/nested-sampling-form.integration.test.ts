@@ -12,23 +12,31 @@ const template = JSON.parse(readFileSync(resolve(here, '../../../demos/templates
 const data = JSON.parse(readFileSync(resolve(here, '../../../testing/harnesses/table-compat/fixtures/sampling-form-nested.data.json'), 'utf8'))
 const requirements = JSON.parse(readFileSync(resolve(here, '../../../docs/print-template-requirements/sample-registration-form.requirements.json'), 'utf8'))
 
-/** 归一化：康熙部首→统一汉字、去空白与标点（数字日期在 PDF 里会丢点号） */
-const norm = (s: string): string => s.normalize('NFKC').replace(/[\s.,:：，。、]/g, '')
+/** 归一化：康熙/CJK 部首补充→统一汉字、去空白与标点（数字日期在 PDF 里会丢点号） */
+const RADICAL_SUPPLEMENT: Record<string, string> = { '⻦': '鸟' } // 按实测补全，只增不改
+const norm = (s: string): string =>
+  [...s.normalize('NFKC')].map((c) => RADICAL_SUPPLEMENT[c] ?? c).join('').replace(/[\s.,:：，。、]/g, '')
 
-async function readPdf(bytes: Uint8Array): Promise<{ pages: number; widthPt: number; heightPt: number; text: string }> {
+async function readPdf(bytes: Uint8Array): Promise<{ pages: number; widthPt: number; heightPt: number; text: string; outside: number }> {
   const doc = await getDocument({ data: bytes, useSystemFonts: true }).promise
   let text = ''
   let widthPt = 0
   let heightPt = 0
+  let outside = 0
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p)
     const vp = page.getViewport({ scale: 1 })
     widthPt = vp.width
     heightPt = vp.height
     const tc = await page.getTextContent()
-    text += tc.items.map((i: { str?: string }) => i.str ?? '').join('')
+    for (const item of tc.items as Array<{ str?: string; transform: number[]; width?: number; height?: number }>) {
+      text += item.str ?? ''
+      const x = item.transform[4]
+      const y = item.transform[5]
+      if (x < -0.5 || x + (item.width ?? 0) > vp.width + 0.5 || y < -0.5 || y + (item.height ?? 0) > vp.height + 0.5) outside++
+    }
   }
-  return { pages: doc.numPages, widthPt, heightPt, text }
+  return { pages: doc.numPages, widthPt, heightPt, text, outside }
 }
 
 describe('需求清单 fixture', () => {
@@ -48,20 +56,20 @@ describe('采样登记表嵌套模板出 PDF（真实 Chromium）', () => {
       baseUrl: 'http://localhost:9331/',
       fontBaseUrl: '',
     } as never)
-    const { pages, widthPt, heightPt, text } = await readPdf(new Uint8Array(pdf))
+    const { pages, widthPt, heightPt, text, outside } = await readPdf(new Uint8Array(pdf))
 
     expect(pages).toBe(1)
     // A4：210×297mm（Chromium 出纸有亚毫米取整）
     expect(Math.abs(widthPt / 72 * 25.4 - 210)).toBeLessThan(0.5)
     expect(Math.abs(heightPt / 72 * 25.4 - 297)).toBeLessThan(0.5)
+    expect(outside, '文本项越出页面').toBe(0)
 
     const n = norm(text)
-    for (const token of [
-      '采样登记表', '委托单位', '联系人', '采样地址', '联系电话',
-      '动物类别', '样品类型', '场点类别', '采自动物', '群体总数', '调运总数', '样品总数',
-      '样品信息', '免疫情况', '临床症状', '采样单位', '采样人', '接种日期', '20260618',
-      '环境样', '组织样', '散养户', '屠宰场', '市场', '其他', '未接种', '家畜需填写耳标号', '表号',
-    ]) {
+    const required: string[] = [
+      requirements.title, requirements.numberLabel, requirements.formNo,
+      ...requirements.sections.flatMap((s: { items: string[] }) => s.items),
+    ]
+    for (const token of required) {
       expect(n, token).toContain(norm(token))
     }
     // 40 条样品明细一条不能少
