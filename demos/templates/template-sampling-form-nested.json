@@ -733,7 +733,7 @@
                             "top": 0,
                             "width": 37,
                             "height": 5,
-                            "formatter": "种畜禽场",
+                            "formatter": "种畜/禽场",
                             "fontSize": 9,
                             "labelGap": 1,
                             "checkboxSizeMode": "fontSize",
