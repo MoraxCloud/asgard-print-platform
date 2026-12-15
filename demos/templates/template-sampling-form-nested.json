@@ -262,423 +262,323 @@
                 "align": "left",
                 "children": [
                   {
-                    "id": "ct-c2-layout",
-                    "type": "layoutContainer",
+                    "id": "ct-c2-chk1",
+                    "type": "checkboxLabel",
                     "options": {
-                      "left": 0,
-                      "top": 0,
-                      "direction": "column",
-                      "wrap": false,
-                      "gap": 0.5,
-                      "padding": 0.8,
-                      "overflow": "hidden",
-                      "children": [
-                        {
-                          "id": "animal-row-1",
-                          "type": "layoutContainer",
-                          "options": {
-                            "left": 0,
-                            "top": 0,
-                            "width": 75.33,
-                            "height": 5,
-                            "direction": "row",
-                            "wrap": false,
-                            "gap": 0.5,
-                            "padding": 0,
-                            "overflow": "visible",
-                            "children": [
-                              {
-                                "id": "ct-c2-chk1",
-                                "type": "checkboxLabel",
-                                "options": {
-                                  "left": 0,
-                                  "top": 0,
-                                  "width": 8.0,
-                                  "height": 5,
-                                  "formatter": "种",
-                                  "fontSize": 9,
-                                  "labelGap": 1,
-                                  "checkboxSizeMode": "fontSize",
-                                  "checked": false,
-                                  "autoWidth": true
-                                },
-                                "printElementType": {
-                                  "type": "checkboxLabel",
-                                  "title": "复选框"
-                                }
-                              },
-                              {
-                                "id": "ct-c2-chk2",
-                                "type": "checkboxLabel",
-                                "options": {
-                                  "left": 0,
-                                  "top": 0,
-                                  "width": 8.0,
-                                  "height": 5,
-                                  "formatter": "蛋",
-                                  "fontSize": 9,
-                                  "labelGap": 1,
-                                  "checkboxSizeMode": "fontSize",
-                                  "checked": false,
-                                  "autoWidth": true
-                                },
-                                "printElementType": {
-                                  "type": "checkboxLabel",
-                                  "title": "复选框"
-                                }
-                              },
-                              {
-                                "id": "ct-c2-chk3",
-                                "type": "checkboxLabel",
-                                "options": {
-                                  "left": 0,
-                                  "top": 0,
-                                  "width": 8.0,
-                                  "height": 5,
-                                  "formatter": "肉",
-                                  "fontSize": 9,
-                                  "labelGap": 1,
-                                  "checkboxSizeMode": "fontSize",
-                                  "checked": false,
-                                  "autoWidth": true
-                                },
-                                "printElementType": {
-                                  "type": "checkboxLabel",
-                                  "title": "复选框"
-                                }
-                              }
-                            ]
-                          },
-                          "printElementType": {
-                            "type": "layoutContainer"
-                          }
-                        },
-                        {
-                          "id": "animal-row-2",
-                          "type": "layoutContainer",
-                          "options": {
-                            "left": 0,
-                            "top": 0,
-                            "width": 75.33,
-                            "height": 5,
-                            "direction": "row",
-                            "wrap": false,
-                            "gap": 0.5,
-                            "padding": 0,
-                            "overflow": "visible",
-                            "children": [
-                              {
-                                "id": "ct-c2-chk4",
-                                "type": "checkboxLabel",
-                                "options": {
-                                  "left": 0,
-                                  "top": 0,
-                                  "width": 8.0,
-                                  "height": 5,
-                                  "formatter": "猪",
-                                  "fontSize": 9,
-                                  "labelGap": 1,
-                                  "checkboxSizeMode": "fontSize",
-                                  "checked": false,
-                                  "autoWidth": true
-                                },
-                                "printElementType": {
-                                  "type": "checkboxLabel",
-                                  "title": "复选框"
-                                }
-                              },
-                              {
-                                "id": "ct-c2-chk5",
-                                "type": "checkboxLabel",
-                                "options": {
-                                  "left": 0,
-                                  "top": 0,
-                                  "width": 11.5,
-                                  "height": 5,
-                                  "formatter": "种猪",
-                                  "fontSize": 9,
-                                  "labelGap": 1,
-                                  "checkboxSizeMode": "fontSize",
-                                  "checked": false,
-                                  "autoWidth": true
-                                },
-                                "printElementType": {
-                                  "type": "checkboxLabel",
-                                  "title": "复选框"
-                                }
-                              },
-                              {
-                                "id": "ct-c2-chk6",
-                                "type": "checkboxLabel",
-                                "options": {
-                                  "left": 0,
-                                  "top": 0,
-                                  "width": 11.5,
-                                  "height": 5,
-                                  "formatter": "仔猪",
-                                  "fontSize": 9,
-                                  "labelGap": 1,
-                                  "checkboxSizeMode": "fontSize",
-                                  "checked": false,
-                                  "autoWidth": true
-                                },
-                                "printElementType": {
-                                  "type": "checkboxLabel",
-                                  "title": "复选框"
-                                }
-                              },
-                              {
-                                "id": "ct-c2-chk7",
-                                "type": "checkboxLabel",
-                                "options": {
-                                  "left": 0,
-                                  "top": 0,
-                                  "width": 14.5,
-                                  "height": 5,
-                                  "formatter": "育肥猪",
-                                  "fontSize": 9,
-                                  "labelGap": 1,
-                                  "checkboxSizeMode": "fontSize",
-                                  "checked": false,
-                                  "autoWidth": true
-                                },
-                                "printElementType": {
-                                  "type": "checkboxLabel",
-                                  "title": "复选框"
-                                }
-                              },
-                              {
-                                "id": "ct-c2-chk8",
-                                "type": "checkboxLabel",
-                                "options": {
-                                  "left": 0,
-                                  "top": 0,
-                                  "width": 14.5,
-                                  "height": 5,
-                                  "formatter": "商品猪",
-                                  "fontSize": 9,
-                                  "labelGap": 1,
-                                  "checkboxSizeMode": "fontSize",
-                                  "checked": false,
-                                  "autoWidth": true
-                                },
-                                "printElementType": {
-                                  "type": "checkboxLabel",
-                                  "title": "复选框"
-                                }
-                              }
-                            ]
-                          },
-                          "printElementType": {
-                            "type": "layoutContainer"
-                          }
-                        },
-                        {
-                          "id": "animal-row-3",
-                          "type": "layoutContainer",
-                          "options": {
-                            "left": 0,
-                            "top": 0,
-                            "width": 75.33,
-                            "height": 5,
-                            "direction": "row",
-                            "wrap": false,
-                            "gap": 0.5,
-                            "padding": 0,
-                            "overflow": "visible",
-                            "children": [
-                              {
-                                "id": "ct-c2-chk9",
-                                "type": "checkboxLabel",
-                                "options": {
-                                  "left": 0,
-                                  "top": 0,
-                                  "width": 8.0,
-                                  "height": 5,
-                                  "formatter": "鸡",
-                                  "fontSize": 9,
-                                  "labelGap": 1,
-                                  "checkboxSizeMode": "fontSize",
-                                  "checked": false,
-                                  "autoWidth": true
-                                },
-                                "printElementType": {
-                                  "type": "checkboxLabel",
-                                  "title": "复选框"
-                                }
-                              },
-                              {
-                                "id": "ct-c2-chk10",
-                                "type": "checkboxLabel",
-                                "options": {
-                                  "left": 0,
-                                  "top": 0,
-                                  "width": 8.0,
-                                  "height": 5,
-                                  "formatter": "鸭",
-                                  "fontSize": 9,
-                                  "labelGap": 1,
-                                  "checkboxSizeMode": "fontSize",
-                                  "checked": false,
-                                  "autoWidth": true
-                                },
-                                "printElementType": {
-                                  "type": "checkboxLabel",
-                                  "title": "复选框"
-                                }
-                              },
-                              {
-                                "id": "ct-c2-chk11",
-                                "type": "checkboxLabel",
-                                "options": {
-                                  "left": 0,
-                                  "top": 0,
-                                  "width": 8.0,
-                                  "height": 5,
-                                  "formatter": "鹅",
-                                  "fontSize": 9,
-                                  "labelGap": 1,
-                                  "checkboxSizeMode": "fontSize",
-                                  "checked": false,
-                                  "autoWidth": true
-                                },
-                                "printElementType": {
-                                  "type": "checkboxLabel",
-                                  "title": "复选框"
-                                }
-                              },
-                              {
-                                "id": "ct-c2-chk12",
-                                "type": "checkboxLabel",
-                                "options": {
-                                  "left": 0,
-                                  "top": 0,
-                                  "width": 11.5,
-                                  "height": 5,
-                                  "formatter": "鸽子",
-                                  "fontSize": 9,
-                                  "labelGap": 1,
-                                  "checkboxSizeMode": "fontSize",
-                                  "checked": false,
-                                  "autoWidth": true
-                                },
-                                "printElementType": {
-                                  "type": "checkboxLabel",
-                                  "title": "复选框"
-                                }
-                              },
-                              {
-                                "id": "ct-c2-chk13",
-                                "type": "checkboxLabel",
-                                "options": {
-                                  "left": 0,
-                                  "top": 0,
-                                  "width": 11.5,
-                                  "height": 5,
-                                  "formatter": "野鸟",
-                                  "fontSize": 9,
-                                  "labelGap": 1,
-                                  "checkboxSizeMode": "fontSize",
-                                  "checked": false,
-                                  "autoWidth": true
-                                },
-                                "printElementType": {
-                                  "type": "checkboxLabel",
-                                  "title": "复选框"
-                                }
-                              }
-                            ]
-                          },
-                          "printElementType": {
-                            "type": "layoutContainer"
-                          }
-                        },
-                        {
-                          "id": "animal-row-4",
-                          "type": "layoutContainer",
-                          "options": {
-                            "left": 0,
-                            "top": 0,
-                            "width": 75.33,
-                            "height": 5,
-                            "direction": "row",
-                            "wrap": false,
-                            "gap": 0.5,
-                            "padding": 0,
-                            "overflow": "visible",
-                            "children": [
-                              {
-                                "id": "ct-c2-chk14",
-                                "type": "checkboxLabel",
-                                "options": {
-                                  "left": 0,
-                                  "top": 0,
-                                  "width": 11.5,
-                                  "height": 5,
-                                  "formatter": "奶牛",
-                                  "fontSize": 9,
-                                  "labelGap": 1,
-                                  "checkboxSizeMode": "fontSize",
-                                  "checked": false,
-                                  "autoWidth": true
-                                },
-                                "printElementType": {
-                                  "type": "checkboxLabel",
-                                  "title": "复选框"
-                                }
-                              },
-                              {
-                                "id": "ct-c2-chk15",
-                                "type": "checkboxLabel",
-                                "options": {
-                                  "left": 0,
-                                  "top": 0,
-                                  "width": 14.5,
-                                  "height": 5,
-                                  "formatter": "其他牛",
-                                  "fontSize": 9,
-                                  "labelGap": 1,
-                                  "checkboxSizeMode": "fontSize",
-                                  "checked": false,
-                                  "autoWidth": true
-                                },
-                                "printElementType": {
-                                  "type": "checkboxLabel",
-                                  "title": "复选框"
-                                }
-                              },
-                              {
-                                "id": "ct-c2-chk16",
-                                "type": "checkboxLabel",
-                                "options": {
-                                  "left": 0,
-                                  "top": 0,
-                                  "width": 8.0,
-                                  "height": 5,
-                                  "formatter": "羊",
-                                  "fontSize": 9,
-                                  "labelGap": 1,
-                                  "checkboxSizeMode": "fontSize",
-                                  "checked": false,
-                                  "autoWidth": true
-                                },
-                                "printElementType": {
-                                  "type": "checkboxLabel",
-                                  "title": "复选框"
-                                }
-                              }
-                            ]
-                          },
-                          "printElementType": {
-                            "type": "layoutContainer"
-                          }
-                        }
-                      ],
-                      "width": 76.93,
-                      "height": 26.7
+                      "left": 0.8,
+                      "top": 0.8,
+                      "width": 8,
+                      "height": 5,
+                      "formatter": "种",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false,
+                      "autoWidth": true
                     },
                     "printElementType": {
-                      "type": "layoutContainer"
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "ct-c2-chk2",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 9.3,
+                      "top": 0.8,
+                      "width": 8,
+                      "height": 5,
+                      "formatter": "蛋",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false,
+                      "autoWidth": true
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "ct-c2-chk3",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 17.8,
+                      "top": 0.8,
+                      "width": 8,
+                      "height": 5,
+                      "formatter": "肉",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false,
+                      "autoWidth": true
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "ct-c2-chk4",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 0.8,
+                      "top": 6.3,
+                      "width": 8,
+                      "height": 5,
+                      "formatter": "猪",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false,
+                      "autoWidth": true
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "ct-c2-chk5",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 9.3,
+                      "top": 6.3,
+                      "width": 11.5,
+                      "height": 5,
+                      "formatter": "种猪",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false,
+                      "autoWidth": true
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "ct-c2-chk6",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 21.3,
+                      "top": 6.3,
+                      "width": 11.5,
+                      "height": 5,
+                      "formatter": "仔猪",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false,
+                      "autoWidth": true
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "ct-c2-chk7",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 33.3,
+                      "top": 6.3,
+                      "width": 14.5,
+                      "height": 5,
+                      "formatter": "育肥猪",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false,
+                      "autoWidth": true
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "ct-c2-chk8",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 48.3,
+                      "top": 6.3,
+                      "width": 14.5,
+                      "height": 5,
+                      "formatter": "商品猪",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false,
+                      "autoWidth": true
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "ct-c2-chk9",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 0.8,
+                      "top": 11.8,
+                      "width": 8,
+                      "height": 5,
+                      "formatter": "鸡",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false,
+                      "autoWidth": true
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "ct-c2-chk10",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 9.3,
+                      "top": 11.8,
+                      "width": 8,
+                      "height": 5,
+                      "formatter": "鸭",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false,
+                      "autoWidth": true
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "ct-c2-chk11",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 17.8,
+                      "top": 11.8,
+                      "width": 8,
+                      "height": 5,
+                      "formatter": "鹅",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false,
+                      "autoWidth": true
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "ct-c2-chk12",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 26.3,
+                      "top": 11.8,
+                      "width": 11.5,
+                      "height": 5,
+                      "formatter": "鸽子",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false,
+                      "autoWidth": true
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "ct-c2-chk13",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 38.3,
+                      "top": 11.8,
+                      "width": 11.5,
+                      "height": 5,
+                      "formatter": "野鸟",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false,
+                      "autoWidth": true
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "ct-c2-chk14",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 0.8,
+                      "top": 17.3,
+                      "width": 11.5,
+                      "height": 5,
+                      "formatter": "奶牛",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false,
+                      "autoWidth": true
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "ct-c2-chk15",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 12.8,
+                      "top": 17.3,
+                      "width": 14.5,
+                      "height": 5,
+                      "formatter": "其他牛",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false,
+                      "autoWidth": true
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "ct-c2-chk16",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 27.8,
+                      "top": 17.3,
+                      "width": 8,
+                      "height": 5,
+                      "formatter": "羊",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false,
+                      "autoWidth": true
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
                     }
                   }
                 ]
@@ -810,137 +710,117 @@
                 "align": "left",
                 "children": [
                   {
-                    "id": "cb-c2-layout",
-                    "type": "layoutContainer",
+                    "id": "cb-c2-chk1",
+                    "type": "checkboxLabel",
                     "options": {
-                      "left": 0,
-                      "top": 0,
-                      "direction": "row",
-                      "wrap": true,
-                      "gap": 0.5,
-                      "padding": 0.8,
-                      "overflow": "hidden",
-                      "children": [
-                        {
-                          "id": "cb-c2-chk1",
-                          "type": "checkboxLabel",
-                          "options": {
-                            "left": 0,
-                            "top": 0,
-                            "width": 37,
-                            "height": 5,
-                            "formatter": "种畜/禽场",
-                            "fontSize": 9,
-                            "labelGap": 1,
-                            "checkboxSizeMode": "fontSize",
-                            "checked": false
-                          },
-                          "printElementType": {
-                            "type": "checkboxLabel",
-                            "title": "复选框"
-                          }
-                        },
-                        {
-                          "id": "cb-c2-chk2",
-                          "type": "checkboxLabel",
-                          "options": {
-                            "left": 0,
-                            "top": 0,
-                            "width": 37,
-                            "height": 5,
-                            "formatter": "商品代饲养场户",
-                            "fontSize": 9,
-                            "labelGap": 1,
-                            "checkboxSizeMode": "fontSize",
-                            "checked": false
-                          },
-                          "printElementType": {
-                            "type": "checkboxLabel",
-                            "title": "复选框"
-                          }
-                        },
-                        {
-                          "id": "cb-c2-chk3",
-                          "type": "checkboxLabel",
-                          "options": {
-                            "left": 0,
-                            "top": 0,
-                            "width": 37,
-                            "height": 5,
-                            "formatter": "散养户",
-                            "fontSize": 9,
-                            "labelGap": 1,
-                            "checkboxSizeMode": "fontSize",
-                            "checked": false
-                          },
-                          "printElementType": {
-                            "type": "checkboxLabel",
-                            "title": "复选框"
-                          }
-                        },
-                        {
-                          "id": "cb-c2-chk4",
-                          "type": "checkboxLabel",
-                          "options": {
-                            "left": 0,
-                            "top": 0,
-                            "width": 37,
-                            "height": 5,
-                            "formatter": "屠宰场",
-                            "fontSize": 9,
-                            "labelGap": 1,
-                            "checkboxSizeMode": "fontSize",
-                            "checked": false
-                          },
-                          "printElementType": {
-                            "type": "checkboxLabel",
-                            "title": "复选框"
-                          }
-                        },
-                        {
-                          "id": "cb-c2-chk5",
-                          "type": "checkboxLabel",
-                          "options": {
-                            "left": 0,
-                            "top": 0,
-                            "width": 37,
-                            "height": 5,
-                            "formatter": "市场",
-                            "fontSize": 9,
-                            "labelGap": 1,
-                            "checkboxSizeMode": "fontSize",
-                            "checked": false
-                          },
-                          "printElementType": {
-                            "type": "checkboxLabel",
-                            "title": "复选框"
-                          }
-                        },
-                        {
-                          "id": "cb-c2-chk6",
-                          "type": "checkboxLabel",
-                          "options": {
-                            "left": 0,
-                            "top": 0,
-                            "width": 37,
-                            "height": 5,
-                            "formatter": "其他",
-                            "fontSize": 9,
-                            "labelGap": 1,
-                            "checkboxSizeMode": "fontSize",
-                            "checked": false
-                          },
-                          "printElementType": {
-                            "type": "checkboxLabel",
-                            "title": "复选框"
-                          }
-                        }
-                      ],
-                      "width": 76.93,
-                      "height": 21.42
+                      "left": 0.8,
+                      "top": 0.8,
+                      "width": 37,
+                      "height": 5,
+                      "formatter": "种畜/禽场",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false
                     },
                     "printElementType": {
-                      "type": "layoutContainer"
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "cb-c2-chk2",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 38.3,
+                      "top": 0.8,
+                      "width": 37,
+                      "height": 5,
+                      "formatter": "商品代饲养场户",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "cb-c2-chk3",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 0.8,
+                      "top": 6.3,
+                      "width": 37,
+                      "height": 5,
+                      "formatter": "散养户",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "cb-c2-chk4",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 38.3,
+                      "top": 6.3,
+                      "width": 37,
+                      "height": 5,
+                      "formatter": "屠宰场",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "cb-c2-chk5",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 0.8,
+                      "top": 11.8,
+                      "width": 37,
+                      "height": 5,
+                      "formatter": "市场",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "cb-c2-chk6",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 38.3,
+                      "top": 11.8,
+                      "width": 37,
+                      "height": 5,
+                      "formatter": "其他",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
                     }
                   }
                 ]
@@ -958,61 +838,41 @@
                 "align": "left",
                 "children": [
                   {
-                    "id": "cb-c4-layout",
-                    "type": "layoutContainer",
+                    "id": "cb-c4-chk1",
+                    "type": "checkboxLabel",
                     "options": {
-                      "left": 0,
-                      "top": 0,
-                      "direction": "column",
-                      "wrap": false,
-                      "gap": 0.5,
-                      "padding": 0.8,
-                      "overflow": "hidden",
-                      "children": [
-                        {
-                          "id": "cb-c4-chk1",
-                          "type": "checkboxLabel",
-                          "options": {
-                            "left": 0,
-                            "top": 0,
-                            "width": 21.8,
-                            "height": 5,
-                            "formatter": "健康动物",
-                            "fontSize": 9,
-                            "labelGap": 1,
-                            "checkboxSizeMode": "fontSize",
-                            "checked": false
-                          },
-                          "printElementType": {
-                            "type": "checkboxLabel",
-                            "title": "复选框"
-                          }
-                        },
-                        {
-                          "id": "cb-c4-chk2",
-                          "type": "checkboxLabel",
-                          "options": {
-                            "left": 0,
-                            "top": 0,
-                            "width": 21.8,
-                            "height": 5,
-                            "formatter": "发病动物",
-                            "fontSize": 9,
-                            "labelGap": 1,
-                            "checkboxSizeMode": "fontSize",
-                            "checked": false
-                          },
-                          "printElementType": {
-                            "type": "checkboxLabel",
-                            "title": "复选框"
-                          }
-                        }
-                      ],
-                      "width": 23.79,
-                      "height": 21.42
+                      "left": 0.8,
+                      "top": 0.8,
+                      "width": 21.8,
+                      "height": 5,
+                      "formatter": "健康动物",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false
                     },
                     "printElementType": {
-                      "type": "layoutContainer"
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "cb-c4-chk2",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 0.8,
+                      "top": 6.3,
+                      "width": 21.8,
+                      "height": 5,
+                      "formatter": "发病动物",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
                     }
                   }
                 ]
@@ -1931,79 +1791,59 @@
                 "align": "left",
                 "children": [
                   {
-                    "id": "f-r1-layout",
-                    "type": "layoutContainer",
+                    "id": "f-r1-chk1",
+                    "type": "checkboxLabel",
                     "options": {
-                      "left": 0,
-                      "top": 0,
-                      "direction": "row",
-                      "wrap": false,
-                      "gap": 2,
-                      "padding": 0.8,
-                      "overflow": "hidden",
-                      "children": [
-                        {
-                          "id": "f-r1-chk1",
-                          "type": "checkboxLabel",
-                          "options": {
-                            "left": 0,
-                            "top": 0,
-                            "width": 20,
-                            "height": 5,
-                            "formatter": "已接种",
-                            "fontSize": 9,
-                            "labelGap": 1,
-                            "checkboxSizeMode": "fontSize",
-                            "checked": false
-                          },
-                          "printElementType": {
-                            "type": "checkboxLabel",
-                            "title": "复选框"
-                          }
-                        },
-                        {
-                          "id": "f-r1-chk2",
-                          "type": "checkboxLabel",
-                          "options": {
-                            "left": 0,
-                            "top": 0,
-                            "width": 20,
-                            "height": 5,
-                            "formatter": "未接种",
-                            "fontSize": 9,
-                            "labelGap": 1,
-                            "checkboxSizeMode": "fontSize",
-                            "checked": false
-                          },
-                          "printElementType": {
-                            "type": "checkboxLabel",
-                            "title": "复选框"
-                          }
-                        },
-                        {
-                          "id": "f-r1-date",
-                          "type": "text",
-                          "options": {
-                            "left": 0,
-                            "top": 0,
-                            "fontFamily": "SimSun",
-                            "fontSize": 9,
-                            "verticalAlign": "middle",
-                            "width": 80,
-                            "height": 5.5,
-                            "formatter": "接种日期：{sampling.vaccineDate}"
-                          },
-                          "printElementType": {
-                            "type": "text",
-                            "title": "文本"
-                          }
-                        }
-                      ],
-                      "width": 158.3,
-                      "height": 7.3
+                      "left": 0.8,
+                      "top": 0.8,
+                      "width": 20,
+                      "height": 5,
+                      "formatter": "已接种",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false
                     },
                     "printElementType": {
-                      "type": "layoutContainer"
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "f-r1-chk2",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 22.8,
+                      "top": 0.8,
+                      "width": 20,
+                      "height": 5,
+                      "formatter": "未接种",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "f-r1-date",
+                    "type": "text",
+                    "options": {
+                      "left": 44.8,
+                      "top": 0.8,
+                      "fontFamily": "SimSun",
+                      "fontSize": 9,
+                      "verticalAlign": "middle",
+                      "width": 80,
+                      "height": 5.5,
+                      "formatter": "接种日期：{sampling.vaccineDate}"
+                    },
+                    "printElementType": {
+                      "type": "text",
+                      "title": "文本"
                     }
                   }
                 ]
@@ -2085,7 +1925,7 @@
           {
             "id": "f-r3",
             "type": "header",
-            "height": 7.0,
+            "height": 7,
             "cells": [
               {
                 "id": "f-r3-c1",
@@ -2199,77 +2039,57 @@
                 "align": "left",
                 "children": [
                   {
-                    "id": "f-r4-layout",
-                    "type": "layoutContainer",
+                    "id": "f-r4-note1",
+                    "type": "text",
                     "options": {
-                      "left": 0,
-                      "top": 0,
-                      "direction": "column",
-                      "wrap": false,
-                      "gap": 0.5,
-                      "padding": 0.8,
-                      "overflow": "hidden",
-                      "children": [
-                        {
-                          "id": "f-r4-note1",
-                          "type": "text",
-                          "options": {
-                            "left": 0,
-                            "top": 0,
-                            "fontFamily": "SimSun",
-                            "fontSize": 9,
-                            "verticalAlign": "middle",
-                            "width": 156,
-                            "height": 5.2,
-                            "formatter": "1、采样单位（采样人）负责采集样品的真实有效性。"
-                          },
-                          "printElementType": {
-                            "type": "text",
-                            "title": "文本"
-                          }
-                        },
-                        {
-                          "id": "f-r4-note2",
-                          "type": "text",
-                          "options": {
-                            "left": 0,
-                            "top": 0,
-                            "fontFamily": "SimSun",
-                            "fontSize": 9,
-                            "verticalAlign": "middle",
-                            "width": 156,
-                            "height": 5.2,
-                            "formatter": "2、家禽需填写采样栏、圈或笼舍号。"
-                          },
-                          "printElementType": {
-                            "type": "text",
-                            "title": "文本"
-                          }
-                        },
-                        {
-                          "id": "f-r4-note3",
-                          "type": "text",
-                          "options": {
-                            "left": 0,
-                            "top": 0,
-                            "fontFamily": "SimSun",
-                            "fontSize": 9,
-                            "verticalAlign": "middle",
-                            "width": 156,
-                            "height": 5.2,
-                            "formatter": "3、家畜需填写耳标号。"
-                          },
-                          "printElementType": {
-                            "type": "text",
-                            "title": "文本"
-                          }
-                        }
-                      ],
-                      "width": 158.3,
-                      "height": 21.41
+                      "left": 0.8,
+                      "top": 0.8,
+                      "fontFamily": "SimSun",
+                      "fontSize": 9,
+                      "verticalAlign": "middle",
+                      "width": 156,
+                      "height": 5.2,
+                      "formatter": "1、采样单位（采样人）负责采集样品的真实有效性。"
                     },
                     "printElementType": {
-                      "type": "layoutContainer"
+                      "type": "text",
+                      "title": "文本"
+                    }
+                  },
+                  {
+                    "id": "f-r4-note2",
+                    "type": "text",
+                    "options": {
+                      "left": 0.8,
+                      "top": 6.5,
+                      "fontFamily": "SimSun",
+                      "fontSize": 9,
+                      "verticalAlign": "middle",
+                      "width": 156,
+                      "height": 5.2,
+                      "formatter": "2、家禽需填写采样栏、圈或笼舍号。"
+                    },
+                    "printElementType": {
+                      "type": "text",
+                      "title": "文本"
+                    }
+                  },
+                  {
+                    "id": "f-r4-note3",
+                    "type": "text",
+                    "options": {
+                      "left": 0.8,
+                      "top": 12.200000000000001,
+                      "fontFamily": "SimSun",
+                      "fontSize": 9,
+                      "verticalAlign": "middle",
+                      "width": 156,
+                      "height": 5.2,
+                      "formatter": "3、家畜需填写耳标号。"
+                    },
+                    "printElementType": {
+                      "type": "text",
+                      "title": "文本"
                     }
                   }
                 ]
