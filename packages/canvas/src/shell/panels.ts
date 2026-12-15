@@ -91,7 +91,11 @@ const ELEMENT_LABEL_KEYS: Record<string, string> = {
 
 /** 素材台分组标题的英文映射（group 来自 core 插件描述符，中文常量） */
 // 插件元素分组标题 → 语言包 key（group 来自插件描述符，按英文 type 识别避免中文字面量）
-const MATERIAL_GROUP_BY_TYPE: Record<string, string> = { barChart: 'elementGroup.chart' }
+const MATERIAL_GROUP_BY_TYPE: Record<string, string> = {
+  barChart: 'elementGroup.chart',
+  layoutContainer: 'containers.group',
+  loopContainer: 'containers.group',
+}
 
 function materialCard(type: string, label: string, icon: string, translatedLabel?: string) {
   return h('div', {

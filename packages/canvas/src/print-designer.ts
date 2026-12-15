@@ -10,6 +10,7 @@ import {
   buildFontFaceCss,
   collectFontIssues,
   collectPrintWarnings,
+  ensureBuiltinContainerPlugins,
   filterFontDeclarations,
   mergeFontDeclarations,
   mergeHostAndTemplateFonts,
@@ -69,7 +70,9 @@ import { drawRuler } from './shell/ruler'
 import type { RulerGeom } from './shell/ruler'
 import designerCss from './styles/designer.css?inline'
 
-// 内置容器（布局 / 循环）的插件设计器 UI：画布空壳 + 属性台行的统一注册。
+// 内置容器（布局 / 循环）：先登记 core 插件 kind，再注册设计器 UI；
+// 素材台按「core kind + plugin-kit UI」双注册表出卡，缺一侧都不会显示。
+ensureBuiltinContainerPlugins()
 installContainerUIs()
 
 const RULER_THICK = 20
