@@ -105,4 +105,19 @@ describe('画布嵌套渲染', () => {
     expect(host.querySelectorAll('.nested-marker').length).toBe(1)
     expect(seen).toEqual([`${el.id}/cell:0:0/children:n1`])
   })
+
+  it('布局容器子元素按流式排布显示坐标，不重叠在原点', async () => {
+    const { root, store } = await mountDesigner()
+    const l1 = store.addElement('layoutContainer' as ElementType, { left: 10, top: 10, width: 60, height: 30 })
+    const a = store.addElement('text', { left: 0, top: 0, width: 20, height: 5, formatter: 'A' })
+    const b = store.addElement('text', { left: 0, top: 0, width: 20, height: 5, formatter: 'B' })
+    ;(l1.options as unknown as Record<string, unknown>).children = [a, b]
+    store.templateData = { ...store.templateData, elements: [l1] }
+    store.emit()
+    await frame()
+    const ra = root.querySelector<HTMLElement>(`[data-el-id="${a.id}"]`)!
+    const rb = root.querySelector<HTMLElement>(`[data-el-id="${b.id}"]`)!
+    expect(ra.style.left).toBe('0mm')
+    expect(rb.style.left).toBe('22mm')
+  })
 })
