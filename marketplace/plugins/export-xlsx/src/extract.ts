@@ -21,10 +21,18 @@ export interface ExtractedTextItem {
 export interface ExtractedTable {
   id: string
   title: string
+  top: number
+  left: number
   rows: XlsxRow[]
 }
 
+export type ExtractedBlock =
+  | { kind: 'text'; top: number; left: number; text: string }
+  | { kind: 'table'; top: number; left: number; table: ExtractedTable }
+
 export interface ExtractedDocumentData {
+  /** 按 页眉 → 正文（按真实 top/left 混排）→ 页脚 严格排序的块流 */
+  blocks: ExtractedBlock[]
   headerFields: ExtractedTextItem[]
   tables: ExtractedTable[]
   footerFields: ExtractedTextItem[]
@@ -135,6 +143,7 @@ function collectElementsRecursive(
   elements: readonly PrintTemplateElement[] | undefined,
   offsetTop: number,
   offsetLeft: number,
+  targetBlocks: ExtractedBlock[],
   targetTexts: ExtractedTextItem[],
   targetTables: ExtractedTable[],
   options: { includeCodesAsText: boolean; parseNumbers: boolean },
@@ -149,11 +158,15 @@ function collectElementsRecursive(
     if (type === 'table') {
       const rows = extractTableRows(el, options.parseNumbers)
       if (rows.length > 0) {
-        targetTables.push({
+        const table: ExtractedTable = {
           id: el.id,
           title: String(o.title ?? o.tableTitle ?? '').trim() || `数据表${targetTables.length + 1}`,
+          top,
+          left,
           rows,
-        })
+        }
+        targetTables.push(table)
+        targetBlocks.push({ kind: 'table', top, left, table })
       }
       continue
     }
@@ -162,13 +175,14 @@ function collectElementsRecursive(
     const children = (el as unknown as { children?: PrintTemplateElement[] }).children
       ?? (Array.isArray(o.children) ? (o.children as PrintTemplateElement[]) : undefined)
     if (Array.isArray(children) && children.length > 0) {
-      collectElementsRecursive(children, top, left, targetTexts, targetTables, options)
+      collectElementsRecursive(children, top, left, targetBlocks, targetTexts, targetTables, options)
       continue
     }
 
     const text = extractElementText(el, options.includeCodesAsText)
     if (text) {
       targetTexts.push({ top, left, text })
+      targetBlocks.push({ kind: 'text', top, left, text })
     }
   }
 }
@@ -208,6 +222,7 @@ export function extractDocumentData(
   const parseNumbers = options.parseNumbers !== false
   const templates = normalizeTemplate(template)
 
+  const blocks: ExtractedBlock[] = []
   const headerFields: ExtractedTextItem[] = []
   const tables: ExtractedTable[] = []
   const footerFields: ExtractedTextItem[] = []
@@ -215,13 +230,15 @@ export function extractDocumentData(
   let pageOffsetTop = 0
   for (const tpl of templates) {
     const bound = bindData(tpl, printData)
-    collectElementsRecursive(bound.header?.elements, pageOffsetTop, 0, headerFields, tables, { includeCodesAsText, parseNumbers })
+    collectElementsRecursive(bound.header?.elements, pageOffsetTop, 0, blocks, headerFields, tables, { includeCodesAsText, parseNumbers })
     const bodyBaseTop = pageOffsetTop + Number(bound.header?.height ?? 0) + 100
-    collectElementsRecursive(bound.elements, bodyBaseTop, 0, headerFields, tables, { includeCodesAsText, parseNumbers })
-    const footerBaseTop = bodyBaseTop + 1000
-    collectElementsRecursive(bound.footer?.elements, footerBaseTop, 0, footerFields, tables, { includeCodesAsText, parseNumbers })
-    pageOffsetTop += 2000
+    collectElementsRecursive(bound.elements, bodyBaseTop, 0, blocks, headerFields, tables, { includeCodesAsText, parseNumbers })
+    const footerBaseTop = bodyBaseTop + 10000
+    collectElementsRecursive(bound.footer?.elements, footerBaseTop, 0, blocks, footerFields, tables, { includeCodesAsText, parseNumbers })
+    pageOffsetTop += 20000
   }
 
-  return { headerFields, tables, footerFields }
+  blocks.sort((a, b) => (a.top - b.top) || (a.left - b.left))
+
+  return { blocks, headerFields, tables, footerFields }
 }

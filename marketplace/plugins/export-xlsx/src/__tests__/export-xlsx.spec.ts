@@ -285,5 +285,14 @@ describe('plugin-export-xlsx（纯数据同源导出）', () => {
     expect(sheet1).toContain('t="n"><v>400</v>')
     // 跳过分页纯页码占位符
     expect(sheet1).not.toContain('{pageIndex}/{totalPages}')
+    // 顺序校验：标题 < 供应商表 < 商品明细表 < 底部「客户签字：」
+    const idxTitle = sheet1.indexOf('采购收货单')
+    const idxSupplier = sheet1.indexOf('测试供应商')
+    const idxGoods = sheet1.indexOf('商品名称')
+    const idxSign = sheet1.indexOf('客户签字：')
+    expect(idxTitle).toBeGreaterThan(-1)
+    expect(idxSupplier).toBeGreaterThan(idxTitle)
+    expect(idxGoods).toBeGreaterThan(idxSupplier)
+    expect(idxSign).toBeGreaterThan(idxGoods)
   })
 })

@@ -70,18 +70,29 @@ export async function exportToXlsx(
       sheets.push({ name: makeSafeName(table.title), rows: table.rows })
     }
   } else {
+    // 严格按模板真实自上而下顺序（页眉 → 正文文本与表格按 top/left 混排 → 页脚）输出，
+    // 避免位于表格下方的签字/备注栏被提到表格上方。
     const rows: XlsxRow[] = []
-    if (headerRows.length > 0) {
-      rows.push(...headerRows)
-    }
-    for (const table of extracted.tables) {
+    let pendingTexts: Array<{ top: number; left: number; text: string }> = []
+    const flushTexts = () => {
+      if (pendingTexts.length === 0) return
       if (rows.length > 0) rows.push({ cells: [] })
-      rows.push(...table.rows)
+      rows.push(...groupTextItemsToRows(pendingTexts))
+      pendingTexts = []
     }
-    if (footerRows.length > 0) {
-      if (rows.length > 0) rows.push({ cells: [] })
-      rows.push(...footerRows)
+
+    for (const block of extracted.blocks) {
+      if (block.kind === 'text') {
+        if (!includeHeaderFields) continue
+        pendingTexts.push({ top: block.top, left: block.left, text: block.text })
+      } else {
+        flushTexts()
+        if (rows.length > 0) rows.push({ cells: [] })
+        rows.push(...block.table.rows)
+      }
     }
+    flushTexts()
+
     if (rows.length > 0) {
       sheets.push({
         name: makeSafeName(options.sheetName?.trim() || templateName?.trim() || '导出数据'),
