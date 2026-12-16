@@ -629,4 +629,8 @@ export const shellTh: Record<string, string> = {
   'cellCanvas.k2': "ปิด",
   'cellCanvas.k3': "ลากองค์ประกอบจากด้านซ้ายมาวางบนผืนผ้าใบค่านี้",
   'cellCanvas.k4': "เฉพาะองค์ประกอบที่วางบนผืนผ้าใบค่านี้เท่านั้นที่จะถูกเพิ่มลงในบล็อก",
+  'propertyPanel.k362': "สีพื้นหน้า",
+  'propertyPanel.k363': "ข้อความค่าโค้ด",
+  'propertyPanel.k364': "ตำแหน่งข้อความ",
+  'propertyPanel.k365': "ขนาดฟอนต์ข้อความ (pt)",
 };

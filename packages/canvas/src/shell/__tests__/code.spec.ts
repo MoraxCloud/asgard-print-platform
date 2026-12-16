@@ -136,6 +136,101 @@ describe('本包 元素级二维码', () => {
       browserCodeRenderer.render('https://example.com/x', 'qrcode', { qrCodeLevel: 'Q' }),
     )
   })
+
+  it('未开码值文本时保持原结构（无文本行、无竖排包裹，图形直接铺在元素盒内）', async () => {
+    const host = await paintQrcode()
+    const holder = host.firstElementChild as HTMLElement
+    expect(holder.querySelector('.print-qrcode-text')).toBeNull()
+    expect(holder.querySelector('.print-qrcode-code')).toBeNull()
+    expect(holder.style.flexDirection).toBe('')
+    expect(qrcodeImg(host).parentElement).toBe(holder)
+  })
+
+  it('开码值文本：竖排结构文本行在上、码区在下，文本取码值，图在码区内', async () => {
+    const host = await paintQrcode({ testData: 'ABC', qrShowText: true })
+    const holder = host.firstElementChild as HTMLElement
+    expect(holder.style.flexDirection).toBe('column')
+    expect(Array.from(holder.children).map(c => c.className)).toEqual(['print-qrcode-text', 'print-qrcode-code'])
+    expect(holder.querySelector('.print-qrcode-text')!.textContent).toBe('ABC')
+    expect(qrcodeImg(host).closest('.print-qrcode-code')).toBeTruthy()
+  })
+
+  it('qrTextPosition=bottom 时码区在上、文本行在下', async () => {
+    const host = await paintQrcode({ testData: 'ABC', qrShowText: true, qrTextPosition: 'bottom' })
+    const holder = host.firstElementChild as HTMLElement
+    expect(Array.from(holder.children).map(c => c.className)).toEqual(['print-qrcode-code', 'print-qrcode-text'])
+  })
+
+  it('前景色透传图形与文本行；非法值回退缺省黑（与出纸同一白名单）', async () => {
+    const ok = await paintQrcode({ testData: 'ABC', qrShowText: true, qrForegroundColor: '#ffffff', fontSize: 6 })
+    const textRow = ok.querySelector('.print-qrcode-text') as HTMLElement
+    expect(textRow.style.fontSize).toBe('6pt')
+    expect(textRow.style.color).toMatch(/rgb\(255,\s*255,\s*255\)|#ffffff/i)
+    expect(decodeURIComponent(qrcodeImg(ok).src)).toContain('fill="#ffffff"')
+
+    const bad = await paintQrcode({ testData: 'ABC', qrShowText: true, qrForegroundColor: 'red;"><svg/onload=' })
+    const badSrc = decodeURIComponent(qrcodeImg(bad).src)
+    expect(badSrc).toContain('fill="#000"')
+    expect(badSrc).not.toContain('onload')
+  })
+
+  it('文本行按 fontFamily 补兜底栈（与画布文本同口径）', async () => {
+    const host = await paintQrcode({ testData: 'ABC', qrShowText: true, fontFamily: 'SimSun' })
+    const textRow = host.querySelector('.print-qrcode-text') as HTMLElement
+    expect(textRow.style.fontFamily).toContain('SimSun')
+  })
+})
+
+describe('本包 二维码外观（元素属性台）', () => {
+  function paintQrcodeProps(options: Partial<RuntimeElement['options']> = {}) {
+    const store = new DesignerStore()
+    store.addElement('qrcode', { left: 10, top: 10, width: 40, height: 40, ...options } as never)
+    store.selectOne(store.elements[0]!.id)
+    const ctx: ShellCtx = {
+      store,
+      format: new FormatToolbar(store),
+      state: {
+        leftTab: 'elements', leftCollapsed: false, propTab: 'element', propCollapsed: false,
+        openDd: null, collapsedGroups: new Set<string>(), renamingPage: null,
+      } as unknown as ShellState,
+      repaint: () => {}, fire: () => {}, showHelp: true, isEdit: false, host: { fonts: [] },
+    } as unknown as ShellCtx
+    const host = document.createElement('div')
+    document.body.replaceChildren(host)
+    render(renderPropertyPanel(ctx), host)
+    return { host, el: store.elements[0]! }
+  }
+  const fieldByLabel = (host: HTMLElement, label: string) => Array.from(host.querySelectorAll<HTMLElement>('.pd-field'))
+    .find(f => f.querySelector('.pd-label')?.textContent === label)
+
+  it('码类分组出「前景色」「码值文本」；未开文本时不出位置与字号字段', () => {
+    const { host } = paintQrcodeProps()
+    expect(fieldByLabel(host, '前景色'), '应有前景色字段').toBeTruthy()
+    expect(fieldByLabel(host, '码值文本'), '应有码值文本开关').toBeTruthy()
+    expect(fieldByLabel(host, '文本位置'), '未开文本不应出位置字段').toBeUndefined()
+    expect(fieldByLabel(host, '文本字号 (pt)'), '未开文本不应出字号字段').toBeUndefined()
+  })
+
+  it('码值文本开关写回 true；开启后出「文本位置」与「文本字号 (pt)」', () => {
+    const { host, el } = paintQrcodeProps()
+    const sw = fieldByLabel(host, '码值文本')!.querySelector('input.pd-switch') as HTMLInputElement
+    sw.checked = true
+    sw.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(el.options.qrShowText).toBe(true)
+
+    const opened = paintQrcodeProps({ qrShowText: true }).host
+    expect(fieldByLabel(opened, '文本位置'), '开启后应出位置字段').toBeTruthy()
+    expect(fieldByLabel(opened, '文本字号 (pt)'), '开启后应出字号字段').toBeTruthy()
+  })
+
+  it('文本位置下拉：选 bottom 写回 bottom，选回 top 删键（缺省即顶部）', () => {
+    const { host, el } = paintQrcodeProps({ qrShowText: true, qrTextPosition: 'bottom' })
+    const select = fieldByLabel(host, '文本位置')!.querySelector('select') as HTMLSelectElement
+    expect(select.value).toBe('bottom')
+    select.value = 'top'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(el.options.qrTextPosition).toBeUndefined()
+  })
 })
 
 describe('本包 单元格二维码静区（属性台）', () => {

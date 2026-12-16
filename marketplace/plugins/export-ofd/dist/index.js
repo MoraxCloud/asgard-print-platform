@@ -40,6 +40,10 @@ import {
   normalizeFontWeight,
   elementBorderSideMm,
   truncateTextToWidthMm,
+  estimateTextWidthMm,
+  QR_FOREGROUND_COLOR_DEFAULT,
+  QR_TEXT_DEFAULT_FONT_SIZE_PT,
+  resolveQrForegroundColor,
   resolveEmbeddableSystemFontFamily,
   resolveFontDeclaration,
   selectNearestFontFile
@@ -1816,17 +1820,69 @@ function buildNodeFallbackPages(artifact, options, emitWarning) {
       }
       if (type === "barcode" || type === "qrcode") {
         const val = String(o.formatter ?? o.testData ?? "").trim();
+        const isQr = type === "qrcode";
+        let codeX = xMm;
+        let codeY = yMm;
+        let codeW = wMm;
+        let codeH = hMm;
+        if (isQr) {
+          const bg = parseCssColor(o.backgroundColor);
+          if (bg) {
+            commands.push({
+              kind: "rect",
+              xMm,
+              yMm,
+              widthMm: wMm,
+              heightMm: hMm,
+              fillColor: bg,
+              opacity: 1,
+              elementId: el.id
+            });
+          }
+          const pad = resolveContentPadding(o);
+          codeX = xMm + pad.left;
+          codeY = yMm + pad.top;
+          codeW = Math.max(0, wMm - pad.left - pad.right);
+          codeH = Math.max(0, hMm - pad.top - pad.bottom);
+          if (o.qrShowText === true) {
+            const fontSizePt2 = typeof o.fontSize === "number" ? o.fontSize : QR_TEXT_DEFAULT_FONT_SIZE_PT;
+            const textH = Math.min(codeH, ptToMm(fontSizePt2) * 1.2);
+            const isBottom = o.qrTextPosition === "bottom";
+            const truncated = truncateTextToWidthMm(val, codeW, fontSizePt2).text;
+            const textW = estimateTextWidthMm(truncated, fontSizePt2);
+            commands.push({
+              kind: "textLine",
+              text: truncated,
+              xMm: codeX + Math.max(0, (codeW - textW) / 2),
+              yMm: isBottom ? codeY + codeH - textH : codeY,
+              widthMm: codeW,
+              heightMm: textH,
+              fontFamily: String(o.fontFamily ?? ""),
+              fontSizePt: fontSizePt2,
+              fontWeight: 400,
+              color: parseCssColor(resolveQrForegroundColor(o.qrForegroundColor) ?? QR_FOREGROUND_COLOR_DEFAULT) ?? { r: 0, g: 0, b: 0, a: 1 },
+              opacity: 1,
+              elementId: el.id
+            });
+            if (isBottom) codeH = Math.max(0, codeH - textH);
+            else {
+              codeY += textH;
+              codeH = Math.max(0, codeH - textH);
+            }
+          }
+        }
         if (val && options.codeRenderer) {
           try {
             const svg = options.codeRenderer.render(val, type, o);
             if (svg && svg.includes("<svg")) {
+              const size = isQr ? Math.min(codeW, codeH) : 0;
               commands.push({
                 kind: "svg",
                 svgHtml: svg,
-                xMm,
-                yMm,
-                widthMm: wMm,
-                heightMm: hMm,
+                xMm: isQr ? codeX + (codeW - size) / 2 : xMm,
+                yMm: isQr ? codeY + (codeH - size) / 2 : yMm,
+                widthMm: isQr ? size : wMm,
+                heightMm: isQr ? size : hMm,
                 fontFamily: typeof o.fontFamily === "string" ? o.fontFamily : void 0,
                 opacity: 1,
                 elementId: el.id
@@ -1840,10 +1896,10 @@ function buildNodeFallbackPages(artifact, options, emitWarning) {
           commands.push({
             kind: "textLine",
             text: val,
-            xMm,
-            yMm,
-            widthMm: wMm,
-            heightMm: hMm,
+            xMm: isQr ? codeX : xMm,
+            yMm: isQr ? codeY : yMm,
+            widthMm: isQr ? codeW : wMm,
+            heightMm: isQr ? codeH : hMm,
             fontFamily: String(o.fontFamily ?? ""),
             fontSizePt: Number(o.fontSize ?? 10),
             fontWeight: 400,
