@@ -1,0 +1,8 @@
+{
+  "export-xlsx": {
+    "export-xlsx.name": "Excel 数据导出插件",
+    "export-xlsx.description": "纯数据同源 Excel（.xlsx）导出插件：复用 core.bindData 跳过分页，保留完整业务数据、数值类型与条码编码值，零多余合并与 DOM 依赖",
+    "export-xlsx.warning.emptyExport": "模板未包含可导出的文本或表格数据，已生成空白工作表",
+    "export-xlsx.warning.sheetNameTruncated": "工作表名称「{raw}」已规范化为「{normalized}」"
+  }
+}

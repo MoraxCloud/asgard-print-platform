@@ -1,0 +1,227 @@
+import {
+  bindData,
+  normalizeTemplate,
+  type MultiPageTemplateData,
+  type PrintTemplateData,
+  type PrintTemplateElement,
+  type RenderCell,
+  type RenderRow,
+} from '@worm-print-platform/core'
+import type { XlsxCell, XlsxExportOptions, XlsxRow } from './types.js'
+
+const DECORATIVE_TYPES = new Set(['hline', 'vline', 'rect', 'oval', 'image'])
+const CODE_TYPES = new Set(['barcode', 'qrcode'])
+
+export interface ExtractedTextItem {
+  top: number
+  left: number
+  text: string
+}
+
+export interface ExtractedTable {
+  id: string
+  title: string
+  rows: XlsxRow[]
+}
+
+export interface ExtractedDocumentData {
+  headerFields: ExtractedTextItem[]
+  tables: ExtractedTable[]
+  footerFields: ExtractedTextItem[]
+}
+
+/**
+ * 将纯数字或千分位数值字符串安全转为 number；
+ * 保留前导零编号（如 "00123"）及 ≥12 位纯数字编码（如 13 位 EAN 条码、身份证号、长单号），
+ * 避免 Excel 自动转科学计数法造成精度丢失。
+ */
+export function parseExcelCellValue(raw: string, parseNumbers = true): string | number {
+  const trimmed = raw.trim()
+  if (!parseNumbers || !trimmed) return trimmed
+  // 含前导零的非小数编号（如 001、0102）保持文本
+  if (/^-?0\d+$/.test(trimmed)) return trimmed
+  // 去掉合法千分位逗号后校验纯数字格式
+  const normalized = trimmed.replace(/,/g, '')
+  if (!/^-?\d+(\.\d+)?$/.test(normalized)) return trimmed
+  // 整数部分 ≥ 12 位（条码、单号、银行卡等）保持文本防止科学计数法失真
+  const intPart = normalized.replace(/^-/, '').split('.')[0] ?? ''
+  if (intPart.length >= 12) return trimmed
+  const num = Number(normalized)
+  return Number.isFinite(num) ? num : trimmed
+}
+
+function stripHtmlTags(raw: string): string {
+  return raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+function isPurePageNumberPlaceholder(text: string): boolean {
+  if (!/\{(?:pageIndex|totalPages)\b|\b(?:pageIndex|totalPages)\b/.test(text)) return false
+  // 去掉页码占位表达式及常见页码修饰符后无实质业务文字，视为纯页码占位并跳过
+  const stripped = text
+    .replace(/\{[^}]*\}/g, '')
+    .replace(/[第页共/／\s()（）\-—:：]/g, '')
+  return stripped.length === 0
+}
+
+function extractElementText(el: PrintTemplateElement, includeCodesAsText: boolean): string {
+  const o = (el.options ?? {}) as Record<string, unknown>
+  if (o.visible === false) return ''
+  const type = String(el.type ?? (el as { printElementType?: { type?: string } }).printElementType?.type ?? '')
+  if (DECORATIVE_TYPES.has(type)) return ''
+  if (CODE_TYPES.has(type)) {
+    if (!includeCodesAsText) return ''
+    return String(o.formatter ?? o.testData ?? '').trim()
+  }
+  if (type === 'htmlDiv') {
+    return stripHtmlTags(String(o.html ?? o.formatter ?? ''))
+  }
+  if (type === 'checkbox') {
+    const label = String(o.label ?? o.formatter ?? '').trim()
+    const checked = o.checked === true || o.value === true || o.value === 'true'
+    return label ? `${checked ? '☑' : '☐'} ${label}` : (checked ? '☑' : '☐')
+  }
+  const text = String(o.formatter ?? o.text ?? o.testData ?? '').trim()
+  return isPurePageNumberPlaceholder(text) ? '' : text
+}
+
+function extractTableRows(el: PrintTemplateElement, parseNumbers: boolean): XlsxRow[] {
+  const o = (el.options ?? {}) as Record<string, unknown>
+  const rawRows = (Array.isArray(o._renderRows) ? o._renderRows : o.tableRows) as RenderRow[] | undefined
+  if (!Array.isArray(rawRows) || rawRows.length === 0) return []
+
+  const out: XlsxRow[] = []
+  for (const row of rawRows) {
+    if (!row) continue
+    // 纯数据导出不分页，跳过分页专用的每页小计行与隐藏行
+    if (row.type === 'subtotal') continue
+    if ((row as unknown as { visible?: boolean }).visible === false) continue
+
+    const isHeader = row.type === 'header'
+    const isSummary = row.type === 'summary' || row.type === 'footer'
+    const style = isHeader ? 1 : isSummary ? 3 : 2
+    const cells: Array<XlsxCell | null> = []
+
+    for (const cell of (row.cells ?? []) as Array<RenderCell & { formatter?: string; children?: PrintTemplateElement[] }>) {
+      if (!cell || cell.merged) {
+        cells.push(null)
+        continue
+      }
+      let text = String(cell.content ?? cell.formatter ?? '').trim()
+      // 兼容 cell 统一容器：若单元格内包含嵌套子元素则顺次拼出文本
+      if (!text && Array.isArray(cell.children) && cell.children.length > 0) {
+        text = cell.children
+          .map(child => extractElementText(child, true))
+          .filter(Boolean)
+          .join(' ')
+      }
+      const value = isHeader ? text : parseExcelCellValue(text, parseNumbers)
+      cells.push({
+        value,
+        style,
+        // 仅保留表头自身的多级合并，数据区零冗余合并以保障筛选/排序
+        colspan: isHeader ? Math.max(1, cell.colspan ?? 1) : 1,
+        rowspan: isHeader ? Math.max(1, cell.rowspan ?? 1) : 1,
+      })
+    }
+
+    if (cells.some(c => c !== null)) {
+      out.push({ cells })
+    }
+  }
+  return out
+}
+
+function collectElementsRecursive(
+  elements: readonly PrintTemplateElement[] | undefined,
+  offsetTop: number,
+  offsetLeft: number,
+  targetTexts: ExtractedTextItem[],
+  targetTables: ExtractedTable[],
+  options: { includeCodesAsText: boolean; parseNumbers: boolean },
+): void {
+  for (const el of elements ?? []) {
+    const o = (el.options ?? {}) as Record<string, unknown>
+    if (o.visible === false) continue
+    const type = String(el.type ?? (el as { printElementType?: { type?: string } }).printElementType?.type ?? '')
+    const top = offsetTop + Number(o.top ?? 0)
+    const left = offsetLeft + Number(o.left ?? 0)
+
+    if (type === 'table') {
+      const rows = extractTableRows(el, options.parseNumbers)
+      if (rows.length > 0) {
+        targetTables.push({
+          id: el.id,
+          title: String(o.title ?? o.tableTitle ?? '').trim() || `数据表${targetTables.length + 1}`,
+          rows,
+        })
+      }
+      continue
+    }
+
+    // 兼容容器类元素（如 cell / loop / container）嵌套 children
+    const children = (el as unknown as { children?: PrintTemplateElement[] }).children
+      ?? (Array.isArray(o.children) ? (o.children as PrintTemplateElement[]) : undefined)
+    if (Array.isArray(children) && children.length > 0) {
+      collectElementsRecursive(children, top, left, targetTexts, targetTables, options)
+      continue
+    }
+
+    const text = extractElementText(el, options.includeCodesAsText)
+    if (text) {
+      targetTexts.push({ top, left, text })
+    }
+  }
+}
+
+/** 将同一水平行（top 差 ≤ 3mm）的非表格文本归并成一行，保持单据头/尾紧凑清爽 */
+export function groupTextItemsToRows(items: readonly ExtractedTextItem[]): XlsxRow[] {
+  if (items.length === 0) return []
+  const sorted = [...items].sort((a, b) => (a.top - b.top) || (a.left - b.left))
+  const groups: ExtractedTextItem[][] = []
+
+  for (const item of sorted) {
+    const last = groups[groups.length - 1]
+    if (last && Math.abs(item.top - last[0]!.top) <= 3) {
+      last.push(item)
+    } else {
+      groups.push([item])
+    }
+  }
+
+  return groups.map(group => {
+    group.sort((a, b) => a.left - b.left)
+    return {
+      cells: group.map(item => ({ value: item.text, style: 0 as const })),
+    }
+  })
+}
+
+/**
+ * 复用 core.bindData（跳过 paginate）抽取完整同源业务数据。
+ */
+export function extractDocumentData(
+  template: PrintTemplateData | MultiPageTemplateData,
+  printData: Record<string, unknown>,
+  options: XlsxExportOptions = {},
+): ExtractedDocumentData {
+  const includeCodesAsText = options.includeCodesAsText !== false
+  const parseNumbers = options.parseNumbers !== false
+  const templates = normalizeTemplate(template)
+
+  const headerFields: ExtractedTextItem[] = []
+  const tables: ExtractedTable[] = []
+  const footerFields: ExtractedTextItem[] = []
+
+  let pageOffsetTop = 0
+  for (const tpl of templates) {
+    const bound = bindData(tpl, printData)
+    collectElementsRecursive(bound.header?.elements, pageOffsetTop, 0, headerFields, tables, { includeCodesAsText, parseNumbers })
+    const bodyBaseTop = pageOffsetTop + Number(bound.header?.height ?? 0) + 100
+    collectElementsRecursive(bound.elements, bodyBaseTop, 0, headerFields, tables, { includeCodesAsText, parseNumbers })
+    const footerBaseTop = bodyBaseTop + 1000
+    collectElementsRecursive(bound.footer?.elements, footerBaseTop, 0, footerFields, tables, { includeCodesAsText, parseNumbers })
+    pageOffsetTop += 2000
+  }
+
+  return { headerFields, tables, footerFields }
+}
