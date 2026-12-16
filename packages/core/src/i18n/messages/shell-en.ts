@@ -625,5 +625,8 @@ export const shellEn: Record<string, string> = {
   'propertyPanel.k359': "Left padding (mm)",
   'propertyPanel.k360': "Padding applies to the content box inside the border: text wrapping, auto-shrink and the checkbox box all use the reduced area. 0 or empty means unset",
   'propertyPanel.k361': "Auto width",
-  'table.convertLoop': "Convert to loop container",
+  'cellCanvas.k1': "Block layout canvas",
+  'cellCanvas.k2': "Close",
+  'cellCanvas.k3': "Drag elements here from the left panel to lay them out",
+  'cellCanvas.k4': "Only elements dropped on this canvas are added to the block",
 };

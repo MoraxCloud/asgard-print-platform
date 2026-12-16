@@ -15,7 +15,7 @@ function elementTypeOf(el: PrintElementData): string | undefined {
 }
 
 /**
- * 元素树递归：children / itemTemplate / 单元格 children 三层嵌套，先处理子树再交给 fn；
+ * 元素树递归：children / 单元格 children 两层嵌套，先处理子树再交给 fn；
  * fn 返回 undefined 即删除该元素。不改动入参。
  */
 function transformElements(
@@ -29,7 +29,6 @@ function transformElements(
     if (options) {
       const nested: Record<string, unknown> = { ...options }
       if (Array.isArray(options.children)) nested.children = transformElements(options.children as PrintElementData[], fn)
-      if (Array.isArray(options.itemTemplate)) nested.itemTemplate = transformElements(options.itemTemplate as PrintElementData[], fn)
       if (Array.isArray(options.tableRows)) {
         nested.tableRows = (options.tableRows as Array<Record<string, unknown>>).map((row) => {
           if (!Array.isArray(row.cells)) return row

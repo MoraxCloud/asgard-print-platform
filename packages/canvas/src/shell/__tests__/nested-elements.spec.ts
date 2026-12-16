@@ -2,6 +2,7 @@
 // 画布嵌套渲染与命中选择：路径 dataset、嵌套子树递归、mousedown 写入 nestedSelection、表格单元格子树。
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { elementPathKey } from '@worm-print-platform/core'
+import { mmToPx } from '@worm-print-platform/core/designer'
 import type { ElementType, RuntimeElement, TableRow } from '@worm-print-platform/core/designer'
 import { DesignerStore } from '../../core/store'
 import { render, h } from '../../core/h'
@@ -38,14 +39,14 @@ async function mountDesigner() {
   return { root: el.shadowRoot!, store }
 }
 
-// l1(布局) > l2(循环) > t1(文本)：三层嵌套覆盖 children 与 itemTemplate。
+// l1(区块) > l2(区块) > t1(文本)：两层区块嵌套。
 // 经 addElement 构造以保证运行时 printElementType 完整，再把子元素从顶层池挪进容器。
 function buildNested(store: DesignerStore) {
-  const l1 = store.addElement('layoutContainer' as ElementType, { left: 10, top: 10, width: 100, height: 50 })
-  const l2 = store.addElement('loopContainer' as ElementType, { left: 12, top: 12, width: 90, height: 40 })
+  const l1 = store.addElement('cell' as ElementType, { left: 10, top: 10, width: 100, height: 50 })
+  const l2 = store.addElement('cell' as ElementType, { left: 12, top: 12, width: 90, height: 40 })
   const t1 = store.addElement('text', { left: 0, top: 0, width: 40, height: 8, formatter: 'x' })
   ;(l1.options as unknown as Record<string, unknown>).children = [l2]
-  ;(l2.options as unknown as Record<string, unknown>).itemTemplate = [t1]
+  ;(l2.options as unknown as Record<string, unknown>).children = [t1]
   store.templateData = { ...store.templateData, elements: [l1] }
   return { l1, l2, t1 }
 }
@@ -59,7 +60,7 @@ describe('画布嵌套渲染', () => {
     const { l2, t1 } = buildNested(store)
     store.emit()
     await frame()
-    const nested = root.querySelector<HTMLElement>(`[data-element-path="elements[0].children[${l2.id}].itemTemplate[${t1.id}]"]`)
+    const nested = root.querySelector<HTMLElement>(`[data-element-path="elements[0].children[${l2.id}].children[${t1.id}]"]`)
     expect(nested).not.toBeNull()
     expect(nested!.getAttribute('data-el-id')).toBe(t1.id)
   })
@@ -73,7 +74,7 @@ describe('画布嵌套渲染', () => {
     const nested = root.querySelector<HTMLElement>(`[data-el-id="${t1.id}"]`)!
     nested.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 5, clientY: 5 }))
     const last = store.nestedSelection?.steps.at(-1)
-    expect(last).toMatchObject({ relation: 'itemTemplate', id: t1.id })
+    expect(last).toMatchObject({ relation: 'children', id: t1.id })
     expect([...store.selectedIds]).toEqual([l1.id])
   })
 
@@ -106,11 +107,11 @@ describe('画布嵌套渲染', () => {
     expect(seen).toEqual([`${el.id}/cell:0:0/children:n1`])
   })
 
-  it('布局容器子元素按流式排布显示坐标，不重叠在原点', async () => {
+  it('区块子元素按自身相对坐标渲染', async () => {
     const { root, store } = await mountDesigner()
-    const l1 = store.addElement('layoutContainer' as ElementType, { left: 10, top: 10, width: 60, height: 30 })
+    const l1 = store.addElement('cell' as ElementType, { left: 10, top: 10, width: 60, height: 30 })
     const a = store.addElement('text', { left: 0, top: 0, width: 20, height: 5, formatter: 'A' })
-    const b = store.addElement('text', { left: 0, top: 0, width: 20, height: 5, formatter: 'B' })
+    const b = store.addElement('text', { left: 22, top: 0, width: 20, height: 5, formatter: 'B' })
     ;(l1.options as unknown as Record<string, unknown>).children = [a, b]
     store.templateData = { ...store.templateData, elements: [l1] }
     store.emit()
@@ -119,5 +120,36 @@ describe('画布嵌套渲染', () => {
     const rb = root.querySelector<HTMLElement>(`[data-el-id="${b.id}"]`)!
     expect(ra.style.left).toBe('0mm')
     expect(rb.style.left).toBe('22mm')
+  })
+
+  it('嵌套子元素可拖动：实时跟手并按路径提交一条历史', async () => {
+    const { root, store } = await mountDesigner()
+    const { t1 } = buildNested(store)
+    store.emit()
+    await frame()
+    const nested = root.querySelector<HTMLElement>(`[data-el-id="${t1.id}"]`)!
+    const key = nested.dataset.elementPathKey!
+    nested.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 100, clientY: 100 }))
+    expect(store.nestedSelection).not.toBeNull()
+    const delta = 10 * mmToPx(1)
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 100 + delta, clientY: 100 + delta }))
+    const live = store.nestedLiveOptions(key)!
+    expect(live.left).toBeCloseTo(10, 5)
+    expect(live.top).toBeCloseTo(10, 5)
+    expect(parseFloat(nested.style.left)).toBeCloseTo(10, 5)
+    expect(parseFloat(nested.style.top)).toBeCloseTo(10, 5)
+    window.dispatchEvent(new MouseEvent('mouseup', { clientX: 100 + delta, clientY: 100 + delta }))
+    await frame()
+    const readNestedPos = () => {
+      const json = JSON.parse(store.getTemplateJson()) as {
+        elements: Array<{ options: { children: Array<{ options: { children: Array<{ options: { left?: number; top?: number } }> } }> } }>
+      }
+      return json.elements[0]!.options.children[0]!.options.children[0]!.options
+    }
+    expect(readNestedPos().left).toBeCloseTo(10, 5)
+    expect(readNestedPos().top).toBeCloseTo(10, 5)
+    store.undo()
+    expect(readNestedPos().left).toBe(0)
+    expect(readNestedPos().top).toBe(0)
   })
 })

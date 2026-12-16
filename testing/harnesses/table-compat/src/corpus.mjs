@@ -70,16 +70,16 @@ export function buildCases() {
   const list = fixtures.loopList
   const rows = fixtures.tableRows
 
-  const loopTemplate = base([
+  const cellTemplate = base([
     {
-      id: 'loop',
-      type: 'loopContainer',
-      printElementType: { type: 'loopContainer' },
+      id: 'cell',
+      type: 'cell',
+      printElementType: { type: 'cell' },
       options: {
         left: 10, top: 10, width: 60, height: 30,
         dataSource: 'list', itemWidth: 20, itemHeight: 10,
-        itemGapX: 2, itemGapY: 2, padding: 2, wrap: true,
-        itemTemplate: [text('loop-item', 'ITEM-{name}')],
+        gapX: 2, gapY: 2, padding: 2, wrap: true,
+        children: [text('cell-item', 'ITEM-{name}')],
       },
     },
   ])
@@ -120,7 +120,7 @@ export function buildCases() {
         template: loadRealTemplate(name),
         baseline: `${name.replace(/^template-|\.json$/g, '')}.html`,
       })),
-      { id: 'loop-capacity', group: 'A2', template: loopTemplate, printData: { list }, loopId: 'loop' },
+      { id: 'cell-capacity', group: 'A2', template: cellTemplate, printData: { list }, cellId: 'cell' },
       { id: 'grid-row-child', group: 'A3', template: gridTemplate, printData: { rows } },
       { id: 'table-paging', group: 'A4', template: pagingTemplate, printData: { rows }, tableId: 'paging-table' },
       { id: 'cell-child', group: 'A5', template: cellChildTemplate, printData: { rows }, marker: 'CHILD-IN-CELL' },

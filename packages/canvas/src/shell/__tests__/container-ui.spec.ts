@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // 容器嵌套的属性台作用域与容器插件 UI：
 // ① 嵌套选中时属性台按 resolveSelection 的元素出组，而不是恒显示根元素；
-// ② 布局/循环容器的插件自定义属性行（data-plugin-prop）与循环容量提示可用。
+// ② 区块 / HTML 盒子的插件自定义属性行（data-plugin-prop）可用。
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { ElementPath } from '@worm-print-platform/core'
 import type { ElementType } from '@worm-print-platform/core/designer'
@@ -30,8 +30,8 @@ function paint(ctx: ShellCtx): HTMLElement {
   return host
 }
 
-function addLayoutWithText(store: DesignerStore) {
-  const layout = store.addElement('layoutContainer' as ElementType, { left: 10, top: 10, width: 100, height: 40 })
+function addCellWithText(store: DesignerStore) {
+  const layout = store.addElement('cell' as ElementType, { left: 10, top: 10, width: 100, height: 40 })
   const rootPath: ElementPath = { rootId: layout.id, steps: [] }
   const text = store.addNestedElement(rootPath, { type: 'text', dropPoint: { x: 10, y: 10 } })!
   text.options.formatter = 'NESTED'
@@ -48,36 +48,38 @@ describe('容器嵌套属性台', () => {
 
   it('嵌套选中：属性台按嵌套元素解析内容绑定', () => {
     const store = new DesignerStore()
-    addLayoutWithText(store)
+    addCellWithText(store)
     const host = paint(ctxOf(store))
     const input = host.querySelector<HTMLInputElement>('[data-focus-key="bind:options.formatter"]')
     expect(input, '嵌套 text 的内容绑定应出现在属性台').not.toBeNull()
     expect(input!.value).toBe('NESTED')
   })
 
-  it('布局容器：插件自定义属性行齐全', () => {
+  it('区块：插件自定义属性行齐全', () => {
     const store = new DesignerStore()
-    const layout = store.addElement('layoutContainer' as ElementType, { left: 10, top: 10, width: 100, height: 40 })
-    store.selectOne(layout.id)
+    const cell = store.addElement('cell' as ElementType, { left: 10, top: 10, width: 100, height: 40 })
+    store.selectOne(cell.id)
     const ctx = ctxOf(store)
     ctx.state.propTab = 'custom'
     const host = paint(ctx)
-    for (const key of ['gap', 'padding', 'direction', 'wrap', 'overflow']) {
+    for (const key of [
+      'direction', 'columns', 'gapX', 'gapY', 'wrap', 'autoSpan', 'maxSpan',
+      'dataSource', 'itemWidth', 'itemHeight', 'fixedColumns', 'fixedRows',
+      'autoWidth', 'maxWidth', 'padding',
+    ]) {
       expect(host.querySelector(`[data-plugin-prop="${key}"]`), `缺少 ${key} 行`).not.toBeNull()
     }
   })
 
-  it('循环容器：容量提示与数据源表达式行', () => {
+  it('HTML 盒子：HTML 片段、尺寸与溢出属性行齐全', () => {
     const store = new DesignerStore()
-    const loop = store.addElement('loopContainer' as ElementType, { left: 10, top: 10, width: 100, height: 40 })
-    store.selectOne(loop.id)
+    const html = store.addElement('htmlDiv' as ElementType, { left: 10, top: 10, width: 100, height: 40 })
+    store.selectOne(html.id)
     const ctx = ctxOf(store)
     ctx.state.propTab = 'custom'
     const host = paint(ctx)
-    expect(host.querySelector('[data-plugin-prop="capacity"]')).not.toBeNull()
-    expect(host.querySelector('[data-plugin-prop="dataSource"]')).not.toBeNull()
-    expect(host.querySelector('[data-plugin-prop="itemWidth"]')).not.toBeNull()
-    expect(host.querySelector('[data-plugin-prop="autoHeight"]')).not.toBeNull()
-    expect(host.textContent).toContain('容量')
+    for (const key of ['formatter', 'width', 'height', 'padding', 'overflow']) {
+      expect(host.querySelector(`[data-plugin-prop="${key}"]`), `缺少 ${key} 行`).not.toBeNull()
+    }
   })
 })

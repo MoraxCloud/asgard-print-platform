@@ -41,9 +41,8 @@ import {
   resolveTextAutoWidthFixedMm,
   resolveElementAutoWidthMm,
   elementPathKey,
-  layoutContainerChildren,
 } from '@worm-print-platform/core'
-import type { ElementPath, ElementPathStep, LayoutPlacement, PrintFontDeclaration } from '@worm-print-platform/core'
+import type { ElementPath, ElementPathStep, PrintFontDeclaration } from '@worm-print-platform/core'
 import { h } from '../core/h'
 import { getCanvasElementUI } from '../core/plugin'
 import {
@@ -446,25 +445,6 @@ const BUILTIN_CONTENT_RENDERERS: Readonly<Record<string, ElementContentRenderer>
 // 模块加载即注入内置渲染器；重复加载（多打包副本）按 type 幂等覆盖，结果一致。
 registerElementRenderers(BUILTIN_CONTENT_RENDERERS)
 
-/** 元素内容层（对应 BaseElement 里的 contentComponent 分发） */
-/** 设计态布局容器流式排布（与出纸同一套算法）：只用于显示坐标，不写回模板。 */
-function layoutContainerPlacements(el: RuntimeElement, list: RuntimeElement[]): LayoutPlacement[] | null {
-  if (String(el.printElementType?.type) !== 'layoutContainer') return null
-  const o = el.options as unknown as Record<string, any>
-  const padding = typeof o.padding === 'number' ? o.padding : 2
-  const gap = typeof o.gap === 'number' ? o.gap : 2
-  return layoutContainerChildren(
-    list.map((child) => ({ width: child.options.width, height: child.options.height })),
-    {
-      innerWidth: Math.max(0, (Number(o.width) || 0) - padding * 2),
-      innerHeight: Math.max(0, (Number(o.height) || 0) - padding * 2),
-      gap,
-      direction: o.direction === 'column' ? 'column' : 'row',
-      wrap: o.wrap !== false,
-    },
-  )
-}
-
 function content(el: RuntimeElement, designMode: boolean, host?: ContentHost) {
   const type = el.printElementType.type
   const renderer = getElementDefinition(type)?.renderContent
@@ -519,13 +499,10 @@ function appendDisplayStep(display: string, step: ElementPathStep): string {
     : `${display}.${step.relation}[${step.id}]`
 }
 
-/** 嵌套容器的子元素分组：统一读 options.children / options.itemTemplate */
-function nestedChildGroups(el: RuntimeElement): Array<{ relation: 'children' | 'itemTemplate'; list: RuntimeElement[] }> {
-  const o = el.options as unknown as Record<string, unknown>
-  const groups: Array<{ relation: 'children' | 'itemTemplate'; list: RuntimeElement[] }> = []
-  if (Array.isArray(o.children)) groups.push({ relation: 'children', list: o.children as RuntimeElement[] })
-  if (Array.isArray(o.itemTemplate)) groups.push({ relation: 'itemTemplate', list: o.itemTemplate as RuntimeElement[] })
-  return groups
+/** 嵌套容器的子元素分组：仅读区块 options.children */
+function nestedChildGroups(el: RuntimeElement): Array<{ relation: 'children'; list: RuntimeElement[] }> {
+  const list = (el.options as unknown as Record<string, unknown>).children
+  return Array.isArray(list) ? [{ relation: 'children', list: list as RuntimeElement[] }] : []
 }
 
 export function renderDesignElement(
@@ -573,17 +550,11 @@ export function renderDesignElement(
     path,
     renderNested,
   })]
-  // 嵌套容器子元素：children / itemTemplate 依次递归渲染，坐标相对容器自身
+  // 嵌套容器子元素：仅区块 children 递归渲染，坐标相对容器自身
   if (renderNested && path) {
     for (const { relation, list } of nestedChildGroups(previewEl)) {
-      // 布局容器在画布同样按流式排布显示（与出纸同一套算法），只改显示坐标、不写回 store
-      const placements = layoutContainerPlacements(previewEl, list)
-      for (const [i, child] of list.entries()) {
-        const placed = placements?.[i]
-        const displayChild = placed
-          ? ({ ...child, options: { ...child.options, left: placed.left, top: placed.top } } as RuntimeElement)
-          : child
-        children.push(renderNested(displayChild, {
+      for (const child of list) {
+        children.push(renderNested(child, {
           rootId: path.rootId,
           steps: [...path.steps, { relation, id: child.id }],
         }))

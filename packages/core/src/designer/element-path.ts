@@ -1,7 +1,6 @@
 export type ElementPathStep =
   | { relation: 'cell'; row: number; column: number }
   | { relation: 'children'; id: string }
-  | { relation: 'itemTemplate'; id: string }
 export interface ElementPath { rootId: string; steps: ElementPathStep[] }
 
 export interface NestedElementLike {
@@ -37,7 +36,7 @@ export function parseElementPathKey(key: string): ElementPath | undefined {
     if (name === 'cell') {
       if (!a || !b) return undefined
       steps.push({ relation: 'cell', row: Number(a), column: Number(b) })
-    } else if (name === 'children' || name === 'itemTemplate') {
+    } else if (name === 'children') {
       if (!a) return undefined
       steps.push({ relation: name, id: decodeURIComponent(a) })
     } else return undefined
@@ -79,10 +78,6 @@ function descend<E extends NestedElementLike>(node: PathNode<E>, step: ElementPa
     const child = Array.isArray(list) ? list.find((el: E) => el.id === step.id) : undefined
     return child ? { kind: 'element', element: child } : undefined
   }
-  if (node.kind !== 'element') return undefined
-  const list = (node.element.options as any).itemTemplate
-  const child = Array.isArray(list) ? list.find((el: E) => el.id === step.id) : undefined
-  return child ? { kind: 'element', element: child } : undefined
 }
 export function resolveElementPath<E extends NestedElementLike>(template: TemplateInput<E>, path: ElementPath): E | undefined {
   const root = findRoot(template, path.rootId)
@@ -106,15 +101,13 @@ export function resolveElementPathAddress<E extends NestedElementLike>(template:
     if (!next) return undefined
     node = next
   }
-  const siblings = last.relation === 'children'
-    ? node.kind === 'cell' ? node.cell.children : (node.element.options as any).children
-    : node.kind === 'element' ? (node.element.options as any).itemTemplate : undefined
+  const siblings = node.kind === 'cell' ? node.cell.children : (node.element.options as any).children
   if (!Array.isArray(siblings)) return undefined
   const index = siblings.findIndex((el: E) => el.id === last.id)
   return index < 0 ? undefined : { siblings, index }
 }
 
-export const STRUCTURE_OPTION_FIELDS = ['tableRows', 'children', 'itemTemplate'] as const
+export const STRUCTURE_OPTION_FIELDS = ['tableRows', 'children'] as const
 export type StructureOptionField = (typeof STRUCTURE_OPTION_FIELDS)[number]
 export function isStructureOptionField(key: string): key is StructureOptionField {
   return (STRUCTURE_OPTION_FIELDS as readonly string[]).includes(key)
@@ -144,12 +137,6 @@ export function forEachNestedElement<E extends NestedElementLike>(
     if (Array.isArray(children)) {
       for (const child of children as E[]) {
         walk(child, { rootId: path.rootId, steps: [...path.steps, { relation: 'children', id: child.id }] })
-      }
-    }
-    const itemTemplate = (el.options as any)?.itemTemplate
-    if (Array.isArray(itemTemplate)) {
-      for (const child of itemTemplate as E[]) {
-        walk(child, { rootId: path.rootId, steps: [...path.steps, { relation: 'itemTemplate', id: child.id }] })
       }
     }
   }

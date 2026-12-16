@@ -625,5 +625,8 @@ export const shellZh = {
   'propertyPanel.k359': "左内边距 (mm)",
   'propertyPanel.k360': "内边距作用于边框内的内容盒：文字换行与自动缩小、复选框方框都按扣减后的可用区域结算；0 或留空即未设置",
   'propertyPanel.k361': "自动宽度",
-  'table.convertLoop': "转换为循环容器",
+  'cellCanvas.k1': "区块布局画布",
+  'cellCanvas.k2': "关闭",
+  'cellCanvas.k3': "从左侧拖入元素到此画布进行布局",
+  'cellCanvas.k4': "仅拖到此画布内的元素会加入区块",
 };

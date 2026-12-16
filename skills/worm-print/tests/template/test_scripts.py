@@ -119,12 +119,12 @@ class BuildTemplateTest(unittest.TestCase):
 
 
 class NestedClipTest(unittest.TestCase):
-    def test_nested_child_outside_container_reported(self):
-        """overflow:hidden 的布局容器里子项超出内宽要报；overflow:visible 的不误报"""
+    def test_nested_child_outside_cell_reported(self):
+        """区块里子项超出内高要报；放得下的区块不误报"""
         r = run('validate_template.py', os.path.join(FIXTURES, 'nested-clip.template.json'))
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        lines = [l for l in r.stdout.splitlines() if '嵌套子元素超出容器可视区' in l]
-        self.assertEqual(len(lines), 2, r.stdout)
+        lines = [l for l in r.stdout.splitlines() if '嵌套子元素超出区块可视区' in l]
+        self.assertEqual(len(lines), 1, r.stdout)
         self.assertTrue(all('元素#1' in l for l in lines), r.stdout)
 
 

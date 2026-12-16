@@ -14,7 +14,7 @@
     "elements": [
       {
         "id": "ex-hdr-box",
-        "type": "layoutContainer",
+        "type": "cell",
         "options": {
           "left": 0,
           "top": 0,
@@ -22,9 +22,7 @@
           "height": 10,
           "direction": "row",
           "wrap": false,
-          "gap": 4,
           "padding": 1,
-          "overflow": "hidden",
           "children": [
             {
               "id": "ex-hdr-title",
@@ -59,10 +57,21 @@
                 "type": "text"
               }
             }
-          ]
+          ],
+          "gapX": 4,
+          "gapY": 4,
+          "columns": 3,
+          "autoSpan": false,
+          "maxSpan": 2,
+          "fixedColumns": 0,
+          "fixedRows": 0,
+          "itemWidth": 20,
+          "itemHeight": 8,
+          "layoutMode": "fixed",
+          "autoWidth": false
         },
         "printElementType": {
-          "type": "layoutContainer"
+          "type": "cell"
         }
       }
     ]
@@ -72,7 +81,7 @@
     "elements": [
       {
         "id": "ex-ftr-box",
-        "type": "layoutContainer",
+        "type": "cell",
         "options": {
           "left": 0,
           "top": 2,
@@ -80,9 +89,7 @@
           "height": 8,
           "direction": "row",
           "wrap": false,
-          "gap": 4,
           "padding": 1,
-          "overflow": "hidden",
           "children": [
             {
               "id": "ex-ftr-sign",
@@ -117,10 +124,21 @@
                 "type": "text"
               }
             }
-          ]
+          ],
+          "gapX": 4,
+          "gapY": 4,
+          "columns": 2,
+          "autoSpan": false,
+          "maxSpan": 2,
+          "fixedColumns": 0,
+          "fixedRows": 0,
+          "itemWidth": 20,
+          "itemHeight": 8,
+          "layoutMode": "fixed",
+          "autoWidth": false
         },
         "printElementType": {
-          "type": "layoutContainer"
+          "type": "cell"
         }
       }
     ]

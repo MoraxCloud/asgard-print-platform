@@ -32,7 +32,7 @@ function objectOf(value: unknown): Record<string, unknown> | null {
     : null
 }
 
-/** 嵌套段沿用顶层索引口径：.children[id] / .itemTemplate[id] / .tableRows[r].cells[c].children[id] */
+/** 嵌套段沿用顶层索引口径：.children[id] / .tableRows[r].cells[c].children[id] */
 function nestedPath(prefix: string, steps: readonly ElementPathStep[]): string {
   let out = prefix
   for (const step of steps) {

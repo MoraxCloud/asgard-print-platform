@@ -37,7 +37,7 @@
     },
     {
       "id": "ex-loop-grid",
-      "type": "loopContainer",
+      "type": "cell",
       "options": {
         "left": 0,
         "top": 14,
@@ -47,10 +47,8 @@
         "wrap": true,
         "itemWidth": 42,
         "itemHeight": 26,
-        "itemGapX": 4,
-        "itemGapY": 4,
         "padding": 2,
-        "itemTemplate": [
+        "children": [
           {
             "id": "ex-loop-name",
             "type": "text",
@@ -82,15 +80,25 @@
               "type": "text"
             }
           }
-        ]
+        ],
+        "direction": "row",
+        "columns": 4,
+        "gapX": 4,
+        "gapY": 4,
+        "autoSpan": false,
+        "maxSpan": 2,
+        "fixedColumns": 0,
+        "fixedRows": 0,
+        "layoutMode": "fixed",
+        "autoWidth": false
       },
       "printElementType": {
-        "type": "loopContainer"
+        "type": "cell"
       }
     },
     {
       "id": "ex-layout-tags",
-      "type": "layoutContainer",
+      "type": "cell",
       "options": {
         "left": 0,
         "top": 90,
@@ -98,9 +106,7 @@
         "height": 40,
         "direction": "row",
         "wrap": true,
-        "gap": 4,
         "padding": 2,
-        "overflow": "hidden",
         "children": [
           {
             "id": "ex-tag-1",
@@ -192,10 +198,21 @@
               "type": "text"
             }
           }
-        ]
+        ],
+        "gapX": 4,
+        "gapY": 4,
+        "columns": 6,
+        "autoSpan": false,
+        "maxSpan": 2,
+        "fixedColumns": 0,
+        "fixedRows": 0,
+        "itemWidth": 20,
+        "itemHeight": 8,
+        "layoutMode": "fixed",
+        "autoWidth": false
       },
       "printElementType": {
-        "type": "layoutContainer"
+        "type": "cell"
       }
     }
   ]

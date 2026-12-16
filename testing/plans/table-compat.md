@@ -8,7 +8,7 @@
 验收「表格单元格内的嵌套容器 + 行级结构」改动：
 
 - `packages/core/src/render/{types,data-binder,pagination-engine,html-generator,nested-render}.ts`
-- `packages/core/src/designer/plugins/{table,loop-container,layout-container}.ts`
+- `packages/core/src/designer/plugins/{table,cell}.ts`
 - `packages/core/src/designer/element-path.ts`
 - `packages/canvas/src/core/store.ts` 与表格/结构相关外壳
 
@@ -34,7 +34,7 @@
 | --- | --- | --- |
 | `health-report` | `demos/templates/template-health-report.json` | 含 6 个真实表格、无 children，验证存量输出逐字不变 |
 | `grid-sampling` | `demos/templates/template-table-grid-sampling.json` | 含 grid 行，覆盖 A3 的 grid 路径 |
-| `loop-capacity` | harness 生成 | 循环容器容量裁剪，覆盖 A2 |
+| `cell-capacity` | harness 生成 | 区块循环容量裁剪，覆盖 A2 |
 | `table-paging` | harness 生成（30 数据行） | 跨页切片，覆盖 A4 |
 | `cell-child` | harness 生成 | 单元格内子元素，覆盖 A5 |
 | `path-ops` | harness 生成 | 行增删/合并后路径解析，覆盖 A6 |
@@ -46,7 +46,7 @@
 | 编号 | 场景 | 判据（可度量） |
 | --- | --- | --- |
 | A1 | 无 children 的存量表格模板渲染 | 生成的 HTML 与基线逐字一致（基线由改动前的 core 构建产物生成，存于 `fixtures/baseline/`） |
-| A2 | 循环容器 children + 列表数据 | 模板通过 `validateTemplateJson`；HTML 中 `data-loop-index` 次数 = `min(list.length, capacity)`，capacity 由 harness 独立公式计算 |
+| A2 | 区块 children + 列表数据 | 模板通过 `validateTemplateJson`；HTML 中 `data-cell-index` 次数 = `min(list.length, capacity)`，capacity 由 harness 独立公式计算（与 core `computeCellCapacity` 同口径） |
 | A3 | grid 行单元格带 children | 渲染 HTML 不出现 grid 行 children 的标记文本 |
 | A4 | 30 行数据表格分页 | 各页 `table-slice` 的数据行区间并集恰好为 `[dataStart, renderRows.length)`，无重复、无丢失 |
 | A5 | 数据行单元格带 children | children 的标记文本出现在该单元格的 `<td>` 起止标签之间 |
@@ -90,7 +90,7 @@ npm run test:table-compat
 | 判据 | 实现能力 | 包内测试 |
 | --- | --- | --- |
 | A1 | 无 children 路径不变 | `packages/core/src/render/html-generator.test.ts` |
-| A2 | 循环容器 itemTemplate | `packages/core/src/render/__tests__/loop-container.test.ts` |
+| A2 | 区块循环渲染 | `packages/core/src/render/cell-render.test.ts`、`packages/core/src/designer/plugins/cell.test.ts` |
 | A3 | grid 行只渲染物理行 | `packages/core/src/designer/plugins/table-grid.ts` 相关用例 |
 | A4 | 表格切片与重复表头 | `packages/core/src/render/pagination-engine.test.ts` |
 | A5 | 单元格 children 渲染 | `packages/core/src/render/__tests__/nested-cell.test.ts` |
