@@ -511,9 +511,10 @@ export function renderDesignElement(
   hideHandles = false,
   path?: ElementPath,
   display?: string,
+  hideSelection = false,
 ) {
   const s = ctx.store
-  const selected = s.selectedIds.has(el.id)
+  const selected = !hideSelection && s.selectedIds.has(el.id)
   const previewed = s.previewIds.has(el.id)
   const designData = ctx.host.designData?.[0] ?? DEFAULT_DEMO_DATA
   const resolved = resolveDynamicDesignElement(el, designData)
@@ -533,13 +534,13 @@ export function renderDesignElement(
   const o = previewEl.options
   const zone = el.zone || 'content'
   const pathKey = path ? elementPathKey(path) : undefined
-  const pathSelected = pathKey !== undefined && s.nestedSelection !== null
+  const pathSelected = !hideSelection && pathKey !== undefined && s.nestedSelection !== null
     && elementPathKey(s.nestedSelection) === pathKey
   const renderNested = path && display !== undefined
     ? (element: RuntimeElement, childPath: ElementPath) => {
       const steps = childPath.steps.slice(path.steps.length)
       const childDisplay = steps.reduce(appendDisplayStep, display)
-      return renderDesignElement(ctx, element, true, childPath, childDisplay)
+      return renderDesignElement(ctx, element, true, childPath, childDisplay, hideSelection)
     }
     : undefined
   const children: unknown[] = [content(previewEl, true, {
@@ -563,15 +564,21 @@ export function renderDesignElement(
   }
   // Vue 3 轨 BaseElement：拖拽中元素变淡（.drag-ghost）并叠加虚线副本框（.drag-preview）
   if (s.draggingIds.has(el.id)) children.push(h('div', { class: 'drag-preview' }))
-  if (selected && !hideHandles) {
+  // 嵌套选中的子元素同样出缩放手柄（小画布/主画布按路径拖拽缩放）
+  const nestedSelected = pathSelected && !!path && path.steps.length > 0
+  if ((selected && !hideHandles) || nestedSelected) {
     children.push(h('div', { class: 'resize-handles' }, RESIZE_POINTS.map((p: string) => h('div', {
       class: `resize-handle handle-${p}`,
       dataset: { point: p, elId: el.id },
-      onMousedown: (ev: Event) => ctx.fire('resize-start', { event: ev as MouseEvent, id: el.id, point: p }),
+      onMousedown: (ev: Event) => nestedSelected && path
+        ? ctx.fire('nested-resize-start', { event: ev as MouseEvent, id: el.id, point: p, path, pathKey })
+        : ctx.fire('resize-start', { event: ev as MouseEvent, id: el.id, point: p }),
     }))))
-    children.push(h('div', { class: 'selected-indicator' }, [
-      h('div', { class: 'position-label', text: positionLabel(o) }),
-    ]))
+    if (selected && !hideHandles) {
+      children.push(h('div', { class: 'selected-indicator' }, [
+        h('div', { class: 'position-label', text: positionLabel(o) }),
+      ]))
+    }
   }
   return h('div', {
     class: [

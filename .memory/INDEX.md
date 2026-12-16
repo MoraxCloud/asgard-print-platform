@@ -9,6 +9,14 @@
 
 ## 最近 7 天
 
+### 2026-12-16 21:20 (deepseek)
+- 区块小画布改为双击区块打开（单击不再打开）；打开时 resetSelection 清空主画布选中态，浮层打开期间主画布隐藏选中态（hideSelection），选中项只在浮层内高亮；双击嵌套区块同样打开其小画布。
+- 证据：`print-designer.ts`（dblEditElement/dblEditElementAtPath/openCellCanvas/canvasUi）、`elements.ts`（hideSelection 参数）、`canvas.ts`（CanvasUI.hideSelection）；单测 `cell-canvas.spec.ts` 10/10、canvas 700/700、build、table-compat --suite=all 全绿，真实 Chromium 验证打开后 selectedIds=[]、主画布 selected=0、浮层 selected=1。
+
+### 2026-12-16 21:08 (deepseek)
+- 修复小画布/嵌套选中不可编辑：属性台内置字段改为按 nestedSelection 路径写回、表达式回写同步嵌套路径；嵌套选中子元素渲染缩放手柄并接入 nested-resize-start（按小画布缩放换算）；方向键微移/尺寸调节支持嵌套选择。
+- 证据：`property-panel.ts`、`print-designer.ts`、`elements.ts`、`store.ts`；单测 `cell-canvas.spec.ts` 8/8、canvas 698/698、build、table-compat --suite=all 全绿，真实 Chromium 验证手柄缩放与属性台宽高写回。
+
 ### 2026-12-16 20:52 (deepseek)
 - 新增区块（cell）小画布浮层：单击区块打开非模态悬浮小画布（可关闭、Esc 关闭），展示子元素并可拖动布局；素材/字段仅拖入小画布内才加入区块（越界拒绝），主画布直接拖到区块不再加入子元素；小画布内拖动按小画布缩放换算 mm 并同步主画布副本。
 - 证据：`packages/canvas/src/shell/cell-canvas.ts`、`packages/canvas/src/print-designer.ts`（点击打开/关闭、onCellCanvasDrop、cellContainerPathAtDrop、嵌套拖拽 pxPerMm）、`packages/core/src/styles/designer.css`（cell-canvas-* 令牌样式）、三语 `cellCanvas.k1-k4`；单测 `cell-canvas.spec.ts` 6/6、core 2036/2036、canvas 696/696、build、table-compat --suite=all 全绿，真实 Chromium 验证浮层可打开/关闭、左栏可命中、画布内落点加入、主画布落点拦截。

@@ -157,7 +157,12 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
   const s = ctx.store
   const o = el.options
   const type = el.printElementType.type
-  const patch = (p: Record<string, unknown>) => s.updateElement(el.id, p as never)
+  const patch = (p: Record<string, unknown>) => {
+    // 嵌套选中（区块/表格单元格子元素）按路径原位写回，否则顶层 updateElement 找不到目标
+    const path = s.resolveSelection() ? s.nestedSelection : null
+    if (path) s.updateElementAtPath(path, p as never)
+    else s.updateElement(el.id, p as never)
+  }
   // 统一注册表派生：插件可通过 propertyGroup 复用内置属性分组，也可覆盖内置分组
   const propertyGroup = getElementPropertyGroup(type)
   const isText = propertyGroup === 'text'

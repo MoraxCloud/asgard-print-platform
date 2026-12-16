@@ -880,6 +880,20 @@ export class DesignerStore {
    * 300ms 内的连按算一次历史会话。
    */
   moveSelected(dx: number, dy: number) {
+    if (this.nestedSelection) {
+      const resolved = this.resolvePath(this.nestedSelection)
+      if (!resolved || resolved.element.options.locked) return
+      if (!this.moveSessionActive) {
+        this.moveSessionActive = true
+        this.recordHistory()
+      }
+      resolved.element.options.left += dx
+      resolved.element.options.top += dy
+      if (this.moveTimer) clearTimeout(this.moveTimer)
+      this.moveTimer = setTimeout(() => { this.moveSessionActive = false; this.moveTimer = null }, 300)
+      this.emit()
+      return
+    }
     const movable = this.selectedElements.filter(e => !e.options.locked)
     if (!movable.length) return
     if (!this.moveSessionActive) {
@@ -897,6 +911,22 @@ export class DesignerStore {
 
   /** 键盘批量调节选中元素尺寸（跳过锁定元素，表格自动按比例同步矩阵，300ms 内连按合并为独立历史会话） */
   resizeSelected(dw: number, dh: number, minW = 3.5, minH = 3.5) {
+    if (this.nestedSelection) {
+      const resolved = this.resolvePath(this.nestedSelection)
+      if (!resolved || resolved.element.options.locked) return
+      if (!this.resizeSessionActive) {
+        this.resizeSessionActive = true
+        this.recordHistory()
+      }
+      const el = resolved.element
+      if (dw !== 0) el.options.width = Math.max(minW, el.options.width + dw)
+      if (dh !== 0) el.options.height = Math.max(minH, el.options.height + dh)
+      projectAutoWidth(el)
+      if (this.resizeTimer) clearTimeout(this.resizeTimer)
+      this.resizeTimer = setTimeout(() => { this.resizeSessionActive = false; this.resizeTimer = null }, 300)
+      this.emit()
+      return
+    }
     const resizable = this.selectedElements.filter(e => !e.options.locked)
     if (!resizable.length) return
     if (!this.resizeSessionActive) {

@@ -2,6 +2,7 @@
 // 区块小画布浮层：点击区块打开/手动关闭、仅画布内落点加入区块、主画布直接拖入区块被拦截、画布内拖动按缩放换算。
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { elementPathKey } from '@worm-print-platform/core'
+import type { ElementPath } from '@worm-print-platform/core'
 import { mmToPx } from '@worm-print-platform/core/designer'
 import type { ElementType, RuntimeElement } from '@worm-print-platform/core/designer'
 import { DesignerStore } from '../../core/store'
@@ -66,6 +67,16 @@ function dropEvent(data: { elementType?: string; fieldKey?: string; clientX: num
   return ev
 }
 
+async function doubleClickCell(root: ShadowRoot, cellId: string, x: number, y: number) {
+  const node = root.querySelector<HTMLElement>(`[data-el-id="${cellId}"]`)!
+  for (let i = 0; i < 2; i++) {
+    node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: x, clientY: y }))
+    window.dispatchEvent(new MouseEvent('mouseup', { button: 0, clientX: x, clientY: y }))
+  }
+  await frame()
+  await frame()
+}
+
 beforeEach(stubStorage)
 afterEach(() => document.body.replaceChildren())
 
@@ -79,15 +90,11 @@ describe('区块小画布浮层', () => {
     })!
     store.emit()
     await frame()
-    const cellNode = root.querySelector<HTMLElement>(`[data-el-id="${cell.id}"]`)!
-    cellNode.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 100, clientY: 100 }))
-    window.dispatchEvent(new MouseEvent('mouseup', { button: 0, clientX: 100, clientY: 100 }))
-    await frame()
-    await frame()
+    await doubleClickCell(root, cell.id, 100, 100)
     return { root, store, cell, child }
   }
 
-  it('单击区块打开悬浮小画布，展示子元素与关闭按钮', async () => {
+  it('双击区块打开悬浮小画布，展示子元素与关闭按钮', async () => {
     const { root, child } = await openCellWithChild()
     const overlay = root.querySelector<HTMLElement>('.cell-canvas-overlay')
     expect(overlay).not.toBeNull()
@@ -98,6 +105,37 @@ describe('区块小画布浮层', () => {
     expect(nested).not.toBeNull()
     expect(parseFloat(nested!.style.left)).toBeCloseTo(10, 5)
     expect(overlay!.querySelector('.cell-canvas-dialog .pd-close')).not.toBeNull()
+  })
+
+  it('单击区块不打开小画布', async () => {
+    const { root, store } = await mountDesigner()
+    const cell = store.addElement('cell' as ElementType, { left: 10, top: 10, width: 60, height: 30 })
+    store.emit()
+    await frame()
+    const node = root.querySelector<HTMLElement>(`[data-el-id="${cell.id}"]`)!
+    node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 50, clientY: 50 }))
+    window.dispatchEvent(new MouseEvent('mouseup', { button: 0, clientX: 50, clientY: 50 }))
+    await frame()
+    await frame()
+    expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
+  })
+
+  it('打开后选中项只在浮层内体现，主画布不显示选中态', async () => {
+    const { root, store, child } = await openCellWithChild()
+    expect([...store.selectedIds]).toEqual([])
+    expect(store.nestedSelection).toBeNull()
+    // 在浮层中单击子元素
+    const surface = root.querySelector<HTMLElement>('[data-cell-canvas-surface]')!
+    const nested = surface.querySelector<HTMLElement>(`[data-el-id="${child.id}"]`)!
+    nested.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 50, clientY: 50 }))
+    window.dispatchEvent(new MouseEvent('mouseup', { button: 0, clientX: 50, clientY: 50 }))
+    await frame()
+    await frame()
+    expect(store.nestedSelection).not.toBeNull()
+    expect(root.querySelector('.canvas-area .print-element.selected')).toBeNull()
+    const mini = root.querySelector<HTMLElement>('[data-cell-canvas-surface]')!
+      .querySelector<HTMLElement>(`[data-el-id="${child.id}"]`)!
+    expect(mini.classList.contains('selected')).toBe(true)
   })
 
   it('点击关闭按钮手动关闭浮层', async () => {
@@ -112,11 +150,7 @@ describe('区块小画布浮层', () => {
     const cell = store.addElement('cell' as ElementType, { left: 10, top: 10, width: 60, height: 30 })
     store.emit()
     await frame()
-    const cellNode = root.querySelector<HTMLElement>(`[data-el-id="${cell.id}"]`)!
-    cellNode.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 50, clientY: 50 }))
-    window.dispatchEvent(new MouseEvent('mouseup', { button: 0, clientX: 50, clientY: 50 }))
-    await frame()
-    await frame()
+    await doubleClickCell(root, cell.id, 50, 50)
     const hint = root.querySelector<HTMLElement>('.cell-canvas-hint')
     expect(hint).not.toBeNull()
     expect((hint!.textContent ?? '').trim().length).toBeGreaterThan(0)
@@ -170,5 +204,48 @@ describe('区块小画布浮层', () => {
     const childOptions = cellChildren(store, cell.id)[0]!.options
     expect(childOptions.left).toBeCloseTo(15, 5)
     expect(childOptions.top).toBeCloseTo(10, 5)
+  })
+
+  it('小画布选中子元素可通过属性台修改尺寸', async () => {
+    const { root, store, cell, child } = await openCellWithChild()
+    const path: ElementPath = { rootId: cell.id, steps: [{ relation: 'children', id: child.id }] }
+    store.setNestedSelection(path)
+    store.emit()
+    await frame()
+    const field = root.querySelector<HTMLElement>('[data-prop-key="ps-width"]')
+    expect(field).not.toBeNull()
+    const input = field!.querySelector<HTMLInputElement>('input')!
+    input.value = '30'
+    input.dispatchEvent(new Event('change'))
+    await frame()
+    expect(store.resolvePath(path)!.element.options.width).toBeCloseTo(30, 5)
+  })
+
+  it('小画布内选中子元素可拖拽手柄调整大小', async () => {
+    const { root, store, cell, child } = await openCellWithChild()
+    const path: ElementPath = { rootId: cell.id, steps: [{ relation: 'children', id: child.id }] }
+    store.setNestedSelection(path)
+    store.emit()
+    await frame()
+    await frame()
+    const surface = root.querySelector<HTMLElement>('[data-cell-canvas-surface]')!
+    const nested = surface.querySelector<HTMLElement>(`[data-el-id="${child.id}"]`)!
+    const handle = nested.querySelector<HTMLElement>('.handle-se')
+    expect(handle).not.toBeNull()
+    const width0 = child.options.width!
+    const height0 = child.options.height!
+    const scale = Number(surface.dataset.cellCanvasScale)
+    const pxPerMm = scale * mmToPx(1)
+    handle!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
+    const dx = 10 * pxPerMm
+    const dy = 5 * pxPerMm
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 10 + dx, clientY: 10 + dy }))
+    const key = elementPathKey(path)
+    expect(store.nestedLiveOptions(key)!.width).toBeCloseTo(width0 + 10, 5)
+    expect(store.nestedLiveOptions(key)!.height).toBeCloseTo(height0 + 5, 5)
+    window.dispatchEvent(new MouseEvent('mouseup', { clientX: 10 + dx, clientY: 10 + dy }))
+    await frame()
+    expect(store.resolvePath(path)!.element.options.width).toBeCloseTo(width0 + 10, 5)
+    expect(store.resolvePath(path)!.element.options.height).toBeCloseTo(height0 + 5, 5)
   })
 })

@@ -19,6 +19,8 @@ export interface CanvasUI {
   zoneResizing: 'header' | 'footer' | null
   scrollX: number
   scrollY: number
+  /** 小画布浮层打开时隐藏主画布选中态（选中项只在浮层内高亮） */
+  hideSelection?: boolean
 }
 
 /** 三区矩形（mm，纸面坐标系）：上边距→页眉→内容→页脚→下边距（同 CanvasPaper.zoneRectsMM） */
@@ -89,14 +91,16 @@ function zoneLayer(ctx: ShellCtx, ui: CanvasUI, zone: 'header' | 'content' | 'fo
   paper: { width: number; height: number }) {
   const s = ctx.store
   const children: unknown[] = []
+  const hideSelection = ui.hideSelection === true
   if (zone !== 'content') children.push(h('span', { class: 'zone-label', text: zone === 'header' ? tr(ctx, 'canvas.k11') : tr(ctx, 'canvas.k12') }))
-  const selectedInZone = els.filter(el => s.selectedIds.has(el.id) && !el.options.locked)
+  const selectedInZone = hideSelection ? [] : els.filter(el => s.selectedIds.has(el.id) && !el.options.locked)
   const selectedInZoneIds = new Set(selectedInZone.map(e => e.id))
   const hasMultiBox = selectedInZone.length >= 2
   children.push(...els.map((el, i) => renderDesignElement(
     ctx, el, hasMultiBox && selectedInZoneIds.has(el.id),
     { rootId: el.id, steps: [] },
     zone === 'content' ? `elements[${i}]` : `${zone}.elements[${i}]`,
+    hideSelection,
   )))
   if (hasMultiBox) {
     const unionBox = computeUnionRect(selectedInZone.map(e => e.options))
