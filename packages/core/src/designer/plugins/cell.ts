@@ -1,4 +1,4 @@
-// 单元（cell）：统一基础容器。一种元素同时具备——多元素承载、循环（横/纵）、
+// 区块（cell）：统一基础容器。一种元素同时具备——多元素承载、循环（横/纵）、
 // 嵌套、流式排布（复用 flowList 口径）与单向动态宽度（复用 auto-width 口径）。
 //
 // 算法全部为无 DOM 纯函数，浏览器 / render / client 三端同构复用。
@@ -39,7 +39,7 @@ export interface CellFlowConfig {
 }
 
 /**
- * 占位式排布（复用 flowList 口径）：单元按顺序吃列位，当前行剩余不足放整项时
+ * 占位式排布（复用 flowList 口径）：区块按顺序吃列位，当前行剩余不足放整项时
  * 整项下移，不拆项。`column` 方向一项一行。
  */
 export function layoutCellChildren(sizes: CellSize[], cfg: CellFlowConfig): CellPlacement[] {
@@ -148,11 +148,11 @@ export const CELL_PLUGIN = defineElementPlugin({
   version: '1.0.0',
   kinds: [{
     type: 'cell',
-    label: '单元',
+    label: '区块',
     capabilities: {
       zoneAllowed: true,
       acceptsElementBorder: true,
-      title: '单元',
+      title: '区块',
       defaultOptions: () => ({
         left: 7, top: 17.6, width: 60, height: 30,
         direction: 'row', columns: 4, gapX: 1, gapY: 1,

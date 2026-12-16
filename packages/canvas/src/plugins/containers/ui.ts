@@ -241,7 +241,7 @@ export const LOOP_CONTAINER_UI: ElementUI = {
   locales: { 'zh-CN': { ...LOCALES['zh-CN'] }, 'en-US': { ...LOCALES['en-US'] }, 'th-TH': { ...LOCALES['th-TH'] } },
 }
 
-/** 单元（cell）：统一容器。属性台覆盖五项能力；容量提示复用 core 同一算法。 */
+/** 区块（cell）：统一容器。属性台覆盖五项能力；容量提示复用 core 同一算法。 */
 export const CELL_UI: ElementUI = {
   types: ['cell'],
   renderCanvas: () => canvasBox('layout'),
@@ -273,7 +273,7 @@ export const CELL_UI: ElementUI = {
   locales: { 'zh-CN': { ...LOCALES['zh-CN'] }, 'en-US': { ...LOCALES['en-US'] }, 'th-TH': { ...LOCALES['th-TH'] } },
 }
 
-/** HTML 单元（htmlDiv）：行为与 HTML div 一致，属性台提供 HTML 片段表达式入口。 */
+/** HTML 盒子（htmlDiv）：行为与 HTML div 一致，属性台提供 HTML 片段表达式入口。 */
 export const HTML_DIV_UI: ElementUI = {
   types: ['htmlDiv'],
   renderCanvas: () => canvasBox('layout'),

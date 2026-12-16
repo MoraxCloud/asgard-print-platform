@@ -3,11 +3,11 @@ export const CONTAINER_LEAF_TYPES = [
   'checkboxLabel', 'hline', 'vline', 'rect', 'oval',
 ] as const
 export type ContainerLeafType = (typeof CONTAINER_LEAF_TYPES)[number]
-/** 表格单元格：叶子 + 循环容器 + 新单元（cell） */
+/** 表格单元格：叶子 + 循环容器 + 新区块（cell） */
 export const TABLE_CELL_CHILD_TYPES = [...CONTAINER_LEAF_TYPES, 'loopContainer', 'cell'] as const
 export const LAYOUT_CONTAINER_CHILD_TYPES = [...CONTAINER_LEAF_TYPES, 'loopContainer', 'cell'] as const
 export const LOOP_ITEM_CHILD_TYPES = [...CONTAINER_LEAF_TYPES] as const
-/** 单元（cell）自身：叶子 + 可再嵌 cell（临时深度上限 2），与旧容器平级 */
+/** 区块（cell）自身：叶子 + 可再嵌 cell（临时深度上限 2），与旧容器平级 */
 export const CELL_CHILD_TYPES = [...CONTAINER_LEAF_TYPES, 'cell'] as const
 export type ContainerHost = 'cell' | 'layout' | 'loopItem'
 

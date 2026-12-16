@@ -1,4 +1,4 @@
-// 单元（cell）统一容器设计（2026-12-16-cell-unified-container-design.md）的 TDD 可行性尖刺。
+// 区块（cell）统一容器设计（2026-12-16-cell-unified-container-design.md）的 TDD 可行性尖刺。
 //
 // 目的：在动手推翻现有容器布局前，用可执行断言验证设计 §5 的核心口径自洽，
 // 且能直接复用现有 helper（settleAutoWidthMm / estimateTextWidthMm /

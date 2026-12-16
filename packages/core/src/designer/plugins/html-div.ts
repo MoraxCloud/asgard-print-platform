@@ -1,4 +1,4 @@
-// HTML 单元（htmlDiv）：一个行为特性与 HTML <div> 一致的元素。
+// HTML 盒子（htmlDiv）：一个行为特性与 HTML <div> 一致的元素。
 //
 // 块级、标准盒模型、正常文档流、内容自然撑开、可嵌任意标签；options.formatter
 // 承载 HTML 片段（通用绑定对 {字段} 表达式求值后原样注入，不转义）。三端同源。
@@ -43,15 +43,15 @@ export const HTML_DIV_PLUGIN = defineElementPlugin({
   version: '1.0.0',
   kinds: [{
     type: 'htmlDiv',
-    label: 'HTML 单元',
+    label: 'HTML 盒子',
     capabilities: {
       zoneAllowed: true,
       acceptsElementBorder: false,
       fixedHeight: false,
-      title: 'HTML 单元',
+      title: 'HTML 盒子',
       defaultOptions: () => ({
         left: 7, top: 17.6, width: 60, height: 0,
-        formatter: '<div>HTML 单元</div>',
+        formatter: '<div>HTML 盒子</div>',
         overflow: 'hidden', padding: 0,
       } as Partial<ElementOptions>),
     },

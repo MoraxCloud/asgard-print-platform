@@ -34,8 +34,8 @@ const RAW: Array<Omit<ElementKindInfo, 'blocked'> & { type: BuiltinElementType |
   { type: 'pageNumber', requiredOptionKeys: ['left', 'top', 'width', 'height'], notes: '页码变量到分页最终趟才求值，写 {pageIndex}/{totalPages}（core data-binder.ts:344）' },
   { type: 'layoutContainer', requiredOptionKeys: ['left', 'top', 'width', 'height'], notes: '[deprecated，用 cell] 布局容器：children 为容器内子元素，按 direction/wrap/gap 流式排布；存量模板保留可读' },
   { type: 'loopContainer', requiredOptionKeys: ['left', 'top', 'width', 'height', 'itemTemplate'], notes: '[deprecated，用 cell] 循环容器：itemTemplate 为逐项模板，按 dataSource 列表逐项绑定并按容量切分；存量模板保留可读' },
-  { type: 'cell', requiredOptionKeys: ['left', 'top', 'width', 'height'], notes: '单元（统一容器）：children 为子元素容器；dataSource 存在即按列表循环（direction=row/column 横/纵），无数据时按 fixedColumns×fixedRows 渲染占位；复用 flowColumns/style 流式排布；autoWidth 单向按内容结算宽（受 maxWidth 封顶）；children 可再嵌 cell，临时深度上限 2' },
-  { type: 'htmlDiv', requiredOptionKeys: ['left', 'top', 'width', 'height'], notes: 'HTML 单元：formatter 为 HTML 片段，行为与 HTML <div> 一致（块级、标准盒模型、正常流、内容自然撑开），{字段} 表达式求值后原样注入；非 AI 生成面' },
+  { type: 'cell', requiredOptionKeys: ['left', 'top', 'width', 'height'], notes: '区块（统一容器）：children 为子元素容器；dataSource 存在即按列表循环（direction=row/column 横/纵），无数据时按 fixedColumns×fixedRows 渲染占位；复用 flowColumns/style 流式排布；autoWidth 单向按内容结算宽（受 maxWidth 封顶）；children 可再嵌 cell，临时深度上限 2' },
+  { type: 'htmlDiv', requiredOptionKeys: ['left', 'top', 'width', 'height'], notes: 'HTML 盒子：formatter 为 HTML 片段，行为与 HTML <div> 一致（块级、标准盒模型、正常流、内容自然撑开），{字段} 表达式求值后原样注入；非 AI 生成面' },
   // 扩展元素种类（如 ECharts 图表）由插件描述符提供，getElementKinds() 按注册态叠加
 ]
 

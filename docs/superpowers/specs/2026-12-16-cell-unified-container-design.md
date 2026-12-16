@@ -1,4 +1,4 @@
-# 单元（cell）统一容器设计
+# 区块（cell）统一容器设计
 
 日期：2026-12-16
 状态：owner 已确认 O1–O4 并追加 HTML div 元素；进入正式实现
@@ -8,10 +8,10 @@
 
 ## 0. 命名
 
-- 中文名：**单元**（全称「单元容器」）。
+- 中文名：**区块**（全称「区块容器」）。
 - 类型名：`cell`。
 - 命名理由：
-  - `cell` 直译为「单元」，短、可组合（「嵌套单元」「循环单元」读得通）。
+  - 「区块」短、可组合（「嵌套区块」「循环区块」读得通），排版语境下用户有直觉。
   - **不用「单元格」**：那是表格内 `TableCell` 的既有中文名，会和本概念混淆。
   - 不用「容器」单独命名：仓内已有 `layoutContainer`/`loopContainer`，统一后它们都收敛成 `cell`，不再保留。
 
@@ -33,14 +33,14 @@ owner 明确要求推翻当前容器布局。现状盘点（master `b961dcf` 之
 2. 以 `cell` 一种类型取代 `layoutContainer` / `loopContainer` / `TableCell.children` 三套模型；新模板只写 `cell`。
 3. 循环支持横向与纵向；嵌套有固定深度上限；排布复用现有 `flowList` 的列数、跨列、间距、占位换行、`fixed/dynamic` 与分页口径。
 4. 动态宽度复用 `auto-width.ts` 的结算公式与 `estimateTextWidthMm` 估算口径，三端（浏览器/render/client）同构。
-5. 无数据时仍按固定数量渲染单元（保留上一轮「固定列出」要求，见开放项 O1）。
+5. 无数据时仍按固定数量渲染区块（保留上一轮「固定列出」要求，见开放项 O1）。
 6. 旧模板可迁移；迁移前后出纸结果一致。
 
 **非目标**
 
 - 不保留 `layoutContainer` / `loopContainer` 作为独立类型（它们收敛为 `cell` 的能力配置）。
 - 不在一期做单元格 `TableCell` 与 `cell` 的彻底合并（表格格子仍是 `TableCell`，但允许其 `children` 中出现 `cell`）。
-- 不做任意深度递归；不做单元内脚本/样式。
+- 不做任意深度递归；不做区块内脚本/样式。
 - 不新增第三方依赖；不破坏 `core → plugin-kit → canvas → 宿主` 分层。
 
 **反目标**
@@ -96,7 +96,7 @@ type CellChild = LeafElement | CellElement   // CellElement 即 type:'cell'
 
 owner 追加：「增加一个 HTML 的 div 元素，行为特性与 HTML 一致」。
 
-- 中文名：**HTML 单元**（类型 `htmlDiv`），与 `cell` 平级的页面顶层元素。
+- 中文名：**HTML 盒子**（类型 `htmlDiv`），与 `cell` 平级的页面顶层元素。
 - 语义：`options.html`（原始 HTML 片段）原样注入一个真实 `<div>`，遵循标准 HTML/CSS 盒模型行为——块级流、正常文档流、宽高/内外边距由 CSS 决定、内容自然撑开、可嵌任意标签。
 - 与现有 `html` 元素的区别：现有 `html`（`case 'html'`）是「数据绑定后的一段裸 HTML 字符串」；`htmlDiv` 明确是「一个 div 容器元素」，行为与浏览器 `<div>` 一致（块级、盒模型、正常流），不是任意标记注入面。
 - 数据绑定：`html` 支持 `{字段}` 表达式按数据求值（`bindElement` 现有语义）；三端（浏览器/render/client）同源输出。
@@ -109,14 +109,14 @@ owner 追加：「增加一个 HTML 的 div 元素，行为特性与 HTML 一致
 ```text
 1) 内容绑定：repeat 存在 → 逐项克隆 children 并绑定；否则绑定一份 children
 2) 自然宽结算：autoWidth=true → 由内容自然宽算出 width；否则用作者 width
-3) 排布：direction/columns/gapX/gapY/autoSpan → 得到每个单元/子元素的 (left, top, span)
+3) 排布：direction/columns/gapX/gapY/autoSpan → 得到每个区块/子元素的 (left, top, span)
 4) 高度与分页：layoutMode=fixed → 固定高裁切；dynamic → 按行分页
 5) 渲染：递归输出 children（含嵌套 cell）
 ```
 
 ## 5. 核心算法（纯函数，无 DOM）
 
-### 5.1 单元自然宽（动态宽度）
+### 5.1 区块自然宽（动态宽度）
 
 复用 `settleAutoWidthMm` 与 `estimateTextWidthMm`，与文本同源：
 

@@ -11,7 +11,7 @@ export const elementTypeSchema = z.enum([
   'barcode', 'qrcode', 'html', 'pageNumber',
   // 容器类型：子元素递归校验，固定深度上限由 MAX_NESTED_DEPTH 统一约束
   'layoutContainer', 'loopContainer',
-  // cell（单元）统一容器 + htmlDiv（HTML 单元）：2026-12-16 新方向
+  // cell（区块）统一容器 + htmlDiv（HTML 盒子）：2026-12-16 新方向
   'cell', 'htmlDiv',
 ])
 

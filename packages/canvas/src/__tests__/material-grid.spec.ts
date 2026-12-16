@@ -56,7 +56,7 @@ describe('print-designer 素材台两列栅格（对照 Vue 3 轨）', () => {
     const wide = cards
       .filter(card => card.classList.contains('material-card--wide'))
       .map(card => card.querySelector('.material-label')?.textContent)
-    expect(wide).toEqual(['流式列表', 'HTML 单元', '布局容器', '循环容器'])
+    expect(wide).toEqual(['流式列表', 'HTML 盒子', '布局容器', '循环容器'])
     expect(root.querySelector('[data-test="material-flowList"]')!.classList.contains('material-card--wide')).toBe(true)
     expect(root.querySelector('[data-test="material-checkboxLabel"]')!.querySelector('.material-label')?.textContent).toBe('复选框')
     expect(root.querySelector('[data-test="material-checkboxLabel"]')!.classList.contains('material-card--wide')).toBe(false)

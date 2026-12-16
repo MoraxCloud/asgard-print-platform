@@ -89,7 +89,7 @@ describe('cell 端到端渲染', () => {
 })
 
 describe('htmlDiv 端到端渲染', () => {
-  it('HTML 单元：formatter 求值后作为 div 内容原样注入', () => {
+  it('HTML 盒子：formatter 求值后作为 div 内容原样注入', () => {
     const html = render([{
       id: 'h1', type: 'htmlDiv',
       options: { left: 10, top: 10, width: 60, height: 0, formatter: '<p>{name}</p>' },

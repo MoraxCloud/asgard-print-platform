@@ -16,14 +16,14 @@ afterEach(() => resetBuiltinContainerPlugins())
 describe('cell 插件：注册与能力', () => {
   it('注册能力位与默认选项', () => {
     ensureBuiltinContainerPlugins()
-    expect(getElementCapabilities('cell').title).toBe('单元')
+    expect(getElementCapabilities('cell').title).toBe('区块')
     const plugin = getElementPlugin('cell')
-    expect(plugin?.kind.label).toBe('单元')
+    expect(plugin?.kind.label).toBe('区块')
     expect(plugin?.render?.html).toBeTypeOf('function')
   })
-  it('htmlDiv 注册为 HTML 单元', () => {
+  it('htmlDiv 注册为 HTML 盒子', () => {
     ensureBuiltinContainerPlugins()
-    expect(getElementCapabilities('htmlDiv').title).toBe('HTML 单元')
+    expect(getElementCapabilities('htmlDiv').title).toBe('HTML 盒子')
     expect(getElementPlugin('htmlDiv')?.render?.html).toBeTypeOf('function')
   })
 })
