@@ -14,7 +14,7 @@ export interface ElementKindInfo {
 }
 
 /** 容器类型：由 core 内置容器插件注册，但属于契约里的固定类型 */
-type ContainerElementType = 'layoutContainer' | 'loopContainer'
+type ContainerElementType = 'layoutContainer' | 'loopContainer' | 'cell' | 'htmlDiv'
 
 /** 主体内置类型的说明文字：唯一的静态清单，注册态由 getElementKinds 叠加 */
 const RAW: Array<Omit<ElementKindInfo, 'blocked'> & { type: BuiltinElementType | ContainerElementType }> = [
@@ -32,8 +32,10 @@ const RAW: Array<Omit<ElementKindInfo, 'blocked'> & { type: BuiltinElementType |
   { type: 'checkboxLabel', requiredOptionKeys: ['left', 'top', 'width', 'height'], notes: '单类型兼容纯方框与带标签：formatter 为空时按尺寸策略落方框；checked 支持布尔或表达式，checkedStyle 取 check/cross/fill；方框边长由 checkboxSizeMode（height/fontSize）或显式 checkboxSize 决定；borderWidth/borders 是元素边框（同文本），方框边框走 boxBorderWidth/boxBorderStyle/boxBorderColor，方框背景走 boxBackgroundColor；textFit 仅 clip/shrink；autoWidth 开启且标签非空后 maxWidth 为元素总宽上限，内容超出单行裁剪；空标签不参与' },
   { type: 'html', requiredOptionKeys: ['left', 'top', 'width', 'height'], notes: '可注入任意标记，AI 生成面封禁' },
   { type: 'pageNumber', requiredOptionKeys: ['left', 'top', 'width', 'height'], notes: '页码变量到分页最终趟才求值，写 {pageIndex}/{totalPages}（core data-binder.ts:344）' },
-  { type: 'layoutContainer', requiredOptionKeys: ['left', 'top', 'width', 'height'], notes: '布局容器：children 为容器内子元素，按 direction/wrap/gap 流式排布；嵌套深度有固定上限' },
-  { type: 'loopContainer', requiredOptionKeys: ['left', 'top', 'width', 'height', 'itemTemplate'], notes: '循环容器：itemTemplate 为逐项模板，按 dataSource 列表逐项绑定并按容量切分；记录网格不支持子树' },
+  { type: 'layoutContainer', requiredOptionKeys: ['left', 'top', 'width', 'height'], notes: '[deprecated，用 cell] 布局容器：children 为容器内子元素，按 direction/wrap/gap 流式排布；存量模板保留可读' },
+  { type: 'loopContainer', requiredOptionKeys: ['left', 'top', 'width', 'height', 'itemTemplate'], notes: '[deprecated，用 cell] 循环容器：itemTemplate 为逐项模板，按 dataSource 列表逐项绑定并按容量切分；存量模板保留可读' },
+  { type: 'cell', requiredOptionKeys: ['left', 'top', 'width', 'height'], notes: '单元（统一容器）：children 为子元素容器；dataSource 存在即按列表循环（direction=row/column 横/纵），无数据时按 fixedColumns×fixedRows 渲染占位；复用 flowColumns/style 流式排布；autoWidth 单向按内容结算宽（受 maxWidth 封顶）；children 可再嵌 cell，临时深度上限 2' },
+  { type: 'htmlDiv', requiredOptionKeys: ['left', 'top', 'width', 'height'], notes: 'HTML 单元：formatter 为 HTML 片段，行为与 HTML <div> 一致（块级、标准盒模型、正常流、内容自然撑开），{字段} 表达式求值后原样注入；非 AI 生成面' },
   // 扩展元素种类（如 ECharts 图表）由插件描述符提供，getElementKinds() 按注册态叠加
 ]
 

@@ -16,6 +16,34 @@ describe('嵌套元素 schema', () => {
   it('声明了两种容器类型', () => {
     expect(elementTypeSchema.options).toEqual(expect.arrayContaining(['layoutContainer', 'loopContainer']))
   })
+  it('cell 与 htmlDiv 已登记为固定类型', () => {
+    expect(elementTypeSchema.options).toEqual(expect.arrayContaining(['cell', 'htmlDiv']))
+  })
+  it('cell 容器嵌套 cell（深度 2）合法', () => {
+    const t = page([el('c1', 'cell', { children: [
+      el('c2', 'cell', { children: [el('t1', 'text', { formatter: 'x' })] }),
+    ] })])
+    expect(templateDataSchema.safeParse(t).success).toBe(true)
+  })
+  it('cell 超过深度上限被拒绝', () => {
+    const t = page([el('c1', 'cell', { children: [
+      el('c2', 'cell', { children: [
+        el('c3', 'cell', { children: [el('t1', 'text', { formatter: 'x' })] }),
+      ] }),
+    ] })])
+    expect(templateDataSchema.safeParse(t).success).toBe(false)
+  })
+  it('htmlDiv 作为顶层元素合法', () => {
+    const t = page([el('h1', 'htmlDiv', { formatter: '<p>x</p>' })])
+    expect(templateDataSchema.safeParse(t).success).toBe(true)
+  })
+  it('cell 拥有 children 不触发语义错误', () => {
+    const t = page([el('c1', 'cell', { children: [el('t1', 'text', { formatter: 'x' })] })])
+    const errs = validateTemplateJson(t).issues
+      .filter((i) => i.level === 'error')
+      .filter((i) => i.message.includes('children') || i.message.includes('只有布局'))
+    expect(errs).toHaveLength(0)
+  })
   it('layout > loop > text 合法', () => {
     const t = page([el('l1', 'layoutContainer', { children: [
       el('l2', 'loopContainer', { itemTemplate: [el('t1', 'text', { formatter: 'x' })] }),

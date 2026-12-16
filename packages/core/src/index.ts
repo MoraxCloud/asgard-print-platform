@@ -254,6 +254,17 @@ export {
 export type { LoopCapacityInput } from './designer/plugins/loop-container.js'
 export { ensureBuiltinContainerPlugins } from './designer/plugins/builtin-containers.js'
 export { RUNTIME_OPTION_FIELDS, stripRuntimeOptionFields } from './designer/plugins/runtime-fields.js'
+export {
+  CELL_PLUGIN,
+  MAX_CELL_DEPTH,
+  layoutCellChildren,
+  computeCellCapacity,
+  cellPlaceholderCount,
+  resolveCellAutoWidthMm,
+} from './designer/plugins/cell.js'
+export type { CellSize, CellPlacement, CellFlowConfig, CellCapacityInput } from './designer/plugins/cell.js'
+export { HTML_DIV_PLUGIN, htmlDivBoxStyle } from './designer/plugins/html-div.js'
+export type { HtmlDivOptions } from './designer/plugins/html-div.js'
 
 // 导出插件注册表（浏览器侧导出 Excel/Word 等；状态同样挂在 globalThis 上跨 bundle 单实例）
 export {

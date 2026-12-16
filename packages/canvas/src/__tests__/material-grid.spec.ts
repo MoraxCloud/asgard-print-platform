@@ -52,11 +52,11 @@ describe('print-designer 素材台两列栅格（对照 Vue 3 轨）', () => {
   it('内置素材里「流式列表」文本较长独占整行，改短名后的「复选框」回到半行', async () => {
     const { root } = await mountDesigner()
     const cards = Array.from(root.querySelectorAll<HTMLElement>('.material-card'))
-    expect(cards).toHaveLength(14)
+    expect(cards).toHaveLength(16)
     const wide = cards
       .filter(card => card.classList.contains('material-card--wide'))
       .map(card => card.querySelector('.material-label')?.textContent)
-    expect(wide).toEqual(['流式列表', '布局容器', '循环容器'])
+    expect(wide).toEqual(['流式列表', 'HTML 单元', '布局容器', '循环容器'])
     expect(root.querySelector('[data-test="material-flowList"]')!.classList.contains('material-card--wide')).toBe(true)
     expect(root.querySelector('[data-test="material-checkboxLabel"]')!.querySelector('.material-label')?.textContent).toBe('复选框')
     expect(root.querySelector('[data-test="material-checkboxLabel"]')!.classList.contains('material-card--wide')).toBe(false)
@@ -70,6 +70,7 @@ describe('print-designer 素材台两列栅格（对照 Vue 3 轨）', () => {
     expect(labels.slice(labels.indexOf('表格'), labels.indexOf('表格') + 3)).toEqual(['表格', '长文', '流式列表'])
     expect(labels).not.toContain('HTML')
     expect(root.querySelector('[data-test="material-html"]')).toBeNull()
+    expect(root.querySelector('[data-test="material-htmlDiv"]')).not.toBeNull()
   })
 
   it('插件语言包未注册时不显示裸 key，回退到定义的 label', async () => {

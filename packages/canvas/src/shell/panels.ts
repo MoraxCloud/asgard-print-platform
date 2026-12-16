@@ -95,6 +95,8 @@ const MATERIAL_GROUP_BY_TYPE: Record<string, string> = {
   barChart: 'elementGroup.chart',
   layoutContainer: 'containers.group',
   loopContainer: 'containers.group',
+  cell: 'containers.group',
+  htmlDiv: 'containers.group',
 }
 
 function materialCard(type: string, label: string, icon: string, translatedLabel?: string) {

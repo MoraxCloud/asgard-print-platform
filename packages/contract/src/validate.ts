@@ -296,8 +296,9 @@ function validateContainerSemantics(template: TemplateInput, issues: OptionIssue
     if (type === 'loopContainer' && !Array.isArray(opts.itemTemplate)) {
       issues.push({ path: label, message: '循环容器缺少 itemTemplate', level: 'error' })
     }
-    if (type !== 'layoutContainer' && Array.isArray(opts.children) && opts.children.length > 0) {
-      issues.push({ path: label, message: '只有布局容器可以拥有 children', level: 'error' })
+    const childrenOwner = type === 'layoutContainer' || type === 'cell'
+    if (!childrenOwner && Array.isArray(opts.children) && opts.children.length > 0) {
+      issues.push({ path: label, message: '只有布局容器或单元可以拥有 children', level: 'error' })
     }
     if (type !== 'loopContainer' && Array.isArray(opts.itemTemplate)) {
       issues.push({ path: label, message: '只有循环容器可以拥有 itemTemplate', level: 'error' })

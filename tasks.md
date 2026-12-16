@@ -30,7 +30,7 @@ grid
 
 > 只记录**未完成**的工作，完成的直接删除，不留历史。
 > 设计依据、验证证据与历史快照在 `docs/superpowers/` 里，本文件只放"还要做什么"。
-> 最后更新：2026-12-14
+> 最后更新：2026-12-16
 
 ## 未完成任务
 
@@ -42,6 +42,18 @@ grid
 | 4 | 采样登记表的**最终模板**本身：字段位置、字号、格线按 PDF 对齐 | 定稿 §1、§13.3；`docs/print-template-requirements/sample-registration-form.pdf` | 设计定稿明确"不是最终模板"；A/B 已可用、C 未落地，是否等 C 再打磨由 owner 决定 |
 | 11 | 布局/循环容器（阶段二）：`layoutContainer` + `loopContainer`，固定项宽、可配换行、固定外框宽高 | [容器与嵌套统一设计](docs/superpowers/specs/2026-12-14-container-nesting-unified-design.md) §5.5–§5.6、§10.7 | 等 P3 的 `TableCell.children` 与 `ElementPath` 落地；再做 core 绑定/渲染、canvas 编辑态和动物类别验收 |
 | 12 | 可变长度文本：`checkboxLabel` 标签按内容自适应宽度（可设 `maxWidth`），`text` 元素宽度同样支持可变 | `docs/superpowers/specs/2026-12-12-checkbox-label-auto-width-design.md`（需把 `text` 宽度可变并入同一能力） | 先在 core 定测量/截断单一真源，再接 `checkboxLabel` 与 `text` 的三端渲染、属性台与契约 |
+
+### cell / htmlDiv 收尾（2026-12-16 实现检查）
+
+> 主体已实现并接入三端，core / contract / canvas 测试全绿（2050 / 167 / 685）；全部改动尚未提交。以下为未落地项。
+
+| 编号 | 任务 | 依据 | 下一步 |
+| --- | --- | --- | --- |
+| 13 | cell 动态分页：`layoutMode='dynamic'` 按行切片分页 | [单元统一容器设计](docs/superpowers/specs/2026-12-16-cell-unified-container-design.md) §5.5；`pagination-engine.ts` 无 `cell`/`layoutMode` 处理，现作为原子元素整体裁切 | 复用 `paginateFlowList`；完成后跑 `npm run test:pagination` + core 全量 |
+| 14 | 旧容器 → cell 迁移：`layoutContainer`/`loopContainer` 映射为等价 `cell` | 同上 §6；`designer/utils/migrate.ts` 无映射逻辑 | 先确认 owner O3「择期物理删除」是否意味着本期暂缓 |
+| 15 | cell 运行时深度校验接入 | 同上 §5.4；`container-rules.ts:22,42` 的 `cellDepthExceeded`/`getCellChildTypes` 仅有定义、无调用点 | 接设计器拖放与渲染路径；contract schema 层已有深度 2 兜底 |
+| 16 | cell 数据模型口径对齐 | 同上 §3 为嵌套 `repeat?: {...}`；`cell.ts:176-228` 用平铺 `dataSource`/`direction`/`wrap` 等字段 | 与 owner 确认以哪套为准，统一文档或实现 |
+| 17 | spike 常量同步 | 同上 §10 O2；`cell-feasibility.test.ts:65` 写 `MAX_CELL_DEPTH = 3`，与确认值 2 不符 | 改常量或标注为非生产投影 |
 
 ### 验收缺口
 

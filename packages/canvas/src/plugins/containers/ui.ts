@@ -29,6 +29,13 @@ const LOCALES = {
     'containers.itemGapX': '横向间隔',
     'containers.itemGapY': '纵向间隔',
     'containers.autoHeight': '自动高度',
+    'containers.columns': '列数',
+    'containers.autoSpan': '自动跨列',
+    'containers.maxSpan': '最大跨列',
+    'containers.fixedColumns': '固定列数',
+    'containers.fixedRows': '固定行数',
+    'containers.autoWidth': '动态宽度',
+    'containers.html': 'HTML 内容',
   },
   'en-US': {
     'containers.group': 'Containers',
@@ -49,6 +56,13 @@ const LOCALES = {
     'containers.itemGapX': 'Horizontal gap',
     'containers.itemGapY': 'Vertical gap',
     'containers.autoHeight': 'Auto height',
+    'containers.columns': 'Columns',
+    'containers.autoSpan': 'Auto span',
+    'containers.maxSpan': 'Max span',
+    'containers.fixedColumns': 'Fixed columns',
+    'containers.fixedRows': 'Fixed rows',
+    'containers.autoWidth': 'Auto width',
+    'containers.html': 'HTML content',
   },
   'th-TH': {
     'containers.group': 'คอนเทนเนอร์',
@@ -69,6 +83,13 @@ const LOCALES = {
     'containers.itemGapX': 'ระยะห่างแนวนอน',
     'containers.itemGapY': 'ระยะห่างแนวตั้ง',
     'containers.autoHeight': 'ความสูงอัตโนมัติ',
+    'containers.columns': 'คอลัมน์',
+    'containers.autoSpan': 'ขยายอัตโนมัติ',
+    'containers.maxSpan': 'ขยายสูงสุด',
+    'containers.fixedColumns': 'คอลัมน์คงที่',
+    'containers.fixedRows': 'แถวคงที่',
+    'containers.autoWidth': 'ความกว้างอัตโนมัติ',
+    'containers.html': 'เนื้อหา HTML',
   },
 } as const
 
@@ -220,6 +241,57 @@ export const LOOP_CONTAINER_UI: ElementUI = {
   locales: { 'zh-CN': { ...LOCALES['zh-CN'] }, 'en-US': { ...LOCALES['en-US'] }, 'th-TH': { ...LOCALES['th-TH'] } },
 }
 
+/** 单元（cell）：统一容器。属性台覆盖五项能力；容量提示复用 core 同一算法。 */
+export const CELL_UI: ElementUI = {
+  types: ['cell'],
+  renderCanvas: () => canvasBox('layout'),
+  renderProperty: (ctx) => {
+    const el = ctx.element
+    return rowsFragment([
+      selectRow(ctx, 'direction', 'containers.direction', [
+        ['row', 'containers.directionRow'],
+        ['column', 'containers.directionColumn'],
+      ]),
+      numberRow(ctx, 'columns', 'containers.columns', { min: 1, max: 12, step: 1 }),
+      numberRow(ctx, 'gapX', 'containers.itemGapX', { min: 0 }),
+      numberRow(ctx, 'gapY', 'containers.itemGapY', { min: 0 }),
+      boolRow(ctx, 'wrap', 'containers.wrap'),
+      boolRow(ctx, 'autoSpan', 'containers.autoSpan'),
+      numberRow(ctx, 'maxSpan', 'containers.maxSpan', { min: 1, step: 1 }),
+      expressionRow(ctx, el, 'dataSource', 'containers.dataSource'),
+      numberRow(ctx, 'itemWidth', 'containers.itemWidth', { min: 0 }),
+      numberRow(ctx, 'itemHeight', 'containers.itemHeight', { min: 0 }),
+      numberRow(ctx, 'fixedColumns', 'containers.fixedColumns', { min: 0, step: 1 }),
+      numberRow(ctx, 'fixedRows', 'containers.fixedRows', { min: 0, step: 1 }),
+      boolRow(ctx, 'autoWidth', 'containers.autoWidth'),
+      numberRow(ctx, 'maxWidth', 'containers.maxWidth', { min: 0 }),
+      numberRow(ctx, 'padding', 'containers.padding', { min: 0 }),
+    ])
+  },
+  group: 'containers.group',
+  i18nId: 'containers',
+  locales: { 'zh-CN': { ...LOCALES['zh-CN'] }, 'en-US': { ...LOCALES['en-US'] }, 'th-TH': { ...LOCALES['th-TH'] } },
+}
+
+/** HTML 单元（htmlDiv）：行为与 HTML div 一致，属性台提供 HTML 片段表达式入口。 */
+export const HTML_DIV_UI: ElementUI = {
+  types: ['htmlDiv'],
+  renderCanvas: () => canvasBox('layout'),
+  renderProperty: (ctx) => rowsFragment([
+    expressionRow(ctx, ctx.element, 'formatter', 'containers.html'),
+    numberRow(ctx, 'width', 'containers.itemWidth', { min: 0 }),
+    numberRow(ctx, 'height', 'containers.itemHeight', { min: 0 }),
+    numberRow(ctx, 'padding', 'containers.padding', { min: 0 }),
+    selectRow(ctx, 'overflow', 'containers.overflow', [
+      ['visible', 'containers.overflowVisible'],
+      ['hidden', 'containers.overflowHidden'],
+    ]),
+  ]),
+  group: 'containers.group',
+  i18nId: 'containers',
+  locales: { 'zh-CN': { ...LOCALES['zh-CN'] }, 'en-US': { ...LOCALES['en-US'] }, 'th-TH': { ...LOCALES['th-TH'] } },
+}
+
 let disposeHandle: (() => void) | undefined
 
 /** 注册内置容器 UI（幂等：重复调用只保留一份注册）。 */
@@ -228,6 +300,8 @@ export function installContainerUIs(): () => void {
   const disposers = [
     registerElementUI(LAYOUT_CONTAINER_UI),
     registerElementUI(LOOP_CONTAINER_UI),
+    registerElementUI(CELL_UI),
+    registerElementUI(HTML_DIV_UI),
   ]
   const dispose = () => {
     for (const d of disposers) d()
