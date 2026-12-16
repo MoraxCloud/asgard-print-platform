@@ -12,7 +12,7 @@ import {
 import { createDefaultTemplate } from './default-template'
 
 import { t } from '@worm-print-platform/core/i18n'
-import { resolveElementAutoWidthMm } from '@worm-print-platform/core'
+import { resolveElementAutoWidthMm, resolveElementPath, stripRuntimeOptionFields, canPlaceContainerChild, getAncestorContainerTypes, type ContainerHost, type ElementPath } from '@worm-print-platform/core'
 
 /** 自动宽度投影（§5.3）：autoWidth 且内容非空时按 Core 结算写回 options.width；空内容/非自动跳过。 */
 function projectAutoWidth(el: RuntimeElement): void {
@@ -23,6 +23,40 @@ function projectAutoWidth(el: RuntimeElement): void {
   const label = String(o.formatter ?? o.testData ?? '')
   const width = resolveElementAutoWidthMm(el as never, label)
   if (width !== null) o.width = width
+}
+
+/** 递归遍历元素子树（children / itemTemplate / 表格单元格 children） */
+function walkElementSubtree(el: RuntimeElement, visit: (child: RuntimeElement) => void): void {
+  visit(el)
+  const opts = el.options as unknown as Record<string, unknown>
+  for (const key of ['children', 'itemTemplate'] as const) {
+    const list = opts[key]
+    if (Array.isArray(list)) for (const child of list) if (isElementLike(child)) walkElementSubtree(child, visit)
+  }
+  const rows = el.options.tableRows as Array<{ cells?: Array<{ children?: RuntimeElement[] }> }> | undefined
+  for (const row of rows ?? []) for (const cell of row.cells ?? []) for (const child of cell.children ?? []) walkElementSubtree(child, visit)
+}
+
+function isElementLike(value: unknown): value is RuntimeElement {
+  return !!value && typeof value === 'object' && 'id' in value && 'options' in value
+}
+
+/** 粘贴副本递归重生成 id（嵌套子树共享同一套 id 空间） */
+function regenerateSubtreeIds(el: RuntimeElement): void {
+  walkElementSubtree(el, (child) => { child.id = generateId() })
+}
+
+function collectSubtreeGroupCounts(el: RuntimeElement, counts: Map<string, number>): void {
+  walkElementSubtree(el, (child) => {
+    const gid = child.options.groupId
+    if (gid) counts.set(gid, (counts.get(gid) ?? 0) + 1)
+  })
+}
+
+function remapSubtreeGroupIds(el: RuntimeElement, map: Map<string, string | undefined>): void {
+  walkElementSubtree(el, (child) => {
+    child.options.groupId = child.options.groupId ? map.get(child.options.groupId) : undefined
+  })
 }
 
 /** 拼版模板只允许单页：中文别名保留兼容，运行时按 locale 取译文 */
@@ -117,6 +151,8 @@ export class DesignerStore {
   selectedIds = new Set<string>()
   previewIds = new Set<string>()
   tableSelection: TableSelection | null = null
+  /** 嵌套容器内的当前选择（rootId + steps）：与 tableSelection 互斥，根祖先仍留在 selectedIds */
+  nestedSelection: ElementPath | null = null
   /** 正在拖拽的元素 id：对应 Vue 3 轨 BaseElement 的 useDrag isDragging，驱动 `.drag-ghost` + `.drag-preview` */
   draggingIds = new Set<string>()
 
@@ -126,6 +162,8 @@ export class DesignerStore {
   /** 拖拽/缩放进行中的实时元素覆盖，不落历史 */
   private live = new Map<string, RuntimeElement>()
   private clipboard: RuntimeElement[] = []
+  /** 剪贴板来源路径：嵌套作用域粘贴时据此定位目标容器 */
+  private clipboardPath: ElementPath | null = null
   private moveSessionActive = false
   private moveTimer: ReturnType<typeof setTimeout> | null = null
   private resizeSessionActive = false
@@ -272,8 +310,190 @@ export class DesignerStore {
     const id = this.selectedIds.values().next().value
     return id ? this.elements.find((e) => e.id === id) ?? null : null
   }
-  resetSelection() { this.selectedIds = new Set(); this.tableSelection = null; this.onSelectionChanged?.() }
-  setTableSelection(s: TableSelection | null) { this.tableSelection = s; this.emit(false) }
+  resetSelection() {
+    this.selectedIds = new Set()
+    this.tableSelection = null
+    this.nestedSelection = null
+    this.onSelectionChanged?.()
+  }
+  setTableSelection(s: TableSelection | null) {
+    this.nestedSelection = null
+    this.tableSelection = s
+    this.emit(false)
+  }
+
+  /** 解析嵌套路径：root 限定在当前页内容区（与顶层编辑作用域一致） */
+  resolvePath(path: ElementPath): { root: RuntimeElement; element: RuntimeElement } | null {
+    const roots = this.templateData.elements as RuntimeElement[]
+    const root = roots.find((el) => el.id === path.rootId)
+    if (!root) return null
+    const element = path.steps.length === 0 ? root : resolveElementPath({ elements: roots }, path)
+    return element ? { root, element: element as RuntimeElement } : null
+  }
+
+  resolveSelection(): { root: RuntimeElement; element: RuntimeElement } | null {
+    return this.nestedSelection ? this.resolvePath(this.nestedSelection) : null
+  }
+
+  setNestedSelection(path: ElementPath | null): void {
+    const resolved = path ? this.resolvePath(path) : null
+    this.nestedSelection = resolved ? path : null
+    if (!resolved) { this.emit(false); return }
+    this.tableSelection = null
+    this.selectedIds = new Set([resolved.root.id])
+    this.onSelectionChanged?.()
+    this.emit(false)
+  }
+
+  /**
+   * 嵌套目标的属性更新：就地改目标 options（历史快照在改前记录）。
+   * 只有目标是表格根时仍走表格矩阵同步，单元格内子元素只做普通 patch。
+   */
+  updateElementAtPath(path: ElementPath, patch: Partial<RuntimeElement['options']>, record = true): boolean {
+    const resolved = this.resolvePath(path)
+    if (!resolved) return false
+    if (record) this.recordHistory()
+    Object.assign(resolved.element.options, patch)
+    if (resolved.element === resolved.root && resolved.root.printElementType?.type === 'table') {
+      if (patch.tableRows) syncGridRows(resolved.root.options, this.tableSelection?.elementId === resolved.root.id ? this.tableSelection : undefined)
+      syncTableElementSize(resolved.root.options)
+    }
+    projectAutoWidth(resolved.element)
+    this.emit()
+    return true
+  }
+  /**
+   * 拖入嵌套目标：容器 children / 循环项模板 / 表格单元格 children。
+   * 容器规则拒绝的类型直接返回 null（不记历史、不改模板）。
+   */
+  addNestedElement(
+    path: ElementPath,
+    input: { type?: Parameters<typeof createRuntimeElement>[0]; field?: PrintBusinessField; asLabel?: boolean; dropPoint?: PaperPoint },
+  ): RuntimeElement | null {
+    const last = path.steps[path.steps.length - 1]
+    const cellScope = last?.relation === 'cell'
+    const resolved = this.resolvePath(path)
+    if (!cellScope && !resolved) return null
+    let host: ContainerHost
+    let list: unknown[] | null = null
+    let listOwner: { children?: unknown[] } | Record<string, unknown> | null = null
+    let container: RuntimeElement | null = null
+    let relation: 'children' | 'itemTemplate' = 'children'
+    let cellRect: { width: number; height: number } | null = null
+    const childPath: ElementPath = { rootId: path.rootId, steps: [...path.steps] }
+
+    if (last?.relation === 'cell') {
+      const table = this.resolvePrefix(path, path.steps.length - 1)
+      const row = table?.options.tableRows?.[last.row]
+      const cell = row?.cells?.[last.column]
+      if (!table || !cell) return null
+      host = 'cell'
+      listOwner = cell
+      list = Array.isArray(cell.children) ? cell.children as unknown[] : null
+      cellRect = { width: table.options.tableColWidths?.[last.column] ?? 0, height: row?.height ?? 0 }
+      childPath.steps.push({ relation: 'children', id: '' })
+    } else {
+      const resolvedElement = resolved!.element
+      const targetType = String(resolvedElement.printElementType?.type ?? '')
+      const isContainer = targetType === 'layoutContainer' || targetType === 'loopContainer'
+      container = isContainer ? resolvedElement : this.resolvePrefix(path, Math.max(0, path.steps.length - 1))
+      if (!container) return null
+      const containerType = String(container.printElementType?.type ?? '')
+      const opts = container.options as unknown as Record<string, unknown>
+      if (containerType === 'layoutContainer') {
+        host = 'layout'
+        relation = 'children'
+        listOwner = opts
+        list = Array.isArray(opts.children) ? opts.children as unknown[] : null
+      } else if (containerType === 'loopContainer') {
+        host = 'loopItem'
+        relation = 'itemTemplate'
+        listOwner = opts
+        list = Array.isArray(opts.itemTemplate) ? opts.itemTemplate as unknown[] : null
+      } else return null
+      childPath.steps = [...path.steps.slice(0, -1), { relation, id: '' }]
+    }
+
+    const el = input.field
+      ? (input.asLabel ? createFieldLabelElement(input.field) : createFieldElement(input.field))
+      : input.type ? createRuntimeElement(input.type) : null
+    if (!el) return null
+    const childType = el.printElementType?.type ?? ''
+    if (!canPlaceContainerChild(host, childType, getAncestorContainerTypes({ elements: this.templateData.elements as RuntimeElement[] }, path))) return null
+
+    // 本地坐标：布局容器按落点减去容器绝对原点并钳制在内框；循环项/单元格从 (0,0) 起步
+    if (container && host === 'layout') {
+      const rect = getZoneRects(this.templateData)[container.zone || 'content']
+      const originLeft = rect.left + container.options.left
+      const originTop = rect.top + container.options.top
+      const maxLeft = Math.max(0, (container.options.width ?? 0) - (el.options.width ?? 0))
+      const maxTop = Math.max(0, (container.options.height ?? 0) - (el.options.height ?? 0))
+      const drop = input.dropPoint
+      el.options.left = drop ? Math.min(Math.max(drop.x - originLeft, 0), maxLeft) : 0
+      el.options.top = drop ? Math.min(Math.max(drop.y - originTop, 0), maxTop) : 0
+    } else {
+      el.options.left = 0
+      el.options.top = 0
+    }
+    if (cellRect) {
+      if (cellRect.width > 0) el.options.width = Math.min(el.options.width ?? 0, cellRect.width)
+      if (cellRect.height > 0) el.options.height = Math.min(el.options.height ?? 0, cellRect.height)
+    }
+
+    if (!list) {
+      list = []
+      ;(listOwner as Record<string, unknown>)[relation] = list
+    }
+    this.recordHistory()
+    list.push(el)
+    childPath.steps[childPath.steps.length - 1] = { relation, id: el.id }
+    this.setNestedSelection(childPath)
+    this.emit()
+    return el
+  }
+
+  /** 表格 → 循环容器：取 data 行单元格生成循环项模板，数据源沿用表格配置 */
+  convertTableToLoop(tableId: string): void {
+    const els = this.templateData.elements as RuntimeElement[]
+    const index = els.findIndex(e => e.id === tableId)
+    if (index < 0) return
+    const table = els[index]!
+    if (table.printElementType?.type !== 'table') return
+    const dataRow = table.options.tableRows?.find(r => r.type === 'data')
+    if (!dataRow) return
+    const widths = table.options.tableColWidths ?? dataRow.cells.map(() => (table.options.width ?? 0) / (dataRow.cells.length || 1))
+    const itemWidth = widths.reduce((a, b) => a + b, 0)
+    const itemTemplate = dataRow.cells.map((cell, i) => {
+      const opts: Record<string, unknown> = {
+        left: widths.slice(0, i).reduce((a, b) => a + b, 0),
+        top: 0,
+        width: widths[i] ?? 0,
+        height: dataRow.height,
+        formatter: cell.formatter ?? '',
+      }
+      if (cell.align) opts.align = cell.align
+      return createRuntimeElement('text', opts as Partial<RuntimeElement['options']>)
+    })
+    const loop = createRuntimeElement('loopContainer' as Parameters<typeof createRuntimeElement>[0], {
+      left: table.options.left,
+      top: table.options.top,
+      width: table.options.width,
+      height: table.options.height,
+      dataSource: table.options.dataSource ?? table.options.fields?.[0]?.dataSource ?? '',
+      itemWidth,
+      itemHeight: dataRow.height,
+      itemGapX: 0,
+      itemGapY: 0,
+      wrap: false,
+      autoHeight: false,
+      itemTemplate,
+    } as unknown as Partial<RuntimeElement['options']>)
+    this.recordHistory()
+    els[index] = loop
+    this.selectOne(loop.id)
+    this.emit()
+  }
+
   setPreview(ids: Set<string>) { this.previewIds = ids; this.emit(false) }
   commitPreview() { this.previewIds = new Set(); this.emit(false) }
 
@@ -343,7 +563,45 @@ export class DesignerStore {
     return true
   }
 
+  /** 路径前缀解析：length 为 0 时返回根元素 */
+  private resolvePrefix(path: ElementPath, length: number): RuntimeElement | null {
+    if (length === 0) return this.resolvePath({ rootId: path.rootId, steps: [] })?.root ?? null
+    return resolveElementPath(
+      { elements: this.templateData.elements as RuntimeElement[] },
+      { rootId: path.rootId, steps: path.steps.slice(0, length) },
+    ) ?? null
+  }
+
+  /** 路径最后一步所在的容器数组（容器 children / itemTemplate 或表格单元格 children） */
+  private containerListOf(path: ElementPath): unknown[] | null {
+    const last = path.steps[path.steps.length - 1]
+    if (!last || last.relation === 'cell') return null
+    const parentSteps = path.steps.slice(0, -1)
+    const prev = parentSteps[parentSteps.length - 1]
+    if (prev && prev.relation === 'cell') {
+      const table = this.resolvePrefix(path, parentSteps.length - 1)
+      const rows = table?.options.tableRows
+      return (rows?.[prev.row]?.cells?.[prev.column]?.children as unknown[] | undefined) ?? null
+    }
+    const parent = this.resolvePrefix(path, parentSteps.length)
+    const list = (parent?.options as Record<string, unknown> | undefined)?.[last.relation]
+    return Array.isArray(list) ? list : null
+  }
+
   deleteSelected() {
+    if (this.nestedSelection) {
+      const path = this.nestedSelection
+      const last = path.steps[path.steps.length - 1]
+      if (!last || last.relation === 'cell') { this.resetSelection(); this.emit(); return }
+      const list = this.containerListOf(path)
+      const index = list ? list.findIndex(item => (item as RuntimeElement).id === last.id) : -1
+      if (!list || index < 0) { this.resetSelection(); this.emit(); return }
+      this.recordHistory()
+      list.splice(index, 1)
+      this.resetSelection()
+      this.emit()
+      return
+    }
     if (!this.selectedIds.size) return
     this.recordHistory()
     this.templateData.elements = (this.templateData.elements as RuntimeElement[])
@@ -539,14 +797,51 @@ export class DesignerStore {
   // ─── 剪贴板 ───
   copy() {
     // Vue 3 轨无「有选中才复制」守卫：空选中会把剪贴板置空，覆盖上一次内容
-    this.clipboard = clone(this.selectedElements)
+    if (this.nestedSelection) {
+      const resolved = this.resolvePath(this.nestedSelection)
+      this.clipboard = resolved ? [clone(resolved.element)] : []
+      this.clipboardPath = resolved ? this.nestedSelection : null
+    } else {
+      this.clipboard = clone(this.selectedElements)
+      this.clipboardPath = null
+    }
     this.emit(false)
   }
 
   cutSelected() { this.copy(); this.deleteSelected() }
 
-  paste(offset = 10) {
-    if (!this.clipboard.length) return
+  paste(offset = 10): ElementPath | null {
+    if (!this.clipboard.length) return null
+    const scopePath = this.clipboardPath ?? this.nestedSelection
+    if (scopePath && scopePath.steps.length) {
+      const list = this.containerListOf(scopePath)
+      const last = scopePath.steps[scopePath.steps.length - 1]
+      if (list && last && last.relation !== 'cell') {
+        this.recordHistory()
+        // 子树内组身份同口径重映射：同组 ≥2 个一起粘贴才换新组 ID，单成员剥离组身份
+        const groupCounts = new Map<string, number>()
+        for (const item of this.clipboard) collectSubtreeGroupCounts(item, groupCounts)
+        const groupIdMap = new Map<string, string | undefined>()
+        for (const [gid, count] of groupCounts) {
+          groupIdMap.set(gid, count >= 2 ? generateGroupId() : undefined)
+        }
+        const inserted: RuntimeElement[] = []
+        for (const src of this.clipboard) {
+          const el = clone(src)
+          el.options.left += offset
+          el.options.top += offset
+          regenerateSubtreeIds(el)
+          remapSubtreeGroupIds(el, groupIdMap)
+          list.push(el)
+          inserted.push(el)
+        }
+        this.emit()
+        const first = inserted[0]
+        return first
+          ? { rootId: scopePath.rootId, steps: [...scopePath.steps.slice(0, -1), { relation: last.relation, id: first.id }] }
+          : null
+      }
+    }
     this.recordHistory()
     // 组 ID 重映射（与 Vue 3 轨 useClipboard.paste 同口径）：粘贴副本绝不能与原组共用 groupId；
     // 同组 ≥2 个成员一起粘贴才保留成组（换新 ID），只粘单个成员则剥离组身份
@@ -570,13 +865,15 @@ export class DesignerStore {
     }
     // Vue 3 轨的 paste() 不改动选中项（副本落在偏移处但不选中）
     this.emit()
+    return null
   }
 
   /** Ctrl+D 原地复制（对应 Vue 3 轨 duplicateSelected）：复用剪贴板，偏移 10+5 */
   duplicateSelected() {
     this.copy()
     if (!this.clipboard.length) return
-    this.paste(15)
+    const pastedPath = this.paste(15)
+    if (pastedPath) { this.setNestedSelection(pastedPath); return }
     const els = this.templateData.elements as RuntimeElement[]
     this.selectOne(els[els.length - this.clipboard.length]!.id)
   }
@@ -687,11 +984,13 @@ export class DesignerStore {
     const pages = this.pages.map(serializePage)
     // 多页 wrapper 与 Vue 3 轨同形：`{ version: 1, pages }`，单页直接导出页对象
     const single = pages.length === 1 ? pages[0] : { version: 1, pages }
-    return JSON.stringify(single)
+    // 绑定期写入的运行时字段（循环项等）不得进入模板 JSON
+    return JSON.stringify(stripRuntimeOptionFields(single))
   }
 
   loadTemplate(input: TemplateData | MultiPageTemplateData) {
-    this.pages = resolveInitialPages(input)
+    // 导入即剥离：旧文件里残留的运行时字段不进入编辑态
+    this.pages = resolveInitialPages(stripRuntimeOptionFields(input))
     this.activePageIndex = 0
     this.resetSelection()
     // Vue 3 轨的 loadTemplate 只在装载后压一个检查点（装载前的模板不可撤销），

@@ -217,7 +217,7 @@ function bindElement(
   }
   // 表格数据绑定
   if (cloned.type === 'table' || cloned.printElementType?.type === 'table') {
-    bindTableData(cloned, data)
+    bindTableData(cloned, data, baseUrl)
   }
   // 流式列表数据绑定：单元模板对数组逐项求值
   if (cloned.type === 'flowList' || cloned.printElementType?.type === 'flowList') {
@@ -289,7 +289,7 @@ function bindFlowListData(el: TemplateElement, data: Record<string, any>): void 
 // 扩展元素的数据绑定实现归插件所有（binding.bind）；主体只保留上表的通用分派与
 // 内置类型（表格 / 流式列表）的绑定。P4 起此处无任何具体扩展类型知识。
 
-function resolveListSource(opts: any, data: Record<string, any>): { list: Record<string, any>[]; key: string | undefined } {
+export function resolveListSource(opts: any, data: Record<string, any>): { list: Record<string, any>[]; key: string | undefined } {
   // 优先显式 dataSource（属性面板配置）→ fields 配置 → printData 顶层第一个数组
   const explicitKey: string | undefined = opts.dataSource ?? opts.fields?.[0]?.dataSource ?? opts.fields?.[0]?.field
   if (explicitKey) {
@@ -313,7 +313,9 @@ export function bindGridRows(
   const { rows: [row], prefix } = gridSettings(opts)
   if (!row) throw new Error(tr('grid.template-count'))
   const { key, list } = source
-  const template = makeRenderRow({ ...row, type: 'data' }, () => '')
+  // 记录网格 v1 不允许单元格子树：绑定前剥离，避免透传到渲染行
+  const gridRow = { ...row, type: 'data', cells: row.cells.map(cell => { const copy = { ...cell }; delete copy.children; return copy }) }
+  const template = makeRenderRow(gridRow, () => '')
   for (let i = 0; i < prefix; i++) {
     const cell = template.cells[i]!
     if (!cell.merged) cell.content = resolveCellText(row.cells[i], data)
@@ -347,7 +349,20 @@ export function previewGridRows(opts: GridOptions & { dataSource?: string }, dat
   }))
 }
 
-function bindTableData(el: TemplateElement, data: Record<string, any>): void {
+export function bindNestedChildren(children: TemplateElement[] | undefined, data: Record<string, any>, baseUrl?: string): TemplateElement[] | undefined {
+  if (!Array.isArray(children)) return undefined
+  return structuredClone(children).map((child) => bindElement(child, data, baseUrl))
+}
+
+/** 行级子树绑定：先克隆子树，再按该行上下文绑定，最后随行进入渲染白名单。 */
+function bindRowChildren(row: any, ctx: Record<string, any>, baseUrl?: string): any {
+  return {
+    ...row,
+    cells: row.cells.map((cell: any) => ({ ...cell, children: bindNestedChildren(cell.children, ctx, baseUrl) })),
+  }
+}
+
+function bindTableData(el: TemplateElement, data: Record<string, any>, baseUrl?: string): void {
   const opts = el.options
   const rows: any[] | undefined = opts.tableRows
   if (!Array.isArray(rows) || rows.length === 0) return
@@ -388,7 +403,7 @@ function bindTableData(el: TemplateElement, data: Record<string, any>): void {
         const item = list[index]!
         if (dataStartIdx < 0) dataStartIdx = renderRows.length
         const ctx = itemCtx(item)
-        renderRows.push(makeRenderRow(row, cell => resolveCellText(cell, ctx)))
+        renderRows.push(makeRenderRow(bindRowChildren(row, ctx, baseUrl), cell => resolveCellText(cell, ctx)))
         dataRowCtx.push(ctx)
       }
       continue
@@ -396,25 +411,25 @@ function bindTableData(el: TemplateElement, data: Record<string, any>): void {
     if (mode === 'dynamic' && row.type === 'subtotal') {
       // 小计行：不按普通行展开。占位行以整表聚合求值（保证测量高度准确），
       // 同时保留 rawFormatter，渲染阶段按「当前页数据行」重新求值。
-      const tpl = makeRenderRow(row, cell => resolveCellText(cell, { rows: summaryRows, ...data }), true)
+      const tpl = makeRenderRow(bindRowChildren(row, { rows: summaryRows, ...data }, baseUrl), cell => resolveCellText(cell, { rows: summaryRows, ...data }), true)
       subtotalTemplates.push(tpl)
       renderRows.push(tpl)
       continue
     }
     if (mode === 'dynamic' && row.type === 'summary') {
-      const summaryRow = makeRenderRow(row, cell => resolveCellText(cell, { rows: summaryRows, ...data }))
+      const summaryRow = makeRenderRow(bindRowChildren(row, { rows: summaryRows, ...data }, baseUrl), cell => resolveCellText(cell, { rows: summaryRows, ...data }))
       summaryRenderRows.push(summaryRow)
       renderRows.push(summaryRow)
       continue
     }
     if (mode === 'dynamic' && row.type === 'footer') {
       // 表脚是整块原子：按整表上下文求值（重复时每片内容一致），保留在 _renderRows 里供测量趟量高
-      const footerRow = makeRenderRow(row, cell => resolveCellText(cell, { rows: summaryRows, ...data }))
+      const footerRow = makeRenderRow(bindRowChildren(row, { rows: summaryRows, ...data }, baseUrl), cell => resolveCellText(cell, { rows: summaryRows, ...data }))
       footerTemplates.push(footerRow)
       renderRows.push(footerRow)
       continue
     }
-    renderRows.push(makeRenderRow(row, cell => resolveCellText(cell, data)))
+    renderRows.push(makeRenderRow(bindRowChildren(row, data, baseUrl), cell => resolveCellText(cell, data)))
   }
 
   opts._renderRows = renderRows
@@ -485,6 +500,7 @@ function makeRenderRow(
       showBarcodeText: cell.showBarcodeText,
       printerDpi: cell.printerDpi,
       fit: cell.fit,
+      children: Array.isArray(cell.children) ? cell.children : undefined,
       objectPosition: cell.objectPosition,
       fitScale: cell.fitScale,
       maxWidth: cell.maxWidth,

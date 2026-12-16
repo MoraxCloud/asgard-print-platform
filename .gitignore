@@ -76,3 +76,6 @@ testing/harnesses/ofd-lab/render-ofd/target/
 /worm-print-poster.png
 /poster-grid/
 /worm-print-promo.html
+
+# 记忆检索派生索引，可随时由 npm run memory:index 重建
+.memory/.index/

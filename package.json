@@ -5,6 +5,9 @@
   "type": "module",
   "description": "MIT 开源 · 零框架 Custom Elements 设计器 · 插件化元素扩展 · 同构渲染与三条打印链路（monorepo：core / plugin-kit / canvas / echarts / render / client）",
   "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
   "workspaces": [
     "packages/*",
     "services/*",
@@ -51,17 +54,18 @@
     "styles:demos": "node demos/scripts/sync-demo-styles.mjs",
     "samples:demos": "node demos/scripts/sync-demo-samples.mjs",
     "build": "npm run build -w @worm-print-platform/core && npm run build -w @worm-print-platform/i18n && npm run build -w @worm-print-platform/plugin-kit && npm run build -w @worm-print-platform/contract && npm run build -w @worm-print-platform/mcp && npm run build -w @worm-print-platform/canvas && npm run build -w @worm-print-platform/echarts && npm run build -w @worm-print-platform/render && npm run build -w @worm-print-platform/client && npm run build -w @worm-print-platform/skills && npm run build -w @worm-print-platform/marketplace && npm run build -w @worm-print-platform/plugin-echarts && npm run build -w @worm-print-platform/plugin-data-preview && npm run build -w @worm-print-platform/plugin-export-pdf && npm run build -w @worm-print-platform/plugin-export-ofd",
-    "test": "npm run test -w @worm-print-platform/core && npm run test -w @worm-print-platform/i18n && npm run test -w @worm-print-platform/plugin-kit && npm run test -w @worm-print-platform/contract && npm run test -w @worm-print-platform/mcp && npm run test -w @worm-print-platform/echarts && npm run test -w @worm-print-platform/canvas && npm run test -w @worm-print-platform/client && npm run test -w @worm-print-platform/render && npm run test -w @worm-print-platform/skills && npm run test -w @worm-print-platform/marketplace && npm run test -w @worm-print-platform/plugin-echarts && npm run test -w @worm-print-platform/plugin-data-preview && npm run test -w @worm-print-platform/plugin-export-pdf && npm run test -w @worm-print-platform/plugin-export-ofd && npm run test:tokens && npm run test:chain",
+    "test": "npm run test -w @worm-print-platform/core && npm run test -w @worm-print-platform/i18n && npm run test -w @worm-print-platform/plugin-kit && npm run test -w @worm-print-platform/contract && npm run test -w @worm-print-platform/mcp && npm run test -w @worm-print-platform/echarts && npm run test -w @worm-print-platform/canvas && npm run test -w @worm-print-platform/client && npm run test -w @worm-print-platform/render && npm run test -w @worm-print-platform/skills && npm run test -w @worm-print-platform/marketplace && npm run test -w @worm-print-platform/plugin-echarts && npm run test -w @worm-print-platform/plugin-data-preview && npm run test -w @worm-print-platform/plugin-export-pdf && npm run test -w @worm-print-platform/plugin-export-ofd && npm run test:tokens && npm run test:chain && npm run test:memory",
     "test:pagination": "npm run build -w @worm-print-platform/core && npm run test:pagination -w @worm-print-platform/core && npm run test:pagination -w @worm-print-platform/render",
     "parity:cross-end": "node services/render/src/cross-end.parity.mjs",
     "ofd:lab": "node testing/harnesses/ofd-lab/src/cli.mjs",
     "export:lab": "node testing/harnesses/export-lab/src/cli.mjs",
     "pack:client:dir": "npm run build -w @worm-print-platform/core && npm run build -w @worm-print-platform/contract && npm run build -w @worm-print-platform/mcp && npm run build -w @worm-print-platform/echarts && npm run pack:dir -w @worm-print-platform/client",
     "pack:client:prepare": "npm run build -w @worm-print-platform/core && npm run build -w @worm-print-platform/contract && npm run build -w @worm-print-platform/mcp && npm run build -w @worm-print-platform/echarts && npm run build -w @worm-print-platform/client && node clients/client/scripts/copy-locales.mjs",
-    "pack:client": "npm run pack:client:prepare && npm exec -w @worm-print-platform/client -- electron-builder --mac --win",
-    "pack:client:mac": "npm run pack:client:prepare && npm exec -w @worm-print-platform/client -- electron-builder --mac",
-    "pack:client:win": "npm run pack:client:prepare && npm exec -w @worm-print-platform/client -- electron-builder --win",
-    "pack:client:linux": "npm run pack:client:prepare && node scripts/pack-client-linux.mjs",
+    "pack:client": "npm run pack:client:prepare && npm exec -w @worm-print-platform/client -- electron-builder --mac --win && node clients/client/scripts/prune-dist.mjs",
+    "pack:client:mac": "npm run pack:client:prepare && npm exec -w @worm-print-platform/client -- electron-builder --mac && node clients/client/scripts/prune-dist.mjs",
+    "pack:client:win": "npm run pack:client:prepare && npm exec -w @worm-print-platform/client -- electron-builder --win && node clients/client/scripts/prune-dist.mjs",
+    "pack:client:linux": "npm run pack:client:prepare && node scripts/pack-client-linux.mjs && node clients/client/scripts/prune-dist.mjs",
+    "prune:client": "node clients/client/scripts/prune-dist.mjs",
     "pack:client:linux:native": "npm run pack:client:prepare && npm exec -w @worm-print-platform/client -- electron-builder --linux",
     "pack:client:release": "npm run pack:client && node scripts/pack-client-release.mjs",
     "publish:local": "npm run build && npm -w @worm-print-platform/core exec yalc push",
@@ -73,6 +77,11 @@
     "publish:canvas:dry-run": "npm run build -w @worm-print-platform/core && npm run build -w @worm-print-platform/plugin-kit && npm run build -w @worm-print-platform/canvas && npm test -w @worm-print-platform/core && npm test -w @worm-print-platform/canvas && npm publish -w @worm-print-platform/canvas --dry-run --tag latest --registry=https://registry.npmjs.org --access public && node scripts/check-canvas-dist-tag.mjs --warn-only",
     "test:tokens": "node --test scripts/check-design-tokens.test.mjs",
     "test:chain": "node --test scripts/build-workspace-chain.test.mjs",
-    "test:export-lab": "node --test --test-concurrency=1 testing/harnesses/export-lab/src/a7.test.mjs testing/harnesses/export-lab/src/cli.test.mjs testing/harnesses/export-lab/src/l5-server.test.mjs"
+    "memory:index": "node scripts/memory.mjs index",
+    "memory:check": "node scripts/memory.mjs check",
+    "memory:align": "node scripts/memory.mjs align --write",
+    "test:memory": "node --test scripts/memory.test.mjs",
+    "test:export-lab": "node --test --test-concurrency=1 testing/harnesses/export-lab/src/a7.test.mjs testing/harnesses/export-lab/src/cli.test.mjs testing/harnesses/export-lab/src/l5-server.test.mjs",
+    "test:table-compat": "node testing/harnesses/table-compat/src/cli.mjs"
   }
 }

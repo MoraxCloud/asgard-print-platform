@@ -1,0 +1,202 @@
+{
+  "unit": "mm",
+  "paperSize": "A4",
+  "orientation": "portrait",
+  "name": "容器示例 · 一页多个",
+  "margins": {
+    "top": 10,
+    "right": 10,
+    "bottom": 10,
+    "left": 10
+  },
+  "header": {
+    "height": 0,
+    "elements": []
+  },
+  "footer": {
+    "height": 0,
+    "elements": []
+  },
+  "elements": [
+    {
+      "id": "ex-title",
+      "type": "text",
+      "options": {
+        "left": 0,
+        "top": 0,
+        "width": 190,
+        "height": 10,
+        "formatter": "{title}",
+        "fontSize": 14,
+        "textAlign": "center",
+        "verticalAlign": "middle"
+      },
+      "printElementType": {
+        "type": "text"
+      }
+    },
+    {
+      "id": "ex-loop-grid",
+      "type": "loopContainer",
+      "options": {
+        "left": 0,
+        "top": 14,
+        "width": 190,
+        "height": 70,
+        "dataSource": "items",
+        "wrap": true,
+        "itemWidth": 42,
+        "itemHeight": 26,
+        "itemGapX": 4,
+        "itemGapY": 4,
+        "padding": 2,
+        "itemTemplate": [
+          {
+            "id": "ex-loop-name",
+            "type": "text",
+            "options": {
+              "left": 0,
+              "top": 0,
+              "width": 40,
+              "height": 8,
+              "formatter": "{name}",
+              "fontSize": 10
+            },
+            "printElementType": {
+              "type": "text"
+            }
+          },
+          {
+            "id": "ex-loop-price",
+            "type": "text",
+            "options": {
+              "left": 0,
+              "top": 10,
+              "width": 40,
+              "height": 8,
+              "formatter": "{price} 元",
+              "fontSize": 9,
+              "color": "#666666"
+            },
+            "printElementType": {
+              "type": "text"
+            }
+          }
+        ]
+      },
+      "printElementType": {
+        "type": "loopContainer"
+      }
+    },
+    {
+      "id": "ex-layout-tags",
+      "type": "layoutContainer",
+      "options": {
+        "left": 0,
+        "top": 90,
+        "width": 190,
+        "height": 40,
+        "direction": "row",
+        "wrap": true,
+        "gap": 4,
+        "padding": 2,
+        "overflow": "hidden",
+        "children": [
+          {
+            "id": "ex-tag-1",
+            "type": "text",
+            "options": {
+              "left": 0,
+              "top": 0,
+              "width": 25,
+              "height": 8,
+              "formatter": "标签一",
+              "textAlign": "center"
+            },
+            "printElementType": {
+              "type": "text"
+            }
+          },
+          {
+            "id": "ex-tag-2",
+            "type": "text",
+            "options": {
+              "left": 0,
+              "top": 0,
+              "width": 25,
+              "height": 8,
+              "formatter": "标签二",
+              "textAlign": "center"
+            },
+            "printElementType": {
+              "type": "text"
+            }
+          },
+          {
+            "id": "ex-tag-3",
+            "type": "text",
+            "options": {
+              "left": 0,
+              "top": 0,
+              "width": 25,
+              "height": 8,
+              "formatter": "标签三",
+              "textAlign": "center"
+            },
+            "printElementType": {
+              "type": "text"
+            }
+          },
+          {
+            "id": "ex-tag-4",
+            "type": "text",
+            "options": {
+              "left": 0,
+              "top": 0,
+              "width": 25,
+              "height": 8,
+              "formatter": "标签四",
+              "textAlign": "center"
+            },
+            "printElementType": {
+              "type": "text"
+            }
+          },
+          {
+            "id": "ex-tag-5",
+            "type": "text",
+            "options": {
+              "left": 0,
+              "top": 0,
+              "width": 25,
+              "height": 8,
+              "formatter": "标签五",
+              "textAlign": "center"
+            },
+            "printElementType": {
+              "type": "text"
+            }
+          },
+          {
+            "id": "ex-tag-6",
+            "type": "text",
+            "options": {
+              "left": 0,
+              "top": 0,
+              "width": 25,
+              "height": 8,
+              "formatter": "标签六",
+              "textAlign": "center"
+            },
+            "printElementType": {
+              "type": "text"
+            }
+          }
+        ]
+      },
+      "printElementType": {
+        "type": "layoutContainer"
+      }
+    }
+  ]
+}

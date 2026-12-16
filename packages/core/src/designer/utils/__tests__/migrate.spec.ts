@@ -99,6 +99,68 @@ describe('stripBlockedElements', () => {
   })
 })
 
+// 嵌套容器：屏蔽/计数/单位换算必须下钻 children / itemTemplate / 单元格 children
+describe('嵌套元素遍历（strip / count / 单位换算）', () => {
+  const nested = () => ({
+    unit: 'pt',
+    elements: [
+      { id: 'l1', type: 'layoutContainer', options: { left: 10, children: [
+        { id: 't1', type: 'text', options: { left: 10 } },
+        { id: 'h1', type: 'html', options: {} },
+      ] } },
+      { id: 'lp1', type: 'loopContainer', options: { itemTemplate: [
+        { id: 'h2', type: 'html', options: {} },
+        { id: 't2', type: 'text', options: { top: 5 } },
+      ] } },
+      { id: 'tb', type: 'table', options: { tableRows: [{ id: 'r', type: 'data', height: 5, cells: [
+        { id: 'c1', formatter: '', children: [
+          { id: 'h3', type: 'html', options: {} },
+          { id: 't3', type: 'text', options: { width: 20 } },
+        ] },
+      ] }] } },
+    ],
+  } as unknown as TemplateData)
+
+  it('strip 与 count 下钻三层嵌套且口径一致', () => {
+    expect(countBlockedElements(nested())).toBe(3)
+    const out = stripBlockedElements(nested())
+    const dump = JSON.stringify(out)
+    expect(dump).not.toContain('"html"')
+    for (const id of ['t1', 't2', 't3']) expect(dump).toContain(`"${id}"`)
+  })
+
+  it('pt→mm 换算覆盖嵌套元素几何（只动 8 个几何键）', () => {
+    const out = normalizeTemplateUnits(nested())
+    const l1 = out.elements![0]!
+    const t1 = (l1.options.children as Array<{ options: Record<string, number> }>)[0]!
+    const lp = out.elements![1]!
+    // 先剥离后换算：嵌套 html 已删除，索引按剥离后的数组取
+    const t2 = (lp.options.itemTemplate as Array<{ options: Record<string, number> }>)[0]!
+    const tb = out.elements![2]!
+    const t3 = (tb.options.tableRows![0]!.cells[0]!.children as Array<{ options: Record<string, number> }>)[0]!
+    expect(l1.options.left).toBe(3.53)
+    expect(t1.options.left).toBe(3.53)
+    expect(t2.options.top).toBe(1.76)
+    expect(t3.options.width).toBe(7.06)
+    expect(out.unit).toBe('mm')
+  })
+
+  it('多页 wrapper：逐页剥离/换算（wrapper 自身不丢 pages）', () => {
+    const out = normalizeTemplateUnits({
+      version: 1,
+      pages: [
+        { unit: 'pt', elements: [{ id: 'a', type: 'text', options: { left: 10 } }] },
+        { unit: 'mm', elements: [{ id: 'b', type: 'html', options: {} }, { id: 'c', type: 'text', options: {} }] },
+      ],
+    } as unknown as TemplateData)
+    const pages = (out as unknown as { pages: TemplateData[] }).pages
+    expect(pages).toHaveLength(2)
+    expect(pages[0]!.unit).toBe('mm')
+    expect(pages[0]!.elements![0]!.options.left).toBe(3.53)
+    expect(pages[1]!.elements!.map(e => e.id)).toEqual(['c'])
+  })
+})
+
 describe('复选框存量边框语义迁移（装载路径）', () => {
   const legacy = () => ({
     unit: 'mm',

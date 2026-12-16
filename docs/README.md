@@ -15,6 +15,7 @@
 | [migration-worm-vue3-print.md](./migration-worm-vue3-print.md) | 老用户迁移：包名映射、三条迁移路径、行为差异要点与 AI 迁移提示词 |
 | [plugin-marketplace-plan.md](./plugin-marketplace-plan.md) | 插件市场完整方案与验证记录 |
 | [commands.md](./commands.md) | 仓库开发、npm 发布、客户端打包、Docker 等日常命令 |
+| [memory.md](./memory.md) | 项目记忆协议：`.memory/` 目录、条目格式、读写规则、检索 CLI 与校验 |
 | [gitee-issues-reproduction.md](./gitee-issues-reproduction.md) | Gitee Issue 复现记录 |
 | [print-benchmark-2026-11-21.md](./print-benchmark-2026-11-21.md) | 打印性能基准 |
 | [print-template-requirements/](./print-template-requirements/README.md) | 打印模板需求台账：版式样例、字段清单与实施状态 |

@@ -5,6 +5,13 @@
 export const DEMO_FONT_FAMILY = 'Noto Sans SC'
 export const DEMO_FONT_PATH = 'fonts/NotoSansSC-Regular.ttf'
 
+export function isTrueTypeFont(bytes) {
+  const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
+  if (data.byteLength < 4) return false
+  const signature = ((data[0] << 24) | (data[1] << 16) | (data[2] << 8) | data[3]) >>> 0
+  return signature === 0x00010000 || signature === 0x74727565
+}
+
 /**
  * 示例模板里演示的系统字体与字体栈族名：
  * 浏览器拿不到本机字体时映射到示例字体，避免整页导出被字体校验阻断。

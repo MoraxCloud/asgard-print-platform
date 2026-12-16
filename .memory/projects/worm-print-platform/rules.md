@@ -1,0 +1,28 @@
+# 项目规则
+
+> 只追加。每条规则带证据；与 `AGENTS.md` 冲突时以 `AGENTS.md` 为准。
+
+### 2026-12-15 08:33 (opencode) 单位铁律：模板与纸面禁 px
+- 模板数据与输出纸面一律用 `mm`（布局/位置/几何）与 `pt`（字号/边框）；CSS px 只允许设计器交互层 DOM 量测与面板 UI，写回模型前必须经 `packages/core/src/unit-system.ts` 换算。
+- 证据：`AGENTS.md:28`；守卫测试 `packages/core/src/unit-system.px-rule.test.ts`。
+
+### 2026-12-15 08:33 (opencode) 分层单向依赖
+- `core` → `plugin-kit` → `canvas` → 宿主；`core`（除 `/browser`）与 `plugin-kit` 禁 Vue/React/Lit；`canvas` 仅 `src/vue3/*` 可 import `vue`；跨包引用只走 `exports` 子路径，禁相对路径穿透 `src/` 或 `dist/`。
+- 证据：`AGENTS.md:29`。
+
+### 2026-12-15 08:33 (opencode) 插件同权：双层注册表
+- 新元素或扩展必须经 `core/designer` 的 `defineElementPlugin` 与 `plugin-kit` 的 `defineElementUI` 注册；`canvas` 核心/外壳不得硬编码具体插件元素分支。
+- 证据：`AGENTS.md:30`。
+
+### 2026-12-15 08:33 (opencode) 单一真源，禁改派生产物
+- 禁手改 `packages/echarts/dist`、`packages/canvas/src/styles/designer.css`、`packages/canvas/src/core/icons.ts` 与各包 `dist/`；ECharts 改 `marketplace/plugins/echarts/src`，样式/图标改 `packages/core/src/styles/*` 后跑派生脚本；界面与插件文案走 `core/i18n`。
+- 证据：`AGENTS.md:31`。
+
+### 2026-12-15 08:33 (opencode) 安全与同构
+- 禁 `eval`、`new Function` 与未净化的危险 HTML 注入；渲染与分页规则在 `core` 同构维护，浏览器预览、`render` 服务端与 `client` 三端产出一致，禁单端私有渲染补丁。
+- 证据：`AGENTS.md:32`。
+
+### 2026-12-15 08:33 (opencode) 分支与 GitHub 访问
+- 默认在 `master` 直接开发；需要隔离工作区时由用户明确提出。
+- `github.com` HTTPS 直连可能不可达：GitHub API 用 `gh` CLI，git 拉取/推送用 SSH 远端，外部二进制走镜像。
+- 证据：`AGENTS.md:36`、`AGENTS.md:74`；2026-12-15 fetch 实测 HTTPS 报 HTTP2 framing 错误、SSH 成功。

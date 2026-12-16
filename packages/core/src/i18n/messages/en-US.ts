@@ -95,6 +95,7 @@ export const enUS: Partial<LocaleMessages> = {
   'table.crossRowTypes': 'A merged region cannot span rows of different types',
   'table.dataVerticalMerge': 'Data rows expand into lists; use the cell option "Merge by value" for vertical merging',
   'table.partialOverlap': 'Selection partially overlaps an existing merged region',
+  'table.nestedCellStructure': 'Cells containing child elements cannot be merged or split',
   'table.lastRow': 'Cannot delete the last row',
   'table.lastColumn': 'Cannot delete the last column',
   'grid.row': 'Grid row',

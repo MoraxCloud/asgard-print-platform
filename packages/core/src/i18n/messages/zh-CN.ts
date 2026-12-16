@@ -103,6 +103,7 @@ export const zhCN = {
   'table.crossRowTypes': '合并区域不能跨越不同类型的行',
   'table.dataVerticalMerge': '数据行将按列表展开，纵向合并请使用单元格属性「按值合并」',
   'table.partialOverlap': '选区与已有合并区域部分重叠',
+  'table.nestedCellStructure': '含子元素的单元格不能合并或拆分',
   'table.lastRow': '不能删除最后一行',
   'table.lastColumn': '不能删除最后一列',
   'grid.row': '网格行',

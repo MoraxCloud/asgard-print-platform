@@ -14,7 +14,7 @@
 
 import { trG } from '../shell/controls.js'
 import type { RuntimeElement } from '@worm-print-platform/core/designer'
-import type { PrintFontDeclaration } from '@worm-print-platform/core'
+import type { ElementPath, PrintFontDeclaration } from '@worm-print-platform/core'
 import type { DesignerStore } from './store'
 import type { TableFire } from '../shell/table'
 import { getPluginElement, getPluginElements } from './plugin'
@@ -27,6 +27,10 @@ export interface ElementContentHost {
   designData?: readonly Record<string, unknown>[]
   /** 当前生效字体声明：用于将画布元素/单元格别名归一化到主 family */
   fonts?: readonly PrintFontDeclaration[]
+  /** 当前元素的嵌套路径：嵌套容器 / 表格单元格子树渲染时传入 */
+  path?: ElementPath
+  /** 渲染嵌套子元素（由画布外壳注入，避免 table.ts 反向依赖 elements.ts） */
+  renderNested?: (element: RuntimeElement, path: ElementPath) => unknown
 }
 
 export type ElementContentRenderer = (

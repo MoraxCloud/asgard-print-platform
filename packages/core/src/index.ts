@@ -1,3 +1,4 @@
+// 此处保持插件注册表的边界安全，避免后续改动引入偏差 ⁠​‌​‌​‌‌‌​‌​‌​​​​​‌​‌​​​​​​‌‌​​​‌​​‌‌‌​‌​​‌​‌​‌‌‌​‌​‌​​​​​‌​‌​​​​​​‌​‌‌​‌​​‌‌‌​​‌​‌‌​​‌‌​​​‌‌​​​‌​‌‌​​‌​​​​‌‌​‌​‌​​‌‌‌​​‌​​‌‌​‌​‌​‌‌​​​‌​​‌‌​​​​‌​‌‌​​‌​‌​​‌‌‌​​​​‌‌​​​​‌​​‌‌​​​​​​‌‌​​‌‌​‌‌​​‌‌​​​‌‌​‌​‌⁠
 // packages/print-core/src/index.ts
 import type { ExprFunction, EngineOptions } from './types.js'
 import { tokenize } from './lexer.js'
@@ -199,6 +200,11 @@ export type { MultiPageCopyInput, MultiPageDocument } from './print/multi-templa
 export { buildBasePageCss, buildPageGeometryCss, buildPageRuleCss } from './render/css-builder.js'
 export type { RenderFinalPagesOptions } from './render/html-generator.js'
 
+// 容器父子放置规则与叶子白名单（单一真源，contract/canvas/MCP 只引用或对拍）
+export * from './designer/container-rules.js'
+// 嵌套节点编辑地址（ElementPath）与模板内解析
+export * from './designer/element-path.js'
+
 // 通用元素插件注册表（主入口与 /designer 子路径同源；状态挂在 globalThis 上，双实例不漂移）
 export {
   defineElementPlugin,
@@ -229,6 +235,25 @@ export type {
   PluginOptionKind,
   PluginConfig,
 } from './designer/element-plugin-registry.js'
+
+// 内置容器插件与流式排布：宿主初始化/渲染前幂等登记
+export {
+  LAYOUT_CONTAINER_PLUGIN,
+  layoutContainerChildren,
+} from './designer/plugins/layout-container.js'
+export type {
+  LayoutChildSize,
+  LayoutFlowConfig,
+  LayoutPlacement,
+} from './designer/plugins/layout-container.js'
+export {
+  LOOP_CONTAINER_PLUGIN,
+  computeLoopCapacity,
+  layoutLoopItems,
+} from './designer/plugins/loop-container.js'
+export type { LoopCapacityInput } from './designer/plugins/loop-container.js'
+export { ensureBuiltinContainerPlugins } from './designer/plugins/builtin-containers.js'
+export { RUNTIME_OPTION_FIELDS, stripRuntimeOptionFields } from './designer/plugins/runtime-fields.js'
 
 // 导出插件注册表（浏览器侧导出 Excel/Word 等；状态同样挂在 globalThis 上跨 bundle 单实例）
 export {

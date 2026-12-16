@@ -264,6 +264,8 @@ export interface TableCell {
   textFit?: TextFit
   /** 自动缩小（textFit='shrink'）的下限字号（pt）；缺省 6pt */
   shrinkMinFontSize?: number
+  /** 单元格子树（容器模式）：绑定后按本行上下文渲染；记录网格 v1 不支持 */
+  children?: TemplateElement[]
   // 图片类型特有属性
   fit?: 'contain' | 'cover' | 'fill' | 'none' | 'scale-down'  // 缩放模式，默认 contain
   objectPosition?: string   // 裁剪锚点（CSS object-position 值），仅 cellType='image' 生效；缺省居中

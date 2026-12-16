@@ -66,6 +66,14 @@ import { resolvePaperMm, PaperSize } from '@worm-print-platform/core/designer'
 - 拼版：`computeTileLayout` / `composeTiledHtml`（多标签铺满目标纸）
 - 宿主契约：`PageDriver`（宿主只实现 open / setContent / injectExecutor / evaluate）+ `createDomHostRuntime`
 
+## 容器与嵌套
+
+- `layoutContainer`：页面三区或表格外的流式布局容器，子元素按 `direction` / `wrap` / `gap` 排布，可包裹一层 `loopContainer`。
+- `loopContainer`：按 `dataSource` 数组逐项重复 `itemTemplate`，容量由 `itemWidth` / `itemHeight` / `itemGapX` / `itemGapY` / `wrap` 决定；`autoHeight` 时展开全部项。
+- 表格单元格内可放叶子元素或一个 `loopContainer`；禁止 `单元格 > layoutContainer`、循环嵌套循环、容器内嵌 `table` / `flowList` / `html` / `pageNumber` 与第三方插件元素。
+- 容器能力经 `defineElementPlugin` 注册；内置容器由 `ensureBuiltinContainerPlugins()` 注册，需在 `bindData` 前调用，容器绑定（循环项、布局子元素）才会执行。
+- 规格：[容器与嵌套统一设计](../docs/superpowers/specs/2026-12-14-container-nesting-unified-design.md)。
+
 ## 目录结构
 
 ```

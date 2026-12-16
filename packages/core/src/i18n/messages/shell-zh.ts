@@ -625,4 +625,5 @@ export const shellZh = {
   'propertyPanel.k359': "左内边距 (mm)",
   'propertyPanel.k360': "内边距作用于边框内的内容盒：文字换行与自动缩小、复选框方框都按扣减后的可用区域结算；0 或留空即未设置",
   'propertyPanel.k361': "自动宽度",
+  'table.convertLoop': "转换为循环容器",
 };

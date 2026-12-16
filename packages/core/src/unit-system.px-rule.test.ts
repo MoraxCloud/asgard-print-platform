@@ -28,7 +28,7 @@ const REVIEWED_EXEMPTIONS: ReadonlyArray<{ file: string; line: number; reason: s
   { file: 'packages/core/src/render/css-builder.ts', line: 54, reason: '@media screen 内的预览阴影与页间距，打印时被抵消，不落纸' },
   { file: 'packages/core/src/render/css-builder.ts', line: 378, reason: '@media screen 内的预览阴影与页间距，打印时被抵消，不落纸' },
   { file: 'packages/core/src/designer/utils/clipboard.ts', line: 28, reason: '隐藏 textarea 的屏幕定位，纯 DOM 交互' },
-  { file: 'packages/core/src/designer/utils/table-matrix.ts', line: 593, reason: '设计器拖拽时的幽灵边框，只用于界面提示' },
+  { file: 'packages/core/src/designer/utils/table-matrix.ts', line: 605, reason: '设计器拖拽时的幽灵边框，只用于界面提示' },
 ]
 
 function isExempt(file: string, line: number): boolean {

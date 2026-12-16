@@ -735,7 +735,12 @@ function customPane(ctx: ShellCtx, el: RuntimeElement, custom: PluginPropertyTab
         data: ctx.host.designData?.length ? ctx.host.designData : [DEFAULT_DEMO_DATA],
         // 业务字段清单交给插件：图表类插件据此生成数据源 / 类目 / 数值字段下拉
         fields: ctx.host.fields ?? [],
-        update: partial => ctx.store.updateElement(el.id, partial),
+        update: partial => {
+          // 嵌套元素不在顶层：按选中路径原位写入，否则回落到顶层更新。
+          const path = ctx.store.nestedSelection
+          if (path) ctx.store.updateElementAtPath(path, partial)
+          else ctx.store.updateElement(el.id, partial)
+        },
         repaint: () => ctx.repaint(),
         openExpression: (target, onApply) => ctx.fire('open-plugin-expression', { target, onApply }),
         // 插件 UI 用契约里的 t 取词；不传会退回 core 全局 locale（与实例 lang 脱节）
@@ -800,7 +805,8 @@ export function renderPropertyPanel(ctx: ShellCtx) {
   const st = ctx.state
   const selectedEls = s.selectedElements
   const isMulti = selectedEls.length > 1
-  const el = isMulti ? null : s.selectedElement
+  // 嵌套选中时 selectedElement（顶层）不是属性台的作用域，以路径解析出的实际元素为准。
+  const el = isMulti ? null : (s.resolveSelection()?.element ?? s.selectedElement)
   // 有插件 UI 且 hasProperties 通过时，页签表第一项为「自定义属性」（Vue 3 轨 同口径）
   const customTab = el ? getPluginPropertyTab(el) : undefined
   if (st.propCollapsed) {

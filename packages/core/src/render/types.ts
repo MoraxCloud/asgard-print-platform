@@ -219,6 +219,8 @@ export interface RenderCell {
   mergeSameValue?: boolean
   align?: string
   valign?: string
+  /** 单元格子树（表格单元格容器模式）：已按本行上下文绑定，渲染于单元格内容区原点。 */
+  children?: TemplateElement[]
   fontSize?: number       // pt
   /** 字体族名；未设置时单元格不输出 font-family，交还 CSS 继承 */
   fontFamily?: string
@@ -298,6 +300,8 @@ export interface ElementRenderSpec {
   type: string
   /** 稳定键：缺省时由主体按 spec 内容生成 */
   key?: string
+  /** 主体注入：把子元素渲染为嵌套 HTML（容器类插件使用，不写入模板 options） */
+  renderNested?: (child: TemplateElement) => string
   [field: string]: unknown
 }
 

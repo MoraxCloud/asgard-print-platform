@@ -1,0 +1,37 @@
+{
+  "paperSize": "A5",
+  "orientation": "portrait",
+  "margins": { "top": 5, "right": 5, "bottom": 5, "left": 5 },
+  "header": { "height": 0, "elements": [] },
+  "footer": { "height": 0, "elements": [] },
+  "elements": [
+    {
+      "id": "clip-hidden",
+      "type": "layoutContainer",
+      "options": {
+        "left": 5, "top": 5, "width": 60, "height": 20,
+        "direction": "row", "wrap": false, "gap": 2, "padding": 2, "overflow": "hidden",
+        "children": [
+          { "id": "h1", "type": "text", "options": { "left": 0, "top": 0, "width": 30, "height": 5, "formatter": "甲" } },
+          { "id": "h2", "type": "text", "options": { "left": 0, "top": 0, "width": 30, "height": 5, "formatter": "乙" } },
+          { "id": "h3", "type": "text", "options": { "left": 0, "top": 0, "width": 30, "height": 5, "formatter": "丙" } }
+        ]
+      },
+      "printElementType": { "type": "layoutContainer", "title": "布局容器" }
+    },
+    {
+      "id": "clip-visible",
+      "type": "layoutContainer",
+      "options": {
+        "left": 5, "top": 40, "width": 60, "height": 20,
+        "direction": "row", "wrap": false, "gap": 2, "padding": 2, "overflow": "visible",
+        "children": [
+          { "id": "v1", "type": "text", "options": { "left": 0, "top": 0, "width": 30, "height": 5, "formatter": "甲" } },
+          { "id": "v2", "type": "text", "options": { "left": 0, "top": 0, "width": 30, "height": 5, "formatter": "乙" } },
+          { "id": "v3", "type": "text", "options": { "left": 0, "top": 0, "width": 30, "height": 5, "formatter": "丙" } }
+        ]
+      },
+      "printElementType": { "type": "layoutContainer", "title": "布局容器" }
+    }
+  ]
+}

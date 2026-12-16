@@ -1,6 +1,9 @@
 # Memory
 
 One line per fact, newest first. Longer notes go in memory/<topic>.md.
+- 2026-12-16 Owner's stated conclusion on Orca: suited to users with multiple domestic models, not suited to users of top-tier agents/models.
+- 2026-12-15 Checkbox auto-width: when no text is present, allow showing only the box (owner decision).
+- 2026-12-15 Terminology: describe the auto-width feature as "extending text elements to also support variable width"; owner says this is the only correct wording.
 - 2026-12-14 My working directory / managed project is worm-print-platform at /Users/worm/worm-print-platform (owner-stated must-remember).
 - 2026-12-14 Owner is seeking collaborators, sponsorship and repo stars for worm-print-platform (ongoing goal).
 - 2026-12-14 In promotional copy, downplay the solo-developer story; present the project as having multiple contributors.

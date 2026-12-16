@@ -10,12 +10,14 @@ import {
   buildFontFaceCss,
   collectFontIssues,
   collectPrintWarnings,
+  ensureBuiltinContainerPlugins,
   filterFontDeclarations,
   mergeFontDeclarations,
   mergeHostAndTemplateFonts,
   normalizeFontCatalog,
   normalizeFontQuery,
   normalizeTemplate,
+  parseElementPathKey,
   resolveFontDeclaration,
   validateTiling,
 } from '@worm-print-platform/core'
@@ -27,7 +29,7 @@ import {
 } from '@worm-print-platform/core/i18n'
 import type { CustomLocaleMessages } from '@worm-print-platform/core/i18n'
 import type { AlignLine, ElementOptions, ElementType, MultiPageTemplateData, ResizePoint, RuntimeElement, TableRow, TemplateData, UploadDesignBackgroundFn, UploadImageFn, ZoneRectPt } from '@worm-print-platform/core/designer'
-import type { FontIssue, PrintFontDeclaration } from '@worm-print-platform/core'
+import type { ElementPath, FontIssue, PrintFontDeclaration } from '@worm-print-platform/core'
 import { clear, h, render } from './core/h'
 import { captureFocus, restoreFocus } from './core/focus-restore'
 import { DesignerStore } from './core/store'
@@ -51,6 +53,7 @@ import { hydrateCodes } from './shell/code'
 import { renderLeftPanel, renderPageTabs, renderStatusBar } from './shell/panels'
 import { renderPropertyPanel } from './shell/property-panel'
 import { disposeAllElementUI } from './shell/plugin-ui'
+import { installContainerUIs } from './plugins/containers/ui'
 import { abortTableColResize, renderTableContextMenu } from './shell/table'
 import type { TableMenuState } from './shell/table'
 import { renderExpressionEditor, normalizeFieldDisplay } from './shell/expression-editor'
@@ -66,6 +69,11 @@ import type { ShellCtx, ShellState } from './shell/controls'
 import { drawRuler } from './shell/ruler'
 import type { RulerGeom } from './shell/ruler'
 import designerCss from './styles/designer.css?inline'
+
+// 内置容器（布局 / 循环）：先登记 core 插件 kind，再注册设计器 UI；
+// 素材台按「core kind + plugin-kit UI」双注册表出卡，缺一侧都不会显示。
+ensureBuiltinContainerPlugins()
+installContainerUIs()
 
 const RULER_THICK = 20
 
@@ -864,6 +872,23 @@ export class PrintDesignerElement extends HTMLElement {
     })
   }
 
+  /** 画布双击嵌套子元素：与 dblEditElement 同口径，编辑目标就地取自路径 */
+  private dblEditElementAtPath(path: ElementPath) {
+    const resolved = this.store.resolvePath(path)
+    if (!resolved) return
+    const el = resolved.element
+    this.store.setNestedSelection(path)
+    this.state.propTab = getPluginPropertyTab(el) ? 'custom' : 'element'
+    if (el.options.locked) return
+    const field = getElementDblEditableField(el.printElementType?.type ?? '')
+    if (!field) return
+    this.openExpression({
+      elementId: el.id,
+      targetPath: `options.${field}`,
+      value: String((el.options as unknown as Record<string, unknown>)[field] ?? ''),
+    })
+  }
+
   /** 表格单元格双击：定位合并主格后编辑其 formatter（对照 Vue 3 轨 的 onDblClickCell） */
   private dblEditCell(arg: { elementId: string; r: number; c: number }) {
     const el = this.store.elements.find(e => e.id === arg.elementId)
@@ -1184,7 +1209,17 @@ export class PrintDesignerElement extends HTMLElement {
       case 'resize-start': this.beginResize(arg as { event: MouseEvent; id: string; point: string }); break
       case 'multi-resize-start': this.beginMultiResize(arg as { event: MouseEvent; zone: 'header' | 'content' | 'footer'; point: string }); break
       case 'element-mousedown': {
-        const a = arg as { event: MouseEvent; id: string }
+        const a = arg as { event: MouseEvent; id: string; pathKey?: string }
+        // 嵌套子元素命中：路径键在子节点 mousedown 里派发，先于根祖先的元素拖拽
+        const path = a.pathKey ? parseElementPathKey(a.pathKey) : undefined
+        if (path && path.steps.length > 0) {
+          a.event.stopPropagation()
+          this.store.setNestedSelection(path)
+          if (a.event.button === 0 && this.isDoubleTap(`path:${a.pathKey}`, a.event)) {
+            this.dblEditElementAtPath(path)
+          }
+          break
+        }
         if (a.event.button === 0 && this.isDoubleTap(`el:${a.id}`, a.event)) {
           this.fire('element-dblclick', { event: a.event, id: a.id })
         }
@@ -1247,6 +1282,19 @@ export class PrintDesignerElement extends HTMLElement {
     if (!pos) return
     // 尺寸一律走 core 的分类型默认值（Vue 3 轨 的 addElement 也只传落点），落点归区由 store 负责
     const point = { x: pos.left, y: pos.top }
+    // 落点命中最内层带路径的元素：容器/单元格/容器内子元素都可作为嵌套落点；
+    // 规则拒绝或不可嵌套时返回 null，回落到页面顶层添加。
+    const pathKey = ((ev.target as HTMLElement | null)?.closest?.('[data-element-path-key]') as HTMLElement | null)?.dataset.elementPathKey
+    const nestedPath = pathKey ? parseElementPathKey(pathKey) : undefined
+    if (nestedPath) {
+      if (type) {
+        if (this.store.addNestedElement(nestedPath, { type, dropPoint: point })) return
+      } else if (fieldKey) {
+        const field = this.store.fields.find(f => f.fieldKey === fieldKey)
+        const asLabel = ev.ctrlKey || ev.metaKey || (ev as DragEvent & { labelIntent?: boolean }).labelIntent === true
+        if (field && this.store.addNestedElement(nestedPath, { field, asLabel, dropPoint: point })) return
+      }
+    }
     if (type) {
       this.store.addElement(type, {}, point)
     } else if (fieldKey) {

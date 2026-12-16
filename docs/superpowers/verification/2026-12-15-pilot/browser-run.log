@@ -1,0 +1,12 @@
+PASS 新采样登记表：模板加载且容器嵌套结构完整 unit=mm A4/portrait 容器={"text":15,"table":5,"loopContainer":10,"checkboxLabel":10,"layoutContainer":2}
+PASS 新采样登记表：打印预览渲染全部 40 条样品与关键字段 1 页，40 条，复选框 35，纸面无 px
+PASS 新采样登记表：真实浏览器导出 PDF 且产物可解析 86901 字节，1 页，文本完整
+PASS 历史表格 sampling-form：预览并导出 PDF 预览 1 页，PDF 73452 字节/1 页
+PASS 历史表格 comprehensive-showcase：预览并导出 PDF 预览 5 页，PDF 163146 字节/5 页
+
+7/7 checks passed
+PASS 历史表格 table-grid-sampling：预览并导出 PDF 预览 1 页，PDF 39560 字节/1 页
+PASS 历史表格 health-report：预览并导出 PDF 预览 5 页，PDF 148375 字节/5 页
+FAIL 历史表格 comprehensive-showcase：预览并导出 PDF page.waitForEvent: Timeout 180000ms exceeded while waiting for event "download" | =========================== logs =========================== | waiting for event "download"
+
+6/7 checks passed

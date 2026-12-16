@@ -4,7 +4,7 @@
 // 画布与属性台的渲染能力来自 plugin-kit 的 ElementUI（框架无关 DOM 契约）。
 // 两条注册表都按 type 对齐：只纳入「core 有 kind 且 plugin-kit 注册了 UI」的类型，
 // 缺任一侧都不出素材卡（未注册 UI 的插件仍按类型名占位，行为与改造前一致）。
-import { getElementPluginKinds } from '@worm-print-platform/core/designer'
+import { getElementCapabilities, getElementPluginKinds } from '@worm-print-platform/core/designer'
 import type { RuntimeElement } from '@worm-print-platform/core/designer'
 import { getElementUI } from '@worm-print-platform/plugin-kit'
 import type { ElementUI } from '@worm-print-platform/plugin-kit'
@@ -56,6 +56,15 @@ export function hasPluginUI(type?: string | null): boolean {
   return !!getElementUI(type)
 }
 
+/**
+ * 画布/属性台实际使用的 UI：插件 kind 优先，其次内置类型直接注册的 UI。
+ * 内置容器（布局 / 循环）不是插件 kind，但同样通过 plugin-kit 接管渲染。
+ */
+export function getCanvasElementUI(type?: string | null): ElementUI | undefined {
+  if (!type) return undefined
+  return getPluginElement(type)?.ui ?? getElementUI(type)
+}
+
 /** 属性台「自定义属性」页签的解析结果 */
 export interface PluginPropertyTab {
   ui: ElementUI
@@ -72,9 +81,11 @@ export interface PluginPropertyTab {
  */
 export function getPluginPropertyTab(element?: RuntimeElement | null): PluginPropertyTab | undefined {
   if (!element) return undefined
-  const pluginEl = getPluginElement(element.printElementType.type)
-  if (!pluginEl || !pluginEl.ui.renderProperty) return undefined
-  const ui = pluginEl.ui
+  const type = element.printElementType.type
+  const pluginEl = getPluginElement(type)
+  // 内置容器等非插件 kind 也可能注册了 UI：没有插件元数据时直接按类型取 UI。
+  const ui = pluginEl?.ui ?? getElementUI(type)
+  if (!ui || !ui.renderProperty) return undefined
   if (ui.hasProperties) {
     try {
       if (!ui.hasProperties(element)) return undefined
@@ -83,11 +94,12 @@ export function getPluginPropertyTab(element?: RuntimeElement | null): PluginPro
     }
   }
   const label = customPropertyTabLabel()
+  const elementLabel = pluginEl?.label ?? getElementCapabilities(type).title ?? type
   return {
     ui,
     label,
-    icon: pluginEl.icon,
+    icon: pluginEl?.icon ?? 'Shapes',
     // 缺省关键词与 Vue 3 轨同口径：页签标题 + 元素标签 + 类型名
-    searchKeywords: ui.searchKeywords ? [...ui.searchKeywords] : [label, pluginEl.label, pluginEl.type],
+    searchKeywords: ui.searchKeywords ? [...ui.searchKeywords] : [label, elementLabel, type],
   }
 }

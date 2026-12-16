@@ -141,6 +141,7 @@ export function canMergeReason(rows: TableRow[], rect: CellRect, prefix = 0): st
 
 /** 合并：左上为主格，非空内容空格拼接并入主格 */
 export function mergeCells(rows: TableRow[], rect: CellRect): void {
+  assertNoNestedChildren(rows, rect)
   const main = rows[rect.r1]!.cells[rect.c1]!
   const contents: string[] = []
   for (let r = rect.r1; r <= rect.r2; r++) {
@@ -161,6 +162,7 @@ export function mergeCells(rows: TableRow[], rect: CellRect): void {
 
 /** 拆分选区内所有合并格：占位格恢复并复制主格样式 */
 export function splitCells(rows: TableRow[], rect: CellRect): void {
+  assertNoNestedChildren(rows, rect)
   for (let r = rect.r1; r <= rect.r2; r++) {
     for (let c = rect.c1; c <= rect.c2; c++) {
       const cell = rows[r]!.cells[c]!
@@ -179,6 +181,16 @@ export function splitCells(rows: TableRow[], rect: CellRect): void {
         cell.rowspan = 1
         cell.colspan = 1
       }
+    }
+  }
+}
+
+/** 含嵌套子元素的单元格参与合并/拆分会丢失子树，入口直接拒绝。 */
+function assertNoNestedChildren(rows: TableRow[], rect: CellRect): void {
+  for (let r = rect.r1; r <= rect.r2; r++) {
+    for (let c = rect.c1; c <= rect.c2; c++) {
+      const cell = rows[r]?.cells[c]
+      if (cell?.children?.length) throw new Error(tr('table.nestedCellStructure'))
     }
   }
 }

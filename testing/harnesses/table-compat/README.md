@@ -1,0 +1,47 @@
+# table-compat harness
+
+表格兼容验收 harness：验证「表格单元格内嵌套容器 + 行级结构」改动不破坏存量模板、分页与路径解析。
+
+- 判据真源：`testing/plans/table-compat.md`
+- 入口：`src/cli.mjs`
+- 退出码：`0` 全部通过（允许显式 SKIP）、`1` 断言失败、`2` 环境错误
+
+## 运行
+
+```bash
+npm run build -w @worm-print-platform/core
+npm run build -w @worm-print-platform/contract
+npm run test:table-compat
+```
+
+## 目录
+
+| 路径 | 说明 |
+| --- | --- |
+| `src/cli.mjs` | 参数解析、用例编排、退出码 |
+| `src/harness.mjs` | 加载构建产物、渲染管线、合成测量值 |
+| `src/corpus.mjs` | 固定样例（真实模板 + 构造模板） |
+| `src/assert.mjs` | A1–A6 判据实现 |
+| `src/report.mjs` | JSON/Markdown 报告 |
+| `fixtures/tables.json` | 列表/表格数据 |
+| `fixtures/baseline/` | A1 基线 HTML（由改动前的 core 构建产物生成） |
+| `fixtures/baseline-ref.txt` | 基线对应的提交 |
+| `reports/` | 运行时报告（不入库） |
+
+## A1 基线更新
+
+仅在确认输出变化可接受时执行，且必须用旧构建，避免「当前实现自证」：
+
+```bash
+git worktree add --detach /tmp/table-baseline <baseline-ref>
+ln -s "$PWD/node_modules" /tmp/table-baseline/node_modules
+(cd /tmp/table-baseline && npm run build -w @worm-print-platform/core)
+node testing/harnesses/table-compat/src/cli.mjs --update-baseline \
+  --core-module=/tmp/table-baseline/packages/core/dist/index.js
+git worktree remove --force /tmp/table-baseline
+```
+
+## 已知限制
+
+- 测量值在 Node 下合成（表格按绑定后的 `_renderRows` 逐行给高），不替代真实浏览器测量。
+- A1 覆盖两个无 children 的真实多页模板的第一页；多页合成不在本 harness 范围。

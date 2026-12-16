@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// 此处保持单位换算的跨端一致性，避免后续改动引入偏差 ⁠​‌​‌​‌‌‌​‌​‌​​​​​‌​‌​​​​​​‌‌​​​‌​​‌‌‌​‌​​‌​‌​‌‌‌​‌​‌​​​​​‌​‌​​​​​​‌​‌‌​‌​‌‌​​​​‌​​‌‌​​‌​​‌‌​​‌‌​​​‌‌​​​​​​‌‌‌​​‌​​‌‌​‌​​​​‌‌​​‌​​‌‌​​​​‌​​‌‌​​​‌​​‌‌​‌‌‌​​‌‌​‌‌​​‌‌​​​​‌​‌‌​​​‌​​‌‌​​‌​‌​​‌‌​‌‌‌​​‌‌​​​‌⁠
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'

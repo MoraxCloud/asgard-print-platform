@@ -5,6 +5,7 @@ import {
   buildHostFontMap,
   collectReferencedFamilies,
   hasTemplateFonts,
+  isTrueTypeFont,
 } from './demo-fonts.js'
 
 const BYTES = new ArrayBuffer(8)
@@ -38,4 +39,9 @@ test('模板自带 fonts 声明时不强制默认字体', () => {
   assert.equal(hasTemplateFonts({ fonts: [{ family: 'X' }], elements: [] }), true)
   assert.equal(hasTemplateFonts({ pages: [{ fonts: [], elements: [] }, { fonts: [{ family: 'X' }] }] }), true)
   assert.equal(hasTemplateFonts({ pages: [{ elements: [] }] }), false)
+})
+
+test('TrueType 字体校验会拒绝 SPA HTML 回退页', () => {
+  assert.equal(isTrueTypeFont(new TextEncoder().encode('<!doctype html>')), false)
+  assert.equal(isTrueTypeFont(Uint8Array.of(0x00, 0x01, 0x00, 0x00)), true)
 })

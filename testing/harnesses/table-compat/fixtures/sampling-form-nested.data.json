@@ -1,0 +1,238 @@
+{
+  "samples": [
+    {
+      "earTag": "E1001",
+      "sampleNo": "S001"
+    },
+    {
+      "earTag": "E1002",
+      "sampleNo": "S002"
+    },
+    {
+      "earTag": "E1003",
+      "sampleNo": "S003"
+    },
+    {
+      "earTag": "E1004",
+      "sampleNo": "S004"
+    },
+    {
+      "earTag": "E1005",
+      "sampleNo": "S005"
+    },
+    {
+      "earTag": "E1006",
+      "sampleNo": "S006"
+    },
+    {
+      "earTag": "E1007",
+      "sampleNo": "S007"
+    },
+    {
+      "earTag": "E1008",
+      "sampleNo": "S008"
+    },
+    {
+      "earTag": "E1009",
+      "sampleNo": "S009"
+    },
+    {
+      "earTag": "E1010",
+      "sampleNo": "S010"
+    },
+    {
+      "earTag": "E1011",
+      "sampleNo": "S011"
+    },
+    {
+      "earTag": "E1012",
+      "sampleNo": "S012"
+    },
+    {
+      "earTag": "E1013",
+      "sampleNo": "S013"
+    },
+    {
+      "earTag": "E1014",
+      "sampleNo": "S014"
+    },
+    {
+      "earTag": "E1015",
+      "sampleNo": "S015"
+    },
+    {
+      "earTag": "E1016",
+      "sampleNo": "S016"
+    },
+    {
+      "earTag": "E1017",
+      "sampleNo": "S017"
+    },
+    {
+      "earTag": "E1018",
+      "sampleNo": "S018"
+    },
+    {
+      "earTag": "E1019",
+      "sampleNo": "S019"
+    },
+    {
+      "earTag": "E1020",
+      "sampleNo": "S020"
+    },
+    {
+      "earTag": "E1021",
+      "sampleNo": "S021"
+    },
+    {
+      "earTag": "E1022",
+      "sampleNo": "S022"
+    },
+    {
+      "earTag": "E1023",
+      "sampleNo": "S023"
+    },
+    {
+      "earTag": "E1024",
+      "sampleNo": "S024"
+    },
+    {
+      "earTag": "E1025",
+      "sampleNo": "S025"
+    },
+    {
+      "earTag": "E1026",
+      "sampleNo": "S026"
+    },
+    {
+      "earTag": "E1027",
+      "sampleNo": "S027"
+    },
+    {
+      "earTag": "E1028",
+      "sampleNo": "S028"
+    },
+    {
+      "earTag": "E1029",
+      "sampleNo": "S029"
+    },
+    {
+      "earTag": "E1030",
+      "sampleNo": "S030"
+    },
+    {
+      "earTag": "E1031",
+      "sampleNo": "S031"
+    },
+    {
+      "earTag": "E1032",
+      "sampleNo": "S032"
+    },
+    {
+      "earTag": "E1033",
+      "sampleNo": "S033"
+    },
+    {
+      "earTag": "E1034",
+      "sampleNo": "S034"
+    },
+    {
+      "earTag": "E1035",
+      "sampleNo": "S035"
+    },
+    {
+      "earTag": "E1036",
+      "sampleNo": "S036"
+    },
+    {
+      "earTag": "E1037",
+      "sampleNo": "S037"
+    },
+    {
+      "earTag": "E1038",
+      "sampleNo": "S038"
+    },
+    {
+      "earTag": "E1039",
+      "sampleNo": "S039"
+    },
+    {
+      "earTag": "E1040",
+      "sampleNo": "S040"
+    }
+  ],
+  "sampleTypes": [
+    {
+      "name": "血清",
+      "checked": true
+    },
+    {
+      "name": "抗凝血",
+      "checked": true
+    },
+    {
+      "name": "拭子",
+      "checked": false
+    },
+    {
+      "name": "新鲜粪便",
+      "checked": false
+    },
+    {
+      "name": "精液",
+      "checked": false
+    },
+    {
+      "name": "淋巴结",
+      "checked": false
+    },
+    {
+      "name": "环境样",
+      "checked": false
+    },
+    {
+      "name": "组织样",
+      "checked": false
+    },
+    {
+      "name": "其他",
+      "checked": false
+    }
+  ],
+  "animalTypesRow1": [
+    { "name": "种", "checked": false },
+    { "name": "蛋", "checked": false },
+    { "name": "肉", "checked": false }
+  ],
+  "animalTypesRow2": [
+    { "name": "猪", "checked": false },
+    { "name": "种猪", "checked": false },
+    { "name": "仔猪", "checked": false },
+    { "name": "育肥猪", "checked": false },
+    { "name": "商品猪", "checked": false }
+  ],
+  "animalTypesRow3": [
+    { "name": "鸡", "checked": false },
+    { "name": "鸭", "checked": false },
+    { "name": "鹅", "checked": false },
+    { "name": "鸽子", "checked": false },
+    { "name": "野鸟", "checked": false }
+  ],
+  "animalTypesRow4": [
+    { "name": "奶牛", "checked": false },
+    { "name": "其他牛", "checked": false },
+    { "name": "羊", "checked": false }
+  ],
+  "herd": {
+    "groupTotal": "120",
+    "transferTotal": "110",
+    "sampleTotal": "40"
+  },
+  "clinical": "无异常",
+  "sampling": {
+    "unit": "武汉示例检测技术服务有限公司",
+    "person": "张伟",
+    "date": "2026.06.20",
+    "vaccineDate": "2026.06.18"
+  }
+}

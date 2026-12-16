@@ -52,6 +52,7 @@ import {
 import { cropStyleDeclarations } from './crop-style.js'
 import { injectSystemVariables } from './data-binder.js'
 import { ensurePrintCsp } from './security.js'
+import { ensureBuiltinContainerPlugins } from '../designer/plugins/builtin-containers.js'
 import { evaluateTemplate } from './expression-eval.js'
 import { renderWatermarkLayerHtml } from './watermark.js'
 import { splittableDesignBottom } from './pagination-engine.js'
@@ -150,6 +151,8 @@ export function generateHtml(
   printData?: Record<string, any>,
   options?: GenerateOptions,
 ): string {
+  // 内置容器插件在首次渲染前幂等登记：素材台与渲染共用同一份 kind 声明
+  ensureBuiltinContainerPlugins()
   // 模板声明的字体与页面 CSS 同批注入：测量趟与最终趟必须一致，否则分页会按兜底字体算
   const css = buildFontFaceCss(template.fonts) + buildPageCss(template, options?.pageHeightMm)
   const isMeasure = options?.isMeasurementPass === true
@@ -559,14 +562,31 @@ function checkboxSvgMarkup(
   return `${open}<path d="${spec.d}" fill="none" stroke="${spec.stroke}" stroke-width="${checkboxNumber(spec.strokeWidth)}" stroke-linecap="round"></path></svg>`
 }
 
-function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?: string, overrideTop?: number, ctx?: RenderCtx): string {
+interface ElementBodyInput {
+  isMeasure: boolean
+  containerStyle?: string
+  overrideTop?: number
+  ctx?: RenderCtx
+  /** 嵌套模式：不输出 data-fit，shrink/autoHeight 降级为 clip */
+  suppressIdentifiers?: boolean
+}
+interface ElementBodyResult { style: string; body: string; /** 外层 print-element 需要追加的属性（data-fit 等），由 renderElement 统一收口 */ attrs?: string }
+
+/**
+ * 元素本体渲染：只产出落纸样式与 print-element 内部内容，外壳标识由 renderElement 统一收口。
+ * 嵌套容器复用同一入口，确保嵌套与顶层元素样式逐字同源。
+ */
+function renderElementBody(el: TemplateElement, input: ElementBodyInput): ElementBodyResult {
+  const { isMeasure, containerStyle, overrideTop, ctx, suppressIdentifiers } = input
   const opts = el.options ?? {}
   const left = opts.left ?? 0
   const top = overrideTop ?? opts.top ?? 0
   const width = opts.width ?? 100
   const height = opts.height ?? undefined
   const type = el.type || el.printElementType?.type || 'text'
-  const fit = resolveElementTextFit(type, opts)
+  const rawFit = resolveElementTextFit(type, opts)
+  // 嵌套模式：不声明 data-fit，shrink/autoHeight 一律按固定盒裁切换算
+  const fit = suppressIdentifiers && (rawFit === 'shrink' || rawFit === 'autoHeight') ? 'clip' : rawFit
   // 动态流式列表：容器高度由内容撑开，设计高度仅作画布初始尺寸，不写入落纸样式
   const dynamicFlow = type === 'flowList' && resolveFlowLayoutMode(opts.flowLayoutMode) === 'dynamic'
   // 自适应行高：不写死高度（两趟一致），盒子由内容撑开——
@@ -600,23 +620,20 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
     const rotateDeg = resolveElementRotation(type, opts)
     if (rotateDeg !== undefined) style += `rotate:${rotateDeg}deg;`
   }
-  // 测量趟带 data-measure-id（供测量回填）；最终趟带 data-element-id（供预览回报每个元素的实际渲染位置）
-  const measureAttr = isMeasure ? ` data-measure-id="${el.id}"` : ` data-element-id="${el.id}"`
-  const fitAttr = fitAttrs(fit, el.id, opts.fontSize ?? 12, opts)
+  const fitAttr = suppressIdentifiers ? '' : fitAttrs(fit, el.id, opts.fontSize ?? 12, opts)
 
   switch (type) {
     case 'table':
-      // 表格内部 <table> 自带 data-element-id，外层 div 只在测量趟带 data-measure-id，
-      // 否则同一元素会输出两次标识（预览按 id 收集包围盒时会重复计数）
-      return renderTableElement(el, isMeasure, isMeasure ? measureAttr : '', ctx, overrideTop)
+      // 表格由 renderElement 特判走 renderTableElement，本入口不产出内容
+      return { style, body: '' }
     case 'image':
-      return `<div class="print-element" style="${style}"${measureAttr}>
+      return { style, body: `
   <img src="${esc(opts.src ?? '')}" style="width:100%;height:100%;object-fit:${opts.fit || 'contain'};${cropStyle(opts.fit, opts.fitScale, opts.objectPosition)}" />
-</div>`
+` }
     case 'barcode':
     case 'qrcode': {
       const codeValue = String(opts.formatter ?? opts.testData ?? '').trim()
-      return `<div class="print-element" style="${style}"${measureAttr}>
+      return { style, body: `
   ${codeImgHtml(codeValue, type as 'barcode' | 'qrcode', opts, {
         fallback: `<span>${esc(codeValue)}</span>`,
         codeRenderer: ctx?.codeRenderer,
@@ -628,16 +645,16 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
         targetHeightMm: opts.height,
         fontFamily: opts.fontFamily ? (resolveFontDeclaration(opts.fontFamily, ctx?.fonts)?.family ?? opts.fontFamily) : undefined,
       })}
-</div>`
+` }
     }
     case 'hline':
-      return `<div class="print-element" style="${style};border-top:${opts.borderWidth || 0.75}pt ${opts.borderStyle || 'solid'} ${opts.borderColor || '#333'};height:0;"${measureAttr}></div>`
+      return { style: `${style};border-top:${opts.borderWidth || 0.75}pt ${opts.borderStyle || 'solid'} ${opts.borderColor || '#333'};height:0;`, body: '' }
     case 'vline':
-      return `<div class="print-element" style="${style};border-left:${opts.borderWidth || 0.75}pt ${opts.borderStyle || 'solid'} ${opts.borderColor || '#333'};width:0;"${measureAttr}></div>`
+      return { style: `${style};border-left:${opts.borderWidth || 0.75}pt ${opts.borderStyle || 'solid'} ${opts.borderColor || '#333'};width:0;`, body: '' }
     case 'rect':
-      return `<div class="print-element" style="${style};border:${opts.borderWidth || 1}pt ${opts.borderStyle || 'solid'} ${opts.borderColor || '#333'};"${measureAttr}></div>`
+      return { style: `${style};border:${opts.borderWidth || 1}pt ${opts.borderStyle || 'solid'} ${opts.borderColor || '#333'};`, body: '' }
     case 'oval':
-      return `<div class="print-element" style="${style};border:${opts.borderWidth || 1}pt ${opts.borderStyle || 'solid'} ${opts.borderColor || '#333'};border-radius:50%;"${measureAttr}></div>`
+      return { style: `${style};border:${opts.borderWidth || 1}pt ${opts.borderStyle || 'solid'} ${opts.borderColor || '#333'};border-radius:50%;`, body: '' }
     case 'checkboxLabel': {
       const autoWidth = opts.autoWidth === true
       const labelRaw = String(opts.formatter ?? opts.testData ?? '')
@@ -660,7 +677,7 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
           outerStyle += radiusCss
           const bg = box.backgroundColor || opts.backgroundColor
           if (bg) outerStyle += `background-color:${bg};`
-          return `<div class="print-element" style="${outerStyle}"${measureAttr}>${svg}</div>`
+          return { style: outerStyle, body: svg }
         }
         // 下沉：外层铺元素背景并居中，方框边框/圆角/背景落在 edgeMm 正方形上
         if (opts.backgroundColor) outerStyle += `background-color:${opts.backgroundColor};`
@@ -668,7 +685,7 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
           + 'box-sizing:border-box;display:flex;align-items:center;justify-content:center;'
           + (box.border ? `border:${box.border};` : '') + radiusCss
           + (box.backgroundColor ? `background-color:${box.backgroundColor};` : '')
-        return `<div class="print-element" style="${outerStyle}"${measureAttr}><div style="${innerStyle}">${svg}</div></div>`
+        return { style: outerStyle, body: `<div style="${innerStyle}">${svg}</div>` }
       }
       // 复合模式：外层铺元素背景；方框是内层 edgeMm×edgeMm 的 div（垂直由外层居中），标签占剩余宽度
       const layout = resolveCheckboxLabelLayout({
@@ -720,10 +737,10 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
       const labelHtml = `<div class="print-checkbox-label-text" style="${labelStyle}"${autoFitAttr}>${esc(visibleLabel)}</div>`
       const children = layout.order[0] === 'box' ? boxHtml + labelHtml : labelHtml + boxHtml
       const outerStyle = `${style}box-sizing:border-box;display:flex;align-items:center;${opts.backgroundColor ? `background-color:${opts.backgroundColor};` : ''}`
-      return `<div class="print-element" style="${outerStyle}"${measureAttr}>${children}</div>`
+      return { style: outerStyle, body: children }
     }
     case 'longText':
-      return `<div class="print-element" style="${style}${textStyle(opts, '1.5', ctx?.fonts)}${indentStyle(opts)}${whiteSpaceStyle(opts)}${elementFitStyle(fit, opts)}"${measureAttr}${fitAttr}>${esc(opts.formatter ?? opts.testData ?? '')}</div>`
+      return { style: `${style}${textStyle(opts, '1.5', ctx?.fonts)}${indentStyle(opts)}${whiteSpaceStyle(opts)}${elementFitStyle(fit, opts)}`, body: esc(opts.formatter ?? opts.testData ?? ''), attrs: fitAttr }
     case 'flowList': {
       const columns = resolveFlowColumns(opts.flowColumns)
       const gapX = resolveFlowGapX(opts.flowGapX)
@@ -745,21 +762,21 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
         const rows: FlowRow[] = Array.isArray(opts._flowRows)
           ? opts._flowRows
           : layoutFlowList(items, { ...cfg, width: flowContentWidthMm(width, padding) })
-        return `<div class="print-element" style="${style}${textStyle(opts, undefined, ctx?.fonts)}display:block;box-sizing:border-box;height:auto;overflow:visible;padding:${flowMm(padding.top)} ${flowMm(padding.right)} ${flowMm(padding.bottom)} ${flowMm(padding.left)};"${measureAttr}${fitAttr}>
+        return { style: `${style}${textStyle(opts, undefined, ctx?.fonts)}display:block;box-sizing:border-box;height:auto;overflow:visible;padding:${flowMm(padding.top)} ${flowMm(padding.right)} ${flowMm(padding.bottom)} ${flowMm(padding.left)};`, body: `
   ${flowRowsHtml(rows, columns, gapX, rowHeight)}
-</div>`
+` }
       }
       // 一框一页：单元超出框高由 overflow:hidden 裁掉，不撑破纸面（第 8 项口径）
       const cells = layoutFlowList(items, cfg)
         .flatMap(row => row.cells)
         .map(c => `<div class="print-flow-cell"${c.span > 1 ? ` style="grid-column:span ${c.span};"` : ''}>${esc(c.text)}</div>`)
         .join('\n  ')
-      return `<div class="print-element" style="${style}${textStyle(opts, undefined, ctx?.fonts)}overflow:hidden;${flowGridStyle(cfg)};"${measureAttr}${fitAttr}>
+      return { style: `${style}${textStyle(opts, undefined, ctx?.fonts)}overflow:hidden;${flowGridStyle(cfg)};`, body: `
   ${cells}
-</div>`
+` }
     }
     case 'html':
-      return `<div class="print-element" style="${style}"${measureAttr}>${opts.testData ?? opts.title ?? ''}</div>`
+      return { style, body: opts.testData ?? opts.title ?? '' }
     default: {
       // 通用扩展元素分派（P2/P4）：插件登记了渲染能力就优先出图，未命中维持既有文本语义。
       // 主体不认识任何具体扩展类型，只把「类型 + 绑定后选项 + 落纸尺寸」交给插件解释。
@@ -774,12 +791,14 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
           heightMm: fitHeight ?? height ?? 0,
           fontFamily: opts.fontFamily,
           key: assetSpecKey({ type, ...opts }),
+          // 嵌套渲染能力只注入本次调用的 spec，不写入模板 options，也不参与稳定键
+          renderNested: (child: TemplateElement) => renderNestedElement(child, { ctx }),
         }
         const renderer = ctx?.renderers?.[type]
         try {
           const markup = renderer ? renderer.render(spec) : plugin.render.html?.(spec)
           if (typeof markup === 'string' && markup.length > 0) {
-            return `<div class="print-element" style="${style}"${measureAttr}>${markup}</div>`
+            return { style, body: markup }
           }
         } catch {
           // 收集型渲染器第一趟的 'collect' 抛错、或插件自身渲染失败：落回文本占位，
@@ -808,9 +827,37 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
           textAutoApplied = true
         }
       }
-      return `<div class="print-element" style="${style}${textStyle(opts, undefined, ctx?.fonts)}${textAutoApplied ? textAutoStyle : whiteSpaceStyle(opts)}${textAutoApplied ? '' : elementFitStyle(fit, opts)}"${measureAttr}${textAutoFitAttr}>${esc(visibleText)}</div>`
+      return { style: `${style}${textStyle(opts, undefined, ctx?.fonts)}${textAutoApplied ? textAutoStyle : whiteSpaceStyle(opts)}${textAutoApplied ? '' : elementFitStyle(fit, opts)}`, body: esc(visibleText), attrs: textAutoFitAttr }
     }
   }
+}
+
+function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?: string, overrideTop?: number, ctx?: RenderCtx): string {
+  const type = el.type || el.printElementType?.type || 'text'
+  // 测量趟带 data-measure-id（供测量回填）；最终趟带 data-element-id（供预览回报每个元素的实际渲染位置）
+  const measureAttr = isMeasure ? ` data-measure-id="${el.id}"` : ` data-element-id="${el.id}"`
+  // 表格内部 <table> 自带 data-element-id，外层 div 只在测量趟带 data-measure-id，
+  // 否则同一元素会输出两次标识（预览按 id 收集包围盒时会重复计数）
+  if (type === 'table') return renderTableElement(el, isMeasure, isMeasure ? measureAttr : '', ctx, overrideTop)
+  const { style, body, attrs } = renderElementBody(el, { isMeasure, containerStyle, overrideTop, ctx })
+  return `<div class="print-element" style="${style}"${measureAttr}${attrs ?? ''}>${body}</div>`
+}
+
+/** 嵌套元素包装：不带任何回填标识，shrink/autoHeight 降级为裁切（高度由外层确定）。 */
+export function renderNestedElement(el: TemplateElement, options: { isMeasure?: boolean; ctx?: RenderCtx } = {}): string {
+  const type = el.type || el.printElementType?.type || 'text'
+  if (type === 'table') return ''
+  const { style, body } = renderElementBody(el, {
+    isMeasure: options.isMeasure ?? false,
+    ctx: options.ctx,
+    suppressIdentifiers: true,
+  })
+  return `<div class="print-element print-nested-element" style="${style}">${body}</div>`
+}
+
+/** 按顺序渲染单元格/容器子树；未绑定时返回空串，调用方保持原输出逐字不变。 */
+export function renderNestedChildren(children: TemplateElement[] | undefined, options: { isMeasure?: boolean; ctx?: RenderCtx } = {}): string {
+  return (children ?? []).map((child) => renderNestedElement(child, options)).join('')
 }
 
 /** mm 数值落纸：钳 3 位小数，避免浮点噪声进入内联样式 */
@@ -1121,7 +1168,9 @@ function renderMatrixRows(
         if (grid && cell.cellType && cell.cellType !== 'text' && inner) {
           inner = `<div style="height:${cellFitCapMm(renderRows, r, ec, defaultPadding)}mm;overflow:hidden">${inner}</div>`
         }
-        return `<td${span} style="${matrixCellStyle(cell, opts, ctx?.fonts)}">${inner}</td>`
+        const nested = cell.children?.length ? renderNestedChildren(cell.children, { ctx }) : ''
+        if (!nested) return `<td${span} style="${matrixCellStyle(cell, opts, ctx?.fonts)}">${inner}</td>`
+        return `<td${span} style="${matrixCellStyle(cell, opts, ctx?.fonts)};position:relative;vertical-align:top;"><div style="position:relative;width:100%;height:100%;">${inner}${nested}</div></td>`
       })
       .join('')
     trs.push(`<tr${idxAttr} style="height:${row.height}mm;">${tds}</tr>`)

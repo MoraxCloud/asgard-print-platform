@@ -116,6 +116,16 @@
 
 `grill-me` 仅由用户手动调用，代理不得自行加载。
 
+## 八、项目记忆
+
+1. `.memory/` 是本项目的代理记忆库：正文入 Git，`.memory/.index/` 不入库。
+2. 会话开始：读 `.memory/INDEX.md` 与 `.memory/projects/worm-print-platform/rules.md`；需要检索时一律走 CLI（`node scripts/memory.mjs search "<关键词>"`），不要凭记忆整本读大文件。
+3. 关键节点：立即追加记忆并跑 `npm run memory:index`。
+4. 会话结束：补 `INDEX.md` 摘要与下沉，跑 `npm run memory:check`。
+5. `decisions.md` / `pitfalls.md` 正文只追加；超尺寸后禁整读整写，经 `*-INDEX.md` 行偏移取段。
+6. `*-INDEX.md` 的 `L` 区间一律由 CLI 生成或校正，禁手写。
+7. 全文协议见 `docs/memory.md`。
+
 ## 验收清单
 
 执行验收前加载 `.agents/skills/worm-print-acceptance/SKILL.md`（按改动面选必跑矩阵、断言强度自检与失败分层）。
@@ -125,3 +135,4 @@
 3. 运行验证：运行与改动直接相关的测试；涉及渲染管线时执行 `npm run test -w @worm-print-platform/render`；涉及客户端或 SDK 时运行对应 workspace 测试。
 4. 分页强制回归：改动 `packages/core/src/render/pagination-engine.ts`，或任何影响分页的行为（表格切片、尾元素落位、表脚/小计、连续纸、多页模板）时，必须执行 `npm run test:pagination` 并全绿；不得只跑单个局部用例。该脚本不含 core 全量，分页改动还要跑 `npm test -w @worm-print-platform/core`。
 5. PDF/OFD 导出强制回归：改动涉及 PDF 导出或 OFD 导出链路（`marketplace/plugins/export-pdf`、`marketplace/plugins/export-ofd`、core 转子/导出参数组装、`services/render` 出纸）时，必须执行 `npm run export:lab`（`testing/harnesses/export-lab/`，判据与矩阵的唯一真源为 `testing/plans/pdf-ofd-export.md`）并全绿：固定样例「健康体检报告 + 纵横混排」缺一不可，双路径（浏览器打印引擎 vs 直接导出）逐页比对页尺寸、文字旋转方向、文本退化与页脚连续性；不得只跑插件单元用例结案。
+6. 表格嵌套兼容强制回归：改动涉及表格单元格容器、嵌套元素渲染、容器插件或元素路径（`packages/core/src/render/*`、`packages/core/src/designer/plugins/{table,loop-container,layout-container}.ts`、`element-path.ts`、`packages/canvas/src/core/store.ts`）时，必须执行 `npm run test:table-compat`（`testing/harnesses/table-compat/`，判据唯一真源 `testing/plans/table-compat.md`）并全绿：A1–A6 一条不漏，SKIP 须写明原因；不得只跑包内单元用例结案。

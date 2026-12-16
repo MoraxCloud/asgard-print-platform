@@ -9,11 +9,12 @@
 声明（宿主也可用 `fonts` property 覆盖模板声明）。
 
 
-字体单个 1.5~8MB，不入各工程 `public/fonts/`（`.gitignore` 已排除）；统一收在本目录，跑 demo 前拷贝：
+字体单个 1.5~8MB，不入各工程 `public/fonts/`（`.gitignore` 已排除）；统一收在本目录。
+Vue 3 示例的 `predev` / `prebuild` 会自动同步；其余三个宿主跑 demo 前拷贝：
 
 ```bash
-# 四个宿主都要拷（示例库包含「字体测试」模板，缺资源时该模板整页回退成兜底字体）
-for d in vue3 vue2 react jquery; do
+# 示例库包含「字体测试」模板，缺资源时该模板整页回退成兜底字体
+for d in vue2 react jquery; do
   mkdir -p demos/apps/$d/public/fonts
   cp demos/assets/fonts/*.ttf demos/apps/$d/public/fonts/
 done

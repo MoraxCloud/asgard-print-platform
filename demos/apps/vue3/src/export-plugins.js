@@ -5,7 +5,7 @@ import { getExportPluginByFormat } from '@worm-print-platform/core'
 import { renderHtmlPages, browserCodeRenderer, createBrowserSystemFontProvider, isLocalFontAccessSupported } from '@worm-print-platform/core/browser'
 import '@worm-print-platform/plugin-export-pdf'
 import '@worm-print-platform/plugin-export-ofd'
-import { DEMO_FONT_FAMILY, DEMO_FONT_PATH, buildHostFontMap, hasTemplateFonts } from './demo-fonts.js'
+import { DEMO_FONT_FAMILY, DEMO_FONT_PATH, buildHostFontMap, hasTemplateFonts, isTrueTypeFont } from './demo-fonts.js'
 
 /** 本示例支持的导出格式 */
 export const EXPORT_FORMATS = [
@@ -20,9 +20,16 @@ function loadDemoFontBytes(baseUrl) {
     // baseUrl 可能不带结尾斜杠（子路径部署），补齐后再拼字体路径
     const root = `${(baseUrl || window.location.href).replace(/\/+$/, '')}/`
     const url = new URL(DEMO_FONT_PATH, root)
-    demoFontBytesPromise = fetch(url).then(response => {
+    demoFontBytesPromise = fetch(url).then(async response => {
       if (!response.ok) throw new Error(`示例字体加载失败：${response.status} ${url}`)
-      return response.arrayBuffer()
+      const bytes = await response.arrayBuffer()
+      if (!isTrueTypeFont(bytes)) {
+        throw new Error(`示例字体加载失败：${url} 返回的不是有效 TrueType 字体`)
+      }
+      return bytes
+    }).catch(error => {
+      demoFontBytesPromise = undefined
+      throw error
     })
   }
   return demoFontBytesPromise

@@ -485,9 +485,11 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
   }
   const mergeSameValueReason = mergeSameValueEnabled ? '' : tr(ctx, 'tableProps.k373')
   let canSplit = false
-  for (let r = sel.r1; r <= sel.r2 && !canSplit; r++) {
-    for (let c = sel.c1; c <= sel.c2 && !canSplit; c++) {
+  let hasNestedChildren = false
+  for (let r = sel.r1; r <= sel.r2; r++) {
+    for (let c = sel.c1; c <= sel.c2; c++) {
       const cell = rows[r]?.cells[c]
+      if (cell?.children?.length) hasNestedChildren = true
       if (cell && !cell.merged && ((cell.rowspan ?? 1) > 1 || (cell.colspan ?? 1) > 1)) canSplit = true
     }
   }
@@ -728,12 +730,12 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
         h('div', { class: 'merge-btns' }, [
           h('button', {
             type: 'button', class: 'pd-button small', text: tr(ctx, 'tableProps.k446'),
-            disabled: !!mergeReason, title: mergeReason || '',
-            onClick: () => { s.recordHistory(); mergeCells(rows, sel); s.updateElement(el.id, { tableRows: rows }, false) },
+            disabled: !!mergeReason || hasNestedChildren, title: mergeReason || '',
+            onClick: () => { s.recordHistory(); mergeCells(rows, sel); s.resetSelection(); s.updateElement(el.id, { tableRows: rows }, false) },
           }),
           h('button', {
-            type: 'button', class: 'pd-button small', text: tr(ctx, 'tableProps.k447'), disabled: !canSplit,
-            onClick: () => { s.recordHistory(); splitCells(rows, sel); s.updateElement(el.id, { tableRows: rows }, false) },
+            type: 'button', class: 'pd-button small', text: tr(ctx, 'tableProps.k447'), disabled: !canSplit || hasNestedChildren,
+            onClick: () => { s.recordHistory(); splitCells(rows, sel); s.resetSelection(); s.updateElement(el.id, { tableRows: rows }, false) },
           }),
         ]),
         h('div', { class: 'merge-card-divider' }),

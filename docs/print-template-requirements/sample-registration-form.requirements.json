@@ -1,0 +1,73 @@
+{
+  "title": "采样登记表",
+  "paper": "A4",
+  "issuer": "中元牧康（武汉）检测技术服务有限公司",
+  "numberLabel": "编号",
+  "formNo": "表号：ZYMK-D1046",
+  "sections": [
+    {
+      "id": "party",
+      "label": "委托单位",
+      "items": ["委托单位", "联系人", "采样地址", "联系电话"]
+    },
+    {
+      "id": "animal",
+      "label": "动物类别",
+      "items": ["种", "蛋", "肉", "猪", "种猪", "仔猪", "育肥猪", "商品猪", "鸡", "鸭", "鹅", "鸽子", "野鸟", "奶牛", "其他牛", "羊"],
+      "layout": [{ "columns": 3 }, { "columns": 5 }, { "columns": 5 }, { "columns": 4 }]
+    },
+    {
+      "id": "sampleType",
+      "label": "样品类型",
+      "items": ["血清", "抗凝血", "拭子", "新鲜粪便", "精液", "淋巴结", "环境样", "组织样", "其他"],
+      "layout": [{ "columns": 3 }, { "columns": 3 }, { "columns": 3 }]
+    },
+    {
+      "id": "siteType",
+      "label": "场点类别",
+      "items": ["种畜/禽场", "商品代饲养场户", "散养户", "屠宰场", "市场", "其他"],
+      "layout": [{ "columns": 2 }, { "columns": 2 }, { "columns": 2 }]
+    },
+    {
+      "id": "animalSource",
+      "label": "采自动物",
+      "items": ["健康动物", "发病动物"]
+    },
+    {
+      "id": "totals",
+      "label": "群体总数",
+      "items": ["群体总数", "调运总数", "样品总数"]
+    },
+    {
+      "id": "immune",
+      "label": "免疫情况",
+      "items": ["已接种", "未接种", "接种日期"]
+    },
+    {
+      "id": "clinical",
+      "label": "临床症状及既往史",
+      "items": ["临床症状", "及既往史"]
+    },
+    {
+      "id": "sampler",
+      "label": "采样单位",
+      "items": ["采样单位", "采样人", "日期"]
+    },
+    {
+      "id": "remark",
+      "label": "备注",
+      "items": [
+        "1、采样单位（采样人）负责采集样品的真实有效性。",
+        "2、家禽需填写采样栏、圈或笼舍号。",
+        "3、家畜需填写耳标号。"
+      ]
+    },
+    {
+      "id": "sampleInfo",
+      "label": "样品信息",
+      "items": ["耳标号/栏舍号", "样品编号"]
+    }
+  ],
+  "table": { "pairs": 3, "rows": 40 },
+  "serials": true
+}

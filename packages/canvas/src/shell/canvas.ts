@@ -93,7 +93,11 @@ function zoneLayer(ctx: ShellCtx, ui: CanvasUI, zone: 'header' | 'content' | 'fo
   const selectedInZone = els.filter(el => s.selectedIds.has(el.id) && !el.options.locked)
   const selectedInZoneIds = new Set(selectedInZone.map(e => e.id))
   const hasMultiBox = selectedInZone.length >= 2
-  children.push(...els.map(el => renderDesignElement(ctx, el, hasMultiBox && selectedInZoneIds.has(el.id))))
+  children.push(...els.map((el, i) => renderDesignElement(
+    ctx, el, hasMultiBox && selectedInZoneIds.has(el.id),
+    { rootId: el.id, steps: [] },
+    zone === 'content' ? `elements[${i}]` : `${zone}.elements[${i}]`,
+  )))
   if (hasMultiBox) {
     const unionBox = computeUnionRect(selectedInZone.map(e => e.options))
     if (unionBox) {

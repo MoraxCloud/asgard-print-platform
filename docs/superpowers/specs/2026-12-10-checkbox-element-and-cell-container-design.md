@@ -4,6 +4,8 @@
 状态：待批准（仅方案，不含实现）
 涉及包：`packages/core`、`packages/contract`、`packages/canvas`、`packages/mcp`（只读）、`demos`
 
+> 2026-12-14：阶段二已整合进 [容器与嵌套统一设计（单元格容器 + 布局容器 + 循环容器）](2026-12-14-container-nesting-unified-design.md)。本文 §6 只保留旧方案，不能作为实现依据；checkbox 部分也仅保留历史讨论，当前代码只有 `checkboxLabel`。
+
 ## 1 意图与背景
 
 `docs/print-template-requirements/sample-registration-form.md` 的「采样登记表」有 20 多项勾选（动物类别、样品类型、场点类别、采自动物）与 40 行明细，表格单元格还需要容纳「耳标号 + 单位 + 条码」这类复合内容。现状两条路都不通：
@@ -170,7 +172,7 @@ labelGap?: number                // mm，框与标签间距，缺省 1.5；标�
 
 ## 6 阶段二：单元格容器
 
-> 2026-12-13 校准：本节 §6.1 的白名单组合、§6.2 的寻址/选中态/DOM 标记与 §6.4 的 textFit 口径已由 `2026-12-12-nested-container-design.md` 取代（该文 §5.2 / §8 / §7.4）。实现以该文为准；本节其余内容（渲染、迁移、契约、MCP 边界）仍有效。
+> 本节整节已被 [表格单元格容器设计（P3 v2）](2026-12-14-table-cell-container-design.md) 取代，保留内容仅供追溯。旧寻址、选中态、DOM 标记、grid 禁令、递归契约和 MCP 边界均不得按本节实现。
 
 ### 6.1 数据模型与白名单
 

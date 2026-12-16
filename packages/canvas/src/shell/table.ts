@@ -37,6 +37,7 @@ import { PX_PER_MM } from '@worm-print-platform/core/designer'
 import type {
   ElementOptions, TableCell, TableRow, TableRowType, TableSelection, RuntimeElement, TextFit,
 } from '@worm-print-platform/core/designer'
+import type { ElementPath } from '@worm-print-platform/core'
 import {
   BARCODE_MARGIN_BOTTOM_MODULES,
   BARCODE_TEXT_FONT_SIZE_MODULES, DEFAULT_DEMO_DATA, barcodeAvailableBoxMm, barcodeQuietZoneModules, barcodeUnitsPerModule,
@@ -468,6 +469,31 @@ function applySelection(ctx: TableCtx, a: { r: number; c: number }, b: { r: numb
   ctx.fire('table-selection-change', { elementId: ctx.el.id, selection })
 }
 
+/** 单元格内嵌套子元素：坐标相对单元格内容盒，路径 = 表格路径 + cell[r,c] + children[id] */
+function cellNestedChildren(
+  row: TableRow,
+  ri: number,
+  ci: number,
+  cell: TableCell,
+  path?: ElementPath,
+  renderNested?: (element: RuntimeElement, path: ElementPath) => unknown,
+): unknown[] {
+  if (!path || !renderNested || row.type === 'grid' || !Array.isArray(cell.children)) return []
+  const nodes = cell.children.flatMap((child) => {
+    if (!child.id) return []
+    const node = renderNested(child as RuntimeElement, {
+      rootId: path.rootId,
+      steps: [...path.steps, { relation: 'cell', row: ri, column: ci }, { relation: 'children', id: child.id }],
+    })
+    return [h('div', { style: { pointerEvents: 'auto' } }, [node])]
+  })
+  if (nodes.length === 0) return []
+  return [h('div', {
+    class: 'cell-nested-children',
+    style: { position: 'absolute', inset: '0', pointerEvents: 'none' },
+  }, nodes)]
+}
+
 function onCellMouseDown(ctx: TableCtx, r: number, c: number, cellId: string, ev: MouseEvent) {
   if (ev.button !== 0) return // Vue 3 轨用 @mousedown.left，右键交给 contextmenu
   // 双击判定不依赖节点同一性：即便本次 mousedown 后画布整体重建，下一击仍能在同一 key 上凑成双击
@@ -534,7 +560,7 @@ function colWidthLimitError(colWidths: number[], index: number, maxW: number): s
 type MatrixAction =
   | 'insert-row-above' | 'insert-row-below' | 'delete-row'
   | 'insert-col-left' | 'insert-col-right' | 'delete-col'
-  | 'merge' | 'split' | 'set-row-type'
+  | 'merge' | 'split' | 'set-row-type' | 'convert-loop'
 
 /**
  * 结构操作：先在深拷贝上试算拿拒绝原因，通过后才入历史并执行 ——
@@ -557,7 +583,7 @@ function executeMatrix(
   ctx.store.recordHistory()
   run(rows, cols)
   syncGridRows(ctx.real.options, ctx.selection ?? undefined)
-  ctx.store.setTableSelection(null) // 结构变化后选区坐标失效，清空
+  ctx.store.resetSelection() // 结构变化后旧 ElementPath / 单元格坐标都会失效，清空
   syncTableElementSize(ctx.real.options)
   ctx.store.emit()
   return true
@@ -565,6 +591,11 @@ function executeMatrix(
 
 function onMenuAction(ctx: TableCtx, name: MatrixAction, type?: TableRowType) {
   closeMenu(ctx.store, ctx.fire)
+  if (name === 'convert-loop') {
+    ctx.store.convertTableToLoop(ctx.el.id)
+    ctx.fire('table-convert-loop', { elementId: ctx.el.id })
+    return
+  }
   const s = ctx.selection
   if (!s) return
   let run: ((rows: TableRow[], cols: number[]) => string | null) | null = null
@@ -709,6 +740,10 @@ export function renderTableContextMenu(
       title: rowTypeReason(ctx, t.value) || '',
       active: currentRowType === t.value,
     })),
+    MENU_DIVIDER(),
+    menuItem(tr(ctx, 'table.convertLoop'), () => onMenuAction(ctx, 'convert-loop'), {
+      disabled: !ctx.rows.some(r => r.type === 'data'),
+    }),
   ])
 }
 
@@ -890,6 +925,8 @@ export function renderTable(
   fire: TableFire,
   designData?: readonly Record<string, unknown>[],
   fonts?: readonly PrintFontDeclaration[],
+  path?: ElementPath,
+  renderNested?: (element: RuntimeElement, path: ElementPath) => unknown,
 ): El {
   const ctx = makeCtx(store, fire, el, designData, fonts)
   if (!ctx) return h('div', { class: 'print-table' })
@@ -909,11 +946,14 @@ export function renderTable(
             rowspan: cell.rowspan || 1,
             colspan: cell.colspan || 1,
             class: cellClass(ctx, ri, ci),
-            style: cellStyle(ctx, cell),
+            style: { ...cellStyle(ctx, cell), position: 'relative' },
             onMousedown: (ev: Event) => onCellMouseDown(ctx, ri, ci, cell.id, ev as MouseEvent),
             onMouseenter: () => onCellMouseEnter(ctx, ri, ci),
             onContextmenu: (ev: Event) => openCellMenu(ctx, ri, ci, ev as MouseEvent),
-          }, [cellContent(ctx, row, ri, ci, cell)]))
+          }, [
+            cellContent(ctx, row, ri, ci, cell),
+            ...cellNestedChildren(row, ri, ci, cell, path, renderNested),
+          ]))
           .filter(Boolean)))),
     ]),
   ]

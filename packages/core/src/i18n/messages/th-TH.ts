@@ -95,6 +95,7 @@ export const thTH: Partial<LocaleMessages> = {
   'table.crossRowTypes': 'พื้นที่ที่รวมไม่สามารถข้ามแถวที่ต่างประเภทกันได้',
   'table.dataVerticalMerge': 'แถวข้อมูลจะขยายเป็นรายการ ใช้ตัวเลือกเซลล์ "รวมตามค่า" สำหรับการรวมแนวตั้ง',
   'table.partialOverlap': 'พื้นที่ที่เลือกทับซ้อนกับพื้นที่ที่รวมอยู่แล้วบางส่วน',
+  'table.nestedCellStructure': 'ไม่สามารถผสานหรือแยกเซลล์ที่มีองค์ประกอบลูกได้',
   'table.lastRow': 'ไม่สามารถลบแถวสุดท้ายได้',
   'table.lastColumn': 'ไม่สามารถลบคอลัมน์สุดท้ายได้',
   'grid.row': 'แถวตารางซ้ำ',

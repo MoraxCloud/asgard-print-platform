@@ -5,6 +5,7 @@ import {
   getElementCapabilityTypes,
 } from '../element-capabilities.js'
 import { getElementPlugin } from '../element-plugin-registry.js'
+import { forEachNestedElement, type ElementPathStep, type TemplateInput } from '../element-path.js'
 
 /**
  * 已屏蔽的元素类型：由能力位注册表派生（内置基线 + 插件声明）。
@@ -32,6 +33,9 @@ export function isBlockedElementType(type?: string | null): boolean {
  */
 export function findBlockedElementPaths(template: unknown): string[] {
   const paths: string[] = []
+  const renderSteps = (steps: readonly ElementPathStep[]): string => steps.map((step) => step.relation === 'cell'
+    ? `.tableRows[${step.row}].cells[${step.column}]`
+    : `.${step.relation}[${step.id}]`).join('')
   const scanElements = (elements: unknown, prefix: string) => {
     if (!Array.isArray(elements)) return
     elements.forEach((el, i) => {
@@ -40,6 +44,12 @@ export function findBlockedElementPaths(template: unknown): string[] {
         ? holder.type
         : typeof holder.printElementType?.type === 'string' ? holder.printElementType.type : undefined
       if (isBlockedElementType(typeStr)) paths.push(`${prefix}[${i}].type`)
+      // 嵌套容器：借用 core 遍历器下钻，路径接在所属顶层元素索引之后，顶层口径不变
+      forEachNestedElement({ elements: [el] } as TemplateInput, (nested, path) => {
+        if (path.steps.length === 0) return
+        const nestedType = nested.type ?? nested.printElementType?.type
+        if (isBlockedElementType(nestedType)) paths.push(`${prefix}[${i}]${renderSteps(path.steps)}.type`)
+      })
     })
   }
   const scanPage = (page: unknown, prefix: string) => {
