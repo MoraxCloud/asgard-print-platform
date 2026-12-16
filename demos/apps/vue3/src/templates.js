@@ -11620,13 +11620,13 @@ SAMPLES.push({
 })
 
 // ───────────────────────── 示例：采样登记表·容器嵌套重构版（A4 纵向） ─────────────────────────
-// 业务字段与静态版一致，结构换成容器嵌套：表格单元格内嵌布局容器/循环容器、
+// 业务字段与静态版一致，结构换成容器嵌套：表格单元格内嵌循环容器、页面级布局容器、
 // 统计值用嵌套文本绑定、明细用表格网格行并开启分页。
 SAMPLES.push({
   id: 'sampling-form-nested',
   name: '采样登记表 · 容器嵌套',
   group: '单据',
-  desc: 'A4 纵向：单元格内嵌布局容器与循环容器、嵌套文本绑定、表格网格行明细与分页；复选框用真实 checkbox 元素。',
+  desc: 'A4 纵向：单元格内嵌循环容器、页面级布局容器、嵌套文本绑定、表格网格行明细与分页；复选框用真实 checkbox 元素。',
   paper: 'A4 纵向 · 176mm 版心',
   fields: [
     { id: '1', fieldKey: 'samples', fieldLabel: '样品明细', fieldType: 'list', sortOrder: 1 },
@@ -11696,6 +11696,30 @@ SAMPLES.push({
       { name: '环境样', checked: false },
       { name: '组织样', checked: false },
       { name: '其他', checked: false },
+    ],
+    animalTypesRow1: [
+      { name: '种', checked: false },
+      { name: '蛋', checked: false },
+      { name: '肉', checked: false },
+    ],
+    animalTypesRow2: [
+      { name: '猪', checked: false },
+      { name: '种猪', checked: false },
+      { name: '仔猪', checked: false },
+      { name: '育肥猪', checked: false },
+      { name: '商品猪', checked: false },
+    ],
+    animalTypesRow3: [
+      { name: '鸡', checked: false },
+      { name: '鸭', checked: false },
+      { name: '鹅', checked: false },
+      { name: '鸽子', checked: false },
+      { name: '野鸟', checked: false },
+    ],
+    animalTypesRow4: [
+      { name: '奶牛', checked: false },
+      { name: '其他牛', checked: false },
+      { name: '羊', checked: false },
     ],
     herd: { groupTotal: '120', transferTotal: '110', sampleTotal: '40' },
     clinical: '无异常',

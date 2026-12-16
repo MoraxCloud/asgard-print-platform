@@ -34,3 +34,9 @@
 - PDF 字体子集把部分汉字映射成部首码位：`⼈`（康熙部首，NFKC 可归一）、`⻦`（CJK 部首补充 U+2EE6，NFKC 不归一）；断言 PDF 文本前需 NFKC + 部首补充映射，并忽略空白与标点。
 - 证据：`services/render/src/nested-sampling-form.integration.test.ts`；需求表里的「野鸟」抽成「野⻦」。
 - 复核：`npm run test -w @worm-print-platform/render -- nested-sampling`。
+
+### 2026-12-15 20:48 (opencode) OFD 按声明全量嵌入宿主字体，族名映射过多会让产物暴涨
+- `marketplace/plugins/export-ofd/src/exporter.ts` 的 `OfdResourceContext.registerLoadedFont(family, asset)` 只按族名去重，但导出主流程会为 `effectiveDecls` 中每个在 `options.fonts` 里有字节的族注册完整字体、不做字形子集化；把 12 个演示族名都映射到同一份 10.6MB 字体时，每个 OFD 约 76MB。
+- 证据：浏览器实测 canvas-chart 76,469,301B、purchase-receipt 76,490,819B；OFD 内 `Doc_0/Res/font_1.ttf` 为完整字体 8,328,684B。
+- 处理：demo 侧 `demos/apps/vue3/src/demo-fonts.js` 只映射模板真正引用到的族名。
+- 复核：`node --test demos/apps/vue3/src/demo-fonts.test.mjs`；浏览器导出后检查 OFD 内嵌字体数量与体积（待浏览器可用时补测）。

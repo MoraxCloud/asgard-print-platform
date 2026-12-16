@@ -114,15 +114,18 @@ afterEach(() => {
 })
 
 describe('plugin-kit 插件元素（素材台）', () => {
-  it('内置 12 项后追加插件卡，首个同组卡前渲染分组标题，无 UI 的 kind 不出现', async () => {
+  it('内置 14 项后追加插件卡，首个同组卡前渲染分组标题，无 UI 的 kind 不出现', async () => {
     registerFakePlugin()
     const { root } = await mountDesigner()
-    expect(root.querySelectorAll('.material-card')).toHaveLength(15)
+    expect(root.querySelectorAll('.material-card')).toHaveLength(17)
+    expect(root.querySelector('[data-test="material-layoutContainer"]')).not.toBeNull()
+    expect(root.querySelector('[data-test="material-loopContainer"]')).not.toBeNull()
     expect(root.querySelector('[data-test="material-fakeChart"] .material-label')?.textContent).toBe('假图表')
     expect(root.querySelector('[data-test="material-fakePlain"]')).toBeNull()
-    expect(Array.from(root.querySelectorAll('.material-group-title')).map(n => n.textContent)).toEqual(['图表'])
-    const title = root.querySelector('.material-group-title')!
-    expect(title.nextElementSibling?.getAttribute('data-test')).toBe('material-fakeChart')
+    const titles = Array.from(root.querySelectorAll('.material-group-title'))
+    expect(titles.map(n => n.textContent)).toEqual(['容器', '图表'])
+    expect(titles[0]!.nextElementSibling?.getAttribute('data-test')).toBe('material-layoutContainer')
+    expect(titles[1]!.nextElementSibling?.getAttribute('data-test')).toBe('material-fakeChart')
   })
 
   it('core 描述符没有 materialCard.group 时回落到 plugin-kit UI 的 group', async () => {
