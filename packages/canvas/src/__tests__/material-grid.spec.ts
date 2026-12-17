@@ -56,7 +56,7 @@ describe('print-designer 素材台两列栅格（对照 Vue 3 轨）', () => {
     const wide = cards
       .filter(card => card.classList.contains('material-card--wide'))
       .map(card => card.querySelector('.material-label')?.textContent)
-    expect(wide).toEqual(['流式列表', 'HTML 盒子'])
+    expect(wide).toEqual(['流式列表', '布局容器'])
     expect(root.querySelector('[data-test="material-flowList"]')!.classList.contains('material-card--wide')).toBe(true)
     expect(root.querySelector('[data-test="material-checkboxLabel"]')!.querySelector('.material-label')?.textContent).toBe('复选框')
     expect(root.querySelector('[data-test="material-checkboxLabel"]')!.classList.contains('material-card--wide')).toBe(false)
@@ -70,7 +70,9 @@ describe('print-designer 素材台两列栅格（对照 Vue 3 轨）', () => {
     expect(labels.slice(labels.indexOf('表格'), labels.indexOf('表格') + 3)).toEqual(['表格', '长文', '流式列表'])
     expect(labels).not.toContain('HTML')
     expect(root.querySelector('[data-test="material-html"]')).toBeNull()
-    expect(root.querySelector('[data-test="material-htmlDiv"]')).not.toBeNull()
+    expect(root.querySelector('[data-test="material-div"]')).not.toBeNull()
+    expect(root.querySelector('[data-test="material-cell"]')).not.toBeNull()
+    expect(root.querySelector('[data-test="material-htmlDiv"]')).toBeNull()
   })
 
   it('插件语言包未注册时不显示裸 key，回退到定义的 label', async () => {

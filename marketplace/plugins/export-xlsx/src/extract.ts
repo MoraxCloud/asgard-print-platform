@@ -80,12 +80,30 @@ function extractElementText(el: PrintTemplateElement, includeCodesAsText: boolea
     if (!includeCodesAsText) return ''
     return String(o.formatter ?? o.testData ?? '').trim()
   }
-  if (type === 'htmlDiv') {
-    return stripHtmlTags(String(o.html ?? o.formatter ?? ''))
+  if (type === 'div') {
+    const items = Array.isArray(o._divItems) ? o._divItems as Array<{ elements?: PrintTemplateElement[]; isPlaceholder?: boolean }> : undefined
+    if (items) {
+      return items
+        .filter(it => !it.isPlaceholder)
+        .flatMap(it => (it.elements ?? []).map(c => extractElementText(c, includeCodesAsText)))
+        .filter(Boolean)
+        .join(' ')
+    }
+    const children = Array.isArray(o.children) ? o.children as PrintTemplateElement[] : []
+    return children.map(c => extractElementText(c, includeCodesAsText)).filter(Boolean).join(' ')
   }
-  if (type === 'checkbox') {
-    const label = String(o.label ?? o.formatter ?? '').trim()
-    const checked = o.checked === true || o.value === true || o.value === 'true'
+  if (type === 'cell') {
+    const children = Array.isArray(o._cellChildren)
+      ? o._cellChildren as PrintTemplateElement[]
+      : (Array.isArray(o.children) ? o.children as PrintTemplateElement[] : [])
+    return children.map(c => extractElementText(c, includeCodesAsText)).filter(Boolean).join(' ')
+  }
+  if (type === 'html') {
+    return stripHtmlTags(String(o.html ?? o.formatter ?? o.testData ?? ''))
+  }
+  if (type === 'checkboxLabel' || type === 'checkbox') {
+    const label = String(o.label ?? o.formatter ?? o.testData ?? '').trim()
+    const checked = o.checked === true || o.checked === 'true' || o.value === true || o.value === 'true'
     return label ? `${checked ? '☑' : '☐'} ${label}` : (checked ? '☑' : '☐')
   }
   const text = String(o.formatter ?? o.text ?? o.testData ?? '').trim()

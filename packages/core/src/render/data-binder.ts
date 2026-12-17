@@ -23,6 +23,7 @@ import {
 import { getElementPlugin } from '../designer/element-plugin-registry.js'
 import { migrateCheckboxLegacyOptions } from './checkbox.js'
 import { resolveElementAutoWidthMm } from './auto-width.js'
+import { bindCellElement, bindDivElement, type BindDivContext } from './html-container.js'
 import { resolveElementType } from '../designer/utils/element-type.js'
 
 /**
@@ -169,6 +170,7 @@ function bindElement(
   el: TemplateElement,
   data: Record<string, any>,
   baseUrl?: string,
+  divCtx?: BindDivContext,
 ): TemplateElement {
   const cloned = { ...el, options: { ...el.options } }
   // 复选框存量边框语义迁移（borderWidth → boxBorderWidth）：出纸与 OFD 都经 bindData，
@@ -223,9 +225,15 @@ function bindElement(
   if (cloned.type === 'flowList' || cloned.printElementType?.type === 'flowList') {
     bindFlowListData(cloned, data)
   }
+  // 布局容器（div）与区块（cell）原生绑定：先绑定子级（含叶子 autoWidth），再结算容器自身
+  const elementType = cloned.type || cloned.printElementType?.type || 'text'
+  if (elementType === 'cell') {
+    bindCellElement(cloned, data, (child, childData, url) => bindElement(child, childData, url), baseUrl)
+  } else if (elementType === 'div') {
+    bindDivElement(cloned, data, (child, childData, url) => bindElement(child, childData, url), baseUrl, divCtx)
+  }
   // 通用扩展元素绑定（P2/P4）：插件自带 binding.bind 时由插件解释 options 与业务数据。
   // 主体不认识任何具体扩展类型；未注册插件的元素维持既有内置分支语义。
-  const elementType = cloned.type || cloned.printElementType?.type || 'text'
   const pluginBinding = getElementPlugin(elementType)?.binding?.bind
   if (pluginBinding) {
     const patched = pluginBinding(
@@ -349,16 +357,24 @@ export function previewGridRows(opts: GridOptions & { dataSource?: string }, dat
   }))
 }
 
-export function bindNestedChildren(children: TemplateElement[] | undefined, data: Record<string, any>, baseUrl?: string): TemplateElement[] | undefined {
+export function bindNestedChildren(
+  children: TemplateElement[] | undefined,
+  data: Record<string, any>,
+  baseUrl?: string,
+  divCtx?: BindDivContext,
+): TemplateElement[] | undefined {
   if (!Array.isArray(children)) return undefined
-  return structuredClone(children).map((child) => bindElement(child, data, baseUrl))
+  return structuredClone(children).map((child) => bindElement(child, data, baseUrl, divCtx))
 }
 
 /** 行级子树绑定：先克隆子树，再按该行上下文绑定，最后随行进入渲染白名单。 */
 function bindRowChildren(row: any, ctx: Record<string, any>, baseUrl?: string): any {
   return {
     ...row,
-    cells: row.cells.map((cell: any) => ({ ...cell, children: bindNestedChildren(cell.children, ctx, baseUrl) })),
+    cells: row.cells.map((cell: any) => ({
+      ...cell,
+      children: bindNestedChildren(cell.children, ctx, baseUrl, { inTableCell: true }),
+    })),
   }
 }
 

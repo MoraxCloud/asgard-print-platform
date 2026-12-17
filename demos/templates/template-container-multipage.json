@@ -177,63 +177,78 @@
       "elements": [
         {
           "id": "mp-list-loop",
-          "type": "cell",
+          "type": "div",
           "options": {
             "left": 0,
             "top": 0,
             "width": 190,
             "height": 120,
             "dataSource": "items",
-            "wrap": true,
-            "itemWidth": 60,
-            "itemHeight": 18,
-            "padding": 2,
-            "children": [
-              {
-                "id": "mp-list-name",
-                "type": "text",
-                "options": {
-                  "left": 0,
-                  "top": 0,
-                  "width": 58,
-                  "height": 8,
-                  "formatter": "{name}",
-                  "fontSize": 10
-                },
-                "printElementType": {
-                  "type": "text"
-                }
-              },
-              {
-                "id": "mp-list-price",
-                "type": "text",
-                "options": {
-                  "left": 0,
-                  "top": 8,
-                  "width": 58,
-                  "height": 8,
-                  "formatter": "{price} 元",
-                  "fontSize": 9,
-                  "color": "#666666"
-                },
-                "printElementType": {
-                  "type": "text"
-                }
-              }
-            ],
             "direction": "row",
             "columns": 4,
             "gapX": 5,
             "gapY": 4,
+            "wrap": true,
             "autoSpan": false,
             "maxSpan": 2,
             "fixedColumns": 0,
             "fixedRows": 0,
-            "layoutMode": "fixed",
-            "autoWidth": false
+            "paginationMode": "fixed",
+            "padding": 2,
+            "overflow": "hidden",
+            "children": [
+              {
+                "id": "mp-list-cell",
+                "type": "cell",
+                "options": {
+                  "left": 0,
+                  "top": 0,
+                  "width": 60,
+                  "height": 18,
+                  "childLayout": "absolute",
+                  "padding": 0,
+                  "children": [
+                    {
+                      "id": "mp-list-name",
+                      "type": "text",
+                      "options": {
+                        "left": 0,
+                        "top": 0,
+                        "width": 58,
+                        "height": 8,
+                        "formatter": "{name}",
+                        "fontSize": 10
+                      },
+                      "printElementType": {
+                        "type": "text"
+                      }
+                    },
+                    {
+                      "id": "mp-list-price",
+                      "type": "text",
+                      "options": {
+                        "left": 0,
+                        "top": 8,
+                        "width": 58,
+                        "height": 8,
+                        "formatter": "{price} 元",
+                        "fontSize": 9,
+                        "color": "#666666"
+                      },
+                      "printElementType": {
+                        "type": "text"
+                      }
+                    }
+                  ]
+                },
+                "printElementType": {
+                  "type": "cell"
+                }
+              }
+            ]
           },
           "printElementType": {
-            "type": "cell"
+            "type": "div"
           }
         }
       ]

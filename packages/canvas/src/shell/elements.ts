@@ -440,6 +440,8 @@ const BUILTIN_CONTENT_RENDERERS: Readonly<Record<string, ElementContentRenderer>
       ? renderTable(el, host.store, host.fire, host.designData, host.fonts, host.path, host.renderNested)
       : h('div', { class: 'print-table' }),
   flowList: (el, _designMode, host) => renderFlowListElement(el, undefined, host?.store, host?.fonts),
+  div: () => h('div', { class: 'pd-container-canvas', dataset: { containerType: 'div' } }),
+  cell: () => h('div', { class: 'pd-container-canvas', dataset: { containerType: 'cell' } }),
 }
 
 // 模块加载即注入内置渲染器；重复加载（多打包副本）按 type 幂等覆盖，结果一致。

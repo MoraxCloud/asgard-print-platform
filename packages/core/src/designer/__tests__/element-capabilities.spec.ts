@@ -20,14 +20,14 @@ afterEach(() => {
 })
 
 describe('元素能力位注册表：内置基线', () => {
-  it('14 类内置元素全部预注册，顺序稳定', () => {
+  it('16 类内置元素全部预注册，顺序稳定', () => {
     const types = getElementCapabilityTypes()
-    expect(types).toHaveLength(14)
+    expect(types).toHaveLength(16)
     expect(types).toEqual(Object.keys(BUILTIN_ELEMENT_CAPABILITIES))
   })
 
   it('六处历史白名单取值与基线逐项一致（零回归）', () => {
-    expect(getZoneAllowedTypes()).toEqual(['text', 'barcode', 'qrcode', 'image', 'hline', 'vline', 'rect', 'oval', 'checkboxLabel'])
+    expect(getZoneAllowedTypes()).toEqual(['text', 'barcode', 'qrcode', 'image', 'hline', 'vline', 'rect', 'oval', 'checkboxLabel', 'div', 'cell'])
     expect(ZONE_ALLOWED_TYPES).toEqual(getZoneAllowedTypes())
     expect(isZoneAllowedType('table')).toBe(false)
     expect(BLOCKED_ELEMENT_TYPES).toEqual(['html'])

@@ -68,7 +68,8 @@ describe('嵌套拖放', () => {
     const { store, l1Path } = storeWithCell()
     store.addNestedElement(l1Path, { type: 'table' })
     const layout = store.resolvePath(l1Path)!.element
-    expect((layout.options as unknown as Record<string, unknown>).children).toBeUndefined()
+    const children = (layout.options as unknown as Record<string, unknown>).children as unknown[] | undefined
+    expect(children ?? []).toHaveLength(0)
   })
 
   it('表格单元格接受区块', () => {

@@ -4,6 +4,7 @@ import { forEachNestedElement } from '../element-path.js'
 
 export const RUNTIME_OPTION_FIELDS = [
   '_cellItems', '_cellChildren', '_cellDiagnostics',
+  '_divRows', '_divItems', '_divDiagnostics',
 ] as const
 
 /** 只复制数组与普通对象；函数、类实例等非 JSON 值按引用保留（structuredClone 遇到函数会抛 DataCloneError）。 */

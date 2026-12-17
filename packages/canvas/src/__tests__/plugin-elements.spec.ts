@@ -121,12 +121,13 @@ describe('plugin-kit 插件元素（素材台）', () => {
     expect(root.querySelector('[data-test="material-layoutContainer"]')).toBeNull()
     expect(root.querySelector('[data-test="material-loopContainer"]')).toBeNull()
     expect(root.querySelector('[data-test="material-cell"]')).not.toBeNull()
-    expect(root.querySelector('[data-test="material-htmlDiv"]')).not.toBeNull()
+    expect(root.querySelector('[data-test="material-div"]')).not.toBeNull()
+    expect(root.querySelector('[data-test="material-htmlDiv"]')).toBeNull()
     expect(root.querySelector('[data-test="material-fakeChart"] .material-label')?.textContent).toBe('假图表')
     expect(root.querySelector('[data-test="material-fakePlain"]')).toBeNull()
     const titles = Array.from(root.querySelectorAll('.material-group-title'))
     expect(titles.map(n => n.textContent)).toEqual(['容器', '图表'])
-    expect(titles[0]!.nextElementSibling?.getAttribute('data-test')).toBe('material-cell')
+    expect(titles[0]!.nextElementSibling?.getAttribute('data-test')).toBe('material-div')
     expect(titles[1]!.nextElementSibling?.getAttribute('data-test')).toBe('material-fakeChart')
   })
 
@@ -142,7 +143,7 @@ describe('plugin-kit 插件元素（素材台）', () => {
       renderCanvas: () => '<div class="fake-ui-group-canvas"></div>',
     })
     const { root } = await mountDesigner()
-    expect(Array.from(root.querySelectorAll('.material-group-title')).map(n => n.textContent)).toEqual(['UI 分组'])
+    expect(Array.from(root.querySelectorAll('.material-group-title')).map(n => n.textContent)).toEqual(['容器', 'UI 分组'])
     expect(root.querySelector('[data-test="material-fakeUiGroup"]')).not.toBeNull()
   })
 
