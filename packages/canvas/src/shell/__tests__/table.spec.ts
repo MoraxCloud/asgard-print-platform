@@ -140,6 +140,7 @@ describe('单元格图片 / 二维码', () => {
     await new Promise(r => setTimeout(r, 300))
     const img = host.querySelector('.cell-barcode img') as HTMLImageElement
     expect(img, '二维码应已出图').toBeTruthy()
+    expect(img.getAttribute('draggable'), '二维码图形禁用原生拖拽，避免拖表格时吞掉 mouseup').toBe('false')
     const svg = decodeURIComponent((img.getAttribute('src') ?? '').slice((img.getAttribute('src') ?? '').indexOf(',') + 1))
     expect(svg).toContain('viewBox="0 0 84 84"')
   })

@@ -114,6 +114,10 @@ describe('本包 元素级二维码', () => {
     expect(img.style.width).toBe('100%')
     expect(img.style.height).toBe('100%')
   })
+  it('img 禁用原生拖拽：避免 HTML5 图片拖放吞掉 mouseup 导致松开后仍跟随', async () => {
+    const img = qrcodeImg(await paintQrcode())
+    expect(img.getAttribute('draggable')).toBe('false')
+  })
   it('qrQuietZone 透传到图形：未设置即缺省 0（码面铺满），2 / 4 各自留白', async () => {
     // 码值 'qrcode' 在 M 级下为 21 模块，每模块 4 用户单位 → 码面 84
     const face = 21 * 4

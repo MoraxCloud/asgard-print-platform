@@ -380,6 +380,7 @@ function cellCodeNode(ctx: TableCtx, ri: number, ci: number, cell: TableCell): H
     const img = document.createElement('img')
     img.setAttribute('src', `data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg)}`)
     img.setAttribute('alt', 'qrcode')
+    img.setAttribute('draggable', 'false')
     // 铺满单元格（与出图端 codeImgHtml 同口径）：只给 max-* 时 img 停在内在像素尺寸
     img.style.width = '100%'
     img.style.height = '100%'

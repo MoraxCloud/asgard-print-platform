@@ -150,6 +150,8 @@ function drawQrcode(el: RuntimeElement, box: HTMLElement, listSource?: readonly 
     const img = document.createElement('img')
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
     img.alt = 'qrcode'
+    // 禁用原生图片拖拽：否则 HTML5 拖放会接管本次拖拽并吞掉 mouseup，松开鼠标后元素仍停在拖拽态
+    img.setAttribute('draggable', 'false')
     // 铺满码区（与出图端 codeImgHtml 同口径）：只给 max-* 时 img 停在内在像素尺寸
     img.style.width = '100%'
     img.style.height = '100%'
