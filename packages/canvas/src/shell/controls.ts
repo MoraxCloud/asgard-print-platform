@@ -6,7 +6,7 @@ import type { Translate } from '@worm-print-platform/core/i18n'
 import { h } from '../core/h'
 import { iconSvg } from '../core/icons'
 import { colorPicker } from './color-picker'
-import type { PrintFontDeclaration } from '@worm-print-platform/core'
+import type { ElementPath, PrintFontDeclaration } from '@worm-print-platform/core'
 import type { PrintBusinessField } from '@worm-print-platform/core/designer'
 import type { FieldDisplayMode } from '@worm-print-platform/plugin-kit/expression-editor'
 import type { DesignerStore } from '../core/store'
@@ -64,6 +64,8 @@ export interface ShellCtx {
   lang?: string
   /** `.canvas-area` 的当前视口矩形（用于子布局浮层铺满画布区域与舞台自适应） */
   canvasAreaRect?: () => { left: number; top: number; width: number; height: number } | null
+  /** 子布局浮层的当前作用域路径：未打开时为 null（属性台横幅只读感知） */
+  scopePath?: ElementPath | null
   /** 宿主注入能力（图片上传、设计背景上传、字体清单），未注入时相关入口置灰 */
   host: {
     uploadImage?: (file: File) => Promise<string>

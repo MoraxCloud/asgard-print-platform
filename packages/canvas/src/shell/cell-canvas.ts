@@ -8,6 +8,7 @@ import type { El } from '../core/h'
 import { tr } from './controls'
 import type { ShellCtx } from './controls'
 import { renderDesignElement } from './elements'
+import { layerLabel } from './panels'
 
 // 浮层内小画布最大显示尺寸（无画布区域矩形时的兜底，px）与最大放大倍率
 const FALLBACK_STAGE_WIDTH_PX = 520
@@ -180,6 +181,23 @@ function buildBreadcrumbs(ctx: ShellCtx, path: ElementPath, forPicker: boolean):
     }
   }
   return items
+}
+
+/** 作用域路径的可读标签：面包屑覆盖容器/表格/单元格，末级叶子再补元素名 */
+export function scopePathLabel(ctx: ShellCtx, path: ElementPath): string {
+  const target = ctx.store.resolvePath(path)?.element
+  const last = path.steps[path.steps.length - 1]
+  if (path.steps.length === 0) {
+    const type = elementTypeOf(target)
+    return isContainerType(type)
+      ? tr(ctx, type === 'div' ? 'elementDefinitions.k569' : 'elementDefinitions.k570')
+      : tableLabel(ctx, target)
+  }
+  const labels = buildBreadcrumbs(ctx, path, false).map((item) => item.label)
+  if (target && last?.relation === 'children' && !isContainerType(elementTypeOf(target))) {
+    labels.push(layerLabel(target, ctx))
+  }
+  return labels.join(' › ')
 }
 
 function renderBreadcrumbBar(ctx: ShellCtx, items: BreadcrumbItem[], alwaysShow: boolean): El | null {

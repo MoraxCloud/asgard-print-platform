@@ -18,7 +18,9 @@ import {
   normalizeFontQuery,
   normalizeTemplate,
   parseElementPathKey,
+  resolveElementPathAddress,
   resolveFontDeclaration,
+  sameElementPath,
   validateTiling,
 } from '@worm-print-platform/core'
 import { detectInstalledFontFamilies, fitTextNode } from '@worm-print-platform/core/browser'
@@ -244,6 +246,10 @@ export class PrintDesignerElement extends HTMLElement {
   private cellCanvasPath: ElementPath | null = null
   /** 当前打开单元格选择面板的表格路径 */
   private cellPickerPath: ElementPath | null = null
+  /** 打开浮层前的选中快照：关闭浮层时恢复，进入浮层会话只记一次 */
+  private cellCloseSnapshot: { selectedIds: string[]; nested: ElementPath | null } | null = null
+  /** 图层面板最近一次已定位的作用域键：同一路径只滚动一次，避免拖拽时反复抢滚动 */
+  private lastLayerScrollKey: string | null = null
   private snapTimer: ReturnType<typeof setTimeout> | null = null
   /** 悬浮提示浮层：挂在 shadow root 上（Vue 3 轨 的 useHoverTip / .pd-hover-tip 等价物） */
   private hoverTipEl: HTMLElement | null = null
@@ -964,6 +970,7 @@ export class PrintDesignerElement extends HTMLElement {
           ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
           : null
       },
+      scopePath: this.cellCanvasPath,
       showHelp: this.getAttribute('show-help') !== 'false',
       showPreview: this.getAttribute('show-preview') !== 'false',
       showSave: this.getAttribute('show-save') !== 'false',
@@ -1033,6 +1040,8 @@ export class PrintDesignerElement extends HTMLElement {
     const focus = captureFocus(shell)
     clear(shell)
     const ctx = this.ctx
+    const scope = this.store.nestedSelection ?? this.cellCanvasPath
+    if (scope) this.expandLayerAncestors(scope)
     render(renderToolbar(ctx, renderFormatBar(ctx as ShellCtx & { format: FormatToolbar })), shell)
     render(renderPageTabs(ctx), shell)
     render(h('div', { class: 'designer-body' }, [
@@ -1041,6 +1050,14 @@ export class PrintDesignerElement extends HTMLElement {
       renderPropertyPanel(ctx),
     ]), shell)
     render(renderStatusBar(ctx), shell)
+    if (scope) {
+      const key = elementPathKey(scope)
+      if (key !== this.lastLayerScrollKey) {
+        this.lastLayerScrollKey = key
+        const row = shell.querySelector<HTMLElement>('[data-layer-current]')
+        if (row && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' })
+      }
+    } else this.lastLayerScrollKey = null
     if (this.cellPickerPath) {
       const picker = renderCellPickerOverlay(ctx, this.cellPickerPath)
       if (picker) render(picker, shell)
@@ -1394,6 +1411,7 @@ export class PrintDesignerElement extends HTMLElement {
         break
       }
       case 'cell-canvas-open': this.openCellCanvas(arg as ElementPath); break
+      case 'cell-canvas-up': if (!this.goUpScope()) this.closeCellCanvas(); break
       case 'cell-canvas-close': this.closeCellCanvas(); break
       case 'cell-canvas-drop': this.onCellCanvasDrop(arg as { event: DragEvent; path: ElementPath }); break
       case 'cell-picker-open': this.openCellPicker(arg as ElementPath); break
@@ -1454,6 +1472,7 @@ export class PrintDesignerElement extends HTMLElement {
 
   // ─── 区块小画布 ───
   private openCellCanvas(path: ElementPath) {
+    this.captureCloseSnapshot()
     // 打开小画布后主画布不保留选中态：选中项只在浮层内体现
     this.store.resetSelection()
     this.cellPickerPath = null
@@ -1461,17 +1480,105 @@ export class PrintDesignerElement extends HTMLElement {
     this.repaint()
   }
 
+  /** 把作用域路径的每一级前缀都展开到图层面板（缺省展开集为全部折叠） */
+  private expandLayerAncestors(path: ElementPath): void {
+    const expanded = this.state.expandedLayerPaths ?? (this.state.expandedLayerPaths = new Set())
+    for (let i = 0; i <= path.steps.length; i++) {
+      expanded.add(elementPathKey({ rootId: path.rootId, steps: path.steps.slice(0, i) }))
+    }
+  }
+
+  /** 浮层作用域上行一层：先把选中收回到作用域自身，再逐级弹出末步；根层返回 false 交给关闭逻辑 */
+  private goUpScope(): boolean {
+    const path = this.cellCanvasPath
+    if (!path) return false
+    const nested = this.store.nestedSelection
+    if (nested && elementPathKey(nested) !== elementPathKey(path)) {
+      this.store.setNestedSelection(path)
+      this.repaint()
+      return true
+    }
+    if (path.steps.length === 0) return false
+    const last = path.steps[path.steps.length - 1]
+    const next: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, -1) }
+    // 从表格单元格上行回到单元格选择面板（与面包屑同语义）
+    if (last?.relation === 'cell') {
+      this.openCellPicker(next)
+      return true
+    }
+    this.cellCanvasPath = next
+    this.store.setNestedSelection(next)
+    this.repaint()
+    return true
+  }
+
+  /** 浮层内下钻：作用域换成容器路径，选中同步到该容器（不重置关闭快照） */
+  private enterScope(path: ElementPath): void {
+    this.cellCanvasPath = path
+    this.store.setNestedSelection(path)
+    this.repaint()
+  }
+
+  /** Tab 同层轮换：以 core 的路径地址工具找兄弟列表，首尾回绕 */
+  private cycleNestedSibling(direction: 1 | -1): void {
+    const path = this.store.nestedSelection
+    if (!path) return
+    const address = resolveElementPathAddress({ elements: this.store.elements }, path)
+    if (!address || address.siblings.length === 0) return
+    const next = address.siblings[(address.index + direction + address.siblings.length) % address.siblings.length]!
+    this.store.setNestedSelection({
+      rootId: path.rootId,
+      steps: [...path.steps.slice(0, -1), { relation: 'children', id: next.id }],
+    })
+    this.repaint()
+  }
+
+  /** 无嵌套选中时 Tab 只在浮层内循环：焦点保持在浮层可聚焦控件之间 */
+  private trapOverlayTab(direction: 1 | -1): void {
+    const overlay = this.root.querySelector<HTMLElement>('.cell-canvas-overlay')
+    if (!overlay) return
+    const focusables = [...overlay.querySelectorAll<HTMLElement>('button:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    if (focusables.length === 0) return
+    const inside = this.root.activeElement
+    const index = focusables.indexOf(inside as HTMLElement)
+    const next = index < 0 ? 0 : (index + direction + focusables.length) % focusables.length
+    focusables[next]!.focus()
+  }
+
   private openCellPicker(path: ElementPath) {
+    this.captureCloseSnapshot()
     this.store.resetSelection()
     this.cellCanvasPath = null
     this.cellPickerPath = path
     this.repaint()
   }
 
+  /** 记录进入浮层会话前的选中；会话内再次打开（如上行到选择面板）不覆盖 */
+  private captureCloseSnapshot(): void {
+    if (this.cellCloseSnapshot) return
+    this.cellCloseSnapshot = {
+      selectedIds: [...this.store.selectedIds],
+      nested: this.store.nestedSelection,
+    }
+  }
+
+  /** 关闭浮层时恢复快照：嵌套选中优先，否则恢复顶层多选 */
+  private restoreCloseSnapshot(snap: { selectedIds: string[]; nested: ElementPath | null }): void {
+    if (snap.nested) {
+      this.store.setNestedSelection(snap.nested)
+      return
+    }
+    this.store.setNestedSelection(null)
+    if (snap.selectedIds.length > 0) this.store.select(new Set(snap.selectedIds))
+  }
+
   private closeCellCanvas() {
     if (!this.cellCanvasPath && !this.cellPickerPath) return
+    const snap = this.cellCloseSnapshot
+    this.cellCloseSnapshot = null
     this.cellCanvasPath = null
     this.cellPickerPath = null
+    if (snap) this.restoreCloseSnapshot(snap)
     this.repaint()
   }
 
@@ -2441,10 +2548,27 @@ export class PrintDesignerElement extends HTMLElement {
     const tag = t?.tagName
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
     if (e.key === 'Escape' && (this.cellCanvasPath || this.cellPickerPath)) {
-      this.closeCellCanvas()
+      e.preventDefault()
+      if (!this.goUpScope()) this.closeCellCanvas()
       return
     }
     this.format.handlePainterKeydown(e)
+    // 浮层内键盘语义：Enter 下钻容器、Tab 在同层兄弟/浮层控件间轮换
+    if (this.cellCanvasPath && e.key === 'Enter' && s.nestedSelection) {
+      const el = s.resolveSelection()?.element
+      const type = String(el?.printElementType?.type ?? '')
+      if (el && !el.options.locked && (type === 'div' || type === 'cell')) {
+        e.preventDefault()
+        this.enterScope(s.nestedSelection)
+        return
+      }
+    }
+    if (this.cellCanvasPath && e.key === 'Tab') {
+      e.preventDefault()
+      if (s.nestedSelection) this.cycleNestedSibling(e.shiftKey ? -1 : 1)
+      else this.trapOverlayTab(e.shiftKey ? -1 : 1)
+      return
+    }
     // 与 Vue 3 轨 useKeyboard 同口径：方向键 Shift=10mm / Ctrl=0.5mm / 默认 1mm；
     // Alt+方向键（Alt+Shift=10mm）或 Ctrl+Shift+方向键（0.5mm）批量调节选中元素尺寸（参照 FastReport）
     if (e.key.startsWith('Arrow')) {
@@ -2460,6 +2584,13 @@ export class PrintDesignerElement extends HTMLElement {
       const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
       const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
       s.moveSelected(dx, dy)
+      return
+    }
+    // 浮层内 Backspace 双语义：选中就是作用域自身（或无选中）时上行；选中更深对象时走删除
+    if (e.key === 'Backspace' && this.cellCanvasPath
+      && (!s.nestedSelection || sameElementPath(s.nestedSelection, this.cellCanvasPath))) {
+      e.preventDefault()
+      if (!this.goUpScope()) this.closeCellCanvas()
       return
     }
     if (e.key === 'Delete' || e.key === 'Backspace') {

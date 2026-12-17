@@ -5,6 +5,7 @@
 //  .pd-form / .position-grid / .margin-grid / .pd-field>.pd-label / .pd-divider / .pd-empty）。
 // 搜索门控（filteredGroups / matchedKeys / searching）见 shell/property-search.ts，口径同 canvas。
 import { tr, trG } from './controls.js'
+import { scopePathLabel } from './cell-canvas.js'
 import {
   PAPER_PRESETS, isContinuousPaperSize, resolveElementTextFit, imageFitOptions,
   resolveDesignImageSrc, barcodeBarWidthRecommendText, normalizeRotationAngle,
@@ -946,6 +947,24 @@ export function renderPropertyPanel(ctx: ShellCtx) {
         onClick: () => { st.propCollapsed = true; ctx.repaint() },
       }),
     ]),
+    (() => {
+      const scopePath = s.nestedSelection ?? ctx.scopePath ?? null
+      if (!scopePath) return ''
+      const scopeLabel = scopePathLabel(ctx, scopePath)
+      return h('div', {
+        class: 'prop-scope', dataset: { propScope: '' }, 'aria-live': 'polite',
+      }, [
+        h('span', { class: 'prop-scope-tag', text: tr(ctx, 'propertyPanel.k362') }),
+        h('span', { class: 'prop-scope-path', title: scopeLabel, text: scopeLabel }),
+        ctx.scopePath
+          ? h('button', {
+              type: 'button', class: 'prop-scope-up',
+              title: tr(ctx, 'propertyPanel.k363'), 'aria-label': tr(ctx, 'propertyPanel.k363'),
+              text: '↑', onClick: () => ctx.fire('cell-canvas-up'),
+            })
+          : '',
+      ].filter(Boolean))
+    })(),
     h('div', { class: 'pd-tabs prop-tabs' }, [
       h('div', { class: 'pd-tab-bar', role: 'tablist' }, [
         ...(customTab

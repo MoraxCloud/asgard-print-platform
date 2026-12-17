@@ -214,7 +214,7 @@ function fieldsPane(ctx: ShellCtx) {
 }
 
 /** 图层名：自定义 title 优先；否则按元素类型取当前实例语言的译文（definitions 的 label 在模块加载时已冻结） */
-function layerLabel(layer: RuntimeElement, ctx: ShellCtx): string {
+export function layerLabel(layer: RuntimeElement, ctx: ShellCtx): string {
   if (layer.options.title) return layer.options.title
   const key = ELEMENT_LABEL_KEYS[layer.printElementType.type]
   return key ? tr(ctx, key) : (layer.printElementType.title || layer.printElementType.type)
@@ -255,10 +255,13 @@ export function layersPane(ctx: ShellCtx) {
       ? tr(ctx, 'panels.layerCell', { row: cellPos.row + 1, col: cellPos.column + 1 })
       : element ? layerLabel(element, ctx) : ''
     const isActive = depth === 0 ? s.selectedIds.has(node.path.rootId) : nestedKey === key
+    // 当前项标记：有嵌套选中时只看嵌套路径，否则看根选中；供滚动定位与测试使用
+    const isCurrent = nestedKey ? nestedKey === key : depth === 0 && s.selectedIds.has(node.path.rootId)
     const expandable = node.children.length > 0
     const dataset: Record<string, string> = {}
     if (depth === 0 && element) dataset.layerId = node.path.rootId
     if (isCellNode) dataset.layerType = 'table-cell'
+    if (isCurrent) dataset.layerCurrent = ''
     const row = h('div', {
       class: `layer-item${depth > 0 ? ' layer-child' : ''}${isActive ? ' active' : ''}${isCellNode ? ' layer-cell-node' : ''}`,
       style: depth > 0 ? { paddingLeft: `${8 + depth * 14}px` } : {},
