@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { elementPathKey } from '@worm-print-platform/core'
 import type { ElementPath } from '@worm-print-platform/core'
 import { mmToPx } from '@worm-print-platform/core/designer'
-import type { ElementType, RuntimeElement } from '@worm-print-platform/core/designer'
+import type { ElementType, RuntimeElement, TableCell, TableRow } from '@worm-print-platform/core/designer'
 import { DesignerStore } from '../../core/store'
 import { PrintDesignerElement, definePrintDesigner } from '../../print-designer'
 
@@ -247,5 +247,332 @@ describe('区块小画布浮层', () => {
     await frame()
     expect(store.resolvePath(path)!.element.options.width).toBeCloseTo(width0 + 10, 5)
     expect(store.resolvePath(path)!.element.options.height).toBeCloseTo(height0 + 5, 5)
+  })
+})
+
+async function openLayersTab(root: ShadowRoot) {
+  const tabs = Array.from(root.querySelectorAll<HTMLElement>('.left-panel .pd-tab'))
+  tabs[2]!.click()
+  await frame()
+}
+
+async function doubleTapLayer(root: ShadowRoot, id: string) {
+  for (let i = 0; i < 2; i++) {
+    const node = root.querySelector<HTMLElement>(`[data-layer-id="${id}"]`)!
+    expect(node).not.toBeNull()
+    node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 300, clientY: 200 }))
+    window.dispatchEvent(new MouseEvent('mouseup', { button: 0, clientX: 300, clientY: 200 }))
+  }
+  await frame()
+  await frame()
+}
+
+function addTable(store: DesignerStore, rowsOverride?: TableRow[], colWidths = [40, 60]) {
+  const rows: TableRow[] = rowsOverride ?? [
+    {
+      id: 'r0', type: 'header', height: 10,
+      cells: [
+        { id: 'c00', colspan: 2 } as TableCell,
+        { id: 'c01', merged: true } as TableCell,
+      ],
+    },
+    {
+      id: 'r1', type: 'data', height: 12,
+      cells: [
+        { id: 'c10' } as TableCell,
+        { id: 'c11', children: [] } as TableCell,
+      ],
+    },
+  ]
+  const table = store.addElement('table' as ElementType, {
+    left: 10, top: 10, width: 100, height: 22, tableColWidths: colWidths, tableRows: rows,
+  } as never)
+  store.emit()
+  return table
+}
+
+describe('图层双击入口', () => {
+  it('单击图层只选中元素，不打开子布局浮层', async () => {
+    const { root, store } = await mountDesigner()
+    const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 100, height: 50 })
+    store.emit()
+    await frame()
+    await openLayersTab(root)
+    const node = root.querySelector<HTMLElement>(`[data-layer-id="${div.id}"]`)!
+    node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 300, clientY: 200 }))
+    window.dispatchEvent(new MouseEvent('mouseup', { button: 0, clientX: 300, clientY: 200 }))
+    await frame()
+    expect(store.selectedIds.has(div.id)).toBe(true)
+    expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
+  })
+
+  it('双击 div / cell 图层打开对应子布局画布', async () => {
+    const { root, store } = await mountDesigner()
+    const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 100, height: 50 })
+    store.emit()
+    await frame()
+    await openLayersTab(root)
+    await doubleTapLayer(root, div.id)
+    const overlay = root.querySelector<HTMLElement>('.cell-canvas-overlay')!
+    expect(overlay).not.toBeNull()
+    expect(overlay.dataset.cellCanvasKind).toBe('container')
+    expect(root.querySelector('[data-cell-canvas-surface]')!.getAttribute('data-container-type')).toBe('div')
+  })
+
+  it('双击锁定图层只选中不打开浮层', async () => {
+    const { root, store } = await mountDesigner()
+    const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 100, height: 50 })
+    div.options.locked = true
+    store.emit()
+    await frame()
+    await openLayersTab(root)
+    await doubleTapLayer(root, div.id)
+    expect(store.selectedIds.has(div.id)).toBe(true)
+    expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
+  })
+
+  it('锁定表格双击不打开单元格选择面板', async () => {
+    const { root, store } = await mountDesigner()
+    const table = addTable(store)
+    table.options.locked = true
+    store.emit()
+    await frame()
+    await openLayersTab(root)
+    await doubleTapLayer(root, table.id)
+    expect(store.selectedIds.has(table.id)).toBe(true)
+    expect(root.querySelector('.cell-picker-overlay')).toBeNull()
+  })
+})
+
+describe('表格单元格选择面板与单元格子布局画布', () => {
+  it('双击 table 图层打开行列网格选择面板，合并从属格不显示按钮', async () => {
+    const { root, store } = await mountDesigner()
+    const table = addTable(store)
+    await frame()
+    await openLayersTab(root)
+    await doubleTapLayer(root, table.id)
+    const picker = root.querySelector<HTMLElement>('.cell-picker-overlay')!
+    expect(picker).not.toBeNull()
+    expect(picker.dataset.cellCanvasKind).toBe('picker')
+    const buttons = Array.from(picker.querySelectorAll<HTMLElement>('[data-cell-picker-cell]'))
+    expect(buttons.map(b => b.dataset.cellPickerCell).sort()).toEqual(['0-0', '1-0', '1-1'])
+    expect(picker.querySelector('[data-cell-picker-cell="0-1"]')).toBeNull()
+    expect(picker.querySelector<HTMLElement>('[data-cell-picker-cell="0-0"]')!.style.gridColumn).toContain('span 2')
+  })
+
+  it('表格无行列时单元格选择面板显示空态提示', async () => {
+    const { root, store } = await mountDesigner()
+    const table = addTable(store, [], [])
+    await frame()
+    await openLayersTab(root)
+    await doubleTapLayer(root, table.id)
+    const picker = root.querySelector<HTMLElement>('.cell-picker-overlay')!
+    expect(picker).not.toBeNull()
+    const hint = picker.querySelector<HTMLElement>('.cell-picker-empty')
+    expect(hint).not.toBeNull()
+    expect((hint!.textContent ?? '').trim().length).toBeGreaterThan(0)
+  })
+
+  it('选择单元格进入子布局画布并展示单元格 children，面包屑可返回选择面板与关闭', async () => {
+    const { root, store } = await mountDesigner()
+    const table = addTable(store)
+    const cellPath: ElementPath = { rootId: table.id, steps: [{ relation: 'cell', row: 1, column: 1 }] }
+    const child = store.addNestedElement(cellPath, { type: 'text', localDropPoint: { x: 5, y: 3 } })!
+    store.emit()
+    await frame()
+    await openLayersTab(root)
+    await doubleTapLayer(root, table.id)
+    root.querySelector<HTMLElement>('[data-cell-picker-cell="1-1"]')!.click()
+    await frame()
+    await frame()
+    expect(root.querySelector('.cell-picker-overlay')).toBeNull()
+    const overlay = root.querySelector<HTMLElement>('.cell-canvas-overlay')!
+    expect(overlay).not.toBeNull()
+    expect(overlay.dataset.cellCanvasKind).toBe('cell')
+    const surface = overlay.querySelector<HTMLElement>('[data-cell-canvas-surface]')!
+    expect(surface.dataset.containerType).toBe('cell')
+    expect(surface.dataset.containerLayoutMode).toBe('absolute')
+    expect(surface.style.width).toBe('60mm')
+    expect(surface.style.height).toBe('12mm')
+    expect(surface.querySelector<HTMLElement>(`[data-el-id="${child.id}"]`)).not.toBeNull()
+
+    // 面包屑：表格项可点击回到选择面板，单元格当前项不可点击
+    const crumbs = Array.from(overlay.querySelectorAll<HTMLElement>('.cell-canvas-breadcrumbs > *'))
+    expect(crumbs.length).toBeGreaterThan(1)
+    const back = overlay.querySelector<HTMLElement>('.cell-canvas-crumb-btn')!
+    expect(back).not.toBeNull()
+    back.click()
+    await frame()
+    await frame()
+    expect(root.querySelector('.cell-picker-overlay')).not.toBeNull()
+    expect(root.querySelector('[data-cell-canvas-surface]')).toBeNull()
+
+    // 再进入并关闭
+    root.querySelector<HTMLElement>('[data-cell-picker-cell="1-1"]')!.click()
+    await frame()
+    await frame()
+    root.querySelector<HTMLElement>('.cell-canvas-dialog .pd-close')!.click()
+    await frame()
+    expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
+    expect(root.querySelector('.cell-picker-overlay')).toBeNull()
+  })
+
+  it('单元格子布局画布可落点加入子元素', async () => {
+    const { root, store } = await mountDesigner()
+    const table = addTable(store)
+    await frame()
+    await openLayersTab(root)
+    await doubleTapLayer(root, table.id)
+    root.querySelector<HTMLElement>('[data-cell-picker-cell="1-1"]')!.click()
+    await frame()
+    await frame()
+    const surface = root.querySelector<HTMLElement>('[data-cell-canvas-surface]')!
+    const scale = Number(surface.dataset.cellCanvasScale)
+    const pxPerMm = scale * mmToPx(1)
+    Object.defineProperty(surface, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => rectOf(pxPerMm * 60, pxPerMm * 12),
+    })
+    surface.dispatchEvent(dropEvent({ elementType: 'text', clientX: 6 * pxPerMm, clientY: 3 * pxPerMm }))
+    const cell = (table.options.tableRows as TableRow[])[1]!.cells[1]!
+    expect(cell.children).toHaveLength(1)
+    expect(cell.children![0]!.options.left).toBeCloseTo(6, 5)
+    expect(cell.children![0]!.options.top).toBeCloseTo(3, 5)
+  })
+
+  it('单元格子布局画布忽略 cell 的流式标记，按绝对坐标布局', async () => {
+    const { root, store } = await mountDesigner()
+    const table = addTable(store)
+    const cell = (table.options.tableRows as TableRow[])[1]!.cells[1]!
+    ;(cell as unknown as { childLayout?: string }).childLayout = 'flow'
+    store.emit()
+    await frame()
+    await openLayersTab(root)
+    await doubleTapLayer(root, table.id)
+    root.querySelector<HTMLElement>('[data-cell-picker-cell="1-1"]')!.click()
+    await frame()
+    await frame()
+    const surface = root.querySelector<HTMLElement>('[data-cell-canvas-surface]')!
+    expect(surface.dataset.containerLayoutMode).toBe('absolute')
+    expect(surface.classList.contains('is-flow-layout')).toBe(false)
+  })
+
+  it('路径失效后浮层自动关闭', async () => {
+    const { root, store } = await mountDesigner()
+    const table = addTable(store)
+    await frame()
+    await openLayersTab(root)
+    await doubleTapLayer(root, table.id)
+    root.querySelector<HTMLElement>('[data-cell-picker-cell="1-1"]')!.click()
+    await frame()
+    await frame()
+    expect(root.querySelector('[data-cell-canvas-surface]')).not.toBeNull()
+    // 删除该单元格
+    const rows = table.options.tableRows as TableRow[]
+    rows[1]!.cells.splice(1, 1)
+    store.emit()
+    await frame()
+    await frame()
+    expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
+
+    // 重新打开选择面板后删除整张表
+    await doubleTapLayer(root, table.id)
+    expect(root.querySelector('.cell-picker-overlay')).not.toBeNull()
+    store.templateData.elements = (store.elements as RuntimeElement[]).filter(el => el.id !== table.id)
+    store.emit()
+    await frame()
+    await frame()
+    expect(root.querySelector('.cell-picker-overlay')).toBeNull()
+  })
+
+  it('浮层铺满 canvas-area 且舞台随可用区域自适应缩放，区域变化后重算', async () => {
+    const originalRO = globalThis.ResizeObserver
+    const originalRect = HTMLElement.prototype.getBoundingClientRect
+    const callbacks: Array<() => void> = []
+    class FakeRO {
+      constructor(private cb: ResizeObserverCallback) {}
+      observe() { callbacks.push(() => this.cb([], this as unknown as ResizeObserver)) }
+      unobserve() {}
+      disconnect() {}
+    }
+    let areaRect = { left: 20, top: 30, width: 1000, height: 700, right: 1020, bottom: 730, x: 20, y: 30, toJSON: () => ({}) } as DOMRect
+    globalThis.ResizeObserver = FakeRO as unknown as typeof ResizeObserver
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      if (this.classList?.contains('canvas-area')) return areaRect
+      return originalRect.call(this)
+    }
+    try {
+      const { root, store } = await mountDesigner()
+      const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 100, height: 50 })
+      store.emit()
+      await frame()
+      await openLayersTab(root)
+      await doubleTapLayer(root, div.id)
+      let overlay = root.querySelector<HTMLElement>('.cell-canvas-overlay')!
+      expect(overlay).not.toBeNull()
+      expect(overlay.style.left).toBe('20px')
+      expect(overlay.style.top).toBe('30px')
+      expect(overlay.style.width).toBe('1000px')
+      expect(overlay.style.height).toBe('700px')
+      const scale1 = Number(root.querySelector<HTMLElement>('[data-cell-canvas-surface]')!.dataset.cellCanvasScale)
+      expect(scale1).toBeGreaterThan(520 / mmToPx(100))
+      expect(scale1).toBeLessThanOrEqual(3)
+
+      // 画布区域缩小后触发 ResizeObserver，浮层矩形与倍率重算
+      areaRect = { left: 40, top: 50, width: 500, height: 400, right: 540, bottom: 450, x: 40, y: 50, toJSON: () => ({}) } as DOMRect
+      for (const cb of [...callbacks]) cb()
+      await frame()
+      await frame()
+      overlay = root.querySelector<HTMLElement>('.cell-canvas-overlay')!
+      expect(overlay.style.left).toBe('40px')
+      expect(overlay.style.top).toBe('50px')
+      expect(overlay.style.width).toBe('500px')
+      expect(overlay.style.height).toBe('400px')
+      const scale2 = Number(root.querySelector<HTMLElement>('[data-cell-canvas-surface]')!.dataset.cellCanvasScale)
+      expect(scale2).toBeLessThan(scale1)
+      expect(scale2).toBeGreaterThanOrEqual(0.05)
+    } finally {
+      globalThis.ResizeObserver = originalRO
+      HTMLElement.prototype.getBoundingClientRect = originalRect
+    }
+  })
+
+  it('浮层打开期间尺寸未变的观察回调不重建浮层，延时点击关闭仍生效', async () => {
+    const originalRO = globalThis.ResizeObserver
+    const originalRect = HTMLElement.prototype.getBoundingClientRect
+    const callbacks: Array<() => void> = []
+    class FakeRO {
+      constructor(private cb: ResizeObserverCallback) {}
+      observe() { callbacks.push(() => this.cb([], this as unknown as ResizeObserver)) }
+      unobserve() {}
+      disconnect() {}
+    }
+    const areaRect = { left: 20, top: 30, width: 1000, height: 700, right: 1020, bottom: 730, x: 20, y: 30, toJSON: () => ({}) } as DOMRect
+    globalThis.ResizeObserver = FakeRO as unknown as typeof ResizeObserver
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      if (this.classList?.contains('canvas-area')) return areaRect
+      return originalRect.call(this)
+    }
+    try {
+      const { root, store } = await mountDesigner()
+      const table = addTable(store)
+      await frame()
+      await openLayersTab(root)
+      await doubleTapLayer(root, table.id)
+      const overlay = root.querySelector<HTMLElement>('.cell-picker-overlay')!
+      const close = overlay.querySelector<HTMLElement>('.pd-close')!
+      expect(overlay).not.toBeNull()
+      // 整树重建后新挂的 RO 会立即通知一次：同尺寸回调不得再触发重绘替换浮层节点，否则按下与抬起之间节点被换掉会吞掉 click
+      for (const cb of [...callbacks]) cb()
+      await frame()
+      expect(root.querySelector('.cell-picker-overlay')).toBe(overlay)
+      expect(root.querySelector('.pd-close')).toBe(close)
+      close.click()
+      await frame()
+      expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
+    } finally {
+      globalThis.ResizeObserver = originalRO
+      HTMLElement.prototype.getBoundingClientRect = originalRect
+    }
   })
 })

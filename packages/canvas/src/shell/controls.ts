@@ -62,6 +62,8 @@ export interface ShellCtx {
   t?: import('@worm-print-platform/core/i18n').Translate
   /** 当前实例 locale BCP47（模块级常量 label 翻译用） */
   lang?: string
+  /** `.canvas-area` 的当前视口矩形（用于子布局浮层铺满画布区域与舞台自适应） */
+  canvasAreaRect?: () => { left: number; top: number; width: number; height: number } | null
   /** 宿主注入能力（图片上传、设计背景上传、字体清单），未注入时相关入口置灰 */
   host: {
     uploadImage?: (file: File) => Promise<string>

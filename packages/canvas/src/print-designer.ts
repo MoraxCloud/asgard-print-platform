@@ -46,7 +46,7 @@ import type {
 } from './host-contract'
 import { DARK_THEME_TOKENS } from './dark-theme-tokens'
 import { renderCanvasArea, zoneRectsMM, clearDropDrag } from './shell/canvas'
-import { renderCellCanvasOverlay } from './shell/cell-canvas'
+import { renderCellCanvasOverlay, renderCellPickerOverlay } from './shell/cell-canvas'
 import { positionLabel } from './shell/elements'
 import type { CanvasUI } from './shell/canvas'
 import { renderFormatBar } from './shell/format-bar'
@@ -219,6 +219,8 @@ export class PrintDesignerElement extends HTMLElement {
   private docDragend: ((ev: Event) => void) | null = null
   private ro: ResizeObserver | null = null
   private roArea: HTMLElement | null = null
+  /** `.canvas-area` 最近一次已处理的实测矩形：整树重建会新挂 RO 并立即触发一次回调，尺寸未变时不重绘 */
+  private canvasAreaRect: { left: number; top: number; width: number; height: number } | null = null
   /** 工具栏收纳的尺寸驱动源：容器宽度变化不触发重绘，需观察器重跑后置遍 */
   private toolbarRo: ResizeObserver | null = null
   private scrollPos = { x: 0, y: 0 }
@@ -240,6 +242,8 @@ export class PrintDesignerElement extends HTMLElement {
   private drag: DragState | null = null
   /** 当前打开小画布的区块路径 */
   private cellCanvasPath: ElementPath | null = null
+  /** 当前打开单元格选择面板的表格路径 */
+  private cellPickerPath: ElementPath | null = null
   private snapTimer: ReturnType<typeof setTimeout> | null = null
   /** 悬浮提示浮层：挂在 shadow root 上（Vue 3 轨 的 useHoverTip / .pd-hover-tip 等价物） */
   private hoverTipEl: HTMLElement | null = null
@@ -587,6 +591,7 @@ export class PrintDesignerElement extends HTMLElement {
     this.ro?.disconnect()
     this.ro = null
     this.roArea = null
+    this.canvasAreaRect = null
     this.toolbarRo?.disconnect()
     this.toolbarRo = null
     if (PrintDesignerElement.active === this) PrintDesignerElement.active = null
@@ -951,6 +956,14 @@ export class PrintDesignerElement extends HTMLElement {
       state: this.state,
       repaint: () => this.repaint(),
       fire: (action, arg) => this.fire(action, arg),
+      canvasAreaRect: () => {
+        const area = this.root.querySelector<HTMLElement>('.canvas-area')
+        if (!area) return null
+        const rect = area.getBoundingClientRect()
+        return rect.width > 0 && rect.height > 0
+          ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+          : null
+      },
       showHelp: this.getAttribute('show-help') !== 'false',
       showPreview: this.getAttribute('show-preview') !== 'false',
       showSave: this.getAttribute('show-save') !== 'false',
@@ -977,7 +990,7 @@ export class PrintDesignerElement extends HTMLElement {
       zoneResizing: this.zoneResizing,
       scrollX: this.scrollPos.x,
       scrollY: this.scrollPos.y,
-      hideSelection: this.cellCanvasPath !== null,
+      hideSelection: this.cellCanvasPath !== null || this.cellPickerPath !== null,
     }
   }
 
@@ -1028,15 +1041,14 @@ export class PrintDesignerElement extends HTMLElement {
       renderPropertyPanel(ctx),
     ]), shell)
     render(renderStatusBar(ctx), shell)
-    if (this.cellCanvasPath) {
-      const cellCanvasEl = this.store.resolvePath(this.cellCanvasPath)?.element
-      const cellCanvasType = String(cellCanvasEl?.printElementType?.type ?? '')
-      if (cellCanvasType === 'cell' || cellCanvasType === 'div') {
-        const overlay = renderCellCanvasOverlay(ctx, this.cellCanvasPath)
-        if (overlay) render(overlay, shell)
-      } else {
-        this.cellCanvasPath = null
-      }
+    if (this.cellPickerPath) {
+      const picker = renderCellPickerOverlay(ctx, this.cellPickerPath)
+      if (picker) render(picker, shell)
+      else this.cellPickerPath = null
+    } else if (this.cellCanvasPath) {
+      const overlay = renderCellCanvasOverlay(ctx, this.cellCanvasPath)
+      if (overlay) render(overlay, shell)
+      else this.cellCanvasPath = null
     }
     // 收纳后置遍：整树重建后单元都回到内联态，按 core 的同一判定重新搬运
     applyToolbarOverflow(shell)
@@ -1140,8 +1152,31 @@ export class PrintDesignerElement extends HTMLElement {
     const area = this.root.querySelector<HTMLElement>('.canvas-area')
     if (!area || typeof ResizeObserver === 'undefined' || this.roArea === area) return
     this.roArea = area
+    const readRect = () => {
+      const current = this.root.querySelector<HTMLElement>('.canvas-area')
+      if (!current) return null
+      const r = current.getBoundingClientRect()
+      return {
+        left: Math.round(r.left * 100) / 100,
+        top: Math.round(r.top * 100) / 100,
+        width: Math.round(r.width * 100) / 100,
+        height: Math.round(r.height * 100) / 100,
+      }
+    }
+    if (!this.canvasAreaRect) this.canvasAreaRect = readRect()
     this.ro?.disconnect()
-    this.ro = new ResizeObserver(() => this.syncRulers())
+    this.ro = new ResizeObserver(() => {
+      const next = readRect()
+      const prev = this.canvasAreaRect
+      this.canvasAreaRect = next
+      const changed = !!next && (!prev
+        || prev.left !== next.left || prev.top !== next.top
+        || prev.width !== next.width || prev.height !== next.height)
+      this.syncRulers()
+      // 整树重绘会替换 .canvas-area 并重新 observe，RO 会立即回调一次；
+      // 仅在实测矩形真的变化时重绘，避免浮层打开期间每帧重建 DOM 吞掉点击。
+      if (changed && (this.cellCanvasPath || this.cellPickerPath)) this.repaint()
+    })
     this.ro.observe(area)
   }
 
@@ -1342,9 +1377,26 @@ export class PrintDesignerElement extends HTMLElement {
         break
       }
       case 'drop': this.onDrop(arg as DragEvent); break
+      case 'layer-mousedown': {
+        const a = arg as { event: MouseEvent; id: string }
+        const ev = a.event
+        if (ev.button !== 0) break
+        const layer = s.elements.find(e => e.id === a.id)
+        s.selectElement(a.id, ev.ctrlKey || ev.metaKey)
+        if (!layer || layer.options.locked) break
+        if (!this.isDoubleTap(`layer:${a.id}`, ev)) break
+        const type = String(layer.printElementType?.type ?? '')
+        if (type === 'table') {
+          this.openCellPicker({ rootId: a.id, steps: [] })
+        } else if (type === 'div' || type === 'cell') {
+          this.openCellCanvas({ rootId: a.id, steps: [] })
+        }
+        break
+      }
       case 'cell-canvas-open': this.openCellCanvas(arg as ElementPath); break
       case 'cell-canvas-close': this.closeCellCanvas(); break
       case 'cell-canvas-drop': this.onCellCanvasDrop(arg as { event: DragEvent; path: ElementPath }); break
+      case 'cell-picker-open': this.openCellPicker(arg as ElementPath); break
       case 'wheel': this.onWheel(arg as WheelEvent); break
       case 'scroll': this.onScroll(); break
       default: break
@@ -1404,13 +1456,22 @@ export class PrintDesignerElement extends HTMLElement {
   private openCellCanvas(path: ElementPath) {
     // 打开小画布后主画布不保留选中态：选中项只在浮层内体现
     this.store.resetSelection()
+    this.cellPickerPath = null
     this.cellCanvasPath = path
     this.repaint()
   }
 
-  private closeCellCanvas() {
-    if (!this.cellCanvasPath) return
+  private openCellPicker(path: ElementPath) {
+    this.store.resetSelection()
     this.cellCanvasPath = null
+    this.cellPickerPath = path
+    this.repaint()
+  }
+
+  private closeCellCanvas() {
+    if (!this.cellCanvasPath && !this.cellPickerPath) return
+    this.cellCanvasPath = null
+    this.cellPickerPath = null
     this.repaint()
   }
 
@@ -2379,7 +2440,7 @@ export class PrintDesignerElement extends HTMLElement {
     const t = e.composedPath()[0] as HTMLElement | null
     const tag = t?.tagName
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-    if (e.key === 'Escape' && this.cellCanvasPath) {
+    if (e.key === 'Escape' && (this.cellCanvasPath || this.cellPickerPath)) {
       this.closeCellCanvas()
       return
     }

@@ -256,10 +256,16 @@ export function layersPane(ctx: ShellCtx) {
       : element ? layerLabel(element, ctx) : ''
     const isActive = depth === 0 ? s.selectedIds.has(node.path.rootId) : nestedKey === key
     const expandable = node.children.length > 0
+    const dataset: Record<string, string> = {}
+    if (depth === 0 && element) dataset.layerId = node.path.rootId
+    if (isCellNode) dataset.layerType = 'table-cell'
     const row = h('div', {
       class: `layer-item${depth > 0 ? ' layer-child' : ''}${isActive ? ' active' : ''}${isCellNode ? ' layer-cell-node' : ''}`,
       style: depth > 0 ? { paddingLeft: `${8 + depth * 14}px` } : {},
-      dataset: isCellNode ? { layerType: 'table-cell' } : {},
+      dataset,
+      onMousedown: depth === 0 && element
+        ? (ev: Event) => ctx.fire('layer-mousedown', { id: node.path.rootId, event: ev })
+        : undefined,
       onClick: (ev: Event) => {
         if (depth === 0) s.selectElement(node.path.rootId, (ev as MouseEvent).ctrlKey || (ev as MouseEvent).metaKey)
         else s.setNestedSelection(node.path)
@@ -273,6 +279,7 @@ export function layersPane(ctx: ShellCtx) {
           'aria-expanded': String(isExpanded),
           dataset: { layerExpand: '' },
           text: isExpanded ? '▾' : '▸',
+          onMousedown: (ev: Event) => { ev.stopPropagation() },
           onClick: (ev: Event) => { ev.stopPropagation(); toggle(key) },
         })
         : h('span', { class: 'layer-expand-spacer' }),

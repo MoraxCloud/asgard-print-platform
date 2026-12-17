@@ -445,6 +445,82 @@ textarea.pd-input {
   color: var(--pd-text-muted);
   font-size: var(--pd-font-size-hint);
 }
+.cell-canvas-breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pd-space-2);
+  padding: var(--pd-space-8) var(--pd-space-16) 0;
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-hint);
+}
+.cell-canvas-crumb-btn {
+  padding: var(--pd-space-0) var(--pd-space-2);
+  border: 0;
+  background: transparent;
+  color: var(--pd-accent);
+  font: inherit;
+  cursor: pointer;
+}
+.cell-canvas-crumb-btn:hover {
+  text-decoration: underline;
+}
+.cell-canvas-crumb-current {
+  color: var(--pd-text);
+  font-weight: 600;
+}
+.cell-canvas-overlay.is-area-fit {
+  inset: auto;
+  display: block;
+  padding: 0;
+}
+.cell-canvas-overlay.is-area-fit > .pd-dialog.cell-canvas-dialog {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+}
+.cell-canvas-overlay.is-area-fit .cell-canvas-body {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+.cell-picker-body {
+  align-items: stretch;
+  justify-content: center;
+}
+.cell-picker-grid {
+  display: grid;
+  gap: var(--pd-space-8);
+  width: 100%;
+}
+.cell-picker-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pd-space-4);
+  min-height: 56px;
+  padding: var(--pd-space-8);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--pd-border);
+  border-radius: var(--pd-radius-md);
+  background: var(--pd-field-bg);
+  color: var(--pd-text);
+  font: inherit;
+  cursor: pointer;
+}
+.cell-picker-cell:hover {
+  border-color: var(--pd-accent);
+  background: var(--pd-accent-soft);
+  color: var(--pd-accent);
+}
+.cell-picker-cell-count {
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-hint);
+}
 
 
 /* ── 工作台级打磨：细滚动条 / 键盘聚焦 / 减弱动效（仅作用于设计器内部）── */
@@ -620,15 +696,15 @@ textarea.pd-input {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--pd-text-muted, #909399);
-  font-size: 10px;
-  line-height: 1;
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-line-height-none);
   cursor: pointer;
-  transition: color .14s ease;
+  transition: color var(--pd-duration-base) var(--pd-ease-standard);
 }
 .layer-expand-btn:hover,
 .layer-expand-btn:focus-visible {
-  color: var(--pd-accent, #165DFF);
+  color: var(--pd-accent);
 }
 .layer-expand-spacer {
   flex: none;
@@ -637,7 +713,7 @@ textarea.pd-input {
 }
 .layer-item.layer-child {
   position: relative;
-  color: var(--pd-text-muted, #606266);
+  color: var(--pd-text-muted);
 }
 .layer-item.layer-child::before {
   content: "";
@@ -646,11 +722,11 @@ textarea.pd-input {
   top: 0;
   bottom: 0;
   width: 1px;
-  background: var(--pd-border, #d9dde6);
+  background: var(--pd-border);
   opacity: .7;
 }
 .layer-item.layer-cell-node .layer-name {
   font-style: italic;
-  color: var(--pd-text-muted, #909399);
+  color: var(--pd-text-muted);
 }
 
