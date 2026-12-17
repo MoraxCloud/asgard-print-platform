@@ -9,6 +9,10 @@
 
 ## 最近 7 天
 
+### 2026-12-17 09:18 (opencode)
+- 完成「布局容器（div）与区块（cell）统一布局」设计文档：`docs/superpowers/specs/2026-12-17-div-cell-unified-layout-design.md`。owner 确认 21 项决策：cell/div 完全内置；div 为布局容器（流式/列位双模式、数据循环、固定占位、动态分页），cell 为最小布局块（组合、接收对象、absolute/flow 双模式）；div 最多 2 层、cell 禁容器嵌套；旧 layoutContainer/loopContainer 直接移除；flowList 只做能力对等不弃用；采样登记动物类别用 div→cell，样品明细继续表格网格行。元素类型由 htmlDiv 更名为 div，中文名「布局容器」。
+- 本次只交付设计，不含实施计划。
+
 ### 2026-12-15 21:50 (opencode)
 - `npm run export:lab` 全矩阵 22/22 全绿（mix/health/cont/tile × 全旋转档 × PDF/OFD 双路径，真实 Chromium 双路径对照），确认图表矢量导出与系统字体回退改动未破坏出纸链路；上一轮改动已随 `29cda00 feat(export): 支持图表矢量导出与系统字体回退` 合入 master。
 - 证据：`testing/harnesses/export-lab/reports/gate-check.md`（命令 `npm run export:lab -- --report gate-check --keep-artifacts`）、提交 `29cda00`。
