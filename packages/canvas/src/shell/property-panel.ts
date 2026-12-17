@@ -536,6 +536,105 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     ]))
   }
 
+  // 布局容器（div）：内置布局/循环/固定占位/分页属性组
+  if (type === 'div') {
+    const dir = o.direction === 'column' ? 'column' : 'row'
+    const cols = typeof o.columns === 'number' && Number.isFinite(o.columns) ? Math.max(0, Math.floor(o.columns)) : 0
+    const pagMode = o.paginationMode === 'dynamic' ? 'dynamic' : 'fixed'
+    const overflowVal = o.overflow === 'visible' ? 'visible' : 'hidden'
+    rows.push(group(ctx, 'div-layout', tr(ctx, 'containerProps.divGroup'), 'Layers', [
+      h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
+        selectField(ctx, tr(ctx, 'containerProps.paginationMode'), pagMode, [
+          { value: 'fixed', label: tr(ctx, 'containerProps.fixedBox') },
+          { value: 'dynamic', label: tr(ctx, 'containerProps.dynamicPage') },
+        ], v => patch({ paginationMode: v === 'dynamic' ? 'dynamic' : 'fixed' })),
+        selectField(ctx, tr(ctx, 'containerProps.direction'), dir, [
+          { value: 'row', label: tr(ctx, 'containerProps.dirRow') },
+          { value: 'column', label: tr(ctx, 'containerProps.dirColumn') },
+        ], v => patch({ direction: v === 'column' ? 'column' : 'row' })),
+        dir === 'row' ? field(tr(ctx, 'containerProps.columns'), stepper({
+          value: cols, min: 0, max: 12,
+          onCommit: v => patch({ columns: Math.max(0, Math.floor(v)) }),
+        })) : '',
+        field(tr(ctx, 'containerProps.gapX'), stepper({
+          value: typeof o.gapX === 'number' ? o.gapX : 1, min: 0, max: 50, step: 0.5,
+          onCommit: v => patch({ gapX: Math.max(0, v) }),
+        })),
+        field(tr(ctx, 'containerProps.gapY'), stepper({
+          value: typeof o.gapY === 'number' ? o.gapY : 0, min: 0, max: 50, step: 0.5,
+          onCommit: v => patch({ gapY: Math.max(0, v) }),
+        })),
+        dir === 'row' && cols === 0 ? switchField(ctx, tr(ctx, 'containerProps.wrap'), o.wrap !== false, v => patch({ wrap: v })) : '',
+        dir === 'row' && cols > 0 ? switchField(ctx, tr(ctx, 'containerProps.autoSpan'), o.autoSpan === true, v => patch({ autoSpan: v })) : '',
+        dir === 'row' && cols > 0 && o.autoSpan === true ? field(tr(ctx, 'containerProps.maxSpan'), stepper({
+          value: typeof o.maxSpan === 'number' ? o.maxSpan : 2, min: 1, max: cols,
+          onCommit: v => patch({ maxSpan: Math.min(cols, Math.max(1, Math.floor(v))) }),
+        })) : '',
+        field(tr(ctx, 'containerProps.dataSource'), h('input', {
+          class: 'pd-input',
+          type: 'text',
+          value: String(o.dataSource ?? ''),
+          placeholder: tr(ctx, 'containerProps.dataSourcePlaceholder'),
+          onChange: (ev: Event) => {
+            const val = (ev.target as HTMLInputElement).value.trim()
+            patch({ dataSource: val || undefined })
+          },
+        })),
+        pagMode === 'fixed' ? field(tr(ctx, 'containerProps.fixedColumns'), stepper({
+          value: typeof o.fixedColumns === 'number' ? o.fixedColumns : 0, min: 0, max: 20,
+          onCommit: v => patch({ fixedColumns: Math.max(0, Math.floor(v)) }),
+        })) : '',
+        pagMode === 'fixed' ? field(tr(ctx, 'containerProps.fixedRows'), stepper({
+          value: typeof o.fixedRows === 'number' ? o.fixedRows : 0, min: 0, max: 50,
+          onCommit: v => patch({ fixedRows: Math.max(0, Math.floor(v)) }),
+        })) : '',
+        field(tr(ctx, 'containerProps.padding'), stepper({
+          value: typeof o.padding === 'number' ? o.padding : 0, min: 0, max: 50, step: 0.5,
+          onCommit: v => patch({ padding: Math.max(0, v) }),
+        })),
+        selectField(ctx, tr(ctx, 'containerProps.overflow'), overflowVal, [
+          { value: 'hidden', label: tr(ctx, 'containerProps.overflowHidden') },
+          { value: 'visible', label: tr(ctx, 'containerProps.overflowVisible') },
+        ], v => patch({ overflow: v === 'visible' ? 'visible' : 'hidden' })),
+      ].filter(Boolean)),
+    ]))
+  }
+
+  // 区块（cell）：内置最小布局块属性组
+  if (type === 'cell') {
+    const childLayout = o.childLayout === 'flow' ? 'flow' : 'absolute'
+    const dir = o.direction === 'column' ? 'column' : 'row'
+    rows.push(group(ctx, 'cell-layout', tr(ctx, 'containerProps.cellGroup'), 'Square', [
+      h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
+        selectField(ctx, tr(ctx, 'containerProps.childLayout'), childLayout, [
+          { value: 'absolute', label: tr(ctx, 'containerProps.layoutAbsolute') },
+          { value: 'flow', label: tr(ctx, 'containerProps.layoutFlow') },
+        ], v => patch({ childLayout: v === 'flow' ? 'flow' : 'absolute' })),
+        childLayout === 'flow' ? selectField(ctx, tr(ctx, 'containerProps.direction'), dir, [
+          { value: 'row', label: tr(ctx, 'containerProps.dirRow') },
+          { value: 'column', label: tr(ctx, 'containerProps.dirColumn') },
+        ], v => patch({ direction: v === 'column' ? 'column' : 'row' })) : '',
+        childLayout === 'flow' ? field(tr(ctx, 'containerProps.gapX'), stepper({
+          value: typeof o.gapX === 'number' ? o.gapX : 1, min: 0, max: 50, step: 0.5,
+          onCommit: v => patch({ gapX: Math.max(0, v) }),
+        })) : '',
+        childLayout === 'flow' ? field(tr(ctx, 'containerProps.gapY'), stepper({
+          value: typeof o.gapY === 'number' ? o.gapY : 0, min: 0, max: 50, step: 0.5,
+          onCommit: v => patch({ gapY: Math.max(0, v) }),
+        })) : '',
+        switchField(ctx, tr(ctx, 'containerProps.autoWidth'), o.autoWidth === true, v => patch({ autoWidth: v })),
+        o.autoWidth === true ? field(tr(ctx, 'containerProps.maxWidth'), stepper({
+          value: typeof o.maxWidth === 'number' ? o.maxWidth : 0, min: 0, max: 500, step: 1,
+          onCommit: v => patch({ maxWidth: v > 0 ? v : undefined }),
+        })) : '',
+        field(tr(ctx, 'containerProps.padding'), stepper({
+          value: typeof o.padding === 'number' ? o.padding : 0, min: 0, max: 50, step: 0.5,
+          onCommit: v => patch({ padding: Math.max(0, v) }),
+        })),
+      ].filter(Boolean)),
+    ]))
+  }
+
   /** 整圈四字段副本：预设与单边都在副本上改，再经 updateElement 收口（历史与重绘同一条路） */
   const borderFields = (): Pick<ElementOptions, 'borderWidth' | 'borderStyle' | 'borderColor' | 'borders'> => ({
     borderWidth: o.borderWidth, borderStyle: o.borderStyle, borderColor: o.borderColor, borders: o.borders,

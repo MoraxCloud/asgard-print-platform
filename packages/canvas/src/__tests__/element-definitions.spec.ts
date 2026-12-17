@@ -37,13 +37,13 @@ afterEach(() => {
 })
 
 describe('统一元素定义注册表：内置基线', () => {
-  it('14 类内置定义，12 类可进素材台，顺序与旧静态表一致', () => {
-    expect(BUILTIN_ELEMENT_DEFINITIONS).toHaveLength(14)
+  it('16 类内置定义，14 类可进素材台，顺序与旧静态表一致', () => {
+    expect(BUILTIN_ELEMENT_DEFINITIONS).toHaveLength(16)
     expect(getMaterialElementDefinitions().map(d => d.type)).toEqual([
       'text', 'barcode', 'qrcode', 'image', 'table', 'longText', 'flowList',
-      'hline', 'vline', 'rect', 'oval', 'checkboxLabel',
+      'hline', 'vline', 'rect', 'oval', 'checkboxLabel', 'div', 'cell',
     ])
-    expect(getElementDefinitions()).toHaveLength(14)
+    expect(getElementDefinitions()).toHaveLength(16)
   })
 
   it('属性台分组 / 双击字段 / 图层图标逐项对齐旧硬编码', () => {

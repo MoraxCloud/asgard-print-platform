@@ -11,7 +11,6 @@ import {
   collectFontIssues,
   collectPrintWarnings,
   elementPathKey,
-  ensureBuiltinContainerPlugins,
   filterFontDeclarations,
   mergeFontDeclarations,
   mergeHostAndTemplateFonts,
@@ -55,7 +54,6 @@ import { hydrateCodes } from './shell/code'
 import { renderLeftPanel, renderPageTabs, renderStatusBar } from './shell/panels'
 import { renderPropertyPanel } from './shell/property-panel'
 import { disposeAllElementUI } from './shell/plugin-ui'
-import { installContainerUIs } from './plugins/containers/ui'
 import { abortTableColResize, renderTableContextMenu } from './shell/table'
 import type { TableMenuState } from './shell/table'
 import { renderExpressionEditor, normalizeFieldDisplay } from './shell/expression-editor'
@@ -73,10 +71,6 @@ import type { RulerGeom } from './shell/ruler'
 import designerCss from './styles/designer.css?inline'
 
 // 内置容器（布局 / 循环）：先登记 core 插件 kind，再注册设计器 UI；
-// 素材台按「core kind + plugin-kit UI」双注册表出卡，缺一侧都不会显示。
-ensureBuiltinContainerPlugins()
-installContainerUIs()
-
 const RULER_THICK = 20
 
 /** theme-config attribute 解析：非法 JSON 或非对象值一律忽略，保持无覆盖，不阻断渲染 */
@@ -887,8 +881,9 @@ export class PrintDesignerElement extends HTMLElement {
   private dblEditElement(id: string) {
     const el = this.store.elements.find(e => e.id === id)
     if (!el) return
-    // 双击区块：打开该区块的小画布（不保留主画布选中态）
-    if (String(el.printElementType?.type ?? '') === 'cell') {
+    // 双击布局容器或区块：打开通用容器小画布（不保留主画布选中态）
+    const elType = String(el.printElementType?.type ?? '')
+    if (elType === 'cell' || elType === 'div') {
       if (el.options.locked) return
       this.openCellCanvas({ rootId: el.id, steps: [] })
       return
@@ -911,8 +906,9 @@ export class PrintDesignerElement extends HTMLElement {
     const resolved = this.store.resolvePath(path)
     if (!resolved) return
     const el = resolved.element
-    // 双击嵌套区块：打开该区块的小画布（不保留主画布选中态）
-    if (String(el.printElementType?.type ?? '') === 'cell') {
+    // 双击嵌套布局容器或区块：下钻打开其小画布（不保留主画布选中态）
+    const nestedType = String(el.printElementType?.type ?? '')
+    if (nestedType === 'cell' || nestedType === 'div') {
       if (el.options.locked) return
       this.openCellCanvas(path)
       return
@@ -1034,7 +1030,8 @@ export class PrintDesignerElement extends HTMLElement {
     render(renderStatusBar(ctx), shell)
     if (this.cellCanvasPath) {
       const cellCanvasEl = this.store.resolvePath(this.cellCanvasPath)?.element
-      if (String(cellCanvasEl?.printElementType?.type ?? '') === 'cell') {
+      const cellCanvasType = String(cellCanvasEl?.printElementType?.type ?? '')
+      if (cellCanvasType === 'cell' || cellCanvasType === 'div') {
         const overlay = renderCellCanvasOverlay(ctx, this.cellCanvasPath)
         if (overlay) render(overlay, shell)
       } else {
@@ -1286,8 +1283,9 @@ export class PrintDesignerElement extends HTMLElement {
             this.dblEditElementAtPath(path)
             break
           }
-          // 小画布内拖动：按小画布显示缩放换算 mm 位移
+          // 小画布内拖动：流式布局容器（div / cell(flow)）禁止自由坐标拖拽；绝对定位按缩放换算 mm 位移
           const surface = (a.event.target as HTMLElement | null)?.closest?.('[data-cell-canvas-surface]') as HTMLElement | null
+          if (surface?.dataset.containerLayoutMode === 'flow') return
           const miniScale = surface?.dataset.cellCanvasScale ? Number(surface.dataset.cellCanvasScale) : NaN
           const pxPerMm = Number.isFinite(miniScale) && miniScale > 0 ? miniScale * mmToPx(1) : undefined
           // 嵌套子元素同样支持拖动（容器本地坐标，按 path 写回）
@@ -1344,6 +1342,7 @@ export class PrintDesignerElement extends HTMLElement {
         break
       }
       case 'drop': this.onDrop(arg as DragEvent); break
+      case 'cell-canvas-open': this.openCellCanvas(arg as ElementPath); break
       case 'cell-canvas-close': this.closeCellCanvas(); break
       case 'cell-canvas-drop': this.onCellCanvasDrop(arg as { event: DragEvent; path: ElementPath }); break
       case 'wheel': this.onWheel(arg as WheelEvent); break

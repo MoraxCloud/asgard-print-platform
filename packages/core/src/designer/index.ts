@@ -27,6 +27,9 @@ export * from '../render/text-fit.js'
 export * from '../render/checkbox.js'
 // 流式列表的排布纯逻辑：三端出纸与两套设计器外壳共用同一份列数/跨列/估算口径
 export * from '../render/flow-list.js'
+// 布局容器（div）与区块（cell）的排布纯逻辑与容器嵌套规则
+export * from '../render/html-container.js'
+export * from './container-rules.js'
 
 // ─── 条码打印点对齐（与渲染端共用同一份，设计态条宽必须等于出纸条宽） ───
 export * from '../render/barcode-dot.js'

@@ -21,6 +21,7 @@ import type {
 import { getPaperDimensions, isContinuousPaper } from './types.js'
 import { getRotatedAabb, resolveElementRotation } from './rotation.js'
 import { resolveFlowPadding, resolveFlowLayoutMode, resolveFlowRowHeight } from './flow-list.js'
+import { resolveContainerPadding, resolveDivPaginationMode } from './html-container.js'
 import { resolveElementBorder, type ElementBorderCss } from './element-border.js'
 import { resolveElementBoxes, resolveElementMargins } from './element-margin.js'
 import { pointsToMm } from '../unit-system.js'
@@ -52,10 +53,12 @@ function isTableEl(el: FollowJudgementInput): boolean {
   return el.type === 'table' || el.printElementType?.type === 'table'
 }
 
-/** 动态模式流式列表：按行分页的可切片元素，不走普通元素的整体/堆叠分页路径 */
+/** 动态模式流式列表或顶层动态 div：按行分页的可切片元素，不走普通元素的整体/堆叠分页路径 */
 function isDynamicFlowListEl(el: FollowJudgementInput): boolean {
   const type = el.type || el.printElementType?.type || 'text'
-  return type === 'flowList' && resolveFlowLayoutMode(el.options?.flowLayoutMode) === 'dynamic'
+  if (type === 'flowList') return resolveFlowLayoutMode(el.options?.flowLayoutMode) === 'dynamic'
+  if (type === 'div') return resolveDivPaginationMode((el.options as any)?.paginationMode) === 'dynamic'
+  return false
 }
 
 /** 可切片锚点：表格或动态 flowList（分页锚点、底部重复组判据共用） */
@@ -1484,15 +1487,19 @@ export function paginate(
     idx: number,
   ): number {
     const opts = el.options ?? {}
+    const isDiv = elTypeOf(el) === 'div'
     const rowHeights = measured.get(el.id)?.measuredFlowRowHeights ?? []
-    const rows: any[] = Array.isArray(opts._flowRows) ? opts._flowRows : []
+    const rows: any[] = isDiv
+      ? (Array.isArray(opts._divRows) ? opts._divRows : [])
+      : (Array.isArray(opts._flowRows) ? opts._flowRows : [])
     const rowCount = rows.length
-    const fallbackRowHeight = resolveFlowRowHeight(opts.flowRowHeight)
+    const fallbackRowHeight = isDiv ? 8 : resolveFlowRowHeight(opts.flowRowHeight)
+    const gapY = isDiv && typeof opts.gapY === 'number' && Number.isFinite(opts.gapY) && opts.gapY > 0 ? opts.gapY : 0
     // 空行区间：不输出空切片，也不为空列表产出空页
     if (rowCount === 0) return idx + 1
 
     // 本片纵向开销（mm）＝上下内边距 + 上下边框：pt 按 25.4/72 换算、上下分边分别计
-    const padding = resolveFlowPadding(opts)
+    const padding = isDiv ? resolveContainerPadding(opts) : resolveFlowPadding(opts)
     const borders = resolveElementBorder(elTypeOf(el), opts)
     const sideMm = (css?: ElementBorderCss): number => {
       if (!css) return 0
@@ -1546,10 +1553,11 @@ export function paginate(
 
     let r = 0
     while (r < rowCount) {
-      // 自定义测量链路缺行时按配置最小行高兜底，不能按短数组截断并静默丢数据
-      const rowHeight = rowHeights[r] ?? fallbackRowHeight
-      if (rowHeight <= avail()) {
-        sliceRows += rowHeight
+      // 自定义测量链路缺行时按配置最小行高（或 div 行估算高）兜底，不能按短数组截断并静默丢数据
+      const rowHeight = rowHeights[r] ?? (isDiv && typeof rows[r]?.height === 'number' && rows[r].height > 0 ? rows[r].height : fallbackRowHeight)
+      const rowGap = r > sliceStart ? gapY : 0
+      if (rowGap + rowHeight <= avail()) {
+        sliceRows += rowGap + rowHeight
         r++
         continue
       }
@@ -1591,13 +1599,14 @@ export function paginate(
       if (Number.isFinite(tailTop) && sliceTop < tailTop - 0.01) {
         const finalRowsH = rowHeights.slice(sliceStart, rowCount)
           .reduce((s, h) => s + (h ?? fallbackRowHeight), 0)
+          + gapY * Math.max(0, rowCount - sliceStart - 1)
         if (sliceTop + chromeVertical + finalRowsH > tailTop + 0.01) {
           // 用户口径：放不下时只把最后一行移到新页。
           const lastRow = rowCount - 1
           if (lastRow > sliceStart) {
             const rh = rowHeights[lastRow] ?? fallbackRowHeight
             if (repeatBottom + chromeVertical + rh <= tailTop + 0.01) {
-              sliceRows -= rh
+              sliceRows -= rh + gapY
               pushFlowSlice(lastRow)
               finishPage()
               sliceTop = sectionTop(el, tb)

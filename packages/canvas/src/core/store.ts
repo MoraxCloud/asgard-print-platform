@@ -374,7 +374,8 @@ export class DesignerStore {
     const cellScope = last?.relation === 'cell'
     const resolved = this.resolvePath(path)
     if (!cellScope && !resolved) return null
-    const host: ContainerHost = 'cell'
+    let host: ContainerHost = cellScope ? 'tableCell' : 'cell'
+    let containerType: 'div' | 'cell' | null = null
     let list: unknown[] | null = null
     let listOwner: { children?: unknown[] } | Record<string, unknown> | null = null
     let cellRect: { width: number; height: number } | null = null
@@ -395,10 +396,15 @@ export class DesignerStore {
       childPath.steps.push({ relation, id: '' })
     } else {
       const target = resolved!.element
-      const container = String(target.printElementType?.type ?? '') === 'cell'
+      const targetType = String(target.printElementType?.type ?? '')
+      const isTargetContainer = targetType === 'div' || targetType === 'cell'
+      const container = isTargetContainer
         ? target
         : this.resolvePrefix(path, Math.max(0, path.steps.length - 1))
-      if (!container || String(container.printElementType?.type ?? '') !== 'cell') return null
+      const cType = String(container?.printElementType?.type ?? '')
+      if (!container || (cType !== 'div' && cType !== 'cell')) return null
+      containerType = cType
+      host = cType
       const opts = container.options as unknown as Record<string, unknown>
       listOwner = opts
       list = Array.isArray(opts.children) ? opts.children as unknown[] : null
@@ -411,8 +417,10 @@ export class DesignerStore {
           left: typeof target.options.left === 'number' ? target.options.left : 0,
           top: typeof target.options.top === 'number' ? target.options.top : 0,
         }
+        childPath.steps = [...path.steps.slice(0, -1), { relation, id: '' }]
+      } else {
+        childPath.steps = [...path.steps, { relation, id: '' }]
       }
-      childPath.steps = [...path.steps.slice(0, -1), { relation, id: '' }]
     }
 
     const el = input.field
@@ -420,7 +428,11 @@ export class DesignerStore {
       : input.type ? createRuntimeElement(input.type) : null
     if (!el) return null
     const childType = el.printElementType?.type ?? ''
-    if (!canPlaceContainerChild(host, childType, getAncestorContainerTypes({ elements: this.templateData.elements as RuntimeElement[] }, path))) return null
+    const baseAncestors = getAncestorContainerTypes({ elements: this.templateData.elements as RuntimeElement[] }, path)
+    const ancestors = containerType && resolved?.element && (String(resolved.element.printElementType?.type ?? '') === containerType)
+      ? [...baseAncestors, containerType]
+      : baseAncestors
+    if (!canPlaceContainerChild(host, childType, ancestors)) return null
 
     if (cellRect) {
       if (cellRect.width > 0) el.options.width = Math.min(el.options.width ?? 0, cellRect.width)
