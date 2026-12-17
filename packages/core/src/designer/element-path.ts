@@ -168,3 +168,71 @@ export function getAncestorContainerTypes<E extends NestedElementLike>(template:
   if (node.kind === 'element') types.pop()
   return types.filter(Boolean)
 }
+
+/** 图层树节点：字段顺序即图层面板的展示顺序（根层由调用方另按 zIndex 排序）。 */
+export interface LayerTreeNode<E extends NestedElementLike = NestedElementLike> {
+  id: string
+  /** 选中与定位的唯一凭据；中间单元格节点也有合法路径。 */
+  path: ElementPath
+  /** 'element' | 'table-cell'，渲染层据此区分中间节点。 */
+  type: 'element' | 'table-cell'
+  /** 元素节点携带本体，单元格中间节点为 undefined。 */
+  element?: E
+  /** 数组顺序即布局/视觉顺序；单元格节点按 row,column 排列。 */
+  children: LayerTreeNode<E>[]
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * 汇总图层面板的可展开树：div/cell 的 children 逐层展开；表格只展开 children 非空的单元格，
+ * 并以「单元格(row,column)」中间节点承接。遍历结构与 ElementPath 完全一致，供面板选中复用。
+ */
+export function collectLayerTree<E extends NestedElementLike>(template: TemplateInput<E>): LayerTreeNode<E>[] {
+  const build = (el: E, rootId: string, steps: ElementPathStep[]): LayerTreeNode<E> => {
+    const node: LayerTreeNode<E> = {
+      id: el.id,
+      path: { rootId, steps },
+      type: 'element',
+      element: el,
+      children: [],
+    }
+    const opts = isRecord(el.options) ? el.options : {}
+    if (elementType(el) === 'table') {
+      const rows = opts.tableRows
+      if (Array.isArray(rows)) {
+        rows.forEach((row: unknown, rowIndex: number) => {
+          if (!isRecord(row) || !Array.isArray(row.cells)) return
+          row.cells.forEach((cell: unknown, columnIndex: number) => {
+            if (!isRecord(cell) || !Array.isArray(cell.children) || cell.children.length === 0) return
+            const cellStep: ElementPathStep = { relation: 'cell', row: rowIndex, column: columnIndex }
+            const cellSteps = [...steps, cellStep]
+            node.children.push({
+              id: `cell:${rowIndex}:${columnIndex}`,
+              path: { rootId, steps: cellSteps },
+              type: 'table-cell',
+              children: (cell.children as E[]).map(child =>
+                build(child, rootId, [...cellSteps, { relation: 'children', id: child.id }])),
+            })
+          })
+        })
+      }
+    }
+    const children = opts.children
+    if (Array.isArray(children)) {
+      for (const child of children as E[]) {
+        node.children.push(build(child, rootId, [...steps, { relation: 'children', id: child.id }]))
+      }
+    }
+    return node
+  }
+  const roots: LayerTreeNode<E>[] = []
+  for (const page of getTemplatePages(template)) {
+    for (const list of [page.elements, page.header?.elements ?? [], page.footer?.elements ?? []]) {
+      for (const el of list) roots.push(build(el, el.id, []))
+    }
+  }
+  return roots
+}
