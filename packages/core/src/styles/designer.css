@@ -612,3 +612,45 @@ textarea.pd-input {
   border-radius: 0 0 var(--pd-radius-inset) var(--pd-radius-inset);
 }
 
+/* 图层面板嵌套树：展开箭头、逐层缩进与引导线；px 仅用于交互层装饰，不写回模型。 */
+.layer-expand-btn {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pd-text-muted, #909399);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color .14s ease;
+}
+.layer-expand-btn:hover,
+.layer-expand-btn:focus-visible {
+  color: var(--pd-accent, #165DFF);
+}
+.layer-expand-spacer {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.layer-item.layer-child {
+  position: relative;
+  color: var(--pd-text-muted, #606266);
+}
+.layer-item.layer-child::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--pd-border, #d9dde6);
+  opacity: .7;
+}
+.layer-item.layer-cell-node .layer-name {
+  font-style: italic;
+  color: var(--pd-text-muted, #909399);
+}
+

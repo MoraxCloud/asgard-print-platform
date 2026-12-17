@@ -199,4 +199,16 @@ describe('设计器 shell 文案国际化', () => {
       'packages/canvas/src/core/element-definitions.ts',
     ], { cwd: ROOT })
   })
+
+  it('图层树文案三语言齐全且非占位', () => {
+    const keys = ['panels.layerCell', 'panels.expandLayer', 'panels.collapseLayer']
+    for (const lang of ['zh', 'en', 'th']) {
+      const src = readFileSync(resolve(ROOT, `packages/core/src/i18n/messages/shell-${lang}.ts`), 'utf8')
+      for (const key of keys) {
+        expect(src, `${lang} 缺少 ${key}`).toContain(`'${key}'`)
+      }
+    }
+    const zh = readFileSync(resolve(ROOT, 'packages/core/src/i18n/messages/shell-zh.ts'), 'utf8')
+    expect(zh).toContain('"单元格 ({row},{col})"')
+  })
 })
