@@ -31,6 +31,8 @@ export interface ShellState {
   fieldDisplay?: FieldDisplayMode
   /** 折叠的字段分组 key */
   collapsedGroups: Set<string>
+  /** 图层面板中展开的嵌套节点 key（elementPathKey）；缺省视为全部折叠 */
+  expandedLayerPaths?: Set<string>
   /** 最近一次复制成功的字段 key：素材台行内「已复制」提示，1.2s 后清空重绘（对齐 canvas） */
   copiedFieldKey?: string
   /** 正在行内重命名的页面下标 */

@@ -1,6 +1,8 @@
 // 左栏素材台 / 页签栏 / 状态栏：DOM 类名对齐 Vue 3 轨的
 // LeftPanel.vue、FieldTreePanel.vue、LayerPanel.vue、PageTabs.vue、StatusBar.vue。
 import { tr } from './controls.js'
+import { collectLayerTree, elementPathKey } from '@worm-print-platform/core'
+import type { LayerTreeNode } from '@worm-print-platform/core'
 import { PAPER_PRESETS, copyTextToClipboard, getPaperDimensions, groupFields, isWideMaterialLabel } from '@worm-print-platform/core/designer'
 import type { ElementType, PrintBusinessField, RuntimeElement } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
@@ -81,6 +83,7 @@ const ELEMENT_LABEL_KEYS: Record<string, string> = {
   flowList: 'elementDefinitions.k559', hline: 'elementDefinitions.k560', vline: 'elementDefinitions.k561',
   rect: 'elementDefinitions.k562', oval: 'elementDefinitions.k563', pageNumber: 'elementDefinitions.k564',
   checkboxLabel: 'elementDefinitions.k568',
+  div: 'elementDefinitions.k569', cell: 'elementDefinitions.k570',
   // 图表插件十类（键在 echarts 插件语言包；旧的数字后缀键已废弃，统一用语义键）
   barChart: 'echarts.series.typeNames.bar', barHChart: 'echarts.series.typeNames.barH',
   lineChart: 'echarts.series.typeNames.line', areaChart: 'echarts.series.typeNames.area',
@@ -217,29 +220,76 @@ function layerLabel(layer: RuntimeElement, ctx: ShellCtx): string {
   return key ? tr(ctx, key) : (layer.printElementType.title || layer.printElementType.type)
 }
 
-function layersPane(ctx: ShellCtx) {
+/** 图层面板（可折叠树）：根层按 zIndex 降序，嵌套层按 children/cells 数组顺序；表格只展开有嵌套的单元格。 */
+export function layersPane(ctx: ShellCtx) {
   const s = ctx.store
-  const layers = [...(s.elements as RuntimeElement[])].sort((a, b) => (b.options.zIndex ?? 0) - (a.options.zIndex ?? 0))
+  const st = ctx.state
+  // 会话内展开态：缺省视为全部折叠；与字段折叠同构，直接改 state + repaint，不经动作分发
+  const expanded = st.expandedLayerPaths ?? (st.expandedLayerPaths = new Set<string>())
   const selected = s.elements.filter(e => s.selectedIds.has(e.id))
   const canGroup = selected.length >= 2
   const canUngroup = selected.some(e => !!(e.options as { groupId?: string }).groupId)
   const zoneTag = (el: RuntimeElement) => el.zone === 'header' ? tr(ctx, 'panels.k153') : el.zone === 'footer' ? tr(ctx, 'panels.k154') : ''
+  const nestedKey = s.nestedSelection ? elementPathKey(s.nestedSelection) : null
+
+  // collectLayerTree 的根节点顺序即模板顺序；根层另按 zIndex 降序（保持现状）
+  const roots = collectLayerTree({ elements: s.elements as RuntimeElement[] })
+    .sort((a, b) => ((b.element?.options as { zIndex?: number } | undefined)?.zIndex ?? 0)
+      - ((a.element?.options as { zIndex?: number } | undefined)?.zIndex ?? 0))
+
+  const toggle = (key: string) => {
+    if (expanded.has(key)) expanded.delete(key)
+    else expanded.add(key)
+    ctx.repaint()
+  }
+
+  const renderNode = (node: LayerTreeNode<RuntimeElement>, depth: number): unknown[] => {
+    const key = elementPathKey(node.path)
+    const isExpanded = expanded.has(key)
+    const element = node.element
+    const isCellNode = node.type === 'table-cell'
+    const icon = isCellNode ? 'Table2' : getElementLayerIcon(element?.printElementType.type)
+    const lastStep = node.path.steps[node.path.steps.length - 1]
+    const cellPos = isCellNode && lastStep?.relation === 'cell' ? lastStep : null
+    const label = cellPos
+      ? tr(ctx, 'panels.layerCell', { row: cellPos.row + 1, col: cellPos.column + 1 })
+      : element ? layerLabel(element, ctx) : ''
+    const isActive = depth === 0 ? s.selectedIds.has(node.path.rootId) : nestedKey === key
+    const expandable = node.children.length > 0
+    const row = h('div', {
+      class: `layer-item${depth > 0 ? ' layer-child' : ''}${isActive ? ' active' : ''}${isCellNode ? ' layer-cell-node' : ''}`,
+      style: depth > 0 ? { paddingLeft: `${8 + depth * 14}px` } : {},
+      dataset: isCellNode ? { layerType: 'table-cell' } : {},
+      onClick: (ev: Event) => {
+        if (depth === 0) s.selectElement(node.path.rootId, (ev as MouseEvent).ctrlKey || (ev as MouseEvent).metaKey)
+        else s.setNestedSelection(node.path)
+      },
+    }, [
+      expandable
+        ? h('button', {
+          type: 'button', class: 'layer-expand-btn',
+          title: isExpanded ? tr(ctx, 'panels.collapseLayer') : tr(ctx, 'panels.expandLayer'),
+          'aria-label': isExpanded ? tr(ctx, 'panels.collapseLayer') : tr(ctx, 'panels.expandLayer'),
+          'aria-expanded': String(isExpanded),
+          dataset: { layerExpand: '' },
+          text: isExpanded ? '▾' : '▸',
+          onClick: (ev: Event) => { ev.stopPropagation(); toggle(key) },
+        })
+        : h('span', { class: 'layer-expand-spacer' }),
+      h('span', { class: 'layer-icon', 'data-icon': icon ?? 'Shapes', html: iconMarkup(icon, 12) }),
+      h('span', { class: 'layer-name', text: label }),
+      depth === 0 && element && zoneTag(element) ? h('span', { class: 'layer-zone', text: zoneTag(element) }) : '',
+      depth === 0 && element ? h('span', { class: 'layer-zindex', text: `z:${element.options.zIndex ?? 0}` }) : '',
+    ].filter(Boolean))
+    return isExpanded
+      ? [row, ...node.children.flatMap(child => renderNode(child, depth + 1))]
+      : [row]
+  }
+
   return h('div', { class: 'layer-panel' }, [
     h('div', { class: 'panel-title', text: tr(ctx, 'panels.k155') }),
-    ...layers.map(layer => {
-      // 统一注册表：内置 / 自定义覆盖 / core 插件项共用同一条解析路径，未注册回落 Shapes
-      const icon = getElementLayerIcon(layer.printElementType.type)
-      return h('div', {
-        class: `layer-item${s.selectedIds.has(layer.id) ? ' active' : ''}`,
-        onClick: (ev: Event) => s.selectElement(layer.id, (ev as MouseEvent).ctrlKey || (ev as MouseEvent).metaKey),
-      }, [
-        h('span', { class: 'layer-icon', 'data-icon': icon ?? 'Shapes', html: iconMarkup(icon, 12) }),
-        h('span', { class: 'layer-name', text: layerLabel(layer, ctx) }),
-        zoneTag(layer) ? h('span', { class: 'layer-zone', text: zoneTag(layer) }) : '',
-        h('span', { class: 'layer-zindex', text: `z:${layer.options.zIndex ?? 0}` }),
-      ].filter(Boolean))
-    }),
-    layers.length ? h('div', { class: 'layer-actions' }, [
+    ...roots.flatMap(root => renderNode(root, 0)),
+    roots.length ? h('div', { class: 'layer-actions' }, [
       ...([['top', tr(ctx, 'panels.k156'), 'ArrowUpToLine'], ['up', tr(ctx, 'panels.k157'), 'ArrowUp'], ['down', tr(ctx, 'panels.k158'), 'ArrowDown'], ['bottom', tr(ctx, 'panels.k159'), 'ArrowDownToLine']] as const).map(([dir, title, icon]) =>
         h('button', {
           type: 'button', class: 'pd-button small', title,
