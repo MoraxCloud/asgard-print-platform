@@ -73,3 +73,4 @@ description: worm-print-platform 统一官方主技能：基于开源仓库地�
 | `data-preview` | `functional` | `references/plugins/data-preview.md` | 模板关联业务 JSON 数据的多标签弹窗预览 |
 | `export-pdf` | `export` | `references/plugins/export-pdf.md` | 纯前端矢量 PDF 导出（字体子集、矢量条码、裁切/A4 拼版） |
 | `export-ofd` | `export` | `references/plugins/export-ofd.md` | 纯前端 GB/T 33190 OFD 版式文档导出（矢量/位图回退、真 cmap 缺字校验） |
+| `export-xlsx` | `export` | `references/plugins/export-xlsx.md` | 纯数据同源 Excel（.xlsx）导出（跳过分页、保留数值与条码文本、零冗余合并） |

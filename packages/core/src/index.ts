@@ -237,21 +237,6 @@ export type {
 } from './designer/element-plugin-registry.js'
 
 // 内置容器插件与流式排布：宿主初始化/渲染前幂等登记
-export {
-  LAYOUT_CONTAINER_PLUGIN,
-  layoutContainerChildren,
-} from './designer/plugins/layout-container.js'
-export type {
-  LayoutChildSize,
-  LayoutFlowConfig,
-  LayoutPlacement,
-} from './designer/plugins/layout-container.js'
-export {
-  LOOP_CONTAINER_PLUGIN,
-  computeLoopCapacity,
-  layoutLoopItems,
-} from './designer/plugins/loop-container.js'
-export type { LoopCapacityInput } from './designer/plugins/loop-container.js'
 export { ensureBuiltinContainerPlugins } from './designer/plugins/builtin-containers.js'
 export { RUNTIME_OPTION_FIELDS, stripRuntimeOptionFields } from './designer/plugins/runtime-fields.js'
 export {

@@ -1,7 +1,7 @@
 // 判据实现：A1–A6。每条都对应 testing/plans/table-compat.md 的可度量判据。
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { ROOT, render, findElement, independentLoopCapacity } from './harness.mjs'
+import { ROOT, render, findElement, independentCellCapacity } from './harness.mjs'
 
 const BASELINE_DIR = resolve(ROOT, 'testing/harnesses/table-compat/fixtures/baseline')
 
@@ -42,10 +42,10 @@ export async function assertA2({ core, contract, c }) {
   if (!validation.ok) {
     return result('FAIL', `模板未通过契约校验：${validation.issues.map(i => i.code ?? i.path ?? String(i)).join(', ')}`)
   }
-  const loop = findElement(c.template.elements, c.loopId)
-  const expected = Math.min(c.printData.list.length, independentLoopCapacity(loop.options))
+  const cell = findElement(c.template.elements, c.cellId)
+  const expected = Math.min(c.printData.list.length, independentCellCapacity(cell.options))
   const { html } = render(core, c.template, c.printData)
-  const actual = (html.match(/data-loop-index="/g) ?? []).length
+  const actual = (html.match(/data-cell-index="/g) ?? []).length
   if (actual !== expected) {
     return result('FAIL', `渲染项数 ${actual} ≠ 期望 ${expected}`, { expected, actual })
   }
@@ -158,7 +158,7 @@ export async function assertA7({ core, c }) {
   if (c.id === 'container-one-page-multi') {
     const metrics = { pages: pages.length }
     if (pages.length !== 1) return result('FAIL', `一页多个示例应只占一页，实际 ${pages.length} 页`, metrics)
-    const items = count('data-loop-index="')
+    const items = count('data-cell-index="')
     metrics.items = items
     if (items !== c.printData.items.length) {
       return result('FAIL', `循环项渲染 ${items} 个 ≠ 期望 ${c.printData.items.length}`, metrics)
@@ -166,13 +166,13 @@ export async function assertA7({ core, c }) {
     if (!html.includes(c.printData.items[0].name)) {
       return result('FAIL', '循环项文本未插值', metrics)
     }
-    const lefts = [...html.matchAll(/class="print-loop-item"[^>]*left:([\d.]+)mm/g)].map(m => Number(m[1]))
+    const lefts = [...html.matchAll(/class="print-cell-item"[^>]*left:([\d.]+)mm/g)].map(m => Number(m[1]))
     const columns = new Set(lefts).size
     metrics.columns = columns
     if (columns < 2) return result('FAIL', `循环项未形成多列（distinct left = ${columns}）`, metrics)
     const missingTags = ['标签一', '标签二', '标签三', '标签四', '标签五', '标签六'].filter(t => !html.includes(t))
-    if (missingTags.length) return result('FAIL', `布局容器子元素缺失：${missingTags.join(',')}`, metrics)
-    return result('PASS', `一页内 ${items} 个循环项（${columns} 列）与 6 个布局子元素全部渲染`, metrics)
+    if (missingTags.length) return result('FAIL', `区块子元素缺失：${missingTags.join(',')}`, metrics)
+    return result('PASS', `一页内 ${items} 个循环项（${columns} 列）与 6 个区块子元素全部渲染`, metrics)
   }
 
   if (c.id === 'container-pagination') {
@@ -221,7 +221,7 @@ function assertA7Multipage(core, c) {
   if (pageList.length !== 3) return result('FAIL', `多页示例页数 ${pageList.length} ≠ 3`, metrics)
   const checks = [
     html => [c.printData.title, c.printData.subtitle, c.printData.date].every(t => html.includes(t)),
-    html => (html.split('data-loop-index="').length - 1) === c.printData.items.length && html.includes(c.printData.items[0].name),
+    html => (html.split('data-cell-index="').length - 1) === c.printData.items.length && html.includes(c.printData.items[0].name),
     html => ['格一', '格二', '格三', '格四', '格五', '格六'].every(t => html.includes(t)),
   ]
   for (let i = 0; i < pageList.length; i++) {

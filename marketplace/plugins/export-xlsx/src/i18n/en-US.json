@@ -1,0 +1,8 @@
+{
+  "export-xlsx": {
+    "export-xlsx.name": "Excel Data Export Plugin",
+    "export-xlsx.description": "Data-first Excel (.xlsx) export plugin reusing core.bindData without pagination: clean tables, numeric values, barcode text values, zero DOM dependency",
+    "export-xlsx.warning.emptyExport": "No exportable text or table data found; generated an empty worksheet",
+    "export-xlsx.warning.sheetNameTruncated": "Worksheet name \"{raw}\" normalized to \"{normalized}\""
+  }
+}

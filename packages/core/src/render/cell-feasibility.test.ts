@@ -1,10 +1,7 @@
 // 区块（cell）统一容器设计（2026-12-16-cell-unified-container-design.md）的 TDD 可行性尖刺。
 //
 // 目的：在动手推翻现有容器布局前，用可执行断言验证设计 §5 的核心口径自洽，
-// 且能直接复用现有 helper（settleAutoWidthMm / estimateTextWidthMm /
-// computeLoopCapacity / layoutLoopItems / flowColumnWidthMm / spanForText）。
-// 本文件里的 *Spike 函数是设计算法的临时投影，不是生产实现；
-// 正式实现落地在 cell.ts 后，本文件改为直接 import 生产函数。
+// 且能直接复用现有 helper；本文件已改为直接 import cell.ts 的正式生产函数。
 //
 // 命令：cd packages/core && npx vitest run src/render/cell-feasibility.test.ts
 
@@ -26,9 +23,10 @@ import {
 } from './flow-list.js'
 import { pointsToMm } from '../unit-system.js'
 import {
-  computeLoopCapacity,
-  layoutLoopItems,
-} from '../designer/plugins/loop-container.js'
+  computeCellCapacity,
+  layoutCellChildren,
+  MAX_CELL_DEPTH,
+} from '../designer/plugins/cell.js'
 
 // ── §5.1 单元自然宽（临时投影） ──────────────────────────────────────────
 
@@ -53,16 +51,15 @@ function cellStaticWidthSpike(o: CellOpts, children: CellChildSpike[]): number {
 // ── §5.3 循环（直接复用现有容量/布局 helper） ────────────────────────────
 
 function capacity(direction: 'row' | 'column', wrap: boolean, len = 60, itemW = 20, itemH = 10, gapX = 1, gapY = 0) {
-  return computeLoopCapacity({
+  return computeCellCapacity({
     innerWidth: len, innerHeight: 30,
-    itemWidth: itemW, itemHeight: direction === 'column' ? itemH : itemH,
-    gapX, gapY, wrap: direction === 'column' ? true : wrap,
+    itemWidth: itemW, itemHeight: itemH,
+    gapX, gapY, wrap, direction,
   })
 }
 
 // ── §5.4 嵌套深度守卫（临时投影） ────────────────────────────────────────
 
-const MAX_CELL_DEPTH = 3
 function acceptsNest(depth: number): boolean { return depth + 1 <= MAX_CELL_DEPTH }
 
 // ── 验证：动态宽度与文本元素同源 ─────────────────────────────────────────
@@ -118,21 +115,28 @@ describe('可行性 §5.3：循环方向、wrap 与容量', () => {
     expect(c.capacity).toBe(c.columns * c.rows)
   })
 
-  it('column：一项一行，容量辅助按列=2（方向由外层 renderer 决定）', () => {
+  it('column：一项一行，容量按行数计', () => {
     const c = capacity('column', true, 60, 20, 10, 1, 0)
-    expect(c.columns).toBe(2) // 本 helper 仍按宽度算列；column 语义由 renderer 覆盖为单列
+    expect(c.columns).toBe(1)
+    expect(c.rows).toBe(3)
+    expect(c.capacity).toBe(3)
   })
 
-  it('layoutLoopItems 横/纵坐标无重叠', () => {
-    const pos = layoutLoopItems(4, { columns: 2, itemWidth: 20, itemHeight: 10, gapX: 1, gapY: 2 })
-    expect(pos[0]).toEqual({ left: 0, top: 0 })
-    expect(pos[1]).toEqual({ left: 21, top: 0 })
-    expect(pos[2]).toEqual({ left: 0, top: 12 })
+  it('layoutCellChildren 横/纵坐标无重叠', () => {
+    const pos = layoutCellChildren(
+      Array.from({ length: 4 }, () => ({ width: 20, height: 10 })),
+      { innerWidth: 60, columns: 2, gapX: 1, gapY: 2, autoSpan: false, maxSpan: 1, fontSizePt: 10, itemHeight: 10, direction: 'row' },
+    )
+    expect(pos[0]).toMatchObject({ left: 0, top: 0, span: 1 })
+    expect(pos[1]).toMatchObject({ left: 30.5, top: 0, span: 1 })
+    expect(pos[2]).toMatchObject({ left: 0, top: 12, span: 1 })
   })
 
   it('无数据仍可渲染固定数量空项（O1 口径）', () => {
-    const minCapacity = 2
-    const pos = layoutLoopItems(minCapacity, { columns: 2, itemWidth: 20, itemHeight: 10, gapX: 1, gapY: 0 })
+    const pos = layoutCellChildren(
+      Array.from({ length: 2 }, () => ({ width: 20, height: 10 })),
+      { innerWidth: 60, columns: 2, gapX: 1, gapY: 0, autoSpan: false, maxSpan: 1, fontSizePt: 10, itemHeight: 10, direction: 'row' },
+    )
     expect(pos).toHaveLength(2)
   })
 })
@@ -164,9 +168,10 @@ describe('可行性 §5.5：流式排布操作复用 flow-list', () => {
 // ── 验证：嵌套深度守卫 ────────────────────────────────────────────────────
 
 describe('可行性 §5.4：嵌套深度上限', () => {
-  it('深度 1~3 允许，>3 拒绝', () => {
+  it('深度上限 2：超过上限拒绝', () => {
+    expect(MAX_CELL_DEPTH).toBe(2)
     expect(acceptsNest(0)).toBe(true)
-    expect(acceptsNest(2)).toBe(true)
-    expect(acceptsNest(3)).toBe(false)
+    expect(acceptsNest(1)).toBe(true)
+    expect(acceptsNest(2)).toBe(false)
   })
 })

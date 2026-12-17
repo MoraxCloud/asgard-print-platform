@@ -13,6 +13,28 @@
 - 完成「布局容器（div）与区块（cell）统一布局」设计文档：`docs/superpowers/specs/2026-12-17-div-cell-unified-layout-design.md`。owner 确认 21 项决策：cell/div 完全内置；div 为布局容器（流式/列位双模式、数据循环、固定占位、动态分页），cell 为最小布局块（组合、接收对象、absolute/flow 双模式）；div 最多 2 层、cell 禁容器嵌套；旧 layoutContainer/loopContainer 直接移除；flowList 只做能力对等不弃用；采样登记动物类别用 div→cell，样品明细继续表格网格行。元素类型由 htmlDiv 更名为 div，中文名「布局容器」。
 - 本次只交付设计，不含实施计划。
 
+### 2026-12-16 21:20 (deepseek)
+- 区块小画布改为双击区块打开（单击不再打开）；打开时 resetSelection 清空主画布选中态，浮层打开期间主画布隐藏选中态（hideSelection），选中项只在浮层内高亮；双击嵌套区块同样打开其小画布。
+- 证据：`print-designer.ts`（dblEditElement/dblEditElementAtPath/openCellCanvas/canvasUi）、`elements.ts`（hideSelection 参数）、`canvas.ts`（CanvasUI.hideSelection）；单测 `cell-canvas.spec.ts` 10/10、canvas 700/700、build、table-compat --suite=all 全绿，真实 Chromium 验证打开后 selectedIds=[]、主画布 selected=0、浮层 selected=1。
+
+### 2026-12-16 21:08 (deepseek)
+- 修复小画布/嵌套选中不可编辑：属性台内置字段改为按 nestedSelection 路径写回、表达式回写同步嵌套路径；嵌套选中子元素渲染缩放手柄并接入 nested-resize-start（按小画布缩放换算）；方向键微移/尺寸调节支持嵌套选择。
+- 证据：`property-panel.ts`、`print-designer.ts`、`elements.ts`、`store.ts`；单测 `cell-canvas.spec.ts` 8/8、canvas 698/698、build、table-compat --suite=all 全绿，真实 Chromium 验证手柄缩放与属性台宽高写回。
+
+### 2026-12-16 20:52 (deepseek)
+- 新增区块（cell）小画布浮层：单击区块打开非模态悬浮小画布（可关闭、Esc 关闭），展示子元素并可拖动布局；素材/字段仅拖入小画布内才加入区块（越界拒绝），主画布直接拖到区块不再加入子元素；小画布内拖动按小画布缩放换算 mm 并同步主画布副本。
+- 证据：`packages/canvas/src/shell/cell-canvas.ts`、`packages/canvas/src/print-designer.ts`（点击打开/关闭、onCellCanvasDrop、cellContainerPathAtDrop、嵌套拖拽 pxPerMm）、`packages/core/src/styles/designer.css`（cell-canvas-* 令牌样式）、三语 `cellCanvas.k1-k4`；单测 `cell-canvas.spec.ts` 6/6、core 2036/2036、canvas 696/696、build、table-compat --suite=all 全绿，真实 Chromium 验证浮层可打开/关闭、左栏可命中、画布内落点加入、主画布落点拦截。
+
+### 2026-12-16 20:19 (deepseek)
+- 修复 cell 静态区块设计稿子元素层叠不可拖动：嵌套落点按容器本地坐标摆放并钳制、无落点按底边错开；嵌套子元素接入拖拽状态机（局部坐标 livePatchAtPath/commitLiveAtPath）；静态 cell 渲染改为子元素按自身 left/top 绝对定位（流式仅保留循环项）；core/canvas 全量、build、table-compat（含 D1–D4）、test:pagination 全绿。
+- 证据：`packages/canvas/src/core/store.ts`（addNestedElement/livePatchAtPath/commitLiveAtPath）、`packages/canvas/src/print-designer.ts`（嵌套 beginDrag/onMove/onUp/onDrop）、`packages/core/src/designer/plugins/cell.ts`（静态分支）；单测 `nested-drop.spec.ts`/`nested-selection.spec.ts`/`nested-elements.spec.ts`/`cell-render.test.ts`。
+
+### 2026-12-16 18:51 (deepseek)
+- 排查 Vue3 demo「PDF 导出失败：Failed to fetch」：复现为 demo 宿主字体 `/fonts/NotoSansSC-Regular.ttf` 请求失败（`loadDemoFontBytes` 的 fetch 裸错），模板自带 fonts 时宿主字体不应阻断导出；已为 fetch 失败补实际 URL 与原因文案，并在模板自带 fonts 时容忍宿主字体不可用；preview 正常导出复验通过。证据：`demos/apps/vue3/src/export-plugins.js:24-42,63-76`、Playwright abort 字体请求复现、正常路径成功下载页面 PDF。
+
+### 2026-12-16 18:48 (deepseek)
+- 在本地构建 `marketplace/plugins/export-xlsx` 并接入 Vue3 demo：`export-plugins.js` 注册 xlsx 导出、`DATA_ONLY_FORMATS` 跳过纸面渲染与字体处理；顶栏新增「导出 Excel」并加入 `topbar-overflow.js` 收纳链与 `scripts/build-workspace-chain.mjs` 构建链；补齐根与 demo 的 lock 文件。证据：demo 构建通过、插件单测 6/6、构建链测试 12/12，浏览器点击「导出 Excel」实际下载并校验为合法 OOXML。
+
 ### 2026-12-15 21:50 (opencode)
 - `npm run export:lab` 全矩阵 22/22 全绿（mix/health/cont/tile × 全旋转档 × PDF/OFD 双路径，真实 Chromium 双路径对照），确认图表矢量导出与系统字体回退改动未破坏出纸链路；上一轮改动已随 `29cda00 feat(export): 支持图表矢量导出与系统字体回退` 合入 master。
 - 证据：`testing/harnesses/export-lab/reports/gate-check.md`（命令 `npm run export:lab -- --report gate-check --keep-artifacts`）、提交 `29cda00`。

@@ -31,12 +31,11 @@ export async function loadContract() {
   return loadModule('packages/contract/dist/index.js')
 }
 
-/** 递归收集元素（含 children、循环 itemTemplate、表格模板行）。 */
+/** 递归收集元素（含 children、表格模板行）。 */
 export function walkElements(elements, visit) {
   for (const el of elements ?? []) {
     visit(el)
     walkElements(el.options?.children, visit)
-    walkElements(el.options?.itemTemplate, visit)
     for (const row of el.options?.tableRows ?? []) {
       for (const cell of row.cells ?? []) walkElements(cell.children, visit)
     }
@@ -77,17 +76,18 @@ export function render(core, template, printData = {}) {
 }
 
 /** 独立实现循环容器容量公式，不复用 core，避免「同源同错」。 */
-export function independentLoopCapacity(options) {
+export function independentCellCapacity(options) {
   const padding = Number(options.padding ?? 0)
   const innerWidth = Math.max(0, Number(options.width ?? 60) - padding * 2)
   const innerHeight = Math.max(0, Number(options.height ?? 30) - padding * 2)
   const itemWidth = Number(options.itemWidth ?? 20)
-  const itemHeight = Number(options.itemHeight ?? 10)
-  const gapX = Number(options.itemGapX ?? 2)
-  const gapY = Number(options.itemGapY ?? 2)
-  const columns = options.wrap === true ? Math.floor((innerWidth + gapX) / (itemWidth + gapX)) : 1
-  const rows = Math.floor((innerHeight + gapY) / (itemHeight + gapY))
-  return Math.max(0, columns) * Math.max(0, rows)
+  const itemHeight = Number(options.itemHeight ?? 8)
+  const gapX = Number(options.gapX ?? 1)
+  const gapY = Number(options.gapY ?? 0)
+  const fit = (limit, size, gap) => size <= 0 ? 0 : Math.max(0, Math.floor((limit + gap) / (size + gap)))
+  if (options.direction === 'column') return fit(innerHeight, itemHeight, gapY)
+  const columns = options.wrap === false ? 1 : fit(innerWidth, itemWidth, gapX)
+  return columns * fit(innerHeight, itemHeight, gapY)
 }
 
 export function findElement(elements, id) {

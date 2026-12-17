@@ -10,7 +10,6 @@ import { defineElementPlugin } from '../element-plugin-registry.js'
 import { bindNestedChildren } from '../../render/data-binder.js'
 import {
   resolveFlowColumns,
-  resolveFlowGapX,
   flowColumnWidthMm,
   flowSpanWidthMm,
   spanForText,
@@ -137,7 +136,7 @@ export function resolveCellAutoWidthMm(
   return settleAutoWidthMm(fixed, content, o.maxWidth)
 }
 
-function loopItemContext(key: string | undefined, data: Record<string, any>, item: any): Record<string, any> {
+function cellItemContext(key: string | undefined, data: Record<string, any>, item: any): Record<string, any> {
   const record = item !== null && typeof item === 'object'
   if (record) return key ? { ...data, ...item, [key]: item } : { ...data, ...item }
   return key ? { ...data, [key]: item, $item: item } : { ...data, $item: item }
@@ -201,7 +200,7 @@ export const CELL_PLUGIN = defineElementPlugin({
           : Array.from({ length: cellPlaceholderCount(num(options.fixedColumns, 0), num(options.fixedRows, 0)) }, () => ({}))
         const items = source.slice(0, Math.max(1, capacity.capacity)).map((item, index) => ({
           index,
-          elements: bindNestedChildren(template, loopItemContext(key, data, item)) ?? [],
+          elements: bindNestedChildren(template, cellItemContext(key, data, item)) ?? [],
         }))
         patch._cellItems = items
         const diagnostics = [
@@ -234,14 +233,9 @@ export const CELL_PLUGIN = defineElementPlugin({
       const items = Array.isArray(spec._cellItems) ? spec._cellItems as any[] : undefined
       const children = Array.isArray(spec._cellChildren) ? spec._cellChildren as TemplateElement[] : []
 
-      const renderChild = (child: any, left: number, top: number, width: number, height: number): string => {
-        const nested = spec.renderNested?.({ ...child, options: { ...child.options, left, top, width, height } })
-        return nested ?? ''
-      }
-
       if (items) {
         const itemWidth = num(spec.itemWidth, 20)
-        const itemHeight = direction === 'column' ? num(spec.itemHeight, 8) : innerHeight
+        const itemHeight = num(spec.itemHeight, 8)
         const cap = computeCellCapacity({
           innerWidth, innerHeight, itemWidth, itemHeight,
           gapX: num(spec.gapX, 1), gapY: num(spec.gapY, 0), direction,
@@ -256,25 +250,17 @@ export const CELL_PLUGIN = defineElementPlugin({
           },
         )
         const boxes = positions.map((p, i) => {
-          const inner = (items[i]?.elements ?? []).map((c: any, j: number) =>
-            renderChild(c, p.left, p.top, p.width, p.height + j)).join('')
-          return `<div class="print-cell-item" data-loop-index="${items[i]?.index ?? i}" style="position:absolute;left:${padding + p.left}mm;top:${padding + p.top}mm;width:${p.width}mm;height:${p.height}mm;overflow:hidden;">${inner}</div>`
+          // 当前项的子元素以本项左上角为原点，不能再叠加项的格位坐标（否则第 2 项起整体出框被裁）。
+          const inner = (items[i]?.elements ?? []).map((c: any) =>
+            spec.renderNested?.(c) ?? '').join('')
+          return `<div class="print-cell-item" data-cell-index="${items[i]?.index ?? i}" style="position:absolute;left:${padding + p.left}mm;top:${padding + p.top}mm;width:${p.width}mm;height:${p.height}mm;overflow:hidden;">${inner}</div>`
         }).join('')
         return `<div class="print-cell-layer" style="position:absolute;inset:${padding}mm;overflow:hidden;">${boxes}</div>`
       }
 
-      const sizes = children.map((c: any) => ({
-        width: c?.options?.width,
-        height: c?.options?.height,
-        text: typeof c?.options?.formatter === 'string' ? c.options.formatter : undefined,
-      }))
-      const positions = layoutCellChildren(sizes, {
-        innerWidth, columns: num(spec.columns, 4), gapX: resolveFlowGapX(num(spec.gapX, 1)),
-        gapY: num(spec.gapY, 0), autoSpan: spec.autoSpan === true,
-        maxSpan: num(spec.maxSpan, 2), fontSizePt: num(spec.fontSize, 12),
-        itemHeight: num(spec.itemHeight, 8), direction,
-      })
-      const layer = positions.map((p, i) => renderChild(children[i], p.left, p.top, p.width, p.height)).join('')
+      // 静态区块：子元素各按自身 left/top 绝对定位（内容区左上角为原点），不再走流式排布。
+      // 流式排布只服务循环项（上方 _cellItems 分支）。
+      const layer = children.map((c: any) => spec.renderNested?.(c) ?? '').join('')
       return `<div class="print-cell-layer" style="position:absolute;inset:${padding}mm;overflow:hidden;">${layer}</div>`
     } },
   }],

@@ -93,8 +93,6 @@ const ELEMENT_LABEL_KEYS: Record<string, string> = {
 // 插件元素分组标题 → 语言包 key（group 来自插件描述符，按英文 type 识别避免中文字面量）
 const MATERIAL_GROUP_BY_TYPE: Record<string, string> = {
   barChart: 'elementGroup.chart',
-  layoutContainer: 'containers.group',
-  loopContainer: 'containers.group',
   cell: 'containers.group',
   htmlDiv: 'containers.group',
 }

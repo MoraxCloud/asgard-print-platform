@@ -222,8 +222,6 @@ describe('选区与右键菜单', () => {
       'menu-item disabled#汇总行',
       'menu-item disabled#表脚',
       'menu-item disabled#网格行',
-      'menu-divider#',
-      'menu-item#转换为循环容器',
     ])
     const kids = Array.from(m.children)
     expect(kids[8].getAttribute('title')).toBe('至少选择 2 个单元格')

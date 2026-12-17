@@ -43,6 +43,23 @@ describe('cell 端到端渲染', () => {
     expect(html).toContain('固定')
   })
 
+  it('静态 cell：子元素按自身 left/top 绝对定位，不被流式排布覆盖', () => {
+    const html = render([{
+      id: 'c4', type: 'cell',
+      options: {
+        left: 10, top: 10, width: 80, height: 20, direction: 'row', columns: 2, gapX: 1,
+        children: [
+          { id: 't1', type: 'text', options: { left: 5, top: 2, width: 30, height: 6, formatter: '甲' } },
+          { id: 't2', type: 'text', options: { left: 20, top: 10, width: 30, height: 6, formatter: '乙' } },
+        ],
+      },
+    }])
+    expect(html).toContain('left:5mm;top:2mm;width:30mm;height:6mm;')
+    expect(html).toContain('left:20mm;top:10mm;width:30mm;height:6mm;')
+    expect(html).toContain('>甲<')
+    expect(html).toContain('>乙<')
+  })
+
   it('循环 cell：按列表逐项出图（横/纵由 direction 决定）', () => {
     const html = render([{
       id: 'c2', type: 'cell',
@@ -57,6 +74,9 @@ describe('cell 端到端渲染', () => {
     expect(html).toContain('>A<')
     expect(html).toContain('>B<')
     expect(html).toContain('>C<')
+    // 项内子元素坐标相对本项，不叠加格位 left，避免第二项被裁掉
+    const second = html.slice(html.indexOf('print-cell-item', html.indexOf('print-cell-item') + 1))
+    expect(second).toContain('left:1mm;top:1mm;width:30mm;height:6mm;')
   })
 
   it('嵌套 cell：深度 2 的 cell 内 cell 递归出图', () => {

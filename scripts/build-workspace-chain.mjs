@@ -29,6 +29,7 @@ export const BUILD_CHAIN = [
   '@worm-print-platform/echarts',
   '@worm-print-platform/plugin-export-pdf',
   '@worm-print-platform/plugin-export-ofd',
+  '@worm-print-platform/plugin-export-xlsx',
 ]
 
 /** 源码扫描时跳过的目录：构建产物、依赖、缓存都不参与新鲜度判断 */

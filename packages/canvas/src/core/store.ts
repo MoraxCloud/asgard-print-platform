@@ -12,7 +12,7 @@ import {
 import { createDefaultTemplate } from './default-template'
 
 import { t } from '@worm-print-platform/core/i18n'
-import { resolveElementAutoWidthMm, resolveElementPath, stripRuntimeOptionFields, canPlaceContainerChild, getAncestorContainerTypes, type ContainerHost, type ElementPath } from '@worm-print-platform/core'
+import { resolveElementAutoWidthMm, resolveElementPath, stripRuntimeOptionFields, canPlaceContainerChild, elementPathKey, getAncestorContainerTypes, type ContainerHost, type ElementPath } from '@worm-print-platform/core'
 
 /** 自动宽度投影（§5.3）：autoWidth 且内容非空时按 Core 结算写回 options.width；空内容/非自动跳过。 */
 function projectAutoWidth(el: RuntimeElement): void {
@@ -25,14 +25,12 @@ function projectAutoWidth(el: RuntimeElement): void {
   if (width !== null) o.width = width
 }
 
-/** 递归遍历元素子树（children / itemTemplate / 表格单元格 children） */
+/** 递归遍历元素子树（区块 children / 表格单元格 children） */
 function walkElementSubtree(el: RuntimeElement, visit: (child: RuntimeElement) => void): void {
   visit(el)
   const opts = el.options as unknown as Record<string, unknown>
-  for (const key of ['children', 'itemTemplate'] as const) {
-    const list = opts[key]
-    if (Array.isArray(list)) for (const child of list) if (isElementLike(child)) walkElementSubtree(child, visit)
-  }
+  const list = opts.children
+  if (Array.isArray(list)) for (const child of list) if (isElementLike(child)) walkElementSubtree(child, visit)
   const rows = el.options.tableRows as Array<{ cells?: Array<{ children?: RuntimeElement[] }> }> | undefined
   for (const row of rows ?? []) for (const cell of row.cells ?? []) for (const child of cell.children ?? []) walkElementSubtree(child, visit)
 }
@@ -161,6 +159,8 @@ export class DesignerStore {
 
   /** 拖拽/缩放进行中的实时元素覆盖，不落历史 */
   private live = new Map<string, RuntimeElement>()
+  /** 嵌套子元素拖拽实时覆盖：pathKey → { path, options }，不落历史 */
+  private liveNested = new Map<string, { path: ElementPath; options: Partial<RuntimeElement['options']> }>()
   private clipboard: RuntimeElement[] = []
   /** 剪贴板来源路径：嵌套作用域粘贴时据此定位目标容器 */
   private clipboardPath: ElementPath | null = null
@@ -363,23 +363,24 @@ export class DesignerStore {
     return true
   }
   /**
-   * 拖入嵌套目标：容器 children / 循环项模板 / 表格单元格 children。
+   * 拖入嵌套目标：区块 children / 表格单元格 children。
    * 容器规则拒绝的类型直接返回 null（不记历史、不改模板）。
    */
   addNestedElement(
     path: ElementPath,
-    input: { type?: Parameters<typeof createRuntimeElement>[0]; field?: PrintBusinessField; asLabel?: boolean; dropPoint?: PaperPoint },
+    input: { type?: Parameters<typeof createRuntimeElement>[0]; field?: PrintBusinessField; asLabel?: boolean; dropPoint?: PaperPoint; localDropPoint?: PaperPoint },
   ): RuntimeElement | null {
     const last = path.steps[path.steps.length - 1]
     const cellScope = last?.relation === 'cell'
     const resolved = this.resolvePath(path)
     if (!cellScope && !resolved) return null
-    let host: ContainerHost
+    const host: ContainerHost = 'cell'
     let list: unknown[] | null = null
     let listOwner: { children?: unknown[] } | Record<string, unknown> | null = null
-    let container: RuntimeElement | null = null
-    let relation: 'children' | 'itemTemplate' = 'children'
     let cellRect: { width: number; height: number } | null = null
+    let containerBox: { width: number; height: number } | null = null
+    let dropOffset = { left: 0, top: 0 }
+    const relation = 'children'
     const childPath: ElementPath = { rootId: path.rootId, steps: [...path.steps] }
 
     if (last?.relation === 'cell') {
@@ -387,30 +388,30 @@ export class DesignerStore {
       const row = table?.options.tableRows?.[last.row]
       const cell = row?.cells?.[last.column]
       if (!table || !cell) return null
-      host = 'cell'
       listOwner = cell
       list = Array.isArray(cell.children) ? cell.children as unknown[] : null
       cellRect = { width: table.options.tableColWidths?.[last.column] ?? 0, height: row?.height ?? 0 }
-      childPath.steps.push({ relation: 'children', id: '' })
+      containerBox = cellRect
+      childPath.steps.push({ relation, id: '' })
     } else {
-      const resolvedElement = resolved!.element
-      const targetType = String(resolvedElement.printElementType?.type ?? '')
-      const isContainer = targetType === 'layoutContainer' || targetType === 'loopContainer'
-      container = isContainer ? resolvedElement : this.resolvePrefix(path, Math.max(0, path.steps.length - 1))
-      if (!container) return null
-      const containerType = String(container.printElementType?.type ?? '')
+      const target = resolved!.element
+      const container = String(target.printElementType?.type ?? '') === 'cell'
+        ? target
+        : this.resolvePrefix(path, Math.max(0, path.steps.length - 1))
+      if (!container || String(container.printElementType?.type ?? '') !== 'cell') return null
       const opts = container.options as unknown as Record<string, unknown>
-      if (containerType === 'layoutContainer') {
-        host = 'layout'
-        relation = 'children'
-        listOwner = opts
-        list = Array.isArray(opts.children) ? opts.children as unknown[] : null
-      } else if (containerType === 'loopContainer') {
-        host = 'loopItem'
-        relation = 'itemTemplate'
-        listOwner = opts
-        list = Array.isArray(opts.itemTemplate) ? opts.itemTemplate as unknown[] : null
-      } else return null
+      listOwner = opts
+      list = Array.isArray(opts.children) ? opts.children as unknown[] : null
+      containerBox = {
+        width: typeof opts.width === 'number' && Number.isFinite(opts.width) ? opts.width : 0,
+        height: typeof opts.height === 'number' && Number.isFinite(opts.height) ? opts.height : 0,
+      }
+      if (target !== container) {
+        dropOffset = {
+          left: typeof target.options.left === 'number' ? target.options.left : 0,
+          top: typeof target.options.top === 'number' ? target.options.top : 0,
+        }
+      }
       childPath.steps = [...path.steps.slice(0, -1), { relation, id: '' }]
     }
 
@@ -421,23 +422,31 @@ export class DesignerStore {
     const childType = el.printElementType?.type ?? ''
     if (!canPlaceContainerChild(host, childType, getAncestorContainerTypes({ elements: this.templateData.elements as RuntimeElement[] }, path))) return null
 
-    // 本地坐标：布局容器按落点减去容器绝对原点并钳制在内框；循环项/单元格从 (0,0) 起步
-    if (container && host === 'layout') {
-      const rect = getZoneRects(this.templateData)[container.zone || 'content']
-      const originLeft = rect.left + container.options.left
-      const originTop = rect.top + container.options.top
-      const maxLeft = Math.max(0, (container.options.width ?? 0) - (el.options.width ?? 0))
-      const maxTop = Math.max(0, (container.options.height ?? 0) - (el.options.height ?? 0))
-      const drop = input.dropPoint
-      el.options.left = drop ? Math.min(Math.max(drop.x - originLeft, 0), maxLeft) : 0
-      el.options.top = drop ? Math.min(Math.max(drop.y - originTop, 0), maxTop) : 0
-    } else {
-      el.options.left = 0
-      el.options.top = 0
-    }
     if (cellRect) {
       if (cellRect.width > 0) el.options.width = Math.min(el.options.width ?? 0, cellRect.width)
       if (cellRect.height > 0) el.options.height = Math.min(el.options.height ?? 0, cellRect.height)
+    }
+    const local = input.localDropPoint
+    if (local) {
+      const elWidth = typeof el.options.width === 'number' && Number.isFinite(el.options.width) ? el.options.width : 0
+      const elHeight = typeof el.options.height === 'number' && Number.isFinite(el.options.height) ? el.options.height : 0
+      const rawLeft = local.x + dropOffset.left
+      const rawTop = local.y + dropOffset.top
+      const width = containerBox?.width ?? 0
+      const height = containerBox?.height ?? 0
+      el.options.left = Math.max(0, width > 0 ? Math.min(rawLeft, Math.max(0, width - elWidth)) : rawLeft)
+      el.options.top = Math.max(0, height > 0 ? Math.min(rawTop, Math.max(0, height - elHeight)) : rawTop)
+    } else {
+      // 无落点：按已有子元素最大底边向下错开，避免全部叠在原点
+      let bottom = 0
+      for (const item of list ?? []) {
+        const child = item as RuntimeElement
+        const top = typeof child?.options?.top === 'number' ? child.options.top : 0
+        const childHeight = typeof child?.options?.height === 'number' ? child.options.height : 0
+        bottom = Math.max(bottom, top + childHeight)
+      }
+      el.options.left = 0
+      el.options.top = list && list.length ? bottom + 1 : 0
     }
 
     if (!list) {
@@ -450,48 +459,6 @@ export class DesignerStore {
     this.setNestedSelection(childPath)
     this.emit()
     return el
-  }
-
-  /** 表格 → 循环容器：取 data 行单元格生成循环项模板，数据源沿用表格配置 */
-  convertTableToLoop(tableId: string): void {
-    const els = this.templateData.elements as RuntimeElement[]
-    const index = els.findIndex(e => e.id === tableId)
-    if (index < 0) return
-    const table = els[index]!
-    if (table.printElementType?.type !== 'table') return
-    const dataRow = table.options.tableRows?.find(r => r.type === 'data')
-    if (!dataRow) return
-    const widths = table.options.tableColWidths ?? dataRow.cells.map(() => (table.options.width ?? 0) / (dataRow.cells.length || 1))
-    const itemWidth = widths.reduce((a, b) => a + b, 0)
-    const itemTemplate = dataRow.cells.map((cell, i) => {
-      const opts: Record<string, unknown> = {
-        left: widths.slice(0, i).reduce((a, b) => a + b, 0),
-        top: 0,
-        width: widths[i] ?? 0,
-        height: dataRow.height,
-        formatter: cell.formatter ?? '',
-      }
-      if (cell.align) opts.align = cell.align
-      return createRuntimeElement('text', opts as Partial<RuntimeElement['options']>)
-    })
-    const loop = createRuntimeElement('loopContainer' as Parameters<typeof createRuntimeElement>[0], {
-      left: table.options.left,
-      top: table.options.top,
-      width: table.options.width,
-      height: table.options.height,
-      dataSource: table.options.dataSource ?? table.options.fields?.[0]?.dataSource ?? '',
-      itemWidth,
-      itemHeight: dataRow.height,
-      itemGapX: 0,
-      itemGapY: 0,
-      wrap: false,
-      autoHeight: false,
-      itemTemplate,
-    } as unknown as Partial<RuntimeElement['options']>)
-    this.recordHistory()
-    els[index] = loop
-    this.selectOne(loop.id)
-    this.emit()
   }
 
   setPreview(ids: Set<string>) { this.previewIds = ids; this.emit(false) }
@@ -572,7 +539,7 @@ export class DesignerStore {
     ) ?? null
   }
 
-  /** 路径最后一步所在的容器数组（容器 children / itemTemplate 或表格单元格 children） */
+  /** 路径最后一步所在的容器数组（区块 children 或表格单元格 children） */
   private containerListOf(path: ElementPath): unknown[] | null {
     const last = path.steps[path.steps.length - 1]
     if (!last || last.relation === 'cell') return null
@@ -636,6 +603,34 @@ export class DesignerStore {
     this.emit()
   }
 
+  /** 嵌套子元素拖拽中的实时覆盖：按路径写入 live 层，不落历史也不触发全量重渲染 */
+  livePatchAtPath(path: ElementPath, patch: Partial<RuntimeElement['options']>) {
+    const resolved = this.resolvePath(path)
+    if (!resolved) return
+    const key = elementPathKey(path)
+    const prev = this.liveNested.get(key)?.options ?? {}
+    this.liveNested.set(key, { path, options: { ...resolved.element.options, ...prev, ...patch } })
+  }
+
+  /** 按路径键查询嵌套实时覆盖（DOM 局部更新用） */
+  nestedLiveOptions(pathKey: string): Partial<RuntimeElement['options']> | undefined {
+    return this.liveNested.get(pathKey)?.options
+  }
+
+  /** 交互结束：把嵌套 live 层落回路径元素并记一条历史 */
+  commitLiveAtPath() {
+    if (!this.liveNested.size) return
+    this.recordHistory()
+    for (const { path, options } of this.liveNested.values()) {
+      const resolved = this.resolvePath(path)
+      if (!resolved) continue
+      Object.assign(resolved.element.options, options)
+      projectAutoWidth(resolved.element)
+    }
+    this.liveNested.clear()
+    this.emit()
+  }
+
   /** 拖拽跟手集合：多选状态下拖动任一已选元素时带动同区全部未锁定选中项；否则主元素 + 同组元素 */
   dragIds(id: string): string[] {
     const el = (this.templateData.elements as RuntimeElement[]).find(e => e.id === id)
@@ -658,7 +653,7 @@ export class DesignerStore {
   }
 
   /** 丢弃 live 层（Alt+拖拽：Vue 3 轨拖拽期间从不写响应式坐标，副本落在落点、原元素回原位） */
-  discardLive() { this.live.clear() }
+  discardLive() { this.live.clear(); this.liveNested.clear() }
 
   /**
    * 拖拽/缩放开始快照（对应 Vue 3 轨 的 dragStart）：dragStop 用它挑出几何变化的元素做归区收尾。
@@ -885,6 +880,20 @@ export class DesignerStore {
    * 300ms 内的连按算一次历史会话。
    */
   moveSelected(dx: number, dy: number) {
+    if (this.nestedSelection) {
+      const resolved = this.resolvePath(this.nestedSelection)
+      if (!resolved || resolved.element.options.locked) return
+      if (!this.moveSessionActive) {
+        this.moveSessionActive = true
+        this.recordHistory()
+      }
+      resolved.element.options.left += dx
+      resolved.element.options.top += dy
+      if (this.moveTimer) clearTimeout(this.moveTimer)
+      this.moveTimer = setTimeout(() => { this.moveSessionActive = false; this.moveTimer = null }, 300)
+      this.emit()
+      return
+    }
     const movable = this.selectedElements.filter(e => !e.options.locked)
     if (!movable.length) return
     if (!this.moveSessionActive) {
@@ -902,6 +911,22 @@ export class DesignerStore {
 
   /** 键盘批量调节选中元素尺寸（跳过锁定元素，表格自动按比例同步矩阵，300ms 内连按合并为独立历史会话） */
   resizeSelected(dw: number, dh: number, minW = 3.5, minH = 3.5) {
+    if (this.nestedSelection) {
+      const resolved = this.resolvePath(this.nestedSelection)
+      if (!resolved || resolved.element.options.locked) return
+      if (!this.resizeSessionActive) {
+        this.resizeSessionActive = true
+        this.recordHistory()
+      }
+      const el = resolved.element
+      if (dw !== 0) el.options.width = Math.max(minW, el.options.width + dw)
+      if (dh !== 0) el.options.height = Math.max(minH, el.options.height + dh)
+      projectAutoWidth(el)
+      if (this.resizeTimer) clearTimeout(this.resizeTimer)
+      this.resizeTimer = setTimeout(() => { this.resizeSessionActive = false; this.resizeTimer = null }, 300)
+      this.emit()
+      return
+    }
     const resizable = this.selectedElements.filter(e => !e.options.locked)
     if (!resizable.length) return
     if (!this.resizeSessionActive) {

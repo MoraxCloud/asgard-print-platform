@@ -6,15 +6,15 @@ import { DesignerStore } from '../store.js'
 
 function storeWithNested() {
   const store = new DesignerStore()
-  const l1 = store.addElement('layoutContainer' as ElementType, { left: 10, top: 10, width: 100, height: 50 })
-  const l2 = store.addElement('loopContainer' as ElementType, { left: 12, top: 12, width: 90, height: 40 })
+  const l1 = store.addElement('cell' as ElementType, { left: 10, top: 10, width: 100, height: 50 })
+  const l2 = store.addElement('cell' as ElementType, { left: 12, top: 12, width: 90, height: 40 })
   const t1 = store.addElement('text', { left: 0, top: 0, width: 40, height: 8, formatter: 'x' })
   ;(l1.options as unknown as Record<string, unknown>).children = [l2]
-  ;(l2.options as unknown as Record<string, unknown>).itemTemplate = [t1]
+  ;(l2.options as unknown as Record<string, unknown>).children = [t1]
   store.templateData = { ...store.templateData, elements: [l1] }
   const l1Path: ElementPath = { rootId: l1.id, steps: [] }
   const l2Path: ElementPath = { rootId: l1.id, steps: [{ relation: 'children', id: l2.id }] }
-  const t1Path: ElementPath = { rootId: l1.id, steps: [{ relation: 'children', id: l2.id }, { relation: 'itemTemplate', id: t1.id }] }
+  const t1Path: ElementPath = { rootId: l1.id, steps: [{ relation: 'children', id: l2.id }, { relation: 'children', id: t1.id }] }
   return { store, l1, l2, t1, l1Path, l2Path, t1Path }
 }
 
@@ -35,7 +35,7 @@ describe('嵌套编辑', () => {
     store.copy()
     store.paste()
     const l2 = store.resolvePath(l2Path)!.element
-    const items = (l2.options as unknown as Record<string, unknown>).itemTemplate as RuntimeElement[]
+    const items = (l2.options as unknown as Record<string, unknown>).children as RuntimeElement[]
     expect(items.length).toBe(2)
     expect(items[1]!.id).not.toBe(items[0]!.id)
     expect(new Set(items.map(i => i.id)).size).toBe(2)
@@ -53,7 +53,7 @@ describe('嵌套编辑', () => {
     store.copy()
     store.paste()
     const l2 = store.resolvePath({ rootId: t1Path.rootId, steps: [t1Path.steps[0]!] })!.element
-    const pasted = ((l2.options as unknown as Record<string, unknown>).itemTemplate as RuntimeElement[])[1]!
+    const pasted = ((l2.options as unknown as Record<string, unknown>).children as RuntimeElement[])[1]!
     const children = (pasted.options as unknown as Record<string, unknown>).children as RuntimeElement[]
     expect(children).toHaveLength(2)
     expect(children[0]!.id).not.toBe('g1')

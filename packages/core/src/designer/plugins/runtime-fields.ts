@@ -3,7 +3,6 @@
 import { forEachNestedElement } from '../element-path.js'
 
 export const RUNTIME_OPTION_FIELDS = [
-  '_loopItems', '_loopDiagnostics',
   '_cellItems', '_cellChildren', '_cellDiagnostics',
 ] as const
 

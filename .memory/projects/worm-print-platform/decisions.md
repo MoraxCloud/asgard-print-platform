@@ -19,3 +19,12 @@
 ### 2026-12-15 08:33 (opencode) PDF/OFD 导出以 export:lab 双路径验收
 - 导出链路改动必须跑 `npm run export:lab`（判据真源 `testing/plans/pdf-ofd-export.md`），固定样例「健康体检报告 + 纵横混排」缺一不可，逐页比对页尺寸、旋转方向、文本退化与页脚连续性。
 - 证据：提交 `4abcef7`、`6b1ccb4`、`5734158`、`9c3f254`；`AGENTS.md` 验收清单第 5 条。
+
+### 2026-12-16 20:19 (deepseek) 静态 cell 采用绝对布局，流式排布仅服务循环项
+- owner 确认：静态 cell（无 dataSource）子元素各按自身 left/top 绝对定位，设计稿可自由拖动；direction/columns/gapX/gapY/autoSpan 等流式排布只在 dataSource 循环模式生效。
+- 设计稿与出纸同口径：静态渲染不再用 layoutCellChildren 覆盖子元素坐标；嵌套拖拽按容器本地坐标写回，不走整页归区。
+- 证据：`docs/superpowers/specs/2026-12-16-cell-unified-container-design.md` §5.2；`packages/core/src/designer/plugins/cell.ts` render 静态分支。
+
+### 2026-12-16 20:52 (deepseek) 区块子元素只经小画布加入
+- 点击区块打开非模态悬浮小画布（不遮挡素材栏，可关闭/ Esc），在画布内拖动布局、从左侧拖入元素/字段；只有落点在小画布内的元素才加入区块，越界拒绝，主画布直接拖到区块不再加入子元素（表格单元格保持原行为）。
+- 证据：`packages/canvas/src/shell/cell-canvas.ts`、`packages/canvas/src/print-designer.ts`、`packages/canvas/src/shell/__tests__/cell-canvas.spec.ts`。
