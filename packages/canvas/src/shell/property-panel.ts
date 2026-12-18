@@ -178,7 +178,7 @@ function containerGroups(ctx: ShellCtx, el: RuntimeElement, kind: 'div' | 'cell'
       onSelect: (_child, childPath) => s.setNestedSelection(childPath),
       onMove: (child, direction) => s.moveElementAtPath(
         { rootId: path.rootId, steps: [...path.steps, { relation: 'children', id: child.id }] }, direction),
-      onRemove: (_child, childPath) => s.removeElementAtPath(childPath),
+      onRemove: (_child, childPath) => s.moveElementToParent(childPath),
       onToggleVisible: (child, childPath) => s.updateElementAtPath(
         childPath, { visible: child.options.visible === false ? undefined : false }),
     }),

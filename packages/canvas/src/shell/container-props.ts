@@ -206,7 +206,7 @@ export function tableCellContainerGroups(
         if (!target) return
         ctx.store.moveElementAtPath({ rootId: table.id, steps: [...cellPath.steps, { relation: 'children', id: target.id }] }, direction)
       },
-      onRemove: (_child, path) => ctx.store.removeElementAtPath(path),
+      onRemove: (_child, path) => ctx.store.moveElementToParent(path),
       onToggleVisible: (child, path) => ctx.store.updateElementAtPath(path, { visible: child.options.visible === false ? undefined : false }),
     })
   return { data, children: childGroup }

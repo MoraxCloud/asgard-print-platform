@@ -12,7 +12,7 @@ import {
 import { createDefaultTemplate } from './default-template'
 
 import { t } from '@worm-print-platform/core/i18n'
-import { resolveElementAutoWidthMm, resolveElementPath, stripRuntimeOptionFields, canPlaceContainerChild, elementPathKey, getAncestorContainerTypes, type ContainerHost, type ElementPath } from '@worm-print-platform/core'
+import { resolveElementAutoWidthMm, resolveElementPath, stripRuntimeOptionFields, canPlaceContainerChild, elementPathKey, getAncestorContainerTypes, isElementPathPrefix, type ContainerHost, type ElementPath } from '@worm-print-platform/core'
 
 /** 自动宽度投影（§5.3）：autoWidth 且内容非空时按 Core 结算写回 options.width；空内容/非自动跳过。 */
 function projectAutoWidth(el: RuntimeElement): void {
@@ -649,6 +649,111 @@ export class DesignerStore {
     entry.list.splice(next, 0, item)
     this.emit()
     return true
+  }
+
+  /** 容器路径 → 宿主类型；非容器返回 null */
+  private containerHostOf(path: ElementPath): ContainerHost | null {
+    const last = path.steps[path.steps.length - 1]
+    if (last?.relation === 'cell') return 'tableCell'
+    const el = this.resolvePath(path)?.element
+    const type = String(el?.printElementType?.type ?? '')
+    return type === 'div' || type === 'cell' ? type : null
+  }
+
+  /**
+   * 路径前缀的纸面绝对偏移（mm）：累加根元素、各层元素 left/top；
+   * 表格单元格按列宽前缀与行高前缀换算。
+   */
+  private absoluteOffsetOf(path: ElementPath): { x: number; y: number } {
+    const root = this.resolvePath({ rootId: path.rootId, steps: [] })?.root
+    let x = typeof root?.options.left === 'number' ? root.options.left : 0
+    let y = typeof root?.options.top === 'number' ? root.options.top : 0
+    for (let i = 0; i < path.steps.length; i++) {
+      const step = path.steps[i]!
+      if (step.relation === 'cell') {
+        const table = this.resolvePrefix(path, i)
+        const widths = table?.options.tableColWidths ?? []
+        const rows = table?.options.tableRows ?? []
+        x += widths.slice(0, step.column).reduce((sum, w) => sum + (w || 0), 0)
+        y += rows.slice(0, step.row).reduce((sum, row) => sum + (row.height || 0), 0)
+      } else {
+        const el = this.resolvePrefix(path, i + 1)
+        x += typeof el?.options.left === 'number' ? el.options.left : 0
+        y += typeof el?.options.top === 'number' ? el.options.top : 0
+      }
+    }
+    return { x, y }
+  }
+
+  /**
+   * 跨容器移动子元素：保留元素本体与样式，只换所在 children 数组；
+   * 跨父级时按绝对偏移换算 left/top，视觉位置不跳。非法组合或移进自身子树返回 null。
+   */
+  moveElementTo(fromPath: ElementPath, toContainerPath: ElementPath, insertIndex?: number): ElementPath | null {
+    const last = fromPath.steps[fromPath.steps.length - 1]
+    if (!last || last.relation === 'cell') return null
+    // 不能把容器移进它自己的子树
+    if (isElementPathPrefix(fromPath, toContainerPath)) return null
+    const source = this.listEntryOf(fromPath)
+    const targetHost = this.containerHostOf(toContainerPath)
+    const targetList = this.containerChildrenAt(toContainerPath)
+    if (!source || !targetHost || !targetList) return null
+    const moved = source.list[source.index] as RuntimeElement
+    const childType = String(moved.printElementType?.type ?? '')
+    const baseAncestors = getAncestorContainerTypes(
+      { elements: this.templateData.elements as RuntimeElement[] }, toContainerPath,
+    )
+    const ancestors = targetHost === 'div' || targetHost === 'cell'
+      ? [...baseAncestors, targetHost]
+      : baseAncestors
+    if (!canPlaceContainerChild(targetHost, childType, ancestors)) return null
+    let at = typeof insertIndex === 'number' && Number.isFinite(insertIndex)
+      ? Math.max(0, Math.min(Math.floor(insertIndex), targetList.length))
+      : targetList.length
+    const sameList = source.list === targetList
+    if (sameList) {
+      if (source.index < at) at--
+      if (source.index === at) return fromPath
+    }
+    const sourceParent: ElementPath = { rootId: fromPath.rootId, steps: fromPath.steps.slice(0, -1) }
+    const fromOffset = this.absoluteOffsetOf(sourceParent)
+    const toOffset = this.absoluteOffsetOf(toContainerPath)
+    this.recordHistory()
+    source.list.splice(source.index, 1)
+    moved.options.left += fromOffset.x - toOffset.x
+    moved.options.top += fromOffset.y - toOffset.y
+    targetList.splice(at, 0, moved)
+    const nextPath: ElementPath = {
+      rootId: toContainerPath.rootId,
+      steps: [...toContainerPath.steps, { relation: 'children', id: moved.id }],
+    }
+    this.setNestedSelection(nextPath)
+    this.emit()
+    return nextPath
+  }
+
+  /** 把子元素移出当前容器：父级仍是容器就移入父级，否则回到页面顶层。 */
+  moveElementToParent(path: ElementPath): ElementPath | null {
+    const source = this.listEntryOf(path)
+    if (!source) return null
+    const moved = source.list[source.index] as RuntimeElement
+    if (!moved) return null
+    const parentPath: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, -1) }
+    const parentHost = parentPath.steps.length ? this.containerHostOf(parentPath) : null
+    // 表格单元格没有上层容器（表格不是容器），直接回到页面；其余情况移入父容器。
+    if (parentHost && parentHost !== 'tableCell') {
+      return this.moveElementTo(path, parentPath, this.containerChildrenAt(parentPath)?.length)
+    }
+    const fromOffset = this.absoluteOffsetOf(parentPath)
+    this.recordHistory()
+    source.list.splice(source.index, 1)
+    moved.options.left += fromOffset.x
+    moved.options.top += fromOffset.y
+    ;(this.templateData.elements as RuntimeElement[]).push(moved)
+    this.nestedSelection = null
+    this.selectedIds = new Set([moved.id])
+    this.emit()
+    return { rootId: moved.id, steps: [] }
   }
 
   /** 拖拽/缩放过程中的实时值：只进 live 层，不落历史也不触发全量重渲染 */
