@@ -248,6 +248,61 @@ describe('画布就地下钻', () => {
     expect(painted?.textContent).toContain('不锈钢螺母 M10')
   })
 
+  it('Enter 逐层下钻一层，Esc 逐级返回且几何保持 mm 数值', async () => {
+    const { root, store, div, cell, cellPath } = await setupNested()
+    await doubleClick(root, div.id)
+    // 当前层 cell 被单击选中，Enter 下钻到 cell
+    const cellNode = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${cell.id}"]`)!
+    cellNode.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 5, clientY: 5 }))
+    await frame()
+    pressKey('Enter')
+    await frame(); await frame()
+    expect(store.nestedSelection && elementPathKey(store.nestedSelection)).toBe(elementPathKey(cellPath))
+    // 几何真源仍为 mm 数值，不因放大写成 px 字符串
+    const left = store.resolvePath(cellPath)!.element.options.left
+    expect(typeof left).toBe('number')
+    // Esc 返回上一层（div）
+    pressKey('Escape')
+    await frame(); await frame()
+    expect(store.nestedSelection && elementPathKey(store.nestedSelection)).not.toBe(elementPathKey(cellPath))
+  })
+
+  it('面包屑点击祖先层直接跳到该层，不残留孙节点编辑', async () => {
+    const { root, store, div, cell, cellPath } = await setupNested()
+    await doubleClick(root, div.id)
+    const cellNode = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${cell.id}"]`)!
+    cellNode.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 5, clientY: 5 }))
+    await frame()
+    pressKey('Enter')
+    await frame(); await frame()
+    expect(store.nestedSelection && elementPathKey(store.nestedSelection)).toBe(elementPathKey(cellPath))
+    // 面包屑中「布局容器」按钮跳回 div 根层
+    const crumb = [...root.querySelectorAll<HTMLElement>('.canvas-drill-crumb')]
+      .find(b => b.textContent?.includes('布局容器'))!
+    expect(crumb).not.toBeNull()
+    crumb.click()
+    await frame(); await frame()
+    expect(store.nestedSelection && elementPathKey(store.nestedSelection)).toBe(elementPathKey({ rootId: div.id, steps: [] }))
+    expect(root.querySelector('.canvas-drill-bar')).not.toBeNull()
+  })
+
+  it('缩放跟随关闭时 Enter 仍切换作用域，仅不放大', async () => {
+    const { root, store, div, cell, cellPath } = await setupNested()
+    await doubleClick(root, div.id)
+    const select = root.querySelector<HTMLSelectElement>('.canvas-drill-zoom select')!
+    select.value = 'off'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    await frame()
+    const scaleBefore = store.scale
+    const cellNode = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${cell.id}"]`)!
+    cellNode.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 5, clientY: 5 }))
+    await frame()
+    pressKey('Enter')
+    await frame(); await frame()
+    expect(store.nestedSelection && elementPathKey(store.nestedSelection)).toBe(elementPathKey(cellPath))
+    expect(store.scale).toBe(scaleBefore)
+  })
+
   it('缩放跟随配置写入 localStorage 并回显', async () => {
     const { root, div } = await setupNested()
     await doubleClick(root, div.id)
