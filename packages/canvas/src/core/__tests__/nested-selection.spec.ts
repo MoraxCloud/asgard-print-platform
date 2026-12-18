@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseElementPathKey } from '@worm-print-platform/core'
-import type { RuntimeElement, TemplateData } from '@worm-print-platform/core/designer'
+import type { TemplateData } from '@worm-print-platform/core/designer'
 import { DesignerStore } from '../store.js'
 
 // l1(区块) > l2(区块) > t1(文本)：两层区块嵌套
@@ -52,7 +52,8 @@ describe('嵌套选择', () => {
   it('路径失效时 resolveSelection 返回 null', () => {
     const store = storeWithNested()
     store.setNestedSelection(parsePath(NESTED_PATH))
-    const ok = store.updateElementAtPath(parsePath('l1/children:l2'), { children: [] } as unknown as Partial<RuntimeElement['options']>)
+    // 用结构删除入口制造路径失效（结构字段 children 已禁止经 updateElementAtPath 写入，R9）
+    const ok = store.removeElementAtPath(parsePath('l1/children:l2'))
     expect(ok).toBe(true)
     expect(store.resolveSelection()).toBeNull()
   })

@@ -12,7 +12,7 @@ import {
 import { createDefaultTemplate } from './default-template'
 
 import { t } from '@worm-print-platform/core/i18n'
-import { resolveElementAutoWidthMm, resolveElementPath, resolveContainerPadding, stripRuntimeOptionFields, canPlaceContainerChild, elementPathKey, getAncestorContainerTypes, isElementPathPrefix, type ContainerHost, type ElementPath } from '@worm-print-platform/core'
+import { resolveElementAutoWidthMm, resolveElementPath, resolveContainerPadding, stripRuntimeOptionFields, canPlaceContainerChild, elementPathKey, getAncestorContainerTypes, isElementPathPrefix, isStructureOptionField, type ContainerHost, type ElementPath } from '@worm-print-platform/core'
 
 /** 自动宽度投影（§5.3）：autoWidth 且内容非空时按 Core 结算写回 options.width；空内容/非自动跳过。 */
 function projectAutoWidth(el: RuntimeElement): void {
@@ -355,6 +355,8 @@ export class DesignerStore {
   updateElementAtPath(path: ElementPath, patch: Partial<RuntimeElement['options']>, record = true): boolean {
     const resolved = this.resolvePath(path)
     if (!resolved) return false
+    // R9 结构字段守卫：children / tableRows 只能走结构编辑入口，禁止属性写入整块覆盖
+    if (Object.keys(patch).some(isStructureOptionField)) return false
     if (record) this.recordHistory()
     Object.assign(resolved.element.options, patch)
     if (resolved.element === resolved.root && resolved.root.printElementType?.type === 'table') {
