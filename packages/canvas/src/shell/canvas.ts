@@ -326,7 +326,7 @@ export function renderCanvasArea(ctx: ShellCtx, ui: CanvasUI) {
         top: '0',
         transform: t.designBackground.rotation ? `rotate(${t.designBackground.rotation}deg)` : '',
       },
-    }, [h('img', { src: t.designBackground.src, draggable: false, alt: '' })])] : []),
+    }, [h('img', { src: t.designBackground.src, draggable: 'false', alt: '' })])] : []),
     content,
   ])
 
