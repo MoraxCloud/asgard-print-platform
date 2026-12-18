@@ -10,6 +10,7 @@ export const shellEn: Record<string, string> = {
   'binding.k8': "Supports jpg/png/gif/bmp/webp/svg images; enter a relative path after upload",
   'binding.k9': "Content",
   'binding.k10': "Enter content; supports {field} expressions",
+  'binding.k11': "Clear binding",
   'canvas.k11': "Header",
   'canvas.k12': "Footer",
   'canvas.k13': "+ Element",

@@ -3,7 +3,8 @@
 //  .tb-spacer / .tb-menu / .tb-menu-label / .tb-menu-grid / .tb-menu-row / .btn-primary|secondary）。
 import { tr } from './controls.js'
 import { h } from '../core/h'
-import { dropdown, tbIconBtn } from './controls'
+import { dropdown, plainSelect, tbIconBtn } from './controls'
+import { DRILL_ZOOM_MODES } from './drill-bar'
 import { renderMoreGroup } from './toolbar-overflow'
 import type { ShellCtx } from './controls'
 
@@ -89,6 +90,13 @@ export function renderToolbar(ctx: ShellCtx, formatSection: unknown) {
       tbIconBtn(ctx, 'ZoomOut', 'zoom', { arg: -10, tip: tr(ctx, 'toolbar.k524') }),
       h('span', { class: 'tb-zoom', text: `${s.scale}%` }),
       tbIconBtn(ctx, 'ZoomIn', 'zoom', { arg: 10, tip: tr(ctx, 'toolbar.k525') }),
+      // 下钻缩放跟随：与下钻导航条同一状态、同一 localStorage 键
+      h('span', { class: 'tb-drill-zoom', title: tr(ctx, 'canvas.drillZoom') }, [
+        plainSelect(ctx.drillZoomMode ?? 'always',
+          DRILL_ZOOM_MODES.map(mode => ({ value: mode.value, label: tr(ctx, mode.labelKey) })),
+          value => ctx.fire('drill-zoom-mode', value),
+          { className: 'pd-select', width: '88px' }),
+      ]),
     ]),
     h('div', { class: 'tb-ou tb-group', dataset: { unit: 'clipboard' } }, [
       tbIconBtn(ctx, 'Copy', 'copy', {

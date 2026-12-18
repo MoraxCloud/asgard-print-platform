@@ -10,6 +10,7 @@ export const shellTh: Record<string, string> = {
   'binding.k8': "รองรับรูปภาพ jpg/png/gif/bmp/webp/svg; ป้อนเส้นทางสัมพัทธ์หลังอัปโหลด",
   'binding.k9': "เนื้อหา",
   'binding.k10': "ป้อนเนื้อหา รองรับนิพจน์ {field}",
+  'binding.k11': "ล้างการผูกข้อมูล",
   'canvas.k11': "ส่วนหัว",
   'canvas.k12': "ส่วนท้าย",
   'canvas.k13': "+ องค์ประกอบ",

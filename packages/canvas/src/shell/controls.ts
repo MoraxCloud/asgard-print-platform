@@ -70,6 +70,8 @@ export interface ShellCtx {
   scopePath?: ElementPath | null
   /** 就地层级下钻的当前作用域；null = 页面层级（元素渲染据此高亮/淡化） */
   drillPath?: ElementPath | null
+  /** 下钻缩放跟随三档配置（工具栏与下钻导航条共用同一状态） */
+  drillZoomMode?: import('./drill-bar').DrillZoomMode
   /** 宿主注入能力（图片上传、设计背景上传、字体清单），未注入时相关入口置灰 */
   host: {
     uploadImage?: (file: File) => Promise<string>

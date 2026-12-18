@@ -152,6 +152,14 @@ export function bindingGroup(ctx: ShellCtx, el: RuntimeElement) {
         onChange: (ev: Event) => writeBindingValue(ctx.store, el, d.targetPath, (ev.target as HTMLInputElement).value),
         onDblclick: () => openEditor(d),
       }),
+      undefined,
+      d.clearable
+        ? h('button', {
+            type: 'button', class: 'pd-icon-btn', text: '×',
+            title: tr(ctx, 'binding.k11'), 'aria-label': tr(ctx, 'binding.k11'),
+            onClick: () => writeBindingValue(ctx.store, el, d.targetPath, ''),
+          })
+        : undefined,
     )),
     el.printElementType.type === 'image' ? imageUpload(ctx, el) : '',
   ].filter(Boolean))

@@ -145,6 +145,16 @@ function normalizeDesignData(value: unknown): DesignData | undefined {
   return undefined
 }
 
+/** 流式容器内的顺序拖拽状态 */
+interface FlowDragState {
+  path: ElementPath
+  containerPath: ElementPath
+  startX: number
+  startY: number
+  index: number
+  moved: boolean
+}
+
 interface DragState {
   /** 本次拖拽实际跟手的元素：被点中元素 + 同组元素（Vue 3 轨 的口径，不含其它选中项） */
   ids: string[]
@@ -266,6 +276,8 @@ export class PrintDesignerElement extends HTMLElement {
   private drillZoomStack: Array<{ applied: boolean; scale: number; scroll: { x: number; y: number } }> = []
   /** 待执行的缩放适配：paint 完成后 DOM 才有新作用域尺寸 */
   private pendingDrillZoom: ElementPath | null = null
+  /** 流式容器内的顺序拖拽：坐标不跟手，只按落点调整 children 顺序 */
+  private flowDrag: FlowDragState | null = null
   /** 打开浮层前的选中快照：关闭浮层时恢复，进入浮层会话只记一次 */
   private cellCloseSnapshot: { selectedIds: string[]; nested: ElementPath | null } | null = null
   /** 图层面板最近一次已定位的作用域键：同一路径只滚动一次，避免拖拽时反复抢滚动 */
@@ -992,6 +1004,7 @@ export class PrintDesignerElement extends HTMLElement {
       },
       scopePath: this.cellCanvasPath ?? this.drillPath,
       drillPath: this.drillPath,
+      drillZoomMode: this.drillZoomMode,
       showHelp: this.getAttribute('show-help') !== 'false',
       showPreview: this.getAttribute('show-preview') !== 'false',
       showSave: this.getAttribute('show-save') !== 'false',
@@ -1374,6 +1387,19 @@ export class PrintDesignerElement extends HTMLElement {
             else this.dblEditElementAtPath(clamped)
             break
           }
+          // 流式父容器：坐标不跟手，改为顺序拖拽（松手按落点重排 children）
+          const flowParent = this.flowParentOf(clamped)
+          if (flowParent) {
+            this.flowDrag = {
+              path: clamped,
+              containerPath: flowParent,
+              startX: a.event.clientX,
+              startY: a.event.clientY,
+              index: -1,
+              moved: false,
+            }
+            break
+          }
           // 小画布内拖动：流式布局容器（div / cell(flow)）禁止自由坐标拖拽；绝对定位按缩放换算 mm 位移
           const surface = (a.event.target as HTMLElement | null)?.closest?.('[data-cell-canvas-surface]') as HTMLElement | null
           if (surface?.dataset.containerLayoutMode === 'flow') return
@@ -1545,13 +1571,110 @@ export class PrintDesignerElement extends HTMLElement {
     this.openDrillPath(path)
   }
 
+  /** 父容器是否流式：div 恒流式排布，cell 仅 childLayout='flow'。 */
+  private flowParentOf(path: ElementPath): ElementPath | null {
+    const parent: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, -1) }
+    const last = parent.steps[parent.steps.length - 1]
+    if (last?.relation === 'cell') return null
+    const el = this.store.resolvePath(parent)?.element
+    const type = String(el?.printElementType?.type ?? '')
+    if (type === 'div') return parent
+    if (type === 'cell' && el?.options.childLayout === 'flow') return parent
+    return null
+  }
+
+  /** 路径是否指向可直接接收子元素的容器（div / cell / 表格单元格） */
+  private isContainerPath(path: ElementPath): boolean {
+    const last = path.steps[path.steps.length - 1]
+    if (last?.relation === 'cell') return true
+    const type = String(this.store.resolvePath(path)?.element?.printElementType?.type ?? '')
+    return type === 'div' || type === 'cell'
+  }
+
+  /** 屏幕坐标命中的最深容器路径（松手时判断是否跨容器）。 */
+  private containerPathAtClientPoint(x: number, y: number): ElementPath | null {
+    let best: { path: ElementPath; depth: number } | null = null
+    for (const node of this.root.querySelectorAll<HTMLElement>('[data-element-path-key]')) {
+      const key = node.dataset.elementPathKey
+      const path = key ? parseElementPathKey(key) : undefined
+      if (!path || !this.isContainerPath(path)) continue
+      const rect = node.getBoundingClientRect()
+      if (rect.width <= 0 || rect.height <= 0) continue
+      if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) continue
+      if (!best || path.steps.length > best.depth) best = { path, depth: path.steps.length }
+    }
+    return best?.path ?? null
+  }
+
+  private pathNode(path: ElementPath): HTMLElement | null {
+    const key = elementPathKey(path)
+    return [...this.root.querySelectorAll<HTMLElement>('[data-element-path-key]')]
+      .find(node => node.dataset.elementPathKey === key) ?? null
+  }
+
+  /** 流式容器内的落点下标：按指针在主轴上的位置统计前面的子项数。 */
+  private flowIndexAt(ev: MouseEvent, path: ElementPath): number {
+    const node = this.pathNode(path)
+    const el = this.store.resolvePath(path)?.element
+    if (!node) return -1
+    const vertical = el?.options.direction === 'column'
+    const pointer = vertical ? ev.clientY : ev.clientX
+    let index = 0
+    for (const child of node.querySelectorAll<HTMLElement>(':scope > [data-element-path-key]')) {
+      const rect = child.getBoundingClientRect()
+      const center = vertical ? rect.top + rect.height / 2 : rect.left + rect.width / 2
+      if (pointer > center) index++
+    }
+    return index
+  }
+
+  /** 顺序拖拽的插入线：与 HTML5 落点指示同一视觉语言。 */
+  private paintFlowIndicator(fd: FlowDragState): void {
+    const node = this.pathNode(fd.containerPath)
+    if (!node) return
+    node.querySelectorAll(':scope > .drop-insert-line').forEach(line => line.remove())
+    node.classList.add('drop-target')
+    const el = this.store.resolvePath(fd.containerPath)?.element
+    const vertical = el?.options.direction === 'column'
+    const children = [...node.querySelectorAll<HTMLElement>(':scope > [data-element-path-key]')]
+    const nodeRect = node.getBoundingClientRect()
+    const ref = children[fd.index] ?? children[children.length - 1]
+    const line = document.createElement('div')
+    line.className = `drop-insert-line${vertical ? ' is-vertical' : ''}`
+    if (vertical) {
+      const y = ref
+        ? (fd.index < children.length ? ref.getBoundingClientRect().top : ref.getBoundingClientRect().bottom) - nodeRect.top
+        : 0
+      line.style.top = `${y}px`
+      line.style.left = '0'
+      line.style.right = '0'
+      line.style.height = '2px'
+    } else {
+      const x = ref
+        ? (fd.index < children.length ? ref.getBoundingClientRect().left : ref.getBoundingClientRect().right) - nodeRect.left
+        : 0
+      line.style.left = `${x}px`
+      line.style.top = '0'
+      line.style.bottom = '0'
+      line.style.width = '2px'
+    }
+    node.appendChild(line)
+  }
+
+  private clearFlowIndicator(path: ElementPath): void {
+    const node = this.pathNode(path)
+    if (!node) return
+    node.classList.remove('drop-target')
+    node.querySelectorAll(':scope > .drop-insert-line').forEach(line => line.remove())
+  }
+
   private openDrillPath(path: ElementPath | null): void {
     if (!path) { this.closeDrill(); return }
     if (path.steps.some(step => step.relation === 'cell')) { this.openCellCanvas(path); return }
     const same = this.drillPath !== null && elementPathKey(this.drillPath) === elementPathKey(path)
-    if (!same) {
-      this.drillZoomStack.push({ applied: false, scale: this.store.scale, scroll: { ...this.scrollPos } })
-    }
+    // 已在同一层：不重复压栈（否则上行会弹出别的层级的快照）
+    if (same) return
+    this.drillZoomStack.push({ applied: false, scale: this.store.scale, scroll: { ...this.scrollPos } })
     this.drillPath = path
     this.store.setNestedSelection(path)
     this.pendingDrillZoom = path
@@ -2314,6 +2437,15 @@ export class PrintDesignerElement extends HTMLElement {
     const onMove = (ev: MouseEvent) => {
       const s = this.store
       if (!s) return
+      if (this.flowDrag) {
+        const fd = this.flowDrag
+        if (Math.hypot(ev.clientX - fd.startX, ev.clientY - fd.startY) > 3) fd.moved = true
+        if (fd.moved) {
+          fd.index = this.flowIndexAt(ev, fd.containerPath)
+          this.paintFlowIndicator(fd)
+        }
+        return
+      }
       const scale = (s.scale || 100) / 100
       // 位移换算与 Vue 3 轨同式：canvas 先算 scale = 视图倍率 × mmToPx(1) 再除，
       // 用 pxToMm(dx/scale) 数学等价但浮点求值顺序不同，会在导出 JSON 里留下 1e-14 级尾差
@@ -2529,7 +2661,25 @@ export class PrintDesignerElement extends HTMLElement {
         this.patchElementDom()
       }
     }
-    const onUp = () => {
+    const onUp = (ev: MouseEvent) => {
+      if (this.flowDrag) {
+        const fd = this.flowDrag
+        this.flowDrag = null
+        this.clearFlowIndicator(fd.containerPath)
+        const target = ev ? this.containerPathAtClientPoint(ev.clientX, ev.clientY) : null
+        const crossTarget = target && !isElementPathPrefix(fd.path, target)
+          && elementPathKey(target) !== elementPathKey(fd.containerPath)
+          ? target
+          : null
+        if (crossTarget) {
+          const index = this.flowParentOf(crossTarget) ? this.flowIndexAt(ev, crossTarget) : -1
+          this.store.moveElementTo(fd.path, crossTarget, index >= 0 ? index : undefined)
+        } else if (fd.moved && fd.index >= 0) {
+          this.store.moveElementTo(fd.path, fd.containerPath, fd.index)
+        }
+        this.repaint()
+        return
+      }
       const wasDragging = !!this.drag
       const d = this.drag
       if (this.nestedResize) {
@@ -2541,7 +2691,17 @@ export class PrintDesignerElement extends HTMLElement {
       // 嵌套子元素拖拽收尾：按 path 提交一条历史，不走整页归区（无 zone）
       if (d?.path) {
         this.store.adsorbGuides = []
-        if (d.moved) this.store.commitLiveAtPath()
+        const target = ev ? this.containerPathAtClientPoint(ev.clientX, ev.clientY) : null
+        const sourceParent: ElementPath = { rootId: d.path.rootId, steps: d.path.steps.slice(0, -1) }
+        const crossTarget = target && !isElementPathPrefix(d.path, target)
+          && elementPathKey(target) !== elementPathKey(sourceParent)
+          ? target
+          : null
+        if (crossTarget && d.moved) {
+          this.store.discardLive()
+          const index = this.flowParentOf(crossTarget) ? this.flowIndexAt(ev, crossTarget) : -1
+          this.store.moveElementTo(d.path, crossTarget, index >= 0 ? index : undefined)
+        } else if (d.moved) this.store.commitLiveAtPath()
         else this.store.discardLive()
         this.drag = null
         this.store.draggingIds = new Set()

@@ -9,6 +9,11 @@
 
 ## 最近 7 天
 
+### 2026-12-18 11:20 (opencode)
+- 容器嵌套与属性操作优化 P1/P2：画布 `div`/`cell` 改为就地层级下钻（单击选当前层、双击下钻、Esc 上行、面包屑、作用域描边/深层淡化、缩放跟随三档配置并恢复）；属性台新增统一容器数据组（作用域/数据源校验/字段示例值/循环预览）与子元素列表（选中/可见性/上下移/移出）；`div` 数据源并入绑定注册表；表格单元格内新建 `div` 限 1 层、存量 2 层契约降 warning；流式容器落点高亮与插入线；store 新增跨容器移动 `moveElementTo` 与 `moveElementToParent`。
+- 证据：提交 `4ba7216`、`24e935f`；core 2021/2021、contract 166/166、canvas 756/756、table-compat A1–A7 全绿；计划 `docs/superpowers/plans/2026-12-18-container-nesting-ux.md`。
+- 待办：flow 容器画布内顺序拖拽、跨容器拖拽落点、Orca 浏览器实机验收。
+
 ### 2026-12-17 22:30 (opencode)
 - 完成嵌套作用域 P1 交互收敛并分两次提交：`0af9ee8`（P0 基线：嵌套子布局编辑与单元格画布浮层）、`3942c85`（P1：属性台作用域横幅/返回、Esc 逐级上行、Enter 下钻、Tab 同层轮换、Backspace 双语义、图层树自动展开与 data-layer-current、关闭恢复选中与焦点）。
 - 决策：属性台保留右侧复用现有实现；Q2–Q4 取推荐默认（同层多选保留、关闭恢复原选中、旋转视角暂缓）。设计稿 `docs/superpowers/specs/2026-12-17-layer-dblclick-sub-layout-design.md`，计划 `docs/superpowers/plans/2026-12-17-nested-scope-p1-interaction.md`。

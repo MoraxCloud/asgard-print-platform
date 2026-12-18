@@ -107,6 +107,58 @@ describe('画布就地下钻', () => {
     expect([...store.selectedIds]).toEqual([div.id])
   })
 
+  it('流式容器内拖拽子元素改为顺序调整，不写坐标', async () => {
+    const { root, store } = await mountDesigner()
+    const cell = store.addElement('cell' as ElementType, {
+      left: 10, top: 10, width: 60, height: 20, childLayout: 'flow',
+    })
+    const rootPath: ElementPath = { rootId: cell.id, steps: [] }
+    const a = store.addNestedElement(rootPath, { type: 'text' })!
+    const b = store.addNestedElement(rootPath, { type: 'text' })!
+    a.options.left = 0; a.options.width = 10
+    b.options.left = 10; b.options.width = 10
+    store.selectOne(cell.id)
+    await frame()
+    await doubleClick(root, cell.id)
+    const nodeA = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${a.id}"]`)!
+    const nodeB = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${b.id}"]`)!
+    Object.defineProperty(nodeA, 'getBoundingClientRect', { configurable: true, value: () => ({ left: 0, top: 0, width: 10, height: 5, right: 10, bottom: 5, x: 0, y: 0, toJSON: () => ({}) }) })
+    Object.defineProperty(nodeB, 'getBoundingClientRect', { configurable: true, value: () => ({ left: 10, top: 0, width: 10, height: 5, right: 20, bottom: 5, x: 10, y: 0, toJSON: () => ({}) }) })
+    nodeA.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 1, clientY: 1 }))
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 25, clientY: 1 }))
+    window.dispatchEvent(new MouseEvent('mouseup', { clientX: 25, clientY: 1 }))
+    await frame()
+    expect((cell.options.children as { id: string }[]).map(c => c.id)).toEqual([b.id, a.id])
+    // 坐标不被拖拽改写
+    expect(a.options.left).toBe(0)
+  })
+
+  it('拖拽子元素到另一个容器上松手后跨容器移动', async () => {
+    const { root, store } = await mountDesigner()
+    const outer = store.addElement('div' as ElementType, { left: 10, top: 10, width: 200, height: 60 })
+    const outerPath: ElementPath = { rootId: outer.id, steps: [] }
+    const a = store.addNestedElement(outerPath, { type: 'cell' as never })!
+    const b = store.addNestedElement(outerPath, { type: 'cell' as never })!
+    const aPath: ElementPath = { rootId: outer.id, steps: [{ relation: 'children', id: a.id }] }
+    const bPath: ElementPath = { rootId: outer.id, steps: [{ relation: 'children', id: b.id }] }
+    const text = store.addNestedElement(aPath, { type: 'text' })!
+    store.selectOne(outer.id)
+    await frame()
+    await doubleClick(root, outer.id)
+    await doubleClick(root, a.id)
+    const nodeB = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${b.id}"]`)!
+    Object.defineProperty(nodeB, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({ left: 200, top: 0, width: 100, height: 50, right: 300, bottom: 50, x: 200, y: 0, toJSON: () => ({}) }),
+    })
+    const nodeText = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${text.id}"]`)!
+    nodeText.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 250, clientY: 20 }))
+    window.dispatchEvent(new MouseEvent('mouseup', { clientX: 250, clientY: 20 }))
+    await frame()
+    expect(store.containerChildrenAt(bPath)!.map(el => el.id)).toContain(text.id)
+  })
+
   it('循环预览选择后画布按所选记录绑定子元素', async () => {
     const { root, store } = await mountDesigner()
     const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 100, height: 50, dataSource: 'goods' })
