@@ -2446,6 +2446,12 @@ export class PrintDesignerElement extends HTMLElement {
     const onMove = (ev: MouseEvent) => {
       const s = this.store
       if (!s) return
+      // 丢失 mouseup 兜底：原生 HTML5 拖放（图片）或在窗口外松手不会再派发 mouseup，
+      // 下一次 mousemove 时左键已不在（buttons=0）→ 按松手收尾，避免元素继续跟随鼠标。
+      if (ev.buttons === 0 && (this.drag || this.resize || this.nestedResize)) {
+        onUp(ev)
+        return
+      }
       if (this.flowDrag) {
         const fd = this.flowDrag
         if (Math.hypot(ev.clientX - fd.startX, ev.clientY - fd.startY) > 3) fd.moved = true

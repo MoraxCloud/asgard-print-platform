@@ -51,11 +51,11 @@ describe('动态对齐辅助线与缩放方向吸附（#IL1E8Z）', () => {
 
     node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 100, clientY: 100 }))
     // 移到 60.4mm：进入吸附区，应出现辅助线
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 100 + 50.4 * pxPerMm, clientY: 100 }))
+    window.dispatchEvent(new MouseEvent('mousemove', { buttons: 1, clientX: 100 + 50.4 * pxPerMm, clientY: 100 }))
     expect(root.querySelectorAll('.adsorb-guide').length).toBeGreaterThan(0)
 
     // 继续移到 110mm（远离所有元素）：mouseup 前旧辅助线必须立刻消失
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 100 + 100 * pxPerMm, clientY: 100 }))
+    window.dispatchEvent(new MouseEvent('mousemove', { buttons: 1, clientX: 100 + 100 * pxPerMm, clientY: 100 }))
     expect(root.querySelectorAll('.adsorb-guide').length).toBe(0)
 
     window.dispatchEvent(new MouseEvent('mouseup', {}))
@@ -79,7 +79,7 @@ describe('动态对齐辅助线与缩放方向吸附（#IL1E8Z）', () => {
 
     handle.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 200, clientY: 100 }))
     // 原始 right=50，向右拉 29.5mm → right=79.5，距 80 为 0.5mm ≤ 1mm，应吸附到 right=80（width=70）
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 200 + 29.5 * pxPerMm, clientY: 100 }))
+    window.dispatchEvent(new MouseEvent('mousemove', { buttons: 1, clientX: 200 + 29.5 * pxPerMm, clientY: 100 }))
     const vGuides = Array.from(root.querySelectorAll<HTMLElement>('.adsorb-guide.guide-vertical'))
     expect(vGuides.length).toBeGreaterThan(0)
     // 纸面坐标 = zone.left(margins.left) + 80mm
@@ -111,7 +111,7 @@ describe('多选位置调节与等比缩放（参照 FastReport）', () => {
     const pxPerMm = mmToPx(1)
     nodeA.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 100, clientY: 100 }))
     // 联合右缘原为 60，向右拖 39.5mm → 联合右缘 99.5 距 C.left=100 为 0.5mm，应吸附到 100（整体 +40mm）
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 100 + 39.5 * pxPerMm, clientY: 100 }))
+    window.dispatchEvent(new MouseEvent('mousemove', { buttons: 1, clientX: 100 + 39.5 * pxPerMm, clientY: 100 }))
     window.dispatchEvent(new MouseEvent('mouseup', {}))
     await frame()
 
@@ -139,7 +139,7 @@ describe('多选位置调节与等比缩放（参照 FastReport）', () => {
     const pxPerMm = mmToPx(1)
     handleSE.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 300, clientY: 200 }))
     // 联合宽 100→150 (1.5x)，高 50→75 (1.5x)
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 300 + 50 * pxPerMm, clientY: 200 + 25 * pxPerMm }))
+    window.dispatchEvent(new MouseEvent('mousemove', { buttons: 1, clientX: 300 + 50 * pxPerMm, clientY: 200 + 25 * pxPerMm }))
     window.dispatchEvent(new MouseEvent('mouseup', {}))
     await frame()
 
@@ -254,7 +254,7 @@ describe('多选位置调节与等比缩放（参照 FastReport）', () => {
     const handle = root.querySelector<HTMLElement>('.multi-select-box .resize-handle.handle-e')!
     expect(handle).not.toBeNull()
     handle.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 100, clientY: 100 }))
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 100 + mmToPx(15), clientY: 100 }))
+    window.dispatchEvent(new MouseEvent('mousemove', { buttons: 1, clientX: 100 + mmToPx(15), clientY: 100 }))
     const liveCols = Array.from(root.querySelectorAll<HTMLElement>(`[data-el-id="${tbl.id}"] colgroup col`)).map(c => c.style.width)
     window.dispatchEvent(new MouseEvent('mouseup', {}))
     await frame()

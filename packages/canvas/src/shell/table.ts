@@ -424,6 +424,8 @@ function cellImageNode(ctx: TableCtx, ri: number, cell: TableCell): HTMLElement 
   }
   const img = document.createElement('img')
   img.setAttribute('src', src)
+  // 图片默认可原生拖拽，HTML5 拖放期间不派发 mousemove/mouseup，松手后拖拽会话会卡住
+  img.setAttribute('draggable', 'false')
   if (boxMm !== undefined) {
     img.style.width = '100%'
     img.style.height = '100%'

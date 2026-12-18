@@ -198,7 +198,7 @@ describe('区块小画布浮层', () => {
     expect(nested.dataset.elementPathKey).toBe(key)
     nested.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 50, clientY: 50 }))
     const delta = 5 * mmToPx(1) * (store.scale / 100)
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 50 + delta, clientY: 50 + delta }))
+    window.dispatchEvent(new MouseEvent('mousemove', { buttons: 1, clientX: 50 + delta, clientY: 50 + delta }))
     expect(store.nestedLiveOptions(key)!.left).toBeCloseTo(15, 5)
     expect(store.nestedLiveOptions(key)!.top).toBeCloseTo(10, 5)
     window.dispatchEvent(new MouseEvent('mouseup', { clientX: 50 + delta, clientY: 50 + delta }))
@@ -239,7 +239,7 @@ describe('区块小画布浮层', () => {
     handle!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
     const dx = 10 * pxPerMm
     const dy = 5 * pxPerMm
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 10 + dx, clientY: 10 + dy }))
+    window.dispatchEvent(new MouseEvent('mousemove', { buttons: 1, clientX: 10 + dx, clientY: 10 + dy }))
     const key = elementPathKey(path)
     expect(store.nestedLiveOptions(key)!.width).toBeCloseTo(width0 + 10, 5)
     expect(store.nestedLiveOptions(key)!.height).toBeCloseTo(height0 + 5, 5)

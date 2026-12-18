@@ -172,7 +172,7 @@ describe('画布就地下钻', () => {
     Object.defineProperty(nodeA, 'getBoundingClientRect', { configurable: true, value: () => ({ left: 0, top: 0, width: 10, height: 5, right: 10, bottom: 5, x: 0, y: 0, toJSON: () => ({}) }) })
     Object.defineProperty(nodeB, 'getBoundingClientRect', { configurable: true, value: () => ({ left: 10, top: 0, width: 10, height: 5, right: 20, bottom: 5, x: 10, y: 0, toJSON: () => ({}) }) })
     nodeA.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 1, clientY: 1 }))
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 25, clientY: 1 }))
+    window.dispatchEvent(new MouseEvent('mousemove', { buttons: 1, clientX: 25, clientY: 1 }))
     window.dispatchEvent(new MouseEvent('mouseup', { clientX: 25, clientY: 1 }))
     await frame()
     expect((cell.options.children as { id: string }[]).map(c => c.id)).toEqual([b.id, a.id])
@@ -200,7 +200,7 @@ describe('画布就地下钻', () => {
     })
     const nodeText = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${text.id}"]`)!
     nodeText.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 250, clientY: 20 }))
+    window.dispatchEvent(new MouseEvent('mousemove', { buttons: 1, clientX: 250, clientY: 20 }))
     window.dispatchEvent(new MouseEvent('mouseup', { clientX: 250, clientY: 20 }))
     await frame()
     expect(store.containerChildrenAt(bPath)!.map(el => el.id)).toContain(text.id)
@@ -221,7 +221,7 @@ describe('画布就地下钻', () => {
     })
     const nodeText = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${text.id}"]`)!
     nodeText.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 300, clientY: 300 }))
+    window.dispatchEvent(new MouseEvent('mousemove', { buttons: 1, clientX: 300, clientY: 300 }))
     window.dispatchEvent(new MouseEvent('mouseup', { clientX: 300, clientY: 300 }))
     await frame()
     expect(store.containerChildrenAt(rootPath)).toHaveLength(0)

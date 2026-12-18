@@ -415,7 +415,7 @@ const BUILTIN_CONTENT_RENDERERS: Readonly<Record<string, ElementContentRenderer>
     const src = raw.includes('{') ? evaluateTemplate(raw, demoData) : raw
     return h('div', { class: 'print-image' }, [
       src
-        ? h('img', { src, style: imageStyle(el) })
+        ? h('img', { src, style: imageStyle(el), draggable: 'false' })
         : h('div', { class: 'image-placeholder', text: trG( 'elements.k43') }),
     ])
   },

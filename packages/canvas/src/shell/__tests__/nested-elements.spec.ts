@@ -180,7 +180,7 @@ describe('画布嵌套渲染', () => {
     nested.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 100, clientY: 100 }))
     expect(store.nestedSelection).not.toBeNull()
     const delta = 10 * mmToPx(1)
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 100 + delta, clientY: 100 + delta }))
+    window.dispatchEvent(new MouseEvent('mousemove', { buttons: 1, clientX: 100 + delta, clientY: 100 + delta }))
     const live = store.nestedLiveOptions(key)!
     expect(live.left).toBeCloseTo(10, 5)
     expect(live.top).toBeCloseTo(10, 5)

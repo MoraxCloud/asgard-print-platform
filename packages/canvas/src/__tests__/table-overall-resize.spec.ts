@@ -35,6 +35,7 @@ function dragHandle(
   const startY = 200
   handle!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: startX, clientY: startY }))
   window.dispatchEvent(new MouseEvent('mousemove', {
+    buttons: 1,
     bubbles: true,
     clientX: startX + mmToPx(dxMm),
     clientY: startY + mmToPx(dyMm),
@@ -137,7 +138,7 @@ describe('表格整体缩放集成测试（<print-designer>）', () => {
     const handle = designer.shadowRoot!.querySelector<HTMLElement>('.resize-handle.handle-se')
     if (handle) {
       handle.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: 100, clientY: 100 }))
-      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 200, clientY: 200 }))
+      window.dispatchEvent(new MouseEvent('mousemove', { buttons: 1, bubbles: true, clientX: 200, clientY: 200 }))
       window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
     }
     expect(store.elements.find((e: any) => e.id === tbl.id)!.options.width).toBe(lockedWidth)
