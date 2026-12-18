@@ -53,6 +53,23 @@ function pressKey(key: string) {
   document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
 }
 
+async function openLayersTab(root: ShadowRoot) {
+  const tabs = Array.from(root.querySelectorAll<HTMLElement>('.left-panel .pd-tab'))
+  tabs[2]!.click()
+  await frame()
+}
+
+async function doubleTapLayer(root: ShadowRoot, id: string) {
+  for (let i = 0; i < 2; i++) {
+    const node = root.querySelector<HTMLElement>(`[data-layer-id="${id}"]`)!
+    expect(node).not.toBeNull()
+    node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 300, clientY: 200 }))
+    window.dispatchEvent(new MouseEvent('mouseup', { button: 0, clientX: 300, clientY: 200 }))
+  }
+  await frame()
+  await frame()
+}
+
 beforeEach(stubStorage)
 afterEach(() => document.body.replaceChildren())
 
@@ -73,6 +90,36 @@ describe('画布就地下钻', () => {
     mouseDown(root, text.id)
     expect(store.nestedSelection).toBeNull()
     expect([...store.selectedIds]).toEqual([div.id])
+  })
+
+  it('图层单击只选中并高亮，不进入作用域', async () => {
+    const { root, store, div } = await setupNested()
+    await openLayersTab(root)
+    const row = root.querySelector<HTMLElement>(`[data-layer-id="${div.id}"]`)!
+    expect(row).not.toBeNull()
+    row.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 300, clientY: 200 }))
+    await frame()
+    expect([...store.selectedIds]).toEqual([div.id])
+    expect(store.nestedSelection).toBeNull()
+    expect(root.querySelector('.canvas-drill-bar')).toBeNull()
+    expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
+    expect(row.hasAttribute('data-layer-current')).toBe(true)
+  })
+
+  it('图层双击与画布双击两个入口进入同一作用域', async () => {
+    const { root, store, div, divPath } = await setupNested()
+    await doubleClick(root, div.id)
+    const viaCanvas = store.nestedSelection && elementPathKey(store.nestedSelection)
+    expect(root.querySelector('.canvas-drill-bar')).not.toBeNull()
+    pressKey('Escape')
+    await frame(); await frame()
+    expect(root.querySelector('.canvas-drill-bar')).toBeNull()
+    await openLayersTab(root)
+    await doubleTapLayer(root, div.id)
+    const viaLayer = store.nestedSelection && elementPathKey(store.nestedSelection)
+    expect(viaLayer).toBe(viaCanvas)
+    expect(viaLayer).toBe(elementPathKey(divPath))
+    expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
   })
 
   it('双击容器就地进入，不打开浮层，并出现面包屑', async () => {
