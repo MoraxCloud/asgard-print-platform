@@ -50,6 +50,21 @@ describe('browserCodeRenderer 二维码', () => {
     expect(dim({ qrQuietZone: -3 })).toBe(face)
     expect(dim({ qrQuietZone: Number.NaN })).toBe(face)
   })
+
+  it('前景色写入模块 fill：未设置与非法值都回退缺省黑（存量逐字节一致）', () => {
+    const d1 = browserCodeRenderer.render('qrcode', 'qrcode', {})
+    expect(d1).toContain('fill="#000"')
+    // 非法值不得进入 SVG 属性（防 data URI 属性逃逸）
+    const bad = browserCodeRenderer.render('qrcode', 'qrcode', { qrForegroundColor: 'red;"><svg/onload=' })
+    expect(bad).toBe(d1)
+    expect(bad).not.toContain('onload')
+  })
+
+  it('合法前景色写入全部模块 fill', () => {
+    const svg = browserCodeRenderer.render('qrcode', 'qrcode', { qrForegroundColor: '#fff' })
+    expect(svg).toContain('fill="#fff"')
+    expect(svg).not.toContain('fill="#000"')
+  })
 })
 
 describe('browserCodeRenderer 条形码', () => {

@@ -56,12 +56,13 @@ import { evaluateTemplate } from './expression-eval.js'
 import { renderWatermarkLayerHtml } from './watermark.js'
 import { splittableDesignBottom } from './pagination-engine.js'
 import { buildMergeOverlay } from './row-merge.js'
-import { barcodeAvailableBoxMm } from './barcode-dot.js'
+import { QR_FOREGROUND_COLOR_DEFAULT, QR_TEXT_DEFAULT_FONT_SIZE_PT, barcodeAvailableBoxMm, resolveQrForegroundColor } from './barcode-dot.js'
 import { resolveElementRotation } from './rotation.js'
 import { assetSpecKey } from '../print/assets.js'
 import { getElementPlugin } from '../designer/element-plugin-registry.js'
 import { resolveAssetUrl } from './asset-url.js'
 import {
+  acceptsContentPadding,
   contentPaddingCss,
   hasContentPadding,
   resolveContentPadding,
@@ -618,8 +619,9 @@ function renderElementBody(el: TemplateElement, input: ElementBodyInput): Elemen
       if (e) style += `border-${side}:${e.borderWidth} ${e.borderStyle} ${e.borderColor};`
     }
   }
-  // 内容内边距只服务「框内有内容」的文本类与复选框；形状/条码/图片等不消费（quietZone 或 fit 自行留白）
-  const contentPadding = type === 'text' || type === 'longText' || type === 'checkboxLabel'
+  // 内容内边距只服务「框内有内容」的文本类与复选框；二维码用它缩小码面、露出元素背景色，
+  // 形状/条码/图片等不消费（quietZone 或 fit 自行留白）；白名单单点在 core element-padding
+  const contentPadding = acceptsContentPadding(type)
     ? resolveContentPadding(opts)
     : undefined
   if (contentPadding && hasContentPadding(contentPadding)) {
@@ -645,7 +647,12 @@ function renderElementBody(el: TemplateElement, input: ElementBodyInput): Elemen
     case 'barcode':
     case 'qrcode': {
       const codeValue = String(opts.formatter ?? opts.testData ?? '').trim()
-      return { style, body: `
+      // 二维码独立元素外观：前景色（模块与码值文本）、背景色、内边距、码值文本；
+      // 条形码不受影响——出纸样式与存量逐字节一致
+      const qrForegroundColor = type === 'qrcode'
+        ? (resolveQrForegroundColor(opts.qrForegroundColor) ?? QR_FOREGROUND_COLOR_DEFAULT)
+        : undefined
+      let body = `
   ${codeImgHtml(codeValue, type as 'barcode' | 'qrcode', opts, {
         fallback: `<span>${esc(codeValue)}</span>`,
         codeRenderer: ctx?.codeRenderer,
@@ -656,8 +663,30 @@ function renderElementBody(el: TemplateElement, input: ElementBodyInput): Elemen
         targetWidthMm: opts.width,
         targetHeightMm: opts.height,
         fontFamily: opts.fontFamily ? (resolveFontDeclaration(opts.fontFamily, ctx?.fonts)?.family ?? opts.fontFamily) : undefined,
+        qrForegroundColor,
       })}
-` }
+`
+      if (type === 'qrcode' && opts.backgroundColor) {
+        style += `background-color:${escapeInlineStyleValue(String(opts.backgroundColor))};`
+      }
+      if (type === 'qrcode' && opts.qrShowText === true) {
+        // 码值文本：颜色随前景色，字号 pt（未设置取缺省档），字体族与条码文本同源解析；
+        // 单行居中、超宽截断，码区占剩余高度并继续走 object-fit 缩放
+        const textFontSize = typeof opts.fontSize === 'number' ? opts.fontSize : QR_TEXT_DEFAULT_FONT_SIZE_PT
+        const rawFamily = typeof opts.fontFamily === 'string' ? opts.fontFamily : undefined
+        const canonicalFamily = rawFamily ? (resolveFontDeclaration(rawFamily, ctx?.fonts)?.family ?? rawFamily) : undefined
+        const qrTextStyle = 'width:100%;'
+          + (canonicalFamily ? `font-family:${escapeInlineStyleValue(toFontFamilyStack(canonicalFamily))};` : '')
+          + `font-size:${textFontSize}pt;color:${qrForegroundColor};text-align:center;line-height:1.2;`
+          + 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
+        const textHtml = `<div style="${qrTextStyle}">${esc(codeValue)}</div>`
+        const codeHtml = `<div style="flex:1 1 0;min-height:0;">${body}</div>`
+        const isBottom = opts.qrTextPosition === 'bottom'
+        body = `
+  <div style="width:100%;height:100%;display:flex;flex-direction:column;">${isBottom ? codeHtml + textHtml : textHtml + codeHtml}</div>
+`
+      }
+      return { style, body }
     }
     case 'hline':
       return { style: `${style};border-top:${opts.borderWidth || 0.75}pt ${opts.borderStyle || 'solid'} ${opts.borderColor || '#333'};height:0;`, body: '' }
@@ -1043,6 +1072,8 @@ interface CodeImgOptions {
   targetHeightMm?: number
   /** 已归一化的条码文本字体族名（供三端与 PDF 导出共用同源字体） */
   fontFamily?: string
+  /** 已校验的二维码前景色（模块颜色）：非法值已在调用方回退缺省黑 */
+  qrForegroundColor?: string
 }
 
 /**
@@ -1076,6 +1107,7 @@ function codeImgHtml(
         ? (opts.barFontSize ?? opts.fontSize)
         : undefined,
       fontFamily: isBarcode ? (io.fontFamily ?? (typeof opts.fontFamily === 'string' ? opts.fontFamily : undefined)) : undefined,
+      qrForegroundColor: isBarcode ? undefined : io.qrForegroundColor,
       printerDpi: isBarcode ? io.printerDpi : undefined,
       targetWidthMm: isBarcode ? barcodeAvailableBoxMm(io.targetWidthMm, maxWidth) : undefined,
       targetHeightMm: isBarcode ? barcodeAvailableBoxMm(io.targetHeightMm, maxHeight) : undefined,

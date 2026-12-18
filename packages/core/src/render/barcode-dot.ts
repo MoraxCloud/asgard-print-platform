@@ -50,6 +50,24 @@ export const BARCODE_MARGIN_BOTTOM_MODULES = 2
  * `browser/`（那里 import 了 jsbarcode / qrcode 等 DOM 侧依赖）。
  */
 export const QR_DEFAULT_QUIET_MODULES = 0
+/** 二维码码值文本缺省字号（pt）：`fontSize` 未设置时使用，与元素台字号字段同一单位 */
+export const QR_TEXT_DEFAULT_FONT_SIZE_PT = 8
+/** 二维码前景色缺省档：未设置或非法时回退，保持存量黑模块出纸 */
+export const QR_FOREGROUND_COLOR_DEFAULT = '#000'
+/**
+ * 二维码前景色白名单校验：值会拼进 SVG 的 fill/color 属性再整体走 data URI，
+ * 只放行 hex / rgb() / rgba() / hsl() / 常见颜色名字符，杜绝引号、分号、括号外字符
+ * 破坏属性结构（同 objectPosition「含非法字符则整条丢弃」的口径）。
+ */
+const CODE_COLOR_RE = /^(#[0-9a-fA-F]{3,8}|rgb\([\d\s,.%]+\)|rgba\([\d\s,.%]+\)|hsl\([\d\s,.%]+\)|[a-zA-Z]+)$/
+/** 校验候选色是否可安全写入 SVG 属性；空串与非字符串一律不合法 */
+export function isValidCodeColor(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 40 && CODE_COLOR_RE.test(value)
+}
+/** 归一二维码前景色：非法/未设置返回 undefined，由调用方回退缺省黑 */
+export function resolveQrForegroundColor(value: unknown): string | undefined {
+  return isValidCodeColor(value) ? value : undefined
+}
 /** 基础模块宽度（mm）：barWidth=2（每模块用户单位数 1）时每个模块的物理宽度 */
 export const BARCODE_MODULE_WIDTH_MM = 0.25
 /**

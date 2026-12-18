@@ -21,6 +21,19 @@ function nonNegativeMm(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
 }
 
+/**
+ * 消费内容内边距（contentPadding*）的元素类型白名单：出纸（html-generator）、画布外层盒（elements）
+ * 与属性台（property-panel）共用同一份，避免新增类型时三处漏改。
+ * 文本类按扣减后的内容盒结算，二维码用内边距缩小码面、露出元素背景色。
+ * checkboxLabel 复合模式另有「有标签才显示」的额外门禁，由属性台调用方自行判断。
+ */
+const CONTENT_PADDING_TYPES: ReadonlySet<string> = new Set(['text', 'longText', 'checkboxLabel', 'qrcode'])
+
+/** 该元素类型是否消费内容内边距 */
+export function acceptsContentPadding(type: string | undefined): boolean {
+  return type !== undefined && CONTENT_PADDING_TYPES.has(type)
+}
+
 /** 四边内边距；未设 / 负数 / 非有限数一律按 0 */
 export function resolveContentPadding(o: ContentPaddingFields | undefined): ContentPadding {
   return {

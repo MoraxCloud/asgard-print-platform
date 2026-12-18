@@ -321,6 +321,7 @@ export const DYNAMIC_OPTION_KEYS = [
   'textDecoration', 'src', 'formatter', 'checked', 'rotate',
   'textType', 'barcodeType', 'barWidth', 'barQuietZone', 'barHeight', 'barAutoWidth',
   'showBarcodeText', 'printerDpi', 'qrCodeLevel', 'qrQuietZone',
+  'qrForegroundColor', 'qrShowText', 'qrTextPosition',
   'fit', 'objectPosition', 'fitScale', 'maxWidth', 'maxHeight', 'hideTitle',
   'longTextIndent', 'tableDefaultFontSize', 'tableDefaultFontFamily',
   'tableDefaultColor', 'tableDefaultPadding', 'tableDefaultBorders',
@@ -425,6 +426,15 @@ export interface ElementOptions {
    * 值越大码面在框内占比越小（21 模块时：0→100%、2→84%、4→72.4%）。
    */
   qrQuietZone?: number
+  /**
+   * 二维码前景色（模块与码值文本颜色），仅独立 qrcode 元素消费；缺省/非法回退 #000。
+   * 反色码（浅模块 + 深底）不在 ISO/IEC 18004 推荐对比方向上，部分扫描枪不识别，需实机验证。
+   */
+  qrForegroundColor?: string
+  /** 二维码是否显示码值文本，仅独立 qrcode 元素消费；缺省不显示（存量出纸不变） */
+  qrShowText?: boolean
+  /** 二维码码值文本位置：top（缺省）/ bottom，仅 qrShowText 时消费 */
+  qrTextPosition?: 'top' | 'bottom'
   src?: string
   /** 内容缩放模式（image/qrcode）：contain | cover | fill | none | scale-down。条形码不接受拉伸——尺寸已由结算确定 */
   fit?: string

@@ -15,9 +15,11 @@ import {
   BARCODE_MARGIN_BOTTOM_MODULES,
   BARCODE_TEXT_FONT_SIZE_MODULES,
   QR_DEFAULT_QUIET_MODULES,
+  QR_FOREGROUND_COLOR_DEFAULT,
   barcodeQuietZoneModules,
   barcodeUnitsPerModule,
   layoutBarcodeSize,
+  resolveQrForegroundColor,
 } from '../render/barcode-dot.js'
 import type { CodeRenderer, CodeRenderOptions } from '../render/types.js'
 
@@ -89,7 +91,7 @@ function qrQuietModules(value?: number): number {
     : QR_DEFAULT_QUIET_MODULES
 }
 
-/** 二维码：QRCode.create 同步取模块矩阵，拼接 SVG（静区按 qrQuietZone，缺省 0 模块＝铺满） */
+/** 二维码：QRCode.create 同步取模块矩阵，拼接 SVG（静区按 qrQuietZone，缺省 0 模块＝铺满；前景色缺省/非法回退黑） */
 function renderQrSvg(value: string, opts: CodeRenderOptions): string {
   const level = (opts.qrCodeLevel ?? 'M').toUpperCase()
   const qr = QRCode.create(value, {
@@ -100,11 +102,12 @@ function renderQrSvg(value: string, opts: CodeRenderOptions): string {
   const dot = 4
   const quiet = qrQuietModules(opts.qrQuietZone) * dot
   const dim = size * dot + quiet * 2
+  const fg = resolveQrForegroundColor(opts.qrForegroundColor) ?? QR_FOREGROUND_COLOR_DEFAULT
   let rects = ''
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       if (modules.get(x, y)) {
-        rects += `<rect x="${quiet + x * dot}" y="${quiet + y * dot}" width="${dot}" height="${dot}" fill="#000"/>`
+        rects += `<rect x="${quiet + x * dot}" y="${quiet + y * dot}" width="${dot}" height="${dot}" fill="${fg}"/>`
       }
     }
   }

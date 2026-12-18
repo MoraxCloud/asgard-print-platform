@@ -255,6 +255,8 @@ export interface CodeRenderOptions {
   qrCodeLevel?: string
   /** 二维码静区（白边）宽度，单位「模块」，仅 qrcode 类型使用；缺省 0 = 无白边，码面即整张图 */
   qrQuietZone?: number
+  /** 二维码前景色（模块颜色），仅 qrcode 类型使用；缺省/非法回退 #000 */
+  qrForegroundColor?: string
   /** 条形码静区（左右白边）宽度，单位「模块」，仅 barcode 类型使用；缺省 10（= 一维码码制要求下限），0 = 不留白边 */
   barQuietZone?: number
   /**
