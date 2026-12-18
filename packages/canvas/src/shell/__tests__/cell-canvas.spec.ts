@@ -77,7 +77,11 @@ async function doubleClickCell(root: ShadowRoot, cellId: string, x: number, y: n
   await frame()
 }
 
-beforeEach(stubStorage)
+beforeEach(() => {
+  stubStorage()
+  // happy-dom 未实现 alert：非法落点回落顶层时 store 会提示，测试只需记录不中断
+  Object.defineProperty(window, 'alert', { configurable: true, value: () => {} })
+})
 afterEach(() => document.body.replaceChildren())
 
 describe('区块小画布浮层', () => {
@@ -94,20 +98,18 @@ describe('区块小画布浮层', () => {
     return { root, store, cell, child }
   }
 
-  it('双击区块打开悬浮小画布，展示子元素与关闭按钮', async () => {
+  it('双击区块就地进入，子元素在主画布展示且出现下钻导航条', async () => {
     const { root, child } = await openCellWithChild()
-    const overlay = root.querySelector<HTMLElement>('.cell-canvas-overlay')
-    expect(overlay).not.toBeNull()
-    const surface = overlay!.querySelector<HTMLElement>('[data-cell-canvas-surface]')!
-    expect(surface).not.toBeNull()
-    expect(Number(surface.dataset.cellCanvasScale)).toBeGreaterThan(0)
-    const nested = surface.querySelector<HTMLElement>(`[data-el-id="${child.id}"]`)
+    expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
+    const bar = root.querySelector<HTMLElement>('.canvas-drill-bar')
+    expect(bar).not.toBeNull()
+    expect(bar!.querySelectorAll('.canvas-drill-actions .pd-icon-btn')).toHaveLength(2)
+    const nested = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${child.id}"]`)
     expect(nested).not.toBeNull()
     expect(parseFloat(nested!.style.left)).toBeCloseTo(10, 5)
-    expect(overlay!.querySelector('.cell-canvas-dialog .pd-close')).not.toBeNull()
   })
 
-  it('单击区块不打开小画布', async () => {
+  it('单击区块只选中，不进入容器', async () => {
     const { root, store } = await mountDesigner()
     const cell = store.addElement('cell' as ElementType, { left: 10, top: 10, width: 60, height: 30 })
     store.emit()
@@ -118,58 +120,60 @@ describe('区块小画布浮层', () => {
     await frame()
     await frame()
     expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
+    expect(root.querySelector('.canvas-drill-bar')).toBeNull()
+    expect(store.selectedIds.has(cell.id)).toBe(true)
   })
 
-  it('打开后选中项只在浮层内体现，主画布不显示选中态', async () => {
-    const { root, store, child } = await openCellWithChild()
-    expect([...store.selectedIds]).toEqual([])
-    expect(store.nestedSelection).toBeNull()
-    // 在浮层中单击子元素
-    const surface = root.querySelector<HTMLElement>('[data-cell-canvas-surface]')!
-    const nested = surface.querySelector<HTMLElement>(`[data-el-id="${child.id}"]`)!
+  it('进入后单击子元素在主画布高亮，根祖先保留 selectedIds', async () => {
+    const { root, store, cell, child } = await openCellWithChild()
+    expect([...store.selectedIds]).toEqual([cell.id])
+    expect(store.nestedSelection).not.toBeNull()
+    // 在当前层单击子元素
+    const nested = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${child.id}"]`)!
     nested.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 50, clientY: 50 }))
     window.dispatchEvent(new MouseEvent('mouseup', { button: 0, clientX: 50, clientY: 50 }))
     await frame()
     await frame()
     expect(store.nestedSelection).not.toBeNull()
-    expect(root.querySelector('.canvas-area .print-element.selected')).toBeNull()
-    const mini = root.querySelector<HTMLElement>('[data-cell-canvas-surface]')!
-      .querySelector<HTMLElement>(`[data-el-id="${child.id}"]`)!
-    expect(mini.classList.contains('selected')).toBe(true)
+    expect(store.selectedIds.has(cell.id)).toBe(true)
+    const painted = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${child.id}"]`)!
+    expect(painted.classList.contains('selected')).toBe(true)
   })
 
-  it('点击关闭按钮手动关闭浮层', async () => {
-    const { root } = await openCellWithChild()
-    root.querySelector<HTMLElement>('.cell-canvas-dialog .pd-close')!.click()
+  it('点击导航条退出按钮结束就地编辑', async () => {
+    const { root, store } = await openCellWithChild()
+    const buttons = root.querySelectorAll<HTMLElement>('.canvas-drill-actions .pd-icon-btn')
+    buttons[buttons.length - 1]!.click()
     await frame()
-    expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
+    await frame()
+    expect(root.querySelector('.canvas-drill-bar')).toBeNull()
+    expect(store.nestedSelection).toBeNull()
   })
 
-  it('空区块打开显示拖入提示', async () => {
+  it('空区块进入后子元素列表显示空态提示', async () => {
     const { root, store } = await mountDesigner()
     const cell = store.addElement('cell' as ElementType, { left: 10, top: 10, width: 60, height: 30 })
     store.emit()
     await frame()
     await doubleClickCell(root, cell.id, 50, 50)
-    const hint = root.querySelector<HTMLElement>('.cell-canvas-hint')
-    expect(hint).not.toBeNull()
-    expect((hint!.textContent ?? '').trim().length).toBeGreaterThan(0)
+    expect(root.querySelector('.canvas-drill-bar')).not.toBeNull()
+    expect(root.querySelector('.container-child-row')).toBeNull()
+    expect(root.querySelector('.property-panel')?.textContent).toContain('暂无子元素')
   })
 
-  it('小画布内落点加入区块，越界落点被拒绝', async () => {
+  it('主画布落点直接加入区块：非法子级拒绝，合法子级按落点摆放', async () => {
     const { root, store, cell, child } = await openCellWithChild()
-    const surface = root.querySelector<HTMLElement>('[data-cell-canvas-surface]')!
-    const scale = Number(surface.dataset.cellCanvasScale)
-    const pxPerMm = scale * mmToPx(1)
-    Object.defineProperty(surface, 'getBoundingClientRect', {
+    const node = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${cell.id}"]`)!
+    const pxPerMm = mmToPx(1) * (store.scale / 100)
+    Object.defineProperty(node, 'getBoundingClientRect', {
       configurable: true,
       value: () => rectOf(pxPerMm * 100, pxPerMm * 50),
     })
-    // 越界：不加入
-    surface.dispatchEvent(dropEvent({ elementType: 'text', clientX: pxPerMm * 200, clientY: pxPerMm * 10 }))
+    // 非法子级（表格不能进区块）：不加入
+    node.dispatchEvent(dropEvent({ elementType: 'table', clientX: pxPerMm * 12, clientY: pxPerMm * 8 }))
     expect(cellChildren(store, cell.id)).toHaveLength(1)
-    // 画布内：按落点（12,8）加入
-    surface.dispatchEvent(dropEvent({ elementType: 'text', clientX: 12 * pxPerMm, clientY: 8 * pxPerMm }))
+    // 合法：按落点（12,8）加入
+    node.dispatchEvent(dropEvent({ elementType: 'text', clientX: 12 * pxPerMm, clientY: 8 * pxPerMm }))
     const children = cellChildren(store, cell.id)
     expect(children).toHaveLength(2)
     expect(children[1]!.id).not.toBe(child.id)
@@ -177,25 +181,23 @@ describe('区块小画布浮层', () => {
     expect(children[1]!.options.top).toBeCloseTo(8, 5)
   })
 
-  it('主画布直接拖到区块上不再加入子元素', async () => {
+  it('主画布直接拖到区块上加入子元素（就地编辑口径）', async () => {
     const { root, store } = await mountDesigner()
     const cell = store.addElement('cell' as ElementType, { left: 10, top: 10, width: 100, height: 50 })
     store.emit()
     await frame()
     const cellNode = root.querySelector<HTMLElement>(`[data-el-id="${cell.id}"]`)!
     cellNode.dispatchEvent(dropEvent({ elementType: 'text', clientX: 20, clientY: 20 }))
-    expect(cellChildren(store, cell.id)).toHaveLength(0)
+    expect(cellChildren(store, cell.id)).toHaveLength(1)
   })
 
-  it('小画布内拖动子元素按小画布缩放换算 mm 并写回区块', async () => {
+  it('就地编辑中拖动子元素按画布缩放换算 mm 并写回区块', async () => {
     const { root, store, cell, child } = await openCellWithChild()
-    const surface = root.querySelector<HTMLElement>('[data-cell-canvas-surface]')!
-    const scale = Number(surface.dataset.cellCanvasScale)
-    const nested = surface.querySelector<HTMLElement>(`[data-el-id="${child.id}"]`)!
+    const nested = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${child.id}"]`)!
     const key = elementPathKey({ rootId: cell.id, steps: [{ relation: 'children', id: child.id }] })
     expect(nested.dataset.elementPathKey).toBe(key)
     nested.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 50, clientY: 50 }))
-    const delta = 5 * scale * mmToPx(1)
+    const delta = 5 * mmToPx(1) * (store.scale / 100)
     window.dispatchEvent(new MouseEvent('mousemove', { clientX: 50 + delta, clientY: 50 + delta }))
     expect(store.nestedLiveOptions(key)!.left).toBeCloseTo(15, 5)
     expect(store.nestedLiveOptions(key)!.top).toBeCloseTo(10, 5)
@@ -206,7 +208,7 @@ describe('区块小画布浮层', () => {
     expect(childOptions.top).toBeCloseTo(10, 5)
   })
 
-  it('小画布选中子元素可通过属性台修改尺寸', async () => {
+  it('就地选中子元素可通过属性台修改尺寸', async () => {
     const { root, store, cell, child } = await openCellWithChild()
     const path: ElementPath = { rootId: cell.id, steps: [{ relation: 'children', id: child.id }] }
     store.setNestedSelection(path)
@@ -221,21 +223,19 @@ describe('区块小画布浮层', () => {
     expect(store.resolvePath(path)!.element.options.width).toBeCloseTo(30, 5)
   })
 
-  it('小画布内选中子元素可拖拽手柄调整大小', async () => {
+  it('就地选中子元素可拖拽手柄调整大小', async () => {
     const { root, store, cell, child } = await openCellWithChild()
     const path: ElementPath = { rootId: cell.id, steps: [{ relation: 'children', id: child.id }] }
     store.setNestedSelection(path)
     store.emit()
     await frame()
     await frame()
-    const surface = root.querySelector<HTMLElement>('[data-cell-canvas-surface]')!
-    const nested = surface.querySelector<HTMLElement>(`[data-el-id="${child.id}"]`)!
+    const nested = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${child.id}"]`)!
     const handle = nested.querySelector<HTMLElement>('.handle-se')
     expect(handle).not.toBeNull()
     const width0 = child.options.width!
     const height0 = child.options.height!
-    const scale = Number(surface.dataset.cellCanvasScale)
-    const pxPerMm = scale * mmToPx(1)
+    const pxPerMm = mmToPx(1) * (store.scale / 100)
     handle!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
     const dx = 10 * pxPerMm
     const dy = 5 * pxPerMm
@@ -306,17 +306,16 @@ describe('图层双击入口', () => {
     expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
   })
 
-  it('双击 div / cell 图层打开对应子布局画布', async () => {
+  it('双击 div / cell 图层就地进入容器', async () => {
     const { root, store } = await mountDesigner()
     const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 100, height: 50 })
     store.emit()
     await frame()
     await openLayersTab(root)
     await doubleTapLayer(root, div.id)
-    const overlay = root.querySelector<HTMLElement>('.cell-canvas-overlay')!
-    expect(overlay).not.toBeNull()
-    expect(overlay.dataset.cellCanvasKind).toBe('container')
-    expect(root.querySelector('[data-cell-canvas-surface]')!.getAttribute('data-container-type')).toBe('div')
+    expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
+    expect(root.querySelector('.canvas-drill-bar')).not.toBeNull()
+    expect(store.nestedSelection?.rootId).toBe(div.id)
   })
 
   it('双击锁定图层只选中不打开浮层', async () => {
@@ -329,6 +328,7 @@ describe('图层双击入口', () => {
     await doubleTapLayer(root, div.id)
     expect(store.selectedIds.has(div.id)).toBe(true)
     expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
+    expect(root.querySelector('.canvas-drill-bar')).toBeNull()
   })
 
   it('锁定表格双击不打开单元格选择面板', async () => {
@@ -503,11 +503,13 @@ describe('表格单元格选择面板与单元格子布局画布', () => {
     }
     try {
       const { root, store } = await mountDesigner()
-      const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 100, height: 50 })
-      store.emit()
+      const table = addTable(store)
       await frame()
       await openLayersTab(root)
-      await doubleTapLayer(root, div.id)
+      await doubleTapLayer(root, table.id)
+      root.querySelector<HTMLElement>('[data-cell-picker-cell="1-1"]')!.click()
+      await frame()
+      await frame()
       let overlay = root.querySelector<HTMLElement>('.cell-canvas-overlay')!
       expect(overlay).not.toBeNull()
       expect(overlay.style.left).toBe('20px')

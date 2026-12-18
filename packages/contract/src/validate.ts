@@ -3,6 +3,7 @@ import type { TemplateData, MultiPageTemplateData } from '@worm-print-platform/c
 import { getElementPluginKinds, getElementPluginById, getExportPluginById } from '@worm-print-platform/core/designer'
 import {
   canPlaceContainerChild, forEachNestedElement, getAllowedChildTypes, getAncestorContainerTypes,
+  MAX_TABLE_CELL_DIV_DEPTH,
   resolveElementPath,
   type ContainerHost, type ElementPath, type ElementPathStep, type TemplateInput,
 } from '@worm-print-platform/core'
@@ -323,12 +324,24 @@ function validateContainerSemantics(template: TemplateInput, issues: OptionIssue
 
     const host = nestedHost(template, path)
     if (!host) return
+    const ancestors = getAncestorContainerTypes(template, path)
     if (!type || !getAllowedChildTypes(host).includes(type)) {
       const code = host === 'div' ? 'div.invalid-child' : (host === 'cell' ? 'cell.container-child' : 'container.invalid-child')
       issues.push({ path: label, message: `[${code}] 嵌套层级不允许元素类型 ${type ?? '（未声明）'}`, level: 'error' })
-    } else if (!canPlaceContainerChild(host, type, getAncestorContainerTypes(template, path))) {
+    } else if (!canPlaceContainerChild(host, type, ancestors)) {
       const code = type === 'div' ? 'div.depth-exceeded' : 'cell.depth-exceeded'
-      issues.push({ path: label, message: `[${code}] 容器放置规则不满足（容器组合或深度超限）`, level: 'error' })
+      const ancestorDivCount = ancestors.filter(t => t === 'div').length
+      // 表格单元格内的第 2 层 div 是存量结构：继续可用，只提示收敛，不阻断加载与出纸
+      const legacyTableCellDiv = type === 'div'
+        && ancestors.includes('table')
+        && ancestorDivCount === MAX_TABLE_CELL_DIV_DEPTH
+      issues.push({
+        path: label,
+        message: legacyTableCellDiv
+          ? `[${code}] 表格单元格内新建仅允许 ${MAX_TABLE_CELL_DIV_DEPTH} 层布局容器；该模板为存量 ${ancestorDivCount + 1} 层结构，继续可用，建议后续收敛`
+          : `[${code}] 容器放置规则不满足（容器组合或深度超限）`,
+        level: legacyTableCellDiv ? 'warning' : 'error',
+      })
     }
     if (opts.fixed !== undefined || opts.groupId !== undefined || opts.repeatOnEveryPage !== undefined) {
       issues.push({ path: label, message: '嵌套元素不支持固定尺寸、分组或每页重复', level: 'error' })

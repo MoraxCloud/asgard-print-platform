@@ -231,6 +231,15 @@ export const BUILTIN_ELEMENT_CAPABILITIES: Readonly<Record<string, ElementCapabi
     zoneAllowed: true,
     rotationExcluded: true,
     acceptsElementBorder: true,
+    // 数据绑定统一走绑定注册表：属性台不再有绕过注册表的私有「数据源」裸输入
+    bindings: [{
+      targetPath: 'options.dataSource',
+      label: '数据源',
+      labelKey: 'containerProps.dataSource',
+      dataSource: 'main',
+      placeholder: '{animalTypesRow1}',
+      clearable: true,
+    }],
     defaultOptions: (): Partial<ElementOptions> => ({
       width: 80, height: 30,
       direction: 'row', columns: 0, gapX: 1, gapY: 0, wrap: true,

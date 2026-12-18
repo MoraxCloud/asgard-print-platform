@@ -65,12 +65,25 @@ describe('画布嵌套渲染', () => {
     expect(nested!.getAttribute('data-el-id')).toBe(t1.id)
   })
 
-  it('mousedown 嵌套节点写入 nestedSelection，根祖先仍在 selectedIds', async () => {
+  /** 就地层级模型：逐层双击进入容器后才能选中其内部子元素 */
+  async function drillInto(root: ShadowRoot, id: string) {
+    const node = root.querySelector<HTMLElement>(`[data-el-id="${id}"]`)!
+    for (let i = 0; i < 2; i++) {
+      node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 5, clientY: 5 }))
+      window.dispatchEvent(new MouseEvent('mouseup', { button: 0, clientX: 5, clientY: 5 }))
+    }
+    await frame()
+    await frame()
+  }
+
+  it('逐层下钻后 mousedown 嵌套节点写入 nestedSelection，根祖先仍在 selectedIds', async () => {
     const { root, store } = await mountDesigner()
-    const { l1, t1 } = buildNested(store)
+    const { l1, l2, t1 } = buildNested(store)
     store.selectOne(l1.id)
     store.emit()
     await frame()
+    await drillInto(root, l1.id)
+    await drillInto(root, l2.id)
     const nested = root.querySelector<HTMLElement>(`[data-el-id="${t1.id}"]`)!
     nested.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 5, clientY: 5 }))
     const last = store.nestedSelection?.steps.at(-1)
@@ -124,9 +137,11 @@ describe('画布嵌套渲染', () => {
 
   it('嵌套子元素可拖动：实时跟手并按路径提交一条历史', async () => {
     const { root, store } = await mountDesigner()
-    const { t1 } = buildNested(store)
+    const { l1, l2, t1 } = buildNested(store)
     store.emit()
     await frame()
+    await drillInto(root, l1.id)
+    await drillInto(root, l2.id)
     const nested = root.querySelector<HTMLElement>(`[data-el-id="${t1.id}"]`)!
     const key = nested.dataset.elementPathKey!
     nested.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 100, clientY: 100 }))

@@ -25,6 +25,7 @@ import {
   resolveCheckboxAutoWidthFixedMm,
 } from '@worm-print-platform/core'
 import type { BorderPreset, ElementBorderFieldKey, ElementBorderSide, ElementOptions, RuntimeElement } from '@worm-print-platform/core/designer'
+import type { ElementPath } from '@worm-print-platform/core'
 import { h } from '../core/h'
 import type { El } from '../core/h'
 import { iconSvg } from '../core/icons'
@@ -42,9 +43,11 @@ import { gateItem, renderPropertySearch } from './property-search'
 import { cropAnchorField } from './crop-anchor'
 import { group } from './prop-group'
 import { paginationGroup, tableCellGroup, tableRowGroup, tableSettingsGroup } from './table-props'
+import { containerChildrenGroup, containerDataGroup, tableCellContainerGroups } from './container-props'
 import { watermarkSection } from './watermark'
 import { parseDynamicRules, stringifyDynamicRules } from './dynamic-editor'
 import type { ShellCtx } from './controls'
+import type { DesignerStore } from '../core/store'
 
 /** 数字属性行：label + 步进框（undefined 透传给 stepper → 留空显示占位，与 Vue 3 轨的 v-model 未设置态一致） */
 function numField(_ctx: ShellCtx, label: string, value: number | undefined, onCommit: (v: number) => void,
@@ -154,6 +157,33 @@ const ELEMENT_BORDER_EDGES: { value: ElementBorderSide; labelKey: string }[] = [
   { value: 'top', labelKey: 'propertyPanel.k181' }, { value: 'right', labelKey: 'propertyPanel.k182' },
   { value: 'bottom', labelKey: 'propertyPanel.k183' }, { value: 'left', labelKey: 'propertyPanel.k184' },
 ]
+
+/** 容器路径：嵌套选中命中本元素时用嵌套路径，否则以元素自身为根。 */
+function containerPathFor(s: DesignerStore, el: RuntimeElement): ElementPath {
+  const nested = s.nestedSelection
+  if (nested && s.resolvePath(nested)?.element === el) return nested
+  return { rootId: el.id, steps: [] }
+}
+
+/** div / cell 共用的数据组与子元素组（div 的数据源绑定已在「内容」组里）。 */
+function containerGroups(ctx: ShellCtx, el: RuntimeElement, kind: 'div' | 'cell'): [El, El] {
+  const s = ctx.store
+  const path = containerPathFor(s, el)
+  const children = Array.isArray(el.options.children) ? el.options.children as RuntimeElement[] : []
+  return [
+    containerDataGroup(ctx, { kind, path, element: el }),
+    containerChildrenGroup(ctx, {
+      children,
+      childPath: child => ({ rootId: path.rootId, steps: [...path.steps, { relation: 'children', id: child.id }] }),
+      onSelect: (_child, childPath) => s.setNestedSelection(childPath),
+      onMove: (child, direction) => s.moveElementAtPath(
+        { rootId: path.rootId, steps: [...path.steps, { relation: 'children', id: child.id }] }, direction),
+      onRemove: (_child, childPath) => s.removeElementAtPath(childPath),
+      onToggleVisible: (child, childPath) => s.updateElementAtPath(
+        childPath, { visible: child.options.visible === false ? undefined : false }),
+    }),
+  ]
+}
 
 function elementPane(ctx: ShellCtx, el: RuntimeElement) {
   const s = ctx.store
@@ -471,7 +501,10 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
 
   if (cellSelected) {
     rows.push(tableRowGroup(ctx, el))
+    const cellGroups = tableCellContainerGroups(ctx, el, s.tableSelection!)
+    if (cellGroups) rows.push(cellGroups.data)
     rows.push(tableCellGroup(ctx, el))
+    if (cellGroups) rows.push(cellGroups.children)
   }
   if (isTable) {
     rows.push(tableSettingsGroup(ctx, el))
@@ -555,6 +588,9 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     const cols = typeof o.columns === 'number' && Number.isFinite(o.columns) ? Math.max(0, Math.floor(o.columns)) : 0
     const pagMode = o.paginationMode === 'dynamic' ? 'dynamic' : 'fixed'
     const overflowVal = o.overflow === 'visible' ? 'visible' : 'hidden'
+    // 统一容器组顺序：数据 → 排布 → 子元素（盒模型/边框由下方公共分组承接）
+    const [dataGroup, childrenGroup] = containerGroups(ctx, el, 'div')
+    rows.push(dataGroup)
     rows.push(group(ctx, 'div-layout', tr(ctx, 'containerProps.divGroup'), 'Layers', [
       h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
         selectField(ctx, tr(ctx, 'containerProps.paginationMode'), pagMode, [
@@ -583,16 +619,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
           value: typeof o.maxSpan === 'number' ? o.maxSpan : 2, min: 1, max: cols,
           onCommit: v => patch({ maxSpan: Math.min(cols, Math.max(1, Math.floor(v))) }),
         })) : '',
-        field(tr(ctx, 'containerProps.dataSource'), h('input', {
-          class: 'pd-input',
-          type: 'text',
-          value: String(o.dataSource ?? ''),
-          placeholder: tr(ctx, 'containerProps.dataSourcePlaceholder'),
-          onChange: (ev: Event) => {
-            const val = (ev.target as HTMLInputElement).value.trim()
-            patch({ dataSource: val || undefined })
-          },
-        })),
+        // 数据源不在此处：统一由绑定注册表驱动「内容」分组（div.bindings → options.dataSource）
         pagMode === 'fixed' ? field(tr(ctx, 'containerProps.fixedColumns'), stepper({
           value: typeof o.fixedColumns === 'number' ? o.fixedColumns : 0, min: 0, max: 20,
           onCommit: v => patch({ fixedColumns: Math.max(0, Math.floor(v)) }),
@@ -611,12 +638,15 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         ], v => patch({ overflow: v === 'visible' ? 'visible' : 'hidden' })),
       ].filter(Boolean)),
     ]))
+    rows.push(childrenGroup)
   }
 
   // 区块（cell）：内置最小布局块属性组
   if (type === 'cell') {
     const childLayout = o.childLayout === 'flow' ? 'flow' : 'absolute'
     const dir = o.direction === 'column' ? 'column' : 'row'
+    const [dataGroup, childrenGroup] = containerGroups(ctx, el, 'cell')
+    rows.push(dataGroup)
     rows.push(group(ctx, 'cell-layout', tr(ctx, 'containerProps.cellGroup'), 'Square', [
       h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
         selectField(ctx, tr(ctx, 'containerProps.childLayout'), childLayout, [
@@ -646,6 +676,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         })),
       ].filter(Boolean)),
     ]))
+    rows.push(childrenGroup)
   }
 
   /** 整圈四字段副本：预设与单边都在副本上改，再经 updateElement 收口（历史与重绘同一条路） */

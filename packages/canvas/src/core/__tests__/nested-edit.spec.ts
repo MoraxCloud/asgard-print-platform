@@ -41,6 +41,48 @@ describe('嵌套编辑', () => {
     expect(new Set(items.map(i => i.id)).size).toBe(2)
   })
 
+  it('moveElementAtPath 在同容器内换序且保留选中', () => {
+    const store = new DesignerStore()
+    const cell = store.addElement('cell' as ElementType, { left: 0, top: 0, width: 40, height: 20 })
+    const rootPath: ElementPath = { rootId: cell.id, steps: [] }
+    const a = store.addNestedElement(rootPath, { type: 'text' })!
+    const b = store.addNestedElement(rootPath, { type: 'text' })!
+    const bPath: ElementPath = { rootId: cell.id, steps: [{ relation: 'children', id: b.id }] }
+    store.setNestedSelection(bPath)
+    expect(store.moveElementAtPath(bPath, -1)).toBe(true)
+    expect(store.containerChildrenAt(rootPath)!.map(c => c.id)).toEqual([b.id, a.id])
+    expect(store.nestedSelection).toEqual(bPath)
+    store.undo()
+    expect(store.containerChildrenAt(rootPath)!.map(c => c.id)).toEqual([a.id, b.id])
+  })
+
+  it('addNestedElement 按 insertIndex 插入而不是恒追加', () => {
+    const store = new DesignerStore()
+    const cell = store.addElement('cell' as ElementType, { left: 0, top: 0, width: 40, height: 20 })
+    const rootPath: ElementPath = { rootId: cell.id, steps: [] }
+    const a = store.addNestedElement(rootPath, { type: 'text' })!
+    const c = store.addNestedElement(rootPath, { type: 'text' })!
+    const b = store.addNestedElement(rootPath, { type: 'text', insertIndex: 1 })!
+    expect(store.containerChildrenAt(rootPath)!.map(el => el.id)).toEqual([a.id, b.id, c.id])
+  })
+
+  it('removeElementAtPath 删除目标并把选中收回父级', () => {
+    const store = new DesignerStore()
+    const cell = store.addElement('cell' as ElementType, { left: 0, top: 0, width: 40, height: 20 })
+    const rootPath: ElementPath = { rootId: cell.id, steps: [] }
+    const a = store.addNestedElement(rootPath, { type: 'text' })!
+    const b = store.addNestedElement(rootPath, { type: 'text' })!
+    const bPath: ElementPath = { rootId: cell.id, steps: [{ relation: 'children', id: b.id }] }
+    store.setNestedSelection(bPath)
+    expect(store.removeElementAtPath(bPath)).toBe(true)
+    expect(store.containerChildrenAt(rootPath)!.map(c => c.id)).toEqual([a.id])
+    expect(store.resolvePath(bPath)).toBeNull()
+    expect(store.nestedSelection).toBeNull()
+    expect(store.selectedIds.has(cell.id)).toBe(true)
+    store.undo()
+    expect(store.resolvePath(bPath)).not.toBeNull()
+  })
+
   it('嵌套粘贴递归重生成子元素 id 并剥离单成员组身份', () => {
     const { store, l1Path, t1Path } = storeWithNested()
     const root = store.resolvePath(t1Path)!.element

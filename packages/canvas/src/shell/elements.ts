@@ -23,6 +23,7 @@ import {
   resolveCheckboxGeometry,
   resolveCheckboxLabelLayout,
   resolveCheckboxSvgSpec,
+  resolveContainerScope,
   resolveDesignChecked,
   CHECKBOX_LABEL_DEFAULT_VERTICAL_ALIGN,
 } from '@worm-print-platform/core/designer'
@@ -42,6 +43,7 @@ import {
   resolveTextAutoWidthFixedMm,
   resolveElementAutoWidthMm,
   elementPathKey,
+  isElementPathPrefix,
 } from '@worm-print-platform/core'
 import type { ElementPath, ElementPathStep, PrintFontDeclaration } from '@worm-print-platform/core'
 import { h } from '../core/h'
@@ -512,6 +514,45 @@ function nestedChildGroups(el: RuntimeElement): Array<{ relation: 'children'; li
   return Array.isArray(list) ? [{ relation: 'children', list: list as RuntimeElement[] }] : []
 }
 
+/** 循环预览的浅绑定：只求值展示类字段，克隆渲染，不写回 store。 */
+function bindPreviewSubtree(el: RuntimeElement, data: Record<string, unknown>): RuntimeElement {
+  const clone = JSON.parse(JSON.stringify(el)) as RuntimeElement
+  const walk = (node: RuntimeElement) => {
+    const o = node.options as unknown as Record<string, unknown>
+    for (const key of ['formatter', 'src'] as const) {
+      const raw = o[key]
+      if (typeof raw === 'string' && raw.includes('{')) o[key] = evaluateTemplate(raw, data)
+    }
+    if (typeof o.checked === 'string') {
+      try { o.checked = Boolean(safeEval(o.checked, data)) } catch { /* 预览求值失败保留原文 */ }
+    }
+    const children = o.children
+    if (Array.isArray(children)) for (const child of children) if (child && typeof child === 'object') walk(child as RuntimeElement)
+    const rows = o.tableRows as Array<{ cells?: Array<{ children?: RuntimeElement[] }> }> | undefined
+    for (const row of rows ?? []) for (const cell of row.cells ?? []) for (const child of cell.children ?? []) walk(child)
+  }
+  walk(clone)
+  return clone
+}
+
+/** 当前 div 的循环预览子元素：未选择预览项时返回模板本身。 */
+function previewLoopChildren(ctx: ShellCtx, el: RuntimeElement, path: ElementPath, list: RuntimeElement[]): RuntimeElement[] {
+  if (String(el.printElementType?.type ?? '') !== 'div') return list
+  const index = ctx.state.containerPreviewIndex?.get(el.id)
+  if (index === undefined) return list
+  const resolution = resolveContainerScope(
+    { elements: ctx.store.templateData.elements as RuntimeElement[] },
+    path,
+    ctx.host.designData?.[0] ?? DEFAULT_DEMO_DATA,
+    id => ctx.state.containerPreviewIndex?.get(id) ?? 0,
+  )
+  const array = resolution.ownSource?.value
+  if (!Array.isArray(array) || array.length === 0) return list
+  const record = array[Math.min(index, array.length - 1)]
+  const data = record && typeof record === 'object' && !Array.isArray(record) ? record as Record<string, unknown> : {}
+  return list.map(child => bindPreviewSubtree(child, data))
+}
+
 export function renderDesignElement(
   ctx: ShellCtx,
   el: RuntimeElement,
@@ -543,6 +584,13 @@ export function renderDesignElement(
   const pathKey = path ? elementPathKey(path) : undefined
   const pathSelected = !hideSelection && pathKey !== undefined && s.nestedSelection !== null
     && elementPathKey(s.nestedSelection) === pathKey
+  // 就地下钻：作用域容器描边、当前层子元素正常、更深层淡化（仍可点击，由选择规则钳到当前层）
+  const drill = ctx.drillPath ?? null
+  const drillKey = drill ? elementPathKey(drill) : null
+  const isDrillScope = drillKey !== null && pathKey === drillKey
+  const inDrillScope = drill !== null && path !== undefined && drillKey !== null
+    && isElementPathPrefix(drill, path)
+  const isDrillDimmed = inDrillScope && path !== undefined && path.steps.length - drill!.steps.length > 1
   const renderNested = path && display !== undefined
     ? (element: RuntimeElement, childPath: ElementPath) => {
       const steps = childPath.steps.slice(path.steps.length)
@@ -561,7 +609,7 @@ export function renderDesignElement(
   // 嵌套容器子元素：仅区块 children 递归渲染，坐标相对容器自身
   if (renderNested && path) {
     for (const { relation, list } of nestedChildGroups(previewEl)) {
-      for (const child of list) {
+      for (const child of previewLoopChildren(ctx, previewEl, path, list)) {
         children.push(renderNested(child, {
           rootId: path.rootId,
           steps: [...path.steps, { relation, id: child.id }],
@@ -593,6 +641,8 @@ export function renderDesignElement(
       `type-${el.printElementType.type}`,
       `zone-${zone}`,
       selected || pathSelected ? 'selected' : '',
+      isDrillScope ? 'is-drill-scope' : '',
+      isDrillDimmed ? 'is-drill-dimmed' : '',
       previewed ? 'previewed' : '',
       s.draggingIds.has(el.id) ? 'drag-ghost' : '',
       'design-mode',

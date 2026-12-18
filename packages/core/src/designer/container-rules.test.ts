@@ -7,8 +7,10 @@ import {
   MAX_DIV_DEPTH,
   MAX_CELL_DEPTH,
   MAX_SCHEMA_DEPTH,
+  MAX_TABLE_CELL_DIV_DEPTH,
   canPlaceContainerChild,
   divDepthExceeded,
+  tableCellDivDepthExceeded,
   cellDepthExceeded,
 } from './container-rules.js'
 
@@ -42,6 +44,21 @@ describe('container rules', () => {
     expect(canPlaceContainerChild('div', 'div', ['div', 'div'])).toBe(false)
     expect(canPlaceContainerChild('div', 'cell', ['div', 'div'])).toBe(true)
     expect(canPlaceContainerChild('div', 'text', ['div'])).toBe(false)
+  })
+
+  it('表格单元格内新建 div 只允许 1 层（存量 2 层由 contract 报 warning）', () => {
+    expect(MAX_TABLE_CELL_DIV_DEPTH).toBe(1)
+    expect(tableCellDivDepthExceeded(0)).toBe(false)
+    expect(tableCellDivDepthExceeded(1)).toBe(true)
+
+    // 第一个 div：允许
+    expect(canPlaceContainerChild('tableCell', 'div', ['table'])).toBe(true)
+    // 第二个 div（嵌在第一个 div 里）：设计器侧拒绝
+    expect(canPlaceContainerChild('div', 'div', ['table', 'div'])).toBe(false)
+    // div 内放 cell 不受影响
+    expect(canPlaceContainerChild('div', 'cell', ['table', 'div'])).toBe(true)
+    // 页面级 div 仍是 2 层上限，不被表格规则误伤
+    expect(canPlaceContainerChild('div', 'div', ['div'])).toBe(true)
   })
 
   it('cell 内禁止再嵌任何容器（div/cell/table）', () => {

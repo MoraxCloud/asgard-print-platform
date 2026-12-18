@@ -730,3 +730,95 @@ textarea.pd-input {
   color: var(--pd-text-muted);
 }
 
+
+/* 画布就地下钻：面包屑导航条 + 作用域描边 + 深层淡化 */
+.canvas-drill-bar {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10001;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 56px);
+  padding: 6px 10px;
+  border: 1px solid var(--pd-border-soft, #e9ecf2);
+  border-radius: 8px;
+  background: var(--pd-surface, #fff);
+  box-shadow: var(--pd-shadow-md, 0 10px 28px rgba(15, 23, 42, .12));
+}
+.canvas-drill-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+.canvas-drill-crumb {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  color: var(--pd-text-muted, #666);
+  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 140px;
+}
+.canvas-drill-crumb:hover {
+  color: var(--pd-accent, #165dff);
+}
+.canvas-drill-current {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pd-text, #333);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 160px;
+}
+.canvas-drill-sep {
+  color: var(--pd-text-muted, #999);
+  font-size: 12px;
+}
+.canvas-drill-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.canvas-drill-zoom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--pd-text-muted, #666);
+}
+.canvas-drill-zoom .pd-select {
+  height: 24px;
+  padding: 0 4px;
+}
+.print-element.is-drill-scope {
+  outline: 1px dashed var(--pd-accent, #165dff);
+  outline-offset: 2px;
+}
+.print-element.is-drill-dimmed {
+  opacity: .4;
+}
+
+/* 拖拽落点：容器高亮 + 主轴插入线 */
+.print-element.drop-target,
+[data-element-path-key].drop-target {
+  outline: 1px dashed var(--pd-accent, #165dff);
+  outline-offset: 2px;
+}
+.drop-insert-line {
+  position: absolute;
+  z-index: 10000;
+  pointer-events: none;
+  background: var(--pd-accent, #165dff);
+  border-radius: 1px;
+  box-shadow: 0 0 0 1px rgba(22, 93, 255, .25);
+}

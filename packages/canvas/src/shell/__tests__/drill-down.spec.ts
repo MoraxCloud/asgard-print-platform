@@ -1,0 +1,140 @@
+// @vitest-environment happy-dom
+// 画布就地下钻：层级选择、双击进入、Esc 上行、面包屑与缩放跟随配置。
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { elementPathKey } from '@worm-print-platform/core'
+import type { ElementPath } from '@worm-print-platform/core'
+import type { ElementType } from '@worm-print-platform/core/designer'
+import { DesignerStore } from '../../core/store'
+import { PrintDesignerElement, definePrintDesigner } from '../../print-designer'
+
+function stubStorage() {
+  const map = new Map<string, string>()
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (k: string) => (map.has(k) ? map.get(k)! : null),
+      setItem: (k: string, v: string) => { map.set(k, String(v)) },
+      removeItem: (k: string) => { map.delete(k) },
+      clear: () => map.clear(),
+    },
+  })
+}
+
+function frame() {
+  return new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+}
+
+async function mountDesigner() {
+  definePrintDesigner()
+  const host = document.createElement('div')
+  document.body.replaceChildren(host)
+  const el = document.createElement('print-designer') as PrintDesignerElement
+  host.appendChild(el)
+  const store = (el as unknown as { store: DesignerStore }).store
+  await frame()
+  return { root: el.shadowRoot!, store, host, el }
+}
+
+function mouseDown(root: ShadowRoot, id: string, x = 100, y = 100) {
+  const node = root.querySelector<HTMLElement>(`[data-el-id="${id}"]`)
+  if (!node) throw new Error(`元素节点不存在: ${id}`)
+  node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: x, clientY: y }))
+  window.dispatchEvent(new MouseEvent('mouseup', { button: 0, clientX: x, clientY: y }))
+}
+
+async function doubleClick(root: ShadowRoot, id: string, x = 100, y = 100) {
+  mouseDown(root, id, x, y)
+  mouseDown(root, id, x, y)
+  await frame()
+  await frame()
+}
+
+function pressKey(key: string) {
+  document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+}
+
+beforeEach(stubStorage)
+afterEach(() => document.body.replaceChildren())
+
+describe('画布就地下钻', () => {
+  async function setupNested() {
+    const { root, store } = await mountDesigner()
+    const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 100, height: 50 })
+    const divPath: ElementPath = { rootId: div.id, steps: [] }
+    const cell = store.addNestedElement(divPath, { type: 'cell' as never })!
+    const text = store.addNestedElement({ rootId: div.id, steps: [{ relation: 'children', id: cell.id }] }, { type: 'text' })!
+    store.selectOne(div.id)
+    await frame()
+    return { root, store, div, cell, text, divPath, cellPath: { rootId: div.id, steps: [{ relation: 'children', id: cell.id }] } as ElementPath, textPath: { rootId: div.id, steps: [{ relation: 'children', id: cell.id }, { relation: 'children', id: text.id }] } as ElementPath }
+  }
+
+  it('页面层级单击深层元素只选顶层容器', async () => {
+    const { root, store, div, text } = await setupNested()
+    mouseDown(root, text.id)
+    expect(store.nestedSelection).toBeNull()
+    expect([...store.selectedIds]).toEqual([div.id])
+  })
+
+  it('双击容器就地进入，不打开浮层，并出现面包屑', async () => {
+    const { root, store, div, divPath } = await setupNested()
+    await doubleClick(root, div.id)
+    expect(store.nestedSelection && elementPathKey(store.nestedSelection)).toBe(elementPathKey(divPath))
+    expect(root.querySelector('.canvas-drill-bar')).not.toBeNull()
+    expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
+    expect(root.querySelector('.canvas-drill-crumbs')?.textContent).toContain('布局容器')
+  })
+
+  it('进入后单击直接子级可选中，再双击子容器继续下钻', async () => {
+    const { root, store, div, cell, cellPath } = await setupNested()
+    await doubleClick(root, div.id)
+    mouseDown(root, cell.id)
+    expect(store.nestedSelection && elementPathKey(store.nestedSelection)).toBe(elementPathKey(cellPath))
+    await doubleClick(root, cell.id)
+    expect(store.nestedSelection && elementPathKey(store.nestedSelection)).toBe(elementPathKey(cellPath))
+    const crumbs = root.querySelector('.canvas-drill-crumbs')?.textContent ?? ''
+    expect(crumbs).toContain('布局容器')
+    expect(crumbs).toContain('区块')
+  })
+
+  it('Esc 逐级上行，最后退出容器编辑', async () => {
+    const { root, store, div, divPath } = await setupNested()
+    await doubleClick(root, div.id)
+    expect(store.nestedSelection && elementPathKey(store.nestedSelection)).toBe(elementPathKey(divPath))
+    pressKey('Escape')
+    await frame()
+    await frame()
+    expect(root.querySelector('.canvas-drill-bar')).toBeNull()
+    expect([...store.selectedIds]).toEqual([div.id])
+  })
+
+  it('循环预览选择后画布按所选记录绑定子元素', async () => {
+    const { root, store } = await mountDesigner()
+    const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 100, height: 50, dataSource: 'goods' })
+    const divPath: ElementPath = { rootId: div.id, steps: [] }
+    const cell = store.addNestedElement(divPath, { type: 'cell' as never })!
+    const text = store.addNestedElement({ rootId: div.id, steps: [{ relation: 'children', id: cell.id }] }, { type: 'text' })!
+    text.options.formatter = '{name}'
+    store.selectOne(div.id)
+    await frame()
+    const select = [...root.querySelectorAll<HTMLSelectElement>('.property-panel select')]
+      .find(item => item.querySelector('option[value="1"]'))!
+    expect(select).toBeDefined()
+    select.value = '1'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    await frame()
+    await frame()
+    const painted = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${text.id}"]`)
+    expect(painted?.textContent).toContain('不锈钢螺母 M10')
+  })
+
+  it('缩放跟随配置写入 localStorage 并回显', async () => {
+    const { root, div } = await setupNested()
+    await doubleClick(root, div.id)
+    const select = root.querySelector<HTMLSelectElement>('.canvas-drill-zoom select')!
+    select.value = 'off'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    await frame()
+    expect(window.localStorage.getItem('container-drill-zoom')).toBe('off')
+    expect(root.querySelector<HTMLSelectElement>('.canvas-drill-zoom select')!.value).toBe('off')
+  })
+})

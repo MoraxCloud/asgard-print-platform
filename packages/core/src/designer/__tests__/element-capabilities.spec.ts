@@ -41,6 +41,10 @@ describe('元素能力位注册表：内置基线', () => {
     expect(acceptsElementBorder('text')).toBe(true)
     expect(acceptsElementBorder('rect')).toBe(false)
     expect(ELEMENT_BINDING_REGISTRY['longText']).toHaveLength(2)
+    // 布局容器的数据源绑定进注册表：与叶子共用同一套描述符与控件
+    expect(ELEMENT_BINDING_REGISTRY['div']).toEqual([
+      expect.objectContaining({ targetPath: 'options.dataSource', dataSource: 'main' }),
+    ])
     expect(createDefaultOptions('text')).toMatchObject({ fontSize: 12, textAlign: 'left', height: 5.3 })
     expect(createRuntimeElement('qrcode').printElementType.title).toBe('二维码')
   })

@@ -80,6 +80,7 @@ export * from './utils/field-groups.js'
 // 复制文本到系统剪贴板：素材台字段单击复制、表达式弹窗字段复制按钮共用（浏览器环境专用）
 export * from './utils/clipboard.js'
 export * from './utils/binding-registry.js'
+export * from './utils/container-scope.js'
 export * from './utils/demo-data.js'
 export * from './utils/engine.js'
 export * from './utils/expression-eval.js'

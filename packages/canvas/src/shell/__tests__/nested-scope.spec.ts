@@ -136,7 +136,7 @@ describe('嵌套作用域 P1', () => {
     await frame()
 
     const text = root.querySelector('.prop-scope-path')?.textContent ?? ''
-    expect(root.querySelector('.cell-canvas-overlay')).not.toBeNull()
+    expect(root.querySelector('.canvas-drill-bar')).not.toBeNull()
     expect(text).toContain('区块')
     expect(text).not.toContain('文本')
 
@@ -144,7 +144,7 @@ describe('嵌套作用域 P1', () => {
       .dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await frame()
     await frame()
-    expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
+    expect(root.querySelector('.canvas-drill-bar')).toBeNull()
   })
 
   it('图层树自动展开并定位当前嵌套层', async () => {
@@ -288,7 +288,7 @@ describe('嵌套作用域 P1', () => {
     expect(elementPathKey(store.nestedSelection!)).toBe(elementPathKey(pathB))
   })
 
-  it('Backspace：选中子元素时删除，选中作用域自身时关闭浮层', async () => {
+  it('Backspace：选中子元素时删除，选中作用域自身时退出容器编辑', async () => {
     const { root, store, cell, childPath } = await openCellWithChild()
     expect(cellChildren(store, cell.id)).toHaveLength(1)
 
@@ -297,12 +297,12 @@ describe('嵌套作用域 P1', () => {
     pressKey('Backspace')
     await frame()
     expect(cellChildren(store, cell.id)).toHaveLength(0)
-    expect(root.querySelector('.cell-canvas-overlay')).not.toBeNull()
+    expect(root.querySelector('.canvas-drill-bar')).not.toBeNull()
 
     store.setNestedSelection({ rootId: cell.id, steps: [] })
     await frame()
     pressKey('Backspace')
     await frame()
-    expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
+    expect(root.querySelector('.canvas-drill-bar')).toBeNull()
   })
 })

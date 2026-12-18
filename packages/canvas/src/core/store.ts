@@ -282,6 +282,9 @@ export class DesignerStore {
    */
   onSelectionChanged?: () => void
   private setSelection(ids: Set<string>) {
+    // 顶层选中与嵌套/单元格选中互斥：否则 selectedIds 指向根、resolveSelection 仍返回旧嵌套目标
+    this.nestedSelection = null
+    this.tableSelection = null
     this.selectedIds = ids
     this.onSelectionChanged?.()
     this.emit(false)
@@ -368,7 +371,7 @@ export class DesignerStore {
    */
   addNestedElement(
     path: ElementPath,
-    input: { type?: Parameters<typeof createRuntimeElement>[0]; field?: PrintBusinessField; asLabel?: boolean; dropPoint?: PaperPoint; localDropPoint?: PaperPoint },
+    input: { type?: Parameters<typeof createRuntimeElement>[0]; field?: PrintBusinessField; asLabel?: boolean; dropPoint?: PaperPoint; localDropPoint?: PaperPoint; insertIndex?: number },
   ): RuntimeElement | null {
     const last = path.steps[path.steps.length - 1]
     const cellScope = last?.relation === 'cell'
@@ -466,7 +469,11 @@ export class DesignerStore {
       ;(listOwner as Record<string, unknown>)[relation] = list
     }
     this.recordHistory()
-    list.push(el)
+    // 流式容器按落点插入；未给下标或绝对定位容器保持追加
+    const insertAt = typeof input.insertIndex === 'number' && Number.isFinite(input.insertIndex)
+      ? Math.max(0, Math.min(Math.floor(input.insertIndex), list.length))
+      : list.length
+    list.splice(insertAt, 0, el)
     childPath.steps[childPath.steps.length - 1] = { relation, id: el.id }
     this.setNestedSelection(childPath)
     this.emit()
@@ -551,6 +558,24 @@ export class DesignerStore {
     ) ?? null
   }
 
+  /**
+   * 容器自身的子元素列表（path 指向容器，而不是某个子元素）：
+   * 支持 div / cell 的 options.children 与表格单元格 children 两种存储位置。
+   */
+  containerChildrenAt(path: ElementPath): RuntimeElement[] | null {
+    const last = path.steps[path.steps.length - 1]
+    if (last?.relation === 'cell') {
+      const table = this.resolvePrefix(path, path.steps.length - 1)
+      const cell = table?.options.tableRows?.[last.row]?.cells?.[last.column]
+      if (!cell) return null
+      return Array.isArray(cell.children) ? cell.children as RuntimeElement[] : []
+    }
+    const el = this.resolvePath(path)?.element
+    if (!el) return null
+    const list = (el.options as unknown as Record<string, unknown>).children
+    return Array.isArray(list) ? list as RuntimeElement[] : []
+  }
+
   /** 路径最后一步所在的容器数组（区块 children 或表格单元格 children） */
   private containerListOf(path: ElementPath): unknown[] | null {
     const last = path.steps[path.steps.length - 1]
@@ -587,6 +612,43 @@ export class DesignerStore {
       .filter((e) => !this.selectedIds.has(e.id))
     this.selectedIds = new Set()
     this.emit()
+  }
+
+  /** 路径目标在父容器数组中的位置（div/cell/表格单元格 children 通用） */
+  private listEntryOf(path: ElementPath): { list: unknown[]; index: number } | null {
+    const last = path.steps[path.steps.length - 1]
+    if (!last || last.relation === 'cell') return null
+    const list = this.containerListOf(path)
+    if (!list) return null
+    const index = list.findIndex(item => (item as RuntimeElement).id === last.id)
+    return index >= 0 ? { list, index } : null
+  }
+
+  /** 从容器移出子元素：删除后选中收回父级（父级是页面根时回到根元素） */
+  removeElementAtPath(path: ElementPath): boolean {
+    const entry = this.listEntryOf(path)
+    if (!entry) return false
+    this.recordHistory()
+    entry.list.splice(entry.index, 1)
+    const parent: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, -1) }
+    this.nestedSelection = null
+    this.selectedIds = new Set([path.rootId])
+    if (parent.steps.length) this.setNestedSelection(parent)
+    else this.emit()
+    return true
+  }
+
+  /** 同容器内上移/下移子元素（保留当前嵌套选中） */
+  moveElementAtPath(path: ElementPath, direction: 1 | -1): boolean {
+    const entry = this.listEntryOf(path)
+    if (!entry) return false
+    const next = entry.index + direction
+    if (next < 0 || next >= entry.list.length) return false
+    this.recordHistory()
+    const [item] = entry.list.splice(entry.index, 1)
+    entry.list.splice(next, 0, item)
+    this.emit()
+    return true
   }
 
   /** 拖拽/缩放过程中的实时值：只进 live 层，不落历史也不触发全量重渲染 */

@@ -42,6 +42,8 @@ export interface ShellState {
   propSearch?: string
   /** 展开中的字体下拉：整体重绘模型下必须外置，否则 repaint() 会让候选列表闪断 */
   fontOpen?: { id: string; query: string; highlighted: number } | null
+  /** 容器循环预览下标（元素 id → 记录下标）；缺省 0，属性台与画布共用 */
+  containerPreviewIndex?: Map<string, number>
 }
 
 /** 外壳渲染上下文：工具栏动作以 fire(name, arg) 上报，由自定义元素分发 */
@@ -66,6 +68,8 @@ export interface ShellCtx {
   canvasAreaRect?: () => { left: number; top: number; width: number; height: number } | null
   /** 子布局浮层的当前作用域路径：未打开时为 null（属性台横幅只读感知） */
   scopePath?: ElementPath | null
+  /** 就地层级下钻的当前作用域；null = 页面层级（元素渲染据此高亮/淡化） */
+  drillPath?: ElementPath | null
   /** 宿主注入能力（图片上传、设计背景上传、字体清单），未注入时相关入口置灰 */
   host: {
     uploadImage?: (file: File) => Promise<string>

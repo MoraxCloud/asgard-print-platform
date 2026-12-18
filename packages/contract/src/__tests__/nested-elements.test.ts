@@ -22,7 +22,7 @@ describe('嵌套元素 schema', () => {
     expect(elementTypeSchema.options).not.toContain('recordList')
   })
 
-  it('采样登记 4 层合法路径：tableCell → div → div → cell → checkboxLabel 通过 schema 与语义校验', () => {
+  it('采样登记 4 层存量路径：tableCell → div → div → cell → checkboxLabel 可加载，第 2 层 div 只报 warning', () => {
     const t = page([el('tb', 'table', {
       tableColWidths: [80],
       tableRows: [{
@@ -42,8 +42,9 @@ describe('嵌套元素 schema', () => {
       }],
     })])
     expect(templateDataSchema.safeParse(t).success).toBe(true)
-    const errs = validateTemplateJson(t).issues.filter(i => i.level === 'error')
-    expect(errs).toHaveLength(0)
+    const issues = validateTemplateJson(t).issues
+    expect(issues.filter(i => i.level === 'error')).toHaveLength(0)
+    expect(issues.some(i => i.level === 'warning' && i.message.includes('div.depth-exceeded'))).toBe(true)
   })
 
   it('cell 拥有叶子 children 合法', () => {
@@ -77,6 +78,16 @@ describe('嵌套容器语义校验', () => {
       children: [el('d2', 'div', {
         children: [el('d3', 'div', { children: [] })],
       })],
+    })])
+    expect(errs(t).some((m) => m.includes('div.depth-exceeded'))).toBe(true)
+  })
+
+  it('表格单元格内第 3 层 div 仍报 div.depth-exceeded error', () => {
+    const t = page([el('tb', 'table', {
+      tableColWidths: [80],
+      tableRows: [{ id: 'r1', type: 'header', height: 20, cells: [{ id: 'c1', formatter: '', children: [
+        el('d1', 'div', { children: [el('d2', 'div', { children: [el('d3', 'div', { children: [] })] })] }),
+      ] }] }],
     })])
     expect(errs(t).some((m) => m.includes('div.depth-exceeded'))).toBe(true)
   })
