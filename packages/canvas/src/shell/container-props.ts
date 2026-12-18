@@ -22,6 +22,8 @@ export interface ContainerDataInput {
   element: RuntimeElement
   /** 表格单元格选区的实际单元格（仅 tableCell） */
   selection?: TableSelection
+  /** 预览数据根：表格单元格传所在行数据，其余缺省取宿主设计数据 */
+  dataRoot?: Record<string, unknown>
 }
 
 function elementTypeOf(el: RuntimeElement | undefined | null): string {
@@ -49,7 +51,7 @@ function resolveScope(ctx: ShellCtx, input: ContainerDataInput): ContainerScopeR
   return resolveContainerScope(
     { elements: ctx.store.templateData.elements as RuntimeElement[] },
     input.path,
-    designDataRoot(ctx),
+    input.dataRoot ?? designDataRoot(ctx),
     id => previewIndexOf(ctx, id),
   )
 }
@@ -181,6 +183,17 @@ export function containerChildrenGroup(ctx: ShellCtx, adapter: ContainerChildren
   ])
 }
 
+/** 表格单元格的预览数据根：数据/网格行取列表首条记录，其余行取整份设计数据。 */
+function tableRowDataRoot(ctx: ShellCtx, table: RuntimeElement, selection: TableSelection): Record<string, unknown> {
+  const root = designDataRoot(ctx)
+  const dataSource = typeof table.options.dataSource === 'string' ? table.options.dataSource.trim() : ''
+  const rowType = table.options.tableRows?.[selection.r1]?.type
+  if (!dataSource || (rowType !== 'data' && rowType !== 'grid')) return root
+  const list = root[dataSource]
+  const first = Array.isArray(list) ? list[0] : undefined
+  return first && typeof first === 'object' && !Array.isArray(first) ? first as Record<string, unknown> : root
+}
+
 /** 表格单元格：数据组 + 子元素组（表格单元格不新增布局字段，排布由子 div 承担）。 */
 export function tableCellContainerGroups(
   ctx: ShellCtx, table: RuntimeElement, selection: TableSelection,
@@ -194,7 +207,13 @@ export function tableCellContainerGroups(
     steps: [{ relation: 'cell', row: selection.r1, column: selection.c1 }],
   }
   const children = Array.isArray(cell.children) ? cell.children as unknown as RuntimeElement[] : []
-  const data = containerDataGroup(ctx, { kind: 'tableCell', path: cellPath, element: table, selection })
+  const data = containerDataGroup(ctx, {
+    kind: 'tableCell',
+    path: cellPath,
+    element: table,
+    selection,
+    dataRoot: tableRowDataRoot(ctx, table, selection),
+  })
   const childGroup =
     containerChildrenGroup(ctx, {
       children,

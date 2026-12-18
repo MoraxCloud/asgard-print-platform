@@ -208,6 +208,8 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     && resolveCellGroupMode(el.options.tableRows ?? [], s.tableSelection!).mode === 'multi'
 
   const rows: unknown[] = []
+  /** 统一容器组的子元素区：按「数据 → 排布 → 盒模型/边框 → 子元素」顺序延后到边框组之后 */
+  let pendingContainerChildren: El | null = null
   // 内容绑定组置顶：作者最常改的一栏，先于位置/外观（与 Vue 3 轨 PropertyPanel 同序）
   if (!multiCellSelected) rows.push(bindingGroup(ctx, el))
   /** 落点派生自该元素类型的出厂值：未预置的键 ⇒ undefined ⇒ 写回即删键；预置了字面值的键
@@ -638,7 +640,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         ], v => patch({ overflow: v === 'visible' ? 'visible' : 'hidden' })),
       ].filter(Boolean)),
     ]))
-    rows.push(childrenGroup)
+    pendingContainerChildren = childrenGroup
   }
 
   // 区块（cell）：内置最小布局块属性组
@@ -676,7 +678,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         })),
       ].filter(Boolean)),
     ]))
-    rows.push(childrenGroup)
+    pendingContainerChildren = childrenGroup
   }
 
   /** 整圈四字段副本：预设与单边都在副本上改，再经 updateElement 收口（历史与重绘同一条路） */
@@ -740,6 +742,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
       gateItem(ctx, 'bb-bg-color', field(tr(ctx, 'propertyPanel.k287'), colorTrigger(o.backgroundColor, v => patch({ backgroundColor: v }), tr(ctx, 'propertyPanel.k288')), undefined, reset('backgroundColor', 'bb-bg-color'))),
     ]),
   ]))
+  if (pendingContainerChildren) rows.push(pendingContainerChildren)
 
   if (!isTable || !o.tableRows?.some(row => row.type === 'grid')) rows.push(paginationGroup(ctx, el))
 
