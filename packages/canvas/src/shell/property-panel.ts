@@ -1000,7 +1000,7 @@ export function renderPropertyPanel(ctx: ShellCtx) {
       return h('div', {
         class: 'prop-scope', dataset: { propScope: '' }, 'aria-live': 'polite',
       }, [
-        h('span', { class: 'prop-scope-tag', text: tr(ctx, 'propertyPanel.k368') }),
+        h('span', { class: 'prop-scope-tag', text: tr(ctx, 'propertyPanel.k366') }),
         h('span', { class: 'prop-scope-path', title: scopeLabel, text: scopeLabel }),
         ctx.scopePath
           ? h('button', {

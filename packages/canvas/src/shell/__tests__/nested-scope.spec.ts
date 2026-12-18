@@ -119,6 +119,8 @@ describe('嵌套作用域 P1', () => {
     const banner = root.querySelector<HTMLElement>('.prop-scope')
     expect(banner).not.toBeNull()
     expect(banner!.getAttribute('aria-live')).toBe('polite')
+    // 作用域横幅标签走 k366「作用域」，不得被越界 warning 文案（k368）覆盖
+    expect(banner!.querySelector('.prop-scope-tag')!.textContent).toBe('作用域')
     const text = banner!.querySelector('.prop-scope-path')!.textContent ?? ''
     expect(text).toContain('区块')
     expect(text).toContain('文本')
