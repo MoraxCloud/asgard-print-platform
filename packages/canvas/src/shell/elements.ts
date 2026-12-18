@@ -637,10 +637,19 @@ function computeDesignSlotsFor(
   })))
 }
 
+/** 动态预览实例的内部标记字段：仅存在于渲染用克隆，不写回 store。 */
+const PREVIEW_INSTANCE_FLAG = '__previewInstance' as const
+
+function isPreviewInstance(el: RuntimeElement): boolean {
+  return (el as unknown as Record<string, unknown>)[PREVIEW_INSTANCE_FLAG] === true
+}
+
 /** 循环预览的浅绑定：只求值展示类字段，克隆渲染，不写回 store。 */
 function bindPreviewSubtree(el: RuntimeElement, data: Record<string, unknown>): RuntimeElement {
   const clone = JSON.parse(JSON.stringify(el)) as RuntimeElement
   const walk = (node: RuntimeElement) => {
+    // 标记整棵预览子树：渲染时据此去掉交互路径键，避免命中落到动态实例（R7）
+    ;(node as unknown as Record<string, unknown>)[PREVIEW_INSTANCE_FLAG] = true
     const o = node.options as unknown as Record<string, unknown>
     for (const key of ['formatter', 'src'] as const) {
       const raw = o[key]
@@ -715,6 +724,14 @@ export function renderDesignElement(
   const inDrillScope = drill !== null && path !== undefined && drillKey !== null
     && isElementPathPrefix(drill, path)
   const isDrillDimmed = inDrillScope && path !== undefined && path.steps.length - drill!.steps.length > 1
+  // R2/R7：作用域边界与更深层只做静态预览，不接交互（mousedown 不带 pathKey），
+  // 但保留 data 路径键供 DOM 落点定位（拖拽/跨容器判定遍历此属性）。
+  // 动态循环实例例外：它是规范节点的克隆，保留路径键会误命中，故完全去掉。
+  // 浮层场景没有 drillPath，浮层内编辑能力保持不变。
+  const isDynamicPreview = isPreviewInstance(el)
+  const isStaticPreview = isDrillScope || isDrillDimmed || isDynamicPreview
+  const interactivePathKey = isStaticPreview ? undefined : pathKey
+  const domPathKey = isDynamicPreview ? undefined : pathKey
   const renderNested = path && display !== undefined
     ? (element: RuntimeElement, childPath: ElementPath, childSlot?: DesignSlot) => {
       const steps = childPath.steps.slice(path.steps.length)
@@ -772,6 +789,7 @@ export function renderDesignElement(
       selected || pathSelected ? 'selected' : '',
       isDrillScope ? 'is-drill-scope' : '',
       isDrillDimmed ? 'is-drill-dimmed' : '',
+      isStaticPreview && path !== undefined ? 'is-static-preview' : '',
       previewed ? 'previewed' : '',
       s.draggingIds.has(el.id) ? 'drag-ghost' : '',
       'design-mode',
@@ -791,13 +809,17 @@ export function renderDesignElement(
     dataset: {
       elId: el.id,
       ...(path && display !== undefined ? { elementPath: display } : {}),
-      ...(pathKey !== undefined ? { elementPathKey: pathKey } : {}),
+      ...(domPathKey !== undefined ? { elementPathKey: domPathKey } : {}),
+      ...(isStaticPreview && path !== undefined ? { staticPreview: '' } : {}),
     },
-    onMousedown: (ev: Event) => ctx.fire('element-mousedown', {
-      event: ev as MouseEvent,
-      id: el.id,
-      ...(pathKey !== undefined ? { pathKey } : {}),
-    }),
+    // 静态预览节点不接交互：点击冒泡到最近的可交互祖先，由 clampToDrillLevel 钳到当前层（R2/R7）
+    onMousedown: isStaticPreview && path !== undefined
+      ? undefined
+      : (ev: Event) => ctx.fire('element-mousedown', {
+        event: ev as MouseEvent,
+        id: el.id,
+        ...(interactivePathKey !== undefined ? { pathKey: interactivePathKey } : {}),
+      }),
     // 双击判定在 print-designer 的 element-mousedown 分支（paint 全量重建会断掉原生 dblclick）
     onContextmenu: (ev: Event) => {
       ev.preventDefault()
