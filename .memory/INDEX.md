@@ -9,6 +9,11 @@
 
 ## 最近 7 天
 
+### 2026-12-18 13:15 (zcode)
+- 同步 GitHub 上游：`git fetch upstream` 后将 `upstream/master`(780fb0c) 合并进 `asgard-master`，合并提交 `60d06db`「合并 upstream/master 同步上游 2026-12-18 更新」，无冲突；上游新增 14 个提交（126 文件 +6085/-2066），含 cell 统一容器/htmlDiv、export-xlsx 插件、二维码外观、div/cell 统一布局设计文档。
+- 补修上游遗漏的 marketplace 测试断言（`marketplace.json` 新增 export-xlsx 后存量 id 断言未同步），提交 `0da194e`。
+- 验证：`npm test` 全量、`npm run test:pagination`（18/18）、`npm run test:table-compat`（A1–A7 全过）、`npm run export:lab`（22/22）全绿；尚未推送 origin。
+
 ### 2026-12-17 09:18 (opencode)
 - 完成「布局容器（div）与区块（cell）统一布局」设计文档：`docs/superpowers/specs/2026-12-17-div-cell-unified-layout-design.md`。owner 确认 21 项决策：cell/div 完全内置；div 为布局容器（流式/列位双模式、数据循环、固定占位、动态分页），cell 为最小布局块（组合、接收对象、absolute/flow 双模式）；div 最多 2 层、cell 禁容器嵌套；旧 layoutContainer/loopContainer 直接移除；flowList 只做能力对等不弃用；采样登记动物类别用 div→cell，样品明细继续表格网格行。元素类型由 htmlDiv 更名为 div，中文名「布局容器」。
 - 本次只交付设计，不含实施计划。
