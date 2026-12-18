@@ -43,7 +43,11 @@ describe('属性台几何字段越界校验', () => {
     input.dispatchEvent(new Event('change', { bubbles: true }))
     expect(el.options.left).toBe(before)
     expect(row.querySelector('input.pd-step-input')?.classList.contains('is-overflow')).toBe(true)
-    expect(row.querySelector('[aria-live]')?.textContent?.length).toBeGreaterThan(0)
+    // warning 文案走独立键 k368，不得覆盖既有 k366「作用域」文案（防重复键回归）
+    const warnText = row.querySelector('[aria-live]')?.textContent ?? ''
+    expect(warnText.length).toBeGreaterThan(0)
+    expect(warnText).not.toBe('作用域')
+    expect(warnText).not.toBe('Scope')
   })
 
   it('合法范围内的几何输入仍正常写回', () => {

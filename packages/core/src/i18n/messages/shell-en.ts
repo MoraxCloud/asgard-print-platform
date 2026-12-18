@@ -706,5 +706,5 @@ export const shellEn: Record<string, string> = {
   'propertyPanel.k363': "Code text",
   'propertyPanel.k364': "Text position",
   'propertyPanel.k365': "Text font size (pt)",
-  'propertyPanel.k366': "Value out of range; template unchanged (rendered with clipping)",
+  'propertyPanel.k368': "Value out of range; template unchanged (rendered with clipping)",
 };

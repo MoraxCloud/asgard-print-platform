@@ -232,13 +232,13 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     rows.push(group(ctx, 'position-size', tr(ctx, 'propertyPanel.k185'), 'Location', [
       h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
         h('div', { class: 'position-grid' }, [
-          gateItem(ctx, 'ps-left', numField(ctx, `X${tr(ctx, 'propertyPanel.k329')}`, o.left, v => patch({ left: v }), { min: 0, warnOnOverflow: tr(ctx, 'propertyPanel.k366') })),
-          gateItem(ctx, 'ps-top', numField(ctx, `Y${tr(ctx, 'propertyPanel.k329')}`, o.top, v => patch({ top: v }), { min: 0, warnOnOverflow: tr(ctx, 'propertyPanel.k366') })),
+          gateItem(ctx, 'ps-left', numField(ctx, `X${tr(ctx, 'propertyPanel.k329')}`, o.left, v => patch({ left: v }), { min: 0, warnOnOverflow: tr(ctx, 'propertyPanel.k368') })),
+          gateItem(ctx, 'ps-top', numField(ctx, `Y${tr(ctx, 'propertyPanel.k329')}`, o.top, v => patch({ top: v }), { min: 0, warnOnOverflow: tr(ctx, 'propertyPanel.k368') })),
           gateItem(ctx, 'ps-width',
             (type === 'text' || type === 'checkboxLabel') && o.autoWidth === true
               ? autoWidthWField(ctx, o, type, patch, FACTORY)
-              : numField(ctx, `W${tr(ctx, 'propertyPanel.k329')}`, o.width, v => patch({ width: v }), { min: 4, warnOnOverflow: tr(ctx, 'propertyPanel.k366') })),
-          gateItem(ctx, 'ps-height', numField(ctx, `H${tr(ctx, 'propertyPanel.k329')}`, o.height, v => patch({ height: v }), { min: 4, warnOnOverflow: tr(ctx, 'propertyPanel.k366') })),
+              : numField(ctx, `W${tr(ctx, 'propertyPanel.k329')}`, o.width, v => patch({ width: v }), { min: 4, warnOnOverflow: tr(ctx, 'propertyPanel.k368') })),
+          gateItem(ctx, 'ps-height', numField(ctx, `H${tr(ctx, 'propertyPanel.k329')}`, o.height, v => patch({ height: v }), { min: 4, warnOnOverflow: tr(ctx, 'propertyPanel.k368') })),
         ]),
         h('h3', { class: 'pd-divider', text: tr(ctx, 'propertyPanel.k186') }),
         h('div', { class: 'margin-grid' }, [
@@ -1000,7 +1000,7 @@ export function renderPropertyPanel(ctx: ShellCtx) {
       return h('div', {
         class: 'prop-scope', dataset: { propScope: '' }, 'aria-live': 'polite',
       }, [
-        h('span', { class: 'prop-scope-tag', text: tr(ctx, 'propertyPanel.k366') }),
+        h('span', { class: 'prop-scope-tag', text: tr(ctx, 'propertyPanel.k368') }),
         h('span', { class: 'prop-scope-path', title: scopeLabel, text: scopeLabel }),
         ctx.scopePath
           ? h('button', {

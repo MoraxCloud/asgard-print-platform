@@ -706,5 +706,5 @@ export const shellZh = {
   'propertyPanel.k363': "码值文本",
   'propertyPanel.k364': "文本位置",
   'propertyPanel.k365': "文本字号 (pt)",
-  'propertyPanel.k366': "数值超出允许范围，模板未改动（渲染按裁切处理）",
+  'propertyPanel.k368': "数值超出允许范围，模板未改动（渲染按裁切处理）",
 };
