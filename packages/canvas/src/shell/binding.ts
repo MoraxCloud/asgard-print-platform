@@ -6,6 +6,7 @@ import { tr } from './controls.js'
 import { getElementBindings, getTableCellBindings, syncGridRows } from '@worm-print-platform/core/designer'
 import type { BindingDescriptor, RuntimeElement } from '@worm-print-platform/core/designer'
 import { h, render } from '../core/h'
+import type { El } from '../core/h'
 import { field } from './controls'
 import type { ShellCtx } from './controls'
 import { group } from './prop-group'
@@ -131,7 +132,10 @@ function imageUpload(ctx: ShellCtx, el: RuntimeElement): HTMLElement {
   return wrap
 }
 
-export function bindingGroup(ctx: ShellCtx, el: RuntimeElement) {
+export function bindingGroup(ctx: ShellCtx, el: RuntimeElement): El | '' {
+  const descriptors = bindingDescriptorsFor(ctx, el)
+  // 无任何绑定项（如 cell 只继承作用域）时不出空「内容」分组
+  if (descriptors.length === 0 && el.printElementType.type !== 'image') return ''
   const openEditor = (d: BindingDescriptor) => ctx.fire('open-expression', {
     elementId: el.id,
     targetPath: d.targetPath,
@@ -140,7 +144,7 @@ export function bindingGroup(ctx: ShellCtx, el: RuntimeElement) {
 
   // Vue 3 轨的「内容」分组把 BindingControl 列表直接放进 .group-content（没有 form.pd-form 壳）
   return group(ctx, 'binding', tr(ctx, 'binding.k9'), 'Document', [
-    ...bindingDescriptorsFor(ctx, el).map(d => field(
+    ...descriptors.map(d => field(
       d.labelKey ? tr(ctx, d.labelKey) : d.label,
       h('input', {
         class: 'pd-input',

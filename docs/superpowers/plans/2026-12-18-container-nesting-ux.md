@@ -55,7 +55,7 @@
 
 ### P5 回归验收
 
-- [ ] `npm run build`、`npm test`。
-- [ ] `npm run test:pagination`、`npm run test:table-compat`。
-- [ ] 各 workspace 测试与 typecheck。
-- [ ] Orca 内置浏览器逐场景核对。
+- [x] `npm run build` 通过；`npm test` 除存量 `test:tokens` 基线漂移外全绿（同一 17 处违规在 `39b3ee6` 已存在）。
+- [x] `npm run test:pagination` 18/18、`npm run test:table-compat` A1–A7 全绿。
+- [x] 各 workspace 测试与 typecheck 全绿（canvas 758、core 2021、contract 166 等）。
+- [x] Orca 内置浏览器实机核对：下钻/面包屑/作用域高亮/数据组/循环预览/缩放三档。
