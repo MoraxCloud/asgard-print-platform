@@ -1555,7 +1555,8 @@ export class PrintDesignerElement extends HTMLElement {
    * 已进入则最多到「作用域的直接子级」，重复双击逐层深入。
    */
   private clampToDrillLevel(path: ElementPath): ElementPath | null {
-    const scope = this.drillPath
+    // 浮层（cellCanvasPath）是独立作用域：浮层内命中同样按“只交互当前层直接子元素”钳制
+    const scope = this.cellCanvasPath ?? this.drillPath
     if (!scope) return null
     if (!isElementPathPrefix(scope, path)) return null
     if (path.steps.length <= scope.steps.length) return scope

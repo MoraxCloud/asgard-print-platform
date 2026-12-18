@@ -457,6 +457,36 @@ describe('表格单元格选择面板与单元格子布局画布', () => {
     expect(surface.classList.contains('is-flow-layout')).toBe(false)
   })
 
+  it('单元格子布局画布内子元素可选中并拖动', async () => {
+    const { root, store } = await mountDesigner()
+    const table = addTable(store)
+    const cellPath: ElementPath = { rootId: table.id, steps: [{ relation: 'cell', row: 1, column: 1 }] }
+    const child = store.addNestedElement(cellPath, { type: 'text', localDropPoint: { x: 2, y: 2 } })!
+    const childPath: ElementPath = { rootId: table.id, steps: [...cellPath.steps, { relation: 'children', id: child.id }] }
+    store.emit()
+    await frame()
+    await openLayersTab(root)
+    await doubleTapLayer(root, table.id)
+    root.querySelector<HTMLElement>('[data-cell-picker-cell="1-1"]')!.click()
+    await frame()
+    await frame()
+    const surface = root.querySelector<HTMLElement>('[data-cell-canvas-surface]')!
+    const node = surface.querySelector<HTMLElement>(`[data-el-id="${child.id}"]`)!
+    node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 50, clientY: 50 }))
+    // 浮层内的钳制作用域是 cellCanvasPath，而不是为空的 drillPath
+    expect(store.nestedSelection).not.toBeNull()
+    expect(elementPathKey(store.nestedSelection!)).toBe(elementPathKey(childPath))
+    const key = elementPathKey(childPath)
+    const left0 = child.options.left!
+    const scale = Number(surface.dataset.cellCanvasScale)
+    const delta = 5 * scale * mmToPx(1)
+    window.dispatchEvent(new MouseEvent('mousemove', { buttons: 1, clientX: 50 + delta, clientY: 50 }))
+    expect(store.nestedLiveOptions(key)!.left).toBeCloseTo(left0 + 5, 5)
+    window.dispatchEvent(new MouseEvent('mouseup', { clientX: 50 + delta, clientY: 50 }))
+    await frame()
+    expect(child.options.left).toBeCloseTo(left0 + 5, 5)
+  })
+
   it('路径失效后浮层自动关闭', async () => {
     const { root, store } = await mountDesigner()
     const table = addTable(store)
