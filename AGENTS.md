@@ -14,7 +14,7 @@
 - 不要在中文回复中夹带无必要的英文整句，除非用户明确要求。
 - 把用户当专家，直接给出可执行方案；输出简洁，不写显而易见的注释，不做收尾总结。
 - 需要用户决策时列出可选方案，不自作主张。
-- **逐个提问（最高优先级，压缩后仍强制生效）**：任何面向用户的提问都必须逐个进行——一次只问一个问题，不批量罗列，不用纯文本让用户手工逐条输入问题与选项；优先使用当前 agent 的结构化提问交互工具（OpenCode 的 `question`、DeepSeek harness 的等价选项工具等）。开放式提问也走该工具：用引导性选项承接，工具自带的「自定义反馈 / Type your own answer」项补足自由回答；一个问题内的选项可多选。此规则同时适用于技能流程与 agent 向用户确认需求；不推翻其他关于「是否需要提问」的既有约定——那条管「要不要问」，本条管「怎么问」。
+- **提问方式（最高优先级，压缩后仍强制生效）**：禁止使用结构化提问工具（如 OpenCode 的 `question`、其他 harness 的等价选项工具）。任何面向用户的提问一律用纯文本、逐个进行：一次只问一个问题，先交代背景、约束与期望结果，再给出选项。选项用 `1, 2, 3` 或 `A, B, C` 编号，每个选项必须写明具体做法、影响面与取舍，不能用短语标签一笔带过；开放式问题给出引导性选项，并允许用户直接补充自由描述。需要多选时在问题中明确说明。此规则适用于技能流程与 agent 向用户确认需求；不推翻「是否需要提问」的既有约定。
 
 ## 二、文件写入规范
 
@@ -135,4 +135,4 @@
 3. 运行验证：运行与改动直接相关的测试；涉及渲染管线时执行 `npm run test -w @worm-print-platform/render`；涉及客户端或 SDK 时运行对应 workspace 测试。
 4. 分页强制回归：改动 `packages/core/src/render/pagination-engine.ts`，或任何影响分页的行为（表格切片、尾元素落位、表脚/小计、连续纸、多页模板）时，必须执行 `npm run test:pagination` 并全绿；不得只跑单个局部用例。该脚本不含 core 全量，分页改动还要跑 `npm test -w @worm-print-platform/core`。
 5. PDF/OFD 导出强制回归：改动涉及 PDF 导出或 OFD 导出链路（`marketplace/plugins/export-pdf`、`marketplace/plugins/export-ofd`、core 转子/导出参数组装、`services/render` 出纸）时，必须执行 `npm run export:lab`（`testing/harnesses/export-lab/`，判据与矩阵的唯一真源为 `testing/plans/pdf-ofd-export.md`）并全绿：固定样例「健康体检报告 + 纵横混排」缺一不可，双路径（浏览器打印引擎 vs 直接导出）逐页比对页尺寸、文字旋转方向、文本退化与页脚连续性；不得只跑插件单元用例结案。
-6. 表格嵌套兼容强制回归：改动涉及表格单元格容器、嵌套元素渲染、容器插件或元素路径（`packages/core/src/render/*`、`packages/core/src/designer/plugins/{table,loop-container,layout-container}.ts`、`element-path.ts`、`packages/canvas/src/core/store.ts`）时，必须执行 `npm run test:table-compat`（`testing/harnesses/table-compat/`，判据唯一真源 `testing/plans/table-compat.md`）并全绿：A1–A6 一条不漏，SKIP 须写明原因；不得只跑包内单元用例结案。
+6. 表格嵌套兼容强制回归：改动涉及表格单元格容器、嵌套元素渲染、容器插件或元素路径（`packages/core/src/render/*`、`packages/core/src/designer/plugins/{table,cell}.ts`、`element-path.ts`、`packages/canvas/src/core/store.ts`）时，必须执行 `npm run test:table-compat`（`testing/harnesses/table-compat/`，判据唯一真源 `testing/plans/table-compat.md`）并全绿：A1–A6 一条不漏，SKIP 须写明原因；不得只跑包内单元用例结案。

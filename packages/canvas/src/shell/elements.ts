@@ -29,6 +29,7 @@ import {
 import type { RuntimeElement } from '@worm-print-platform/core/designer'
 import {
   AUTO_FIXED_Z_INDEX,
+  acceptsContentPadding,
   contentPaddingCss,
   hasContentPadding,
   resolveCanvasFontFamily,
@@ -41,9 +42,8 @@ import {
   resolveTextAutoWidthFixedMm,
   resolveElementAutoWidthMm,
   elementPathKey,
-  layoutContainerChildren,
 } from '@worm-print-platform/core'
-import type { ElementPath, ElementPathStep, LayoutPlacement, PrintFontDeclaration } from '@worm-print-platform/core'
+import type { ElementPath, ElementPathStep, PrintFontDeclaration } from '@worm-print-platform/core'
 import { h } from '../core/h'
 import { getCanvasElementUI } from '../core/plugin'
 import {
@@ -59,10 +59,9 @@ import { renderFlowListElement } from './flow-list'
 const V_ALIGN_FLEX: Record<string, string> = { top: 'flex-start', middle: 'center', bottom: 'flex-end' }
 const H_ALIGN_FLEX: Record<string, string> = { left: 'flex-start', center: 'center', right: 'flex-end' }
 
-/** 内容内边距只服务「框内有内容」的文本类与复选框；与出纸端同一类型白名单 */
+/** 内容内边距只服务「框内有内容」的文本类与复选框；二维码用它缩小码面露背景色；与出纸端同一类型白名单 */
 function elementContentPadding(el: RuntimeElement) {
-  const type = el.printElementType.type
-  if (type !== 'text' && type !== 'longText' && type !== 'checkboxLabel') return undefined
+  if (!acceptsContentPadding(el.printElementType.type)) return undefined
   return resolveContentPadding(el.options)
 }
 
@@ -104,6 +103,11 @@ export function elementStyle(el: RuntimeElement): Record<string, string> {
       : {}),
     // 元素级旋转：与 BaseElement/出纸端同一 CSS 独立属性 rotate（排除类型、码类低档吸附直角）
     ...rotateStyleRecord(el),
+    // 二维码背景色必须落外层盒（与出纸端同层）：背景画满含内边距区，码面靠内容内边距缩小露边
+    // （落在码区内层时内边距区无色透底，与出纸不一致）；其余类型维持既有落点不在这里加
+    ...(el.printElementType.type === 'qrcode' && o.backgroundColor
+      ? { backgroundColor: o.backgroundColor }
+      : {}),
   }
 }
 
@@ -446,25 +450,6 @@ const BUILTIN_CONTENT_RENDERERS: Readonly<Record<string, ElementContentRenderer>
 // 模块加载即注入内置渲染器；重复加载（多打包副本）按 type 幂等覆盖，结果一致。
 registerElementRenderers(BUILTIN_CONTENT_RENDERERS)
 
-/** 元素内容层（对应 BaseElement 里的 contentComponent 分发） */
-/** 设计态布局容器流式排布（与出纸同一套算法）：只用于显示坐标，不写回模板。 */
-function layoutContainerPlacements(el: RuntimeElement, list: RuntimeElement[]): LayoutPlacement[] | null {
-  if (String(el.printElementType?.type) !== 'layoutContainer') return null
-  const o = el.options as unknown as Record<string, any>
-  const padding = typeof o.padding === 'number' ? o.padding : 2
-  const gap = typeof o.gap === 'number' ? o.gap : 2
-  return layoutContainerChildren(
-    list.map((child) => ({ width: child.options.width, height: child.options.height })),
-    {
-      innerWidth: Math.max(0, (Number(o.width) || 0) - padding * 2),
-      innerHeight: Math.max(0, (Number(o.height) || 0) - padding * 2),
-      gap,
-      direction: o.direction === 'column' ? 'column' : 'row',
-      wrap: o.wrap !== false,
-    },
-  )
-}
-
 function content(el: RuntimeElement, designMode: boolean, host?: ContentHost) {
   const type = el.printElementType.type
   const renderer = getElementDefinition(type)?.renderContent
@@ -519,13 +504,10 @@ function appendDisplayStep(display: string, step: ElementPathStep): string {
     : `${display}.${step.relation}[${step.id}]`
 }
 
-/** 嵌套容器的子元素分组：统一读 options.children / options.itemTemplate */
-function nestedChildGroups(el: RuntimeElement): Array<{ relation: 'children' | 'itemTemplate'; list: RuntimeElement[] }> {
-  const o = el.options as unknown as Record<string, unknown>
-  const groups: Array<{ relation: 'children' | 'itemTemplate'; list: RuntimeElement[] }> = []
-  if (Array.isArray(o.children)) groups.push({ relation: 'children', list: o.children as RuntimeElement[] })
-  if (Array.isArray(o.itemTemplate)) groups.push({ relation: 'itemTemplate', list: o.itemTemplate as RuntimeElement[] })
-  return groups
+/** 嵌套容器的子元素分组：仅读区块 options.children */
+function nestedChildGroups(el: RuntimeElement): Array<{ relation: 'children'; list: RuntimeElement[] }> {
+  const list = (el.options as unknown as Record<string, unknown>).children
+  return Array.isArray(list) ? [{ relation: 'children', list: list as RuntimeElement[] }] : []
 }
 
 export function renderDesignElement(
@@ -534,9 +516,10 @@ export function renderDesignElement(
   hideHandles = false,
   path?: ElementPath,
   display?: string,
+  hideSelection = false,
 ) {
   const s = ctx.store
-  const selected = s.selectedIds.has(el.id)
+  const selected = !hideSelection && s.selectedIds.has(el.id)
   const previewed = s.previewIds.has(el.id)
   const designData = ctx.host.designData?.[0] ?? DEFAULT_DEMO_DATA
   const resolved = resolveDynamicDesignElement(el, designData)
@@ -556,13 +539,13 @@ export function renderDesignElement(
   const o = previewEl.options
   const zone = el.zone || 'content'
   const pathKey = path ? elementPathKey(path) : undefined
-  const pathSelected = pathKey !== undefined && s.nestedSelection !== null
+  const pathSelected = !hideSelection && pathKey !== undefined && s.nestedSelection !== null
     && elementPathKey(s.nestedSelection) === pathKey
   const renderNested = path && display !== undefined
     ? (element: RuntimeElement, childPath: ElementPath) => {
       const steps = childPath.steps.slice(path.steps.length)
       const childDisplay = steps.reduce(appendDisplayStep, display)
-      return renderDesignElement(ctx, element, true, childPath, childDisplay)
+      return renderDesignElement(ctx, element, true, childPath, childDisplay, hideSelection)
     }
     : undefined
   const children: unknown[] = [content(previewEl, true, {
@@ -573,17 +556,11 @@ export function renderDesignElement(
     path,
     renderNested,
   })]
-  // 嵌套容器子元素：children / itemTemplate 依次递归渲染，坐标相对容器自身
+  // 嵌套容器子元素：仅区块 children 递归渲染，坐标相对容器自身
   if (renderNested && path) {
     for (const { relation, list } of nestedChildGroups(previewEl)) {
-      // 布局容器在画布同样按流式排布显示（与出纸同一套算法），只改显示坐标、不写回 store
-      const placements = layoutContainerPlacements(previewEl, list)
-      for (const [i, child] of list.entries()) {
-        const placed = placements?.[i]
-        const displayChild = placed
-          ? ({ ...child, options: { ...child.options, left: placed.left, top: placed.top } } as RuntimeElement)
-          : child
-        children.push(renderNested(displayChild, {
+      for (const child of list) {
+        children.push(renderNested(child, {
           rootId: path.rootId,
           steps: [...path.steps, { relation, id: child.id }],
         }))
@@ -592,15 +569,21 @@ export function renderDesignElement(
   }
   // Vue 3 轨 BaseElement：拖拽中元素变淡（.drag-ghost）并叠加虚线副本框（.drag-preview）
   if (s.draggingIds.has(el.id)) children.push(h('div', { class: 'drag-preview' }))
-  if (selected && !hideHandles) {
+  // 嵌套选中的子元素同样出缩放手柄（小画布/主画布按路径拖拽缩放）
+  const nestedSelected = pathSelected && !!path && path.steps.length > 0
+  if ((selected && !hideHandles) || nestedSelected) {
     children.push(h('div', { class: 'resize-handles' }, RESIZE_POINTS.map((p: string) => h('div', {
       class: `resize-handle handle-${p}`,
       dataset: { point: p, elId: el.id },
-      onMousedown: (ev: Event) => ctx.fire('resize-start', { event: ev as MouseEvent, id: el.id, point: p }),
+      onMousedown: (ev: Event) => nestedSelected && path
+        ? ctx.fire('nested-resize-start', { event: ev as MouseEvent, id: el.id, point: p, path, pathKey })
+        : ctx.fire('resize-start', { event: ev as MouseEvent, id: el.id, point: p }),
     }))))
-    children.push(h('div', { class: 'selected-indicator' }, [
-      h('div', { class: 'position-label', text: positionLabel(o) }),
-    ]))
+    if (selected && !hideHandles) {
+      children.push(h('div', { class: 'selected-indicator' }, [
+        h('div', { class: 'position-label', text: positionLabel(o) }),
+      ]))
+    }
   }
   return h('div', {
     class: [

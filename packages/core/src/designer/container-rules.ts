@@ -3,30 +3,23 @@ export const CONTAINER_LEAF_TYPES = [
   'checkboxLabel', 'hline', 'vline', 'rect', 'oval',
 ] as const
 export type ContainerLeafType = (typeof CONTAINER_LEAF_TYPES)[number]
-export const TABLE_CELL_CHILD_TYPES = [...CONTAINER_LEAF_TYPES, 'loopContainer'] as const
-export const LAYOUT_CONTAINER_CHILD_TYPES = [...CONTAINER_LEAF_TYPES, 'loopContainer'] as const
-export const LOOP_ITEM_CHILD_TYPES = [...CONTAINER_LEAF_TYPES] as const
-export type ContainerHost = 'cell' | 'layout' | 'loopItem'
+/** 表格单元格与区块（cell）：叶子 + 可再嵌区块 */
+export const TABLE_CELL_CHILD_TYPES = [...CONTAINER_LEAF_TYPES, 'cell'] as const
+/** 区块（cell）自身：叶子 + 可再嵌 cell（深度上限 2） */
+export const CELL_CHILD_TYPES = [...CONTAINER_LEAF_TYPES, 'cell'] as const
+export type ContainerHost = 'cell'
 
-export function getAllowedChildTypes(host: ContainerHost): readonly string[] {
-  switch (host) {
-    case 'cell': return TABLE_CELL_CHILD_TYPES
-    case 'layout': return LAYOUT_CONTAINER_CHILD_TYPES
-    case 'loopItem': return LOOP_ITEM_CHILD_TYPES
-  }
+export function getAllowedChildTypes(_host: ContainerHost): readonly string[] {
+  return TABLE_CELL_CHILD_TYPES
 }
 export function canPlaceContainerChild(host: ContainerHost, childType: string, ancestorContainerTypes: readonly string[]): boolean {
   if (!getAllowedChildTypes(host).includes(childType)) return false
-  if (childType !== 'layoutContainer' && childType !== 'loopContainer') return true
-  return !containerDepthExceeded(childType, ancestorContainerTypes)
+  if (childType !== 'cell') return true
+  const ancestorCellCount = ancestorContainerTypes.filter((t) => t === 'cell').length
+  return !cellDepthExceeded(ancestorCellCount)
 }
-export function containerDepthExceeded(childType: string, ancestorContainerTypes: readonly string[]): boolean {
-  const containerAncestors = ancestorContainerTypes.filter((t) => t === 'layoutContainer' || t === 'loopContainer')
-  if (childType === 'loopContainer') {
-    return containerAncestors.length >= 2 || containerAncestors.includes('loopContainer')
-  }
-  if (childType === 'layoutContainer') {
-    return containerAncestors.length >= 1
-  }
-  return false
+
+/** cell 嵌套深度判定：链上已有 2 个 cell 时不能再嵌（上限 2 层 cell 元素）。 */
+export function cellDepthExceeded(ancestorCellCount: number): boolean {
+  return ancestorCellCount >= 2
 }

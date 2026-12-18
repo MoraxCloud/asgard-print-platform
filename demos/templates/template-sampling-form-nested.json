@@ -263,7 +263,7 @@
                 "children": [
                   {
                     "id": "animal-row-1",
-                    "type": "loopContainer",
+                    "type": "cell",
                     "options": {
                       "left": 0.8,
                       "top": 0.8,
@@ -272,9 +272,8 @@
                       "dataSource": "animalTypesRow1",
                       "wrap": false,
                       "itemWidth": 14.5,
-                      "itemGapX": 0.5,
                       "padding": 0,
-                      "itemTemplate": [
+                      "children": [
                         {
                           "id": "animal-item-1",
                           "type": "checkboxLabel",
@@ -294,15 +293,26 @@
                             "title": "复选框"
                           }
                         }
-                      ]
+                      ],
+                      "direction": "row",
+                      "columns": 4,
+                      "gapX": 0.5,
+                      "gapY": 0,
+                      "itemHeight": 5,
+                      "autoSpan": false,
+                      "maxSpan": 2,
+                      "fixedColumns": 0,
+                      "fixedRows": 0,
+                      "layoutMode": "fixed",
+                      "autoWidth": false
                     },
                     "printElementType": {
-                      "type": "loopContainer"
+                      "type": "cell"
                     }
                   },
                   {
                     "id": "animal-row-2",
-                    "type": "loopContainer",
+                    "type": "cell",
                     "options": {
                       "left": 0.8,
                       "top": 6.3,
@@ -311,9 +321,8 @@
                       "dataSource": "animalTypesRow2",
                       "wrap": false,
                       "itemWidth": 14.5,
-                      "itemGapX": 0.5,
                       "padding": 0,
-                      "itemTemplate": [
+                      "children": [
                         {
                           "id": "animal-item-2",
                           "type": "checkboxLabel",
@@ -333,15 +342,26 @@
                             "title": "复选框"
                           }
                         }
-                      ]
+                      ],
+                      "direction": "row",
+                      "columns": 4,
+                      "gapX": 0.5,
+                      "gapY": 0,
+                      "itemHeight": 5,
+                      "autoSpan": false,
+                      "maxSpan": 2,
+                      "fixedColumns": 0,
+                      "fixedRows": 0,
+                      "layoutMode": "fixed",
+                      "autoWidth": false
                     },
                     "printElementType": {
-                      "type": "loopContainer"
+                      "type": "cell"
                     }
                   },
                   {
                     "id": "animal-row-3",
-                    "type": "loopContainer",
+                    "type": "cell",
                     "options": {
                       "left": 0.8,
                       "top": 11.8,
@@ -350,9 +370,8 @@
                       "dataSource": "animalTypesRow3",
                       "wrap": false,
                       "itemWidth": 14.5,
-                      "itemGapX": 0.5,
                       "padding": 0,
-                      "itemTemplate": [
+                      "children": [
                         {
                           "id": "animal-item-3",
                           "type": "checkboxLabel",
@@ -372,15 +391,26 @@
                             "title": "复选框"
                           }
                         }
-                      ]
+                      ],
+                      "direction": "row",
+                      "columns": 4,
+                      "gapX": 0.5,
+                      "gapY": 0,
+                      "itemHeight": 5,
+                      "autoSpan": false,
+                      "maxSpan": 2,
+                      "fixedColumns": 0,
+                      "fixedRows": 0,
+                      "layoutMode": "fixed",
+                      "autoWidth": false
                     },
                     "printElementType": {
-                      "type": "loopContainer"
+                      "type": "cell"
                     }
                   },
                   {
                     "id": "animal-row-4",
-                    "type": "loopContainer",
+                    "type": "cell",
                     "options": {
                       "left": 0.8,
                       "top": 17.3,
@@ -389,9 +419,8 @@
                       "dataSource": "animalTypesRow4",
                       "wrap": false,
                       "itemWidth": 14.5,
-                      "itemGapX": 0.5,
                       "padding": 0,
-                      "itemTemplate": [
+                      "children": [
                         {
                           "id": "animal-item-4",
                           "type": "checkboxLabel",
@@ -411,10 +440,21 @@
                             "title": "复选框"
                           }
                         }
-                      ]
+                      ],
+                      "direction": "row",
+                      "columns": 4,
+                      "gapX": 0.5,
+                      "gapY": 0,
+                      "itemHeight": 5,
+                      "autoSpan": false,
+                      "maxSpan": 2,
+                      "fixedColumns": 0,
+                      "fixedRows": 0,
+                      "layoutMode": "fixed",
+                      "autoWidth": false
                     },
                     "printElementType": {
-                      "type": "loopContainer"
+                      "type": "cell"
                     }
                   }
                 ]
@@ -431,7 +471,7 @@
                 "children": [
                   {
                     "id": "ct-c4-loop",
-                    "type": "loopContainer",
+                    "type": "cell",
                     "options": {
                       "left": 0,
                       "top": 0,
@@ -439,11 +479,10 @@
                       "wrap": true,
                       "itemWidth": 19.5,
                       "itemHeight": 5,
-                      "itemGapX": 0.5,
-                      "itemGapY": 0.5,
                       "padding": 0.5,
-                      "autoHeight": false,
-                      "itemTemplate": [
+                      "width": 61.54,
+                      "height": 26.7,
+                      "children": [
                         {
                           "id": "ct-c4-item",
                           "type": "checkboxLabel",
@@ -464,11 +503,19 @@
                           }
                         }
                       ],
-                      "width": 61.54,
-                      "height": 26.7
+                      "direction": "row",
+                      "columns": 4,
+                      "gapX": 0.5,
+                      "gapY": 0.5,
+                      "autoSpan": false,
+                      "maxSpan": 2,
+                      "fixedColumns": 0,
+                      "fixedRows": 0,
+                      "layoutMode": "fixed",
+                      "autoWidth": false
                     },
                     "printElementType": {
-                      "type": "loopContainer"
+                      "type": "cell"
                     }
                   }
                 ]
@@ -1957,15 +2004,13 @@
     },
     {
       "id": "table-no-layout",
-      "type": "layoutContainer",
+      "type": "cell",
       "options": {
         "left": 15.86,
         "top": 281.9,
         "direction": "row",
         "wrap": false,
-        "gap": 0.5,
         "padding": 0,
-        "overflow": "hidden",
         "children": [
           {
             "id": "table-no",
@@ -1988,10 +2033,21 @@
           }
         ],
         "width": 176.01,
-        "height": 4
+        "height": 4,
+        "gapX": 0.5,
+        "gapY": 0.5,
+        "columns": 1,
+        "autoSpan": false,
+        "maxSpan": 2,
+        "fixedColumns": 0,
+        "fixedRows": 0,
+        "itemWidth": 20,
+        "itemHeight": 4,
+        "layoutMode": "fixed",
+        "autoWidth": false
       },
       "printElementType": {
-        "type": "layoutContainer"
+        "type": "cell"
       }
     }
   ],

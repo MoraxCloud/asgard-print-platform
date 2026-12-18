@@ -10,6 +10,7 @@ import {
   buildFontFaceCss,
   collectFontIssues,
   collectPrintWarnings,
+  elementPathKey,
   ensureBuiltinContainerPlugins,
   filterFontDeclarations,
   mergeFontDeclarations,
@@ -46,6 +47,7 @@ import type {
 } from './host-contract'
 import { DARK_THEME_TOKENS } from './dark-theme-tokens'
 import { renderCanvasArea, zoneRectsMM, clearDropDrag } from './shell/canvas'
+import { renderCellCanvasOverlay } from './shell/cell-canvas'
 import { positionLabel } from './shell/elements'
 import type { CanvasUI } from './shell/canvas'
 import { renderFormatBar } from './shell/format-bar'
@@ -149,6 +151,12 @@ interface DragState {
   movedPositions: Map<string, { left: number; top: number }>
   zone: 'header' | 'content' | 'footer'
   moved: boolean
+  /** 嵌套子元素拖拽作用域：局部坐标，不走整页归区与跨区换算 */
+  path?: ElementPath
+  /** 与 path 对应的路径键，用于 DOM 局部更新与 live 层查询 */
+  pathKey?: string
+  /** 拖拽位移换算覆盖（小画布内拖动按小画布显示缩放结算） */
+  pxPerMm?: number
   /** 多选状态下按下已选元素时暂缓收窄选中集，若松手前未拖动则在 mouseup 时收窄为单选 */
   keepMultiPending?: boolean
 }
@@ -172,6 +180,16 @@ interface ResizeState {
   itemOrigins: Map<string, { left: number; top: number; width: number; height: number }>
   /** 单选或多选包含表格时各表格的起始矩阵快照 */
   tableSnapshots: Map<string, TableResizeSnapshot>
+}
+
+interface NestedResizeState {
+  path: ElementPath
+  pathKey: string
+  point: ResizePoint
+  startX: number
+  startY: number
+  origin: { left: number; top: number; width: number; height: number }
+  pxPerMm: number
 }
 
 export class PrintDesignerElement extends HTMLElement {
@@ -226,11 +244,14 @@ export class PrintDesignerElement extends HTMLElement {
   private helpInitialTab: string | undefined
   private unmountHelp: (() => void) | null = null
   private drag: DragState | null = null
+  /** 当前打开小画布的区块路径 */
+  private cellCanvasPath: ElementPath | null = null
   private snapTimer: ReturnType<typeof setTimeout> | null = null
   /** 悬浮提示浮层：挂在 shadow root 上（Vue 3 轨 的 useHoverTip / .pd-hover-tip 等价物） */
   private hoverTipEl: HTMLElement | null = null
   private hoverTipTimer: ReturnType<typeof setTimeout> | null = null
   private resize: ResizeState | null = null
+  private nestedResize: NestedResizeState | null = null
   private raf = 0
   private lastSelKey = ''
   private chromeKey = ''
@@ -843,7 +864,14 @@ export class PrintDesignerElement extends HTMLElement {
       }
       const patch: Record<string, unknown> = { [path.slice('options.'.length)]: value || undefined }
       if (next.title !== undefined) patch.title = next.title
-      this.store.updateElement(target.elementId, patch as never)
+      // 嵌套选中元素按路径写回；否则顶层 updateElement 按 id 找不到目标
+      const nestedPath = this.store.nestedSelection
+      const nestedEl = nestedPath ? this.store.resolvePath(nestedPath)?.element : undefined
+      if (nestedPath && nestedEl?.id === target.elementId) {
+        this.store.updateElementAtPath(nestedPath, patch as never)
+      } else {
+        this.store.updateElement(target.elementId, patch as never)
+      }
       return
     }
     if (path === 'watermark.content') {
@@ -859,6 +887,12 @@ export class PrintDesignerElement extends HTMLElement {
   private dblEditElement(id: string) {
     const el = this.store.elements.find(e => e.id === id)
     if (!el) return
+    // 双击区块：打开该区块的小画布（不保留主画布选中态）
+    if (String(el.printElementType?.type ?? '') === 'cell') {
+      if (el.options.locked) return
+      this.openCellCanvas({ rootId: el.id, steps: [] })
+      return
+    }
     this.store.selectOne(id)
     // 与 Vue 3 轨 onDblClickElement 同口径：有插件 UI 时回「自定义属性」，否则回「元素属性」
     this.state.propTab = getPluginPropertyTab(el) ? 'custom' : 'element'
@@ -877,6 +911,12 @@ export class PrintDesignerElement extends HTMLElement {
     const resolved = this.store.resolvePath(path)
     if (!resolved) return
     const el = resolved.element
+    // 双击嵌套区块：打开该区块的小画布（不保留主画布选中态）
+    if (String(el.printElementType?.type ?? '') === 'cell') {
+      if (el.options.locked) return
+      this.openCellCanvas(path)
+      return
+    }
     this.store.setNestedSelection(path)
     this.state.propTab = getPluginPropertyTab(el) ? 'custom' : 'element'
     if (el.options.locked) return
@@ -941,6 +981,7 @@ export class PrintDesignerElement extends HTMLElement {
       zoneResizing: this.zoneResizing,
       scrollX: this.scrollPos.x,
       scrollY: this.scrollPos.y,
+      hideSelection: this.cellCanvasPath !== null,
     }
   }
 
@@ -991,6 +1032,15 @@ export class PrintDesignerElement extends HTMLElement {
       renderPropertyPanel(ctx),
     ]), shell)
     render(renderStatusBar(ctx), shell)
+    if (this.cellCanvasPath) {
+      const cellCanvasEl = this.store.resolvePath(this.cellCanvasPath)?.element
+      if (String(cellCanvasEl?.printElementType?.type ?? '') === 'cell') {
+        const overlay = renderCellCanvasOverlay(ctx, this.cellCanvasPath)
+        if (overlay) render(overlay, shell)
+      } else {
+        this.cellCanvasPath = null
+      }
+    }
     // 收纳后置遍：整树重建后单元都回到内联态，按 core 的同一判定重新搬运
     applyToolbarOverflow(shell)
     if (!this.toolbarRo && typeof ResizeObserver !== 'undefined') {
@@ -1116,6 +1166,22 @@ export class PrintDesignerElement extends HTMLElement {
 
   /** 拖拽过程中只重写受影响元素的几何，避免全量重渲染打断输入态 */
   private patchElementDom() {
+    // 嵌套子元素拖拽/缩放：按路径键定点同步实时坐标（主画布与小画布副本同步）
+    const nestedKey = this.drag?.pathKey ?? this.nestedResize?.pathKey
+    if (nestedKey) {
+      const live = this.store.nestedLiveOptions(nestedKey)
+      if (live) {
+        const nodes = this.root.querySelectorAll<HTMLElement>(
+          `[data-element-path-key="${CSS.escape(nestedKey)}"]`,
+        )
+        for (const node of Array.from(nodes)) {
+          if (typeof live.left === 'number') node.style.left = `${live.left}mm`
+          if (typeof live.top === 'number') node.style.top = `${live.top}mm`
+          if (typeof live.width === 'number') node.style.width = `${live.width}mm`
+          if (typeof live.height === 'number') node.style.height = `${live.height}mm`
+        }
+      }
+    }
     for (const el of this.store.elements) {
       const node = this.root.querySelector<HTMLElement>(`[data-el-id="${CSS.escape(el.id)}"]`)
       if (!node) continue
@@ -1207,6 +1273,7 @@ export class PrintDesignerElement extends HTMLElement {
         break
       case 'guide-remove': s.removeGuide(arg as string); break
       case 'resize-start': this.beginResize(arg as { event: MouseEvent; id: string; point: string }); break
+      case 'nested-resize-start': this.beginNestedResize(arg as { event: MouseEvent; id: string; point: string; path: ElementPath; pathKey?: string }); break
       case 'multi-resize-start': this.beginMultiResize(arg as { event: MouseEvent; zone: 'header' | 'content' | 'footer'; point: string }); break
       case 'element-mousedown': {
         const a = arg as { event: MouseEvent; id: string; pathKey?: string }
@@ -1217,11 +1284,22 @@ export class PrintDesignerElement extends HTMLElement {
           this.store.setNestedSelection(path)
           if (a.event.button === 0 && this.isDoubleTap(`path:${a.pathKey}`, a.event)) {
             this.dblEditElementAtPath(path)
+            break
           }
+          // 小画布内拖动：按小画布显示缩放换算 mm 位移
+          const surface = (a.event.target as HTMLElement | null)?.closest?.('[data-cell-canvas-surface]') as HTMLElement | null
+          const miniScale = surface?.dataset.cellCanvasScale ? Number(surface.dataset.cellCanvasScale) : NaN
+          const pxPerMm = Number.isFinite(miniScale) && miniScale > 0 ? miniScale * mmToPx(1) : undefined
+          // 嵌套子元素同样支持拖动（容器本地坐标，按 path 写回）
+          this.beginDrag({ event: a.event, id: a.id, path, pathKey: a.pathKey, pxPerMm })
           break
         }
         if (a.event.button === 0 && this.isDoubleTap(`el:${a.id}`, a.event)) {
+          const target = this.store.elements.find(e => e.id === a.id)
+          const isCell = String(target?.printElementType?.type ?? '') === 'cell'
           this.fire('element-dblclick', { event: a.event, id: a.id })
+          // 双击区块打开小画布，不再进入拖拽（避免拖拽选中把画布重新选上）
+          if (isCell) break
         }
         this.beginDrag(a); break
       }
@@ -1266,6 +1344,8 @@ export class PrintDesignerElement extends HTMLElement {
         break
       }
       case 'drop': this.onDrop(arg as DragEvent); break
+      case 'cell-canvas-close': this.closeCellCanvas(); break
+      case 'cell-canvas-drop': this.onCellCanvasDrop(arg as { event: DragEvent; path: ElementPath }); break
       case 'wheel': this.onWheel(arg as WheelEvent); break
       case 'scroll': this.onScroll(); break
       default: break
@@ -1286,13 +1366,29 @@ export class PrintDesignerElement extends HTMLElement {
     // 规则拒绝或不可嵌套时返回 null，回落到页面顶层添加。
     const pathKey = ((ev.target as HTMLElement | null)?.closest?.('[data-element-path-key]') as HTMLElement | null)?.dataset.elementPathKey
     const nestedPath = pathKey ? parseElementPathKey(pathKey) : undefined
+    // 区块容器只接受其小画布内的落点：主画布直接拖到区块上不加入子元素
+    if (nestedPath && this.cellContainerPathAtDrop(nestedPath)) return
+    // 容器本地落点（mm）：用命中元素的 DOM 边框换算，供嵌套子元素按落点摆放（设计器交互层量测）
+    let localDropPoint: { x: number; y: number } | undefined
+    if (nestedPath) {
+      const hitEl = (ev.target as HTMLElement | null)?.closest?.('[data-element-path-key]') as HTMLElement | null
+      const rect = hitEl?.getBoundingClientRect()
+      if (rect) {
+        const scale = (this.store.scale || 100) / 100
+        const pxPerMm = (scale || 1) * mmToPx(1)
+        localDropPoint = {
+          x: (ev.clientX - rect.left) / pxPerMm,
+          y: (ev.clientY - rect.top) / pxPerMm,
+        }
+      }
+    }
     if (nestedPath) {
       if (type) {
-        if (this.store.addNestedElement(nestedPath, { type, dropPoint: point })) return
+        if (this.store.addNestedElement(nestedPath, { type, dropPoint: point, localDropPoint })) return
       } else if (fieldKey) {
         const field = this.store.fields.find(f => f.fieldKey === fieldKey)
         const asLabel = ev.ctrlKey || ev.metaKey || (ev as DragEvent & { labelIntent?: boolean }).labelIntent === true
-        if (field && this.store.addNestedElement(nestedPath, { field, asLabel, dropPoint: point })) return
+        if (field && this.store.addNestedElement(nestedPath, { field, asLabel, dropPoint: point, localDropPoint })) return
       }
     }
     if (type) {
@@ -1303,6 +1399,65 @@ export class PrintDesignerElement extends HTMLElement {
       // 拖拽中锁存过修饰键的（labelIntent）优先：macOS 先松 ⌘ 再松鼠标时 drop 上修饰键已丢
       if (field) this.store.addFieldElement(field, {}, point, ev.ctrlKey || ev.metaKey || (ev as DragEvent & { labelIntent?: boolean }).labelIntent === true)
     }
+  }
+
+  // ─── 区块小画布 ───
+  private openCellCanvas(path: ElementPath) {
+    // 打开小画布后主画布不保留选中态：选中项只在浮层内体现
+    this.store.resetSelection()
+    this.cellCanvasPath = path
+    this.repaint()
+  }
+
+  private closeCellCanvas() {
+    if (!this.cellCanvasPath) return
+    this.cellCanvasPath = null
+    this.repaint()
+  }
+
+  /** 小画布上的元素/字段落点：仅在画布内加入区块子元素，越界拒绝 */
+  private onCellCanvasDrop(arg: { event: DragEvent; path: ElementPath }) {
+    const ev = arg.event
+    const dt = ev.dataTransfer
+    const type = dt?.getData('elementType') as ElementType | ''
+    const fieldKey = dt?.getData('fieldKey')
+    const surface = (ev.target as HTMLElement | null)?.closest?.('[data-cell-canvas-surface]') as HTMLElement | null
+    const rect = surface?.getBoundingClientRect()
+    if (!rect) return
+    if (
+      ev.clientX < rect.left || ev.clientX > rect.right
+      || ev.clientY < rect.top || ev.clientY > rect.bottom
+    ) return
+    const scale = Number(surface?.dataset.cellCanvasScale ?? '1')
+    const pxPerMm = (Number.isFinite(scale) && scale > 0 ? scale : 1) * mmToPx(1)
+    const localDropPoint = {
+      x: (ev.clientX - rect.left) / pxPerMm,
+      y: (ev.clientY - rect.top) / pxPerMm,
+    }
+    if (type) {
+      this.store.addNestedElement(arg.path, { type, localDropPoint })
+    } else if (fieldKey) {
+      const field = this.store.fields.find(f => f.fieldKey === fieldKey)
+      if (!field) return
+      const asLabel = ev.ctrlKey || ev.metaKey || (ev as DragEvent & { labelIntent?: boolean }).labelIntent === true
+      this.store.addNestedElement(arg.path, { field, asLabel, localDropPoint })
+    }
+  }
+
+  /** 落点若指向区块（cell）容器返回该容器路径；表格单元格等返回 null */
+  private cellContainerPathAtDrop(path: ElementPath): ElementPath | null {
+    const s = this.store
+    const last = path.steps[path.steps.length - 1]
+    if (last?.relation === 'cell') return null
+    if (path.steps.length === 0) {
+      const root = s.resolvePath(path)?.element
+      return String(root?.printElementType?.type ?? '') === 'cell' ? path : null
+    }
+    const target = s.resolvePath(path)?.element
+    if (String(target?.printElementType?.type ?? '') === 'cell') return path
+    const parentPath: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, -1) }
+    const parent = s.resolvePath(parentPath)?.element
+    return String(parent?.printElementType?.type ?? '') === 'cell' ? parentPath : null
   }
 
   /** 纸面 mm 落点（对应 Vue 3 轨 的 toPaperPoint）：不取整，越出纸张左上角即视为无效 */
@@ -1458,11 +1613,29 @@ export class PrintDesignerElement extends HTMLElement {
     return true
   }
 
-  private beginDrag(arg: { event: MouseEvent; id: string }) {
+  private beginDrag(arg: { event: MouseEvent; id: string; path?: ElementPath; pathKey?: string; pxPerMm?: number }) {
     const ev = arg.event
     if (ev.button !== 0) return
     const s = this.store
     ev.stopPropagation()
+    // 嵌套子元素：容器本地坐标拖拽，不联动多选/编组，也不走整页归区
+    if (arg.path && arg.path.steps.length > 0) {
+      const resolved = s.resolvePath(arg.path)
+      if (!resolved) return
+      if (resolved.element.options.locked) return
+      const o = resolved.element.options
+      const id = resolved.element.id
+      this.drag = {
+        ids: [id], primary: id, altKey: false, movedPositions: new Map(),
+        startX: ev.clientX, startY: ev.clientY,
+        origin: new Map([[id, { left: o.left, top: o.top }]]),
+        zone: 'content', moved: false, path: arg.path, pathKey: arg.pathKey,
+        pxPerMm: arg.pxPerMm,
+      }
+      s.draggingIds = new Set([id])
+      this.syncDragGhost()
+      return
+    }
     const el = s.elements.find(e => e.id === arg.id)
     if (!el) return
     // 多选状态下直接拖动任一已选元素时保留多选集，参照 FastReport 联动拖拽；
@@ -1567,6 +1740,31 @@ export class PrintDesignerElement extends HTMLElement {
     }
     // Vue 3 轨的缩放复用同一条 drag-start/drag-stop 链：结束时也要归区
     this.store.dragStart()
+  }
+
+  private beginNestedResize(arg: { event: MouseEvent; id: string; point: string; path: ElementPath; pathKey?: string }) {
+    const ev = arg.event
+    if (ev.button !== 0) return
+    ev.stopPropagation()
+    const s = this.store
+    const resolved = s.resolvePath(arg.path)
+    if (!resolved || resolved.element.options.locked) return
+    const o = resolved.element.options
+    const surface = (ev.target as HTMLElement | null)?.closest?.('[data-cell-canvas-surface]') as HTMLElement | null
+    const miniScale = surface?.dataset.cellCanvasScale ? Number(surface.dataset.cellCanvasScale) : NaN
+    const canvasScale = (s.scale || 100) / 100
+    const pxPerMm = Number.isFinite(miniScale) && miniScale > 0
+      ? miniScale * mmToPx(1)
+      : (canvasScale || 1) * mmToPx(1)
+    this.nestedResize = {
+      path: arg.path,
+      pathKey: arg.pathKey ?? elementPathKey(arg.path),
+      point: arg.point as ResizePoint,
+      startX: ev.clientX,
+      startY: ev.clientY,
+      origin: { left: o.left, top: o.top, width: o.width, height: o.height },
+      pxPerMm,
+    }
   }
 
   private beginMultiResize(arg: { event: MouseEvent; zone: 'header' | 'content' | 'footer'; point: string }) {
@@ -1796,10 +1994,21 @@ export class PrintDesignerElement extends HTMLElement {
       // 位移换算与 Vue 3 轨同式：canvas 先算 scale = 视图倍率 × mmToPx(1) 再除，
       // 用 pxToMm(dx/scale) 数学等价但浮点求值顺序不同，会在导出 JSON 里留下 1e-14 级尾差
       const pxPerMm = (scale || 1) * mmToPx(1)
-      const dmm = (dx: number, dy: number) => ({ dx: dx / pxPerMm, dy: dy / pxPerMm })
+      const activePxPerMm = this.drag?.pxPerMm ?? pxPerMm
+      const dmm = (dx: number, dy: number) => ({ dx: dx / activePxPerMm, dy: dy / activePxPerMm })
       if (this.drag) {
         const { dx, dy } = dmm(ev.clientX - this.drag.startX, ev.clientY - this.drag.startY)
         if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) this.drag.moved = true
+        if (this.drag.path) {
+          const o = this.drag.origin.get(this.drag.primary)
+          if (o) {
+            const next = { left: o.left + dx, top: o.top + dy }
+            this.drag.movedPositions.set(this.drag.primary, next)
+            s.livePatchAtPath(this.drag.path, next)
+          }
+          this.patchElementDom()
+          return
+        }
         const originBoxes: { left: number; top: number; width: number; height: number }[] = []
         for (const id of this.drag.ids) {
           const item = s.elements.find(e => e.id === id)
@@ -1987,11 +2196,35 @@ export class PrintDesignerElement extends HTMLElement {
         }
         this.patchElementDom()
         this.paintGuidesOnly()
+      } else if (this.nestedResize) {
+        const nr = this.nestedResize
+        const dx = (ev.clientX - nr.startX) / nr.pxPerMm
+        const dy = (ev.clientY - nr.startY) / nr.pxPerMm
+        const rect = calcResizeRect(nr.point, nr.origin, dx, dy, 3.5, 3.5)
+        s.livePatchAtPath(nr.path, rect)
+        this.patchElementDom()
       }
     }
     const onUp = () => {
       const wasDragging = !!this.drag
       const d = this.drag
+      if (this.nestedResize) {
+        this.store.commitLiveAtPath()
+        this.nestedResize = null
+        this.repaint()
+        return
+      }
+      // 嵌套子元素拖拽收尾：按 path 提交一条历史，不走整页归区（无 zone）
+      if (d?.path) {
+        this.store.adsorbGuides = []
+        if (d.moved) this.store.commitLiveAtPath()
+        else this.store.discardLive()
+        this.drag = null
+        this.store.draggingIds = new Set()
+        if (wasDragging) this.syncDragGhost()
+        this.repaint()
+        return
+      }
       if (d?.moved && d.altKey) {
         this.finishAltClone(d)
         this.store.dragStop()
@@ -2147,6 +2380,10 @@ export class PrintDesignerElement extends HTMLElement {
     const t = e.composedPath()[0] as HTMLElement | null
     const tag = t?.tagName
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+    if (e.key === 'Escape' && this.cellCanvasPath) {
+      this.closeCellCanvas()
+      return
+    }
     this.format.handlePainterKeydown(e)
     // 与 Vue 3 轨 useKeyboard 同口径：方向键 Shift=10mm / Ctrl=0.5mm / 默认 1mm；
     // Alt+方向键（Alt+Shift=10mm）或 Ctrl+Shift+方向键（0.5mm）批量调节选中元素尺寸（参照 FastReport）

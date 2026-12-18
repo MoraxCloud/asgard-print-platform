@@ -13,26 +13,40 @@ const page = (elements: unknown[]) => ({
 })
 
 describe('嵌套元素 schema', () => {
-  it('声明了两种容器类型', () => {
-    expect(elementTypeSchema.options).toEqual(expect.arrayContaining(['layoutContainer', 'loopContainer']))
+  it('容器类型只保留 cell 与 htmlDiv', () => {
+    expect(elementTypeSchema.options).toEqual(expect.arrayContaining(['cell', 'htmlDiv']))
+    expect(elementTypeSchema.options).not.toContain('layoutContainer')
+    expect(elementTypeSchema.options).not.toContain('loopContainer')
+    expect(elementTypeSchema.options).not.toContain('recordList')
   })
-  it('layout > loop > text 合法', () => {
-    const t = page([el('l1', 'layoutContainer', { children: [
-      el('l2', 'loopContainer', { itemTemplate: [el('t1', 'text', { formatter: 'x' })] }),
+  it('cell 容器嵌套 cell（深度 2）合法', () => {
+    const t = page([el('c1', 'cell', { children: [
+      el('c2', 'cell', { children: [el('t1', 'text', { formatter: 'x' })] }),
     ] })])
     expect(templateDataSchema.safeParse(t).success).toBe(true)
   })
-  it('超过固定深度被拒绝', () => {
-    const t = page([el('a', 'layoutContainer', { children: [
-      el('b', 'layoutContainer', { children: [
-        el('c', 'layoutContainer', { children: [el('d', 'text', { formatter: 'x' })] }),
+  it('cell 超过深度上限被拒绝', () => {
+    const t = page([el('c1', 'cell', { children: [
+      el('c2', 'cell', { children: [
+        el('c3', 'cell', { children: [el('t1', 'text', { formatter: 'x' })] }),
       ] }),
     ] })])
     expect(templateDataSchema.safeParse(t).success).toBe(false)
   })
+  it('htmlDiv 作为顶层元素合法', () => {
+    const t = page([el('h1', 'htmlDiv', { formatter: '<p>x</p>' })])
+    expect(templateDataSchema.safeParse(t).success).toBe(true)
+  })
+  it('cell 拥有 children 不触发语义错误', () => {
+    const t = page([el('c1', 'cell', { children: [el('t1', 'text', { formatter: 'x' })] })])
+    const errs = validateTemplateJson(t).issues
+      .filter((i) => i.level === 'error')
+      .filter((i) => i.message.includes('children') || i.message.includes('只有区块'))
+    expect(errs).toHaveLength(0)
+  })
   it('表格单元格 children 合法', () => {
     const t = page([el('tb', 'table', { tableRows: [{ id: 'r1', type: 'data', height: 5, cells: [
-      { id: 'c1', formatter: '', children: [el('l1', 'loopContainer', { itemTemplate: [el('t1', 'text', { formatter: 'x' })] })] },
+      { id: 'c1', formatter: '', children: [el('l1', 'cell', { children: [el('t1', 'text', { formatter: 'x' })] })] },
     ] }] })])
     expect(templateDataSchema.safeParse(t).success).toBe(true)
   })
@@ -43,17 +57,22 @@ describe('嵌套容器语义校验', () => {
   const codes = (input: unknown) => validateTemplateJson(input).issues
     .filter((i) => i.level === 'error').map((i) => `${i.path}:${i.message}`)
 
-  it('loop 不能直接套 loop（via children）', () => {
-    const t = page([el('l1', 'loopContainer', { itemTemplate: [
-      el('l2', 'loopContainer', { itemTemplate: [el('t', 'text', { formatter: 'x' })] }),
-    ] })])
-    expect(codes(t).some((p) => p.includes('itemTemplate'))).toBe(true)
+  it('已删除的 layoutContainer / loopContainer / recordList 报错', () => {
+    for (const type of ['layoutContainer', 'loopContainer', 'recordList']) {
+      const t = page([el('old', type, {})])
+      const errs = validateTemplateJson(t).issues.filter((i) => i.level === 'error')
+      expect(errs.some((i) => i.message.includes(type))).toBe(true)
+    }
   })
-  it('layout 不能放进单元格', () => {
+  it('itemTemplate 已移除并报错', () => {
+    const t = page([el('c1', 'cell', { itemTemplate: [el('t', 'text', { formatter: 'x' })] })])
+    expect(codes(t).some((p) => p.includes('itemTemplate 已移除'))).toBe(true)
+  })
+  it('htmlDiv 不能放进单元格', () => {
     const t = page([el('tb', 'table', { tableRows: [{ id: 'r', type: 'data', height: 5, cells: [
-      { id: 'c', formatter: '', children: [el('l', 'layoutContainer', { children: [] })] },
+      { id: 'c', formatter: '', children: [el('h', 'htmlDiv', { formatter: '<p>x</p>' })] },
     ] }] })])
-    expect(codes(t).some((p) => p.includes('不允许元素类型 layoutContainer'))).toBe(true)
+    expect(codes(t).some((p) => p.includes('不允许元素类型 htmlDiv'))).toBe(true)
   })
   it('网格行单元格禁止 children', () => {
     // 合法网格行（列宽/固定模式齐全）：否则 schema 层先失败，语义断言会假绿
@@ -72,7 +91,7 @@ describe('嵌套容器语义校验', () => {
     expect(codes(t).some((p) => p.includes('已有内容或非文本类型的单元格不能包含子元素'))).toBe(true)
   })
   it('嵌套元素禁止固定尺寸/分组/每页重复', () => {
-    const t = page([el('l', 'layoutContainer', { children: [
+    const t = page([el('c', 'cell', { children: [
       el('t', 'text', { formatter: 'x', fixed: true, groupId: 'g', repeatOnEveryPage: true }),
     ] })])
     expect(codes(t).some((p) => p.includes('嵌套元素不支持固定尺寸'))).toBe(true)

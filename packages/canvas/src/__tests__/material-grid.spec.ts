@@ -56,12 +56,12 @@ describe('print-designer 素材台两列栅格（对照 Vue 3 轨）', () => {
     const wide = cards
       .filter(card => card.classList.contains('material-card--wide'))
       .map(card => card.querySelector('.material-label')?.textContent)
-    expect(wide).toEqual(['流式列表', '布局容器', '循环容器'])
+    expect(wide).toEqual(['流式列表', 'HTML 盒子'])
     expect(root.querySelector('[data-test="material-flowList"]')!.classList.contains('material-card--wide')).toBe(true)
     expect(root.querySelector('[data-test="material-checkboxLabel"]')!.querySelector('.material-label')?.textContent).toBe('复选框')
     expect(root.querySelector('[data-test="material-checkboxLabel"]')!.classList.contains('material-card--wide')).toBe(false)
-    expect(root.querySelector('[data-test="material-layoutContainer"]')).not.toBeNull()
-    expect(root.querySelector('[data-test="material-loopContainer"]')).not.toBeNull()
+    expect(root.querySelector('[data-test="material-layoutContainer"]')).toBeNull()
+    expect(root.querySelector('[data-test="material-loopContainer"]')).toBeNull()
   })
 
   it('素材顺序为表格后紧跟长文，且不再提供 HTML 素材入口', async () => {
@@ -70,6 +70,7 @@ describe('print-designer 素材台两列栅格（对照 Vue 3 轨）', () => {
     expect(labels.slice(labels.indexOf('表格'), labels.indexOf('表格') + 3)).toEqual(['表格', '长文', '流式列表'])
     expect(labels).not.toContain('HTML')
     expect(root.querySelector('[data-test="material-html"]')).toBeNull()
+    expect(root.querySelector('[data-test="material-htmlDiv"]')).not.toBeNull()
   })
 
   it('插件语言包未注册时不显示裸 key，回退到定义的 label', async () => {

@@ -380,6 +380,7 @@ function cellCodeNode(ctx: TableCtx, ri: number, ci: number, cell: TableCell): H
     const img = document.createElement('img')
     img.setAttribute('src', `data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg)}`)
     img.setAttribute('alt', 'qrcode')
+    img.setAttribute('draggable', 'false')
     // 铺满单元格（与出图端 codeImgHtml 同口径）：只给 max-* 时 img 停在内在像素尺寸
     img.style.width = '100%'
     img.style.height = '100%'
@@ -560,7 +561,7 @@ function colWidthLimitError(colWidths: number[], index: number, maxW: number): s
 type MatrixAction =
   | 'insert-row-above' | 'insert-row-below' | 'delete-row'
   | 'insert-col-left' | 'insert-col-right' | 'delete-col'
-  | 'merge' | 'split' | 'set-row-type' | 'convert-loop'
+  | 'merge' | 'split' | 'set-row-type'
 
 /**
  * 结构操作：先在深拷贝上试算拿拒绝原因，通过后才入历史并执行 ——
@@ -591,11 +592,6 @@ function executeMatrix(
 
 function onMenuAction(ctx: TableCtx, name: MatrixAction, type?: TableRowType) {
   closeMenu(ctx.store, ctx.fire)
-  if (name === 'convert-loop') {
-    ctx.store.convertTableToLoop(ctx.el.id)
-    ctx.fire('table-convert-loop', { elementId: ctx.el.id })
-    return
-  }
   const s = ctx.selection
   if (!s) return
   let run: ((rows: TableRow[], cols: number[]) => string | null) | null = null
@@ -740,10 +736,6 @@ export function renderTableContextMenu(
       title: rowTypeReason(ctx, t.value) || '',
       active: currentRowType === t.value,
     })),
-    MENU_DIVIDER(),
-    menuItem(tr(ctx, 'table.convertLoop'), () => onMenuAction(ctx, 'convert-loop'), {
-      disabled: !ctx.rows.some(r => r.type === 'data'),
-    }),
   ])
 }
 

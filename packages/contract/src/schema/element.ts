@@ -9,8 +9,8 @@ export const elementTypeSchema = z.enum([
   'text', 'image', 'longText', 'table', 'flowList', 'hline', 'vline', 'rect', 'oval',
   'checkboxLabel',
   'barcode', 'qrcode', 'html', 'pageNumber',
-  // 容器类型：子元素递归校验，固定深度上限由 MAX_NESTED_DEPTH 统一约束
-  'layoutContainer', 'loopContainer',
+  // 容器类型：cell（区块）统一容器 + htmlDiv（HTML 盒子），固定深度上限由 MAX_NESTED_DEPTH 统一约束
+  'cell', 'htmlDiv',
 ])
 
 /**
@@ -142,9 +142,8 @@ export function createElementOptionsSchema(depth: number): z.ZodTypeAny {
     width: z.number().finite().nonnegative(),
     height: z.number().finite().nonnegative(),
     tableRows: z.array(createTableRowSchema(depth)).optional(),
-    // 容器子树与循环逐项模板同形：都是元素数组，深度随所在层递增
+    // 容器子树：元素数组，深度随所在层递增
     children: childSchema,
-    itemTemplate: childSchema,
   }).catchall(z.unknown()).superRefine((value, ctx) => {
     const error = gridError(value as GridOptions)
     if (error) ctx.addIssue({ code: z.ZodIssueCode.custom, message: error, path: ['tableRows'] })

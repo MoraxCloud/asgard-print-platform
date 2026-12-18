@@ -69,7 +69,7 @@ describe('嵌套元素寻址与结构字段保护', () => {
   const nested = () => ({
     paperSize: 'A4', unit: 'mm', margins: {},
     elements: [
-      { id: 'layout', type: 'layoutContainer', options: { children: [
+      { id: 'layout', type: 'cell', options: { children: [
         { id: 'n1', type: 'text', options: { formatter: '旧值' } },
       ] } },
       { id: 'tb', type: 'table', options: { tableRows: [{ id: 'r', type: 'data', height: 5, cells: [
@@ -83,7 +83,6 @@ describe('嵌套元素寻址与结构字段保护', () => {
     const walk = (els: any[] | undefined) => els?.forEach((el) => {
       if (!hit && el?.id === id) hit = el
       walk(el?.options?.children)
-      walk(el?.options?.itemTemplate)
       el?.options?.tableRows?.forEach((row: any) => row.cells?.forEach((cell: any) => walk(cell.children)))
     })
     walk(t.elements)

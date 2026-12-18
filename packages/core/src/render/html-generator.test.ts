@@ -423,6 +423,105 @@ describe('页眉/页脚区域元素渲染', () => {
     expect(html).toContain(encodeURIComponent('data-test-code="qrcode"'))
   })
 
+  it('二维码元素未设新外观时不落背景色/内边距/码值文本（默认不输出新外观声明）', () => {
+    const t = makeAreaTemplate({
+      footer: {
+        height: 12,
+        elements: [makeAreaEl('qrcode', { testData: 'qrcode-x' })] as any,
+      },
+    })
+    const html = generateHtml(t, singlePage, undefined, { codeRenderer: stubRenderer() })
+    // 页面基础 CSS 本身含 background-color 字样，断言只认本特性的精确产物
+    expect(html).not.toContain('background-color:#1677ff')
+    expect(html).not.toContain('padding:2mm 2mm 2mm 2mm')
+    expect(html).not.toContain('flex-direction:column')
+    expect(html).not.toContain('flex:1 1 0')
+  })
+
+  it('二维码元素前景色透传渲染器，非法值回退缺省黑', () => {
+    const t = makeAreaTemplate({
+      footer: {
+        height: 12,
+        elements: [makeAreaEl('qrcode', { testData: 'qrcode-x', qrForegroundColor: '#FFF' })] as any,
+      },
+    })
+    let captured: CodeRenderOptions = {}
+    generateHtml(t, singlePage, undefined, { codeRenderer: stubRenderer(o => { captured = o }) })
+    expect(captured.qrForegroundColor).toBe('#FFF')
+
+    const bad = makeAreaTemplate({
+      footer: {
+        height: 12,
+        elements: [makeAreaEl('qrcode', { testData: 'qrcode-x', qrForegroundColor: 'red;"><svg/onload=' })] as any,
+      },
+    })
+    let capturedBad: CodeRenderOptions = {}
+    generateHtml(bad, singlePage, undefined, { codeRenderer: stubRenderer(o => { capturedBad = o }) })
+    expect(capturedBad.qrForegroundColor).toBe('#000')
+  })
+
+  it('二维码元素落背景色与内容内边距（码面缩小、留边露背景）', () => {
+    const t = makeAreaTemplate({
+      footer: {
+        height: 12,
+        elements: [makeAreaEl('qrcode', {
+          testData: 'qrcode-x',
+          backgroundColor: '#1677ff',
+          contentPaddingTop: 2, contentPaddingRight: 2, contentPaddingBottom: 2, contentPaddingLeft: 2,
+        })] as any,
+      },
+    })
+    const html = generateHtml(t, singlePage, undefined, { codeRenderer: stubRenderer() })
+    expect(html).toContain('background-color:#1677ff;')
+    expect(html).toContain('padding:2mm 2mm 2mm 2mm;')
+  })
+
+  it('二维码背景色写入内联 style 时转义引号（不破坏属性结构）', () => {
+    const t = makeAreaTemplate({
+      footer: {
+        height: 12,
+        elements: [makeAreaEl('qrcode', { testData: 'qrcode-x', backgroundColor: 'red" onmouseover="alert(1)' })] as any,
+      },
+    })
+    const html = generateHtml(t, singlePage, undefined, { codeRenderer: stubRenderer() })
+    expect(html).toContain('background-color:red&quot; onmouseover=&quot;alert(1);')
+    expect(html).not.toContain('onmouseover="alert(1)')
+  })
+
+  it('二维码元素码值文本：默认顶部、可设底部，颜色随前景色，字号未设取缺省档', () => {
+    const mk = (options: Record<string, any>) => makeAreaTemplate({
+      footer: {
+        height: 12,
+        elements: [makeAreaEl('qrcode', { testData: 'qrcode-x', qrShowText: true, qrForegroundColor: '#fff', ...options })] as any,
+      },
+    })
+    const top = generateHtml(mk({}), singlePage, undefined, { codeRenderer: stubRenderer() })
+    expect(top).toContain('flex-direction:column;')
+    expect(top).toContain('>qrcode-x</div>')
+    expect(top).toContain('color:#fff;')
+    expect(top).toContain('font-size:8pt;')
+    expect(top).toContain('text-overflow:ellipsis;')
+    expect(top.indexOf('<div style="width:100%;font-size:8pt;color:#fff;'))
+      .toBeLessThan(top.indexOf('flex:1 1 0;min-height:0;'))
+
+    const bottom = generateHtml(mk({ qrTextPosition: 'bottom', fontSize: 6 }), singlePage, undefined, { codeRenderer: stubRenderer() })
+    expect(bottom).toContain('font-size:6pt;')
+    expect(bottom.indexOf('flex:1 1 0;min-height:0;'))
+      .toBeLessThan(bottom.indexOf('<div style="width:100%;font-size:6pt;color:#fff;'))
+  })
+
+  it('条形码元素不受二维码前景色影响（渲染器收不到该字段）', () => {
+    let captured: CodeRenderOptions = {}
+    const t = makeAreaTemplate({
+      footer: {
+        height: 12,
+        elements: [makeAreaEl('barcode', { testData: '12345678', qrForegroundColor: '#fff' })] as any,
+      },
+    })
+    generateHtml(t, singlePage, undefined, { codeRenderer: stubRenderer(o => { captured = o }) })
+    expect(captured.qrForegroundColor).toBeUndefined()
+  })
+
   it('条形码元素的最大宽高并入可用框（参与结算，而非事后 CSS 缩放）', () => {
     let captured: CodeRenderOptions = {}
     const t = makeAreaTemplate({

@@ -84,11 +84,11 @@ export async function runDesignerSuite({ chromium }) {
     const setup = await page.evaluate(async () => {
       const el = document.querySelector('print-designer')
       const store = el.store
-      const l1 = store.addElement('layoutContainer', { left: 10, top: 10, width: 100, height: 50 })
-      const l2 = store.addElement('loopContainer', { left: 12, top: 12, width: 90, height: 40 })
+      const l1 = store.addElement('cell', { left: 10, top: 10, width: 100, height: 50 })
+      const l2 = store.addElement('cell', { left: 12, top: 12, width: 90, height: 40 })
       const t1 = store.addElement('text', { left: 0, top: 0, width: 40, height: 8, formatter: 'x' })
       l1.options.children = [l2]
-      l2.options.itemTemplate = [t1]
+      l2.options.children = [t1]
       store.templateData = { ...store.templateData, elements: [l1] }
       store.emit()
       await new Promise(r => requestAnimationFrame(() => r()))
@@ -199,13 +199,12 @@ export async function runDesignerExamplesSuite({ chromium }) {
     const entries = []
 
     const multi = await load(onePageMulti)
-    const multiLoop = multi.paths.filter(p => p.includes('.itemTemplate[')).length
-    const multiLayout = multi.paths.filter(p => p.includes('.children[')).length
-    const multiMetrics = { pages: multi.pages, itemTemplateChildren: multiLoop, layoutChildren: multiLayout }
+    const multiChildren = multi.paths.filter(p => p.includes('.children[')).length
+    const multiMetrics = { pages: multi.pages, cellChildren: multiChildren }
     if (multi.pages !== 1) entries.push({ group: 'D2', id: 'designer-one-page-multi', ...result('FAIL', `应只有 1 页，实际 ${multi.pages}`, multiMetrics) })
-    else if (multiLoop !== 2 || multiLayout !== 6) entries.push({ group: 'D2', id: 'designer-one-page-multi', ...result('FAIL', `嵌套路径数不符：itemTemplate ${multiLoop}/2，children ${multiLayout}/6`, multiMetrics) })
+    else if (multiChildren !== 8) entries.push({ group: 'D2', id: 'designer-one-page-multi', ...result('FAIL', `嵌套路径数不符：children ${multiChildren}/8`, multiMetrics) })
     else if (!multi.text.includes('{title}')) entries.push({ group: 'D2', id: 'designer-one-page-multi', ...result('FAIL', '文本表达式未显示', multiMetrics) })
-    else entries.push({ group: 'D2', id: 'designer-one-page-multi', ...result('PASS', '1 页内渲染循环项模板 2 个子元素与布局容器 6 个子元素，文本按设计态显示表达式', multiMetrics) })
+    else entries.push({ group: 'D2', id: 'designer-one-page-multi', ...result('PASS', '1 页内渲染循环区块 2 个子元素与普通区块 6 个子元素，文本按设计态显示表达式', multiMetrics) })
 
     const paging = await load(pagination)
     const pagingMetrics = { pages: paging.pages, headerChild: paging.ids.includes('ex-hdr-title'), footerChild: paging.ids.includes('ex-ftr-company'), table: paging.ids.includes('ex-rows-table') }
@@ -230,7 +229,7 @@ export async function runDesignerExamplesSuite({ chromium }) {
         const ids = [...sr.querySelectorAll('[data-el-id]')].map(n => n.getAttribute('data-el-id'))
         return { paths, ids, text: sr.textContent ?? '' }
       }, i)
-      perPage.push({ page: i + 1, nested: seen.paths.filter(p => p.includes('.children[') || p.includes('.itemTemplate[')).length, hasRoot: seen.ids.includes(roots[i]) })
+      perPage.push({ page: i + 1, nested: seen.paths.filter(p => p.includes('.children[')).length, hasRoot: seen.ids.includes(roots[i]) })
     }
     const mpMetrics = { pages: mp.pages, perPage }
     if (mp.pages !== 3) entries.push({ group: 'D4', id: 'designer-multipage', ...result('FAIL', `多页模板页数 ${mp.pages} ≠ 3`, mpMetrics) })

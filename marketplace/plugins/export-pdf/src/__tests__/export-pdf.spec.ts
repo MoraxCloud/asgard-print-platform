@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { PDFArray, PDFContentStream, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from 'pdf-lib'
 import {
+  estimateTextWidthMm,
   getExportPluginByFormat,
   getExportPluginById,
   type CodeRenderer,
@@ -18,6 +19,7 @@ import {
   parseSvgVector,
 } from '../index.js'
 import { resolveFontUrl } from '../fonts.js'
+import { ptToMm } from '../units.js'
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../..')
 const DEMO_TTF_BYTES = new Uint8Array(
@@ -529,5 +531,64 @@ describe('SVG 子集解析与绘制（方案 A+：<g fill> 继承 + <text> 条�
     }
     const tjMatches = streamText.match(/\bTj\b/g) ?? []
     expect(tjMatches.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('qrcode 新外观回退路径：背景色/内边距/码值文本进入 PDF 内容流', async () => {
+    const mkTemplate = (options: Record<string, unknown> = {}) => ({
+      name: '二维码外观',
+      paperSize: 'CUSTOM',
+      customWidth: 60,
+      customHeight: 60,
+      orientation: 'portrait',
+      margins: { top: 0, right: 0, bottom: 0, left: 0 },
+      fonts: [TEST_FONT_DECL],
+      header: { height: 0, elements: [] },
+      footer: { height: 0, elements: [] },
+      elements: [{
+        id: 'qr-1',
+        type: 'qrcode',
+        options: {
+          left: 10, top: 10, width: 20, height: 20, formatter: 'QR-1',
+          backgroundColor: '#1677ff',
+          contentPaddingTop: 2, contentPaddingRight: 2, contentPaddingBottom: 2, contentPaddingLeft: 2,
+          qrShowText: true, qrForegroundColor: '#ffffff', fontFamily: 'TestFont', fontSize: 10,
+          ...options,
+        },
+        printElementType: { type: 'qrcode' },
+      }],
+    }) as unknown as PrintTemplateData
+    const codeRenderer: CodeRenderer = {
+      render: () => '<svg viewBox="0 0 20 20"><path d="M0 0 L20 0 L20 20 L0 20 Z" fill="#000"/></svg>',
+    }
+    const run = async (options: Record<string, unknown> = {}) => {
+      const res = await exportToPdf(
+        { pages: [], template: mkTemplate(options), printData: {} },
+        { codeRenderer, fontLoader: mockFontLoader },
+      )
+      const doc = await PDFDocument.load(new Uint8Array(await res.blob.arrayBuffer()))
+      return readPageContentText(doc)
+    }
+    const withText = await run()
+    // 码值文本行进入内容流：白色前景色 + 文本绘制一次；关闭开关后同一模板不画文本
+    expect(withText.match(/\bTj\b/g)?.length ?? 0).toBe(1)
+    expect(withText).toContain('1 1 1 rg')
+    // 背景蓝色矩形（#1677ff）进入内容流
+    expect(withText).toMatch(/0\.0862745\d* 0\.4666666\d* 1 rg/)
+    const noText = await run({ qrShowText: false })
+    expect(noText.match(/\bTj\b/g)?.length ?? 0).toBe(0)
+
+    // 内边距 2mm + 文本行在顶部：文本基线 x 居中于内容盒、y 位于内容盒顶行内（基线 0.88em）
+    const textH = ptToMm(10) * 1.2
+    const textW = estimateTextWidthMm('QR-1', 10)
+    const baselineOffset = Math.min(textH * MM_TO_PT * 0.82, 10 * 0.88)
+    const topTm = /1 0 0 1 ([\d.]+) ([\d.]+) Tm/.exec(withText)
+    expect(topTm, '应存在文本定位矩阵').toBeTruthy()
+    expect(Number(topTm![1])).toBeCloseTo((12 + (16 - textW) / 2) * MM_TO_PT, 2)
+    expect(Number(topTm![2])).toBeCloseTo((60 - 12) * MM_TO_PT - baselineOffset, 2)
+
+    const bottom = await run({ qrTextPosition: 'bottom' })
+    const bottomTm = /1 0 0 1 ([\d.]+) ([\d.]+) Tm/.exec(bottom)
+    expect(bottomTm, '底部文本应有定位矩阵').toBeTruthy()
+    expect(Number(bottomTm![2])).toBeCloseTo((60 - (12 + 16 - textH)) * MM_TO_PT - baselineOffset, 2)
   })
 })

@@ -15,6 +15,7 @@ import {
   resolveCellGroupMode, matchKeywords,
   isCheckedValue, resolveCheckboxGeometry, resolveLabelCheckboxEdgeMm,
   getElementCapabilities,
+  acceptsContentPadding,
 } from '@worm-print-platform/core/designer'
 import {
   computeMaxColumns,
@@ -157,7 +158,12 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
   const s = ctx.store
   const o = el.options
   const type = el.printElementType.type
-  const patch = (p: Record<string, unknown>) => s.updateElement(el.id, p as never)
+  const patch = (p: Record<string, unknown>) => {
+    // 嵌套选中（区块/表格单元格子元素）按路径原位写回，否则顶层 updateElement 找不到目标
+    const path = s.resolveSelection() ? s.nestedSelection : null
+    if (path) s.updateElementAtPath(path, p as never)
+    else s.updateElement(el.id, p as never)
+  }
   // 统一注册表派生：插件可通过 propertyGroup 复用内置属性分组，也可覆盖内置分组
   const propertyGroup = getElementPropertyGroup(type)
   const isText = propertyGroup === 'text'
@@ -188,8 +194,8 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
   if (!cellSelected) {
     // 内容内边距：作用于边框内的内容盒（文字换行/自动缩小与复选框方框都按扣减后的区域结算）。
     // 与「外边距」同一分组、同一网格样式；复选框仅复合模式（有标签）可调。
-    const showsContentPadding = type === 'text' || type === 'longText'
-      || (type === 'checkboxLabel' && String(o.formatter ?? o.testData ?? '').trim() !== '')
+    const showsContentPadding = acceptsContentPadding(type)
+      && (type !== 'checkboxLabel' || String(o.formatter ?? o.testData ?? '').trim() !== '')
     rows.push(group(ctx, 'position-size', tr(ctx, 'propertyPanel.k185'), 'Location', [
       h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
         h('div', { class: 'position-grid' }, [
@@ -431,6 +437,17 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
             value: o.qrQuietZone, min: 0, max: 8, placeholder: tr(ctx, 'propertyPanel.k258'),
             onCommit: v => patch({ qrQuietZone: v }),
           }), tr(ctx, 'propertyTips.cd-quiet-zone'), reset('qrQuietZone', 'cd-quiet-zone'))),
+          gateItem(ctx, 'cd-fg-color', field(tr(ctx, 'propertyPanel.k362'), colorTrigger(o.qrForegroundColor, v => patch({ qrForegroundColor: v || undefined })), undefined, reset('qrForegroundColor', 'cd-fg-color'))),
+          gateItem(ctx, 'cd-show-value', switchField(ctx, tr(ctx, 'propertyPanel.k363'), o.qrShowText === true, v => patch({ qrShowText: v ? true : undefined }), reset('qrShowText', 'cd-show-value'))),
+          ...(o.qrShowText === true ? [
+            gateItem(ctx, 'cd-text-position', selectField(ctx, tr(ctx, 'propertyPanel.k364'), String(o.qrTextPosition || 'top'), [
+              { value: 'top', label: tr(ctx, 'propertyPanel.k211') }, { value: 'bottom', label: tr(ctx, 'propertyPanel.k213') },
+            ], v => patch({ qrTextPosition: v === 'top' ? undefined : v }), undefined, reset('qrTextPosition', 'cd-text-position'))),
+            gateItem(ctx, 'cd-text-font-size', field(tr(ctx, 'propertyPanel.k365'), stepper({
+              value: o.fontSize, min: 5, max: 24, placeholder: tr(ctx, 'propertyPanel.k252'),
+              onCommit: v => patch({ fontSize: v || undefined }),
+            }), undefined, reset('fontSize', 'cd-text-font-size'))),
+          ] : []),
         ],
         divider(tr(ctx, 'propertyPanel.k259')),
         isBarcode ? h('p', {

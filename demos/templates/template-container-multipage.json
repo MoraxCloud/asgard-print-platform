@@ -41,7 +41,7 @@
       "elements": [
         {
           "id": "mp-cover-box",
-          "type": "layoutContainer",
+          "type": "cell",
           "options": {
             "left": 10,
             "top": 60,
@@ -49,9 +49,7 @@
             "height": 70,
             "direction": "column",
             "wrap": false,
-            "gap": 6,
             "padding": 6,
-            "overflow": "hidden",
             "children": [
               {
                 "id": "mp-cover-title",
@@ -103,10 +101,21 @@
                   "type": "text"
                 }
               }
-            ]
+            ],
+            "gapX": 6,
+            "gapY": 6,
+            "columns": 1,
+            "autoSpan": false,
+            "maxSpan": 2,
+            "fixedColumns": 0,
+            "fixedRows": 0,
+            "itemWidth": 20,
+            "itemHeight": 16,
+            "layoutMode": "fixed",
+            "autoWidth": false
           },
           "printElementType": {
-            "type": "layoutContainer"
+            "type": "cell"
           }
         }
       ]
@@ -168,7 +177,7 @@
       "elements": [
         {
           "id": "mp-list-loop",
-          "type": "loopContainer",
+          "type": "cell",
           "options": {
             "left": 0,
             "top": 0,
@@ -178,10 +187,8 @@
             "wrap": true,
             "itemWidth": 60,
             "itemHeight": 18,
-            "itemGapX": 5,
-            "itemGapY": 4,
             "padding": 2,
-            "itemTemplate": [
+            "children": [
               {
                 "id": "mp-list-name",
                 "type": "text",
@@ -213,10 +220,20 @@
                   "type": "text"
                 }
               }
-            ]
+            ],
+            "direction": "row",
+            "columns": 4,
+            "gapX": 5,
+            "gapY": 4,
+            "autoSpan": false,
+            "maxSpan": 2,
+            "fixedColumns": 0,
+            "fixedRows": 0,
+            "layoutMode": "fixed",
+            "autoWidth": false
           },
           "printElementType": {
-            "type": "loopContainer"
+            "type": "cell"
           }
         }
       ]
@@ -278,7 +295,7 @@
       "elements": [
         {
           "id": "mp-grid-box",
-          "type": "layoutContainer",
+          "type": "cell",
           "options": {
             "left": 0,
             "top": 0,
@@ -286,9 +303,7 @@
             "height": 60,
             "direction": "row",
             "wrap": true,
-            "gap": 4,
             "padding": 2,
-            "overflow": "hidden",
             "children": [
               {
                 "id": "mp-grid-1",
@@ -380,10 +395,21 @@
                   "type": "text"
                 }
               }
-            ]
+            ],
+            "gapX": 4,
+            "gapY": 4,
+            "columns": 5,
+            "autoSpan": false,
+            "maxSpan": 2,
+            "fixedColumns": 0,
+            "fixedRows": 0,
+            "itemWidth": 20,
+            "itemHeight": 12,
+            "layoutMode": "fixed",
+            "autoWidth": false
           },
           "printElementType": {
-            "type": "layoutContainer"
+            "type": "cell"
           }
         }
       ]
