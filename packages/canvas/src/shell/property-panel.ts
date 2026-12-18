@@ -51,7 +51,7 @@ import type { DesignerStore } from '../core/store'
 
 /** 数字属性行：label + 步进框（undefined 透传给 stepper → 留空显示占位，与 Vue 3 轨的 v-model 未设置态一致） */
 function numField(_ctx: ShellCtx, label: string, value: number | undefined, onCommit: (v: number) => void,
-  opts: { min?: number; max?: number; step?: number; placeholder?: string } = {}, reset?: El) {
+  opts: { min?: number; max?: number; step?: number; placeholder?: string; warnOnOverflow?: string } = {}, reset?: El) {
   return field(label, stepper({ value, ...opts, onCommit }), undefined, reset)
 }
 
@@ -232,13 +232,13 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     rows.push(group(ctx, 'position-size', tr(ctx, 'propertyPanel.k185'), 'Location', [
       h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
         h('div', { class: 'position-grid' }, [
-          gateItem(ctx, 'ps-left', numField(ctx, `X${tr(ctx, 'propertyPanel.k329')}`, o.left, v => patch({ left: v }), { min: 0 })),
-          gateItem(ctx, 'ps-top', numField(ctx, `Y${tr(ctx, 'propertyPanel.k329')}`, o.top, v => patch({ top: v }), { min: 0 })),
+          gateItem(ctx, 'ps-left', numField(ctx, `X${tr(ctx, 'propertyPanel.k329')}`, o.left, v => patch({ left: v }), { min: 0, warnOnOverflow: tr(ctx, 'propertyPanel.k366') })),
+          gateItem(ctx, 'ps-top', numField(ctx, `Y${tr(ctx, 'propertyPanel.k329')}`, o.top, v => patch({ top: v }), { min: 0, warnOnOverflow: tr(ctx, 'propertyPanel.k366') })),
           gateItem(ctx, 'ps-width',
             (type === 'text' || type === 'checkboxLabel') && o.autoWidth === true
               ? autoWidthWField(ctx, o, type, patch, FACTORY)
-              : numField(ctx, `W${tr(ctx, 'propertyPanel.k329')}`, o.width, v => patch({ width: v }), { min: 4 })),
-          gateItem(ctx, 'ps-height', numField(ctx, `H${tr(ctx, 'propertyPanel.k329')}`, o.height, v => patch({ height: v }), { min: 4 })),
+              : numField(ctx, `W${tr(ctx, 'propertyPanel.k329')}`, o.width, v => patch({ width: v }), { min: 4, warnOnOverflow: tr(ctx, 'propertyPanel.k366') })),
+          gateItem(ctx, 'ps-height', numField(ctx, `H${tr(ctx, 'propertyPanel.k329')}`, o.height, v => patch({ height: v }), { min: 4, warnOnOverflow: tr(ctx, 'propertyPanel.k366') })),
         ]),
         h('h3', { class: 'pd-divider', text: tr(ctx, 'propertyPanel.k186') }),
         h('div', { class: 'margin-grid' }, [

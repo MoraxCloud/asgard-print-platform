@@ -12,7 +12,7 @@ import {
 import { createDefaultTemplate } from './default-template'
 
 import { t } from '@worm-print-platform/core/i18n'
-import { resolveElementAutoWidthMm, resolveElementPath, stripRuntimeOptionFields, canPlaceContainerChild, elementPathKey, getAncestorContainerTypes, isElementPathPrefix, type ContainerHost, type ElementPath } from '@worm-print-platform/core'
+import { resolveElementAutoWidthMm, resolveElementPath, resolveContainerPadding, stripRuntimeOptionFields, canPlaceContainerChild, elementPathKey, getAncestorContainerTypes, isElementPathPrefix, type ContainerHost, type ElementPath } from '@worm-print-platform/core'
 
 /** 自动宽度投影（§5.3）：autoWidth 且内容非空时按 Core 结算写回 options.width；空内容/非自动跳过。 */
 function projectAutoWidth(el: RuntimeElement): void {
@@ -792,13 +792,53 @@ export class DesignerStore {
     this.emit()
   }
 
+  /**
+   * R6：把嵌套子元素的几何先钳进父容器内容盒（扣除 contentPadding），不使用页面级参照系。
+   * 取父容器分两步：路径末步为 children 时，父容器 = 前缀解析；末步为 cell 时父为表格单元格，
+   * 用列宽/行高扣 padding。容器取不到尺寸时退回不钳（与既有布局口径一致）。
+   */
+  private clampToParentContentBox(
+    path: ElementPath,
+    box: { left?: number; top?: number; width?: number; height?: number },
+  ): typeof box {
+    const last = path.steps[path.steps.length - 1]
+    if (!last) return box
+    let parentWidth = 0
+    let parentHeight = 0
+    let pad = { top: 0, right: 0, bottom: 0, left: 0 }
+    if (last.relation === 'cell') {
+      const table = this.resolvePrefix(path, path.steps.length - 1)
+      pad = resolveContainerPadding(table?.options)
+      parentWidth = table?.options.tableColWidths?.[last.column] ?? 0
+      parentHeight = table?.options.tableRows?.[last.row]?.height ?? 0
+    } else {
+      const parent = this.resolvePrefix(path, path.steps.length - 1)
+      if (!parent) return box
+      pad = resolveContainerPadding(parent.options)
+      parentWidth = typeof parent.options.width === 'number' ? parent.options.width : 0
+      parentHeight = typeof parent.options.height === 'number' ? parent.options.height : 0
+    }
+    const out = { ...box }
+    const w = typeof out.width === 'number' && Number.isFinite(out.width) ? out.width : 0
+    const h = typeof out.height === 'number' && Number.isFinite(out.height) ? out.height : 0
+    if (parentWidth > 0 && typeof out.left === 'number' && Number.isFinite(out.left)) {
+      out.left = Math.max(pad.left, Math.min(out.left, Math.max(pad.left, parentWidth - pad.right - w)))
+    }
+    if (parentHeight > 0 && typeof out.top === 'number' && Number.isFinite(out.top)) {
+      out.top = Math.max(pad.top, Math.min(out.top, Math.max(pad.top, parentHeight - pad.bottom - h)))
+    }
+    return out
+  }
+
   /** 嵌套子元素拖拽中的实时覆盖：按路径写入 live 层，不落历史也不触发全量重渲染 */
   livePatchAtPath(path: ElementPath, patch: Partial<RuntimeElement['options']>) {
     const resolved = this.resolvePath(path)
     if (!resolved) return
     const key = elementPathKey(path)
     const prev = this.liveNested.get(key)?.options ?? {}
-    this.liveNested.set(key, { path, options: { ...resolved.element.options, ...prev, ...patch } })
+    const merged = { ...resolved.element.options, ...prev, ...patch }
+    const clamped = this.clampToParentContentBox(path, merged)
+    this.liveNested.set(key, { path, options: { ...merged, ...clamped } })
   }
 
   /** 按路径键查询嵌套实时覆盖（DOM 局部更新用） */

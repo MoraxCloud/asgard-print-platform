@@ -156,6 +156,7 @@ export function dropdown(ctx: ShellCtx, id: string, opts: {
 /** 步进数字输入（对应 Vue 3 轨 的 property/StepperInput） */
 export function stepper(opts: {
   value?: number; min?: number; max?: number; step?: number; placeholder?: string; disabled?: boolean
+  warnOnOverflow?: string
   onCommit: (v: number) => void
 }) {
   // Vue 3 轨的精度口径：小数位数由 step 推导（0.5→1 位、0.25→2 位、1→0 位）。
@@ -199,6 +200,28 @@ export function stepper(opts: {
         el.value = current === undefined ? '' : String(current)
         return
       }
+      const overflow = opts.warnOnOverflow !== undefined
+        && ((opts.min !== undefined && num < opts.min) || (opts.max !== undefined && num > opts.max))
+      if (overflow) {
+        // R6：越界几何值不写回模板，标红并给出 aria-live warning（渲染按裁切处理）。
+        el.classList.add('is-overflow')
+        const wrap = el.parentElement
+        wrap?.classList.add('is-overflow')
+        let warn = wrap?.querySelector('.pd-step-warn')
+        if (!warn && wrap) {
+          warn = document.createElement('span')
+          warn.className = 'pd-step-warn'
+          warn.setAttribute('aria-live', 'polite')
+          warn.textContent = opts.warnOnOverflow!
+          wrap.appendChild(warn)
+        }
+        el.value = current === undefined ? '' : String(current)
+        return
+      }
+      // 合法值：清除可能的越界标记
+      el.classList.remove('is-overflow')
+      el.parentElement?.classList.remove('is-overflow')
+      el.parentElement?.querySelector('.pd-step-warn')?.remove()
       const next = clamp(num)
       el.value = String(next)
       commit(next)

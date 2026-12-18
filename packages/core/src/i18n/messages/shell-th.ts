@@ -706,4 +706,5 @@ export const shellTh: Record<string, string> = {
   'propertyPanel.k363': "ข้อความค่าโค้ด",
   'propertyPanel.k364': "ตำแหน่งข้อความ",
   'propertyPanel.k365': "ขนาดฟอนต์ข้อความ (pt)",
+  'propertyPanel.k366': "ค่าอยู่นอกช่วงที่อนุญาต แม่แบบไม่เปลี่ยน (แสดงผลแบบตัดขอบ)",
 };
