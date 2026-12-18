@@ -42,6 +42,9 @@ import {
   resolveCheckboxAutoWidthFixedMm,
   resolveTextAutoWidthFixedMm,
   resolveElementAutoWidthMm,
+  resolveContainerPadding,
+  resolveCellNaturalHeightMm,
+  layoutDivItems,
   elementPathKey,
   isElementPathPrefix,
 } from '@worm-print-platform/core'
@@ -514,6 +517,126 @@ function nestedChildGroups(el: RuntimeElement): Array<{ relation: 'children'; li
   return Array.isArray(list) ? [{ relation: 'children', list: list as RuntimeElement[] }] : []
 }
 
+/** 设计态容器槽位：子元素在父容器内容盒内、经 core 排布算法算出的本地坐标（mm） */
+interface DesignSlot {
+  element: RuntimeElement
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+const designNum = (v: unknown, fallback: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? v : fallback
+const designNonNeg = (v: unknown, fallback: number): number => {
+  const n = designNum(v, fallback)
+  return n >= 0 ? n : fallback
+}
+
+/**
+ * 递归测量设计态子元素自然尺寸（mm）：嵌套 div 以自身 children 的排布包围盒为准，
+ * 区块取 resolveCellNaturalHeightMm，叶子取作者宽高。与出纸端 measureLogicalItemSize 同一口径，
+ * 仅补上「嵌套 div 自身 height=0 时需下钻测量」这一设计态必需的部分。
+ */
+function measureDesignItemSize(el: RuntimeElement, parentInnerWidth = 0): { width: number; height: number } {
+  const type = String(el.printElementType?.type ?? '')
+  const o = el.options ?? {}
+  if (type === 'div') {
+    const kids = Array.isArray(o.children) ? o.children as RuntimeElement[] : []
+    const slots = computeDesignSlotsFor(el, kids, parentInnerWidth)
+    const authorW = designNonNeg(o.width, 0)
+    const authorH = designNonNeg(o.height, 0)
+    if (!slots.length) return { width: authorW, height: authorH }
+    const pad = resolveContainerPadding(o)
+    let right = 0
+    let bottom = 0
+    for (const slot of slots) {
+      right = Math.max(right, slot.left + slot.width)
+      bottom = Math.max(bottom, slot.top + slot.height)
+    }
+    return {
+      width: authorW > 0 ? authorW : right + pad.left + pad.right,
+      height: authorH > 0 ? authorH : bottom + pad.top + pad.bottom,
+    }
+  }
+  if (type === 'cell') {
+    const kids = Array.isArray(o.children) ? o.children as RuntimeElement[] : []
+    return {
+      width: designNonNeg(o.width, 0),
+      height: resolveCellNaturalHeightMm(o, kids as unknown as Parameters<typeof resolveCellNaturalHeightMm>[1]),
+    }
+  }
+  return { width: designNonNeg(o.width, 0), height: designNonNeg(o.height, 0) }
+}
+
+/**
+ * 按 core 同一份 layoutDivItems 算法算出容器直接子元素的本地槽位（mm）。
+ * 设计态不绑数据，故只对模板 children 排布一次；div 复用 core 排布，cell(flow) 与
+ * renderCellInnerHtml 的游标累加同口径，cell(absolute) 保留作者坐标。
+ */
+function computeDesignSlotsFor(
+  container: RuntimeElement,
+  children: RuntimeElement[],
+  parentInnerWidth = 0,
+): DesignSlot[] {
+  if (!children.length) return []
+  const type = String(container.printElementType?.type ?? '')
+  const o = container.options ?? {}
+  const pad = resolveContainerPadding(o)
+  const rawW = designNonNeg(o.width, 0)
+  const outerW = rawW > 0 ? rawW : parentInnerWidth
+  const innerWidth = Math.max(0, outerW - pad.left - pad.right)
+
+  if (type === 'cell' && o.childLayout !== 'flow') {
+    return children.map(c => ({
+      element: c,
+      left: designNonNeg(c.options?.left, 0),
+      top: designNonNeg(c.options?.top, 0),
+      width: designNonNeg(c.options?.width, 0),
+      height: measureDesignItemSize(c, innerWidth).height,
+    }))
+  }
+
+  if (type === 'cell') {
+    const direction = o.direction === 'column' ? 'column' : 'row'
+    const gapX = designNonNeg(o.gapX, 1)
+    const gapY = designNonNeg(o.gapY, 0)
+    let cursorX = 0
+    let cursorY = 0
+    return children.map(c => {
+      const size = measureDesignItemSize(c, innerWidth)
+      const slot: DesignSlot = { element: c, left: cursorX, top: cursorY, width: size.width, height: size.height }
+      if (direction === 'column') cursorY += size.height + gapY
+      else cursorX += size.width + gapX
+      return slot
+    })
+  }
+
+  const direction = o.direction === 'column' ? 'column' : 'row'
+  const columns = Math.max(0, Math.floor(designNum(o.columns, 0)))
+  const gapX = designNonNeg(o.gapX, 1)
+  const gapY = designNonNeg(o.gapY, 0)
+  const rows = layoutDivItems(
+    children.map(c => {
+      const size = measureDesignItemSize(c, innerWidth)
+      return { width: size.width, height: size.height, contentWidth: size.width }
+    }),
+    {
+      innerWidth, direction, columns, gapX, gapY,
+      wrap: o.wrap !== false,
+      autoSpan: o.autoSpan === true,
+      maxSpan: Math.max(1, Math.floor(designNum(o.maxSpan, 2))),
+    },
+  )
+  return rows.flatMap(row => row.items.map(p => ({
+    element: children[p.itemIndex]!,
+    left: p.left,
+    top: row.top,
+    width: p.width,
+    height: p.height,
+  })))
+}
+
 /** 循环预览的浅绑定：只求值展示类字段，克隆渲染，不写回 store。 */
 function bindPreviewSubtree(el: RuntimeElement, data: Record<string, unknown>): RuntimeElement {
   const clone = JSON.parse(JSON.stringify(el)) as RuntimeElement
@@ -560,6 +683,7 @@ export function renderDesignElement(
   path?: ElementPath,
   display?: string,
   hideSelection = false,
+  slot?: DesignSlot,
 ) {
   const s = ctx.store
   const selected = !hideSelection && s.selectedIds.has(el.id)
@@ -592,10 +716,10 @@ export function renderDesignElement(
     && isElementPathPrefix(drill, path)
   const isDrillDimmed = inDrillScope && path !== undefined && path.steps.length - drill!.steps.length > 1
   const renderNested = path && display !== undefined
-    ? (element: RuntimeElement, childPath: ElementPath) => {
+    ? (element: RuntimeElement, childPath: ElementPath, childSlot?: DesignSlot) => {
       const steps = childPath.steps.slice(path.steps.length)
       const childDisplay = steps.reduce(appendDisplayStep, display)
-      return renderDesignElement(ctx, element, true, childPath, childDisplay, hideSelection)
+      return renderDesignElement(ctx, element, true, childPath, childDisplay, hideSelection, childSlot)
     }
     : undefined
   const children: unknown[] = [content(previewEl, true, {
@@ -606,14 +730,19 @@ export function renderDesignElement(
     path,
     renderNested,
   })]
-  // 嵌套容器子元素：仅区块 children 递归渲染，坐标相对容器自身
+  // 嵌套容器子元素：div / cell(flow) 用 core 排布算法算本地槽位，cell(absolute) 保留作者坐标
   if (renderNested && path) {
     for (const { relation, list } of nestedChildGroups(previewEl)) {
-      for (const child of previewLoopChildren(ctx, previewEl, path, list)) {
+      const rendered = previewLoopChildren(ctx, previewEl, path, list)
+      const containerType = String(previewEl.printElementType?.type ?? '')
+      const isStream = containerType === 'div' || (containerType === 'cell' && previewEl.options?.childLayout === 'flow')
+      const slots = isStream ? computeDesignSlotsFor(previewEl, rendered) : []
+      const slotMap = new Map(slots.map(s => [s.element, s]))
+      for (const child of rendered) {
         children.push(renderNested(child, {
           rootId: path.rootId,
           steps: [...path.steps, { relation, id: child.id }],
-        }))
+        }, slotMap.get(child)))
       }
     }
   }
@@ -650,7 +779,15 @@ export function renderDesignElement(
       o.visible === false ? 'hidden' : '',
       resolved.hidden ? 'dynamic-hidden' : '',
     ].filter(Boolean).join(' '),
-    style: elementStyle(previewEl),
+    style: slot
+      ? {
+        ...elementStyle(previewEl),
+        left: `${slot.left}mm`,
+        top: `${slot.top}mm`,
+        width: `${slot.width}mm`,
+        height: `${slot.height}mm`,
+      }
+      : elementStyle(previewEl),
     dataset: {
       elId: el.id,
       ...(path && display !== undefined ? { elementPath: display } : {}),

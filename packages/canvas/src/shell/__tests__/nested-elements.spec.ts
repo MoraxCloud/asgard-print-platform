@@ -135,6 +135,39 @@ describe('画布嵌套渲染', () => {
     expect(rb.style.left).toBe('22mm')
   })
 
+  it('布局容器子元素按 core 排布算法错行显示，不再重叠在原点', async () => {
+    const { root, store } = await mountDesigner()
+    const group = store.addElement('div' as ElementType, {
+      left: 10, top: 10, width: 0, height: 0,
+      direction: 'column', gapY: 0.5, wrap: true,
+    })
+    const rows: RuntimeElement[] = []
+    for (let i = 0; i < 4; i++) {
+      const row = store.addElement('div' as ElementType, {
+        left: 0, top: 0, width: 0, height: 0,
+        direction: 'row', gapX: 0.5, wrap: true,
+      })
+      const cell = store.addElement('cell' as ElementType, {
+        left: 0, top: 0, width: 14.5, height: 5,
+        childLayout: 'flow', direction: 'row', gapX: 0.5,
+      })
+      const item = store.addElement('text', {
+        left: 0, top: 0, width: 13, height: 5, formatter: '{name}',
+      })
+      ;(cell.options as unknown as Record<string, unknown>).children = [item]
+      ;(row.options as unknown as Record<string, unknown>).children = [cell]
+      rows.push(row)
+    }
+    ;(group.options as unknown as Record<string, unknown>).children = rows
+    store.templateData = { ...store.templateData, elements: [group] }
+    store.emit()
+    await frame()
+
+    // 4 个子容器各自 top 错开 5.5mm（自然高度 5mm + gapY 0.5mm），不再全为 0
+    const tops = rows.map(row => parseFloat(root.querySelector<HTMLElement>(`[data-el-id="${row.id}"]`)!.style.top))
+    expect(tops).toEqual([0, 5.5, 11, 16.5])
+  })
+
   it('嵌套子元素可拖动：实时跟手并按路径提交一条历史', async () => {
     const { root, store } = await mountDesigner()
     const { l1, l2, t1 } = buildNested(store)
