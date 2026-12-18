@@ -808,7 +808,17 @@ export class DesignerStore {
     let parentWidth = 0
     let parentHeight = 0
     let pad = { top: 0, right: 0, bottom: 0, left: 0 }
-    if (last.relation === 'cell') {
+    // 父容器 = 末步之前的那一段。若父前缀以 cell 结尾（表格单元格内的子元素），
+    // resolvePrefix 会停在虚拟 cell 节点而返回 undefined，须直接从表格节点取单元格尺寸。
+    const parentStep = path.steps[path.steps.length - 2]
+    if (parentStep?.relation === 'cell') {
+      const table = this.resolvePrefix(path, path.steps.length - 2)
+      const cell = table?.options.tableRows?.[parentStep.row]?.cells?.[parentStep.column]
+      if (!table || !cell) return box
+      pad = resolveContainerPadding(cell as unknown as Record<string, unknown>)
+      parentWidth = table.options.tableColWidths?.[parentStep.column] ?? 0
+      parentHeight = table.options.tableRows?.[parentStep.row]?.height ?? 0
+    } else if (last.relation === 'cell') {
       const table = this.resolvePrefix(path, path.steps.length - 1)
       pad = resolveContainerPadding(table?.options)
       parentWidth = table?.options.tableColWidths?.[last.column] ?? 0

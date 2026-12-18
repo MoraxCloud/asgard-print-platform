@@ -43,6 +43,27 @@ describe('嵌套精确操作', () => {
     expect(child.options.top).toBe(2)
   })
 
+  it('表格单元格内子元素写回坐标时钳进单元格内容盒（列宽×行高）', () => {
+    const store = new DesignerStore()
+    const table = store.addElement('table' as ElementType, {
+      left: 10, top: 10, width: 60, height: 20,
+      tableColWidths: [40, 20],
+      tableRows: [{ id: 'r', type: 'data', height: 15, cells: [
+        { id: 'c00', formatter: '', children: [] },
+        { id: 'c01', formatter: '' },
+      ] }],
+    } as never)
+    const childPath: ElementPath = { rootId: table.id, steps: [{ relation: 'cell', row: 0, column: 0 }, { relation: 'children', id: 'x' }] }
+    // 直接把子元素放进单元格 children（addNestedElement 对 cell 步路径支持有限）
+    const cell = table.options.tableRows![0]!.cells[0]!
+    cell.children = [{ id: 'x', printElementType: { type: 'text' }, options: { left: 0, top: 0, width: 10, height: 5 } }]
+    store.livePatchAtPath(childPath, { left: 100, top: 100, width: 10, height: 5 })
+    store.commitLiveAtPath()
+    // 列宽 40、行高 15：left 上限 40-10=30，top 上限 15-5=10
+    expect(cell.children[0].options.left).toBe(30)
+    expect(cell.children[0].options.top).toBe(10)
+  })
+
   it('一次手势（多次 livePatch + 一次 commit）只记一条撤销', () => {
     const { store, childPath } = makeNested()
     store.livePatchAtPath(childPath, { left: 5, top: 5, width: 10, height: 5 })
