@@ -237,7 +237,8 @@ export const BUILTIN_ELEMENT_CAPABILITIES: Readonly<Record<string, ElementCapabi
       label: '数据源',
       labelKey: 'containerProps.dataSource',
       dataSource: 'main',
-      placeholder: '{animalTypesRow1}',
+      // 数据源写的是数组字段路径本身，不带 {…}（花括号是内容表达式的语法，填进来会判为未命中）
+      placeholder: 'animalTypesRow1',
       clearable: true,
     }],
     defaultOptions: (): Partial<ElementOptions> => ({
