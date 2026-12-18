@@ -9,6 +9,10 @@
 
 ## 最近 7 天
 
+### 2026-12-18 11:45 (opencode)
+- 容器嵌套优化续：流式容器内顺序拖拽（插入线/容器高亮、不写坐标）、跨容器拖拽移动、工具栏下钻缩放跟随三档下拉、绑定清空按钮、下钻样式全部改为设计令牌；`bindingGroup` 无绑定项时不再出空「内容」分组。
+- 证据：提交 `df8df61`、`4af1e00`；canvas 758/758、core 2021/2021、contract 166/166、table-compat A1–A7、test:pagination 18/18；Orca 内置浏览器实测下钻/作用域高亮/数据组/循环预览（goods[1]）/缩放 176% 与关闭档 100%。`npm test` 仅存量 `test:tokens` 基线漂移失败（`39b3ee6` 已有同样 17 处）。
+
 ### 2026-12-18 11:20 (opencode)
 - 容器嵌套与属性操作优化 P1/P2：画布 `div`/`cell` 改为就地层级下钻（单击选当前层、双击下钻、Esc 上行、面包屑、作用域描边/深层淡化、缩放跟随三档配置并恢复）；属性台新增统一容器数据组（作用域/数据源校验/字段示例值/循环预览）与子元素列表（选中/可见性/上下移/移出）；`div` 数据源并入绑定注册表；表格单元格内新建 `div` 限 1 层、存量 2 层契约降 warning；流式容器落点高亮与插入线；store 新增跨容器移动 `moveElementTo` 与 `moveElementToParent`。
 - 证据：提交 `4ba7216`、`24e935f`；core 2021/2021、contract 166/166、canvas 756/756、table-compat A1–A7 全绿；计划 `docs/superpowers/plans/2026-12-18-container-nesting-ux.md`。
