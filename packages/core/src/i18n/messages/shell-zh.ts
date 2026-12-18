@@ -629,4 +629,8 @@ export const shellZh = {
   'cellCanvas.k2': "关闭",
   'cellCanvas.k3': "从左侧拖入元素到此画布进行布局",
   'cellCanvas.k4': "仅拖到此画布内的元素会加入区块",
+  'propertyPanel.k362': "前景色",
+  'propertyPanel.k363': "码值文本",
+  'propertyPanel.k364': "文本位置",
+  'propertyPanel.k365': "文本字号 (pt)",
 };

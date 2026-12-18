@@ -7,12 +7,16 @@ import { browserCodeRenderer } from '@worm-print-platform/core/browser'
 import {
   BARCODE_MARGIN_BOTTOM_MODULES,
   BARCODE_TEXT_FONT_SIZE_MODULES,
+  QR_FOREGROUND_COLOR_DEFAULT,
+  QR_TEXT_DEFAULT_FONT_SIZE_PT,
   barcodeAvailableBoxMm,
   barcodeQuietZoneModules,
   barcodeUnitsPerModule,
   layoutBarcodeSize,
   resolveBarcodeDesignValue,
+  resolveQrForegroundColor,
 } from '@worm-print-platform/core/designer'
+import { resolveCanvasFontFamily } from '@worm-print-platform/core'
 import type { RuntimeElement } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
 
@@ -32,10 +36,42 @@ function codeText(el: RuntimeElement, listSource?: readonly Record<string, unkno
 }
 
 export function renderQrcode(el: RuntimeElement) {
-  return h('div', {
+  const o = el.options
+  const showText = o.qrShowText === true
+  const props: Record<string, unknown> = {
     class: 'print-qrcode',
     dataset: { codeId: el.id, codeKind: 'qrcode' },
+  }
+  // 背景色落元素外层盒（elementStyle），这里不再重复；开码值文本才改竖排结构（文本行 + 码区），
+  // 未开时保持原结构，画布与出纸逐字同口径
+  if (showText) props.style = { flexDirection: 'column' }
+  if (!showText) return h('div', props)
+  // 与出纸端同源：前景色走同一份白名单校验与缺省回退；字体族按画布同口径补兜底栈
+  const fg = resolveQrForegroundColor(o.qrForegroundColor) ?? QR_FOREGROUND_COLOR_DEFAULT
+  const fontSize = typeof o.fontSize === 'number' ? o.fontSize : QR_TEXT_DEFAULT_FONT_SIZE_PT
+  const fontFamily = typeof o.fontFamily === 'string' && o.fontFamily
+    ? resolveCanvasFontFamily(o.fontFamily)
+    : undefined
+  const textRow = h('div', {
+    class: 'print-qrcode-text',
+    style: {
+      width: '100%',
+      ...(fontFamily ? { fontFamily } : {}),
+      fontSize: `${fontSize}pt`,
+      color: fg,
+      textAlign: 'center',
+      lineHeight: '1.2',
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+    },
   })
+  const codeBox = h('div', {
+    class: 'print-qrcode-code',
+    style: { width: '100%', flex: '1 1 0', minHeight: '0' },
+  })
+  const children = o.qrTextPosition === 'bottom' ? [codeBox, textRow] : [textRow, codeBox]
+  return h('div', props, children)
 }
 
 export function renderBarcode(el: RuntimeElement) {
@@ -98,24 +134,32 @@ function drawBarcode(el: RuntimeElement, svg: SVGSVGElement, listSource?: readon
 function drawQrcode(el: RuntimeElement, box: HTMLElement, listSource?: readonly Record<string, unknown>[]) {
   const o = el.options
   const text = resolveBarcodeDesignValue(o.formatter, listSource, String(o.testData || o.title || '')) || trG( 'code.k27')
-  box.replaceChildren()
+  // 码值文本与码区由 renderQrcode 建好；未开文本时两个查询都落空，码区回落元素盒本身
+  const codeBox = box.querySelector<HTMLElement>('.print-qrcode-code') ?? box
+  for (const textRow of Array.from(box.querySelectorAll<HTMLElement>('.print-qrcode-text'))) {
+    textRow.textContent = text
+  }
+  codeBox.replaceChildren()
   try {
-    // 与出纸同源（core/browser）：同一份 SVG、同一静区，矢量图形不随元素盒大小重出图
+    // 与出纸同源（core/browser）：同一份 SVG、同一静区/前景色，矢量图形不随元素盒大小重出图
     const svg = browserCodeRenderer.render(text, 'qrcode', {
       qrCodeLevel: String(o.qrCodeLevel ?? 'M'),
       qrQuietZone: typeof o.qrQuietZone === 'number' ? o.qrQuietZone : undefined,
+      qrForegroundColor: resolveQrForegroundColor(o.qrForegroundColor) ?? QR_FOREGROUND_COLOR_DEFAULT,
     })
     const img = document.createElement('img')
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
     img.alt = 'qrcode'
-    // 铺满元素盒（与出图端 codeImgHtml 同口径）：只给 max-* 时 img 停在内在像素尺寸
+    // 禁用原生图片拖拽：否则 HTML5 拖放会接管本次拖拽并吞掉 mouseup，松开鼠标后元素仍停在拖拽态
+    img.setAttribute('draggable', 'false')
+    // 铺满码区（与出图端 codeImgHtml 同口径）：只给 max-* 时 img 停在内在像素尺寸
     img.style.width = '100%'
     img.style.height = '100%'
     img.style.objectFit = String(o.fit || 'contain')
     img.style.maxWidth = o.maxWidth ? `${o.maxWidth}mm` : '100%'
     img.style.maxHeight = o.maxHeight ? `${o.maxHeight}mm` : '100%'
-    box.appendChild(img)
-  } catch { /* 码值非法：留空，与设计态不弹错 */ }
+    codeBox.appendChild(img)
+  } catch { /* 码值非法：码区留空，与设计态不弹错 */ }
 }
 
 /** DOM 落位后绘制所有码类元素；listSource 为宿主注入的设计态数据（画布文本、插件元素同源） */

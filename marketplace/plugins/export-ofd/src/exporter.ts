@@ -28,6 +28,10 @@ import {
   normalizeFontWeight,
   elementBorderSideMm,
   truncateTextToWidthMm,
+  estimateTextWidthMm,
+  QR_FOREGROUND_COLOR_DEFAULT,
+  QR_TEXT_DEFAULT_FONT_SIZE_PT,
+  resolveQrForegroundColor,
   resolveEmbeddableSystemFontFamily,
   resolveFontDeclaration,
   selectNearestFontFile,
@@ -692,12 +696,57 @@ function buildNodeFallbackPages(
 
       if (type === 'barcode' || type === 'qrcode') {
         const val = String(o.formatter ?? o.testData ?? '').trim()
+        const isQr = type === 'qrcode'
+        // 二维码新外观（与 html-generator 同口径）：背景铺满元素盒、内容内边距收缩码区、
+        // 码值文本按 qrShowText/qrTextPosition 上图下码或上码下图；条形码保持原行为
+        let codeX = xMm
+        let codeY = yMm
+        let codeW = wMm
+        let codeH = hMm
+        if (isQr) {
+          const bg = parseCssColor(o.backgroundColor)
+          if (bg) {
+            commands.push({
+              kind: 'rect', xMm, yMm, widthMm: wMm, heightMm: hMm,
+              fillColor: bg, opacity: 1, elementId: el.id,
+            })
+          }
+          const pad = resolveContentPadding(o)
+          codeX = xMm + pad.left
+          codeY = yMm + pad.top
+          codeW = Math.max(0, wMm - pad.left - pad.right)
+          codeH = Math.max(0, hMm - pad.top - pad.bottom)
+          if (o.qrShowText === true) {
+            const fontSizePt = typeof o.fontSize === 'number' ? o.fontSize : QR_TEXT_DEFAULT_FONT_SIZE_PT
+            const textH = Math.min(codeH, ptToMm(fontSizePt) * 1.2)
+            const isBottom = o.qrTextPosition === 'bottom'
+            const truncated = truncateTextToWidthMm(val, codeW, fontSizePt).text
+            const textW = estimateTextWidthMm(truncated, fontSizePt)
+            commands.push({
+              kind: 'textLine', text: truncated,
+              xMm: codeX + Math.max(0, (codeW - textW) / 2),
+              yMm: isBottom ? codeY + codeH - textH : codeY,
+              widthMm: codeW, heightMm: textH,
+              fontFamily: String(o.fontFamily ?? ''), fontSizePt, fontWeight: 400,
+              color: parseCssColor(resolveQrForegroundColor(o.qrForegroundColor) ?? QR_FOREGROUND_COLOR_DEFAULT)
+                ?? { r: 0, g: 0, b: 0, a: 1 },
+              opacity: 1, elementId: el.id,
+            })
+            if (isBottom) codeH = Math.max(0, codeH - textH)
+            else { codeY += textH; codeH = Math.max(0, codeH - textH) }
+          }
+        }
         if (val && options.codeRenderer) {
           try {
             const svg = options.codeRenderer.render(val, type, o as any)
             if (svg && svg.includes('<svg')) {
+              // 二维码按正方形码面在码区内 contain 居中（与 img object-fit:contain 同口径）
+              const size = isQr ? Math.min(codeW, codeH) : 0
               commands.push({
-                kind: 'svg', svgHtml: svg, xMm, yMm, widthMm: wMm, heightMm: hMm,
+                kind: 'svg', svgHtml: svg,
+                xMm: isQr ? codeX + (codeW - size) / 2 : xMm,
+                yMm: isQr ? codeY + (codeH - size) / 2 : yMm,
+                widthMm: isQr ? size : wMm, heightMm: isQr ? size : hMm,
                 fontFamily: typeof o.fontFamily === 'string' ? o.fontFamily : undefined,
                 opacity: 1, elementId: el.id,
               })
@@ -707,7 +756,9 @@ function buildNodeFallbackPages(
         }
         if (val) {
           commands.push({
-            kind: 'textLine', text: val, xMm, yMm, widthMm: wMm, heightMm: hMm,
+            kind: 'textLine', text: val,
+            xMm: isQr ? codeX : xMm, yMm: isQr ? codeY : yMm,
+            widthMm: isQr ? codeW : wMm, heightMm: isQr ? codeH : hMm,
             fontFamily: String(o.fontFamily ?? ''), fontSizePt: Number(o.fontSize ?? 10),
             fontWeight: 400, color: parseCssColor(o.color) ?? { r: 51, g: 51, b: 51, a: 1 },
             opacity: 1, elementId: el.id,

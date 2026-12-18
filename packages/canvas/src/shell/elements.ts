@@ -29,6 +29,7 @@ import {
 import type { RuntimeElement } from '@worm-print-platform/core/designer'
 import {
   AUTO_FIXED_Z_INDEX,
+  acceptsContentPadding,
   contentPaddingCss,
   hasContentPadding,
   resolveCanvasFontFamily,
@@ -58,10 +59,9 @@ import { renderFlowListElement } from './flow-list'
 const V_ALIGN_FLEX: Record<string, string> = { top: 'flex-start', middle: 'center', bottom: 'flex-end' }
 const H_ALIGN_FLEX: Record<string, string> = { left: 'flex-start', center: 'center', right: 'flex-end' }
 
-/** 内容内边距只服务「框内有内容」的文本类与复选框；与出纸端同一类型白名单 */
+/** 内容内边距只服务「框内有内容」的文本类与复选框；二维码用它缩小码面露背景色；与出纸端同一类型白名单 */
 function elementContentPadding(el: RuntimeElement) {
-  const type = el.printElementType.type
-  if (type !== 'text' && type !== 'longText' && type !== 'checkboxLabel') return undefined
+  if (!acceptsContentPadding(el.printElementType.type)) return undefined
   return resolveContentPadding(el.options)
 }
 
@@ -103,6 +103,11 @@ export function elementStyle(el: RuntimeElement): Record<string, string> {
       : {}),
     // 元素级旋转：与 BaseElement/出纸端同一 CSS 独立属性 rotate（排除类型、码类低档吸附直角）
     ...rotateStyleRecord(el),
+    // 二维码背景色必须落外层盒（与出纸端同层）：背景画满含内边距区，码面靠内容内边距缩小露边
+    // （落在码区内层时内边距区无色透底，与出纸不一致）；其余类型维持既有落点不在这里加
+    ...(el.printElementType.type === 'qrcode' && o.backgroundColor
+      ? { backgroundColor: o.backgroundColor }
+      : {}),
   }
 }
 

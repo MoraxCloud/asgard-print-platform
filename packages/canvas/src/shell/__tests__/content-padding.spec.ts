@@ -43,6 +43,18 @@ describe('画布元素框：内边距统一落在最外层', () => {
     expect(elementStyle(element('text'))).not.toHaveProperty('padding')
     expect(elementStyle(element('flowList', { contentPaddingLeft: 2 }))).not.toHaveProperty('padding')
   })
+
+  it('二维码设内边距 → 外层框输出 padding 与 border-box（缩小码面露背景）', () => {
+    const style = elementStyle(element('qrcode', { contentPaddingTop: 2, contentPaddingRight: 2, contentPaddingBottom: 2, contentPaddingLeft: 2 }))
+    expect(style.padding).toBe('2mm 2mm 2mm 2mm')
+    expect(style.boxSizing).toBe('border-box')
+  })
+
+  it('二维码背景色落外层框（与出纸同层，内边距区与背景同染）；非二维码不在此处落背景', () => {
+    expect(elementStyle(element('qrcode', { backgroundColor: '#1677ff' })).backgroundColor).toBe('#1677ff')
+    expect(elementStyle(element('text', { backgroundColor: '#1677ff' }))).not.toHaveProperty('backgroundColor')
+    expect(elementStyle(element('flowList', { backgroundColor: '#1677ff' }))).not.toHaveProperty('backgroundColor')
+  })
 })
 
 describe('文本内容样式：不再各自拼内边距', () => {

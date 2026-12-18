@@ -629,4 +629,8 @@ export const shellEn: Record<string, string> = {
   'cellCanvas.k2': "Close",
   'cellCanvas.k3': "Drag elements here from the left panel to lay them out",
   'cellCanvas.k4': "Only elements dropped on this canvas are added to the block",
+  'propertyPanel.k362': "Foreground color",
+  'propertyPanel.k363': "Code text",
+  'propertyPanel.k364': "Text position",
+  'propertyPanel.k365': "Text font size (pt)",
 };

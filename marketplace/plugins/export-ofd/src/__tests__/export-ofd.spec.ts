@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { strFromU8, unzipSync } from 'fflate'
 import {
+  estimateTextWidthMm,
   getExportPluginByFormat,
   getExportPluginById,
   type CodeRenderer,
@@ -20,7 +21,9 @@ import {
   buildCenterRotationCtm,
   buildRoundedRectAbbreviatedData,
   estimateCharAdvancesMm,
+  fmtMm,
 } from '../ofd-xml.js'
+import { ptToMm } from '../units.js'
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../..')
 
@@ -336,6 +339,76 @@ describe('plugin-export-ofd', () => {
     // x 10+3、y 10+2，宽 20-3-4=13
     expect(pageXml).toContain('Boundary="13 12 13 ')
     expect(pageXml).not.toContain('Boundary="10 10 20 ')
+  })
+
+  it('qrcode 新外观：背景铺元素盒、内边距收缩码区并 contain 居中', async () => {
+    const tpl = makeBlankTemplate({
+      fonts: [TEST_FONT_DECL],
+      elements: [{
+        id: 'qr-pad',
+        type: 'qrcode',
+        options: {
+          left: 10, top: 10, width: 20, height: 20, formatter: 'QR-1', fontFamily: 'SimSun',
+          backgroundColor: '#1677ff',
+          contentPaddingTop: 2, contentPaddingRight: 2, contentPaddingBottom: 2, contentPaddingLeft: 2,
+        },
+        printElementType: { type: 'qrcode' },
+      }],
+    })
+    const codeRenderer: CodeRenderer = {
+      render: () => '<svg viewBox="0 0 20 20"><rect x="0" y="0" width="20" height="20" fill="#000"/></svg>',
+    }
+    const res = await exportToOfd(
+      { pages: [{ html: '' }], template: tpl, printData: {} },
+      { codeRenderer, fonts: { SimSun: { bytes: FAKE_TTF_BYTES, format: 'ttf' } } },
+    )
+    const files = await unzipOfd(res.blob)
+    const pageXml = strFromU8(files['Doc_0/Pages/Page_0/Content.xml']!)
+    // 背景矩形铺满 20×20 元素盒；码面收进四边 2mm 内容盒（16×16 居中铺满）
+    expect(pageXml).toContain('Boundary="10 10 20 20"')
+    expect(pageXml).toContain('FillColor Value="22 119 255"')
+    expect(pageXml).toContain('Boundary="12 12 16 16"')
+  })
+
+  it('qrcode 码值文本：默认顶部、可设底部，颜色随前景色且码区让出文本行', async () => {
+    const fontSizePt = 10
+    const textH = ptToMm(fontSizePt) * 1.2
+    const size = 20 - textH
+    const textW = estimateTextWidthMm('QR-1', fontSizePt)
+    const textX = fmtMm(10 + (20 - textW) / 2)
+    const mk = (options: Record<string, unknown> = {}) => makeBlankTemplate({
+      fonts: [TEST_FONT_DECL],
+      elements: [{
+        id: 'qr-text',
+        type: 'qrcode',
+        options: {
+          left: 10, top: 10, width: 20, height: 20, formatter: 'QR-1',
+          qrShowText: true, qrForegroundColor: '#ffffff', fontFamily: 'SimSun', fontSize: fontSizePt,
+          ...options,
+        },
+        printElementType: { type: 'qrcode' },
+      }],
+    })
+    const codeRenderer: CodeRenderer = {
+      render: () => '<svg viewBox="0 0 20 20"><rect x="0" y="0" width="20" height="20" fill="#ffffff"/></svg>',
+    }
+    const exportXml = async (options: Record<string, unknown> = {}) => {
+      const res = await exportToOfd(
+        { pages: [{ html: '' }], template: mk(options), printData: {} },
+        { codeRenderer, fonts: { SimSun: { bytes: FAKE_TTF_BYTES, format: 'ttf' } } },
+      )
+      const files = await unzipOfd(res.blob)
+      return strFromU8(files['Doc_0/Pages/Page_0/Content.xml']!)
+    }
+    const top = await exportXml()
+    expect(top).toContain(`Boundary="${textX} 10 20 ${fmtMm(textH)}"`)
+    expect(top).toContain('>QR-1</ofd:TextCode>')
+    expect(top).toContain('FillColor Value="255 255 255"')
+    expect(top).toContain(`Boundary="${fmtMm(10 + textH / 2)} ${fmtMm(10 + textH)} ${fmtMm(size)} ${fmtMm(size)}"`)
+
+    const bottom = await exportXml({ qrTextPosition: 'bottom' })
+    expect(bottom).toContain(`Boundary="${textX} ${fmtMm(10 + 20 - textH)} 20 ${fmtMm(textH)}"`)
+    expect(bottom).toContain(`Boundary="${fmtMm(10 + textH / 2)} 10 ${fmtMm(size)} ${fmtMm(size)}"`)
   })
 
   it('checkboxLabel 复合模式 + 内边距：方框与标签整体落在内容盒内', async () => {

@@ -12,9 +12,11 @@ import {
   barcodeQuietZoneModules,
   barcodeUnitsPerModule,
   barcodeWidthBoundModuleWidthMm,
+  isValidCodeColor,
   layoutBarcodeSize,
   recommendBarcodeBarWidth,
   resolveBarcodeSize,
+  resolveQrForegroundColor,
 } from './barcode-dot.js'
 
 /** 实测基准：CODE128C 编 '12345678' → 79 模块；条高 30 + 间距 2 + 文本 12 = 44 模块 */
@@ -397,5 +399,28 @@ describe('条宽推荐档（选了打印机分辨率后给参考，不替用户�
     // 未填也按缺省档 2 折算：203dpi 下 0.250mm 确实卡在下限之下，该提醒
     expect(barcodeBarWidthRecommendText(203, undefined)).toContain('低于下限')
     expect(barcodeBarWidthRecommendText(300, 4)).toContain('已达标')
+  })
+})
+
+describe('二维码前景色校验（SVG 属性安全白名单）', () => {
+  it('hex / rgb() / rgba() / hsl() / 颜色名放行', () => {
+    expect(isValidCodeColor('#fff')).toBe(true)
+    expect(isValidCodeColor('#1677FF')).toBe(true)
+    expect(isValidCodeColor('#1677ff80')).toBe(true)
+    expect(isValidCodeColor('rgb(22, 119, 255)')).toBe(true)
+    expect(isValidCodeColor('rgba(22,119,255,0.5)')).toBe(true)
+    expect(isValidCodeColor('hsl(211, 100%, 54%)')).toBe(true)
+    expect(isValidCodeColor('white')).toBe(true)
+    expect(resolveQrForegroundColor('#fff')).toBe('#fff')
+  })
+
+  it('引号/分号/括号外字符/非字符串/空串/超长一律不合法', () => {
+    expect(isValidCodeColor('red;"><svg/onload=')).toBe(false)
+    expect(isValidCodeColor('url(#x)')).toBe(false)
+    expect(isValidCodeColor('')).toBe(false)
+    expect(isValidCodeColor(undefined)).toBe(false)
+    expect(isValidCodeColor(123)).toBe(false)
+    expect(isValidCodeColor('#'.repeat(41))).toBe(false)
+    expect(resolveQrForegroundColor('red;"><svg/onload=')).toBeUndefined()
   })
 })

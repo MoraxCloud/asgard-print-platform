@@ -97,8 +97,14 @@ export {
   hasContentPadding,
   contentBoxSize,
   contentPaddingCss,
+  acceptsContentPadding,
 } from './render/element-padding.js'
 export type { ContentPadding, ContentPaddingFields } from './render/element-padding.js'
+export {
+  QR_FOREGROUND_COLOR_DEFAULT,
+  QR_TEXT_DEFAULT_FONT_SIZE_PT,
+  resolveQrForegroundColor,
+} from './render/barcode-dot.js'
 export {
   CHECKBOX_PATHS,
   CHECKBOX_TRUTHY_VALUES,

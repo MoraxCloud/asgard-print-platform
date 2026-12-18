@@ -1,7 +1,7 @@
 import type { CodeRenderer, CodeRenderOptions } from '../render/types.js'
 import type { CodeSpec } from './types.js'
 
-/** 码值 + 码制 + 影响产物几何的选项 → 稳定键（顺序固定，跨进程可比对） */
+/** 码值 + 码制 + 影响产物（几何与颜色）的选项 → 稳定键（顺序固定，跨进程可比对） */
 export function codeSpecKey(
   value: string,
   cellType: 'barcode' | 'qrcode',
@@ -18,6 +18,7 @@ export function codeSpecKey(
     opts.qrQuietZone ?? null,
     opts.barQuietZone ?? null,
     opts.barHeightMm ?? null,
+    opts.qrForegroundColor ?? null,
   ])
 }
 
