@@ -269,6 +269,33 @@ describe('模板会话性能工具', () => {
     expect(applied?.templateJson.elements[0]!.options.formatter).toBe('销售出库单')
   })
 
+  it('Patch 支持按路径寻址的嵌套操作（多单元格同 ID 场景）', async () => {
+    const nestedTemplate = {
+      ...validTemplate,
+      elements: [{ id: 'tb', type: 'table', printElementType: { type: 'table' }, options: {
+        left: 10, top: 10, width: 100, height: 20, tableColWidths: [50, 50],
+        tableRows: [{ id: 'r', type: 'data', height: 10, cells: [
+          { id: 'c0', formatter: '', children: [{ id: 'dup', type: 'text', printElementType: { type: 'text' }, options: { left: 0, top: 0, width: 10, height: 5, formatter: '第一格' } }] },
+          { id: 'c1', formatter: '', children: [{ id: 'dup', type: 'text', printElementType: { type: 'text' }, options: { left: 0, top: 0, width: 10, height: 5, formatter: '第二格' } }] },
+        ] }],
+      } }],
+    }
+    const apply = vi.fn(async () => ({ revision: 'rev-2', templateJson: nestedTemplate, warnings: [] }))
+    const bridge = makeBridge([target], { applyTemplate: apply })
+    bridge.getTemplate = async () => ({ session: target, revision: 'rev-1', templateJson: nestedTemplate, fields: [] })
+    const tools = createTemplateSessionTools(bridge)
+    const patch = tools.find(x => x.name === 'print_patch_open_template')!
+    const result = await patch.handler({
+      baseRevision: 'rev-1', reason: '按路径改嵌套节点',
+      operations: [{ op: 'updateElementAtPath', path: 'tb/cell:0:1/children:dup', changes: { formatter: '改后' } }],
+    })
+    expect(result.isError).toBeFalsy()
+    const applied = (apply.mock.calls[0] as unknown[] | undefined)?.[0] as
+      { templateJson: typeof nestedTemplate } | undefined
+    expect(applied?.templateJson.elements[0].options.tableRows[0].cells[1].children[0].options.formatter).toBe('改后')
+    expect(applied?.templateJson.elements[0].options.tableRows[0].cells[0].children[0].options.formatter).toBe('第一格')
+  })
+
   it('Patch 在快照 revision 陈旧或操作失败时不写回', async () => {
     const apply = vi.fn()
     const tools = createTemplateSessionTools(makeBridge([target], { applyTemplate: apply }))

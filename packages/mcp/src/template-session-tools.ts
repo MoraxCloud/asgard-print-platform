@@ -268,6 +268,8 @@ export function createTemplateSessionTools(bridge: TemplateSessionBridge): ToolD
         operations: z.array(z.discriminatedUnion('op', [
           z.object({ op: z.literal('updateElement'), elementId: z.string().min(1), changes: z.record(z.string(), z.unknown()) }),
           z.object({ op: z.literal('moveElement'), elementId: z.string().min(1), x: z.number().finite(), y: z.number().finite() }),
+          z.object({ op: z.literal('updateElementAtPath'), path: z.string().min(1), changes: z.record(z.string(), z.unknown()) }),
+          z.object({ op: z.literal('moveElementAtPath'), path: z.string().min(1), x: z.number().finite(), y: z.number().finite() }),
         ])).min(1),
       })),
       handler: async (args): Promise<ToolResult> => {

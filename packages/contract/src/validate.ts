@@ -4,7 +4,7 @@ import { getElementPluginKinds, getElementPluginById, getExportPluginById } from
 import {
   canPlaceContainerChild, forEachNestedElement, getAllowedChildTypes, getAncestorContainerTypes,
   MAX_TABLE_CELL_DIV_DEPTH,
-  resolveElementPath,
+  resolveElementPath, resolveElementPathAddress,
   type ContainerHost, type ElementPath, type ElementPathStep, type TemplateInput,
 } from '@worm-print-platform/core'
 import type { OptionIssue } from './units.js'
@@ -297,6 +297,14 @@ function validateContainerSemantics(template: TemplateInput, issues: OptionIssue
     const type = el.type ?? el.printElementType?.type
     const label = formatElementPath(path)
     const opts = el.options as Record<string, unknown>
+    // R10：递归校验同父 ID 唯一（只要求同父，不要求全局唯一；单元格可跨列复用 ID）
+    const address = resolveElementPathAddress(template, path)
+    if (address && el.id) {
+      const sameId = address.siblings.filter((s) => s.id === el.id)
+      if (sameId.length > 1 && sameId[0] === el) {
+        issues.push({ path: label, message: `[duplicate-id] 同一父容器内元素 ID 重复：${el.id}`, level: 'error' })
+      }
+    }
     if (type && REMOVED_ELEMENT_TYPES.has(type)) {
       issues.push({ path: label, message: `已移除的容器类型 ${type}，请改用布局容器（div）或区块（cell）`, level: 'error' })
       return

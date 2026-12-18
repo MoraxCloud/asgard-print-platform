@@ -141,4 +141,19 @@ describe('嵌套容器语义校验', () => {
     ] })])
     expect(errs(t).some((p) => p.includes('嵌套元素不支持固定尺寸'))).toBe(true)
   })
+
+  it('同一父容器内 ID 重复报 error', () => {
+    const t = page([el('d1', 'div', { children: [
+      el('dup', 'cell', {}), el('dup', 'cell', {}),
+    ] })])
+    expect(errs(t).some((m) => m.includes('重复') && m.includes('dup'))).toBe(true)
+  })
+
+  it('不同父容器内的同 ID 合法（同父唯一，不要求全局唯一）', () => {
+    const t = page([
+      el('d1', 'div', { children: [el('same', 'cell', {})] }),
+      el('d2', 'div', { children: [el('same', 'cell', {})] }),
+    ])
+    expect(errs(t).some((m) => m.includes('重复') && m.includes('same'))).toBe(false)
+  })
 })
