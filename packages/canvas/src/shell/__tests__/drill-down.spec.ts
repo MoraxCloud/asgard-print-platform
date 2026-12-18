@@ -159,6 +159,28 @@ describe('画布就地下钻', () => {
     expect(store.containerChildrenAt(bPath)!.map(el => el.id)).toContain(text.id)
   })
 
+  it('拖出容器到画布空白处移出到页面顶层', async () => {
+    const { root, store } = await mountDesigner()
+    const cell = store.addElement('cell' as ElementType, { left: 10, top: 10, width: 50, height: 50 })
+    const rootPath: ElementPath = { rootId: cell.id, steps: [] }
+    const text = store.addNestedElement(rootPath, { type: 'text' })!
+    store.selectOne(cell.id)
+    await frame()
+    await doubleClick(root, cell.id)
+    const nodeCell = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${cell.id}"]`)!
+    Object.defineProperty(nodeCell, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({ left: 0, top: 0, width: 50, height: 50, right: 50, bottom: 50, x: 0, y: 0, toJSON: () => ({}) }),
+    })
+    const nodeText = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${text.id}"]`)!
+    nodeText.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 300, clientY: 300 }))
+    window.dispatchEvent(new MouseEvent('mouseup', { clientX: 300, clientY: 300 }))
+    await frame()
+    expect(store.containerChildrenAt(rootPath)).toHaveLength(0)
+    expect(store.elements.some(el => el.id === text.id)).toBe(true)
+  })
+
   it('循环预览选择后画布按所选记录绑定子元素', async () => {
     const { root, store } = await mountDesigner()
     const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 100, height: 50, dataSource: 'goods' })

@@ -744,6 +744,16 @@ export class DesignerStore {
     if (parentHost && parentHost !== 'tableCell') {
       return this.moveElementTo(path, parentPath, this.containerChildrenAt(parentPath)?.length)
     }
+    return this.moveElementToPage(path)
+  }
+
+  /** 把子元素移到页面顶层，并按祖先绝对偏移换算为纸面坐标。 */
+  moveElementToPage(path: ElementPath): ElementPath | null {
+    const source = this.listEntryOf(path)
+    if (!source) return null
+    const moved = source.list[source.index] as RuntimeElement
+    if (!moved) return null
+    const parentPath: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, -1) }
     const fromOffset = this.absoluteOffsetOf(parentPath)
     this.recordHistory()
     source.list.splice(source.index, 1)

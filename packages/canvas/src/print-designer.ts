@@ -1591,6 +1591,15 @@ export class PrintDesignerElement extends HTMLElement {
     return type === 'div' || type === 'cell'
   }
 
+  /** 指针是否已离开容器可视框（拖出到画布空白 = 移出到页面顶层）。 */
+  private pointerOutsideContainer(path: ElementPath, ev: MouseEvent): boolean {
+    const node = this.pathNode(path)
+    if (!node) return false
+    const rect = node.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return false
+    return ev.clientX < rect.left || ev.clientX > rect.right || ev.clientY < rect.top || ev.clientY > rect.bottom
+  }
+
   /** 屏幕坐标命中的最深容器路径（松手时判断是否跨容器）。 */
   private containerPathAtClientPoint(x: number, y: number): ElementPath | null {
     let best: { path: ElementPath; depth: number } | null = null
@@ -2674,6 +2683,8 @@ export class PrintDesignerElement extends HTMLElement {
         if (crossTarget) {
           const index = this.flowParentOf(crossTarget) ? this.flowIndexAt(ev, crossTarget) : -1
           this.store.moveElementTo(fd.path, crossTarget, index >= 0 ? index : undefined)
+        } else if (!target && fd.moved && this.pointerOutsideContainer(fd.containerPath, ev)) {
+          this.store.moveElementToPage(fd.path)
         } else if (fd.moved && fd.index >= 0) {
           this.store.moveElementTo(fd.path, fd.containerPath, fd.index)
         }
@@ -2701,6 +2712,9 @@ export class PrintDesignerElement extends HTMLElement {
           this.store.discardLive()
           const index = this.flowParentOf(crossTarget) ? this.flowIndexAt(ev, crossTarget) : -1
           this.store.moveElementTo(d.path, crossTarget, index >= 0 ? index : undefined)
+        } else if (!target && d.moved && this.pointerOutsideContainer(sourceParent, ev)) {
+          this.store.discardLive()
+          this.store.moveElementToPage(d.path)
         } else if (d.moved) this.store.commitLiveAtPath()
         else this.store.discardLive()
         this.drag = null
