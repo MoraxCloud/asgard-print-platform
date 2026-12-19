@@ -71,7 +71,7 @@ export function renderDrillBar(ctx: ShellCtx, path: ElementPath | null, zoomMode
       h('button', {
         type: 'button', class: 'pd-icon-btn', text: '↑',
         title: tr(ctx, 'canvas.drillUp'), 'aria-label': tr(ctx, 'canvas.drillUp'),
-        onClick: () => ctx.fire('cell-canvas-up'),
+        onClick: () => ctx.fire('drill-up'),
       }),
       h('button', {
         type: 'button', class: 'pd-icon-btn', text: '×',

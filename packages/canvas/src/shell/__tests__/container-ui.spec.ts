@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // 容器嵌套的属性台作用域与内置 div/cell 属性组：
 // ① 嵌套选中时属性台按 resolveSelection 的元素出组，而不是恒显示根元素；
-// ② 布局容器（div）与区块（cell）内置属性组齐全，且容器浮层支持面包屑下钻。
+// ② 布局容器（div）与区块（cell）内置属性组齐全。
 import { describe, expect, it } from 'vitest'
 import type { ElementPath } from '@worm-print-platform/core'
 import type { ElementType } from '@worm-print-platform/core/designer'
@@ -10,7 +10,6 @@ import { FormatToolbar } from '../../core/format'
 import { render } from '../../core/h'
 import type { ShellCtx, ShellState } from '../controls'
 import { renderPropertyPanel } from '../property-panel'
-import { renderCellCanvasOverlay } from '../cell-canvas'
 
 function ctxOf(store: DesignerStore): ShellCtx {
   const state: ShellState = {
@@ -69,29 +68,5 @@ describe('容器嵌套属性台（内置 div / cell）', () => {
     for (const label of ['区块设置', '块内排布', '自适应宽度', '内边距 (mm)']) {
       expect(text, `缺少 ${label}`).toContain(label)
     }
-  })
-
-  it('通用容器浮层：支持 div → cell 嵌套面包屑与流式/绝对编辑态隔离', () => {
-    const store = new DesignerStore()
-    const outer = store.addElement('div' as ElementType, { left: 10, top: 10, width: 90, height: 40 })
-    const innerCell = store.addNestedElement({ rootId: outer.id, steps: [] }, { type: 'cell' })!
-    const ctx = ctxOf(store)
-
-    // 打开外层 div 浮层：flow 编辑态
-    const divHost = document.createElement('div')
-    render(renderCellCanvasOverlay(ctx, { rootId: outer.id, steps: [] })!, divHost)
-    const divSurface = divHost.querySelector<HTMLElement>('[data-cell-canvas-surface]')
-    expect(divSurface?.dataset.containerType).toBe('div')
-    expect(divSurface?.dataset.containerLayoutMode).toBe('flow')
-
-    // 下钻到内层 cell 浮层：出现面包屑且默认 absolute 编辑态
-    const cellHost = document.createElement('div')
-    const cellPath: ElementPath = { rootId: outer.id, steps: [{ relation: 'children', id: innerCell.id }] }
-    render(renderCellCanvasOverlay(ctx, cellPath)!, cellHost)
-    const cellSurface = cellHost.querySelector<HTMLElement>('[data-cell-canvas-surface]')
-    expect(cellSurface?.dataset.containerType).toBe('cell')
-    expect(cellSurface?.dataset.containerLayoutMode).toBe('absolute')
-    expect(cellHost.querySelector('.cell-canvas-breadcrumbs')?.textContent).toContain('布局容器')
-    expect(cellHost.querySelector('.cell-canvas-breadcrumbs')?.textContent).toContain('区块')
   })
 })

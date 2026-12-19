@@ -9,6 +9,10 @@
 
 ## 最近 7 天
 
+### 2026-12-19 21:30 (codex)
+- 修复图层面板点击表格单元格无选中效果：`resolveElementPath` 只解析元素节点，改为新增 core `resolveTableCellPath` 解析以 `cell` 结尾的路径；store 接受单元格路径并同步单格 `tableSelection`；渲染层通过 `selectedTableCell` 抑制父表格 `.selected`、行徽标、列宽手柄及图层父行 active，仅高亮目标单元格。
+- 证据：`packages/core/src/designer/element-path.ts:102`、`packages/canvas/src/core/store.ts:342`、`packages/canvas/src/shell/{elements,table,panels}.ts`；core 2022/2022、canvas 774/774、canvas typecheck 与 build 全绿、`npm run test:table-compat` A1–A7 全绿；Chromium 实测 `sampling-form-nested` 的 `category-top-table` 单元格 (1,2)/(1,4) 仅目标 td 2px 蓝框，父表格无 `.selected`/行徽标/列宽手柄，子 `div` 未选中且图层仅单元格行 active。
+
 ### 2026-12-18 11:45 (opencode)
 - 容器嵌套优化续：流式容器内顺序拖拽（插入线/容器高亮、不写坐标）、跨容器拖拽移动、工具栏下钻缩放跟随三档下拉、绑定清空按钮、下钻样式全部改为设计令牌；`bindingGroup` 无绑定项时不再出空「内容」分组。
 - 证据：提交 `df8df61`、`4af1e00`；canvas 758/758、core 2021/2021、contract 166/166、table-compat A1–A7、test:pagination 18/18；Orca 内置浏览器实测下钻/作用域高亮/数据组/循环预览（goods[1]）/缩放 176% 与关闭档 100%。`npm test` 仅存量 `test:tokens` 基线漂移失败（`39b3ee6` 已有同样 17 处）。

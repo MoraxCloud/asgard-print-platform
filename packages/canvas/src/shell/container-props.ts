@@ -10,7 +10,7 @@ import { tr } from './controls'
 import type { ShellCtx } from './controls'
 import { group } from './prop-group'
 import { layerLabel } from './panels'
-import { scopePathLabel } from './cell-canvas'
+import { scopePathLabel } from './panels'
 
 /** 容器类型：div / cell 是元素，tableCell 是表格结构里的单元格。 */
 export type ContainerKind = 'div' | 'cell' | 'tableCell'

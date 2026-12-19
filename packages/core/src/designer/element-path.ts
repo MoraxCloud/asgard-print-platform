@@ -90,6 +90,31 @@ export function resolveElementPath<E extends NestedElementLike>(template: Templa
   }
   return node.kind === 'element' ? node.element : undefined
 }
+
+export interface TableCellPathTarget<E extends NestedElementLike = NestedElementLike> {
+  table: E
+  row: number
+  column: number
+  cell: Record<string, unknown>
+}
+
+/** 解析以 relation='cell' 结尾的路径：返回所属表格、行列与单元格本体（单元格不是 RuntimeElement）。 */
+export function resolveTableCellPath<E extends NestedElementLike>(
+  template: TemplateInput<E>,
+  path: ElementPath,
+): TableCellPathTarget<E> | undefined {
+  const last = path.steps[path.steps.length - 1]
+  if (!last || last.relation !== 'cell') return undefined
+  const table = resolveElementPath(template, { rootId: path.rootId, steps: path.steps.slice(0, -1) })
+  if (!table || elementType(table) !== 'table') return undefined
+  const options = isRecord(table.options) ? table.options : {}
+  const rows = options.tableRows
+  const row = Array.isArray(rows) ? rows[last.row] : undefined
+  const cell = isRecord(row) && Array.isArray(row.cells) ? row.cells[last.column] : undefined
+  if (!isRecord(cell)) return undefined
+  return { table, row: last.row, column: last.column, cell }
+}
+
 export function resolveElementPathAddress<E extends NestedElementLike>(template: TemplateInput<E>, path: ElementPath): ElementPathAddress<E> | undefined {
   const last = path.steps[path.steps.length - 1]
   if (!last || last.relation === 'cell') return undefined

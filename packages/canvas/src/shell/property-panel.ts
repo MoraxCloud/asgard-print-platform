@@ -5,7 +5,7 @@
 //  .pd-form / .position-grid / .margin-grid / .pd-field>.pd-label / .pd-divider / .pd-empty）。
 // 搜索门控（filteredGroups / matchedKeys / searching）见 shell/property-search.ts，口径同 canvas。
 import { tr, trG } from './controls.js'
-import { scopePathLabel } from './cell-canvas.js'
+import { scopePathLabel } from './panels.js'
 import {
   PAPER_PRESETS, isContinuousPaperSize, resolveElementTextFit, imageFitOptions,
   resolveDesignImageSrc, barcodeBarWidthRecommendText, normalizeRotationAngle,
@@ -1006,7 +1006,7 @@ export function renderPropertyPanel(ctx: ShellCtx) {
           ? h('button', {
               type: 'button', class: 'prop-scope-up',
               title: tr(ctx, 'propertyPanel.k367'), 'aria-label': tr(ctx, 'propertyPanel.k367'),
-              text: '↑', onClick: () => ctx.fire('cell-canvas-up'),
+              text: '↑', onClick: () => ctx.fire('drill-up'),
             })
           : '',
       ].filter(Boolean))

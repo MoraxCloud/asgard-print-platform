@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseElementPathKey } from '@worm-print-platform/core'
+import { elementPathKey, parseElementPathKey } from '@worm-print-platform/core'
 import type { TemplateData } from '@worm-print-platform/core/designer'
 import { DesignerStore } from '../store.js'
 
@@ -40,6 +40,35 @@ describe('嵌套选择', () => {
     store.setNestedSelection(parsePath(NESTED_PATH))
     store.setTableSelection({ elementId: 'tb', r1: 0, c1: 0, r2: 0, c2: 0 })
     expect(store.nestedSelection).toBeNull()
+  })
+
+  it('表格单元格路径可选中：记录单元格选区，根元素仍在 selectedIds', () => {
+    const store = new DesignerStore()
+    store.loadTemplate({
+      paperSize: 'A4', orientation: 'portrait', unit: 'mm',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      elements: [{
+        id: 'tb', type: 'table', printElementType: { type: 'table' },
+        options: {
+          left: 10, top: 10, width: 100, height: 20, tableColWidths: [50, 50],
+          tableRows: [{ id: 'r0', type: 'data', height: 20, cells: [{ id: 'c0' }, { id: 'c1', children: [] }] }],
+        },
+      }],
+    } as unknown as TemplateData)
+    const path = parsePath('tb/cell:0:1')
+    store.setNestedSelection(path)
+    expect(elementPathKey(store.nestedSelection!)).toBe('tb/cell:0:1')
+    expect(store.selectedTableCell).toEqual({ tableId: 'tb', row: 0, column: 1 })
+    expect(store.tableSelection).toEqual({ elementId: 'tb', r1: 0, c1: 1, r2: 0, c2: 1 })
+    expect([...store.selectedIds]).toEqual(['tb'])
+  })
+
+  it('不存在的单元格路径不会覆盖选中', () => {
+    const store = storeWithNested()
+    store.setNestedSelection(parsePath(NESTED_PATH))
+    store.setNestedSelection(parsePath('tb/cell:9:9'))
+    expect(store.nestedSelection).toBeNull()
+    expect([...store.selectedIds]).toEqual(['l1'])
   })
 
   it('撤销与切页清空嵌套选择', () => {

@@ -12,7 +12,7 @@ import {
 import { createDefaultTemplate } from './default-template'
 
 import { t } from '@worm-print-platform/core/i18n'
-import { resolveElementAutoWidthMm, resolveElementPath, resolveContainerPadding, stripRuntimeOptionFields, canPlaceContainerChild, elementPathKey, getAncestorContainerTypes, isElementPathPrefix, isStructureOptionField, type ContainerHost, type ElementPath } from '@worm-print-platform/core'
+import { resolveElementAutoWidthMm, resolveElementPath, resolveTableCellPath, resolveContainerPadding, stripRuntimeOptionFields, canPlaceContainerChild, elementPathKey, getAncestorContainerTypes, isElementPathPrefix, isStructureOptionField, type ContainerHost, type ElementPath } from '@worm-print-platform/core'
 
 /** 自动宽度投影（§5.3）：autoWidth 且内容非空时按 Core 结算写回 options.width；空内容/非自动跳过。 */
 function projectAutoWidth(el: RuntimeElement): void {
@@ -149,7 +149,7 @@ export class DesignerStore {
   selectedIds = new Set<string>()
   previewIds = new Set<string>()
   tableSelection: TableSelection | null = null
-  /** 嵌套容器内的当前选择（rootId + steps）：与 tableSelection 互斥，根祖先仍留在 selectedIds */
+  /** 嵌套容器内的当前选择（rootId + steps）；单元格级选择时与 tableSelection 同步，根祖先仍留在 selectedIds */
   nestedSelection: ElementPath | null = null
   /** 正在拖拽的元素 id：对应 Vue 3 轨 BaseElement 的 useDrag isDragging，驱动 `.drag-ghost` + `.drag-preview` */
   draggingIds = new Set<string>()
@@ -338,8 +338,37 @@ export class DesignerStore {
     return this.nestedSelection ? this.resolvePath(this.nestedSelection) : null
   }
 
+  /** 图层单击表格单元格时的选中元数据；与 tableSelection 同步，供渲染层区分单元格级选中。 */
+  get selectedTableCell(): { tableId: string; row: number; column: number } | null {
+    const path = this.nestedSelection
+    const last = path?.steps[path.steps.length - 1]
+    if (!path || !last || last.relation !== 'cell' || !this.tableSelection) return null
+    return { tableId: this.tableSelection.elementId, row: last.row, column: last.column }
+  }
+
   setNestedSelection(path: ElementPath | null): void {
-    const resolved = path ? this.resolvePath(path) : null
+    if (!path) {
+      this.nestedSelection = null
+      this.emit(false)
+      return
+    }
+    const last = path.steps[path.steps.length - 1]
+    if (last?.relation === 'cell') {
+      const root = (this.templateData.elements as RuntimeElement[]).find((el) => el.id === path.rootId)
+      const hit = resolveTableCellPath({ elements: this.templateData.elements as RuntimeElement[] }, path)
+      if (!root || !hit || hit.cell.merged === true) {
+        this.nestedSelection = null
+        this.emit(false)
+        return
+      }
+      this.nestedSelection = path
+      this.tableSelection = { elementId: hit.table.id, r1: last.row, c1: last.column, r2: last.row, c2: last.column }
+      this.selectedIds = new Set([root.id])
+      this.onSelectionChanged?.()
+      this.emit(false)
+      return
+    }
+    const resolved = this.resolvePath(path)
     this.nestedSelection = resolved ? path : null
     if (!resolved) { this.emit(false); return }
     this.tableSelection = null

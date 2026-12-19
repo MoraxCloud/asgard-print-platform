@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  elementPathKey, parseElementPathKey, isElementPathPrefix, resolveElementPath, resolveElementPathAddress,
+  elementPathKey, parseElementPathKey, isElementPathPrefix, resolveElementPath, resolveTableCellPath, resolveElementPathAddress,
   collectNestedElements, getAncestorContainerTypes, STRUCTURE_OPTION_FIELDS, isStructureOptionField,
   collectLayerTree,
 } from './element-path.js'
@@ -36,6 +36,16 @@ describe('element path', () => {
   it('不存在的行列或 id 返回 undefined', () => {
     expect(resolveElementPath(fixture, { rootId: 't1', steps: [{ relation: 'cell', row: 9, column: 9 }] })).toBeUndefined()
     expect(resolveElementPath(fixture, { rootId: 't1', steps: [{ relation: 'cell', row: 0, column: 1 }, { relation: 'children', id: 'missing' }] })).toBeUndefined()
+  })
+  it('解析表格单元格路径（relation=cell）', () => {
+    const hit = resolveTableCellPath(fixture, { rootId: 't1', steps: [{ relation: 'cell', row: 0, column: 1 }] })
+    expect(hit?.table.id).toBe('t1')
+    expect(hit?.row).toBe(0)
+    expect(hit?.column).toBe(1)
+    expect(hit?.cell.id).toBe('c01')
+    expect(resolveTableCellPath(fixture, { rootId: 't1', steps: [{ relation: 'cell', row: 9, column: 9 }] })).toBeUndefined()
+    expect(resolveTableCellPath(fixture, { rootId: 'l1', steps: [{ relation: 'cell', row: 0, column: 0 }] })).toBeUndefined()
+    expect(resolveTableCellPath(fixture, { rootId: 't1', steps: [{ relation: 'cell', row: 0, column: 1 }, { relation: 'children', id: 'n1' }] })).toBeUndefined()
   })
   it('地址返回父数组与索引', () => {
     const children = resolveElementPathAddress(fixture, { rootId: 'l1', steps: [{ relation: 'children', id: 'n2' }] })

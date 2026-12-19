@@ -100,11 +100,11 @@ describe('图层面板嵌套树', () => {
     expect(host.querySelectorAll('[data-layer-type="table-cell"]').length).toBe(1)
   })
 
-  it('点击嵌套节点设置 nestedSelection，且不打开下钻浮层', () => {
+  it('点击嵌套节点设置 nestedSelection，且不进入作用域', () => {
     const store = makeStore()
     let opened = 0
     const ctx = makeCtx(store, [elementPathKey({ rootId: 'div1', steps: [] })])
-    ctx.fire = (action) => { if (action === 'cell-canvas-open') opened++ }
+    ctx.fire = (action) => { if (action === 'drill-open') opened++ }
     const host = paint(ctx)
     const child = host.querySelector<HTMLElement>('.layer-child')
     child?.click()
@@ -113,5 +113,27 @@ describe('图层面板嵌套树', () => {
       elementPathKey({ rootId: 'div1', steps: [{ relation: 'children', id: 'cell1' }] }),
     )
     expect(opened).toBe(0)
+  })
+
+  it('点击表格单元格节点选中单元格：仅单元格行 active，父表格行不 active', () => {
+    const store = makeStore()
+    const tablePath = { rootId: 'table1', steps: [] }
+    const ctx = makeCtx(store, [
+      elementPathKey(tablePath),
+      elementPathKey({ rootId: 'table1', steps: [{ relation: 'cell', row: 0, column: 1 }] }),
+    ])
+    const first = paint(ctx)
+    first.querySelector<HTMLElement>('[data-layer-type="table-cell"]')!.click()
+    expect(elementPathKey(store.nestedSelection!)).toBe('table1/cell:0:1')
+    expect(store.selectedTableCell).toEqual({ tableId: 'table1', row: 0, column: 1 })
+    expect(store.tableSelection).toEqual({ elementId: 'table1', r1: 0, c1: 1, r2: 0, c2: 1 })
+    const after = paint(ctx)
+    const current = after.querySelector<HTMLElement>('[data-layer-current]')!
+    expect(current.dataset.layerType).toBe('table-cell')
+    expect(current.classList.contains('active')).toBe(true)
+    expect(after.querySelector<HTMLElement>('[data-layer-id="table1"]')!.classList.contains('active')).toBe(false)
+    expect(Array.from(after.querySelectorAll<HTMLElement>('.layer-child'))
+      .filter((row) => row.dataset.layerType !== 'table-cell')
+      .every((row) => !row.classList.contains('active'))).toBe(true)
   })
 })

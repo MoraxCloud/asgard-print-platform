@@ -49,7 +49,6 @@ import type {
 } from './host-contract'
 import { DARK_THEME_TOKENS } from './dark-theme-tokens'
 import { renderCanvasArea, zoneRectsMM, clearDropDrag } from './shell/canvas'
-import { renderCellCanvasOverlay, renderCellPickerOverlay } from './shell/cell-canvas'
 import { normalizeDrillZoomMode } from './shell/drill-bar'
 import type { DrillZoomMode } from './shell/drill-bar'
 import { positionLabel } from './shell/elements'
@@ -264,11 +263,7 @@ export class PrintDesignerElement extends HTMLElement {
   private helpInitialTab: string | undefined
   private unmountHelp: (() => void) | null = null
   private drag: DragState | null = null
-  /** 当前打开小画布的区块路径 */
-  private cellCanvasPath: ElementPath | null = null
-  /** 当前打开单元格选择面板的表格路径 */
-  private cellPickerPath: ElementPath | null = null
-  /** 就地层级下钻的当前作用域（表格单元格仍走浮层，不记在这里） */
+  /** 就地层级下钻的当前作用域（含表格单元格内的容器，统走主画布放大） */
   private drillPath: ElementPath | null = null
   /** 下钻缩放跟随三档配置（localStorage 记住上次选择） */
   private drillZoomMode: DrillZoomMode = readDrillZoomMode()
@@ -278,8 +273,6 @@ export class PrintDesignerElement extends HTMLElement {
   private pendingDrillZoom: ElementPath | null = null
   /** 流式容器内的顺序拖拽：坐标不跟手，只按落点调整 children 顺序 */
   private flowDrag: FlowDragState | null = null
-  /** 打开浮层前的选中快照：关闭浮层时恢复，进入浮层会话只记一次 */
-  private cellCloseSnapshot: { selectedIds: string[]; nested: ElementPath | null } | null = null
   /** 图层面板最近一次已定位的作用域键：同一路径只滚动一次，避免拖拽时反复抢滚动 */
   private lastLayerScrollKey: string | null = null
   private snapTimer: ReturnType<typeof setTimeout> | null = null
@@ -1002,7 +995,7 @@ export class PrintDesignerElement extends HTMLElement {
           ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
           : null
       },
-      scopePath: this.cellCanvasPath ?? this.drillPath,
+      scopePath: this.drillPath,
       drillPath: this.drillPath,
       drillZoomMode: this.drillZoomMode,
       showHelp: this.getAttribute('show-help') !== 'false',
@@ -1031,7 +1024,7 @@ export class PrintDesignerElement extends HTMLElement {
       zoneResizing: this.zoneResizing,
       scrollX: this.scrollPos.x,
       scrollY: this.scrollPos.y,
-      hideSelection: this.cellCanvasPath !== null || this.cellPickerPath !== null,
+      hideSelection: false,
       drillPath: this.drillPath,
       drillZoomMode: this.drillZoomMode,
     }
@@ -1076,7 +1069,7 @@ export class PrintDesignerElement extends HTMLElement {
     const focus = captureFocus(shell)
     clear(shell)
     const ctx = this.ctx
-    const scope = this.store.nestedSelection ?? this.cellCanvasPath
+    const scope = this.store.nestedSelection ?? this.drillPath
     if (scope) this.expandLayerAncestors(scope)
     render(renderToolbar(ctx, renderFormatBar(ctx as ShellCtx & { format: FormatToolbar })), shell)
     render(renderPageTabs(ctx), shell)
@@ -1094,15 +1087,6 @@ export class PrintDesignerElement extends HTMLElement {
         if (row && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' })
       }
     } else this.lastLayerScrollKey = null
-    if (this.cellPickerPath) {
-      const picker = renderCellPickerOverlay(ctx, this.cellPickerPath)
-      if (picker) render(picker, shell)
-      else this.cellPickerPath = null
-    } else if (this.cellCanvasPath) {
-      const overlay = renderCellCanvasOverlay(ctx, this.cellCanvasPath)
-      if (overlay) render(overlay, shell)
-      else this.cellCanvasPath = null
-    }
     // 收纳后置遍：整树重建后单元都回到内联态，按 core 的同一判定重新搬运
     applyToolbarOverflow(shell)
     if (!this.toolbarRo && typeof ResizeObserver !== 'undefined') {
@@ -1225,16 +1209,8 @@ export class PrintDesignerElement extends HTMLElement {
     if (!this.canvasAreaRect) this.canvasAreaRect = readRect()
     this.ro?.disconnect()
     this.ro = new ResizeObserver(() => {
-      const next = readRect()
-      const prev = this.canvasAreaRect
-      this.canvasAreaRect = next
-      const changed = !!next && (!prev
-        || prev.left !== next.left || prev.top !== next.top
-        || prev.width !== next.width || prev.height !== next.height)
+      this.canvasAreaRect = readRect()
       this.syncRulers()
-      // 整树重绘会替换 .canvas-area 并重新 observe，RO 会立即回调一次；
-      // 仅在实测矩形真的变化时重绘，避免浮层打开期间每帧重建 DOM 吞掉点击。
-      if (changed && (this.cellCanvasPath || this.cellPickerPath)) this.repaint()
     })
     this.ro.observe(area)
   }
@@ -1400,13 +1376,8 @@ export class PrintDesignerElement extends HTMLElement {
             }
             break
           }
-          // 小画布内拖动：流式布局容器（div / cell(flow)）禁止自由坐标拖拽；绝对定位按缩放换算 mm 位移
-          const surface = (a.event.target as HTMLElement | null)?.closest?.('[data-cell-canvas-surface]') as HTMLElement | null
-          if (surface?.dataset.containerLayoutMode === 'flow') return
-          const miniScale = surface?.dataset.cellCanvasScale ? Number(surface.dataset.cellCanvasScale) : NaN
-          const pxPerMm = Number.isFinite(miniScale) && miniScale > 0 ? miniScale * mmToPx(1) : undefined
           // 嵌套子元素同样支持拖动（容器本地坐标，按 path 写回）；拖的是当前层目标而不是被点中的深层节点
-          this.beginDrag({ event: a.event, id: clamped.steps.length ? (this.store.resolvePath(clamped)?.element.id ?? a.id) : a.id, path: clamped, pathKey: clampedKey, pxPerMm })
+          this.beginDrag({ event: a.event, id: clamped.steps.length ? (this.store.resolvePath(clamped)?.element.id ?? a.id) : a.id, path: clamped, pathKey: clampedKey })
           break
         }
         if (a.event.button === 0 && this.isDoubleTap(`el:${a.id}`, a.event)) {
@@ -1468,14 +1439,11 @@ export class PrintDesignerElement extends HTMLElement {
         if (!layer || layer.options.locked) break
         if (!this.isDoubleTap(`layer:${a.id}`, ev)) break
         const type = String(layer.printElementType?.type ?? '')
-        if (type === 'table') {
-          this.openCellPicker({ rootId: a.id, steps: [] })
-        } else if (type === 'div' || type === 'cell') {
+        if (type === 'div' || type === 'cell') {
           this.openContainerScope({ rootId: a.id, steps: [] })
         }
         break
       }
-      case 'cell-canvas-open': this.openCellCanvas(arg as ElementPath); break
       case 'drill-open': this.openDrillPath(arg as ElementPath | null); break
       case 'drill-close': this.closeDrill(); break
       case 'drill-zoom-mode':
@@ -1483,10 +1451,7 @@ export class PrintDesignerElement extends HTMLElement {
         writeDrillZoomMode(this.drillZoomMode)
         this.repaint()
         break
-      case 'cell-canvas-up': if (!this.goUpScope()) this.closeCellCanvas(); break
-      case 'cell-canvas-close': this.closeCellCanvas(); break
-      case 'cell-canvas-drop': this.onCellCanvasDrop(arg as { event: DragEvent; path: ElementPath }); break
-      case 'cell-picker-open': this.openCellPicker(arg as ElementPath); break
+      case 'drill-up': this.goUpDrill(); break
       case 'wheel': this.onWheel(arg as WheelEvent); break
       case 'scroll': this.onScroll(); break
       default: break
@@ -1555,20 +1520,15 @@ export class PrintDesignerElement extends HTMLElement {
    * 已进入则最多到「作用域的直接子级」，重复双击逐层深入。
    */
   private clampToDrillLevel(path: ElementPath): ElementPath | null {
-    // 浮层（cellCanvasPath）是独立作用域：浮层内命中同样按“只交互当前层直接子元素”钳制
-    const scope = this.cellCanvasPath ?? this.drillPath
+    const scope = this.drillPath
     if (!scope) return null
     if (!isElementPathPrefix(scope, path)) return null
     if (path.steps.length <= scope.steps.length) return scope
     return { rootId: path.rootId, steps: path.steps.slice(0, scope.steps.length + 1) }
   }
 
-  /** 容器双击分流：含表格单元格的路径仍走隔离浮层，其余就地进入。 */
+  /** 容器双击就地进入（含表格单元格内的容器，统走主画布放大）。 */
   private openContainerScope(path: ElementPath): void {
-    if (path.steps.some(step => step.relation === 'cell')) {
-      this.openCellCanvas(path)
-      return
-    }
     this.openDrillPath(path)
   }
 
@@ -1680,7 +1640,6 @@ export class PrintDesignerElement extends HTMLElement {
 
   private openDrillPath(path: ElementPath | null): void {
     if (!path) { this.closeDrill(); return }
-    if (path.steps.some(step => step.relation === 'cell')) { this.openCellCanvas(path); return }
     const same = this.drillPath !== null && elementPathKey(this.drillPath) === elementPathKey(path)
     // 已在同一层：不重复压栈（否则上行会弹出别的层级的快照）
     if (same) return
@@ -1775,54 +1734,12 @@ export class PrintDesignerElement extends HTMLElement {
   }
 
   // ─── 区块小画布 ───
-  private openCellCanvas(path: ElementPath) {
-    this.captureCloseSnapshot()
-    // 打开小画布后主画布不保留选中态：选中项只在浮层内体现
-    this.store.resetSelection()
-    this.cellPickerPath = null
-    this.cellCanvasPath = path
-    this.repaint()
-  }
-
   /** 把作用域路径的每一级前缀都展开到图层面板（缺省展开集为全部折叠） */
   private expandLayerAncestors(path: ElementPath): void {
     const expanded = this.state.expandedLayerPaths ?? (this.state.expandedLayerPaths = new Set())
     for (let i = 0; i <= path.steps.length; i++) {
       expanded.add(elementPathKey({ rootId: path.rootId, steps: path.steps.slice(0, i) }))
     }
-  }
-
-  /** 浮层作用域上行一层：先把选中收回到作用域自身，再逐级弹出末步；根层返回 false 交给关闭逻辑 */
-  private goUpScope(): boolean {
-    // 浮层优先于就地下钻：浮层打开时 Esc/Backspace 语义只作用于浮层
-    if (!this.cellCanvasPath) return this.goUpDrill()
-    const path = this.cellCanvasPath
-    if (!path) return false
-    const nested = this.store.nestedSelection
-    if (nested && elementPathKey(nested) !== elementPathKey(path)) {
-      this.store.setNestedSelection(path)
-      this.repaint()
-      return true
-    }
-    if (path.steps.length === 0) return false
-    const last = path.steps[path.steps.length - 1]
-    const next: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, -1) }
-    // 从表格单元格上行回到单元格选择面板（与面包屑同语义）
-    if (last?.relation === 'cell') {
-      this.openCellPicker(next)
-      return true
-    }
-    this.cellCanvasPath = next
-    this.store.setNestedSelection(next)
-    this.repaint()
-    return true
-  }
-
-  /** 浮层内下钻：作用域换成容器路径，选中同步到该容器（不重置关闭快照） */
-  private enterScope(path: ElementPath): void {
-    this.cellCanvasPath = path
-    this.store.setNestedSelection(path)
-    this.repaint()
   }
 
   /** Tab 同层轮换：以 core 的路径地址工具找兄弟列表，首尾回绕 */
@@ -1837,84 +1754,6 @@ export class PrintDesignerElement extends HTMLElement {
       steps: [...path.steps.slice(0, -1), { relation: 'children', id: next.id }],
     })
     this.repaint()
-  }
-
-  /** 无嵌套选中时 Tab 只在浮层内循环：焦点保持在浮层可聚焦控件之间 */
-  private trapOverlayTab(direction: 1 | -1): void {
-    const overlay = this.root.querySelector<HTMLElement>('.cell-canvas-overlay')
-    if (!overlay) return
-    const focusables = [...overlay.querySelectorAll<HTMLElement>('button:not([disabled]), [tabindex]:not([tabindex="-1"])')]
-    if (focusables.length === 0) return
-    const inside = this.root.activeElement
-    const index = focusables.indexOf(inside as HTMLElement)
-    const next = index < 0 ? 0 : (index + direction + focusables.length) % focusables.length
-    focusables[next]!.focus()
-  }
-
-  private openCellPicker(path: ElementPath) {
-    this.captureCloseSnapshot()
-    this.store.resetSelection()
-    this.cellCanvasPath = null
-    this.cellPickerPath = path
-    this.repaint()
-  }
-
-  /** 记录进入浮层会话前的选中；会话内再次打开（如上行到选择面板）不覆盖 */
-  private captureCloseSnapshot(): void {
-    if (this.cellCloseSnapshot) return
-    this.cellCloseSnapshot = {
-      selectedIds: [...this.store.selectedIds],
-      nested: this.store.nestedSelection,
-    }
-  }
-
-  /** 关闭浮层时恢复快照：嵌套选中优先，否则恢复顶层多选 */
-  private restoreCloseSnapshot(snap: { selectedIds: string[]; nested: ElementPath | null }): void {
-    if (snap.nested) {
-      this.store.setNestedSelection(snap.nested)
-      return
-    }
-    this.store.setNestedSelection(null)
-    if (snap.selectedIds.length > 0) this.store.select(new Set(snap.selectedIds))
-  }
-
-  private closeCellCanvas() {
-    if (!this.cellCanvasPath && !this.cellPickerPath) return
-    const snap = this.cellCloseSnapshot
-    this.cellCloseSnapshot = null
-    this.cellCanvasPath = null
-    this.cellPickerPath = null
-    if (snap) this.restoreCloseSnapshot(snap)
-    this.repaint()
-  }
-
-  /** 小画布上的元素/字段落点：仅在画布内加入区块子元素，越界拒绝 */
-  private onCellCanvasDrop(arg: { event: DragEvent; path: ElementPath }) {
-    const ev = arg.event
-    const dt = ev.dataTransfer
-    const type = dt?.getData('elementType') as ElementType | ''
-    const fieldKey = dt?.getData('fieldKey')
-    const surface = (ev.target as HTMLElement | null)?.closest?.('[data-cell-canvas-surface]') as HTMLElement | null
-    const rect = surface?.getBoundingClientRect()
-    if (!rect) return
-    if (
-      ev.clientX < rect.left || ev.clientX > rect.right
-      || ev.clientY < rect.top || ev.clientY > rect.bottom
-    ) return
-    const scale = Number(surface?.dataset.cellCanvasScale ?? '1')
-    const pxPerMm = (Number.isFinite(scale) && scale > 0 ? scale : 1) * mmToPx(1)
-    const localDropPoint = {
-      x: (ev.clientX - rect.left) / pxPerMm,
-      y: (ev.clientY - rect.top) / pxPerMm,
-    }
-    if (type) {
-      this.store.addNestedElement(arg.path, { type, localDropPoint })
-    } else if (fieldKey) {
-      const field = this.store.fields.find(f => f.fieldKey === fieldKey)
-      if (!field) return
-      const asLabel = ev.ctrlKey || ev.metaKey || (ev as DragEvent & { labelIntent?: boolean }).labelIntent === true
-      this.store.addNestedElement(arg.path, { field, asLabel, localDropPoint })
-    }
   }
 
   /** 纸面 mm 落点（对应 Vue 3 轨 的 toPaperPoint）：不取整，越出纸张左上角即视为无效 */
@@ -2207,12 +2046,8 @@ export class PrintDesignerElement extends HTMLElement {
     const resolved = s.resolvePath(arg.path)
     if (!resolved || resolved.element.options.locked) return
     const o = resolved.element.options
-    const surface = (ev.target as HTMLElement | null)?.closest?.('[data-cell-canvas-surface]') as HTMLElement | null
-    const miniScale = surface?.dataset.cellCanvasScale ? Number(surface.dataset.cellCanvasScale) : NaN
     const canvasScale = (s.scale || 100) / 100
-    const pxPerMm = Number.isFinite(miniScale) && miniScale > 0
-      ? miniScale * mmToPx(1)
-      : (canvasScale || 1) * mmToPx(1)
+    const pxPerMm = (canvasScale || 1) * mmToPx(1)
     this.nestedResize = {
       path: arg.path,
       pathKey: arg.pathKey ?? elementPathKey(arg.path),
@@ -2885,30 +2720,26 @@ export class PrintDesignerElement extends HTMLElement {
     const t = e.composedPath()[0] as HTMLElement | null
     const tag = t?.tagName
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-    if (e.key === 'Escape' && (this.cellCanvasPath || this.cellPickerPath || this.drillPath)) {
+    if (e.key === 'Escape' && this.drillPath) {
       e.preventDefault()
-      if (!this.goUpScope()) this.closeCellCanvas()
+      this.goUpDrill()
       return
     }
     this.format.handlePainterKeydown(e)
-    // 容器内键盘语义：Enter 下钻容器、Tab 在同层兄弟/浮层控件间轮换
-    if ((this.cellCanvasPath || this.drillPath) && e.key === 'Enter' && s.nestedSelection) {
+    // 容器内键盘语义：Enter 下钻容器、Tab 在同层兄弟间轮换
+    if (this.drillPath && e.key === 'Enter' && s.nestedSelection) {
       const el = s.resolveSelection()?.element
       const type = String(el?.printElementType?.type ?? '')
       if (el && !el.options.locked && (type === 'div' || type === 'cell')) {
         e.preventDefault()
-        if (this.drillPath) this.openDrillPath(s.nestedSelection)
-        else this.enterScope(s.nestedSelection)
+        this.openDrillPath(s.nestedSelection)
         return
       }
     }
-    if ((this.cellCanvasPath || this.drillPath) && e.key === 'Tab') {
+    if (this.drillPath && e.key === 'Tab') {
       if (s.nestedSelection) {
         e.preventDefault()
         this.cycleNestedSibling(e.shiftKey ? -1 : 1)
-      } else if (this.cellCanvasPath) {
-        e.preventDefault()
-        this.trapOverlayTab(e.shiftKey ? -1 : 1)
       }
       return
     }
@@ -2930,10 +2761,10 @@ export class PrintDesignerElement extends HTMLElement {
       return
     }
     // 容器内 Backspace 双语义：选中就是作用域自身（或无选中）时上行；选中更深对象时走删除
-    if (e.key === 'Backspace' && (this.cellCanvasPath || this.drillPath)
-      && (!s.nestedSelection || sameElementPath(s.nestedSelection, (this.cellCanvasPath ?? this.drillPath)!))) {
+    if (e.key === 'Backspace' && this.drillPath
+      && (!s.nestedSelection || sameElementPath(s.nestedSelection, this.drillPath))) {
       e.preventDefault()
-      if (!this.goUpScope()) this.closeCellCanvas()
+      this.goUpDrill()
       return
     }
     if (e.key === 'Delete' || e.key === 'Backspace') {

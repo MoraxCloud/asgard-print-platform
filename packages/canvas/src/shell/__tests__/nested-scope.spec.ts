@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-// 嵌套作用域 P1：属性台横幅、图层树同步、Esc 层序、同层轮换、焦点与关闭恢复。
+// 嵌套作用域 P1：属性台横幅、图层树同步、同层轮换与容器编辑退出。
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { elementPathKey } from '@worm-print-platform/core'
 import type { ElementPath } from '@worm-print-platform/core'
-import type { ElementType, RuntimeElement, TableCell, TableRow } from '@worm-print-platform/core/designer'
+import type { ElementType, RuntimeElement } from '@worm-print-platform/core/designer'
 import { DesignerStore } from '../../core/store'
 import { PrintDesignerElement, definePrintDesigner } from '../../print-designer'
 
@@ -47,44 +47,6 @@ async function doubleClickCell(root: ShadowRoot, cellId: string, x: number, y: n
 
 function pressKey(key: string, init: KeyboardEventInit = {}) {
   document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...init }))
-}
-
-async function openLayersTab(root: ShadowRoot) {
-  const tabs = Array.from(root.querySelectorAll<HTMLElement>('.left-panel .pd-tab'))
-  tabs[2]!.click()
-  await frame()
-}
-
-async function doubleTapLayer(root: ShadowRoot, id: string) {
-  for (let i = 0; i < 2; i++) {
-    const node = root.querySelector<HTMLElement>(`[data-layer-id="${id}"]`)!
-    node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 300, clientY: 200 }))
-    window.dispatchEvent(new MouseEvent('mouseup', { button: 0, clientX: 300, clientY: 200 }))
-  }
-  await frame()
-  await frame()
-}
-
-function addTable(store: DesignerStore, rowsOverride?: TableRow[], colWidths = [40, 60]) {
-  const rows: TableRow[] = rowsOverride ?? [
-    {
-      id: 'r0', type: 'header', height: 10,
-      cells: [
-        { id: 'c00', colspan: 2 } as TableCell,
-        { id: 'c01', merged: true } as TableCell,
-      ],
-    },
-    {
-      id: 'r1', type: 'data', height: 12,
-      cells: [
-        { id: 'c10' } as TableCell,
-        { id: 'c11', children: [] } as TableCell,
-      ],
-    },
-  ]
-  return store.addElement('table' as ElementType, {
-    left: 10, top: 10, width: 100, height: 22, tableColWidths: colWidths, tableRows: rows,
-  })
 }
 
 function cellChildren(store: DesignerStore, rootId: string): RuntimeElement[] {
@@ -172,96 +134,6 @@ describe('嵌套作用域 P1', () => {
     const second = root.querySelector('[data-layer-current]')
     expect(second).not.toBeNull()
     expect(second).not.toBe(first)
-  })
-
-  async function openTableCellOverlay() {
-    const { root, store, el, host } = await mountDesigner()
-    const table = addTable(store)
-    const cellPath: ElementPath = { rootId: table.id, steps: [{ relation: 'cell', row: 1, column: 1 }] }
-    const child = store.addNestedElement(cellPath, { type: 'text', localDropPoint: { x: 5, y: 3 } })!
-    store.emit()
-    await frame()
-    await openLayersTab(root)
-    await doubleTapLayer(root, table.id)
-    root.querySelector<HTMLElement>('[data-cell-picker-cell="1-1"]')!.click()
-    await frame()
-    await frame()
-    return { root, store, el, host, table, cellPath, child }
-  }
-
-  it('Esc 从单元格作用域上行回选择面板，再按 Esc 关闭', async () => {
-    const { root } = await openTableCellOverlay()
-    expect(root.querySelector('.cell-canvas-overlay')).not.toBeNull()
-
-    pressKey('Escape')
-    await frame()
-    await frame()
-    expect(root.querySelector('[data-cell-canvas-surface]')).toBeNull()
-    expect(root.querySelector('.cell-picker-overlay')).not.toBeNull()
-
-    pressKey('Escape')
-    await frame()
-    expect(root.querySelector('.cell-picker-overlay')).toBeNull()
-  })
-
-  it('Enter 下钻到嵌套容器', async () => {
-    const { root, store, cellPath } = await openTableCellOverlay()
-    const div = store.addNestedElement(cellPath, { type: 'div', localDropPoint: { x: 5, y: 3 } })!
-    store.emit()
-    await frame()
-    const divPath: ElementPath = { rootId: cellPath.rootId, steps: [...cellPath.steps, { relation: 'children', id: div.id }] }
-    store.setNestedSelection(divPath)
-    await frame()
-
-    pressKey('Enter')
-    await frame()
-
-    // Enter 后作用域已变成 div：Backspace 命中「选中就是作用域自身」而只上行一层，不会删除 div
-    pressKey('Backspace')
-    await frame()
-    expect(store.resolvePath(divPath)).not.toBeNull()
-    expect(root.querySelector('[data-cell-canvas-surface]')).not.toBeNull()
-  })
-
-  it('关闭浮层后恢复打开前的选中', async () => {
-    const { root, store } = await mountDesigner()
-    const table = addTable(store)
-    store.select(new Set([table.id]))
-    await frame()
-    await openLayersTab(root)
-    await doubleTapLayer(root, table.id)
-    root.querySelector<HTMLElement>('[data-cell-picker-cell="1-1"]')!.click()
-    await frame()
-    await frame()
-    expect(store.selectedIds.size).toBe(0)
-
-    pressKey('Escape')
-    await frame()
-    await frame()
-    pressKey('Escape')
-    await frame()
-    await frame()
-
-    expect([...store.selectedIds]).toEqual([table.id])
-  })
-
-  it('关闭浮层后焦点回到打开前的控件', async () => {
-    const { root } = await openTableCellOverlay()
-    const buttons = () => [...root.querySelectorAll<HTMLElement>('.designer-toolbar button')]
-    const target = buttons()[0]!
-    target.focus()
-    expect(root.activeElement).toBe(target)
-
-    pressKey('Escape')
-    await frame()
-    await frame()
-    pressKey('Escape')
-    await frame()
-    await frame()
-
-    const restored = root.activeElement as HTMLElement | null
-    expect(restored).not.toBeNull()
-    expect(buttons().indexOf(restored!)).toBe(0)
   })
 
   it('Tab / Shift+Tab 在同层兄弟间轮换并回绕', async () => {

@@ -2,7 +2,7 @@
 // LeftPanel.vue、FieldTreePanel.vue、LayerPanel.vue、PageTabs.vue、StatusBar.vue。
 import { tr } from './controls.js'
 import { collectLayerTree, elementPathKey } from '@worm-print-platform/core'
-import type { LayerTreeNode } from '@worm-print-platform/core'
+import type { ElementPath, LayerTreeNode } from '@worm-print-platform/core'
 import { PAPER_PRESETS, copyTextToClipboard, getPaperDimensions, groupFields, isWideMaterialLabel } from '@worm-print-platform/core/designer'
 import type { ElementType, PrintBusinessField, RuntimeElement } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
@@ -220,6 +220,55 @@ export function layerLabel(layer: RuntimeElement, ctx: ShellCtx): string {
   return key ? tr(ctx, key) : (layer.printElementType.title || layer.printElementType.type)
 }
 
+// ─── 作用域路径标签（属性台/容器属性的面包屑文本） ───
+function elementTypeOf(el: RuntimeElement | undefined | null): string {
+  return String(el?.printElementType?.type ?? '')
+}
+function isContainerType(type: string): type is 'div' | 'cell' {
+  return type === 'div' || type === 'cell'
+}
+function tableLabelOf(ctx: ShellCtx, table: RuntimeElement | undefined): string {
+  const title = (table?.options as unknown as Record<string, unknown> | undefined)?.title
+  return typeof title === 'string' && title.trim() ? title : tr(ctx, 'cellCanvas.k11')
+}
+
+/** 作用域路径的可读标签：容器/表格/单元格面包屑，末级叶子再补元素名。 */
+export function scopePathLabel(ctx: ShellCtx, path: ElementPath): string {
+  const store = ctx.store
+  const labels: string[] = []
+  const root = store.resolvePath({ rootId: path.rootId, steps: [] })?.element
+  const rootType = elementTypeOf(root)
+  if (isContainerType(rootType)) {
+    labels.push(tr(ctx, rootType === 'div' ? 'elementDefinitions.k569' : 'elementDefinitions.k570'))
+  }
+  for (let i = 0; i < path.steps.length; i++) {
+    const step = path.steps[i]!
+    const prefix: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, i + 1) }
+    if (step.relation === 'cell') {
+      const tablePath: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, i) }
+      labels.push(tableLabelOf(ctx, store.resolvePath(tablePath)?.element))
+      labels.push(tr(ctx, 'cellCanvas.k7', { row: step.row + 1, col: step.column + 1 }))
+      continue
+    }
+    const el = store.resolvePath(prefix)?.element
+    const type = elementTypeOf(el)
+    if (isContainerType(type)) {
+      labels.push(tr(ctx, type === 'div' ? 'elementDefinitions.k569' : 'elementDefinitions.k570'))
+    }
+  }
+  const target = store.resolvePath(path)?.element
+  const last = path.steps[path.steps.length - 1]
+  if (path.steps.length === 0) {
+    return isContainerType(rootType)
+      ? labels[0]!
+      : tableLabelOf(ctx, target)
+  }
+  if (target && last?.relation === 'children' && !isContainerType(elementTypeOf(target))) {
+    labels.push(layerLabel(target, ctx))
+  }
+  return labels.join(' › ')
+}
+
 /** 图层面板（可折叠树）：根层按 zIndex 降序，嵌套层按 children/cells 数组顺序；表格只展开有嵌套的单元格。 */
 export function layersPane(ctx: ShellCtx) {
   const s = ctx.store
@@ -231,6 +280,7 @@ export function layersPane(ctx: ShellCtx) {
   const canUngroup = selected.some(e => !!(e.options as { groupId?: string }).groupId)
   const zoneTag = (el: RuntimeElement) => el.zone === 'header' ? tr(ctx, 'panels.k153') : el.zone === 'footer' ? tr(ctx, 'panels.k154') : ''
   const nestedKey = s.nestedSelection ? elementPathKey(s.nestedSelection) : null
+  const cellOnlySelection = !!s.selectedTableCell
 
   // collectLayerTree 的根节点顺序即模板顺序；根层另按 zIndex 降序（保持现状）
   const roots = collectLayerTree({ elements: s.elements as RuntimeElement[] })
@@ -254,7 +304,9 @@ export function layersPane(ctx: ShellCtx) {
     const label = cellPos
       ? tr(ctx, 'panels.layerCell', { row: cellPos.row + 1, col: cellPos.column + 1 })
       : element ? layerLabel(element, ctx) : ''
-    const isActive = depth === 0 ? s.selectedIds.has(node.path.rootId) : nestedKey === key
+    const isActive = depth === 0
+      ? s.selectedIds.has(node.path.rootId) && !cellOnlySelection
+      : nestedKey === key
     // 当前项标记：有嵌套选中时只看嵌套路径，否则看根选中；供滚动定位与测试使用
     const isCurrent = nestedKey ? nestedKey === key : depth === 0 && s.selectedIds.has(node.path.rootId)
     const expandable = node.children.length > 0

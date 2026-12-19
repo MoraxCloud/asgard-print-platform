@@ -695,7 +695,9 @@ export function renderDesignElement(
   slot?: DesignSlot,
 ) {
   const s = ctx.store
-  const selected = !hideSelection && s.selectedIds.has(el.id)
+  // 单元格级选中时根元素仍在 selectedIds 里维持上下文，但画布不展示父级表格/容器的选中外观。
+  const rootSuppressed = !!s.selectedTableCell && path?.steps.length === 0 && s.nestedSelection?.rootId === el.id
+  const selected = !hideSelection && s.selectedIds.has(el.id) && !rootSuppressed
   const previewed = s.previewIds.has(el.id)
   const designData = ctx.host.designData?.[0] ?? DEFAULT_DEMO_DATA
   const resolved = resolveDynamicDesignElement(el, designData)

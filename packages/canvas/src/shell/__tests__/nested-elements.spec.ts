@@ -39,6 +39,12 @@ async function mountDesigner() {
   return { root: el.shadowRoot!, store }
 }
 
+async function openLayersTab(root: ShadowRoot) {
+  const tabs = Array.from(root.querySelectorAll<HTMLElement>('.left-panel .pd-tab'))
+  tabs[2]!.click()
+  await frame()
+}
+
 // l1(区块) > l2(区块) > t1(文本)：两层区块嵌套。
 // 经 addElement 构造以保证运行时 printElementType 完整，再把子元素从顶层池挪进容器。
 function buildNested(store: DesignerStore) {
@@ -118,6 +124,52 @@ describe('画布嵌套渲染', () => {
     )]), host)
     expect(host.querySelectorAll('.nested-marker').length).toBe(1)
     expect(seen).toEqual([`${el.id}/cell:0:0/children:n1`])
+  })
+
+  it('图层面板点击带布局容器的单元格：只高亮单元格，不展示父表格与子容器选中态', async () => {
+    const { root, store } = await mountDesigner()
+    const table = store.addElement('table' as ElementType, {
+      left: 10, top: 10, width: 100, height: 20,
+      tableColWidths: [50, 50],
+      tableRows: [{
+        id: 'r0', type: 'data', height: 20,
+        cells: [
+          { id: 'c0', formatter: '甲' },
+          { id: 'c1', formatter: '乙', children: [] },
+        ],
+      }],
+    } as never)
+    const div = store.addElement('div' as ElementType, { left: 1, top: 1, width: 40, height: 12 })
+    const rows = (table.options as { tableRows?: TableRow[] }).tableRows!
+    ;(rows[0]!.cells[1] as { children?: RuntimeElement[] }).children = [div]
+    store.templateData = { ...store.templateData, elements: [table] }
+    store.emit()
+    await frame()
+    await openLayersTab(root)
+    root.querySelector<HTMLElement>(`[data-layer-id="${table.id}"] [data-layer-expand]`)!.click()
+    await frame()
+    const cellNode = root.querySelector<HTMLElement>('[data-layer-type="table-cell"]')!
+    cellNode.click()
+    await frame()
+    await frame()
+    expect(elementPathKey(store.nestedSelection!)).toBe(elementPathKey({
+      rootId: table.id, steps: [{ relation: 'cell', row: 0, column: 1 }],
+    }))
+    expect(store.tableSelection).toEqual({ elementId: table.id, r1: 0, c1: 1, r2: 0, c2: 1 })
+
+    const tableNode = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${table.id}"]`)!
+    expect(tableNode.classList.contains('selected')).toBe(false)
+    expect(tableNode.querySelector('.row-badges')).toBeNull()
+    expect(tableNode.querySelector('.col-resize-layer')).toBeNull()
+    const tds = tableNode.querySelectorAll('td')
+    expect(tds[0]!.classList.contains('cell-selected')).toBe(false)
+    expect(tds[1]!.classList.contains('cell-selected')).toBe(true)
+    const divNode = tableNode.querySelector<HTMLElement>(`[data-el-id="${div.id}"]`)!
+    expect(divNode).not.toBeNull()
+    expect(divNode.classList.contains('selected')).toBe(false)
+
+    expect(root.querySelector<HTMLElement>(`[data-layer-id="${table.id}"]`)!.classList.contains('active')).toBe(false)
+    expect(root.querySelector<HTMLElement>('[data-layer-type="table-cell"]')!.classList.contains('active')).toBe(true)
   })
 
   it('区块子元素按自身相对坐标渲染', async () => {

@@ -111,6 +111,8 @@ interface TableCtx {
   rows: TableRow[]
   colWidths: number[]
   isSelected: boolean
+  /** 表格级选中外观（行徽标、列宽手柄）；单元格级选中时不展示父表格外观 */
+  showSelectionChrome: boolean
   selection: TableSelection | null
   /** 页面打印范围宽度（mm）= 纸宽 - 左右边距，表格总列宽不得超过 */
   maxTableWidth: number
@@ -134,6 +136,7 @@ function findRealElement(store: DesignerStore, id: string): RuntimeElement | nul
 function effectiveSelection(store: DesignerStore, el: RuntimeElement): TableSelection | null {
   const s = store.tableSelection
   if (!s || s.elementId !== el.id) return null
+  if (store.selectedTableCell?.tableId === el.id) return s
   if (store.selectedElement?.id !== el.id) { store.tableSelection = null; return null }
   return s
 }
@@ -148,11 +151,14 @@ function makeCtx(
   const real = findRealElement(store, el.id)
   if (!real) return null
   const options = el.options
+  const selected = store.selectedIds.has(el.id)
+  const cellOnly = store.selectedTableCell?.tableId === el.id
   return {
     store, fire, el, real, options,
     rows: options.tableRows ?? [],
     colWidths: options.tableColWidths ?? [],
-    isSelected: store.selectedIds.has(el.id),
+    isSelected: selected,
+    showSelectionChrome: selected && !cellOnly,
     selection: effectiveSelection(store, el),
     maxTableWidth: maxTableWidthOf(store),
     designData,
@@ -900,7 +906,7 @@ function measureProbe(store: DesignerStore, elId: string): Node {
 // ─── 渲染 ───
 
 function colResizeEnabled(ctx: TableCtx): boolean {
-  return ctx.isSelected && !ctx.real.options.locked && ctx.colWidths.length >= 1
+  return ctx.showSelectionChrome && !ctx.real.options.locked && ctx.colWidths.length >= 1
 }
 
 /** 列边界索引（1..n），n 为最后一列右边界 */
@@ -964,7 +970,7 @@ export function renderTable(
       },
     }))))
   }
-  if (ctx.isSelected) {
+  if (ctx.showSelectionChrome) {
     children.push(h('div', { class: 'row-badges' }, ctx.rows.map((row, ri) => h('span', {
       class: 'row-badge',
       style: { top: badgeTopMm(ctx, ri) + 'mm', height: badgeHeightMm(ctx, ri) + 'mm' },
