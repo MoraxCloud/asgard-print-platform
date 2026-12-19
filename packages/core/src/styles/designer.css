@@ -802,6 +802,39 @@ textarea.pd-input {
   height: 24px;
   padding: 0 var(--pd-space-4);
 }
+/* 工具栏「缩放跟随」下拉：与扁平图标按钮统一视觉语言，去掉表单控件的白底方框感。 */
+.tb-drill-zoom {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  margin-left: var(--pd-space-2);
+  padding: 0 var(--pd-space-4);
+  border-radius: var(--pd-radius-md);
+  color: var(--pd-text-muted);
+  transition: background var(--pd-duration-fast) var(--pd-ease-standard),
+              color var(--pd-duration-fast) var(--pd-ease-standard);
+}
+.tb-drill-zoom:hover {
+  background: var(--pd-sidebar-hover);
+  color: var(--pd-text);
+}
+.tb-drill-zoom .pd-select {
+  width: auto;
+  max-width: 104px;
+  height: 26px;
+  padding: 0 var(--pd-space-4);
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+  font-size: var(--pd-font-size-hint);
+  cursor: pointer;
+}
+.tb-drill-zoom .pd-select:hover {
+  border-color: transparent;
+}
+.tb-drill-zoom .pd-select:focus {
+  border-color: var(--pd-accent);
+}
 .print-element.is-drill-scope {
   outline-width: 1px;
   outline-style: dashed;

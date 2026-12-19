@@ -95,7 +95,7 @@ export function renderToolbar(ctx: ShellCtx, formatSection: unknown) {
         plainSelect(ctx.drillZoomMode ?? 'always',
           DRILL_ZOOM_MODES.map(mode => ({ value: mode.value, label: tr(ctx, mode.labelKey) })),
           value => ctx.fire('drill-zoom-mode', value),
-          { className: 'pd-select', width: '88px' }),
+          { className: 'pd-select' }),
       ]),
     ]),
     h('div', { class: 'tb-ou tb-group', dataset: { unit: 'clipboard' } }, [
