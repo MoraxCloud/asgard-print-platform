@@ -26,3 +26,8 @@
 - 默认在 `master` 直接开发；需要隔离工作区时由用户明确提出。
 - `github.com` HTTPS 直连可能不可达：GitHub API 用 `gh` CLI，git 拉取/推送用 SSH 远端，外部二进制走镜像。
 - 证据：`AGENTS.md:36`、`AGENTS.md:74`；2026-12-15 fetch 实测 HTTPS 报 HTTP2 framing 错误、SSH 成功。
+
+### 2026-12-19 21:38 (opencode) 提交即双端推送
+- 用户明确要求：只要代码提交并推送，就必须同时推送到 Gitee 与 GitHub 两个仓库，不得只推一端。
+- 远端对应：Gitee = `origin`（`git@gitee.com:liulong_oschina/worm-print-platform.git`）；GitHub = `github`（`git@github.com:worm-longliu/worm-print-platform.git`）；两端均为 SSH。
+- 证据：用户 2026-12-19 会话指示；`git remote -v`。
