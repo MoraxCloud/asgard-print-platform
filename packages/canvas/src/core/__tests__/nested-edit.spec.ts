@@ -116,6 +116,48 @@ describe('嵌套编辑', () => {
     expect(store.moveElementTo(rootPath, innerPath)).toBeNull()
   })
 
+  it('存量表格单元格内 div→div 的同一列表重排不重复执行新建深度校验', () => {
+    const store = new DesignerStore()
+    const row = (id: string) => ({
+      id,
+      type: 'div',
+      options: { left: 0, top: 0, width: 73.87, height: 0, children: [] },
+      printElementType: { type: 'div' },
+    })
+    const group = {
+      id: 'animal-groups',
+      type: 'div',
+      options: { left: 0, top: 0, width: 75.47, height: 0, children: [row('animal-row-1'), row('animal-row-2')] },
+      printElementType: { type: 'div' },
+    }
+    const table = {
+      id: 'category-top-table',
+      type: 'table',
+      options: {
+        left: 0, top: 0, width: 100, height: 20,
+        tableColWidths: [100],
+        tableRows: [{ id: 'r0', type: 'data', height: 20, cells: [{ id: 'c0', children: [group] }] }],
+      },
+      printElementType: { type: 'table' },
+    }
+    store.templateData = { ...store.templateData, elements: [table] as unknown as RuntimeElement[] }
+    const groupPath: ElementPath = {
+      rootId: 'category-top-table',
+      steps: [{ relation: 'cell', row: 0, column: 0 }, { relation: 'children', id: 'animal-groups' }],
+    }
+    const secondPath: ElementPath = {
+      rootId: 'category-top-table',
+      steps: [
+        { relation: 'cell', row: 0, column: 0 },
+        { relation: 'children', id: 'animal-groups' },
+        { relation: 'children', id: 'animal-row-2' },
+      ],
+    }
+    const next = store.moveElementTo(secondPath, groupPath, 0)
+    expect(next?.steps.at(-1)).toMatchObject({ relation: 'children', id: 'animal-row-2' })
+    expect(store.containerChildrenAt(groupPath)!.map(c => c.id)).toEqual(['animal-row-2', 'animal-row-1'])
+  })
+
   it('moveElementToParent 把根容器子元素移回页面顶层并保留视觉坐标', () => {
     const store = new DesignerStore()
     const root = store.addElement('cell' as ElementType, { left: 10, top: 20, width: 60, height: 30 })

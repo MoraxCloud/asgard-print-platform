@@ -43,7 +43,7 @@ describe('嵌套精确操作', () => {
     expect(child.options.top).toBe(2)
   })
 
-  it('表格单元格内子元素写回坐标时钳进单元格内容盒（列宽×行高）', () => {
+  it('表格单元格内子元素写回坐标时钳进单元格内容盒（内容宽×内容高）', () => {
     const store = new DesignerStore()
     const table = store.addElement('table' as ElementType, {
       left: 10, top: 10, width: 60, height: 20,
@@ -59,9 +59,9 @@ describe('嵌套精确操作', () => {
     cell.children = [{ id: 'x', printElementType: { type: 'text' }, options: { left: 0, top: 0, width: 10, height: 5 } }]
     store.livePatchAtPath(childPath, { left: 100, top: 100, width: 10, height: 5 })
     store.commitLiveAtPath()
-    // 列宽 40、行高 15：left 上限 40-10=30，top 上限 15-5=10
-    expect(cell.children[0].options.left).toBe(30)
-    expect(cell.children[0].options.top).toBe(10)
+    // 列宽 40、行高 15，默认内边距 1：内容盒 38×13 → left 上限 38-10=28，top 上限 13-5=8
+    expect(cell.children[0].options.left).toBe(28)
+    expect(cell.children[0].options.top).toBe(8)
   })
 
   it('一次手势（多次 livePatch + 一次 commit）只记一条撤销', () => {

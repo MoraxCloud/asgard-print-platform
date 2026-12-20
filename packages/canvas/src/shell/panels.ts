@@ -1,7 +1,7 @@
 // 左栏素材台 / 页签栏 / 状态栏：DOM 类名对齐 Vue 3 轨的
 // LeftPanel.vue、FieldTreePanel.vue、LayerPanel.vue、PageTabs.vue、StatusBar.vue。
 import { tr } from './controls.js'
-import { collectLayerTree, elementPathKey, resolveTableCellPath } from '@worm-print-platform/core'
+import { collectLayerTree, elementPathKey, isDirectChildElementPath, resolveTableCellPath } from '@worm-print-platform/core'
 import type { ElementPath, LayerTreeNode } from '@worm-print-platform/core'
 import { PAPER_PRESETS, copyTextToClipboard, getPaperDimensions, groupFields, isWideMaterialLabel } from '@worm-print-platform/core/designer'
 import type { ElementType, PrintBusinessField, RuntimeElement } from '@worm-print-platform/core/designer'
@@ -213,11 +213,16 @@ function fieldsPane(ctx: ShellCtx) {
   ].filter(Boolean))
 }
 
-/** 图层名：自定义 title 优先；否则按元素类型取当前实例语言的译文（definitions 的 label 在模块加载时已冻结） */
-export function layerLabel(layer: RuntimeElement, ctx: ShellCtx): string {
-  if (layer.options.title) return layer.options.title
+/** 元素类型名：按当前实例语言取译文，不混入图层自定义 title。 */
+export function layerTypeLabel(layer: RuntimeElement, ctx: ShellCtx): string {
   const key = ELEMENT_LABEL_KEYS[layer.printElementType.type]
   return key ? tr(ctx, key) : (layer.printElementType.title || layer.printElementType.type)
+}
+
+/** 图层名：自定义 title 优先；否则回落到类型名。 */
+export function layerLabel(layer: RuntimeElement, ctx: ShellCtx): string {
+  if (layer.options.title) return layer.options.title
+  return layerTypeLabel(layer, ctx)
 }
 
 // ─── 作用域路径标签（属性台/容器属性的面包屑文本） ───
@@ -303,6 +308,7 @@ export function layersPane(ctx: ShellCtx) {
   const canGroup = selected.length >= 2
   const canUngroup = selected.some(e => !!(e.options as { groupId?: string }).groupId)
   const zoneTag = (el: RuntimeElement) => el.zone === 'header' ? tr(ctx, 'panels.k153') : el.zone === 'footer' ? tr(ctx, 'panels.k154') : ''
+  const scope = ctx.scopePath ?? null
   const nestedKey = s.nestedSelection ? elementPathKey(s.nestedSelection) : null
   const cellOnlySelection = !!s.selectedTableCell
 
@@ -328,9 +334,14 @@ export function layersPane(ctx: ShellCtx) {
     const label = cellPos
       ? tr(ctx, 'panels.layerCell', { row: cellPos.row + 1, col: cellPos.column + 1 })
       : element ? layerLabel(element, ctx) : ''
-    const isActive = depth === 0
-      ? s.selectedIds.has(node.path.rootId) && !cellOnlySelection
-      : nestedKey === key
+    const isScopeNode = !!scope && elementPathKey(scope) === key
+    const isScopeDirectChild = !!scope && isDirectChildElementPath(scope, node.path)
+    const isScopeLocked = !!scope && !isScopeNode && !isScopeDirectChild
+    const isActive = isScopeNode
+      ? false
+      : depth === 0
+        ? s.selectedIds.has(node.path.rootId) && !cellOnlySelection && !scope
+        : nestedKey === key
     // 可复制的图层：普通元素取自身，表格单元格中间节点也能复制（element 为空）
     const promptId = isActive ? layerPromptId(ctx, node) : null
     const promptText = promptId ? layerAiPrompt(ctx, node.path, promptId, label) : ''
@@ -341,17 +352,50 @@ export function layersPane(ctx: ShellCtx) {
     if (depth === 0 && element) dataset.layerId = node.path.rootId
     if (isCellNode) dataset.layerType = 'table-cell'
     if (isCurrent) dataset.layerCurrent = ''
+    if (isScopeNode) dataset.layerScope = 'true'
+    if (isScopeLocked) dataset.layerLocked = 'true'
+    const scopeClick = (ev: Event) => {
+      ev.stopPropagation()
+      if (!scope) return
+      if (isScopeNode) return
+      if (!isScopeDirectChild) {
+        ctx.fire('scope-notice', 'canvas.scopeNoticeCrossLayer')
+        return
+      }
+      ctx.fire('scope-select-path', node.path)
+    }
+    const scopeDblclick = () => {
+      if (!scope) return
+      if (!isScopeDirectChild) {
+        ctx.fire('scope-notice', isScopeNode ? 'canvas.scopeNoticeCrossLayer' : 'canvas.scopeNoticeCrossLayer')
+        return
+      }
+      const locked = element?.options.locked === true
+      if (locked) {
+        ctx.fire('scope-select-path', node.path)
+        ctx.fire('scope-notice', 'canvas.scopeNoticeLocked')
+        return
+      }
+      ctx.fire('scope-open-path', node.path)
+    }
     const row = h('div', {
-      class: `layer-item${depth > 0 ? ' layer-child' : ''}${isActive ? ' active' : ''}${isCellNode ? ' layer-cell-node' : ''}`,
+      class: `layer-item${depth > 0 ? ' layer-child' : ''}${isActive ? ' active' : ''}${isCellNode ? ' layer-cell-node' : ''}${isScopeNode ? ' layer-scope-node' : ''}${isScopeLocked ? ' layer-locked' : ''}`,
       style: depth > 0 ? { paddingLeft: `${8 + depth * 14}px` } : {},
       dataset,
-      onMousedown: depth === 0 && element
-        ? (ev: Event) => ctx.fire('layer-mousedown', { id: node.path.rootId, event: ev })
+      onMousedown: !scope
+        ? (ev: Event) => ctx.fire('layer-mousedown', {
+          id: node.path.rootId,
+          path: node.path,
+          event: ev,
+          elementType: element ? String(element.printElementType?.type ?? '') : node.type,
+          locked: element?.options.locked === true,
+        })
         : undefined,
-      onClick: (ev: Event) => {
+      onClick: scope ? scopeClick : (ev: Event) => {
         if (depth === 0) s.selectElement(node.path.rootId, (ev as MouseEvent).ctrlKey || (ev as MouseEvent).metaKey)
         else s.setNestedSelection(node.path)
       },
+      onDblclick: scope ? scopeDblclick : undefined,
     }, [
       expandable
         ? h('button', {
@@ -367,6 +411,8 @@ export function layersPane(ctx: ShellCtx) {
         : h('span', { class: 'layer-expand-spacer' }),
       h('span', { class: 'layer-icon', 'data-icon': icon ?? 'Shapes', html: iconMarkup(icon, 12) }),
       h('span', { class: 'layer-name', text: label }),
+      isScopeNode ? h('span', { class: 'layer-scope-badge', text: tr(ctx, 'canvas.scopeLabel') }) : '',
+      isScopeLocked ? h('span', { class: 'layer-lock-mark', text: '🔒', 'aria-label': tr(ctx, 'canvas.scopeNoticeLocked') }) : '',
       depth === 0 && element && zoneTag(element) ? h('span', { class: 'layer-zone', text: zoneTag(element) }) : '',
       depth === 0 && element ? h('span', { class: 'layer-zindex', text: `z:${element.options.zIndex ?? 0}` }) : '',
       promptId ? h('button', {
@@ -423,6 +469,7 @@ export function layersPane(ctx: ShellCtx) {
 export function renderPageTabs(ctx: ShellCtx) {
   const s = ctx.store
   const st = ctx.state
+  const inScope = !!ctx.scopePath
   const multi = s.pages.length > 1
   const activeName = s.pages[s.activePageIndex]?.name || tr(ctx, 'panels.k162', { v0: s.activePageIndex + 1 })
   const tiling = s.tilingEnabled
@@ -446,31 +493,35 @@ export function renderPageTabs(ctx: ShellCtx) {
         type: 'button',
         class: `page-tab${i === s.activePageIndex ? ' active' : ''}`,
         dataset: { tip: p.name ? tr(ctx, 'panels.k163', { v0: p.name }) : tr(ctx, 'panels.k164') },
+        disabled: inScope,
         text: p.name || tr(ctx, 'panels.k165', { v0: i + 1 }),
-        onClick: () => s.switchPage(i),
-        onDblclick: () => { st.renamingPage = i; st.renameText = p.name ?? ''; ctx.repaint() },
+        onClick: () => { if (!inScope) s.switchPage(i) },
+        onDblclick: () => {
+          if (inScope) return
+          st.renamingPage = i; st.renameText = p.name ?? ''; ctx.repaint()
+        },
       })
     })),
     h('div', { class: 'page-tabs-actions' }, [
       h('button', {
         type: 'button', dataset: { test: 'add-page', tip: tiling ? tr(ctx, 'panels.k166') : tr(ctx, 'panels.k167') },
-        disabled: tiling, text: '＋', onClick: () => ctx.fire('add-page'),
+        disabled: tiling || inScope, text: '＋', onClick: () => ctx.fire('add-page'),
       }),
       h('button', {
         type: 'button', dataset: { test: 'duplicate-page', tip: tiling ? tr(ctx, 'panels.k168') : tr(ctx, 'panels.k169', { v0: activeName }) },
-        disabled: tiling, text: '⧉', onClick: () => ctx.fire('duplicate-page'),
+        disabled: tiling || inScope, text: '⧉', onClick: () => ctx.fire('duplicate-page'),
       }),
       h('button', {
         type: 'button', dataset: { test: 'delete-page', tip: multi ? tr(ctx, 'panels.k170', { v0: activeName }) : tr(ctx, 'panels.k171') },
-        disabled: !multi, text: '✕', onClick: () => ctx.fire('delete-page'),
+        disabled: !multi || inScope, text: '✕', onClick: () => ctx.fire('delete-page'),
       }),
       h('button', {
         type: 'button', dataset: { test: 'move-left', tip: tr(ctx, 'panels.k172', { v0: activeName }) },
-        disabled: s.activePageIndex <= 0, text: '←', onClick: () => ctx.fire('move-page', -1),
+        disabled: inScope || s.activePageIndex <= 0, text: '←', onClick: () => ctx.fire('move-page', -1),
       }),
       h('button', {
         type: 'button', dataset: { test: 'move-right', tip: tr(ctx, 'panels.k173', { v0: activeName }) },
-        disabled: s.activePageIndex >= s.pages.length - 1, text: '→', onClick: () => ctx.fire('move-page', 1),
+        disabled: inScope || s.activePageIndex >= s.pages.length - 1, text: '→', onClick: () => ctx.fire('move-page', 1),
       }),
     ]),
   ])

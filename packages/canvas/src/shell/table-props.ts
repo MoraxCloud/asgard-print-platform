@@ -493,6 +493,21 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
       if (cell && !cell.merged && ((cell.rowspan ?? 1) > 1 || (cell.colspan ?? 1) > 1)) canSplit = true
     }
   }
+  // 未进入作用域、单选含嵌套子元素的单元格：属性台提供进入格内布局的入口
+  const nestedPath = s.nestedSelection
+  const nestedLast = nestedPath?.steps[nestedPath.steps.length - 1]
+  const canEnterNestedCell = !ctx.scopePath && !isMulti && hasNestedChildren
+    && nestedPath?.rootId === el.id && nestedLast?.relation === 'cell'
+  const nestedCellEnter = canEnterNestedCell && nestedPath
+    ? h('div', { class: 'pd-field' }, [
+      h('button', {
+        type: 'button', class: 'pd-button small scope-enter-btn',
+        dataset: { scopeEnterCell: '' },
+        text: tr(ctx, 'propertyPanel.scopeEnterCell'),
+        onClick: () => ctx.fire('drill-open', { path: nestedPath }),
+      }),
+    ])
+    : ''
 
   const numField = (label: string, value: number | undefined, key: keyof TableCell,
     opts: { min?: number; max?: number; step?: number; placeholder?: string } = {}, reset?: El): El => h('div', { class: 'pd-field' }, [
@@ -520,6 +535,7 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
 
   return group(ctx, 'table-cell', tr(ctx, 'tableProps.k375'), 'Menu', [
     pdForm([
+      nestedCellEnter,
       isMulti ? hint(tr(ctx, 'tableProps.k376', { v0: cellCount })) : '',
       h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label', text: tr(ctx, 'tableProps.k377') }),

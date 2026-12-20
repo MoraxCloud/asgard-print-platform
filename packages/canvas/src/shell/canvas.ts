@@ -11,8 +11,7 @@ import { h } from '../core/h'
 import { positionLabel, renderDesignElement } from './elements'
 import type { ShellCtx } from './controls'
 import type { RulerGeom } from './ruler'
-import { renderDrillBar } from './drill-bar'
-import type { DrillZoomMode } from './drill-bar'
+import { renderScopeStage } from './scope-stage'
 
 export interface CanvasUI {
   geom: RulerGeom
@@ -25,9 +24,12 @@ export interface CanvasUI {
   /** 小画布浮层打开时隐藏主画布选中态（选中项只在浮层内高亮） */
   hideSelection?: boolean
   /** 就地层级下钻的当前作用域；null = 页面层级 */
+  scopePath?: ElementPath | null
   drillPath?: ElementPath | null
-  /** 下钻缩放跟随三档配置 */
-  drillZoomMode?: DrillZoomMode
+  /** 作用域舞台当前自适应比例（百分比） */
+  scopeScale?: number
+  /** 作用域编辑态的短暂操作提示 */
+  scopeNotice?: string | null
 }
 
 /** 三区矩形（mm，纸面坐标系）：上边距→页眉→内容→页脚→下边距（同 CanvasPaper.zoneRectsMM） */
@@ -261,6 +263,10 @@ function syncDropIndicator(e: DragEvent, ctx: ShellCtx): void {
 }
 
 export function renderCanvasArea(ctx: ShellCtx, ui: CanvasUI) {
+  const stage = renderScopeStage(ctx, ui)
+  if (stage) {
+    return h('div', { class: 'canvas-area is-scope-stage', dataset: { test: 'canvas-area' } }, [stage as never])
+  }
   const s = ctx.store
   const t = s.templateData
   const paper = getPaperDimensions(t)
@@ -331,7 +337,6 @@ export function renderCanvasArea(ctx: ShellCtx, ui: CanvasUI) {
   ])
 
   const nodes: unknown[] = [
-    renderDrillBar(ctx, ui.drillPath ?? null, ui.drillZoomMode ?? 'always'),
     h('div', { class: 'canvas-scroll' }, [
       h('div', {
         class: 'paper-wrapper',

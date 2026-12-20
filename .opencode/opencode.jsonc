@@ -1,4 +1,17 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["../.agents/plugins/superpowers"]
+  "plugins": [
+    "../.agents/plugins/superpowers"
+  ],
+  "mcp": {
+    "servers": {
+      "worm-print-platform": {
+        "type": "remote",
+        "url": "http://127.0.0.1:17521/mcp",
+        "headers": {
+          "Authorization": "Bearer abd24c85f29e55b1452c2a21b0b0bec7cfe0d31cbf5a750e337dcfd0071ff166"
+        }
+      }
+    }
+  }
 }

@@ -11,7 +11,12 @@ import {
   scaleTableMatrix, syncGridRows, syncTableElementSize, useAlign, useGroup, isZoneAllowedType, zoneFromPaperPoint,
 } from '@worm-print-platform/core/designer'
 import { createDefaultTemplate } from './default-template'
-import { resolveInheritedNestedBox, resolveTableCellPadding } from './nested-box'
+import {
+  computeDesignSlotsFor,
+  measureDesignItemSize,
+  resolveInheritedNestedBox,
+  resolveTableCellPadding,
+} from './nested-box'
 
 import { t } from '@worm-print-platform/core/i18n'
 import { resolveElementAutoWidthMm, resolveElementPath, resolveTableCellPath, resolveContainerPadding, stripRuntimeOptionFields, canPlaceContainerChild, elementPathKey, getAncestorContainerTypes, isElementPathPrefix, isStructureOptionField, resolveScopeDirectChildren, resolveScopeTarget, mmToPixels, type ContainerHost, type ElementPath } from '@worm-print-platform/core'
@@ -69,6 +74,15 @@ export interface PaperPoint { x: number; y: number }
 export interface DesignerOptions {  initialTemplate?: TemplateData | MultiPageTemplateData
   initialElements?: RuntimeElement[]
   initialFields?: PrintBusinessField[]
+}
+
+/** 当前作用域允许的直接子节点布局能力。 */
+export interface ScopeLayoutInfo {
+  mode: 'free' | 'flow'
+  direction: 'row' | 'column'
+  columns: number
+  canResizeWidth: boolean
+  canResizeHeight: boolean
 }
 
 interface HistorySnapshot {
@@ -139,6 +153,8 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v))
  */
 export class DesignerStore {
   scale = 100
+  /** 作用域舞台当前自适应比例（1 = 100%），0 = 尚未适配；不写入 scale 历史 */
+  scopeFitScale = 0
   showRuler = true
   showGrid = true
   snapToGrid = true
@@ -733,17 +749,19 @@ export class DesignerStore {
     if (!source || !targetHost || !targetList) return null
     const moved = source.list[source.index] as RuntimeElement
     const childType = String(moved.printElementType?.type ?? '')
-    const baseAncestors = getAncestorContainerTypes(
-      { elements: this.templateData.elements as RuntimeElement[] }, toContainerPath,
-    )
-    const ancestors = targetHost === 'div' || targetHost === 'cell'
-      ? [...baseAncestors, targetHost]
-      : baseAncestors
-    if (!canPlaceContainerChild(targetHost, childType, ancestors)) return null
+    const sameList = source.list === targetList
+    if (!sameList) {
+      const baseAncestors = getAncestorContainerTypes(
+        { elements: this.templateData.elements as RuntimeElement[] }, toContainerPath,
+      )
+      const ancestors = targetHost === 'div' || targetHost === 'cell'
+        ? [...baseAncestors, targetHost]
+        : baseAncestors
+      if (!canPlaceContainerChild(targetHost, childType, ancestors)) return null
+    }
     let at = typeof insertIndex === 'number' && Number.isFinite(insertIndex)
       ? Math.max(0, Math.min(Math.floor(insertIndex), targetList.length))
       : targetList.length
-    const sameList = source.list === targetList
     if (sameList) {
       if (source.index < at) at--
       if (source.index === at) return fromPath
@@ -838,10 +856,13 @@ export class DesignerStore {
       width: num(el?.options?.width),
       height: num(el?.options?.height),
     }
-    if (!el || String(el.printElementType?.type ?? '') !== 'div') return authored
-    if (authored.width > 0 && authored.height > 0) return authored
+    if (!el) return authored
+    const type = String(el.printElementType?.type ?? '')
+    const template = { elements: this.templateData.elements as RuntimeElement[] }
     const parentStep = path.steps[path.steps.length - 2]
     if (parentStep?.relation === 'cell') {
+      if (type !== 'div') return authored
+      if (authored.width > 0 && authored.height > 0) return authored
       const table = this.resolvePrefix(path, path.steps.length - 2)
       const cell = table?.options.tableRows?.[parentStep.row]?.cells?.[parentStep.column]
       if (!table || !cell) return authored
@@ -852,22 +873,90 @@ export class DesignerStore {
         padding: resolveTableCellPadding(cell as unknown as Record<string, unknown>, defaultPadding),
       })
     }
-    const parent = this.resolvePrefix(path, path.steps.length - 1)
-    if (!parent) return authored
-    const pad = resolveContainerPadding(parent.options)
-    const parentWidth = typeof parent.options.width === 'number' ? parent.options.width : 0
-    const parentHeight = typeof parent.options.height === 'number' ? parent.options.height : 0
-    return resolveInheritedNestedBox(authored, {
-      contentWidth: Math.max(0, parentWidth - pad.left - pad.right),
-      contentHeight: Math.max(0, parentHeight - pad.top - pad.bottom),
-      padding: pad,
-    })
+    const parentPath: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, -1) }
+    const parent = this.resolvePath(parentPath)?.element
+    const parentType = String(parent?.printElementType?.type ?? '')
+    if (parent && (parentType === 'div' || parentType === 'cell')) {
+      const children = resolveScopeDirectChildren<RuntimeElement>(template, parentPath).map(item => item.element)
+      const authoredWidth = typeof parent.options.width === 'number' && Number.isFinite(parent.options.width)
+        ? parent.options.width
+        : 0
+      const parentOuterWidth = authoredWidth > 0
+        ? authoredWidth
+        : path.steps.length > 1
+          ? this.resolveNestedDisplayBox(parentPath).width
+          : 0
+      const slot = computeDesignSlotsFor(parent, children, parentOuterWidth).find(item => item.element.id === el.id)
+      if (slot) {
+        return { left: slot.left, top: slot.top, width: slot.width, height: slot.height }
+      }
+    }
+    return authored
+  }
+
+  /** 路径能否作为作用域编辑目标：div/cell 或可进入的表格单元格（含空单元格），且未锁定 */
+  canEnterScope(path: ElementPath): boolean {
+    const template = { elements: this.templateData.elements as RuntimeElement[] }
+    const last = path.steps[path.steps.length - 1]
+    if (last?.relation === 'cell') {
+      const hit = resolveTableCellPath(template, path)
+      if (!hit || hit.cell.merged === true || hit.table.options.locked) return false
+      return true
+    }
+    const el = resolveElementPath(template, path)
+    if (!el || el.options.locked) return false
+    const type = String(el.printElementType?.type ?? '')
+    return type === 'div' || type === 'cell'
+  }
+
+  /** 作用域直接子节点路径（只含当前作用域的一层，顺序与模型一致） */
+  scopeDirectChildPaths(scope: ElementPath): ElementPath[] {
+    const template = { elements: this.templateData.elements as RuntimeElement[] }
+    return resolveScopeDirectChildren<RuntimeElement>(template, scope).map(entry => entry.path)
   }
 
   /** 作用域直接子节点（只含当前作用域的一层，顺序与模型一致） */
   scopeDirectChildren(scope: ElementPath): RuntimeElement[] {
     const template = { elements: this.templateData.elements as RuntimeElement[] }
     return resolveScopeDirectChildren<RuntimeElement>(template, scope).map(entry => entry.element)
+  }
+
+  /** 当前节点按既有模型允许的布局能力：自由定位或流式重排。 */
+  scopeLayoutInfo(scope: ElementPath): ScopeLayoutInfo | null {
+    const template = { elements: this.templateData.elements as RuntimeElement[] }
+    const target = resolveScopeTarget<RuntimeElement>(template, scope)
+    if (!target) return null
+    if (target.kind === 'cell') {
+      return { mode: 'free', direction: 'row', columns: 0, canResizeWidth: true, canResizeHeight: true }
+    }
+    const el = target.element
+    if (!el) return null
+    const type = String(el.printElementType?.type ?? '')
+    const o = el.options as unknown as Record<string, unknown>
+    if (type === 'cell' && o.childLayout !== 'flow') {
+      return { mode: 'free', direction: 'row', columns: 0, canResizeWidth: true, canResizeHeight: true }
+    }
+    if (type !== 'div' && type !== 'cell') return null
+    const direction = o.direction === 'column' ? 'column' : 'row'
+    const columns = type === 'div' && typeof o.columns === 'number' && Number.isFinite(o.columns)
+      ? Math.max(0, Math.floor(o.columns))
+      : 0
+    return {
+      mode: 'flow',
+      direction,
+      columns,
+      // div 的列向排布与固定列位由父内容宽度分配宽度；cell(flow) 的宽高均按子项自身设置参与排布。
+      canResizeWidth: type === 'cell' || (direction === 'row' && columns === 0),
+      canResizeHeight: true,
+    }
+  }
+
+  /** 把嵌套子元素几何钳进父内容盒（供作用域键盘微调复用既有约束口径） */
+  clampNestedBoxAtPath(
+    path: ElementPath,
+    box: { left?: number; top?: number; width?: number; height?: number },
+  ): typeof box {
+    return this.clampToParentContentBox(path, box)
   }
 
   /**
@@ -927,8 +1016,35 @@ export class DesignerStore {
       return { width, height: minHeight, padding: pad, autoHeight: false }
     }
 
+    if (type === 'div') {
+      const natural = measureDesignItemSize(el, this.parentContentWidthFor(scope))
+      const outerWidth = modelWidth > 0 ? modelWidth : natural.width
+      const outerHeight = modelHeight > 0 ? modelHeight : natural.height
+      return {
+        width: Math.max(0, outerWidth - pad.left - pad.right),
+        height: Math.max(0, outerHeight - pad.top - pad.bottom),
+        padding: pad,
+        autoHeight: modelHeight <= 0,
+      }
+    }
+
     const height = Math.max(0, modelHeight - pad.top - pad.bottom)
     return { width, height, padding: pad, autoHeight: false }
+  }
+
+  /** 当前节点所在父内容区的可用宽度（mm），供流式自然宽度/高度测量使用。 */
+  private parentContentWidthFor(path: ElementPath): number {
+    if (path.steps.length === 0) return 0
+    const parentPath: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, -1) }
+    const last = parentPath.steps[parentPath.steps.length - 1]
+    if (last?.relation === 'cell') {
+      const table = this.resolvePrefix(parentPath, parentPath.steps.length - 1)
+      const cell = table?.options.tableRows?.[last.row]?.cells?.[last.column]
+      if (!table || !cell) return 0
+      const defaultPadding = table.options.tableDefaultPadding ?? 1
+      return cellFitWidthMm(table.options.tableColWidths ?? [], last.column, cell, defaultPadding)
+    }
+    return this.scopeContentBox(parentPath)?.width ?? 0
   }
 
   /** 当前缩放百分比下的视图 px/mm */
@@ -957,9 +1073,12 @@ export class DesignerStore {
       const table = this.resolvePrefix(path, path.steps.length - 2)
       const cell = table?.options.tableRows?.[parentStep.row]?.cells?.[parentStep.column]
       if (!table || !cell) return box
-      pad = resolveContainerPadding(cell as unknown as Record<string, unknown>)
-      parentWidth = table.options.tableColWidths?.[parentStep.column] ?? 0
-      parentHeight = table.options.tableRows?.[parentStep.row]?.height ?? 0
+      // 与 scopeContentBox 同口径：用单元格可用内容盒（合并行列、扣内边距与边框），
+      // 不能用单行声明行高，否则自动高度/合并单元格会在可见盒内提前钳制。
+      const defaultPadding = table.options.tableDefaultPadding ?? 1
+      parentWidth = cellFitWidthMm(table.options.tableColWidths ?? [], parentStep.column, cell, defaultPadding)
+      parentHeight = cellFitCapMm(table.options.tableRows ?? [], parentStep.row, cell, defaultPadding)
+      pad = { top: 0, right: 0, bottom: 0, left: 0 }
     } else if (last.relation === 'cell') {
       const table = this.resolvePrefix(path, path.steps.length - 1)
       pad = resolveContainerPadding(table?.options)
@@ -1270,8 +1389,14 @@ export class DesignerStore {
         this.moveSessionActive = true
         this.recordHistory()
       }
-      resolved.element.options.left += dx
-      resolved.element.options.top += dy
+      const next = this.clampNestedBoxAtPath(this.nestedSelection, {
+        left: resolved.element.options.left + dx,
+        top: resolved.element.options.top + dy,
+        width: resolved.element.options.width,
+        height: resolved.element.options.height,
+      })
+      resolved.element.options.left = next.left ?? resolved.element.options.left
+      resolved.element.options.top = next.top ?? resolved.element.options.top
       if (this.moveTimer) clearTimeout(this.moveTimer)
       this.moveTimer = setTimeout(() => { this.moveSessionActive = false; this.moveTimer = null }, 300)
       this.emit()
@@ -1304,6 +1429,16 @@ export class DesignerStore {
       const el = resolved.element
       if (dw !== 0) el.options.width = Math.max(minW, el.options.width + dw)
       if (dh !== 0) el.options.height = Math.max(minH, el.options.height + dh)
+      const next = this.clampNestedBoxAtPath(this.nestedSelection, {
+        left: el.options.left,
+        top: el.options.top,
+        width: el.options.width,
+        height: el.options.height,
+      })
+      el.options.left = next.left ?? el.options.left
+      el.options.top = next.top ?? el.options.top
+      if (typeof next.width === 'number') el.options.width = next.width
+      if (typeof next.height === 'number') el.options.height = next.height
       projectAutoWidth(el)
       if (this.resizeTimer) clearTimeout(this.resizeTimer)
       this.resizeTimer = setTimeout(() => { this.resizeSessionActive = false; this.resizeTimer = null }, 300)

@@ -46,7 +46,12 @@ export interface ShellState {
   fontOpen?: { id: string; query: string; highlighted: number } | null
   /** 容器循环预览下标（元素 id → 记录下标）；缺省 0，属性台与画布共用 */
   containerPreviewIndex?: Map<string, number>
+  /** 作用域编辑态的短暂操作提示（约 2s 自动清除） */
+  scopeNotice?: string | null
 }
+
+/** 循环预览的「模板（不预览）」标记：与未设置（默认第 1 条）区分，画布据此回退占位文本。 */
+export const CONTAINER_PREVIEW_TEMPLATE = -1
 
 /** 外壳渲染上下文：工具栏动作以 fire(name, arg) 上报，由自定义元素分发 */
 export interface ShellCtx {
@@ -70,10 +75,14 @@ export interface ShellCtx {
   canvasAreaRect?: () => { left: number; top: number; width: number; height: number } | null
   /** 子布局浮层的当前作用域路径：未打开时为 null（属性台横幅只读感知） */
   scopePath?: ElementPath | null
+  /** 本次进入编辑的根作用域路径：用于判断根作用域是否隐藏「返回上级」 */
+  scopeRootPath?: ElementPath | null
   /** 就地层级下钻的当前作用域；null = 页面层级（元素渲染据此高亮/淡化） */
   drillPath?: ElementPath | null
-  /** 下钻缩放跟随三档配置（工具栏与下钻导航条共用同一状态） */
-  drillZoomMode?: import('./drill-bar').DrillZoomMode
+  /** 作用域编辑态的短暂操作提示 */
+  scopeNotice?: string | null
+  /** 当前作用域是否有可重置的改动（属性台「重置当前层布局」按钮禁用态） */
+  scopeCanReset?: boolean
   /** 宿主注入能力（图片上传、设计背景上传、字体清单），未注入时相关入口置灰 */
   host: {
     uploadImage?: (file: File) => Promise<string>
@@ -158,6 +167,8 @@ export function dropdown(ctx: ShellCtx, id: string, opts: {
 /** 步进数字输入（对应 Vue 3 轨 的 property/StepperInput） */
 export function stepper(opts: {
   value?: number; min?: number; max?: number; step?: number; placeholder?: string; disabled?: boolean
+  /** 显示与提交精度（小数位）；缺省由 step 推导，只读计算值用它保留一位小数。 */
+  decimals?: number
   warnOnOverflow?: string
   onCommit: (v: number) => void
 }) {
@@ -167,7 +178,7 @@ export function stepper(opts: {
   const step = opts.step ?? 1
   const stepStr = String(step)
   const dot = stepStr.indexOf('.')
-  const precision = dot === -1 ? 0 : stepStr.length - dot - 1
+  const precision = opts.decimals ?? (dot === -1 ? 0 : stepStr.length - dot - 1)
   const roundTo = (v: number) => (Number.isFinite(v) ? Number(v.toFixed(precision)) : 0)
   const clamp = (v: number) => {
     let next = roundTo(v)
@@ -181,10 +192,12 @@ export function stepper(opts: {
     : roundTo(opts.value)
   const base = current ?? opts.min ?? 0
   const commit = (next: number) => { if (next !== current) opts.onCommit(next) }
+  /** 显示文本：显式 decimals 时固定小数位（5 → 「5.0」），否则沿用紧凑写法。 */
+  const display = (v: number) => opts.decimals === undefined ? String(v) : v.toFixed(opts.decimals)
   const input = h('input', {
     class: 'pd-input pd-step-input',
     type: 'number',
-    value: current === undefined ? '' : String(current),
+    value: current === undefined ? '' : display(current),
     min: opts.min, max: opts.max, step,
     placeholder: opts.placeholder,
     disabled: !!opts.disabled,
@@ -194,12 +207,12 @@ export function stepper(opts: {
       // canvas commit()：空值/非法值都把输入框规范化回当前值，超界值回写夹取结果，
       // 否则「夹取后值没变」时不重绘，框里会留着用户刚打的越界数字
       if (raw === '') {
-        if (current !== undefined) el.value = String(current)
+        if (current !== undefined) el.value = display(current)
         return
       }
       const num = Number(raw)
       if (!Number.isFinite(num)) {
-        el.value = current === undefined ? '' : String(current)
+        el.value = current === undefined ? '' : display(current)
         return
       }
       const overflow = opts.warnOnOverflow !== undefined
@@ -217,7 +230,7 @@ export function stepper(opts: {
           warn.textContent = opts.warnOnOverflow!
           wrap.appendChild(warn)
         }
-        el.value = current === undefined ? '' : String(current)
+        el.value = current === undefined ? '' : display(current)
         return
       }
       // 合法值：清除可能的越界标记
@@ -225,7 +238,7 @@ export function stepper(opts: {
       el.parentElement?.classList.remove('is-overflow')
       el.parentElement?.querySelector('.pd-step-warn')?.remove()
       const next = clamp(num)
-      el.value = String(next)
+      el.value = display(next)
       commit(next)
     },
   })

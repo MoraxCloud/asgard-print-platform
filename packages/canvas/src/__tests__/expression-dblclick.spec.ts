@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
-// 画布双击 → 表达式编辑器弹窗验收（对照 Vue 3 轨 PrintDesigner 的 onDblClickElement/onDblClickCell）：
-// 白名单元素双击弹出并可确定写回；锁定与非白名单类型只选中不弹；表格单元格双击弹
-// 且派发 dblclick-cell 宿主事件（detail 为 { elementId, r, c, cellId } 对象）。
+// 画布双击 → 表达式编辑器 / 表格单元格作用域验收（对照 Vue 3 轨 PrintDesigner 的 onDblClickElement/onDblClickCell）：
+// 白名单元素双击弹出并可确定写回；锁定与非白名单类型只选中不弹；普通单元格（无嵌套子元素）双击仍打开
+// 该格表达式编辑器，含嵌套子元素的单元格双击进入该格作用域；两者都派发 dblclick-cell 宿主事件
+// （detail 为 { elementId, r, c, cellId } 对象）；属性台输入框双击仍打开表达式编辑器。
 import { describe, it, expect, beforeEach } from 'vitest'
+import type { ElementType, RuntimeElement } from '@worm-print-platform/core/designer'
 import type { DesignerStore } from '../core/store'
 import { PrintDesignerElement, definePrintDesigner } from '../print-designer'
 
@@ -191,8 +193,17 @@ describe('画布双击元素 → 表达式编辑器', () => {
   })
 })
 
-describe('画布双击表格单元格 → 表达式编辑器', () => {
-  it('双击单元格：弹窗预填该格 formatter、派发 dblclick-cell（detail 对象）、确定后按下标写回', async () => {
+describe('画布双击表格单元格 → 表达式编辑器 / 单元格作用域', () => {
+  /** 把一个布局容器挂进首格 children，让该格成为「含嵌套子元素」的单元格 */
+  function addCellChild(store: DesignerStore, table: RuntimeElement) {
+    const child = store.addElement('div' as ElementType, { left: 1, top: 1, width: 10, height: 5 })
+    const cell = (table.options.tableRows ?? [])[0]!.cells[0] as { children?: RuntimeElement[] }
+    cell.children = [child]
+    store.templateData = { ...store.templateData, elements: [table] }
+    store.emit()
+  }
+
+  it('双击普通单元格（无嵌套子元素）：打开表达式编辑器、预填 formatter、派发 dblclick-cell，确定后按下标写回', async () => {
     const { root, store, events } = await mountDesigner()
     const el = store.addElement('table', { left: 5, top: 5 })
     await frame()
@@ -213,7 +224,29 @@ describe('画布双击表格单元格 → 表达式编辑器', () => {
     expect(saved?.formatter).toBe('{qty}')
   })
 
-  it('锁定表格双击单元格：只选中不弹窗', async () => {
+  it('双击含嵌套子元素的单元格：进入该格作用域舞台、派发 dblclick-cell，不打开表达式编辑器', async () => {
+    const { root, store, events } = await mountDesigner()
+    const el = store.addElement('table', { left: 5, top: 5 })
+    addCellChild(store, el)
+    await frame()
+    await dblClick(root, `[data-el-id="${el.id}"] td`)
+    await frame()
+    const cell0 = (el.options.tableRows ?? [])[0]?.cells[0]
+    expect(cell0).toBeTruthy()
+    expect(overlay(root)).toBe(null)
+    expect(root.querySelector('.scope-stage')).not.toBeNull()
+    expect(root.querySelector('.canvas-area .hiprint-printPaper')).toBeNull()
+    const innerState = (root.host as unknown as { drillPath: unknown }).drillPath
+    expect(JSON.stringify(innerState)).toContain('"relation":"cell"')
+    expect(store.nestedSelection).toBeNull()
+    expect(root.querySelectorAll('.scope-child-box').length).toBe(1)
+    expect(events).toEqual([{
+      type: 'dblclick-cell',
+      detail: { elementId: el.id, r: 0, c: 0, cellId: cell0!.id },
+    }])
+  })
+
+  it('锁定表格双击单元格：只选中不弹窗也不进入作用域', async () => {
     const { root, store, events } = await mountDesigner()
     const el = store.addElement('table', { left: 5, top: 5 })
     el.options.locked = true
@@ -221,11 +254,12 @@ describe('画布双击表格单元格 → 表达式编辑器', () => {
     await dblClick(root, `[data-el-id="${el.id}"] td`)
     await frame()
     expect(overlay(root)).toBe(null)
+    expect(root.querySelector('.canvas-drill-bar')).toBeNull()
     expect(store.selectedIds.has(el.id)).toBe(true)
     expect(events.map(e => e.type)).toEqual(['dblclick-cell'])
   })
 
-  it('未选中表格直接双击单元格：第一击选中表格、第二击仍打开弹窗，且只派发 dblclick-cell', async () => {
+  it('未选中表格直接双击普通单元格：第一击选中表格、第二击打开表达式编辑器，且只派发 dblclick-cell', async () => {
     const { root, store, events } = await mountDesigner()
     const el = store.addElement('table', { left: 5, top: 5 })
     store.clearSelection()
@@ -233,6 +267,29 @@ describe('画布双击表格单元格 → 表达式编辑器', () => {
     await dblClick(root, `[data-el-id="${el.id}"] td`)
     await frame()
     expect(overlay(root)).not.toBe(null)
+    expect(root.querySelector('.canvas-drill-bar')).toBeNull()
     expect(events.map(e => e.type)).toEqual(['dblclick-cell'])
+  })
+
+  it('属性台单元格输入框双击：仍打开表达式编辑器并按下标写回', async () => {
+    const { root, store } = await mountDesigner()
+    const el = store.addElement('table', { left: 5, top: 5 })
+    const cell0 = (el.options.tableRows ?? [])[0]!.cells[0]!
+    cell0.formatter = '预填-{qty}'
+    store.selectOne(el.id)
+    store.emit()
+    await frame()
+    const input = Array.from(root.querySelectorAll<HTMLInputElement>('.property-panel input.pd-input'))
+      .find(node => node.value === '预填-{qty}')
+    expect(input).toBeTruthy()
+    input!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }))
+    await frame()
+    expect(overlay(root)).not.toBe(null)
+    expect(textarea(root)!.value).toBe('预填-{qty}')
+    setTextarea(root, '{qty}')
+    await clickFooter(root, '确定')
+    expect(overlay(root)).toBe(null)
+    const saved = (store.elements.find(e => e.id === el.id)!.options.tableRows ?? [])[0]?.cells[0]
+    expect(saved?.formatter).toBe('{qty}')
   })
 })

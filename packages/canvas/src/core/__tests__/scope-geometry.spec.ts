@@ -45,6 +45,62 @@ function topCellStore(options: Record<string, unknown>, children: RuntimeElement
   return store
 }
 
+function flowDivStore() {
+  const store = new DesignerStore()
+  const row = (id: string): RuntimeElement => ({
+    id,
+    type: 'div',
+    options: {
+      left: 0,
+      top: 0,
+      width: 73.87,
+      height: 0,
+      direction: 'row',
+      gapX: 0.5,
+      gapY: 0,
+      padding: 0,
+      children: [{
+        id: `${id}-cell`,
+        type: 'cell',
+        options: {
+          left: 0,
+          top: 0,
+          width: 14.37,
+          height: 5,
+          childLayout: 'flow',
+          direction: 'row',
+          gapX: 0.5,
+          gapY: 0,
+          padding: 0,
+          children: [],
+        },
+        printElementType: { type: 'cell' },
+      }],
+    },
+    printElementType: { type: 'div' },
+  } as unknown as RuntimeElement)
+  const group = {
+    id: 'animal-groups',
+    type: 'div',
+    options: {
+      left: 0,
+      top: 0,
+      width: 75.47,
+      height: 0,
+      direction: 'column',
+      columns: 0,
+      gapX: 0,
+      gapY: 0.5,
+      wrap: true,
+      padding: 0.8,
+      children: [row('animal-row-1'), row('animal-row-2'), row('animal-row-3'), row('animal-row-4')],
+    },
+    printElementType: { type: 'div' },
+  } as unknown as RuntimeElement
+  store.templateData = { ...store.templateData, elements: [group] }
+  return { store, group }
+}
+
 describe('作用域几何', () => {
   it('固定 div 内容盒扣除 padding 且 autoHeight=false', () => {
     const store = new DesignerStore()
@@ -109,5 +165,27 @@ describe('作用域几何', () => {
     const store = new DesignerStore()
     expect(store.pxPerMmAtViewScale(100)).toBeCloseTo(mmToPixels(1), 8)
     expect(store.pxPerMmAtViewScale(200)).toBeCloseTo(mmToPixels(1) * 2, 8)
+  })
+
+  it('流式 div 作用域按自然排布计算高度，不再把 height=0 当成空舞台', () => {
+    const { store } = flowDivStore()
+    const box = store.scopeContentBox({ rootId: 'animal-groups', steps: [] })!
+    // 宽 = 75.47 - 0.8×2；高 = 4×5 + 3×0.5
+    expect(box.width).toBeCloseTo(73.87, 5)
+    expect(box.height).toBeCloseTo(21.5, 5)
+    expect(box.autoHeight).toBe(true)
+  })
+
+  it('流式 div 的直接子节点使用实际排布槽位，而不是全部叠在 left=0/top=0/height=0', () => {
+    const { store } = flowDivStore()
+    const scope = { rootId: 'animal-groups', steps: [] } as const
+    const rowBoxes = ['animal-row-1', 'animal-row-2', 'animal-row-3', 'animal-row-4'].map((id) =>
+      store.resolveNestedDisplayBox({
+        rootId: scope.rootId,
+        steps: [{ relation: 'children', id }],
+      }))
+    expect(rowBoxes.map(box => box.top)).toEqual([0, 5.5, 11, 16.5])
+    expect(rowBoxes.every(box => Math.abs(box.width - 73.87) < 1e-6)).toBe(true)
+    expect(rowBoxes.every(box => Math.abs(box.height - 5) < 1e-6)).toBe(true)
   })
 })

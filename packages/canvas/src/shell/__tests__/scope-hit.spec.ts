@@ -2,6 +2,7 @@
 // 当前层作用域视图与命中隔离：进入作用域后深层静态预览（无交互路径键）、
 // 作用域边界不可交互、深层命中钳到当前层、动态循环实例不挂路径标记。
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { setLocale } from '@worm-print-platform/core/i18n'
 import { elementPathKey } from '@worm-print-platform/core'
 import type { ElementPath } from '@worm-print-platform/core'
 import type { ElementType } from '@worm-print-platform/core/designer'
@@ -50,7 +51,7 @@ async function doubleClick(root: ShadowRoot, id: string) {
   await frame()
 }
 
-beforeEach(stubStorage)
+beforeEach(() => { stubStorage(); setLocale('zh-CN') })
 afterEach(() => document.body.replaceChildren())
 
 describe('当前层作用域视图与命中隔离', () => {
@@ -68,29 +69,30 @@ describe('当前层作用域视图与命中隔离', () => {
     return { root, store, div, cell, text, divPath, cellPath, textPath }
   }
 
-  it('进入作用域后：直接子可交互，更深层与作用域边界只做静态预览', async () => {
-    const { root, store, div, cell, text } = await setupThree()
+  it('进入作用域后：只渲染直接子节点，作用域节点不出外框，更深层只做静态预览', async () => {
+    const { root, store, div, cell, text, cellPath, textPath } = await setupThree()
     await doubleClick(root, div.id)
 
-    const scopeNode = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${div.id}"]`)!
-    const cellNode = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${cell.id}"]`)!
-    const textNode = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${text.id}"]`)!
-    expect(scopeNode).not.toBeNull()
-    expect(cellNode).not.toBeNull()
-    expect(textNode).not.toBeNull()
+    expect(root.querySelector('.scope-stage')).not.toBeNull()
+    expect(root.querySelector('.canvas-area .hiprint-printPaper')).toBeNull()
+    // 作用域节点自身不再作为可交互元素渲染外框
+    expect(root.querySelector(`.canvas-area [data-el-id="${div.id}"]`)).toBeNull()
 
-    // 作用域边界与更深层叶子标记为静态预览：mousedown 不接交互，点击不改变嵌套选择
-    expect(scopeNode.hasAttribute('data-static-preview')).toBe(true)
-    expect(textNode.hasAttribute('data-static-preview')).toBe(true)
-    store.setNestedSelection({ rootId: div.id, steps: [{ relation: 'children', id: cell.id }] })
+    // 当前层直接子节点：可交互命中框携带模板路径键
+    const cellNode = root.querySelector<HTMLElement>(`.scope-child-box[data-el-id="${cell.id}"]`)!
+    expect(cellNode).not.toBeNull()
+    expect(cellNode.dataset.elementPathKey).toBe(elementPathKey(cellPath))
+
+    // 更深层叶子：静态预览，无独立交互路径键
+    const textNode = root.querySelector<HTMLElement>(`.scope-stage [data-el-id="${text.id}"]`)!
+    expect(textNode).not.toBeNull()
+    expect(root.querySelector(`[data-element-path-key="${elementPathKey(textPath)}"]`)).toBeNull()
+
+    // 深层命中也只钳到当前层直接子节点
+    store.setNestedSelection(cellPath)
     textNode.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 5, clientY: 5 }))
     await frame()
-    expect(store.nestedSelection && elementPathKey(store.nestedSelection)).toBe(
-      elementPathKey({ rootId: div.id, steps: [{ relation: 'children', id: cell.id }] }),
-    )
-    // 当前层直接子可交互
-    expect(cellNode.hasAttribute('data-static-preview')).toBe(false)
-    expect(cellNode.getAttribute('data-element-path-key')).toBe(elementPathKey({ rootId: div.id, steps: [{ relation: 'children', id: cell.id }] }))
+    expect(store.nestedSelection && elementPathKey(store.nestedSelection)).toBe(elementPathKey(cellPath))
   })
 
   it('命中更深层叶子时钳到当前层直接子，不选中叶子', async () => {

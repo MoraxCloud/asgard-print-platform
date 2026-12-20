@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 // 「每页固定」层级与设计器帮助图标：出纸与设计器共用 core 高位常量，文案走 i18n。
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { AUTO_FIXED_Z_INDEX } from '@worm-print-platform/core'
 import type { ElementType } from '@worm-print-platform/core/designer'
@@ -68,6 +70,11 @@ describe('每页固定：设计器层级与帮助图标', () => {
     expect(help!.getAttribute('data-tip')).toContain('按设计坐标在每一页同位置显示')
   })
 
+  it('属性台 data-tip 的 CSS 气泡整体关闭，交由固定浮层', () => {
+    const css = readFileSync(resolve(process.cwd(), '../core/src/styles/designer.css'), 'utf8')
+    expect(css).toMatch(/\.property-panel \[data-tip\]::after\s*\{[^}]*content:\s*none/)
+  })
+
   it('布局容器帮助图标悬停走固定浮层，靠近视口底部时向上翻转', async () => {
     definePrintDesigner()
     const host = document.createElement('div')
@@ -122,6 +129,16 @@ describe('每页固定：设计器层级与帮助图标', () => {
       help!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
       expect(shadow.querySelector('.pd-hover-tip')?.textContent).toBe(help!.dataset.tip)
       help!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+      expect(shadow.querySelector('.pd-hover-tip')).toBeNull()
+
+      // 复位按钮同样由固定浮层承接：CSS ::after 被关闭后提示不能丢
+      const resetBtn = shadow.querySelector<HTMLElement>('.pd-reset-btn[data-tip]')
+      expect(resetBtn).toBeTruthy()
+      vi.spyOn(resetBtn!, 'getBoundingClientRect').mockReturnValue(rect)
+      resetBtn!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+      await new Promise(resolve => setTimeout(resolve, 320))
+      expect(shadow.querySelector('.pd-hover-tip')?.textContent).toBe(resetBtn!.dataset.tip)
+      resetBtn!.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }))
       expect(shadow.querySelector('.pd-hover-tip')).toBeNull()
     } finally {
       if (innerHeightDescriptor) Object.defineProperty(window, 'innerHeight', innerHeightDescriptor)

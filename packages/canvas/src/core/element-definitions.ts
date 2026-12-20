@@ -29,6 +29,10 @@ export interface ElementContentHost {
   fonts?: readonly PrintFontDeclaration[]
   /** 当前元素的嵌套路径：嵌套容器 / 表格单元格子树渲染时传入 */
   path?: ElementPath
+  /** 当前画布的下钻作用域；表格用它区分当前编辑格的子树与其他静态格 */
+  drillPath?: ElementPath | null
+  /** 作用域舞台静态预览：表格等内部交互整体关闭，只出图 */
+  staticPreview?: boolean
   /** 渲染嵌套子元素（由画布外壳注入，避免 table.ts 反向依赖 elements.ts） */
   renderNested?: (element: RuntimeElement, path: ElementPath) => unknown
 }

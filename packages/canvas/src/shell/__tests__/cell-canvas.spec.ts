@@ -98,13 +98,14 @@ describe('区块小画布浮层', () => {
     return { root, store, cell, child }
   }
 
-  it('双击区块就地进入，子元素在主画布展示且出现下钻导航条', async () => {
+  it('双击区块就地进入，子元素在作用域舞台展示且出现编辑栏', async () => {
     const { root, child } = await openCellWithChild()
     expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
-    const bar = root.querySelector<HTMLElement>('.canvas-drill-bar')
+    const bar = root.querySelector<HTMLElement>('.scope-edit-bar')
     expect(bar).not.toBeNull()
-    expect(bar!.querySelectorAll('.canvas-drill-actions .pd-icon-btn')).toHaveLength(2)
-    const nested = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${child.id}"]`)
+    expect(bar!.querySelector('[data-drill-up]')).not.toBeNull()
+    expect(bar!.querySelector('[data-drill-exit]')).not.toBeNull()
+    const nested = root.querySelector<HTMLElement>(`.scope-stage [data-el-id="${child.id}"]`)
     expect(nested).not.toBeNull()
     expect(parseFloat(nested!.style.left)).toBeCloseTo(10, 5)
   })
@@ -120,33 +121,33 @@ describe('区块小画布浮层', () => {
     await frame()
     await frame()
     expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
-    expect(root.querySelector('.canvas-drill-bar')).toBeNull()
+    expect(root.querySelector('.scope-stage')).toBeNull()
     expect(store.selectedIds.has(cell.id)).toBe(true)
   })
 
-  it('进入后单击子元素在主画布高亮，根祖先保留 selectedIds', async () => {
+  it('进入后单击子元素在舞台高亮，根祖先保留 selectedIds', async () => {
     const { root, store, cell, child } = await openCellWithChild()
     expect([...store.selectedIds]).toEqual([cell.id])
-    expect(store.nestedSelection).not.toBeNull()
+    // 进入作用域不预选任何直接子节点
+    expect(store.nestedSelection).toBeNull()
     // 在当前层单击子元素
-    const nested = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${child.id}"]`)!
+    const nested = root.querySelector<HTMLElement>(`.scope-stage [data-el-id="${child.id}"]`)!
     nested.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 50, clientY: 50 }))
     window.dispatchEvent(new MouseEvent('mouseup', { button: 0, clientX: 50, clientY: 50 }))
     await frame()
     await frame()
     expect(store.nestedSelection).not.toBeNull()
     expect(store.selectedIds.has(cell.id)).toBe(true)
-    const painted = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${child.id}"]`)!
-    expect(painted.classList.contains('selected')).toBe(true)
+    const painted = root.querySelector<HTMLElement>(`.scope-stage [data-el-id="${child.id}"]`)!
+    expect(painted.classList.contains('is-selected')).toBe(true)
   })
 
-  it('点击导航条退出按钮结束就地编辑', async () => {
+  it('点击编辑栏退出按钮结束就地编辑', async () => {
     const { root, store } = await openCellWithChild()
-    const buttons = root.querySelectorAll<HTMLElement>('.canvas-drill-actions .pd-icon-btn')
-    buttons[buttons.length - 1]!.click()
+    root.querySelector<HTMLElement>('[data-drill-exit]')!.click()
     await frame()
     await frame()
-    expect(root.querySelector('.canvas-drill-bar')).toBeNull()
+    expect(root.querySelector('.scope-stage')).toBeNull()
     expect(store.nestedSelection).toBeNull()
   })
 
@@ -156,14 +157,21 @@ describe('区块小画布浮层', () => {
     store.emit()
     await frame()
     await doubleClickCell(root, cell.id, 50, 50)
-    expect(root.querySelector('.canvas-drill-bar')).not.toBeNull()
+    expect(root.querySelector('.scope-edit-bar')).not.toBeNull()
     expect(root.querySelector('.container-child-row')).toBeNull()
-    expect(root.querySelector('.property-panel')?.textContent).toContain('暂无子元素')
+    expect(root.querySelector('.property-panel')?.textContent).toContain('当前作用域没有直接子节点')
   })
 
   it('主画布落点直接加入区块：非法子级拒绝，合法子级按落点摆放', async () => {
-    const { root, store, cell, child } = await openCellWithChild()
-    const node = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${cell.id}"]`)!
+    const { root, store } = await mountDesigner()
+    const cell = store.addElement('cell' as ElementType, { left: 10, top: 10, width: 100, height: 50 })
+    const child = store.addNestedElement({ rootId: cell.id, steps: [] }, {
+      type: 'text',
+      localDropPoint: { x: 10, y: 5 },
+    })!
+    store.emit()
+    await frame()
+    const node = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${child.id}"]`)!
     const pxPerMm = mmToPx(1) * (store.scale / 100)
     Object.defineProperty(node, 'getBoundingClientRect', {
       configurable: true,
@@ -172,13 +180,13 @@ describe('区块小画布浮层', () => {
     // 非法子级（表格不能进区块）：不加入
     node.dispatchEvent(dropEvent({ elementType: 'table', clientX: pxPerMm * 12, clientY: pxPerMm * 8 }))
     expect(cellChildren(store, cell.id)).toHaveLength(1)
-    // 合法：按落点（12,8）加入
+    // 合法：按落点（12,8）叠加命中子元素偏移（10,5）加入
     node.dispatchEvent(dropEvent({ elementType: 'text', clientX: 12 * pxPerMm, clientY: 8 * pxPerMm }))
     const children = cellChildren(store, cell.id)
     expect(children).toHaveLength(2)
     expect(children[1]!.id).not.toBe(child.id)
-    expect(children[1]!.options.left).toBeCloseTo(12, 5)
-    expect(children[1]!.options.top).toBeCloseTo(8, 5)
+    expect(children[1]!.options.left).toBeCloseTo(22, 5)
+    expect(children[1]!.options.top).toBeCloseTo(13, 5)
   })
 
   it('主画布直接拖到区块上加入子元素（就地编辑口径）', async () => {
@@ -191,13 +199,14 @@ describe('区块小画布浮层', () => {
     expect(cellChildren(store, cell.id)).toHaveLength(1)
   })
 
-  it('就地编辑中拖动子元素按画布缩放换算 mm 并写回区块', async () => {
+  it('就地编辑中拖动子元素按舞台缩放换算 mm 并写回区块', async () => {
     const { root, store, cell, child } = await openCellWithChild()
-    const nested = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${child.id}"]`)!
+    const nested = root.querySelector<HTMLElement>(`.scope-stage [data-el-id="${child.id}"]`)!
     const key = elementPathKey({ rootId: cell.id, steps: [{ relation: 'children', id: child.id }] })
     expect(nested.dataset.elementPathKey).toBe(key)
     nested.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 50, clientY: 50 }))
-    const delta = 5 * mmToPx(1) * (store.scale / 100)
+    // 舞台按 store.scopeFitScale 显示，拖动增量必须按该倍率换算
+    const delta = 5 * mmToPx(1) * store.scopeFitScale
     window.dispatchEvent(new MouseEvent('mousemove', { buttons: 1, clientX: 50 + delta, clientY: 50 + delta }))
     expect(store.nestedLiveOptions(key)!.left).toBeCloseTo(15, 5)
     expect(store.nestedLiveOptions(key)!.top).toBeCloseTo(10, 5)
@@ -230,12 +239,12 @@ describe('区块小画布浮层', () => {
     store.emit()
     await frame()
     await frame()
-    const nested = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${child.id}"]`)!
-    const handle = nested.querySelector<HTMLElement>('.handle-se')
+    const nested = root.querySelector<HTMLElement>(`.scope-stage [data-el-id="${child.id}"]`)!
+    const handle = nested.querySelector<HTMLElement>('.scope-child-handle.handle-se')
     expect(handle).not.toBeNull()
     const width0 = child.options.width!
     const height0 = child.options.height!
-    const pxPerMm = mmToPx(1) * (store.scale / 100)
+    const pxPerMm = mmToPx(1) * store.scopeFitScale
     handle!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
     const dx = 10 * pxPerMm
     const dy = 5 * pxPerMm
@@ -314,8 +323,9 @@ describe('图层双击入口', () => {
     await openLayersTab(root)
     await doubleTapLayer(root, div.id)
     expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
-    expect(root.querySelector('.canvas-drill-bar')).not.toBeNull()
-    expect(store.nestedSelection?.rootId).toBe(div.id)
+    expect(root.querySelector('.scope-stage')).not.toBeNull()
+    const internals = root.host as unknown as { drillPath: ElementPath | null }
+    expect(internals.drillPath?.rootId).toBe(div.id)
   })
 
   it('双击锁定图层只选中不打开浮层', async () => {
@@ -328,7 +338,7 @@ describe('图层双击入口', () => {
     await doubleTapLayer(root, div.id)
     expect(store.selectedIds.has(div.id)).toBe(true)
     expect(root.querySelector('.cell-canvas-overlay')).toBeNull()
-    expect(root.querySelector('.canvas-drill-bar')).toBeNull()
+    expect(root.querySelector('.scope-stage')).toBeNull()
   })
 
   it('锁定表格双击不打开单元格选择面板', async () => {

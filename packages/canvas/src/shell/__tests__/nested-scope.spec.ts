@@ -73,7 +73,7 @@ describe('嵌套作用域 P1', () => {
     return { root, store, host, el, cell, child, childPath }
   }
 
-  it('属性台展示当前作用域横幅与返回按钮', async () => {
+  it('属性台展示当前作用域横幅', async () => {
     const { root, store, childPath } = await openCellWithChild()
     store.setNestedSelection(childPath)
     await frame()
@@ -84,31 +84,50 @@ describe('嵌套作用域 P1', () => {
     // 作用域横幅标签走 k366「作用域」，不得被越界 warning 文案（k368）覆盖
     expect(banner!.querySelector('.prop-scope-tag')!.textContent).toBe('作用域')
     const text = banner!.querySelector('.prop-scope-path')!.textContent ?? ''
-    expect(text).toContain('区块')
-    expect(text).toContain('文本')
-    expect(banner!.querySelector('.prop-scope-up')).not.toBeNull()
-  })
-
-  it('返回按钮先把选中收回到作用域，再关闭浮层', async () => {
-    const { root, store, childPath } = await openCellWithChild()
-    store.setNestedSelection(childPath)
-    await frame()
-
-    root.querySelector<HTMLElement>('.prop-scope-up')!
-      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    await frame()
-    await frame()
-
-    const text = root.querySelector('.prop-scope-path')?.textContent ?? ''
-    expect(root.querySelector('.canvas-drill-bar')).not.toBeNull()
+    // 横幅只展示当前作用域，不因选中直接子节点而被替换为子节点路径
     expect(text).toContain('区块')
     expect(text).not.toContain('文本')
+    // 根作用域隐藏返回按钮，退出走编辑栏
+    expect(banner!.querySelector('.prop-scope-up')).toBeNull()
+  })
 
-    root.querySelector<HTMLElement>('.prop-scope-up')!
-      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  it('属性台返回按钮从子作用域回到上级并选中刚离开的节点', async () => {
+    const { root, store } = await mountDesigner()
+    const table = store.addElement('table' as ElementType, {
+      left: 10, top: 10, width: 100, height: 20,
+      tableColWidths: [100],
+      tableRows: [{ id: 'r0', type: 'data', height: 20, cells: [{ id: 'c0' }] }],
+    } as never)
+    const cellPath: ElementPath = { rootId: table.id, steps: [{ relation: 'cell', row: 0, column: 0 }] }
+    const div = store.addNestedElement(cellPath, { type: 'div' })!
+    const divPath: ElementPath = { rootId: table.id, steps: [...cellPath.steps, { relation: 'children', id: div.id }] }
+    store.emit()
+    await frame()
+    // 双击单元格进入作用域
+    const td = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${table.id}"] td`)!
+    for (let i = 0; i < 2; i++) {
+      td.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
+      window.dispatchEvent(new MouseEvent('mouseup', { button: 0, clientX: 10, clientY: 10 }))
+    }
+    await frame(); await frame()
+    // 双击格内布局容器进入下一层
+    for (let i = 0; i < 2; i++) {
+      const node = root.querySelector<HTMLElement>(`.scope-stage [data-el-id="${div.id}"]`)!
+      node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
+      window.dispatchEvent(new MouseEvent('mouseup', { button: 0, clientX: 10, clientY: 10 }))
+    }
+    await frame(); await frame()
+
+    const up = root.querySelector<HTMLElement>('.prop-scope-up')
+    expect(up).not.toBeNull()
+    up!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await frame()
     await frame()
-    expect(root.querySelector('.canvas-drill-bar')).toBeNull()
+
+    expect(root.querySelector('.scope-stage')).not.toBeNull()
+    const text = root.querySelector('.prop-scope-path')?.textContent ?? ''
+    expect(text).toContain('单元格(1,1)')
+    expect(elementPathKey(store.nestedSelection!)).toBe(elementPathKey(divPath))
   })
 
   it('图层树自动展开并定位当前嵌套层', async () => {
@@ -171,12 +190,12 @@ describe('嵌套作用域 P1', () => {
     pressKey('Backspace')
     await frame()
     expect(cellChildren(store, cell.id)).toHaveLength(0)
-    expect(root.querySelector('.canvas-drill-bar')).not.toBeNull()
+    expect(root.querySelector('.scope-stage')).not.toBeNull()
 
     store.setNestedSelection({ rootId: cell.id, steps: [] })
     await frame()
     pressKey('Backspace')
     await frame()
-    expect(root.querySelector('.canvas-drill-bar')).toBeNull()
+    expect(root.querySelector('.scope-stage')).toBeNull()
   })
 })

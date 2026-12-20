@@ -9,10 +9,14 @@ import {
 import {
   buildFontFaceCss,
   collectFontIssues,
+  collectNestedElements,
   collectPrintWarnings,
   normalizeDataSourceValue,
   elementPathKey,
+  isDirectChildElementPath,
   isElementPathPrefix,
+  parentElementPath,
+  resolveValidScopePath,
   filterFontDeclarations,
   mergeFontDeclarations,
   mergeHostAndTemplateFonts,
@@ -20,8 +24,8 @@ import {
   normalizeFontQuery,
   normalizeTemplate,
   parseElementPathKey,
-  resolveElementPathAddress,
   resolveFontDeclaration,
+  resolveTableCellPath,
   sameElementPath,
   validateTiling,
 } from '@worm-print-platform/core'
@@ -50,11 +54,10 @@ import type {
 } from './host-contract'
 import { DARK_THEME_TOKENS } from './dark-theme-tokens'
 import { renderCanvasArea, zoneRectsMM, clearDropDrag } from './shell/canvas'
-import { normalizeDrillZoomMode } from './shell/drill-bar'
-import type { DrillZoomMode } from './shell/drill-bar'
 import { positionLabel } from './shell/elements'
 import type { CanvasUI } from './shell/canvas'
 import { renderFormatBar } from './shell/format-bar'
+import { syncScopeCompactFlags } from './shell/scope-stage'
 import { hydrateCodes } from './shell/code'
 import { renderLeftPanel, renderPageTabs, renderStatusBar } from './shell/panels'
 import { renderPropertyPanel } from './shell/property-panel'
@@ -89,15 +92,32 @@ function parseThemeConfig(value: string): PrintDesignerThemeConfig | undefined {
   return undefined
 }
 
+/** CSS transform 的横向缩放倍率：兼容 matrix / matrix3d / scale 系列序列化形式。 */
+function cssTransformScale(transform: string): number {
+  if (!transform || transform === 'none') return 1
+  const matrix = /^matrix(3d)?\(([^)]+)\)$/.exec(transform)
+  if (matrix) {
+    const values = matrix[2]!.split(',').map(Number)
+    const scale = Math.hypot(values[0] ?? 1, values[1] ?? 0)
+    return Number.isFinite(scale) && scale > 0 ? scale : 1
+  }
+  const scale = /^scale(?:3d|X|Y)?\(([^)]+)\)$/.exec(transform)
+  if (scale) {
+    const value = Number(scale[1]!.split(',')[0])
+    return Number.isFinite(value) && value > 0 ? value : 1
+  }
+  return 1
+}
+
 /**
  * 走 JS 浮层 tooltip 的容器：这些区域带 overflow 裁剪，CSS ::after 气泡会被切掉，
  * 必须用 fixed 浮层（与 Vue 3 轨的 useHoverTip 消费方一一对应）。
  */
 const HOVER_TIP_CONTAINERS = '.page-tabs, .field-tree-panel, .layer-panel, .pd-dialog-overlay'
-const PROPERTY_HELP_TIP_SELECTOR = '.pd-help[data-tip]'
+const PROPERTY_FIXED_TIP_SELECTOR = '.pd-help[data-tip], .pd-reset-btn[data-tip]'
 
-function isFixedPropertyHelpTip(tip: HTMLElement | null): tip is HTMLElement {
-  return !!tip && tip.matches(PROPERTY_HELP_TIP_SELECTOR) && !!tip.closest('.property-panel')
+function isFixedPropertyTip(tip: HTMLElement | null): tip is HTMLElement {
+  return !!tip && tip.matches(PROPERTY_FIXED_TIP_SELECTOR) && !!tip.closest('.property-panel')
 }
 
 /** Ctrl/⌘ 组合键白名单：不在表内的组合键不拦截浏览器默认行为（与 Vue 3 轨 useKeyboard 一致） */
@@ -108,15 +128,6 @@ const HANDLED_CTRL_KEYS = new Set(['z', 'y', 'a', 'c', 'x', 'v', 'd', 'g', '1', 
 
 const LEFT_CHROME_KEY = 'print-studio:left'
 const RIGHT_CHROME_KEY = 'print-studio:right'
-const DRILL_ZOOM_KEY = 'container-drill-zoom'
-
-/** 下钻缩放跟随配置：隐私模式/跨域 iframe 读写都可能抛，兜住回落缺省。 */
-function readDrillZoomMode(): DrillZoomMode {
-  try { return normalizeDrillZoomMode(localStorage.getItem(DRILL_ZOOM_KEY)) } catch { return 'always' }
-}
-function writeDrillZoomMode(mode: DrillZoomMode): void {
-  try { localStorage.setItem(DRILL_ZOOM_KEY, mode) } catch { /* 忽略 */ }
-}
 
 /** localStorage 在隐私模式/跨域 iframe 下会抛，读写都兜住 */
 function readChromeKey(key: string): boolean {
@@ -215,6 +226,26 @@ interface NestedResizeState {
   pxPerMm: number
 }
 
+/** 作用域内单层布局基线：影响直接子节点排布的布局属性 + 直接子节点顺序与几何 */
+interface ScopeLayerBaseline {
+  layout: Record<string, unknown>
+  children: Array<{
+    id: string
+    left: number | undefined
+    top: number | undefined
+    width: number | undefined
+    height: number | undefined
+  }>
+}
+
+/** 记入基线的布局属性：div/cell 的排布属性与单元格子布局开关 */
+const SCOPE_BASELINE_LAYOUT_KEYS = ['direction', 'columns', 'gapX', 'gapY', 'wrap', 'autoSpan', 'maxSpan', 'padding', 'childLayout'] as const
+
+/** 只把有限数值写入基线：未设置与 0 是两个状态，不归并 */
+function finiteOrUndefined(v: unknown): number | undefined {
+  return typeof v === 'number' && Number.isFinite(v) ? v : undefined
+}
+
 export class PrintDesignerElement extends HTMLElement {
   private root!: ShadowRoot
   private store!: DesignerStore
@@ -269,14 +300,20 @@ export class PrintDesignerElement extends HTMLElement {
   private helpInitialTab: string | undefined
   private unmountHelp: (() => void) | null = null
   private drag: DragState | null = null
-  /** 就地层级下钻的当前作用域（含表格单元格内的容器，统走主画布放大） */
+  /** 当前作用域路径；null = 整页层级（编辑在独立作用域舞台中进行） */
   private drillPath: ElementPath | null = null
-  /** 下钻缩放跟随三档配置（localStorage 记住上次选择） */
-  private drillZoomMode: DrillZoomMode = readDrillZoomMode()
-  /** 每次下钻前的缩放/滚动快照：上行时恢复，避免来回跳动 */
-  private drillZoomStack: Array<{ applied: boolean; scale: number; scroll: { x: number; y: number } }> = []
-  /** 待执行的缩放适配：paint 完成后 DOM 才有新作用域尺寸 */
-  private pendingDrillZoom: ElementPath | null = null
+  /** 本次进入编辑的根作用域（首次进入的路径） */
+  private scopeRootPath: ElementPath | null = null
+  /** 进入作用域前的整页快照：退出时恢复缩放、滚动、选中与页 */
+  private scopeEntry: { scale: number; scroll: { x: number; y: number }; selectedIds: string[]; activePageIndex: number } | null = null
+  /** 舞台自适应缩放比例（不写入 store.scale） */
+  private scopeFitScale = 1
+  /** 待执行的舞台适配：paint 完成后 DOM 才有新舞台尺寸 */
+  private pendingScopeFit = false
+  /** 作用域操作提示自动清除计时器 */
+  private scopeNoticeTimer: ReturnType<typeof setTimeout> | null = null
+  /** 作用域会话内的层级基线：pathKey → 首次进入该层时的布局与直接子节点快照（退出会话时清理） */
+  private scopeBaselines = new Map<string, ScopeLayerBaseline>()
   /** 流式容器内的顺序拖拽：坐标不跟手，只按落点调整 children 顺序 */
   private flowDrag: FlowDragState | null = null
   /** 图层面板最近一次已定位的作用域键：同一路径只滚动一次，避免拖拽时反复抢滚动 */
@@ -639,6 +676,7 @@ export class PrintDesignerElement extends HTMLElement {
     // 悬浮提示与吸附闪烁点的定时器随卸载摘除
     this.hideHoverTip()
     if (this.snapTimer) { clearTimeout(this.snapTimer); this.snapTimer = null }
+    if (this.scopeNoticeTimer) { clearTimeout(this.scopeNoticeTimer); this.scopeNoticeTimer = null }
     // 实例级监听（window / document / 宿主元素 / shadow root）成对摘除，防止反复挂载累积并持有实例
     for (const off of this.instanceDisposers) off()
     this.instanceDisposers = []
@@ -973,7 +1011,68 @@ export class PrintDesignerElement extends HTMLElement {
     })
   }
 
-  /** 表格单元格双击：定位合并主格后编辑其 formatter（对照 Vue 3 轨 的 onDblClickCell） */
+  /**
+   * 画布双击单元格：含嵌套子元素时进入该格的就地编辑作用域（格内子元素可选择、拖动、缩放、下钻）；
+   * 普通单元格（无嵌套子元素）没有可就地编辑的对象，顶层表格保持「双击编辑该格表达式」的旧语义。
+   */
+  private enterTableCellScope(arg: { elementId: string; r: number; c: number; cellId?: string }) {
+    const hit = collectNestedElements({ elements: this.store.elements as RuntimeElement[] })
+      .find(item => item.element.id === arg.elementId)
+    if (!hit) return
+    if (hit.element.options.locked) {
+      this.dispatchCellDblclick(arg)
+      this.store.selectOne(hit.element.id)
+      return
+    }
+    const rows = hit.element.options.tableRows ?? []
+    const main = findMainCell(rows, arg.r, arg.c)
+    const cell = rows[main.r]?.cells[main.c]
+    if (!cell) return
+    const plain = cell.merged === true || !Array.isArray(cell.children) || cell.children.length === 0
+    if (plain) {
+      this.dispatchCellDblclick(arg)
+      // 普通单元格：格内没有子元素可编辑，表达式编辑器才是双击的语义。
+      // 嵌套表格的表达式回写目前只认顶层 id，保留作用域入口，避免双击成为死路。
+      if (hit.path.steps.length === 0) { this.dblEditCell(arg); return }
+      if (cell.merged === true) return
+    }
+    this.enterTableCellScopeAtPath({
+      rootId: hit.path.rootId,
+      steps: [...hit.path.steps, { relation: 'cell', row: main.r, column: main.c }],
+    })
+  }
+
+  /** 从嵌套路径向上找最近的单元格步，返回可进入的单元格作用域路径。 */
+  private owningTableCellScope(path: ElementPath): ElementPath | null {
+    for (let i = path.steps.length - 1; i >= 0; i--) {
+      if (path.steps[i]!.relation !== 'cell') continue
+      const cellPath: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, i + 1) }
+      return this.store.canEnterScope(cellPath) ? cellPath : null
+    }
+    return null
+  }
+
+  /** 单元格作用域统一进入口：先派发既有宿主事件，再打开舞台。 */
+  private enterTableCellScopeAtPath(path: ElementPath): void {
+    const target = resolveTableCellPath({ elements: this.store.elements as RuntimeElement[] }, path)
+    if (!target) return
+    this.dispatchCellDblclick({
+      elementId: target.table.id,
+      r: target.row,
+      c: target.column,
+      cellId: typeof target.cell.id === 'string' ? target.cell.id : undefined,
+    })
+    this.openDrillPath(path)
+  }
+
+  private dispatchCellDblclick(arg: { elementId: string; r: number; c: number; cellId?: string }) {
+    this.dispatchEvent(new CustomEvent(PRINT_DESIGNER_EVENT.dblclickCell, {
+      detail: { elementId: arg.elementId, r: arg.r, c: arg.c, cellId: arg.cellId },
+      bubbles: true, composed: true,
+    }))
+  }
+
+  /** 单元格双击（画布普通单元格 / 属性台输入框）：定位合并主格后编辑其 formatter（对照 Vue 3 轨 的 onDblClickCell） */
   private dblEditCell(arg: { elementId: string; r: number; c: number }) {
     const el = this.store.elements.find(e => e.id === arg.elementId)
     if (!el) return
@@ -1008,8 +1107,10 @@ export class PrintDesignerElement extends HTMLElement {
           : null
       },
       scopePath: this.drillPath,
+      scopeRootPath: this.scopeRootPath,
       drillPath: this.drillPath,
-      drillZoomMode: this.drillZoomMode,
+      scopeNotice: this.state.scopeNotice ?? null,
+      scopeCanReset: this.canResetScopeLayout(),
       showHelp: this.getAttribute('show-help') !== 'false',
       showPreview: this.getAttribute('show-preview') !== 'false',
       showSave: this.getAttribute('show-save') !== 'false',
@@ -1037,8 +1138,10 @@ export class PrintDesignerElement extends HTMLElement {
       scrollX: this.scrollPos.x,
       scrollY: this.scrollPos.y,
       hideSelection: false,
+      scopePath: this.drillPath,
       drillPath: this.drillPath,
-      drillZoomMode: this.drillZoomMode,
+      scopeScale: Math.round(this.scopeFitScale * 100),
+      scopeNotice: this.state.scopeNotice ?? null,
     }
   }
 
@@ -1058,6 +1161,7 @@ export class PrintDesignerElement extends HTMLElement {
 
   private paintInternal() {
     if (!this.store) return
+    this.reconcileScope()
     // 插件 UI 与注册态同步：整树重建前先释放上一轮插件实例，再幂等注入 styles
     disposeAllElementUI()
     this.syncPluginUIStyles()
@@ -1081,6 +1185,7 @@ export class PrintDesignerElement extends HTMLElement {
     const focus = captureFocus(shell)
     clear(shell)
     const ctx = this.ctx
+    if (this.drillPath) this.expandLayerAncestors(this.drillPath)
     const scope = this.store.nestedSelection ?? this.drillPath
     if (scope) this.expandLayerAncestors(scope)
     render(renderToolbar(ctx, renderFormatBar(ctx as ShellCtx & { format: FormatToolbar })), shell)
@@ -1119,12 +1224,15 @@ export class PrintDesignerElement extends HTMLElement {
       area.scrollLeft = this.scrollPos.x
       area.scrollTop = this.scrollPos.y
     }
-    // 下钻缩放适配必须等新作用域 DOM 落树后再量；这里一次消费，避免每帧重跑
-    if (this.pendingDrillZoom) {
-      const pending = this.pendingDrillZoom
-      this.pendingDrillZoom = null
-      this.applyDrillZoom(pending)
+    // 舞台适配必须等新作用域 DOM 落树后再量；这里一次消费，避免每帧重跑
+    if (this.pendingScopeFit) {
+      this.pendingScopeFit = false
+      this.fitScopeStage()
+    } else if (this.drillPath) {
+      this.fitScopeStage()
     }
+    // 插入线不属于渲染树：拖动期间若发生整树重建，按当前 flowDrag 补画，避免指示线被重绘清掉
+    if (this.flowDrag?.moved) this.paintFlowIndicator(this.flowDrag)
     // 属性台/素材台的页签 pane 同为整树重建换新的滚动容器（.pd-tab-pane overflow:auto），
     // 不回写 scrollTop 会跳顶（改字号、开关等任何属性台操作都触发 repaint）；
     // Vue 3 轨的 v-show 节点常驻无此问题。隐藏 pane 本次写不进（无布局被夹为 0），下帧可见时再补
@@ -1181,8 +1289,12 @@ export class PrintDesignerElement extends HTMLElement {
   // ─── 标尺 ───
   private measureRuler() {
     const area = this.root.querySelector<HTMLElement>('.canvas-area')
+    if (!area) return
+    // 作用域舞台没有整页纸张，但画布区仍在；尺寸监听必须先于纸张判断挂载，
+    // 否则进入作用域的重绘换掉 .canvas-area 后 RO 会一直盯着已脱离文档的旧节点。
+    this.observeCanvasArea()
     const paper = this.root.querySelector<HTMLElement>('.hiprint-printPaper')
-    if (!area || !paper) return
+    if (!paper) return
     const ar = area.getBoundingClientRect()
     const pr = paper.getBoundingClientRect()
     const target = (this.store.scale || 100) / 100
@@ -1196,7 +1308,6 @@ export class PrintDesignerElement extends HTMLElement {
       viewW: area.clientWidth - RULER_THICK,
       viewH: area.clientHeight - RULER_THICK,
     }
-    this.observeCanvasArea()
   }
 
   /**
@@ -1222,6 +1333,7 @@ export class PrintDesignerElement extends HTMLElement {
     this.ro?.disconnect()
     this.ro = new ResizeObserver(() => {
       this.canvasAreaRect = readRect()
+      if (this.drillPath) this.fitScopeStage()
       this.syncRulers()
     })
     this.ro.observe(area)
@@ -1313,32 +1425,61 @@ export class PrintDesignerElement extends HTMLElement {
   }
 
   // ─── 动作分发 ───
+  /** 当前作用域内选中的直接子节点路径；越层/未选中返回 null */
+  private currentScopeChildSelection(): ElementPath | null {
+    const scope = this.drillPath
+    const nested = this.store.nestedSelection
+    if (!scope || !nested) return null
+    return isDirectChildElementPath(scope, nested) ? nested : null
+  }
+
   private fire(action: string, arg?: unknown) {
     const s = this.store
+    const inScope = !!this.drillPath
+    const scopeChild = this.currentScopeChildSelection()
     switch (action) {
       case 'undo': s.undo(); break
       case 'redo': s.redo(); break
-      case 'align': s.alignSelected(arg as never); break
-      case 'move-layer': s.moveLayer(arg as 'top' | 'bottom' | 'up' | 'down'); break
-      case 'group': s.groupSelected(); break
-      case 'ungroup': s.ungroupSelected(); break
-      case 'copy': s.copy(); break
-      case 'cut': s.cutSelected(); break
-      case 'paste': s.paste(); break
-      case 'paste-at': s.paste(); break
-      case 'delete': s.deleteSelected(); break
-      case 'delete-page': s.deletePage(s.activePageIndex); break
-      case 'add-page': s.addPage(); break
-      case 'duplicate-page': s.duplicatePage(s.activePageIndex); break
-      case 'move-page': s.movePage(s.activePageIndex, s.activePageIndex + (arg as number)); break
-      case 'select-all': s.selectAll(); break
-      case 'clear-selection': s.clearSelection(); break
+      case 'align': if (!inScope) s.alignSelected(arg as never); break
+      case 'move-layer': if (!inScope) s.moveLayer(arg as 'top' | 'bottom' | 'up' | 'down'); break
+      case 'group': if (!inScope) s.groupSelected(); break
+      case 'ungroup': if (!inScope) s.ungroupSelected(); break
+      case 'copy': if (inScope ? scopeChild : true) s.copy(); break
+      case 'cut': if (inScope ? scopeChild : true) s.cutSelected(); break
+      case 'paste': if (inScope ? scopeChild : true) s.paste(); break
+      case 'paste-at': if (inScope ? scopeChild : true) s.paste(); break
+      case 'duplicate': if (!inScope || scopeChild) s.duplicateSelected(); break
+      case 'delete':
+        if (inScope) { if (scopeChild) s.deleteSelected() }
+        else s.deleteSelected()
+        break
+      case 'delete-page':
+        if (inScope) this.showScopeNotice(this.scopeMessage('canvas.scopeNoticePageBlocked'))
+        else s.deletePage(s.activePageIndex)
+        break
+      case 'add-page':
+        if (inScope) this.showScopeNotice(this.scopeMessage('canvas.scopeNoticePageBlocked'))
+        else s.addPage()
+        break
+      case 'duplicate-page':
+        if (inScope) this.showScopeNotice(this.scopeMessage('canvas.scopeNoticePageBlocked'))
+        else s.duplicatePage(s.activePageIndex)
+        break
+      case 'move-page':
+        if (inScope) this.showScopeNotice(this.scopeMessage('canvas.scopeNoticePageBlocked'))
+        else s.movePage(s.activePageIndex, s.activePageIndex + (arg as number))
+        break
+      case 'select-all': if (!inScope) s.selectAll(); break
+      case 'clear-selection':
+        if (inScope) { s.setNestedSelection(null); this.repaint() }
+        else s.clearSelection()
+        break
       case 'toggle-ruler': s.showRuler = !s.showRuler; this.repaint(); break
       case 'toggle-grid': s.showGrid = !s.showGrid; this.repaint(); break
       case 'toggle-snap': s.snapToGrid = !s.snapToGrid; this.repaint(); break
       case 'toggle-table-ghost-border': s.showTableGhostBorder = !s.showTableGhostBorder; this.repaint(); break
-      case 'fit-window': this.fitToWindow(); break
-      case 'zoom': this.zoomByStep((arg as number) > 0 ? 1 : -1); break
+      case 'fit-window': if (!inScope) this.fitToWindow(); break
+      case 'zoom': if (!inScope) this.zoomByStep((arg as number) > 0 ? 1 : -1); break
       case 'preview':
         // Vue 3 轨的 @preview 无载荷（宿主自行取 getTemplateJson）；本包额外带一份 JSON 字符串供宿主直接用
         this.dispatchEvent(new CustomEvent(PRINT_DESIGNER_EVENT.preview, {
@@ -1350,17 +1491,56 @@ export class PrintDesignerElement extends HTMLElement {
         this.dispatchEvent(new CustomEvent(PRINT_DESIGNER_EVENT.help, { bubbles: true, composed: true }))
         this.openHelp(arg as string | undefined)
         break
-      case 'guide-remove': s.removeGuide(arg as string); break
-      case 'resize-start': this.beginResize(arg as { event: MouseEvent; id: string; point: string }); break
+      case 'guide-remove': if (!inScope) s.removeGuide(arg as string); break
+      case 'resize-start': if (!inScope) this.beginResize(arg as { event: MouseEvent; id: string; point: string }); break
       case 'nested-resize-start': this.beginNestedResize(arg as { event: MouseEvent; id: string; point: string; path: ElementPath; pathKey?: string }); break
-      case 'multi-resize-start': this.beginMultiResize(arg as { event: MouseEvent; zone: 'header' | 'content' | 'footer'; point: string }); break
+      case 'multi-resize-start': if (!inScope) this.beginMultiResize(arg as { event: MouseEvent; zone: 'header' | 'content' | 'footer'; point: string }); break
       case 'element-mousedown': {
         const a = arg as { event: MouseEvent; id: string; pathKey?: string }
         // 嵌套子元素命中：路径键在子节点 mousedown 里派发，先于根祖先的元素拖拽
         const path = a.pathKey ? parseElementPathKey(a.pathKey) : undefined
         if (path && path.steps.length > 0) {
           a.event.stopPropagation()
-          // 就地层级模型：未进入容器时点击只选顶层；已进入时只选当前层，深层命中钳到当前层
+          // 未进入作用域：按所属单元格累计双击，两次点击即使命中不同深层子节点也能进入同一格。
+          if (!this.drillPath) {
+            const cellPath = this.owningTableCellScope(path)
+            if (a.event.button === 0 && cellPath
+              && this.isDoubleTap(`cell-scope:${elementPathKey(cellPath)}`, a.event)) {
+              this.enterTableCellScopeAtPath(cellPath)
+              break
+            }
+          }
+          if (this.drillPath) {
+            // 舞台激活：只允许当前层直接子节点；祖先/作用域自身/外部视为空白
+            const clamped = this.clampToDrillLevel(path)
+            if (!clamped) { this.store.setNestedSelection(null); break }
+            this.store.setNestedSelection(clamped)
+            const el = this.store.resolvePath(clamped)?.element
+            const clampedKey = elementPathKey(clamped)
+            if (a.event.button === 0 && el?.options.locked) {
+              if (this.isDoubleTap(`path:${clampedKey}`, a.event)) {
+                this.showScopeNotice(this.scopeMessage('canvas.scopeNoticeLocked'))
+              }
+              break
+            }
+            if (a.event.button === 0 && this.isDoubleTap(`path:${clampedKey}`, a.event)) {
+              this.dblEditElementAtPath(clamped)
+              break
+            }
+            const flowParent = this.flowParentOf(clamped)
+            if (flowParent && sameElementPath(flowParent, this.drillPath)) {
+              this.flowDrag = {
+                path: clamped, containerPath: this.drillPath,
+                startX: a.event.clientX, startY: a.event.clientY, index: -1, moved: false,
+              }
+              break
+            }
+            if (!el?.options.locked) {
+              this.beginDrag({ event: a.event, id: el?.id ?? a.id, path: clamped, pathKey: clampedKey })
+            }
+            break
+          }
+          // 整页层级：点击深层只选顶层容器（既有行为）
           const clamped = this.clampToDrillLevel(path)
           if (!clamped) {
             this.store.selectOne(path.rootId)
@@ -1392,6 +1572,7 @@ export class PrintDesignerElement extends HTMLElement {
           this.beginDrag({ event: a.event, id: clamped.steps.length ? (this.store.resolvePath(clamped)?.element.id ?? a.id) : a.id, path: clamped, pathKey: clampedKey })
           break
         }
+        if (this.drillPath) break
         if (a.event.button === 0 && this.isDoubleTap(`el:${a.id}`, a.event)) {
           const target = this.store.elements.find(e => e.id === a.id)
           const targetType = String(target?.printElementType?.type ?? '')
@@ -1401,24 +1582,85 @@ export class PrintDesignerElement extends HTMLElement {
         }
         this.beginDrag(a); break
       }
+      case 'scope-child-mousedown': {
+        const a = arg as { event: MouseEvent; id: string; path: ElementPath; pathKey?: string; locked?: boolean }
+        const ev = a.event
+        if (ev.button !== 0) break
+        const scope = this.drillPath
+        if (!scope || !isDirectChildElementPath(scope, a.path)) break
+        ev.stopPropagation()
+        const key = a.pathKey ?? elementPathKey(a.path)
+        this.store.setNestedSelection(a.path)
+        const el = this.store.resolvePath(a.path)?.element
+        const locked = a.locked === true || el?.options.locked === true
+        if (locked) {
+          if (this.isDoubleTap(`scope-child:${key}`, ev)) {
+            this.showScopeNotice(this.scopeMessage('canvas.scopeNoticeLocked'))
+          }
+          break
+        }
+        if (this.isDoubleTap(`scope-child:${key}`, ev)) {
+          this.dblEditElementAtPath(a.path)
+          break
+        }
+        const flowParent = this.flowParentOf(a.path)
+        if (flowParent && sameElementPath(flowParent, scope)) {
+          this.flowDrag = {
+            path: a.path, containerPath: scope,
+            startX: ev.clientX, startY: ev.clientY, index: -1, moved: false,
+          }
+          break
+        }
+        this.beginDrag({ event: ev, id: a.id, path: a.path, pathKey: key })
+        break
+      }
+      case 'scope-child-dblclick': {
+        const a = arg as { event: MouseEvent; id: string; path: ElementPath; pathKey?: string; locked?: boolean }
+        const scope = this.drillPath
+        if (!scope || !isDirectChildElementPath(scope, a.path)) break
+        const el = this.store.resolvePath(a.path)?.element
+        if (a.locked === true || el?.options.locked === true) {
+          this.showScopeNotice(this.scopeMessage('canvas.scopeNoticeLocked'))
+          break
+        }
+        this.dblEditElementAtPath(a.path)
+        break
+      }
+      case 'scope-blank-mousedown': {
+        if (!this.drillPath) break
+        ;(arg as MouseEvent).stopPropagation?.()
+        this.store.setNestedSelection(null)
+        this.repaint()
+        break
+      }
+      case 'scope-child-contextmenu': {
+        const a = arg as { event: MouseEvent; id: string; path: ElementPath; pathKey?: string; locked?: boolean }
+        const scope = this.drillPath
+        if (!scope || !isDirectChildElementPath(scope, a.path)) break
+        this.store.setNestedSelection(a.path)
+        this.openMenu(a.event, null)
+        break
+      }
       case 'table-cell-mousedown': {
+        if (this.drillPath) break
         const a = arg as { elementId: string; r: number; c: number; cellId?: string; event: MouseEvent }
         if (this.isDoubleTap(`cell:${a.elementId}:${a.r}:${a.c}`, a.event)) {
           // 未选中表格时第一击走的是元素 mousedown：消费掉元素键，避免同一次双击重复派发 dblclick-element
           this.taps.delete(`el:${a.elementId}`)
-          this.fire('table-cell-dblclick', { elementId: a.elementId, r: a.r, c: a.c, cellId: a.cellId })
+          this.enterTableCellScope({ elementId: a.elementId, r: a.r, c: a.c, cellId: a.cellId })
         }
         break
       }
-      case 'zone-resize': this.beginZoneResize(arg as { event: MouseEvent; zone: 'header' | 'footer' }); break
-      case 'guide-mousedown': this.beginGuideDrag(arg as { event: MouseEvent; id: string }); break
-      case 'ruler-mousedown': this.beginRulerGuide(arg as { event: MouseEvent; orientation: string }); break
-      case 'canvas-mousedown': this.onCanvasMouseDown(arg as MouseEvent); break
-      case 'canvas-mousemove': this.onCanvasMouseMove(arg as MouseEvent); break
-      case 'canvas-mouseleave': this.clearCoord(); break
-      case 'canvas-contextmenu': this.onContextMenu(arg as MouseEvent); break
-      case 'contextmenu': this.onElementContextMenu(arg as { event: MouseEvent; id: string }); break
+      case 'zone-resize': if (!inScope) this.beginZoneResize(arg as { event: MouseEvent; zone: 'header' | 'footer' }); break
+      case 'guide-mousedown': if (!inScope) this.beginGuideDrag(arg as { event: MouseEvent; id: string }); break
+      case 'ruler-mousedown': if (!inScope) this.beginRulerGuide(arg as { event: MouseEvent; orientation: string }); break
+      case 'canvas-mousedown': if (!inScope) this.onCanvasMouseDown(arg as MouseEvent); break
+      case 'canvas-mousemove': if (!inScope) this.onCanvasMouseMove(arg as MouseEvent); break
+      case 'canvas-mouseleave': if (!inScope) this.clearCoord(); break
+      case 'canvas-contextmenu': if (!inScope) this.onContextMenu(arg as MouseEvent); break
+      case 'contextmenu': if (!inScope) this.onElementContextMenu(arg as { event: MouseEvent; id: string }); break
       case 'element-dblclick': {
+        if (inScope) break
         // 由 isDoubleTap 在 mousedown 阶段派发（见上方注释），原生 dblclick 在重绘后不会触发，这里不再监听
         const { id } = arg as { id: string }
         this.dblEditElement(id)
@@ -1427,13 +1669,11 @@ export class PrintDesignerElement extends HTMLElement {
         })); break
       }
       case 'table-cell-dblclick': {
+        if (inScope) break
         const a = arg as { elementId: string; r: number; c: number; cellId?: string }
         this.dblEditCell(a)
-        // 与 dblclick-element 对称的宿主事件：detail 为对象，画布单元格与属性台单元格两条入口同形
-        this.dispatchEvent(new CustomEvent(PRINT_DESIGNER_EVENT.dblclickCell, {
-          detail: { elementId: a.elementId, r: a.r, c: a.c, cellId: a.cellId },
-          bubbles: true, composed: true,
-        })); break
+        // 与 dblclick-element 对称的宿主事件：detail 为对象，属性台单元格入口触发
+        this.dispatchCellDblclick(a); break
       }
       case 'open-expression': this.openExpression(arg as ExpressionEditorTarget); break
       case 'open-plugin-expression': {
@@ -1443,29 +1683,93 @@ export class PrintDesignerElement extends HTMLElement {
       }
       case 'drop': this.onDrop(arg as DragEvent); break
       case 'layer-mousedown': {
-        const a = arg as { event: MouseEvent; id: string }
+        if (inScope) break
+        const a = arg as { event: MouseEvent; id: string; path?: ElementPath; elementType?: string; locked?: boolean }
         const ev = a.event
         if (ev.button !== 0) break
-        const layer = s.elements.find(e => e.id === a.id)
-        s.selectElement(a.id, ev.ctrlKey || ev.metaKey)
-        if (!layer || layer.options.locked) break
-        if (!this.isDoubleTap(`layer:${a.id}`, ev)) break
-        const type = String(layer.printElementType?.type ?? '')
+        if (!a.path || a.path.steps.length === 0) {
+          const layer = s.elements.find(e => e.id === a.id)
+          s.selectElement(a.id, ev.ctrlKey || ev.metaKey)
+          if (!layer || layer.options.locked) break
+          if (!this.isDoubleTap(`layer:${a.id}`, ev)) break
+          const type = String(layer.printElementType?.type ?? '')
+          if (type === 'div' || type === 'cell') {
+            this.openContainerScope({ rootId: a.id, steps: [] })
+          }
+          break
+        }
+        // 嵌套图层行：单击只选中当前行，双击可进入的容器/单元格才进入作用域
+        const last = a.path.steps[a.path.steps.length - 1]
+        const container = last?.relation === 'cell' || a.elementType === 'div' || a.elementType === 'cell'
+        if (container && s.canEnterScope(a.path)
+          && this.isDoubleTap(`layer-path:${elementPathKey(a.path)}`, ev)) {
+          this.openDrillPath(a.path)
+          break
+        }
+        s.setNestedSelection(a.path)
+        break
+      }
+      case 'scope-select-path': {
+        if (!inScope || !this.drillPath) break
+        const path = arg as ElementPath
+        if (!isDirectChildElementPath(this.drillPath, path)) {
+          this.showScopeNotice(this.scopeMessage('canvas.scopeNoticeCrossLayer'))
+          break
+        }
+        if (!s.resolvePath(path)) break
+        s.setNestedSelection(path)
+        this.repaint()
+        break
+      }
+      case 'scope-open-path': {
+        if (!inScope || !this.drillPath) break
+        const path = arg as ElementPath
+        if (!isDirectChildElementPath(this.drillPath, path)) {
+          this.showScopeNotice(this.scopeMessage('canvas.scopeNoticeCrossLayer'))
+          break
+        }
+        const el = s.resolvePath(path)?.element
+        if (!el) break
+        if (el.options.locked) {
+          s.setNestedSelection(path)
+          this.showScopeNotice(this.scopeMessage('canvas.scopeNoticeLocked'))
+          break
+        }
+        const type = String(el.printElementType?.type ?? '')
         if (type === 'div' || type === 'cell') {
-          this.openContainerScope({ rootId: a.id, steps: [] })
+          this.openDrillPath(path)
+          break
+        }
+        s.setNestedSelection(path)
+        this.state.propTab = getPluginPropertyTab(el) ? 'custom' : 'element'
+        const field = getElementDblEditableField(el.printElementType?.type ?? '')
+        if (field) {
+          this.openExpression({
+            elementId: el.id,
+            targetPath: `options.${field}`,
+            value: String((el.options as unknown as Record<string, unknown>)[field] ?? ''),
+          })
+        } else {
+          this.repaint()
         }
         break
       }
-      case 'drill-open': this.openDrillPath(arg as ElementPath | null); break
-      case 'drill-close': this.closeDrill(); break
-      case 'drill-zoom-mode':
-        this.drillZoomMode = normalizeDrillZoomMode(arg)
-        writeDrillZoomMode(this.drillZoomMode)
-        this.repaint()
+      case 'scope-notice':
+        this.showScopeNotice(this.scopeMessage(String(arg ?? 'canvas.scopeNoticeCrossLayer')))
         break
+      case 'drill-open': {
+        const raw = arg as ElementPath | { path: ElementPath | null } | null | undefined
+        const path = raw && typeof raw === 'object' && 'path' in raw
+          ? (raw as { path: ElementPath | null }).path
+          : (raw as ElementPath | null | undefined) ?? null
+        this.openDrillPath(path)
+        break
+      }
+      case 'drill-close': this.closeDrill(); break
       case 'drill-up': this.goUpDrill(); break
-      case 'wheel': this.onWheel(arg as WheelEvent); break
-      case 'scroll': this.onScroll(); break
+      case 'scope-reset-layout': this.resetScopeLayout(); break
+      case 'wheel': if (!inScope) this.onWheel(arg as WheelEvent); break
+      case 'scroll': if (!inScope) this.onScroll(); break
       default: break
     }
   }
@@ -1526,17 +1830,19 @@ export class PrintDesignerElement extends HTMLElement {
     }
   }
 
-  // ─── 就地层级下钻 ───
+  // ─── 作用域舞台导航 ───
   /**
-   * 把路径钳到当前下钻层：未进入容器返回 null（只选顶层），
-   * 已进入则最多到「作用域的直接子级」，重复双击逐层深入。
+   * 把路径钳到当前作用域的直接子层：未进入作用域返回 null；
+   * 祖先、作用域自身或外部路径返回 null；直接子节点返回自身；更深节点钳到首个直接子节点。
    */
   private clampToDrillLevel(path: ElementPath): ElementPath | null {
     const scope = this.drillPath
     if (!scope) return null
     if (!isElementPathPrefix(scope, path)) return null
-    if (path.steps.length <= scope.steps.length) return scope
-    return { rootId: path.rootId, steps: path.steps.slice(0, scope.steps.length + 1) }
+    if (path.steps.length <= scope.steps.length) return null
+    const direct: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, scope.steps.length + 1) }
+    if (!isDirectChildElementPath(scope, direct)) return null
+    return direct
   }
 
   /** 容器双击就地进入（含表格单元格内的容器，统走主画布放大）。 */
@@ -1589,6 +1895,10 @@ export class PrintDesignerElement extends HTMLElement {
   }
 
   private pathNode(path: ElementPath): HTMLElement | null {
+    if (this.drillPath && sameElementPath(path, this.drillPath)) {
+      const paper = this.root.querySelector<HTMLElement>('.scope-stage-paper')
+      if (paper) return paper
+    }
     const key = elementPathKey(path)
     return [...this.root.querySelectorAll<HTMLElement>('[data-element-path-key]')]
       .find(node => node.dataset.elementPathKey === key) ?? null
@@ -1610,6 +1920,22 @@ export class PrintDesignerElement extends HTMLElement {
     return index
   }
 
+  /**
+   * 目标节点自身及祖先累积的实际渲染倍率，把屏幕像素差换算回元素本地坐标。
+   * 舞台的缩放位于作用域纸张自身；整页流式拖拽时缩放位于祖先 .hiprint-printPaper，
+   * 只看节点自身矩阵会漏掉祖先缩放，导致插入线按屏幕坐标绘制。
+   */
+  private renderedScale(node: HTMLElement): number {
+    if (typeof getComputedStyle !== 'function') return 1
+    let scale = 1
+    let current: HTMLElement | null = node
+    while (current) {
+      scale *= cssTransformScale(getComputedStyle(current).transform)
+      current = current.parentElement
+    }
+    return scale > 0 ? scale : 1
+  }
+
   /** 顺序拖拽的插入线：与 HTML5 落点指示同一视觉语言。 */
   private paintFlowIndicator(fd: FlowDragState): void {
     const node = this.pathNode(fd.containerPath)
@@ -1620,25 +1946,28 @@ export class PrintDesignerElement extends HTMLElement {
     const vertical = el?.options.direction === 'column'
     const children = [...node.querySelectorAll<HTMLElement>(':scope > [data-element-path-key]')]
     const nodeRect = node.getBoundingClientRect()
+    // 舞台/画布纸张带 CSS transform 缩放：子节点 rect 与容器 rect 都是屏幕像素，
+    // 差值必须除掉实际倍率才是纸面本地坐标，线宽同理反向补偿，否则指示线会落在错误位置。
+    const scale = this.renderedScale(node)
     const ref = children[fd.index] ?? children[children.length - 1]
     const line = document.createElement('div')
     line.className = `drop-insert-line${vertical ? ' is-vertical' : ''}`
     if (vertical) {
       const y = ref
-        ? (fd.index < children.length ? ref.getBoundingClientRect().top : ref.getBoundingClientRect().bottom) - nodeRect.top
+        ? ((fd.index < children.length ? ref.getBoundingClientRect().top : ref.getBoundingClientRect().bottom) - nodeRect.top) / scale
         : 0
       line.style.top = `${y}px`
       line.style.left = '0'
       line.style.right = '0'
-      line.style.height = '2px'
+      line.style.height = `${2 / scale}px`
     } else {
       const x = ref
-        ? (fd.index < children.length ? ref.getBoundingClientRect().left : ref.getBoundingClientRect().right) - nodeRect.left
+        ? ((fd.index < children.length ? ref.getBoundingClientRect().left : ref.getBoundingClientRect().right) - nodeRect.left) / scale
         : 0
       line.style.left = `${x}px`
       line.style.top = '0'
       line.style.bottom = '0'
-      line.style.width = '2px'
+      line.style.width = `${2 / scale}px`
     }
     node.appendChild(line)
   }
@@ -1650,99 +1979,302 @@ export class PrintDesignerElement extends HTMLElement {
     node.querySelectorAll(':scope > .drop-insert-line').forEach(line => line.remove())
   }
 
+  private scopeMessage(key: string, params?: Record<string, string | number>): string {
+    return createTranslator(this.lang, this._messages)(key, params)
+  }
+
+  private showScopeNotice(text: string): void {
+    this.state.scopeNotice = text
+    if (this.scopeNoticeTimer) clearTimeout(this.scopeNoticeTimer)
+    this.scopeNoticeTimer = setTimeout(() => {
+      this.scopeNoticeTimer = null
+      this.state.scopeNotice = null
+      this.repaint()
+    }, 2000)
+    this.repaint()
+  }
+
+  private clearDragState(): void {
+    this.drag = null
+    this.nestedResize = null
+    this.flowDrag = null
+    this.marquee = { visible: false, x: 0, y: 0, w: 0, h: 0 }
+    this.menu.visible = false
+    this.tableMenu = { visible: false, x: 0, y: 0 }
+  }
+
+  /** 进入作用域（含逐层进入与面包屑祖先跳转）；非法跨层/锁定目标保持当前作用域并提示。 */
   private openDrillPath(path: ElementPath | null): void {
     if (!path) { this.closeDrill(); return }
-    const same = this.drillPath !== null && elementPathKey(this.drillPath) === elementPathKey(path)
-    // 已在同一层：不重复压栈（否则上行会弹出别的层级的快照）
-    if (same) return
-    this.drillZoomStack.push({ applied: false, scale: this.store.scale, scroll: { ...this.scrollPos } })
+    if (!this.store.canEnterScope(path)) {
+      this.showScopeNotice(this.scopeMessage('canvas.scopeNoticeCrossLayer'))
+      return
+    }
+    if (this.drillPath) {
+      if (sameElementPath(this.drillPath, path)) return
+      const isAncestor = isElementPathPrefix(path, this.drillPath)
+      const isChild = isDirectChildElementPath(this.drillPath, path)
+      if (!isAncestor && !isChild) {
+        this.showScopeNotice(this.scopeMessage('canvas.scopeNoticeCrossLayer'))
+        return
+      }
+    } else {
+      this.scopeEntry = {
+        scale: this.store.scale,
+        scroll: { ...this.scrollPos },
+        selectedIds: [...this.store.selectedIds],
+        activePageIndex: this.store.activePageIndex,
+      }
+      this.scopeRootPath = path
+      this.scopeFitScale = 0
+      this.store.scopeFitScale = 0
+    }
     this.drillPath = path
-    this.store.setNestedSelection(path)
-    this.pendingDrillZoom = path
+    this.captureScopeBaseline(path)
+    this.clearDragState()
+    this.store.setNestedSelection(null)
+    this.pendingScopeFit = true
     this.repaint()
   }
 
+  /** 退出作用域编辑：恢复进入前的缩放、滚动、选中与当前页。 */
   private closeDrill(): void {
     if (!this.drillPath) return
-    const rootId = this.drillPath.rootId
-    let restore: { scale: number; scroll: { x: number; y: number } } | null = null
-    while (this.drillZoomStack.length) {
-      const snap = this.drillZoomStack.pop()!
-      if (snap.applied) restore = { scale: snap.scale, scroll: snap.scroll }
-    }
+    const entry = this.scopeEntry
     this.drillPath = null
-    this.pendingDrillZoom = null
-    if (restore) {
-      this.store.setScale(restore.scale)
-      this.scrollPos = { ...restore.scroll }
+    this.scopeRootPath = null
+    this.scopeEntry = null
+    this.scopeBaselines.clear()
+    this.pendingScopeFit = false
+    this.scopeFitScale = 0
+    this.store.scopeFitScale = 0
+    this.clearDragState()
+    if (this.scopeNoticeTimer) { clearTimeout(this.scopeNoticeTimer); this.scopeNoticeTimer = null }
+    this.state.scopeNotice = null
+    this.store.setNestedSelection(null)
+    if (entry) {
+      this.scrollPos = { ...entry.scroll }
+      this.store.setScale(entry.scale)
+      if (entry.activePageIndex >= 0 && entry.activePageIndex < this.store.pages.length
+        && entry.activePageIndex !== this.store.activePageIndex) {
+        this.store.switchPage(entry.activePageIndex)
+      }
+      const existing = entry.selectedIds.filter(id => this.store.elements.some(e => e.id === id))
+      if (existing.length) this.store.select(new Set(existing))
+      else this.store.clearSelection()
+    } else {
+      this.store.clearSelection()
     }
-    this.store.selectOne(rootId)
     this.repaint()
   }
 
-  /** 上行一层：先收回选中到作用域，再弹出作用域并恢复缩放快照。 */
+  /**
+   * 返回上级：弹出当前作用域并在父作用域选中刚离开的节点；
+   * 当前已是本次编辑的根作用域时直接退出整页，不把表格本体当作作用域。
+   */
   private goUpDrill(): boolean {
     const path = this.drillPath
     if (!path) return false
-    const nested = this.store.nestedSelection
-    if (nested && elementPathKey(nested) !== elementPathKey(path)) {
-      this.store.setNestedSelection(path)
-      this.repaint()
+    if (this.scopeRootPath && sameElementPath(path, this.scopeRootPath)) {
+      this.closeDrill()
       return true
     }
-    const snap = this.drillZoomStack.pop()
-    if (snap?.applied) {
-      this.store.setScale(snap.scale)
-      this.scrollPos = { ...snap.scroll }
+    const parent = parentElementPath(path)
+    if (!parent || !this.store.canEnterScope(parent)) {
+      this.closeDrill()
+      return true
     }
-    const parent: ElementPath | null = path.steps.length
-      ? { rootId: path.rootId, steps: path.steps.slice(0, -1) }
-      : null
     this.drillPath = parent
-    this.pendingDrillZoom = null
-    if (parent) this.store.setNestedSelection(parent)
-    else this.store.selectOne(path.rootId)
+    this.captureScopeBaseline(parent)
+    this.clearDragState()
+    this.store.setNestedSelection(path)
+    this.pendingScopeFit = true
     this.repaint()
     return true
   }
 
-  /**
-   * 下钻缩放适配：按作用域元素在当前缩放下的实测框计算目标缩放并居中。
-   * 只在 paint 之后调用，量到的是新作用域的真实 DOM。
-   */
-  private applyDrillZoom(path: ElementPath): void {
-    if (this.drillZoomMode === 'off') return
-    const area = this.root.querySelector<HTMLElement>('.canvas-area')
-    if (!area) return
-    const node = [...this.root.querySelectorAll<HTMLElement>('[data-element-path-key]')]
-      .find(item => item.dataset.elementPathKey === elementPathKey(path))
-    if (!node) return
-    const areaRect = area.getBoundingClientRect()
-    const nodeRect = node.getBoundingClientRect()
-    if (areaRect.width <= 0 || areaRect.height <= 0) return
-    if (this.drillZoomMode === 'visible') {
-      const visible = nodeRect.left >= areaRect.left && nodeRect.top >= areaRect.top
-        && nodeRect.right <= areaRect.right && nodeRect.bottom <= areaRect.bottom
-      if (visible) return
+  /** 作用域节点的可写属性袋：表格单元格取 tableRows 中的单元格记录，其余取元素 options。 */
+  private scopeTargetOptions(scope: ElementPath): Record<string, unknown> | null {
+    const cell = resolveTableCellPath({ elements: this.store.elements as RuntimeElement[] }, scope)
+    if (cell) return cell.cell
+    const node = this.store.resolvePath(scope)?.element
+    return node ? node.options as unknown as Record<string, unknown> : null
+  }
+
+  /** 作用域节点的布局属性快照：只取影响直接子节点排布的部分（未设置的键保持 undefined）。 */
+  private scopeLayoutSnapshot(scope: ElementPath): Record<string, unknown> {
+    const options = this.scopeTargetOptions(scope) ?? {}
+    const out: Record<string, unknown> = {}
+    for (const key of SCOPE_BASELINE_LAYOUT_KEYS) {
+      const v = options[key]
+      out[key] = typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean' ? v : undefined
     }
-    const cs = getComputedStyle(area)
-    const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)
-    const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
-    const availW = Math.max(1, area.clientWidth - padX)
-    const availH = Math.max(1, area.clientHeight - padY)
-    const current = Math.round(this.store.scale)
-    const fit = Math.min(availW / Math.max(1, nodeRect.width), availH / Math.max(1, nodeRect.height))
-    const target = Math.max(MIN_SCALE_PERCENT, Math.min(400, Math.round(current * fit * 0.9)))
-    const oldScroll = { x: area.scrollLeft, y: area.scrollTop }
-    const centerX = nodeRect.left - areaRect.left + oldScroll.x
-    const centerY = nodeRect.top - areaRect.top + oldScroll.y
-    if (target !== current) this.applyZoom(target, area.clientWidth / 2, area.clientHeight / 2, MIN_SCALE_PERCENT)
-    const ratio = target / current
-    area.scrollLeft = centerX * ratio - area.clientWidth / 2
-    area.scrollTop = centerY * ratio - area.clientHeight / 2
-    this.scrollPos = { x: area.scrollLeft, y: area.scrollTop }
-    const top = this.drillZoomStack[this.drillZoomStack.length - 1]
-    if (top) top.applied = true
+    return out
+  }
+
+  /** 进入某作用域时记录该层基线；同一 drill 会话内返回再进入保留首次基线，不覆盖。 */
+  private captureScopeBaseline(scope: ElementPath): void {
+    const key = elementPathKey(scope)
+    if (this.scopeBaselines.has(key)) return
+    const children = this.store.containerChildrenAt(scope) ?? []
+    this.scopeBaselines.set(key, {
+      layout: this.scopeLayoutSnapshot(scope),
+      children: children.map(child => ({
+        id: child.id,
+        left: finiteOrUndefined(child.options.left),
+        top: finiteOrUndefined(child.options.top),
+        width: finiteOrUndefined(child.options.width),
+        height: finiteOrUndefined(child.options.height),
+      })),
+    })
+  }
+
+  /**
+   * 重置目标：布局取基线；直接子节点顺序为「仍存活的基线成员按基线顺序 + 基线后新增成员按当前相对顺序」。
+   * 成员本身不可恢复：不删除新增、不重建已移出；canReset、no-op 与实际重置共用该目标。
+   */
+  private scopeResetTarget(scope: ElementPath): { order: string[] } | null {
+    const baseline = this.scopeBaselines.get(elementPathKey(scope))
+    if (!baseline) return null
+    const children = this.store.containerChildrenAt(scope) ?? []
+    const present = new Set(children.map(child => child.id))
+    const survivors = baseline.children.filter(snap => present.has(snap.id)).map(snap => snap.id)
+    const survivorSet = new Set(survivors)
+    const added = children.filter(child => !survivorSet.has(child.id)).map(child => child.id)
+    return { order: [...survivors, ...added] }
+  }
+
+  /** 当前层是否已在重置目标态（按钮禁用态与重置 no-op 同一判据）。 */
+  private scopeAtBaseline(scope: ElementPath): boolean {
+    const baseline = this.scopeBaselines.get(elementPathKey(scope))
+    const target = this.scopeResetTarget(scope)
+    if (!baseline || !target) return true
+    const layout = this.scopeLayoutSnapshot(scope)
+    for (const key of SCOPE_BASELINE_LAYOUT_KEYS) {
+      if (!Object.is(layout[key], baseline.layout[key])) return false
+    }
+    const children = this.store.containerChildrenAt(scope) ?? []
+    if (JSON.stringify(children.map(child => child.id)) !== JSON.stringify(target.order)) return false
+    return baseline.children.every(snap => {
+      const child = children.find(c => c.id === snap.id)
+      if (!child) return true
+      return Object.is(finiteOrUndefined(child.options.left), snap.left)
+        && Object.is(finiteOrUndefined(child.options.top), snap.top)
+        && Object.is(finiteOrUndefined(child.options.width), snap.width)
+        && Object.is(finiteOrUndefined(child.options.height), snap.height)
+    })
+  }
+
+  /** 属性台「重置当前层布局」按钮可用：作用域有效可进入，且当前层仍有偏离基线的改动。 */
+  private canResetScopeLayout(): boolean {
+    const scope = this.drillPath
+    if (!scope || !this.store.canEnterScope(scope)) return false
+    if (!this.scopeBaselines.has(elementPathKey(scope))) return false
+    return !this.scopeAtBaseline(scope)
+  }
+
+  /**
+   * 重置当前层布局：只恢复该层可重置项（布局属性、仍存活基线直接子节点的顺序与几何），
+   * 不删除新增、不重建已移出，不动父级/兄弟/更深层与预览选择；一次重置只记一条历史。
+   */
+  private resetScopeLayout(): void {
+    const scope = this.drillPath
+    if (!scope || !this.store.canEnterScope(scope)) return
+    const baseline = this.scopeBaselines.get(elementPathKey(scope))
+    const target = this.scopeResetTarget(scope)
+    if (!baseline || !target || this.scopeAtBaseline(scope)) return
+    this.store.recordHistory()
+    const options = this.scopeTargetOptions(scope)
+    if (options) {
+      for (const key of SCOPE_BASELINE_LAYOUT_KEYS) {
+        const value = baseline.layout[key]
+        if (value === undefined) delete options[key]
+        else options[key] = value
+      }
+    }
+    const children = this.store.containerChildrenAt(scope)
+    if (children) {
+      const byId = new Map(children.map(child => [child.id, child]))
+      const ordered: RuntimeElement[] = []
+      for (const id of target.order) {
+        const child = byId.get(id)
+        if (child) ordered.push(child)
+      }
+      children.splice(0, children.length, ...ordered)
+      for (const snap of baseline.children) {
+        const child = byId.get(snap.id)
+        if (!child) continue
+        const childOptions = child.options as unknown as Record<string, unknown>
+        for (const key of ['left', 'top', 'width', 'height'] as const) {
+          const value = snap[key]
+          if (value === undefined) delete childOptions[key]
+          else childOptions[key] = value
+        }
+      }
+    }
+    this.store.emit()
+  }
+
+  /** 作用域路径失效回退：当前节点被删除/移出时逐级回退到合法可进入祖先，无则退出编辑。 */
+  private reconcileScope(): void {
+    const scope = this.drillPath
+    if (!scope) return
+    const template = { elements: this.store.elements as RuntimeElement[] }
+    let valid = resolveValidScopePath(template, scope)
+    while (valid && !this.store.canEnterScope(valid)) valid = parentElementPath(valid)
+    if (!valid) {
+      this.closeDrill()
+      return
+    }
+    if (!sameElementPath(valid, scope)) this.drillPath = valid
+    this.captureScopeBaseline(valid)
+    const nested = this.store.nestedSelection
+    if (nested && !isDirectChildElementPath(this.drillPath!, nested)) {
+      this.store.nestedSelection = null
+    }
+  }
+
+  /** 作用域内有效视图缩放百分比：舞台用独立适配比例，整页用 store.scale。 */
+  private effectiveScalePercent(): number {
+    if (this.drillPath) return this.scopeFitScale > 0 ? this.scopeFitScale * 100 : 100
+    return this.store.scale || 100
+  }
+
+  private effectivePxPerMm(): number {
+    return this.store.pxPerMmAtViewScale(this.effectiveScalePercent())
+  }
+
+  /** 舞台自适应：按当前内容盒 mm 换算基准像素后等比适配视口，不写 store.scale。 */
+  private fitScopeStage(): void {
+    if (!this.drillPath) return
+    if (this.drag || this.nestedResize || this.flowDrag) return
+    const box = this.store.scopeContentBox(this.drillPath)
+    if (!box) return
+    const areaRect = this.ctx.canvasAreaRect?.() ?? null
+    const availW = areaRect && areaRect.width > 0 ? Math.max(320, areaRect.width - 64) : 1040
+    const availH = areaRect && areaRect.height > 0 ? Math.max(240, areaRect.height - 180) : 800
+    const mmPx = this.store.pxPerMmAtViewScale(100)
+    const baseW = Math.max(1, box.width * mmPx)
+    const baseH = Math.max(1, box.height * mmPx)
+    const fit = Math.min(availW / baseW, availH / baseH)
+    const next = Number(Math.max(0.25, Math.min(8, fit)).toFixed(3))
+    this.scopeFitScale = next
+    this.store.scopeFitScale = next
+    const stage = this.root.querySelector<HTMLElement>('.scope-stage')
+    if (stage) {
+      stage.style.setProperty('--scope-fit-scale', String(next))
+      // 覆盖层（提示 chip / 缩放手柄）用反向倍率抵消舞台缩放，保持屏幕尺寸稳定
+      stage.style.setProperty('--scope-inv-scale', String(Number((1 / next).toFixed(4))))
+      // 小盒子降级标记按新的屏幕像素局部刷新，不整树重绘
+      syncScopeCompactFlags(stage, next)
+    }
+    const frame = this.root.querySelector<HTMLElement>('.scope-stage-frame')
+    if (frame) {
+      frame.style.width = `${(baseW * next).toFixed(1)}px`
+      frame.style.height = `${(baseH * next).toFixed(1)}px`
+    }
+    const zoomLabel = this.root.querySelector<HTMLElement>('.tb-zoom')
+    if (zoomLabel) zoomLabel.textContent = `${Math.round(next * 100)}%`
   }
 
   // ─── 区块小画布 ───
@@ -1752,20 +2284,6 @@ export class PrintDesignerElement extends HTMLElement {
     for (let i = 0; i <= path.steps.length; i++) {
       expanded.add(elementPathKey({ rootId: path.rootId, steps: path.steps.slice(0, i) }))
     }
-  }
-
-  /** Tab 同层轮换：以 core 的路径地址工具找兄弟列表，首尾回绕 */
-  private cycleNestedSibling(direction: 1 | -1): void {
-    const path = this.store.nestedSelection
-    if (!path) return
-    const address = resolveElementPathAddress({ elements: this.store.elements }, path)
-    if (!address || address.siblings.length === 0) return
-    const next = address.siblings[(address.index + direction + address.siblings.length) % address.siblings.length]!
-    this.store.setNestedSelection({
-      rootId: path.rootId,
-      steps: [...path.steps.slice(0, -1), { relation: 'children', id: next.id }],
-    })
-    this.repaint()
   }
 
   /** 纸面 mm 落点（对应 Vue 3 轨 的 toPaperPoint）：不取整，越出纸张左上角即视为无效 */
@@ -1931,14 +2449,16 @@ export class PrintDesignerElement extends HTMLElement {
       const resolved = s.resolvePath(arg.path)
       if (!resolved) return
       if (resolved.element.options.locked) return
-      const o = resolved.element.options
+      // 作用域激活时只允许当前层直接子节点
+      if (this.drillPath && !isDirectChildElementPath(this.drillPath, arg.path)) return
       const id = resolved.element.id
+      const display = s.resolveNestedDisplayBox(arg.path)
       this.drag = {
         ids: [id], primary: id, altKey: false, movedPositions: new Map(),
         startX: ev.clientX, startY: ev.clientY,
-        origin: new Map([[id, { left: o.left, top: o.top }]]),
+        origin: new Map([[id, { left: display.left, top: display.top }]]),
         zone: 'content', moved: false, path: arg.path, pathKey: arg.pathKey,
-        pxPerMm: arg.pxPerMm,
+        pxPerMm: arg.pxPerMm ?? (this.drillPath ? this.effectivePxPerMm() : undefined),
       }
       s.draggingIds = new Set([id])
       this.syncDragGhost()
@@ -2057,8 +2577,9 @@ export class PrintDesignerElement extends HTMLElement {
     const s = this.store
     const resolved = s.resolvePath(arg.path)
     if (!resolved || resolved.element.options.locked) return
+    if (this.drillPath && !isDirectChildElementPath(this.drillPath, arg.path)) return
     const canvasScale = (s.scale || 100) / 100
-    const pxPerMm = (canvasScale || 1) * mmToPx(1)
+    const pxPerMm = this.drillPath ? this.effectivePxPerMm() : (canvasScale || 1) * mmToPx(1)
     this.nestedResize = {
       path: arg.path,
       pathKey: arg.pathKey ?? elementPathKey(arg.path),
@@ -2238,6 +2759,7 @@ export class PrintDesignerElement extends HTMLElement {
   }
 
   private onWheel(ev: WheelEvent) {
+    if (this.drillPath) return
     if (!ev.ctrlKey && !ev.metaKey) return
     ev.preventDefault()
     const area = this.root.querySelector<HTMLElement>('.canvas-area')
@@ -2312,7 +2834,7 @@ export class PrintDesignerElement extends HTMLElement {
       const scale = (s.scale || 100) / 100
       // 位移换算与 Vue 3 轨同式：canvas 先算 scale = 视图倍率 × mmToPx(1) 再除，
       // 用 pxToMm(dx/scale) 数学等价但浮点求值顺序不同，会在导出 JSON 里留下 1e-14 级尾差
-      const pxPerMm = (scale || 1) * mmToPx(1)
+      const pxPerMm = this.drillPath ? this.effectivePxPerMm() : (scale || 1) * mmToPx(1)
       const activePxPerMm = this.drag?.pxPerMm ?? pxPerMm
       const dmm = (dx: number, dy: number) => ({ dx: dx / activePxPerMm, dy: dy / activePxPerMm })
       if (this.drag) {
@@ -2321,7 +2843,21 @@ export class PrintDesignerElement extends HTMLElement {
         if (this.drag.path) {
           const o = this.drag.origin.get(this.drag.primary)
           if (o) {
-            const next = { left: o.left + dx, top: o.top + dy }
+            let next = { left: o.left + dx, top: o.top + dy }
+            if (this.drillPath) {
+              const display = s.resolveNestedDisplayBox(this.drag.path)
+              next = s.clampNestedBoxAtPath(this.drag.path, {
+                left: next.left, top: next.top,
+                width: display.width, height: display.height,
+              }) as { left: number; top: number }
+              const scopeBox = this.drillPath ? s.scopeContentBox(this.drillPath) : null
+              if (scopeBox) {
+                next = {
+                  left: Math.max(0, Math.min(next.left, Math.max(0, scopeBox.width - display.width))),
+                  top: Math.max(0, Math.min(next.top, Math.max(0, scopeBox.height - display.height))),
+                }
+              }
+            }
             this.drag.movedPositions.set(this.drag.primary, next)
             s.livePatchAtPath(this.drag.path, next)
           }
@@ -2520,6 +3056,24 @@ export class PrintDesignerElement extends HTMLElement {
         const dx = (ev.clientX - nr.startX) / nr.pxPerMm
         const dy = (ev.clientY - nr.startY) / nr.pxPerMm
         const rect = calcResizeRect(nr.point, nr.origin, dx, dy, 3.5, 3.5)
+        if (this.drillPath) {
+          const layout = s.scopeLayoutInfo(this.drillPath)
+          if (layout?.mode === 'flow') {
+            // 流式父级下位置由排布算法管理：手柄只改真正可调的尺寸轴，
+            // 从 n/w 侧拖动也只折算为高度/宽度变化，不把槽位坐标写进模型。
+            rect.left = nr.origin.left
+            rect.top = nr.origin.top
+            if (!layout.canResizeWidth) rect.width = nr.origin.width
+            if (!layout.canResizeHeight) rect.height = nr.origin.height
+          }
+          const box = s.scopeContentBox(this.drillPath)
+          if (box) {
+            if (rect.left < 0) { rect.width += rect.left; rect.left = 0 }
+            if (rect.top < 0) { rect.height += rect.top; rect.top = 0 }
+            rect.width = Math.max(3.5, Math.min(rect.width, Math.max(3.5, box.width - rect.left)))
+            rect.height = Math.max(3.5, Math.min(rect.height, Math.max(3.5, box.height - rect.top)))
+          }
+        }
         s.livePatchAtPath(nr.path, rect)
         this.patchElementDom()
       }
@@ -2529,6 +3083,14 @@ export class PrintDesignerElement extends HTMLElement {
         const fd = this.flowDrag
         this.flowDrag = null
         this.clearFlowIndicator(fd.containerPath)
+        if (this.drillPath) {
+          // 作用域内流式重排只允许在当前层直接子节点之间，不跨容器、不落回页面
+          if (fd.moved && fd.index >= 0) {
+            this.store.moveElementTo(fd.path, this.drillPath, fd.index)
+          }
+          this.repaint()
+          return
+        }
         const target = ev ? this.containerPathAtClientPoint(ev.clientX, ev.clientY) : null
         const crossTarget = target && !isElementPathPrefix(fd.path, target)
           && elementPathKey(target) !== elementPathKey(fd.containerPath)
@@ -2556,6 +3118,16 @@ export class PrintDesignerElement extends HTMLElement {
       // 嵌套子元素拖拽收尾：按 path 提交一条历史，不走整页归区（无 zone）
       if (d?.path) {
         this.store.adsorbGuides = []
+        if (this.drillPath) {
+          // 作用域内只做当前层直接子节点的盒内位移，不跨容器、不落回页面
+          if (d.moved) this.store.commitLiveAtPath()
+          else this.store.discardLive()
+          this.drag = null
+          this.store.draggingIds = new Set()
+          if (wasDragging) this.syncDragGhost()
+          this.repaint()
+          return
+        }
         const target = ev ? this.containerPathAtClientPoint(ev.clientX, ev.clientY) : null
         const sourceParent: ElementPath = { rootId: d.path.rootId, steps: d.path.steps.slice(0, -1) }
         const crossTarget = target && !isElementPathPrefix(d.path, target)
@@ -2618,7 +3190,7 @@ export class PrintDesignerElement extends HTMLElement {
     const onOver = (ev: Event) => {
       const el = (ev as MouseEvent).target as HTMLElement | null
       const tip = el?.closest?.('[data-tip]') as HTMLElement | null
-      if (!tip || (!tip.closest(HOVER_TIP_CONTAINERS) && !isFixedPropertyHelpTip(tip))) return
+      if (!tip || (!tip.closest(HOVER_TIP_CONTAINERS) && !isFixedPropertyTip(tip))) return
       if (this.hoverTipTimer) clearTimeout(this.hoverTipTimer)
       this.hoverTipTimer = setTimeout(() => this.showHoverTip(tip), 300)
     }
@@ -2632,7 +3204,7 @@ export class PrintDesignerElement extends HTMLElement {
     }
     const onFocusIn = (ev: Event) => {
       const tip = ((ev as FocusEvent).target as HTMLElement | null)?.closest?.('[data-tip]') as HTMLElement | null
-      if (!isFixedPropertyHelpTip(tip)) return
+      if (!isFixedPropertyTip(tip)) return
       if (this.hoverTipTimer) {
         clearTimeout(this.hoverTipTimer)
         this.hoverTipTimer = null
@@ -2642,7 +3214,7 @@ export class PrintDesignerElement extends HTMLElement {
     const onFocusOut = (ev: Event) => {
       const e = ev as FocusEvent
       const tip = (e.target as HTMLElement | null)?.closest?.('[data-tip]') as HTMLElement | null
-      if (!isFixedPropertyHelpTip(tip)) return
+      if (!isFixedPropertyTip(tip)) return
       if ((e.relatedTarget as HTMLElement | null)?.closest?.('[data-tip]') === tip) return
       this.hideHoverTip()
     }
@@ -2661,7 +3233,7 @@ export class PrintDesignerElement extends HTMLElement {
     this.hideHoverTip()
     const rect = el.getBoundingClientRect()
     // 属性台字段说明：浮层最大宽度不超过属性台本身，避免长说明横向铺满整个画布。
-    const panel = isFixedPropertyHelpTip(el) ? el.closest<HTMLElement>('.property-panel') : null
+    const panel = isFixedPropertyTip(el) ? el.closest<HTMLElement>('.property-panel') : null
     const panelRect = panel?.getBoundingClientRect()
     const panelWidth = panelRect && panelRect.width > 0 ? panelRect.width : 0
     const edge = 8
@@ -2777,6 +3349,82 @@ export class PrintDesignerElement extends HTMLElement {
     }
   }
 
+  /** 作用域内键盘语义：严格围绕当前作用域直接子节点，不落到整页顶层选区命令。 */
+  private onScopeKeydown(e: KeyboardEvent): void {
+    const s = this.store
+    const scope = this.drillPath
+    if (!scope) return
+    const nested = this.currentScopeChildSelection()
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      if (nested) {
+        s.setNestedSelection(null)
+        this.repaint()
+      } else {
+        this.goUpDrill()
+      }
+      return
+    }
+    if (e.key === 'Enter') {
+      if (!nested) return
+      const el = s.resolvePath(nested)?.element
+      const type = String(el?.printElementType?.type ?? '')
+      if (el && !el.options.locked && (type === 'div' || type === 'cell')) {
+        e.preventDefault()
+        this.openDrillPath(nested)
+      }
+      return
+    }
+    if (e.key === 'Tab') {
+      const children = s.scopeDirectChildPaths(scope)
+      if (!children.length) return
+      e.preventDefault()
+      const cur = nested ? children.findIndex(p => sameElementPath(p, nested)) : -1
+      const dir = e.shiftKey ? -1 : 1
+      const next = children[(cur + dir + children.length) % children.length]!
+      s.setNestedSelection(next)
+      this.repaint()
+      return
+    }
+    if (e.key.startsWith('Arrow')) {
+      e.preventDefault()
+      if (!nested) return
+      if (e.altKey || (e.ctrlKey && e.shiftKey)) {
+        const step = e.altKey && e.shiftKey ? 10 : e.ctrlKey && e.shiftKey ? 0.5 : 1
+        const dw = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
+        const dh = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
+        s.resizeSelected(dw, dh)
+        return
+      }
+      const step = e.shiftKey ? 10 : e.ctrlKey ? 0.5 : 1
+      const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
+      const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
+      s.moveSelected(dx, dy)
+      return
+    }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault()
+      if (!nested) {
+        if (e.key === 'Backspace') this.goUpDrill()
+        return
+      }
+      s.deleteSelected()
+      return
+    }
+    if (!(e.ctrlKey || e.metaKey)) return
+    const key = e.key.toLowerCase()
+    if (!HANDLED_CTRL_KEYS.has(key)) return
+    e.preventDefault()
+    if (key === 'z') { if (e.shiftKey) s.redo(); else s.undo(); return }
+    if (key === 'y') { s.redo(); return }
+    if (!nested) return
+    if (key === 'c') s.copy()
+    else if (key === 'x') s.cutSelected()
+    else if (key === 'v') s.paste()
+    else if (key === 'd') s.duplicateSelected()
+    // 框选/全选/对齐/编组/层级/缩放等顶层命令在作用域内忽略
+  }
+
   private onGlobalKeydown(e: KeyboardEvent) {
     const s = this.store
     if (!s || PrintDesignerElement.active !== this) return
@@ -2784,29 +3432,11 @@ export class PrintDesignerElement extends HTMLElement {
     const t = e.composedPath()[0] as HTMLElement | null
     const tag = t?.tagName
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-    if (e.key === 'Escape' && this.drillPath) {
-      e.preventDefault()
-      this.goUpDrill()
+    if (this.drillPath) {
+      this.onScopeKeydown(e)
       return
     }
     this.format.handlePainterKeydown(e)
-    // 容器内键盘语义：Enter 下钻容器、Tab 在同层兄弟间轮换
-    if (this.drillPath && e.key === 'Enter' && s.nestedSelection) {
-      const el = s.resolveSelection()?.element
-      const type = String(el?.printElementType?.type ?? '')
-      if (el && !el.options.locked && (type === 'div' || type === 'cell')) {
-        e.preventDefault()
-        this.openDrillPath(s.nestedSelection)
-        return
-      }
-    }
-    if (this.drillPath && e.key === 'Tab') {
-      if (s.nestedSelection) {
-        e.preventDefault()
-        this.cycleNestedSibling(e.shiftKey ? -1 : 1)
-      }
-      return
-    }
     // 与 Vue 3 轨 useKeyboard 同口径：方向键 Shift=10mm / Ctrl=0.5mm / 默认 1mm；
     // Alt+方向键（Alt+Shift=10mm）或 Ctrl+Shift+方向键（0.5mm）批量调节选中元素尺寸（参照 FastReport）
     if (e.key.startsWith('Arrow')) {
@@ -2822,13 +3452,6 @@ export class PrintDesignerElement extends HTMLElement {
       const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
       const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
       s.moveSelected(dx, dy)
-      return
-    }
-    // 容器内 Backspace 双语义：选中就是作用域自身（或无选中）时上行；选中更深对象时走删除
-    if (e.key === 'Backspace' && this.drillPath
-      && (!s.nestedSelection || sameElementPath(s.nestedSelection, this.drillPath))) {
-      e.preventDefault()
-      this.goUpDrill()
       return
     }
     if (e.key === 'Delete' || e.key === 'Backspace') {
