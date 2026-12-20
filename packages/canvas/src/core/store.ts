@@ -5,11 +5,13 @@ import type {
   RuntimeElement, TableSelection, TemplateData,
 } from '@worm-print-platform/core/designer'
 import {
+  cellFitCapMm, cellFitWidthMm,
   clampToZone, createFieldElement, createFieldLabelElement, createRuntimeElement, finalizeElementZone, generateGroupId,
   generateId, getPaperDimensions, getZoneRects, MIN_SCALE_PERCENT, normalizeTemplateUnits,
   scaleTableMatrix, syncGridRows, syncTableElementSize, useAlign, useGroup, isZoneAllowedType, zoneFromPaperPoint,
 } from '@worm-print-platform/core/designer'
 import { createDefaultTemplate } from './default-template'
+import { resolveInheritedNestedBox, resolveTableCellPadding } from './nested-box'
 
 import { t } from '@worm-print-platform/core/i18n'
 import { resolveElementAutoWidthMm, resolveElementPath, resolveTableCellPath, resolveContainerPadding, stripRuntimeOptionFields, canPlaceContainerChild, elementPathKey, getAncestorContainerTypes, isElementPathPrefix, isStructureOptionField, type ContainerHost, type ElementPath } from '@worm-print-platform/core'
@@ -821,6 +823,45 @@ export class DesignerStore {
     }
     this.live.clear()
     this.emit()
+  }
+
+  /**
+   * 嵌套子元素的有效画布几何（mm）：宽/高为 0 时按父内容盒继承，与表格单元格渲染同口径。
+   * 缩放起点必须用这份几何，否则 0×0 的布局容器第一次拖手柄会从 0 跳变。
+   */
+  resolveNestedDisplayBox(path: ElementPath): { left: number; top: number; width: number; height: number } {
+    const el = this.resolvePath(path)?.element
+    const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+    const authored = {
+      left: num(el?.options?.left),
+      top: num(el?.options?.top),
+      width: num(el?.options?.width),
+      height: num(el?.options?.height),
+    }
+    if (!el || String(el.printElementType?.type ?? '') !== 'div') return authored
+    if (authored.width > 0 && authored.height > 0) return authored
+    const parentStep = path.steps[path.steps.length - 2]
+    if (parentStep?.relation === 'cell') {
+      const table = this.resolvePrefix(path, path.steps.length - 2)
+      const cell = table?.options.tableRows?.[parentStep.row]?.cells?.[parentStep.column]
+      if (!table || !cell) return authored
+      const defaultPadding = table.options.tableDefaultPadding ?? 1
+      return resolveInheritedNestedBox(authored, {
+        contentWidth: cellFitWidthMm(table.options.tableColWidths ?? [], parentStep.column, cell, defaultPadding),
+        contentHeight: cellFitCapMm(table.options.tableRows ?? [], parentStep.row, cell, defaultPadding),
+        padding: resolveTableCellPadding(cell as unknown as Record<string, unknown>, defaultPadding),
+      })
+    }
+    const parent = this.resolvePrefix(path, path.steps.length - 1)
+    if (!parent) return authored
+    const pad = resolveContainerPadding(parent.options)
+    const parentWidth = typeof parent.options.width === 'number' ? parent.options.width : 0
+    const parentHeight = typeof parent.options.height === 'number' ? parent.options.height : 0
+    return resolveInheritedNestedBox(authored, {
+      contentWidth: Math.max(0, parentWidth - pad.left - pad.right),
+      contentHeight: Math.max(0, parentHeight - pad.top - pad.bottom),
+      padding: pad,
+    })
   }
 
   /**

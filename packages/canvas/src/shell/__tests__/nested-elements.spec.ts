@@ -126,6 +126,56 @@ describe('画布嵌套渲染', () => {
     expect(seen).toEqual([`${el.id}/cell:0:0/children:n1`])
   })
 
+  it('表格单元格内的第一级布局容器宽高为 0 时继承单元格内容盒', () => {
+    const rows: TableRow[] = [{
+      id: 'r1', type: 'data', height: 20,
+      cells: [{
+        id: 'c1', padding: 1,
+        children: [
+          { id: 'd1', printElementType: { type: 'div' }, options: { left: 0, top: 0, width: 0, height: 0 } },
+          { id: 'd2', printElementType: { type: 'div' }, options: { left: 3, top: 0, width: 40, height: 0 } },
+        ],
+      }] as never,
+    }]
+    const store = new DesignerStore()
+    store.addElement('table', {
+      left: 10, top: 10, width: 100, height: 20,
+      tableColWidths: [100], tableRows: rows,
+    } as never)
+    const el = store.elements[0]
+    const slots: Array<{ left: number; top: number; width: number; height: number } | undefined> = []
+    const host = document.createElement('div')
+    render(h('div', {}, [renderTable(
+      el, store, () => {}, undefined, undefined,
+      { rootId: el.id, steps: [] },
+      (_child: RuntimeElement, _path, slot) => {
+        slots.push(slot)
+        return h('div', { class: 'nested-marker' })
+      },
+    )]), host)
+    // 列宽 100、行高 20、padding 1：内容盒 98×18，继承宽度时原点落在内容区
+    expect(slots[0]).toEqual({ left: 1, top: 1, width: 98, height: 18 })
+    // 显式宽度保留作者坐标，只继承为 0 的高度
+    expect(slots[1]).toEqual({ left: 3, top: 1, width: 40, height: 18 })
+  })
+
+  it('表格单元格内 0 尺寸布局容器的缩放起点继承单元格内容盒', () => {
+    const store = new DesignerStore()
+    const table = store.addElement('table' as ElementType, {
+      left: 10, top: 10, width: 100, height: 20,
+      tableColWidths: [100],
+      tableRows: [{ id: 'r0', type: 'data', height: 20, cells: [{ id: 'c0', padding: 1 }] }],
+    } as never)
+    const div = store.addElement('div' as ElementType, { left: 0, top: 0, width: 0, height: 0 })
+    const rows = (table.options as { tableRows?: TableRow[] }).tableRows!
+    ;(rows[0]!.cells[0] as { children?: RuntimeElement[] }).children = [div]
+    const box = store.resolveNestedDisplayBox({
+      rootId: table.id,
+      steps: [{ relation: 'cell', row: 0, column: 0 }, { relation: 'children', id: div.id }],
+    })
+    expect(box).toEqual({ left: 1, top: 1, width: 98, height: 18 })
+  })
+
   it('图层面板点击带布局容器的单元格：只高亮单元格，不展示父表格与子容器选中态', async () => {
     const { root, store } = await mountDesigner()
     const table = store.addElement('table' as ElementType, {
@@ -170,6 +220,54 @@ describe('画布嵌套渲染', () => {
 
     expect(root.querySelector<HTMLElement>(`[data-layer-id="${table.id}"]`)!.classList.contains('active')).toBe(false)
     expect(root.querySelector<HTMLElement>('[data-layer-type="table-cell"]')!.classList.contains('active')).toBe(true)
+  })
+
+  it('图层面板点击单元格内的子元素：只高亮该元素，不展示父表格选中态', async () => {
+    const { root, store } = await mountDesigner()
+    const table = store.addElement('table' as ElementType, {
+      left: 10, top: 10, width: 100, height: 20,
+      tableColWidths: [50, 50],
+      tableRows: [{
+        id: 'r0', type: 'data', height: 20,
+        cells: [
+          { id: 'c0', formatter: '甲' },
+          { id: 'c1', formatter: '乙', children: [] },
+        ],
+      }],
+    } as never)
+    const div = store.addElement('div' as ElementType, { left: 1, top: 1, width: 40, height: 12 })
+    const rows = (table.options as { tableRows?: TableRow[] }).tableRows!
+    ;(rows[0]!.cells[1] as { children?: RuntimeElement[] }).children = [div]
+    store.templateData = { ...store.templateData, elements: [table] }
+    store.emit()
+    await frame()
+    await openLayersTab(root)
+    root.querySelector<HTMLElement>(`[data-layer-id="${table.id}"] [data-layer-expand]`)!.click()
+    await frame()
+    const cellRow = root.querySelector<HTMLElement>('[data-layer-type="table-cell"]')!
+    cellRow.querySelector<HTMLElement>('[data-layer-expand]')!.click()
+    await frame()
+    // repaint 会整体替换面板 DOM，必须重新查询
+    const divRow = root.querySelector<HTMLElement>('[data-layer-type="table-cell"]')!.nextElementSibling as HTMLElement
+    expect(divRow.classList.contains('layer-item')).toBe(true)
+    divRow.click()
+    await frame()
+    await frame()
+    expect(elementPathKey(store.nestedSelection!)).toBe(elementPathKey({
+      rootId: table.id,
+      steps: [
+        { relation: 'cell', row: 0, column: 1 },
+        { relation: 'children', id: div.id },
+      ],
+    }))
+
+    const tableNode = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${table.id}"]`)!
+    expect(tableNode.classList.contains('selected')).toBe(false)
+    expect(tableNode.querySelector('.row-badges')).toBeNull()
+    expect(tableNode.querySelector('.col-resize-layer')).toBeNull()
+    const divNode = tableNode.querySelector<HTMLElement>(`[data-el-id="${div.id}"]`)!
+    expect(divNode).not.toBeNull()
+    expect(divNode.classList.contains('selected')).toBe(true)
   })
 
   it('区块子元素按自身相对坐标渲染', async () => {

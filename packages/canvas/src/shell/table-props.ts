@@ -243,7 +243,7 @@ export function tableSettingsGroup(ctx: ShellCtx, el: RuntimeElement): El {
   const maxTableWidth = s.paperSize.width - s.templateData.margins.left - s.templateData.margins.right
   const listFields = s.fields
     .filter(f => f.fieldType === 'list')
-    .map(f => ({ value: f.fieldKey, label: f.fieldLabel }))
+    .map(f => ({ value: `{${f.fieldKey}}`, label: f.fieldLabel }))
 
   /** 表格级默认的出厂值就是新建表格时被写上的那组字面值：删键会让 matrixCellStyle 的判空跳过整条声明、
    *  落进 CSS 继承从而改变出纸，所以这三项必须写回字面值而非删键——与元素级同一条派生规则自动覆盖。 */

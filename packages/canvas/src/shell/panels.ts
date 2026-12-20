@@ -1,7 +1,7 @@
 // 左栏素材台 / 页签栏 / 状态栏：DOM 类名对齐 Vue 3 轨的
 // LeftPanel.vue、FieldTreePanel.vue、LayerPanel.vue、PageTabs.vue、StatusBar.vue。
 import { tr } from './controls.js'
-import { collectLayerTree, elementPathKey } from '@worm-print-platform/core'
+import { collectLayerTree, elementPathKey, resolveTableCellPath } from '@worm-print-platform/core'
 import type { ElementPath, LayerTreeNode } from '@worm-print-platform/core'
 import { PAPER_PRESETS, copyTextToClipboard, getPaperDimensions, groupFields, isWideMaterialLabel } from '@worm-print-platform/core/designer'
 import type { ElementType, PrintBusinessField, RuntimeElement } from '@worm-print-platform/core/designer'
@@ -269,6 +269,30 @@ export function scopePathLabel(ctx: ShellCtx, path: ElementPath): string {
   return labels.join(' › ')
 }
 
+/** 选中图层的 AI 提示词：模板名称 + 图层 ID + 图层名，嵌套层再附可读路径。 */
+function layerAiPrompt(ctx: ShellCtx, path: ElementPath, id: string, label: string): string {
+  const templateName = ctx.store.templateData.name?.trim()
+    || (typeof document !== 'undefined' ? document.title.trim() : '')
+    || tr(ctx, 'panels.layerPromptUntitled')
+  const lines = [
+    tr(ctx, 'panels.layerPromptTemplate', { name: templateName }),
+    tr(ctx, 'panels.layerPromptId', { id }),
+    tr(ctx, 'panels.layerPromptName', { name: label }),
+  ]
+  if (path.steps.length) lines.push(tr(ctx, 'panels.layerPromptPath', { path: scopePathLabel(ctx, path) }))
+  return lines.join('\n')
+}
+
+/** 提示词中的图层 ID：元素取自身 id；表格单元格中间节点取单元格 id，缺 id 时回退可定位的路径 key。 */
+function layerPromptId(ctx: ShellCtx, node: LayerTreeNode<RuntimeElement>): string | null {
+  if (node.element) return node.element.id
+  const last = node.path.steps[node.path.steps.length - 1]
+  if (node.type !== 'table-cell' || last?.relation !== 'cell') return null
+  const hit = resolveTableCellPath({ elements: ctx.store.templateData.elements as RuntimeElement[] }, node.path)
+  const id = typeof hit?.cell.id === 'string' ? hit.cell.id.trim() : ''
+  return id || elementPathKey(node.path)
+}
+
 /** 图层面板（可折叠树）：根层按 zIndex 降序，嵌套层按 children/cells 数组顺序；表格只展开有嵌套的单元格。 */
 export function layersPane(ctx: ShellCtx) {
   const s = ctx.store
@@ -307,6 +331,9 @@ export function layersPane(ctx: ShellCtx) {
     const isActive = depth === 0
       ? s.selectedIds.has(node.path.rootId) && !cellOnlySelection
       : nestedKey === key
+    // 可复制的图层：普通元素取自身，表格单元格中间节点也能复制（element 为空）
+    const promptId = isActive ? layerPromptId(ctx, node) : null
+    const promptText = promptId ? layerAiPrompt(ctx, node.path, promptId, label) : ''
     // 当前项标记：有嵌套选中时只看嵌套路径，否则看根选中；供滚动定位与测试使用
     const isCurrent = nestedKey ? nestedKey === key : depth === 0 && s.selectedIds.has(node.path.rootId)
     const expandable = node.children.length > 0
@@ -342,6 +369,27 @@ export function layersPane(ctx: ShellCtx) {
       h('span', { class: 'layer-name', text: label }),
       depth === 0 && element && zoneTag(element) ? h('span', { class: 'layer-zone', text: zoneTag(element) }) : '',
       depth === 0 && element ? h('span', { class: 'layer-zindex', text: `z:${element.options.zIndex ?? 0}` }) : '',
+      promptId ? h('button', {
+        type: 'button', class: 'layer-copy-prompt',
+        'aria-label': tr(ctx, 'panels.copyLayerPrompt'),
+        dataset: { test: 'copy-layer-prompt', layerKey: key, tip: `${tr(ctx, 'panels.copyLayerPrompt')}\n${promptText}` },
+        html: iconSvg('Copy', 12),
+        onMousedown: (ev: Event) => { ev.stopPropagation() },
+        onClick: (ev: Event) => {
+          ev.stopPropagation()
+          copyTextToClipboard(promptText).then((ok) => {
+            if (!ok) return
+            st.copiedLayerKey = key
+            ctx.repaint()
+            setTimeout(() => {
+              if (st.copiedLayerKey !== key) return
+              st.copiedLayerKey = ''
+              ctx.repaint()
+            }, 1200)
+          })
+        },
+      }) : '',
+      isActive && st.copiedLayerKey === key ? h('span', { class: 'copy-hint', text: tr(ctx, 'panels.k151') }) : '',
     ].filter(Boolean))
     return isExpanded
       ? [row, ...node.children.flatMap(child => renderNode(child, depth + 1))]

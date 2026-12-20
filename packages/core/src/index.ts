@@ -74,6 +74,19 @@ export { compactDynamicLayout } from './render/dynamic-layout.js'
 export type { FollowJudgementInput } from './render/pagination-engine.js'
 export { evaluateTemplate, safeEval } from './render/expression-eval.js'
 export {
+  isPureDataSourcePath,
+  parseDataSource,
+  resolveDataSource,
+  dataSourceAliasPath,
+  dataSourceFieldPath,
+  normalizeDataSourceValue,
+  formatDataSourceDisplay,
+  buildLoopItemContext,
+  buildLoopItemRow,
+  resolveTableRowDataRoot,
+} from './render/data-source.js'
+export type { DataSourceKind, DataSourceTarget, DataSourceResolution, TableRowContextTable } from './render/data-source.js'
+export {
   DYNAMIC_OPTION_KEYS,
   isDynamicOptionKey,
 } from './render/dynamic-rules.js'

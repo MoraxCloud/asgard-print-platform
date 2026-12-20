@@ -143,6 +143,20 @@ describe('画布双击元素 → 表达式编辑器', () => {
     expect(store.elements.find(e => e.id === el.id)!.options.formatter).toBe('{drugs.name}')
   })
 
+  it('div 数据源绑定：弹窗展示 {goods}，确定后按 {expr} 规范化写回', async () => {
+    const { root, store } = await mountDesigner()
+    const div = store.addElement('div', { left: 10, top: 10, width: 80, height: 20, dataSource: 'goods' })
+    store.selectOne(div.id)
+    await frame()
+    const input = root.querySelector<HTMLElement>('[data-focus-key="bind:options.dataSource"]')!
+    expect(input).not.toBeNull()
+    input.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }))
+    await frame()
+    expect(textarea(root)!.value).toBe('{goods}')
+    await clickFooter(root, '确定')
+    expect(store.elements.find(e => e.id === div.id)!.options.dataSource).toBe('{goods}')
+  })
+
   it('点「取消」只关弹窗，不写回', async () => {
     const { root, store } = await mountDesigner()
     const el = store.addElement('text', { left: 10, top: 10, width: 40, height: 10 })

@@ -673,6 +673,8 @@ export interface BindingDescriptor {
   placeholder?: string
   /** 是否允许清空 */
   clearable?: boolean
+  /** dataSource 路径语义：展示为 {path}，写回时规范化为 {expr} */
+  dataSourcePath?: boolean
 }
 // ─── 宿主能力注入：开源核心不直接发起网络请求，以下能力由宿主实现后注入 ───
 

@@ -35,6 +35,8 @@ export interface ShellState {
   expandedLayerPaths?: Set<string>
   /** 最近一次复制成功的字段 key：素材台行内「已复制」提示，1.2s 后清空重绘（对齐 canvas） */
   copiedFieldKey?: string
+  /** 最近一次复制 AI 提示词的图层路径 key：图层面板行内「已复制」提示，1.2s 后清空重绘 */
+  copiedLayerKey?: string
   /** 正在行内重命名的页面下标 */
   renamingPage: number | null
   renameText?: string

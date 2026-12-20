@@ -10,6 +10,7 @@ import {
   buildFontFaceCss,
   collectFontIssues,
   collectPrintWarnings,
+  normalizeDataSourceValue,
   elementPathKey,
   isElementPathPrefix,
   filterFontDeclarations,
@@ -92,7 +93,7 @@ function parseThemeConfig(value: string): PrintDesignerThemeConfig | undefined {
  * 走 JS 浮层 tooltip 的容器：这些区域带 overflow 裁剪，CSS ::after 气泡会被切掉，
  * 必须用 fixed 浮层（与 Vue 3 轨的 useHoverTip 消费方一一对应）。
  */
-const HOVER_TIP_CONTAINERS = '.page-tabs, .field-tree-panel, .pd-dialog-overlay'
+const HOVER_TIP_CONTAINERS = '.page-tabs, .field-tree-panel, .layer-panel, .pd-dialog-overlay'
 
 /** Ctrl/⌘ 组合键白名单：不在表内的组合键不拦截浏览器默认行为（与 Vue 3 轨 useKeyboard 一致） */
 const HANDLED_CTRL_KEYS = new Set(['z', 'y', 'a', 'c', 'x', 'v', 'd', 'g', '1', 'l', 'r', 'e', 't', 'b', '0'])
@@ -883,8 +884,17 @@ export class PrintDesignerElement extends HTMLElement {
 
   /** 回写：targetPath 为 options.<字段>（含 tableRows[r].cells[c] 下标形）/ watermark.content */
   private applyExpression(target: ExpressionEditorTarget, next: { formatter?: string; binding?: string; title?: string }) {
-    const value = next.formatter ?? ''
     const path = target.targetPath
+    // 嵌套选中元素按路径写回；否则顶层 updateElement 按 id 找不到目标
+    const nestedPath = this.store.nestedSelection
+    const nestedEl = nestedPath ? this.store.resolvePath(nestedPath)?.element : undefined
+    const targetEl = nestedPath && nestedEl?.id === target.elementId
+      ? nestedEl
+      : this.store.elements.find(e => e.id === target.elementId)
+    let value = next.formatter ?? ''
+    if (path === 'options.dataSource' && String(targetEl?.printElementType?.type ?? '') === 'div') {
+      value = normalizeDataSourceValue(value)
+    }
     if (path.startsWith('options.')) {
       // 下标形（表格单元格）与 Vue 3 轨的 setBindingValue 同路：直接改节点后记历史
       if (path.includes('[')) {
@@ -894,9 +904,6 @@ export class PrintDesignerElement extends HTMLElement {
       }
       const patch: Record<string, unknown> = { [path.slice('options.'.length)]: value || undefined }
       if (next.title !== undefined) patch.title = next.title
-      // 嵌套选中元素按路径写回；否则顶层 updateElement 按 id 找不到目标
-      const nestedPath = this.store.nestedSelection
-      const nestedEl = nestedPath ? this.store.resolvePath(nestedPath)?.element : undefined
       if (nestedPath && nestedEl?.id === target.elementId) {
         this.store.updateElementAtPath(nestedPath, patch as never)
       } else {
@@ -2045,7 +2052,6 @@ export class PrintDesignerElement extends HTMLElement {
     const s = this.store
     const resolved = s.resolvePath(arg.path)
     if (!resolved || resolved.element.options.locked) return
-    const o = resolved.element.options
     const canvasScale = (s.scale || 100) / 100
     const pxPerMm = (canvasScale || 1) * mmToPx(1)
     this.nestedResize = {
@@ -2054,7 +2060,8 @@ export class PrintDesignerElement extends HTMLElement {
       point: arg.point as ResizePoint,
       startX: ev.clientX,
       startY: ev.clientY,
-      origin: { left: o.left, top: o.top, width: o.width, height: o.height },
+      // 0 宽/高在画布上按父内容盒显示，缩放起点必须同口径
+      origin: s.resolveNestedDisplayBox(arg.path),
       pxPerMm,
     }
   }

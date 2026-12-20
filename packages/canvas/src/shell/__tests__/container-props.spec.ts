@@ -45,6 +45,18 @@ describe('统一容器属性组', () => {
     expect(text).toContain('预览项')
   })
 
+  it('div 宽高提示自适应语义，且 W/H 允许输入 0', () => {
+    const store = new DesignerStore()
+    const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 0, height: 0 })
+    store.selectOne(div.id)
+    const host = paint(ctxOf(store))
+    expect(host.textContent ?? '').toContain('宽/高为 0 时自适应')
+    const inputs = [...host.querySelectorAll<HTMLInputElement>('.position-grid input[type="number"]')]
+    expect(inputs).toHaveLength(4)
+    expect(inputs[2]!.getAttribute('min')).toBe('0')
+    expect(inputs[3]!.getAttribute('min')).toBe('0')
+  })
+
   it('div 数据源未命中时给出提示，而不是静默为空', () => {
     const store = new DesignerStore()
     const div = store.addElement('div' as ElementType, {
@@ -89,5 +101,23 @@ describe('统一容器属性组', () => {
     expect(host.textContent ?? '').toContain('当前作用域')
     const row = host.querySelector(`.container-child-row[data-child-id="${text.id}"]`)
     expect(row).not.toBeNull()
+  })
+
+  it('表格单元格作用域：表达式 + 嵌套路径数据源取首条记录全路径上下文', () => {
+    const store = new DesignerStore()
+    const table = store.addElement('table' as ElementType, {
+      left: 10, top: 10, dataSource: '{departments.orders}',
+      tableRows: [{ id: 'r0', type: 'data', height: 10, cells: [{ id: 'c0', formatter: '{no}', children: [] }] }],
+    })
+    store.setTableSelection({ elementId: table.id, r1: 0, c1: 0, r2: 0, c2: 0 })
+    const ctx = ctxOf(store)
+    ctx.host.designData = [{
+      departments: { orders: [{ no: 'O1', extra: 'X' }] },
+    }]
+    const host = paint(ctx)
+    const noField = host.querySelector('[data-field-key="no"]')
+    const departmentsField = host.querySelector('[data-field-key="departments"]')
+    expect(noField).not.toBeNull()
+    expect(departmentsField).not.toBeNull()
   })
 })

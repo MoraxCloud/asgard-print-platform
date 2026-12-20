@@ -2,7 +2,7 @@
 // 纯逻辑、无 DOM，设计器属性台/画布与后续服务端消费共用同一口径。
 import { resolveElementPath } from '../element-path.js'
 import type { ElementPath, NestedElementLike, TemplateInput } from '../element-path.js'
-import { safeEval } from './expression-eval.js'
+import { buildLoopItemContext, resolveDataSource } from '../../render/data-source.js'
 
 export interface ContainerScopeResolution {
   /** 当前元素所处作用域对象（已按祖先 div 的循环项展开） */
@@ -21,12 +21,8 @@ function elementTypeOf(el: NestedElementLike): string {
   return String(el.type ?? el.printElementType?.type ?? '')
 }
 
-function evalPath(expr: string, data: Record<string, unknown>): unknown {
-  try {
-    return safeEval(expr, data)
-  } catch {
-    return undefined
-  }
+function evalPath(raw: string, data: Record<string, unknown>): unknown {
+  return resolveDataSource(raw, data).value
 }
 
 /**
@@ -57,7 +53,8 @@ export function resolveContainerScope<E extends NestedElementLike>(
     if (isTarget) ownSource = { key, value }
     if (!Array.isArray(value)) continue
     const index = Math.min(Math.max(0, previewIndex?.(el.id) ?? 0), Math.max(0, value.length - 1))
-    scope = value[index] ?? {}
+    const item = value[index]
+    scope = item === undefined ? parent : buildLoopItemContext(parent, key, item)
     if (isTarget) loop = { total: value.length, index }
   }
   return { scope: isRecord(scope) ? scope : {}, loop, ownSource }

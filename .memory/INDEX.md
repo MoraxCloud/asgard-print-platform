@@ -9,6 +9,25 @@
 
 ## 最近 7 天
 
+### 2026-12-20 10:24 (opencode)
+- 采样登记表（容器嵌套重构版）动物类别 `animal-groups` 子树按「单元格内容区」定义宽高：分组 75.47、行容器 73.87（= 75.47−2×0.8），区块与复选框去 `autoWidth` 改为定义 14.37×5（保证需求版式 3/5/5/4 列、最长标签「育肥猪」13.70mm 放得下）。
+- 关键取舍：行宽若写死 73.87 且 `autoWidth` 关闭，5 项行会按 5 列一行排（14.37 宽）；单元格高 26.7 只容 23.08 分组高度，超出的「奶牛/其他牛/羊」会被 td 裁剪——故 14.37 而非 14.5。
+- 证据：`demos/templates/template-sampling-form-nested.json`；`services/render/src/nested-sampling-form.integration.test.ts` 2/2；真实 Chrome 测量 group 75.47×23.08、cell 14.37×5、无裁剪；contract 168/168、core 渲染用例 109/109、table-compat A1–A7 全绿。
+
+### 2026-12-20 08:15 (subq)
+- 重新编译 workspace 依赖链（8 包重建）并确认 Vue3 demo 需要重启：file: 软链消费 dist，构建脚本已清掉 `demos/apps/vue3/node_modules/.vite` 预构建缓存，运行中的 dev server 仍持有旧模块图。
+- 修复图层面板点击单元格内更深层子元素时整表被绘制成选中态：`renderDesignElement` 根抑制与 `table.ts` `cellOnly` 由「仅单元格」扩展到「表格内任意嵌套选中」，只高亮目标子元素。
+- 证据：canvas 全量 784/784（新增 `nested-elements.spec.ts` 复现用例，修复前失败）；`memory:check` 通过。
+
+### 2026-12-19 22:10 (subq)
+- 图层 AI 提示词复制补齐表格单元格：单元格中间节点没有 element，原按钮条件直接跳过；现单元格 id 优先、缺 id 回退路径 key，内容含「单元格 (行,列)」与可读路径。复制按钮提示由原生 title 改为 data-tip，`.layer-panel` 接入 JS fixed 浮层并关闭同处 CSS 气泡。
+- 按 owner 澄清，「抽屉」实为 Tip：悬停直接展示提示词全文（动作名 + 多行内容），不另做抽屉；`.pd-hover-tip` 加 `white-space: pre-line`，data-tip 与剪贴板共用同一份内容。
+- 证据：canvas 783/783、canvas typecheck；`layer-prompt.spec.ts` 新增单元格复制、data-tip 多行内容与真实 shadow 浮层集成用例。
+
+### 2026-12-19 21:50 (codebuddy)
+- 新增图层 AI 提示词复制：左栏「图层」选中行行内按钮，复制模板名称 / 图层 ID / 图层名称（嵌套附可读路径），模板名取页面名回退 `document.title`；三语 i18n 与样式派生已补齐。
+- 证据：canvas 780/780、core 2022/2022、i18n:check 1000 键、真实 Chrome 点击与剪贴板校验通过；`test:tokens` 仍为存量 17 处基线漂移，本次未新增裸值。
+
 ### 2026-12-19 21:30 (codex)
 - 修复图层面板点击表格单元格无选中效果：`resolveElementPath` 只解析元素节点，改为新增 core `resolveTableCellPath` 解析以 `cell` 结尾的路径；store 接受单元格路径并同步单格 `tableSelection`；渲染层通过 `selectedTableCell` 抑制父表格 `.selected`、行徽标、列宽手柄及图层父行 active，仅高亮目标单元格。
 - 证据：`packages/core/src/designer/element-path.ts:102`、`packages/canvas/src/core/store.ts:342`、`packages/canvas/src/shell/{elements,table,panels}.ts`；core 2022/2022、canvas 774/774、canvas typecheck 与 build 全绿、`npm run test:table-compat` A1–A7 全绿；Chromium 实测 `sampling-form-nested` 的 `category-top-table` 单元格 (1,2)/(1,4) 仅目标 td 2px 蓝框，父表格无 `.selected`/行徽标/列宽手柄，子 `div` 未选中且图层仅单元格行 active。

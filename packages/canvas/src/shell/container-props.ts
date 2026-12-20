@@ -1,7 +1,7 @@
 // 容器属性共享组：div / cell / 表格单元格统一的数据作用域、循环预览与子元素列表。
 // 绑定语义按类型分工（div 数组循环、cell 继承对象作用域、表格单元格为所在行数据），
 // 但 UI 与读写入口只有这一套，避免三类容器各写一遍。
-import { DEFAULT_DEMO_DATA, resolveContainerScope } from '@worm-print-platform/core/designer'
+import { DEFAULT_DEMO_DATA, resolveContainerScope, resolveTableRowDataRoot } from '@worm-print-platform/core/designer'
 import type { ContainerScopeResolution, RuntimeElement, TableSelection } from '@worm-print-platform/core/designer'
 import type { ElementPath } from '@worm-print-platform/core'
 import { h } from '../core/h'
@@ -183,15 +183,9 @@ export function containerChildrenGroup(ctx: ShellCtx, adapter: ContainerChildren
   ])
 }
 
-/** 表格单元格的预览数据根：数据/网格行取列表首条记录，其余行取整份设计数据。 */
+/** 表格单元格的预览数据根：数据/网格行取列表首条记录（含全路径上下文），其余行取整份设计数据。 */
 function tableRowDataRoot(ctx: ShellCtx, table: RuntimeElement, selection: TableSelection): Record<string, unknown> {
-  const root = designDataRoot(ctx)
-  const dataSource = typeof table.options.dataSource === 'string' ? table.options.dataSource.trim() : ''
-  const rowType = table.options.tableRows?.[selection.r1]?.type
-  if (!dataSource || (rowType !== 'data' && rowType !== 'grid')) return root
-  const list = root[dataSource]
-  const first = Array.isArray(list) ? list[0] : undefined
-  return first && typeof first === 'object' && !Array.isArray(first) ? first as Record<string, unknown> : root
+  return resolveTableRowDataRoot(table, selection.r1, designDataRoot(ctx))
 }
 
 /** 表格单元格：数据组 + 子元素组（表格单元格不新增布局字段，排布由子 div 承担）。 */

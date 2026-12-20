@@ -237,9 +237,10 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
           gateItem(ctx, 'ps-width',
             (type === 'text' || type === 'checkboxLabel') && o.autoWidth === true
               ? autoWidthWField(ctx, o, type, patch, FACTORY)
-              : numField(ctx, `W${tr(ctx, 'propertyPanel.k329')}`, o.width, v => patch({ width: v }), { min: 4, warnOnOverflow: tr(ctx, 'propertyPanel.k368') })),
-          gateItem(ctx, 'ps-height', numField(ctx, `H${tr(ctx, 'propertyPanel.k329')}`, o.height, v => patch({ height: v }), { min: 4, warnOnOverflow: tr(ctx, 'propertyPanel.k368') })),
+              : numField(ctx, `W${tr(ctx, 'propertyPanel.k329')}`, o.width, v => patch({ width: v }), { min: type === 'div' ? 0 : 4, warnOnOverflow: tr(ctx, 'propertyPanel.k368') })),
+          gateItem(ctx, 'ps-height', numField(ctx, `H${tr(ctx, 'propertyPanel.k329')}`, o.height, v => patch({ height: v }), { min: type === 'div' ? 0 : 4, warnOnOverflow: tr(ctx, 'propertyPanel.k368') })),
         ]),
+        type === 'div' ? h('p', { class: 'pd-hint', text: tr(ctx, 'containerProps.autoSizeHint') }) : '',
         h('h3', { class: 'pd-divider', text: tr(ctx, 'propertyPanel.k186') }),
         h('div', { class: 'margin-grid' }, [
           gateItem(ctx, 'ps-margin-top', numField(ctx, tr(ctx, 'propertyPanel.k187'), o.marginTop, v => patch({ marginTop: v === 0 ? undefined : v }), {}, reset('marginTop', 'ps-margin-top'))),

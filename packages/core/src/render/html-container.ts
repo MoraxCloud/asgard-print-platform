@@ -4,7 +4,7 @@
 
 import type { ElementOptions } from '../designer/types.js'
 import type { TemplateElement } from './types.js'
-import { getByPath } from '../utils.js'
+import { buildLoopItemContext, resolveDataSource } from './data-source.js'
 import { resolveElementBorder, elementBorderSideMm, ELEMENT_BORDER_SIDES, type ElementBordersCss } from './element-border.js'
 
 function borderCssString(borders: ElementBordersCss | null | undefined): string {
@@ -295,9 +295,7 @@ export interface BoundDivRow {
 }
 
 function divItemContext(key: string | undefined, data: Record<string, any>, item: any): Record<string, any> {
-  const isObj = item !== null && typeof item === 'object' && !Array.isArray(item)
-  if (isObj) return key ? { ...data, ...item, [key]: item } : { ...data, ...item }
-  return key ? { ...data, [key]: item, $item: item } : { ...data, $item: item }
+  return buildLoopItemContext(data, key, item)
 }
 
 function measureLogicalItemSize(elements: TemplateElement[]): { width: number; height: number } {
@@ -365,13 +363,13 @@ export function bindDivElement(
   const items: BoundDivItem[] = []
 
   if (key) {
-    const raw = key.includes('.') ? getByPath(data, key) : data[key]
-    if (raw === undefined) {
+    const resolved = resolveDataSource(key, data)
+    if (!resolved.found) {
       diagnostics.push('div.data-source-missing')
-    } else if (!Array.isArray(raw)) {
+    } else if (!Array.isArray(resolved.value)) {
       diagnostics.push('div.data-source-invalid')
     } else {
-      raw.forEach((entry, index) => {
+      resolved.value.forEach((entry, index) => {
         const itemCtx = divItemContext(key, data, entry)
         const elements = template.map(child => bindChild(child, itemCtx, baseUrl))
         const size = measureLogicalItemSize(elements)

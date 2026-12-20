@@ -267,7 +267,7 @@
                     "options": {
                       "left": 0,
                       "top": 0,
-                      "width": 0,
+                      "width": 75.47,
                       "height": 0,
                       "direction": "column",
                       "columns": 0,
@@ -284,7 +284,7 @@
                           "options": {
                             "left": 0,
                             "top": 0,
-                            "width": 0,
+                            "width": 73.87,
                             "height": 0,
                             "dataSource": "animalTypesRow1",
                             "direction": "row",
@@ -302,7 +302,7 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.5,
+                                  "width": 14.37,
                                   "height": 5,
                                   "childLayout": "flow",
                                   "direction": "row",
@@ -317,7 +317,7 @@
                                       "options": {
                                         "left": 0,
                                         "top": 0,
-                                        "width": 14.5,
+                                        "width": 14.37,
                                         "height": 5,
                                         "formatter": "{name}",
                                         "fontSize": 9,
@@ -351,7 +351,7 @@
                           "options": {
                             "left": 0,
                             "top": 0,
-                            "width": 0,
+                            "width": 73.87,
                             "height": 0,
                             "dataSource": "animalTypesRow2",
                             "direction": "row",
@@ -369,7 +369,7 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.5,
+                                  "width": 14.37,
                                   "height": 5,
                                   "childLayout": "flow",
                                   "direction": "row",
@@ -384,7 +384,7 @@
                                       "options": {
                                         "left": 0,
                                         "top": 0,
-                                        "width": 14.5,
+                                        "width": 14.37,
                                         "height": 5,
                                         "formatter": "{name}",
                                         "fontSize": 9,
@@ -418,7 +418,7 @@
                           "options": {
                             "left": 0,
                             "top": 0,
-                            "width": 0,
+                            "width": 73.87,
                             "height": 0,
                             "dataSource": "animalTypesRow3",
                             "direction": "row",
@@ -436,7 +436,7 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.5,
+                                  "width": 14.37,
                                   "height": 5,
                                   "childLayout": "flow",
                                   "direction": "row",
@@ -451,7 +451,7 @@
                                       "options": {
                                         "left": 0,
                                         "top": 0,
-                                        "width": 14.5,
+                                        "width": 14.37,
                                         "height": 5,
                                         "formatter": "{name}",
                                         "fontSize": 9,
@@ -485,7 +485,7 @@
                           "options": {
                             "left": 0,
                             "top": 0,
-                            "width": 0,
+                            "width": 73.87,
                             "height": 0,
                             "dataSource": "animalTypesRow4",
                             "direction": "row",
@@ -503,7 +503,7 @@
                                 "options": {
                                   "left": 0,
                                   "top": 0,
-                                  "width": 14.5,
+                                  "width": 14.37,
                                   "height": 5,
                                   "childLayout": "flow",
                                   "direction": "row",
@@ -518,7 +518,7 @@
                                       "options": {
                                         "left": 0,
                                         "top": 0,
-                                        "width": 14.5,
+                                        "width": 14.37,
                                         "height": 5,
                                         "formatter": "{name}",
                                         "fontSize": 9,

@@ -3,7 +3,10 @@
 // 每项由 core 的绑定注册表声明（getElementBindings / getTableCellBindings），
 // 输入框双击打开表达式编辑器，写回统一走 parsePath → 路径末段赋值（与 Vue 3 轨同实现）。
 import { tr } from './controls.js'
-import { getElementBindings, getTableCellBindings, syncGridRows } from '@worm-print-platform/core/designer'
+import {
+  getElementBindings, getTableCellBindings, syncGridRows,
+  formatDataSourceDisplay, normalizeDataSourceValue, dataSourceFieldPath,
+} from '@worm-print-platform/core/designer'
 import type { BindingDescriptor, RuntimeElement } from '@worm-print-platform/core/designer'
 import { h, render } from '../core/h'
 import type { El } from '../core/h'
@@ -68,7 +71,11 @@ export function bindingDescriptorsFor(ctx: ShellCtx, el: RuntimeElement): Bindin
   if (el.printElementType.type === 'table' && s.tableSelection?.elementId === el.id) {
     const { r1, c1 } = s.tableSelection
     const row = (el.options.tableRows ?? [])[r1]
-    if (row) return getTableCellBindings(row.type, r1, c1, el.options.dataSource ?? el.options.fields?.[0]?.dataSource, el.options.tableGridPrefixColumns)
+    const rawListField = el.options.dataSource ?? el.options.fields?.[0]?.dataSource
+    const listField = typeof rawListField === 'string'
+      ? (dataSourceFieldPath(rawListField) ?? rawListField)
+      : rawListField
+    if (row) return getTableCellBindings(row.type, r1, c1, listField, el.options.tableGridPrefixColumns)
   }
   return getElementBindings(el)
 }
@@ -136,10 +143,16 @@ export function bindingGroup(ctx: ShellCtx, el: RuntimeElement): El | '' {
   const descriptors = bindingDescriptorsFor(ctx, el)
   // 无任何绑定项（如 cell 只继承作用域）时不出空「内容」分组
   if (descriptors.length === 0 && el.printElementType.type !== 'image') return ''
+  const displayValue = (d: BindingDescriptor): string => {
+    const raw = readBindingValue(el, d.targetPath)
+    return d.dataSourcePath ? formatDataSourceDisplay(raw) : raw
+  }
+  const commitValue = (d: BindingDescriptor, raw: string): string =>
+    d.dataSourcePath ? normalizeDataSourceValue(raw) : raw
   const openEditor = (d: BindingDescriptor) => ctx.fire('open-expression', {
     elementId: el.id,
     targetPath: d.targetPath,
-    value: readBindingValue(el, d.targetPath),
+    value: displayValue(d),
   })
 
   // Vue 3 轨的「内容」分组把 BindingControl 列表直接放进 .group-content（没有 form.pd-form 壳）
@@ -150,10 +163,10 @@ export function bindingGroup(ctx: ShellCtx, el: RuntimeElement): El | '' {
         class: 'pd-input',
         type: 'text',
         dataset: { focusKey: `bind:${d.targetPath}` },
-        value: readBindingValue(el, d.targetPath),
+        value: displayValue(d),
         placeholder: d.placeholder || tr(ctx, 'binding.k10'),
         // Vue 3 轨用 @input 实时写回；本包整体重绘会打断输入，改为 change（提交时机不同，结果一致）
-        onChange: (ev: Event) => writeBindingValue(ctx.store, el, d.targetPath, (ev.target as HTMLInputElement).value),
+        onChange: (ev: Event) => writeBindingValue(ctx.store, el, d.targetPath, commitValue(d, (ev.target as HTMLInputElement).value)),
         onDblclick: () => openEditor(d),
       }),
       undefined,

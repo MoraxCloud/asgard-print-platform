@@ -44,12 +44,13 @@ import {
   canMergeReason, cellFitCapMm, cellFitWidthMm, cellImageBoxMm, clampResizedColumnWidth, cropStyleDeclarations, deleteCol, deleteRow,
   gridEditError, gridReplacesContent, previewGridRows, syncGridRows,
   evaluateTemplate, findMainCell, insertCol, insertRow, layoutBarcodeSize, mergeCells, normalizeSelection,
-  resolveBarcodeDesignValue, resolveCellBorderCss, resolveCellTextFit,
+  resolveBarcodeDesignValue, resolveCellBorderCss, resolveCellTextFit, resolveDataSource,
   resolveShrinkMinFontSize, setRowTypeRange, splitCells, syncTableElementSize,
 } from '@worm-print-platform/core/designer'
 import { resolveCanvasFontFamily } from '@worm-print-platform/core'
 import type { PrintFontDeclaration } from '@worm-print-platform/core'
 import type { DesignerStore } from '../core/store'
+import { resolveInheritedNestedBox, resolveTableCellPadding } from '../core/nested-box'
 import { SVG_NS_CONST, h } from '../core/h'
 import type { El } from '../core/h'
 
@@ -152,7 +153,10 @@ function makeCtx(
   if (!real) return null
   const options = el.options
   const selected = store.selectedIds.has(el.id)
-  const cellOnly = store.selectedTableCell?.tableId === el.id
+  // 单元格本身或单元格内更深层子元素被选中时，表格根只作为上下文，不展示整表选中控件
+  const nestedInTable = store.nestedSelection !== null
+    && store.nestedSelection.rootId === el.id && store.nestedSelection.steps.length > 0
+  const cellOnly = store.selectedTableCell?.tableId === el.id || nestedInTable
   return {
     store, fire, el, real, options,
     rows: options.tableRows ?? [],
@@ -201,7 +205,10 @@ function badgeHeightMm(ctx: TableCtx, ri: number): number {
  */
 function demoList(ctx: TableCtx): Record<string, any>[] | undefined {
   const ds = ctx.options.dataSource
-  if (ds) return Array.isArray(DEFAULT_DEMO_DATA[ds]) ? DEFAULT_DEMO_DATA[ds] as Record<string, any>[] : undefined
+  if (ds) {
+    const resolved = resolveDataSource(ds, DEFAULT_DEMO_DATA)
+    return Array.isArray(resolved.value) ? resolved.value as Record<string, any>[] : undefined
+  }
   for (const v of Object.values(DEFAULT_DEMO_DATA)) {
     if (Array.isArray(v)) return v as Record<string, any>[]
   }
@@ -480,20 +487,32 @@ function applySelection(ctx: TableCtx, a: { r: number; c: number }, b: { r: numb
 
 /** 单元格内嵌套子元素：坐标相对单元格内容盒，路径 = 表格路径 + cell[r,c] + children[id] */
 function cellNestedChildren(
+  ctx: TableCtx,
   row: TableRow,
   ri: number,
   ci: number,
   cell: TableCell,
   path?: ElementPath,
-  renderNested?: (element: RuntimeElement, path: ElementPath) => unknown,
+  renderNested?: (element: RuntimeElement, path: ElementPath, slot?: { left: number; top: number; width: number; height: number }) => unknown,
 ): unknown[] {
   if (!path || !renderNested || row.type === 'grid' || !Array.isArray(cell.children)) return []
+  const defaultPadding = ctx.options.tableDefaultPadding ?? 1
+  const cellPadding = resolveTableCellPadding(cell as unknown as Record<string, unknown>, defaultPadding)
   const nodes = cell.children.flatMap((child) => {
     if (!child.id) return []
-    const node = renderNested(child as RuntimeElement, {
+    const runtimeChild = child as RuntimeElement
+    // 第一级布局容器：宽/高 0 时继承单元格内容盒，避免设计态显示成 0×0 不可见
+    const slot = String(runtimeChild.printElementType?.type ?? '') === 'div'
+      ? resolveInheritedNestedBox(runtimeChild.options, {
+        contentWidth: cellBoxWidthMm(ctx, ci, cell),
+        contentHeight: cellCapMm(ctx, ri, cell),
+        padding: cellPadding,
+      })
+      : undefined
+    const node = renderNested(runtimeChild, {
       rootId: path.rootId,
       steps: [...path.steps, { relation: 'cell', row: ri, column: ci }, { relation: 'children', id: child.id }],
-    })
+    }, slot)
     return [h('div', { style: { pointerEvents: 'auto' } }, [node])]
   })
   if (nodes.length === 0) return []
@@ -926,7 +945,7 @@ export function renderTable(
   designData?: readonly Record<string, unknown>[],
   fonts?: readonly PrintFontDeclaration[],
   path?: ElementPath,
-  renderNested?: (element: RuntimeElement, path: ElementPath) => unknown,
+  renderNested?: (element: RuntimeElement, path: ElementPath, slot?: { left: number; top: number; width: number; height: number }) => unknown,
 ): El {
   const ctx = makeCtx(store, fire, el, designData, fonts)
   if (!ctx) return h('div', { class: 'print-table' })
@@ -952,7 +971,7 @@ export function renderTable(
             onContextmenu: (ev: Event) => openCellMenu(ctx, ri, ci, ev as MouseEvent),
           }, [
             cellContent(ctx, row, ri, ci, cell),
-            ...cellNestedChildren(row, ri, ci, cell, path, renderNested),
+            ...cellNestedChildren(ctx, row, ri, ci, cell, path, renderNested),
           ]))
           .filter(Boolean)))),
     ]),

@@ -24,6 +24,7 @@ import {
   resolveCheckboxLabelLayout,
   resolveCheckboxSvgSpec,
   resolveContainerScope,
+  resolveTableRowDataRoot,
   resolveDesignChecked,
   CHECKBOX_LABEL_DEFAULT_VERTICAL_ALIGN,
 } from '@worm-print-platform/core/designer'
@@ -517,13 +518,17 @@ function nestedChildGroups(el: RuntimeElement): Array<{ relation: 'children'; li
   return Array.isArray(list) ? [{ relation: 'children', list: list as RuntimeElement[] }] : []
 }
 
-/** 设计态容器槽位：子元素在父容器内容盒内、经 core 排布算法算出的本地坐标（mm） */
-interface DesignSlot {
-  element: RuntimeElement
+/** 设计态几何盒（mm）：本地坐标 + 尺寸 */
+interface DesignBox {
   left: number
   top: number
   width: number
   height: number
+}
+
+/** 设计态容器槽位：子元素在父容器内容盒内、经 core 排布算法算出的本地坐标（mm） */
+interface DesignSlot extends DesignBox {
+  element: RuntimeElement
 }
 
 const designNum = (v: unknown, fallback: number): number =>
@@ -672,17 +677,22 @@ function previewLoopChildren(ctx: ShellCtx, el: RuntimeElement, path: ElementPat
   if (String(el.printElementType?.type ?? '') !== 'div') return list
   const index = ctx.state.containerPreviewIndex?.get(el.id)
   if (index === undefined) return list
+  const designRoot = ctx.host.designData?.[0] ?? DEFAULT_DEMO_DATA
+  const rootEl = (ctx.store.templateData.elements as RuntimeElement[]).find(e => e.id === path.rootId)
+  const firstStep = path.steps[0]
+  const rootData = rootEl && firstStep?.relation === 'cell'
+    && String(rootEl.printElementType?.type ?? '') === 'table'
+    ? resolveTableRowDataRoot(rootEl, firstStep.row, designRoot)
+    : designRoot
   const resolution = resolveContainerScope(
     { elements: ctx.store.templateData.elements as RuntimeElement[] },
     path,
-    ctx.host.designData?.[0] ?? DEFAULT_DEMO_DATA,
+    rootData,
     id => ctx.state.containerPreviewIndex?.get(id) ?? 0,
   )
   const array = resolution.ownSource?.value
   if (!Array.isArray(array) || array.length === 0) return list
-  const record = array[Math.min(index, array.length - 1)]
-  const data = record && typeof record === 'object' && !Array.isArray(record) ? record as Record<string, unknown> : {}
-  return list.map(child => bindPreviewSubtree(child, data))
+  return list.map(child => bindPreviewSubtree(child, resolution.scope))
 }
 
 export function renderDesignElement(
@@ -692,11 +702,13 @@ export function renderDesignElement(
   path?: ElementPath,
   display?: string,
   hideSelection = false,
-  slot?: DesignSlot,
+  slot?: DesignBox,
 ) {
   const s = ctx.store
-  // 单元格级选中时根元素仍在 selectedIds 里维持上下文，但画布不展示父级表格/容器的选中外观。
-  const rootSuppressed = !!s.selectedTableCell && path?.steps.length === 0 && s.nestedSelection?.rootId === el.id
+  // 单元格或单元格内更深层子元素被选中时根元素仍在 selectedIds 里维持上下文，但画布不展示父级表格的选中外观。
+  const nestedInRoot = s.nestedSelection !== null && s.nestedSelection.rootId === el.id && s.nestedSelection.steps.length > 0
+  const rootSuppressed = path?.steps.length === 0 && nestedInRoot
+    && (!!s.selectedTableCell || el.printElementType?.type === 'table')
   const selected = !hideSelection && s.selectedIds.has(el.id) && !rootSuppressed
   const previewed = s.previewIds.has(el.id)
   const designData = ctx.host.designData?.[0] ?? DEFAULT_DEMO_DATA
@@ -735,7 +747,7 @@ export function renderDesignElement(
   const interactivePathKey = isStaticPreview ? undefined : pathKey
   const domPathKey = isDynamicPreview ? undefined : pathKey
   const renderNested = path && display !== undefined
-    ? (element: RuntimeElement, childPath: ElementPath, childSlot?: DesignSlot) => {
+    ? (element: RuntimeElement, childPath: ElementPath, childSlot?: DesignBox) => {
       const steps = childPath.steps.slice(path.steps.length)
       const childDisplay = steps.reduce(appendDisplayStep, display)
       return renderDesignElement(ctx, element, true, childPath, childDisplay, hideSelection, childSlot)
