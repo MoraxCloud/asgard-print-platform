@@ -132,6 +132,70 @@ export function resolveElementPathAddress<E extends NestedElementLike>(template:
   return index < 0 ? undefined : { siblings, index }
 }
 
+export function parentElementPath(path: ElementPath): ElementPath | null {
+  if (path.steps.length === 0) return null
+  return { rootId: path.rootId, steps: path.steps.slice(0, -1) }
+}
+
+export function isDirectChildElementPath(scope: ElementPath, candidate: ElementPath): boolean {
+  if (scope.rootId !== candidate.rootId) return false
+  if (candidate.steps.length !== scope.steps.length + 1) return false
+  if (!isElementPathPrefix(scope, candidate)) return false
+  return candidate.steps[candidate.steps.length - 1]?.relation === 'children'
+}
+
+export function appendChildElementPath(scope: ElementPath, childId: string): ElementPath {
+  return { rootId: scope.rootId, steps: [...scope.steps, { relation: 'children', id: childId }] }
+}
+
+export function resolveScopeDirectChildren<E extends NestedElementLike>(
+  template: TemplateInput<E>,
+  scope: ElementPath,
+): Array<{ element: E; path: ElementPath }> {
+  const last = scope.steps[scope.steps.length - 1]
+  let list: unknown
+  if (last?.relation === 'cell') {
+    const hit = resolveTableCellPath(template, scope)
+    list = hit?.cell.children
+  } else {
+    const el = resolveElementPath(template, scope)
+    list = el && isRecord(el.options) ? el.options.children : undefined
+  }
+  if (!Array.isArray(list)) return []
+  const out: Array<{ element: E; path: ElementPath }> = []
+  for (const item of list) {
+    if (!isRecord(item) || typeof item.id !== 'string' || item.id.length === 0) continue
+    out.push({ element: item as unknown as E, path: appendChildElementPath(scope, item.id) })
+  }
+  return out
+}
+
+export function resolveScopeTarget<E extends NestedElementLike>(
+  template: TemplateInput<E>,
+  scope: ElementPath,
+): { kind: 'element' | 'cell'; element?: E; cell?: Record<string, unknown> } | undefined {
+  const last = scope.steps[scope.steps.length - 1]
+  if (last?.relation === 'cell') {
+    const hit = resolveTableCellPath(template, scope)
+    return hit ? { kind: 'cell', cell: hit.cell } : undefined
+  }
+  const element = resolveElementPath(template, scope)
+  if (!element || elementType(element) === 'table') return undefined
+  return { kind: 'element', element }
+}
+
+export function resolveValidScopePath<E extends NestedElementLike>(
+  template: TemplateInput<E>,
+  scope: ElementPath,
+): ElementPath | null {
+  let current: ElementPath | null = scope
+  while (current) {
+    if (resolveScopeTarget(template, current)) return current
+    current = parentElementPath(current)
+  }
+  return null
+}
+
 export const STRUCTURE_OPTION_FIELDS = ['tableRows', 'children'] as const
 export type StructureOptionField = (typeof STRUCTURE_OPTION_FIELDS)[number]
 export function isStructureOptionField(key: string): key is StructureOptionField {
