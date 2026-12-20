@@ -94,6 +94,11 @@ function parseThemeConfig(value: string): PrintDesignerThemeConfig | undefined {
  * 必须用 fixed 浮层（与 Vue 3 轨的 useHoverTip 消费方一一对应）。
  */
 const HOVER_TIP_CONTAINERS = '.page-tabs, .field-tree-panel, .layer-panel, .pd-dialog-overlay'
+const PROPERTY_HELP_TIP_SELECTOR = '.pd-help[data-tip]'
+
+function isFixedPropertyHelpTip(tip: HTMLElement | null): tip is HTMLElement {
+  return !!tip && tip.matches(PROPERTY_HELP_TIP_SELECTOR) && !!tip.closest('.property-panel')
+}
 
 /** Ctrl/⌘ 组合键白名单：不在表内的组合键不拦截浏览器默认行为（与 Vue 3 轨 useKeyboard 一致） */
 const HANDLED_CTRL_KEYS = new Set(['z', 'y', 'a', 'c', 'x', 'v', 'd', 'g', '1', 'l', 'r', 'e', 't', 'b', '0'])
@@ -2613,7 +2618,7 @@ export class PrintDesignerElement extends HTMLElement {
     const onOver = (ev: Event) => {
       const el = (ev as MouseEvent).target as HTMLElement | null
       const tip = el?.closest?.('[data-tip]') as HTMLElement | null
-      if (!tip || !tip.closest(HOVER_TIP_CONTAINERS)) return
+      if (!tip || (!tip.closest(HOVER_TIP_CONTAINERS) && !isFixedPropertyHelpTip(tip))) return
       if (this.hoverTipTimer) clearTimeout(this.hoverTipTimer)
       this.hoverTipTimer = setTimeout(() => this.showHoverTip(tip), 300)
     }
@@ -2625,11 +2630,29 @@ export class PrintDesignerElement extends HTMLElement {
       if ((e.relatedTarget as HTMLElement | null)?.closest?.('[data-tip]') === tip) return
       this.hideHoverTip()
     }
+    const onFocusIn = (ev: Event) => {
+      const tip = ((ev as FocusEvent).target as HTMLElement | null)?.closest?.('[data-tip]') as HTMLElement | null
+      if (!isFixedPropertyHelpTip(tip)) return
+      if (this.hoverTipTimer) {
+        clearTimeout(this.hoverTipTimer)
+        this.hoverTipTimer = null
+      }
+      this.showHoverTip(tip)
+    }
+    const onFocusOut = (ev: Event) => {
+      const e = ev as FocusEvent
+      const tip = (e.target as HTMLElement | null)?.closest?.('[data-tip]') as HTMLElement | null
+      if (!isFixedPropertyHelpTip(tip)) return
+      if ((e.relatedTarget as HTMLElement | null)?.closest?.('[data-tip]') === tip) return
+      this.hideHoverTip()
+    }
     this.on(window, 'mousemove', onMove as EventListener)
     this.on(window, 'mouseup', onUp as EventListener)
     this.on(this, 'pointerdown', onOutsideDown as EventListener)
     this.on(this.root, 'mouseover', onOver)
     this.on(this.root, 'mouseout', onOut)
+    this.on(this.root, 'focusin', onFocusIn)
+    this.on(this.root, 'focusout', onFocusOut)
   }
 
   private showHoverTip(el: HTMLElement) {
@@ -2637,18 +2660,52 @@ export class PrintDesignerElement extends HTMLElement {
     if (!text) return
     this.hideHoverTip()
     const rect = el.getBoundingClientRect()
+    // 属性台字段说明：浮层最大宽度不超过属性台本身，避免长说明横向铺满整个画布。
+    const panel = isFixedPropertyHelpTip(el) ? el.closest<HTMLElement>('.property-panel') : null
+    const panelRect = panel?.getBoundingClientRect()
+    const panelWidth = panelRect && panelRect.width > 0 ? panelRect.width : 0
+    const edge = 8
+    const tipMaxWidth = panelWidth > 0
+      ? Math.min(panelWidth, window.innerWidth - edge * 2)
+      : undefined
     // 与 Vue 3 轨同口径：先按目标中心摆放，量出浮层实宽后再夹回视口（长字段名会宽过侧栏）
     const center = rect.left + rect.width / 2
     this.hoverTipEl = render(h('div', {
       class: 'pd-hover-tip',
-      style: { left: `${center}px`, top: `${rect.bottom + 6}px` },
+      style: {
+        left: `${center}px`,
+        top: `${rect.bottom + 6}px`,
+        ...(tipMaxWidth ? { maxWidth: `${tipMaxWidth}px` } : {}),
+      },
       text,
     }), this.root) as HTMLElement
     const half = this.hoverTipEl.offsetWidth / 2
     if (!half) return
-    const min = half + 8
-    const max = Math.max(window.innerWidth - half - 8, min)
+    let min = half + edge
+    let max = Math.max(window.innerWidth - half - edge, min)
+    if (panelRect && panelWidth > 0) {
+      const panelMin = panelRect.left + half
+      const panelMax = panelRect.right - half
+      if (panelMin <= panelMax) {
+        // 与视口约束取交集；属性台贴视口右缘放不下整个宽度时，回退到最靠属性台的视口边界
+        if (panelMin > max) min = max
+        else if (panelMax < min) max = min
+        else {
+          min = Math.max(min, panelMin)
+          max = Math.min(max, panelMax)
+        }
+      }
+    }
     this.hoverTipEl.style.left = `${Math.min(Math.max(center, min), max)}px`
+    const height = this.hoverTipEl.offsetHeight
+    const gap = 6
+    const below = rect.bottom + gap
+    const above = rect.top - height - gap
+    const maxTop = Math.max(edge, window.innerHeight - height - edge)
+    const top = below + height <= window.innerHeight - edge
+      ? below
+      : (above >= edge ? above : Math.min(below, maxTop))
+    this.hoverTipEl.style.top = `${Math.max(edge, Math.min(top, maxTop))}px`
   }
 
   private hideHoverTip() {

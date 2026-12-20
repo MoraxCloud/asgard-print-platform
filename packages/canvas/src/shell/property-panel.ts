@@ -599,46 +599,46 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         selectField(ctx, tr(ctx, 'containerProps.paginationMode'), pagMode, [
           { value: 'fixed', label: tr(ctx, 'containerProps.fixedBox') },
           { value: 'dynamic', label: tr(ctx, 'containerProps.dynamicPage') },
-        ], v => patch({ paginationMode: v === 'dynamic' ? 'dynamic' : 'fixed' })),
+        ], v => patch({ paginationMode: v === 'dynamic' ? 'dynamic' : 'fixed' }), tr(ctx, 'propertyTips.dc-pagination-mode')),
         selectField(ctx, tr(ctx, 'containerProps.direction'), dir, [
           { value: 'row', label: tr(ctx, 'containerProps.dirRow') },
           { value: 'column', label: tr(ctx, 'containerProps.dirColumn') },
-        ], v => patch({ direction: v === 'column' ? 'column' : 'row' })),
-        dir === 'row' ? field(tr(ctx, 'containerProps.columns'), stepper({
+        ], v => patch({ direction: v === 'column' ? 'column' : 'row' }), tr(ctx, 'propertyTips.dc-direction')),
+        dir === 'row' ? fieldHelp(tr(ctx, 'containerProps.columns'), stepper({
           value: cols, min: 0, max: 12,
           onCommit: v => patch({ columns: Math.max(0, Math.floor(v)) }),
-        })) : '',
-        field(tr(ctx, 'containerProps.gapX'), stepper({
+        }), tr(ctx, 'propertyTips.dc-columns')) : '',
+        fieldHelp(tr(ctx, 'containerProps.gapX'), stepper({
           value: typeof o.gapX === 'number' ? o.gapX : 1, min: 0, max: 50, step: 0.5,
           onCommit: v => patch({ gapX: Math.max(0, v) }),
-        })),
-        field(tr(ctx, 'containerProps.gapY'), stepper({
+        }), tr(ctx, 'propertyTips.dc-gap-x')),
+        fieldHelp(tr(ctx, 'containerProps.gapY'), stepper({
           value: typeof o.gapY === 'number' ? o.gapY : 0, min: 0, max: 50, step: 0.5,
           onCommit: v => patch({ gapY: Math.max(0, v) }),
-        })),
-        dir === 'row' && cols === 0 ? switchField(ctx, tr(ctx, 'containerProps.wrap'), o.wrap !== false, v => patch({ wrap: v })) : '',
-        dir === 'row' && cols > 0 ? switchField(ctx, tr(ctx, 'containerProps.autoSpan'), o.autoSpan === true, v => patch({ autoSpan: v })) : '',
-        dir === 'row' && cols > 0 && o.autoSpan === true ? field(tr(ctx, 'containerProps.maxSpan'), stepper({
+        }), tr(ctx, 'propertyTips.dc-gap-y')),
+        dir === 'row' && cols === 0 ? switchField(ctx, tr(ctx, 'containerProps.wrap'), o.wrap !== false, v => patch({ wrap: v }), undefined, tr(ctx, 'propertyTips.dc-wrap')) : '',
+        dir === 'row' && cols > 0 ? switchField(ctx, tr(ctx, 'containerProps.autoSpan'), o.autoSpan === true, v => patch({ autoSpan: v }), undefined, tr(ctx, 'propertyTips.dc-auto-span')) : '',
+        dir === 'row' && cols > 0 && o.autoSpan === true ? fieldHelp(tr(ctx, 'containerProps.maxSpan'), stepper({
           value: typeof o.maxSpan === 'number' ? o.maxSpan : 2, min: 1, max: cols,
           onCommit: v => patch({ maxSpan: Math.min(cols, Math.max(1, Math.floor(v))) }),
-        })) : '',
+        }), tr(ctx, 'propertyTips.dc-max-span')) : '',
         // 数据源不在此处：统一由绑定注册表驱动「内容」分组（div.bindings → options.dataSource）
-        pagMode === 'fixed' ? field(tr(ctx, 'containerProps.fixedColumns'), stepper({
+        pagMode === 'fixed' ? fieldHelp(tr(ctx, 'containerProps.fixedColumns'), stepper({
           value: typeof o.fixedColumns === 'number' ? o.fixedColumns : 0, min: 0, max: 20,
           onCommit: v => patch({ fixedColumns: Math.max(0, Math.floor(v)) }),
-        })) : '',
-        pagMode === 'fixed' ? field(tr(ctx, 'containerProps.fixedRows'), stepper({
+        }), tr(ctx, 'propertyTips.dc-fixed-columns')) : '',
+        pagMode === 'fixed' ? fieldHelp(tr(ctx, 'containerProps.fixedRows'), stepper({
           value: typeof o.fixedRows === 'number' ? o.fixedRows : 0, min: 0, max: 50,
           onCommit: v => patch({ fixedRows: Math.max(0, Math.floor(v)) }),
-        })) : '',
-        field(tr(ctx, 'containerProps.padding'), stepper({
+        }), tr(ctx, 'propertyTips.dc-fixed-rows')) : '',
+        fieldHelp(tr(ctx, 'containerProps.padding'), stepper({
           value: typeof o.padding === 'number' ? o.padding : 0, min: 0, max: 50, step: 0.5,
           onCommit: v => patch({ padding: Math.max(0, v) }),
-        })),
+        }), tr(ctx, 'propertyTips.dc-padding')),
         selectField(ctx, tr(ctx, 'containerProps.overflow'), overflowVal, [
           { value: 'hidden', label: tr(ctx, 'containerProps.overflowHidden') },
           { value: 'visible', label: tr(ctx, 'containerProps.overflowVisible') },
-        ], v => patch({ overflow: v === 'visible' ? 'visible' : 'hidden' })),
+        ], v => patch({ overflow: v === 'visible' ? 'visible' : 'hidden' }), tr(ctx, 'propertyTips.dc-overflow')),
       ].filter(Boolean)),
     ]))
     pendingContainerChildren = childrenGroup

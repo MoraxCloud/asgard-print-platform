@@ -521,6 +521,11 @@ textarea.pd-input {
   content: none;
 }
 
+/* 属性台帮助图标由 JS 固定浮层承接，避免被滚动面板上下边缘裁切。 */
+.property-panel .pd-help[data-tip]::after {
+  content: none;
+}
+
 /* 分节标题归属下方内容：属性台等表单里标题与其字段是一个板块，
    上方留白拉开板块间距，下方用负 margin 抵消 .pd-form 的 flex gap，只留 4px。
    （覆盖文件后半段紧凑块里的 .pd-divider 对称 margin；仅作用于表单直接子级，
