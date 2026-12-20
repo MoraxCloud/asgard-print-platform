@@ -1,0 +1,113 @@
+// 作用域舞台几何：直接子节点、内容盒（固定/表格/自动高度）、视图换算。
+import { describe, expect, it } from 'vitest'
+import type { ElementPath } from '@worm-print-platform/core'
+import { appendChildElementPath, elementPathKey, mmToPixels } from '@worm-print-platform/core'
+import type { RuntimeElement } from '@worm-print-platform/core/designer'
+import { DesignerStore } from '../store.js'
+
+function child(id: string, left: number, top: number, width: number, height: number): RuntimeElement {
+  return {
+    id,
+    type: 'text',
+    options: { left, top, width, height, formatter: id },
+    printElementType: { type: 'text' },
+  } as unknown as RuntimeElement
+}
+
+function tableStore(rowHeight: number, children: RuntimeElement[]) {
+  const store = new DesignerStore()
+  const table = {
+    id: 't1',
+    type: 'table',
+    options: {
+      left: 0,
+      top: 0,
+      width: 80,
+      height: 40,
+      tableColWidths: [40, 40],
+      tableRows: [{ id: 'r0', type: 'data', height: rowHeight, cells: [{ id: 'c0', children }] }],
+    },
+    printElementType: { type: 'table' },
+  } as unknown as RuntimeElement
+  store.templateData = { ...store.templateData, elements: [table] }
+  return store
+}
+
+function topCellStore(options: Record<string, unknown>, children: RuntimeElement[]) {
+  const store = new DesignerStore()
+  const cell = {
+    id: 'c1',
+    type: 'cell',
+    options: { left: 10, top: 10, width: 50, height: 30, children, ...options },
+    printElementType: { type: 'cell' },
+  } as unknown as RuntimeElement
+  store.templateData = { ...store.templateData, elements: [cell] }
+  return store
+}
+
+describe('作用域几何', () => {
+  it('固定 div 内容盒扣除 padding 且 autoHeight=false', () => {
+    const store = new DesignerStore()
+    const div = {
+      id: 'd1',
+      type: 'div',
+      options: {
+        left: 0, top: 0, width: 80, height: 40,
+        padding: 2, contentPaddingLeft: 10, contentPaddingRight: 5,
+        contentPaddingTop: 4, contentPaddingBottom: 6, children: [child('a', 1, 1, 10, 5)],
+      },
+      printElementType: { type: 'div' },
+    } as unknown as RuntimeElement
+    store.templateData = { ...store.templateData, elements: [div] }
+    const box = store.scopeContentBox({ rootId: 'd1', steps: [] })!
+    expect(box.width).toBeCloseTo(65, 5)
+    expect(box.height).toBeCloseTo(30, 5)
+    expect(box.padding).toEqual({ top: 4, right: 5, bottom: 6, left: 10 })
+    expect(box.autoHeight).toBe(false)
+  })
+
+  it('表格单元格按内容下边界撑高并 autoHeight=true', () => {
+    const store = tableStore(20, [child('a', 2, 10, 20, 20)])
+    const scope: ElementPath = { rootId: 't1', steps: [{ relation: 'cell', row: 0, column: 0 }] }
+    const box = store.scopeContentBox(scope)!
+    expect(box.autoHeight).toBe(true)
+    expect(box.height).toBeCloseTo(30, 5)
+    expect(box.width).toBeGreaterThan(0)
+  })
+
+  it('表格单元格子元素未超出时取行高下限（可用内容高 = 行高扣内边距）', () => {
+    const store = tableStore(20, [child('a', 2, 2, 20, 5)])
+    const scope: ElementPath = { rootId: 't1', steps: [{ relation: 'cell', row: 0, column: 0 }] }
+    expect(store.scopeContentBox(scope)!.height).toBeCloseTo(18, 5)
+  })
+
+  it('空表格单元格回落模型行高（可用内容高）', () => {
+    const store = tableStore(20, [])
+    const scope: ElementPath = { rootId: 't1', steps: [{ relation: 'cell', row: 0, column: 0 }] }
+    expect(store.scopeContentBox(scope)!.height).toBeCloseTo(18, 5)
+  })
+
+  it('height<=0 的继承哨兵按自动高度撑开', () => {
+    const store = topCellStore({ height: 0, childLayout: 'absolute' }, [child('a', 1, 2, 10, 8)])
+    const box = store.scopeContentBox({ rootId: 'c1', steps: [] })!
+    expect(box.autoHeight).toBe(true)
+    expect(box.height).toBeCloseTo(10, 5)
+  })
+
+  it('直接子节点只含当前作用域节点，路径写回不改动模板', () => {
+    const store = topCellStore({}, [child('a', 1, 1, 10, 5), child('b', 2, 2, 10, 5)])
+    const scope: ElementPath = { rootId: 'c1', steps: [] }
+    const before = JSON.stringify(store.templateData)
+    const children = store.scopeDirectChildren(scope)
+    expect(children.map(item => item.id)).toEqual(['a', 'b'])
+    const path = appendChildElementPath(scope, 'a')
+    expect(elementPathKey(path)).toContain('a')
+    expect(JSON.stringify(store.templateData)).toBe(before)
+  })
+
+  it('视图 px/mm 按缩放比例线性换算', () => {
+    const store = new DesignerStore()
+    expect(store.pxPerMmAtViewScale(100)).toBeCloseTo(mmToPixels(1), 8)
+    expect(store.pxPerMmAtViewScale(200)).toBeCloseTo(mmToPixels(1) * 2, 8)
+  })
+})

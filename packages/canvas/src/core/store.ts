@@ -14,7 +14,7 @@ import { createDefaultTemplate } from './default-template'
 import { resolveInheritedNestedBox, resolveTableCellPadding } from './nested-box'
 
 import { t } from '@worm-print-platform/core/i18n'
-import { resolveElementAutoWidthMm, resolveElementPath, resolveTableCellPath, resolveContainerPadding, stripRuntimeOptionFields, canPlaceContainerChild, elementPathKey, getAncestorContainerTypes, isElementPathPrefix, isStructureOptionField, type ContainerHost, type ElementPath } from '@worm-print-platform/core'
+import { resolveElementAutoWidthMm, resolveElementPath, resolveTableCellPath, resolveContainerPadding, stripRuntimeOptionFields, canPlaceContainerChild, elementPathKey, getAncestorContainerTypes, isElementPathPrefix, isStructureOptionField, resolveScopeDirectChildren, resolveScopeTarget, mmToPixels, type ContainerHost, type ElementPath } from '@worm-print-platform/core'
 
 /** 自动宽度投影（§5.3）：autoWidth 且内容非空时按 Core 结算写回 options.width；空内容/非自动跳过。 */
 function projectAutoWidth(el: RuntimeElement): void {
@@ -862,6 +862,78 @@ export class DesignerStore {
       contentHeight: Math.max(0, parentHeight - pad.top - pad.bottom),
       padding: pad,
     })
+  }
+
+  /** 作用域直接子节点（只含当前作用域的一层，顺序与模型一致） */
+  scopeDirectChildren(scope: ElementPath): RuntimeElement[] {
+    const template = { elements: this.templateData.elements as RuntimeElement[] }
+    return resolveScopeDirectChildren<RuntimeElement>(template, scope).map(entry => entry.element)
+  }
+
+  /**
+   * 作用域内容盒（mm）：宽高为子节点可用内容区，padding 为盒内边距。
+   * 固定容器扣除四边 padding；表格单元格与自动高度容器按子节点下边界撑开。
+   */
+  scopeContentBox(scope: ElementPath): {
+    width: number; height: number
+    padding: { top: number; right: number; bottom: number; left: number }
+    autoHeight: boolean
+  } | null {
+    const template = { elements: this.templateData.elements as RuntimeElement[] }
+    const target = resolveScopeTarget<RuntimeElement>(template, scope)
+    if (!target) return null
+
+    // 表格单元格：可用内容宽高与渲染同口径（cellFit* 已扣内边距与边框）
+    if (target.kind === 'cell') {
+      const last = scope.steps[scope.steps.length - 1]
+      if (!last || last.relation !== 'cell') return null
+      const table = this.resolvePrefix(scope, scope.steps.length - 1)
+      if (!table) return null
+      const cell = table.options.tableRows?.[last.row]?.cells?.[last.column]
+      if (!cell) return null
+      const defaultPadding = table.options.tableDefaultPadding ?? 1
+      const padding = resolveTableCellPadding(cell as unknown as Record<string, unknown>, defaultPadding)
+      const width = cellFitWidthMm(table.options.tableColWidths ?? [], last.column, cell, defaultPadding)
+      const minHeight = cellFitCapMm(table.options.tableRows ?? [], last.row, cell, defaultPadding)
+      let contentBottom = 0
+      for (const item of resolveScopeDirectChildren<RuntimeElement>(template, scope)) {
+        const box = this.resolveNestedDisplayBox(item.path)
+        contentBottom = Math.max(contentBottom, box.top + box.height)
+      }
+      return { width, height: Math.max(minHeight, contentBottom), padding, autoHeight: true }
+    }
+
+    const el = target.element
+    if (!el) return null
+    const type = String(el.printElementType?.type ?? '')
+    const pad = resolveContainerPadding(el.options)
+    const modelWidth = typeof el.options.width === 'number' && Number.isFinite(el.options.width) ? el.options.width : 0
+    const modelHeight = typeof el.options.height === 'number' && Number.isFinite(el.options.height) ? el.options.height : 0
+    const width = Math.max(0, modelWidth - pad.left - pad.right)
+
+    if (type === 'cell') {
+      const opts = el.options as unknown as Record<string, unknown>
+      const flowCell = opts.childLayout === 'flow'
+      const autoHeight = flowCell || modelHeight <= 0
+      const minHeight = Math.max(0, modelHeight - pad.top - pad.bottom)
+      if (autoHeight) {
+        let contentBottom = 0
+        for (const item of resolveScopeDirectChildren<RuntimeElement>(template, scope)) {
+          const box = this.resolveNestedDisplayBox(item.path)
+          contentBottom = Math.max(contentBottom, box.top + box.height)
+        }
+        return { width, height: Math.max(minHeight, contentBottom), padding: pad, autoHeight: true }
+      }
+      return { width, height: minHeight, padding: pad, autoHeight: false }
+    }
+
+    const height = Math.max(0, modelHeight - pad.top - pad.bottom)
+    return { width, height, padding: pad, autoHeight: false }
+  }
+
+  /** 当前缩放百分比下的视图 px/mm */
+  pxPerMmAtViewScale(scalePercent: number): number {
+    return mmToPixels(1) * (scalePercent / 100)
   }
 
   /**
