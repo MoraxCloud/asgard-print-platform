@@ -120,6 +120,33 @@ describe('模板会话工具 print_list_open_templates', () => {
     expect(text).toContain('会话不存在')
     expect(text).not.toContain('stack leak')
   })
+
+  it('refresh 默认开启：调用 refreshSessions 并返回刷新结果', async () => {
+    const refreshed = [session({ sessionId: 'refresh1', templateName: '新模板' })]
+    const refreshSessions = vi.fn(async () => refreshed)
+    const tools = createTemplateSessionTools(makeBridge([session({ templateName: '旧模板' })], { refreshSessions }))
+    const t = tools.find(x => x.name === 'print_list_open_templates')!
+    const r = await t.handler({})
+    expect(refreshSessions).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(firstText(r)).sessions[0].templateName).toBe('新模板')
+  })
+
+  it('refresh:false 时不刷新', async () => {
+    const refreshSessions = vi.fn(async () => [])
+    const tools = createTemplateSessionTools(makeBridge([session()], { refreshSessions }))
+    const t = tools.find(x => x.name === 'print_list_open_templates')!
+    await t.handler({ refresh: false })
+    expect(refreshSessions).not.toHaveBeenCalled()
+  })
+
+  it('刷新抛错时回退 listSessions', async () => {
+    const refreshSessions = vi.fn(async () => { throw new Error('boom') })
+    const tools = createTemplateSessionTools(makeBridge([session({ templateName: '旧模板' })], { refreshSessions }))
+    const t = tools.find(x => x.name === 'print_list_open_templates')!
+    const r = await t.handler({})
+    expect(r.isError).toBeFalsy()
+    expect(JSON.parse(firstText(r)).sessions[0].templateName).toBe('旧模板')
+  })
 })
 
 describe('模板会话工具 print_apply_open_template', () => {

@@ -40,6 +40,8 @@ export interface GetOpenTemplateResult {
  */
 export interface TemplateSessionBridge {
   listSessions(): OpenTemplateSession[]
+  /** 可选：列表前并行刷新各会话的实时元数据；失败时保留旧值 */
+  refreshSessions?(): Promise<OpenTemplateSession[]>
   /** 取实时快照：sessionId 必须是 listSessions 里现存会话 */
   getTemplate(sessionId: string): Promise<GetOpenTemplateResult>
   applyTemplate(input: {
@@ -111,8 +113,20 @@ export function createTemplateSessionTools(bridge: TemplateSessionBridge): ToolD
         + '页面必须保持打开：关闭页面后会话即刻失效。有多个页面时给 print_get_open_template / '
         + 'print_apply_open_template 指定 sessionId。',
       annotations: { title: '列出打开的模板页面', ...PURE_ANNOTATIONS },
-      inputSchema: schemaOf(z.object({})),
-      handler: async (): Promise<ToolResult> => asText({ sessions: bridge.listSessions() }),
+      inputSchema: schemaOf(z.object({
+        refresh: z.boolean().optional().describe('默认 true：列出前并行刷新各页面最新模板名；false 直接返回缓存清单。'),
+      })),
+      handler: async (args): Promise<ToolResult> => {
+        const refresh = (args as { refresh?: boolean }).refresh ?? true
+        if (refresh && bridge.refreshSessions) {
+          try {
+            return asText({ sessions: await bridge.refreshSessions() })
+          } catch {
+            // 刷新失败不拖垮列表：回退缓存的会话清单
+          }
+        }
+        return asText({ sessions: bridge.listSessions() })
+      },
     },
     {
       name: 'print_get_open_template',
