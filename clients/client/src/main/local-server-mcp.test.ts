@@ -65,6 +65,7 @@ async function buildStack(opts: {
       version: '0',
       templateSessions: {
         listSessions: () => registry.listSessions(),
+        refreshSessions: () => registry.refreshSessions(),
         getTemplate: (id: string) => {
           opts.bridgeEvents?.push('get-enter')
           return registry.getTemplate(id)
@@ -543,6 +544,24 @@ describe('MCP HTTP 集成（SDK Client 连真实 /mcp）', () => {
     const got = await registry.getTemplate('name01')
     expect(got.session.templateName).toBe('采样登记表 · 容器嵌套')
     expect(registry.listSessions()[0]!.templateName).toBe('采样登记表 · 容器嵌套')
+  })
+
+  it('列表默认刷新：MCP 工具经注册表拿到页面最新模板名', async () => {
+    const { port } = await buildStack()
+    const client = await mcpClient(port, 'pair-token-1')
+    const ws = await fakeBrowser(port, { templateName: '采样登记表 · 容器嵌套' })
+    expect((await attach(ws, {
+      sessionId: 'live01', name: '页面', url: 'http://x/', templateName: '旧模板',
+    })).ok).toBe(true)
+
+    const before = await client.callTool({
+      name: 'print_list_open_templates', arguments: { refresh: false },
+    })
+    expect(JSON.parse(textOf(before)).sessions[0].templateName).toBe('旧模板')
+
+    const after = await client.callTool({ name: 'print_list_open_templates', arguments: {} })
+    expect(JSON.parse(textOf(after)).sessions[0].templateName).toBe('采样登记表 · 容器嵌套')
+    await client.close()
   })
 
   it('刷新超时保留旧名且不挂起', async () => {
