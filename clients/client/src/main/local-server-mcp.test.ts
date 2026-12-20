@@ -111,6 +111,10 @@ async function fakeBrowser(
   behavior: {
     revision?: string
     strictRevision?: boolean
+    /** template.get 返回的实时模板名（模拟页面内切换模板） */
+    templateName?: string
+    /** template.get 不回应答（模拟挂起页面） */
+    getHang?: boolean
     /** 挂起 apply 应答直到该 Promise 就绪（验证注册表串行链，不靠延时赌时序） */
     applyGate?: Promise<void>
     /** 事件流水：apply-req / apply-reply / get-req，用于断言时序 */
@@ -126,7 +130,13 @@ async function fakeBrowser(
     const reply = (payload: unknown) => ws.send(JSON.stringify({ id, ok: true, payload }))
     if (frame.type === MESSAGE_TYPES.TEMPLATE_GET) {
       behavior.events?.push('get-req')
-      reply({ sessionId: 'unknown', revision: current(), templateJson: { placeholder: true } })
+      if (behavior.getHang) return
+      reply({
+        sessionId: 'unknown',
+        revision: current(),
+        templateJson: { placeholder: true },
+        ...(behavior.templateName ? { templateName: behavior.templateName } : {}),
+      })
       return
     }
     if (frame.type === MESSAGE_TYPES.TEMPLATE_APPLY) {
@@ -520,6 +530,45 @@ describe('MCP HTTP 集成（SDK Client 连真实 /mcp）', () => {
     })).ok).toBe(true)
     expect(registry.size).toBe(1)
     expect(JSON.stringify(registry.listSessions())).toContain('页面甲改名')
+  })
+
+  it('get 回写实时模板名：无需重连，列表与 get 同步更新', async () => {
+    const { port, registry } = await buildStack()
+    const ws = await fakeBrowser(port, { templateName: '采样登记表 · 容器嵌套' })
+    expect((await attach(ws, {
+      sessionId: 'name01', name: '页面', url: 'http://x/', templateName: '旧模板',
+    })).ok).toBe(true)
+    expect(registry.listSessions()[0]!.templateName).toBe('旧模板')
+
+    const got = await registry.getTemplate('name01')
+    expect(got.session.templateName).toBe('采样登记表 · 容器嵌套')
+    expect(registry.listSessions()[0]!.templateName).toBe('采样登记表 · 容器嵌套')
+  })
+
+  it('刷新超时保留旧名且不挂起', async () => {
+    const { port, registry } = await buildStack()
+    const ws = await fakeBrowser(port, { getHang: true })
+    expect((await attach(ws, {
+      sessionId: 'hang01', name: '页面', url: 'http://x/', templateName: '旧模板',
+    })).ok).toBe(true)
+
+    const started = Date.now()
+    const sessions = await registry.refreshSessions(50)
+    expect(Date.now() - started).toBeLessThan(1000)
+    expect(sessions[0]!.templateName).toBe('旧模板')
+  })
+
+  it('刷新期间页面断开：不抛错，会话最终清空', async () => {
+    const { port, registry } = await buildStack()
+    const ws = await fakeBrowser(port, { getHang: true })
+    expect((await attach(ws, {
+      sessionId: 'gone02', name: '页面', url: 'http://x/', templateName: '旧模板',
+    })).ok).toBe(true)
+
+    const refreshing = registry.refreshSessions(100)
+    ws.close()
+    await expect(refreshing).resolves.toEqual(expect.any(Array))
+    await waitFor(() => registry.size === 0)
   })
 
   it('32 上限只卡新增会话：满员时同 sessionId 同源重连必须能替换', async () => {

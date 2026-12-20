@@ -22,6 +22,8 @@ const NAME_LIMIT = 120
 const URL_LIMIT = 512
 const GET_TIMEOUT_MS = 5_000
 const APPLY_TIMEOUT_MS = 10_000
+/** 列表刷新的单会话等待上限：页面挂起时也不能拖住整个列表 */
+const LIST_REFRESH_TIMEOUT_MS = 2_000
 
 /** 桌面端 → 浏览器请求通道（由 WsServer 提供） */
 export interface TemplateRequestBroker {
@@ -56,6 +58,18 @@ function normalizeUrl(raw: string): string {
   } catch {
     return raw.slice(0, URL_LIMIT)
   }
+}
+
+/** 超时/失败返回 undefined；不取消底层请求，它仍会在串行链上完成并回写 */
+function settleWithin<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(undefined), ms)
+    timer.unref?.()
+    p.then(
+      v => { clearTimeout(timer); resolve(v) },
+      () => { clearTimeout(timer); resolve(undefined) },
+    )
+  })
 }
 
 export class TemplateSessionRegistry {
@@ -193,6 +207,10 @@ export class TemplateSessionRegistry {
             roundTripMs: Date.now() - roundTripStartedAt,
           })
         })) as TemplateGetResponsePayload
+      // 页面在 get 期间可能切换了模板：用实时响应回写，列表与后续 get 同步更新
+      if (typeof result.templateName === 'string' && result.templateName.trim()) {
+        s.templateName = result.templateName.slice(0, NAME_LIMIT)
+      }
       return {
         session: {
           sessionId: s.sessionId,
@@ -208,6 +226,17 @@ export class TemplateSessionRegistry {
         ...(result.printData !== undefined ? { printData: result.printData } : {}),
       }
     })
+  }
+
+  /**
+   * 并行刷新全部会话的实时元数据（列表工具用）：
+   * 单会话最多等 timeoutMs，失败/超时保留旧值；底层 get 仍会在串行链上完成并回写。
+   */
+  async refreshSessions(timeoutMs = LIST_REFRESH_TIMEOUT_MS): Promise<OpenTemplateSession[]> {
+    await Promise.allSettled(
+      [...this.sessions.keys()].map(id => settleWithin(this.getTemplate(id), timeoutMs)),
+    )
+    return this.list()
   }
 
   /**
