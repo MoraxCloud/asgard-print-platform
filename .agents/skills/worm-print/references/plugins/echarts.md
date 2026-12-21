@@ -3,7 +3,7 @@
 ## 1. 身份与元数据
 - **插件 ID**：`echarts`（`uniqueId`: `worm-echarts`）
 - **类别**：`element`（设计器元素插件）
-- **最低 Core 版本**：`^1.6.10`（`peerDeps`: `@worm-print-platform/core`、`@worm-print-platform/plugin-kit`）
+- **最低 Core 版本**：`^1.6.11`（`peerDeps`: `@worm-print-platform/core`、`@worm-print-platform/plugin-kit`）
 - **源码唯一真源**：`marketplace/plugins/echarts/`（构建同时派生 npm 兼容镜像 `packages/echarts`）
 
 ## 2. 安装方式与源优先级（`npm → Gitee → GitHub`）

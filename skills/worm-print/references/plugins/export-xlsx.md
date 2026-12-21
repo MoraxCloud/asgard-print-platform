@@ -3,7 +3,7 @@
 ## 1. 身份与元数据
 - **插件 ID**：`export-xlsx`（`uniqueId`: `allyn0303-export-xlsx`）
 - **类别**：`export`（导出插件，`exportFormats: ["xlsx"]`）
-- **最低 Core 版本**：`^1.6.10`
+- **最低 Core 版本**：`^1.6.11`
 - **源码唯一真源**：`marketplace/plugins/export-xlsx/`
 
 ## 2. 安装方式与源优先级（`npm → Gitee → GitHub`）

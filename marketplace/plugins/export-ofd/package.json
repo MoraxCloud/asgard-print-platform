@@ -43,7 +43,7 @@
       "ofd"
     ],
     "peerDeps": {
-      "@worm-print-platform/core": "^1.6.10"
+      "@worm-print-platform/core": "^1.6.11"
     }
   },
   "scripts": {
@@ -53,7 +53,7 @@
     "test:visual": "vitest run src/__tests__/chart-export.visual.spec.ts src/__tests__/font-fallback.visual.spec.ts && node scripts/visual-verify-chart-ofd.mjs && node scripts/visual-verify-font-fallback-ofd.mjs"
   },
   "dependencies": {
-    "@worm-print-platform/core": "^1.6.10",
+    "@worm-print-platform/core": "^1.6.11",
     "fflate": "^0.8.2"
   },
   "devDependencies": {
