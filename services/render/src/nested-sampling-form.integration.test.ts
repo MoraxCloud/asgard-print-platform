@@ -133,3 +133,142 @@ describe('采样登记表「动物类别」容器内容居中（真实 Chromium 
     }
   }, 120_000)
 })
+
+// ─── 选项数组 + 固定列位（样品类型 3、场点类别 2、采自动物 1）───
+interface OptionGroupMeasurement {
+  rows?: string[][]
+  boxCounts?: number[]
+  truncated?: string[]
+  boxesOutsideTd?: number
+  checkedWithSvg?: boolean[]
+  oldTextPresent?: boolean
+  error?: string
+}
+
+/** 以测量趟 HTML 在真实 Chromium 中测量若干选项容器：视觉行文本/项数、截断、方框越界与勾选状态。 */
+async function measureOptionGroups(
+  printData: Record<string, unknown>,
+  markers: Record<string, string>,
+  staleTexts: string[] = [],
+): Promise<Record<string, OptionGroupMeasurement>> {
+  const pool = BrowserPool.getInstance()
+  const page = await pool.acquire()
+  try {
+    const bound = bindData(JSON.parse(JSON.stringify(template)), printData)
+    const html = generateHtml(bound, [], printData, { isMeasurementPass: true })
+    await page.setViewportSize({ width: 1000, height: 1400 })
+    await page.setContent(html, { waitUntil: 'domcontentloaded' })
+    await page.emulateMedia({ media: 'print' })
+    return await page.evaluate(({ markerMap, stale }: { markerMap: Record<string, string>; stale: string[] }) => {
+      const px = (v: string): number => parseFloat(v) || 0
+      const bodyText = document.body.textContent ?? ''
+      const out: Record<string, OptionGroupMeasurement> = {}
+      const tdByText = (marker: string): HTMLTableCellElement | undefined =>
+        [...document.querySelectorAll('td')].find(td => (td.textContent ?? '').includes(marker))
+      const groupOf = (td: HTMLTableCellElement): HTMLElement | undefined =>
+        [...td.querySelectorAll<HTMLElement>('.print-nested-element')]
+          .find(g => g.querySelector(':scope > .print-div-row'))
+      for (const [key, marker] of Object.entries(markerMap)) {
+        const td = tdByText(marker)
+        if (!td) { out[key] = { error: `未找到包含「${marker}」的单元格` }; continue }
+        const group = groupOf(td)
+        if (!group) { out[key] = { error: `「${marker}」单元格内未找到布局容器` }; continue }
+        const rowEls = [...group.querySelectorAll<HTMLElement>(':scope > .print-div-row')]
+        const rows = rowEls.map(row =>
+          [...row.querySelectorAll<HTMLElement>(':scope > .print-div-item')]
+            .map(item => (item.textContent ?? '').replace(/\s+/g, '')))
+        const boxCounts = rowEls.map(row => row.querySelectorAll('.print-checkbox-box').length)
+        const truncated: string[] = []
+        for (const label of group.querySelectorAll<HTMLElement>('.print-checkbox-label-text')) {
+          if (label.scrollWidth > label.clientWidth + 1 || label.scrollHeight > label.clientHeight + 1) {
+            truncated.push((label.textContent ?? '').trim())
+          }
+        }
+        const cs = getComputedStyle(td)
+        const r = td.getBoundingClientRect()
+        const content = {
+          left: r.left + px(cs.borderLeftWidth) + px(cs.paddingLeft),
+          top: r.top + px(cs.borderTopWidth) + px(cs.paddingTop),
+          right: r.right - px(cs.borderRightWidth) - px(cs.paddingRight),
+          bottom: r.bottom - px(cs.borderBottomWidth) - px(cs.paddingBottom),
+        }
+        const tol = 1 // px：亚像素取整容差
+        let boxesOutsideTd = 0
+        for (const box of group.querySelectorAll<HTMLElement>('.print-checkbox-box')) {
+          const b = box.getBoundingClientRect()
+          if (b.left < content.left - tol || b.right > content.right + tol
+            || b.top < content.top - tol || b.bottom > content.bottom + tol) boxesOutsideTd++
+        }
+        const checkedWithSvg = [...group.querySelectorAll<HTMLElement>('.print-checkbox-box')]
+          .map(box => box.querySelector('svg') !== null)
+        out[key] = { rows, boxCounts, truncated, boxesOutsideTd, checkedWithSvg, oldTextPresent: stale.some(t => bodyText.includes(t)) }
+      }
+      return out
+    }, { markerMap: markers, stale: staleTexts })
+  } finally {
+    await pool.release(page)
+  }
+}
+
+describe('采样登记表选项数组：固定列位（真实 Chromium DOM）', () => {
+  it('样品类型 3/3/3、场点类别 2/2/2、采自动物 1/1，动物类别保持 3/5/5/3，标签不截断', async () => {
+    const measured = await measureOptionGroups(data, {
+      sampleTypes: '血清',
+      siteTypes: '种畜/禽场',
+      animalSources: '健康动物',
+      animalTypes: '奶牛',
+    })
+    for (const [key, m] of Object.entries(measured)) {
+      expect(m.error, key).toBeUndefined()
+      expect(m.truncated, `${key} 标签截断`).toEqual([])
+      expect(m.boxesOutsideTd, `${key} 复选框越出单元格`).toBe(0)
+    }
+    expect(measured.sampleTypes!.rows).toEqual([
+      ['血清', '抗凝血', '拭子'],
+      ['新鲜粪便', '精液', '淋巴结'],
+      ['环境样', '组织样', '其他'],
+    ])
+    expect(measured.siteTypes!.rows).toEqual([
+      ['种畜/禽场', '商品代饲养场户'],
+      ['散养户', '屠宰场'],
+      ['市场', '其他'],
+    ])
+    expect(measured.animalSources!.rows).toEqual([['健康动物'], ['发病动物']])
+    // 动物类别仍是每行一个数组，行内项数 3/5/5/3，共 16 项
+    expect(measured.animalTypes!.boxCounts).toEqual([3, 5, 5, 3])
+    expect(measured.animalTypes!.boxCounts!.reduce((a, b) => a + b, 0)).toBe(16)
+    // checked 绑定：fixture 中血清、抗凝血为 true，其余 false
+    expect(measured.sampleTypes!.checkedWithSvg).toEqual([true, true, false, false, false, false, false, false, false])
+    expect(measured.siteTypes!.checkedWithSvg).toEqual([false, false, false, false, false, false])
+  }, 120_000)
+
+  it('数据驱动：数组项数与文案变化后仍严格按 columns 分行', async () => {
+    const custom = JSON.parse(JSON.stringify(data)) as Record<string, any>
+    custom.siteTypes = [
+      { name: '甲场', checked: true },
+      { name: '乙场', checked: false },
+      { name: '丙场', checked: false },
+      { name: '丁场', checked: false },
+      { name: '戊场', checked: false },
+    ]
+    custom.animalSources = [
+      { name: '甲源', checked: false },
+      { name: '乙源', checked: false },
+      { name: '丙源', checked: false },
+    ]
+    const measured = await measureOptionGroups(
+      custom,
+      { siteTypes: '甲场', animalSources: '甲源' },
+      ['种畜/禽场', '商品代饲养场户', '健康动物', '发病动物'],
+    )
+    expect(measured.siteTypes!.error).toBeUndefined()
+    expect(measured.siteTypes!.rows).toEqual([['甲场', '乙场'], ['丙场', '丁场'], ['戊场']])
+    expect(measured.siteTypes!.boxCounts).toEqual([2, 2, 1])
+    expect(measured.siteTypes!.checkedWithSvg).toEqual([true, false, false, false, false])
+    expect(measured.siteTypes!.oldTextPresent).toBe(false)
+    expect(measured.animalSources!.error).toBeUndefined()
+    expect(measured.animalSources!.rows).toEqual([['甲源'], ['乙源'], ['丙源']])
+    expect(measured.animalSources!.boxCounts).toEqual([1, 1, 1])
+    expect(measured.animalSources!.oldTextPresent).toBe(false)
+  }, 120_000)
+})

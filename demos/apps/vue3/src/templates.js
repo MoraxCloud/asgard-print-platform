@@ -11655,6 +11655,12 @@ SAMPLES.push({
     { id: '24', fieldKey: 'animalTypesRow4', fieldLabel: '动物类别4', fieldType: 'list', sortOrder: 24 },
     { id: '25', fieldKey: 'animalTypesRow4.name', fieldLabel: '名称', fieldType: 'string', sortOrder: 25 },
     { id: '26', fieldKey: 'animalTypesRow4.checked', fieldLabel: '是否选中', fieldType: 'boolean', sortOrder: 26 },
+    { id: '27', fieldKey: 'siteTypes', fieldLabel: '场点类别', fieldType: 'list', sortOrder: 27 },
+    { id: '28', fieldKey: 'siteTypes.name', fieldLabel: '类别名称', fieldType: 'string', sortOrder: 28 },
+    { id: '29', fieldKey: 'siteTypes.checked', fieldLabel: '是否选中', fieldType: 'boolean', sortOrder: 29 },
+    { id: '30', fieldKey: 'animalSources', fieldLabel: '采自动物', fieldType: 'list', sortOrder: 30 },
+    { id: '31', fieldKey: 'animalSources.name', fieldLabel: '名称', fieldType: 'string', sortOrder: 31 },
+    { id: '32', fieldKey: 'animalSources.checked', fieldLabel: '是否选中', fieldType: 'boolean', sortOrder: 32 },
   ],
   data: {
     samples: [
@@ -11709,6 +11715,18 @@ SAMPLES.push({
       { name: '环境样', checked: false },
       { name: '组织样', checked: false },
       { name: '其他', checked: false },
+    ],
+    siteTypes: [
+      { name: '种畜/禽场', checked: false },
+      { name: '商品代饲养场户', checked: false },
+      { name: '散养户', checked: false },
+      { name: '屠宰场', checked: false },
+      { name: '市场', checked: false },
+      { name: '其他', checked: false },
+    ],
+    animalSources: [
+      { name: '健康动物', checked: false },
+      { name: '发病动物', checked: false },
     ],
     animalTypesRow1: [
       { name: '种', checked: false },
