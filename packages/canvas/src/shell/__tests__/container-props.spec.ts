@@ -27,24 +27,6 @@ function paint(ctx: ShellCtx): HTMLElement {
 }
 
 describe('统一容器属性组', () => {
-  it('div 数据组：作用域、数据源命中数、字段示例值与循环预览', () => {
-    const store = new DesignerStore()
-    const div = store.addElement('div' as ElementType, {
-      left: 10, top: 10, width: 100, height: 40, dataSource: 'goods',
-    })
-    store.selectOne(div.id)
-    const host = paint(ctxOf(store))
-    const text = host.textContent ?? ''
-    expect(text).toContain('当前作用域')
-    expect(text).toContain('数据源命中 50 条记录')
-    expect(text).toContain('可用字段（示例值）')
-    // goods[0] 的字段出现在示例值列表
-    expect(host.querySelector('[data-field-key="name"]')).not.toBeNull()
-    expect(host.querySelector('[data-field-key="spec"]')).not.toBeNull()
-    // 多条记录时出现预览项下拉
-    expect(text).toContain('预览项')
-  })
-
   it('div 宽高提示自适应语义，且 W/H 允许输入 0', () => {
     const store = new DesignerStore()
     const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 0, height: 0 })
@@ -55,16 +37,6 @@ describe('统一容器属性组', () => {
     expect(inputs).toHaveLength(4)
     expect(inputs[2]!.getAttribute('min')).toBe('0')
     expect(inputs[3]!.getAttribute('min')).toBe('0')
-  })
-
-  it('div 数据源未命中时给出提示，而不是静默为空', () => {
-    const store = new DesignerStore()
-    const div = store.addElement('div' as ElementType, {
-      left: 10, top: 10, width: 100, height: 40, dataSource: 'notExists',
-    })
-    store.selectOne(div.id)
-    const text = paint(ctxOf(store)).textContent ?? ''
-    expect(text).toContain('数据源「notExists」在示例数据中未命中')
   })
 
   it('子元素列表：显示、上移、移出都走同一路径', () => {
@@ -83,42 +55,15 @@ describe('统一容器属性组', () => {
     expect((div.options.children as { id: string }[]).map(c => c.id)).toEqual([b.id, a.id])
   })
 
-  it('cell 数据组：显示继承父级对象作用域', () => {
-    const store = new DesignerStore()
-    const cell = store.addElement('cell' as ElementType, { left: 10, top: 10, width: 60, height: 20 })
-    store.selectOne(cell.id)
-    const text = paint(ctxOf(store)).textContent ?? ''
-    expect(text).toContain('继承父级对象作用域')
-  })
-
-  it('表格单元格：数据组与子元素列表接入同一套组件', () => {
+  it('表格单元格：子元素列表接入同一套组件', () => {
     const store = new DesignerStore()
     const table = store.addElement('table' as ElementType, { left: 10, top: 10 })
     const cellPath: ElementPath = { rootId: table.id, steps: [{ relation: 'cell', row: 0, column: 0 }] }
     const text = store.addNestedElement(cellPath, { type: 'text' })!
     store.setTableSelection({ elementId: table.id, r1: 0, c1: 0, r2: 0, c2: 0 })
     const host = paint(ctxOf(store))
-    expect(host.textContent ?? '').toContain('当前作用域')
     const row = host.querySelector(`.container-child-row[data-child-id="${text.id}"]`)
     expect(row).not.toBeNull()
-  })
-
-  it('表格单元格作用域：表达式 + 嵌套路径数据源取首条记录全路径上下文', () => {
-    const store = new DesignerStore()
-    const table = store.addElement('table' as ElementType, {
-      left: 10, top: 10, dataSource: '{departments.orders}',
-      tableRows: [{ id: 'r0', type: 'data', height: 10, cells: [{ id: 'c0', formatter: '{no}', children: [] }] }],
-    })
-    store.setTableSelection({ elementId: table.id, r1: 0, c1: 0, r2: 0, c2: 0 })
-    const ctx = ctxOf(store)
-    ctx.host.designData = [{
-      departments: { orders: [{ no: 'O1', extra: 'X' }] },
-    }]
-    const host = paint(ctx)
-    const noField = host.querySelector('[data-field-key="no"]')
-    const departmentsField = host.querySelector('[data-field-key="departments"]')
-    expect(noField).not.toBeNull()
-    expect(departmentsField).not.toBeNull()
   })
 
   it('div 布局分组：对齐控件读写 verticalAlign / textAlign，并支持清回缺省', () => {

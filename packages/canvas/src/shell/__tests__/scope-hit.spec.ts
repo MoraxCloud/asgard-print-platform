@@ -105,7 +105,7 @@ describe('当前层作用域视图与命中隔离', () => {
   })
 
   it('动态循环实例（绑定数据预览副本）不挂路径键', async () => {
-    const { root, store } = await mountDesigner()
+    const { root, store, el } = await mountDesigner()
     const div = store.addElement('div' as ElementType, {
       left: 10, top: 10, width: 120, height: 80, dataSource: 'goods',
     })
@@ -115,11 +115,13 @@ describe('当前层作用域视图与命中隔离', () => {
     store.selectOne(div.id)
     store.emit()
     await frame()
-    const select = [...root.querySelectorAll<HTMLSelectElement>('.property-panel select')]
-      .find(item => item.querySelector('option[value="1"]'))!
-    expect(select).toBeDefined()
-    select.value = '1'
-    select.dispatchEvent(new Event('change', { bubbles: true }))
+    // 「数据」分组已移除，直接写入内部预览索引验证动态副本不挂路径键
+    const designer = el as unknown as {
+      state: { containerPreviewIndex?: Map<string, number> }
+      repaint(): void
+    }
+    designer.state.containerPreviewIndex = new Map([[div.id, 1]])
+    designer.repaint()
     await frame()
     await frame()
 

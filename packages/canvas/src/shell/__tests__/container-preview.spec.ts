@@ -7,7 +7,6 @@ import { FormatToolbar } from '../../core/format'
 import { render } from '../../core/h'
 import type { ShellCtx, ShellState } from '../controls'
 import { CONTAINER_PREVIEW_TEMPLATE } from '../controls'
-import { containerDataGroup } from '../container-props'
 import { renderDesignElement } from '../elements'
 import { setLocale } from '@worm-print-platform/core/i18n'
 
@@ -53,13 +52,6 @@ function canvasText(store: DesignerStore, ctx: ShellCtx, divId: string): string 
   return host.textContent ?? ''
 }
 
-function panelOf(ctx: ShellCtx, divId: string) {
-  const div = ctx.store.elements.find(e => e.id === divId)!
-  const host = document.createElement('div')
-  render(containerDataGroup(ctx, { kind: 'div', path: pathOf(divId), element: div }) as any, host)
-  return host
-}
-
 const DATA = [{ items: [{ name: '牛' }, { name: '猪' }] }]
 
 describe('容器循环预览', () => {
@@ -92,54 +84,6 @@ describe('容器循环预览', () => {
     const stored = store.elements.find(e => e.id === div.id)!
     expect(stored.options.dataSource).toBe('{items}')
     expect((stored.options.children as Array<{ options: { formatter: string } }>)[0].options.formatter).toBe('{name}')
-  })
-
-  it('属性台默认选中第 1 条，切换后 current value 与画布同步', () => {
-    const { store, ctx, div } = setup(DATA)
-    const select = () => panelOf(ctx, div.id).querySelector<HTMLSelectElement>('select.pd-select')!
-    const currentName = () => panelOf(ctx, div.id)
-      .querySelector('.container-field-row[data-field-key="name"] .container-field-value')?.textContent
-
-    expect([...select().options].map(o => [o.value, o.hasAttribute('selected')])).toEqual([['all', false], ['0', true], ['1', false]])
-    expect(currentName()).toBe('牛')
-
-    // 注意：每次 select() 都是重新渲染的新节点，赋值与派发必须在同一个实例上。
-    const second = select()
-    second.value = '1'
-    second.dispatchEvent(new Event('change'))
-    expect(ctx.state.containerPreviewIndex?.get(div.id)).toBe(1)
-    expect(currentName()).toBe('猪')
-    expect(canvasText(store, ctx, div.id)).toContain('猪')
-
-    const templateOption = select()
-    templateOption.value = 'all'
-    templateOption.dispatchEvent(new Event('change'))
-    expect(ctx.state.containerPreviewIndex?.get(div.id)).toBe(CONTAINER_PREVIEW_TEMPLATE)
-    expect(select().querySelector('option[value="all"]')!.hasAttribute('selected')).toBe(true)
-    expect(canvasText(store, ctx, div.id)).toContain('{name}')
-  })
-
-  it('预览项按元素分别保存：切换选中其他容器再返回不串值', () => {
-    const { store, ctx, div } = setup(DATA)
-    const other = store.addElement('div' as ElementType, {
-      left: 0, top: 40, width: 100, height: 20, dataSource: '{items}',
-      children: [{
-        id: 'other-text', type: 'text',
-        printElementType: { type: 'text', title: '文本' },
-        options: { left: 0, top: 0, width: 80, height: 6, formatter: '{name}' },
-      }],
-    })
-    ctx.state.containerPreviewIndex = new Map([[div.id, 1]])
-    // 另一个容器保持默认第 1 条（happy-dom 不更新 selectedIndex，这里断言 selected 属性）
-    const selectedValue = (host: HTMLElement) =>
-      [...host.querySelectorAll('option')].find(o => o.hasAttribute('selected'))?.value
-    const otherSelect = () => panelOf(ctx, other.id).querySelector<HTMLSelectElement>('select.pd-select')!
-    expect(selectedValue(otherSelect())).toBe('0')
-    expect(canvasText(store, ctx, other.id)).toContain('牛')
-    // 返回原容器：仍是第 2 条
-    const back = panelOf(ctx, div.id).querySelector<HTMLSelectElement>('select.pd-select')!
-    expect(selectedValue(back)).toBe('1')
-    expect(canvasText(store, ctx, div.id)).toContain('猪')
   })
 
   it('重排容器顺序后预览项仍按元素 id 保持，不跟随位置串值', () => {

@@ -97,7 +97,7 @@ async function enterFixture() {
 }
 
 function resetButton(root: ShadowRoot): HTMLButtonElement {
-  const btn = root.querySelector<HTMLButtonElement>('[data-scope-overview-reset]')
+  const btn = root.querySelector<HTMLButtonElement>('[data-scope-toolbar] [data-scope-reset]')
   if (!btn) throw new Error('重置按钮不存在')
   return btn
 }
@@ -117,7 +117,7 @@ describe('重置当前层布局', () => {
     expect(resetButton(root).getAttribute('aria-disabled')).toBe('true')
     expect(resetButton(root).title).toBe('当前层已是初始布局')
 
-    // 未选中直接子节点时概览可见：改动本层的布局、顺序与几何
+    // 未选中直接子节点时工具条重置按钮可见：改动本层的布局、顺序与几何
     const b1Before = { ...scopeList(store, outerPath)[0]!.options }
     const outer = store.resolvePath(outerPath)!.element
     Object.assign(outer.options, { direction: 'column', gapX: 3 })
@@ -240,7 +240,7 @@ describe('重置当前层布局', () => {
 
     internals(el).fire('drill-up', null)
     await settle()
-    // 返回上级后刚离开的节点被选中，概览隐藏；直接用同一动作验证当前层语义
+    // 返回上级后刚离开的节点被选中；直接用同一动作验证当前层语义
     internals(el).fire('scope-reset-layout')
     await settle()
     expect(store.resolvePath(outerPath)!.element.options.direction).toBe('row')

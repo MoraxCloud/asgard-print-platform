@@ -90,7 +90,7 @@ export interface ShellCtx {
   drillPath?: ElementPath | null
   /** 作用域编辑态的短暂操作提示 */
   scopeNotice?: string | null
-  /** 当前作用域是否有可重置的改动（属性台「重置当前层布局」按钮禁用态） */
+  /** 当前作用域是否有可重置的改动（舞台工具条「重置当前层布局」按钮禁用态） */
   scopeCanReset?: boolean
   /** 宿主注入能力（图片上传、设计背景上传、字体清单），未注入时相关入口置灰 */
   host: {

@@ -97,46 +97,29 @@ function groupByTitle(host: HTMLElement, title: string): HTMLElement | null {
 beforeEach(() => { stubStorage(); setLocale('zh-CN') })
 
 describe('属性台作用域', () => {
-  it('未选中直接子节点时显示作用域概览、尺寸与直接子节点列表，并隐藏页面属性页签', () => {
-    const { store, boxPath, deepPath } = scopeStore()
-    const repainted = { count: 0 }
-    const ctx = ctxOf(store, boxPath, boxPath, [], repainted)
-    const host = paint(ctx)
-    const overview = host.querySelector<HTMLElement>('[data-scope-overview]')!
-    expect(overview).not.toBeNull()
-    expect(overview.textContent).toContain('作用域概览')
-    expect(overview.textContent).toContain('200.0 × 100.0 mm')
-    expect(overview.textContent).toContain('当前层直接子节点 2 项')
-    // 根作用域隐藏「返回上级」，保留「退出编辑」
-    expect(overview.querySelector('[data-scope-overview-up]')).toBeNull()
-    expect(overview.querySelector('[data-scope-overview-exit]')).not.toBeNull()
+  it('未选中直接子节点时仅显示当前层布局设置，不渲染作用域概览与重复入口，并隐藏页面属性页签', () => {
+    const { store, boxPath } = scopeStore()
+    const host = paint(ctxOf(store, boxPath, boxPath))
+    const pane = host.querySelector<HTMLElement>('[data-scope-pane]')!
+    expect(pane).not.toBeNull()
+    expect(host.querySelector('[data-scope-overview]')).toBeNull()
+    expect(pane.querySelector('[data-scope-layout-control="direction"]')).not.toBeNull()
+    // 作用域路径/尺寸/子节点列表/动作按钮/返回退出全部由舞台承担，属性台不再重复
+    expect(pane.textContent).not.toContain('作用域概览')
+    expect(pane.textContent).not.toContain('内容盒尺寸')
+    expect(pane.textContent).not.toContain('当前层直接子节点')
+    expect(pane.querySelector('[data-scope-child-item]')).toBeNull()
+    expect(pane.querySelector('[data-scope-actions]')).toBeNull()
+    expect(pane.querySelector('[data-scope-overview-up]')).toBeNull()
+    expect(pane.querySelector('[data-scope-overview-exit]')).toBeNull()
+    expect(pane.querySelector('[data-scope-overview-reset]')).toBeNull()
     // 页面页签隐藏
     const tabs = [...host.querySelectorAll('.pd-tab')].map(n => n.textContent)
     expect(tabs).toContain('元素属性')
     expect(tabs).not.toContain('页面属性')
-    // 点击直接子节点将其设为当前选区
-    const items = overview.querySelectorAll<HTMLButtonElement>('[data-scope-child-item]')
-    expect(items).toHaveLength(2)
-    expect(items[0]!.dataset.scopeChildItem).toBe(elementPathKey(deepPath))
-    items[0]!.click()
-    expect(store.nestedSelection && elementPathKey(store.nestedSelection)).toBe(elementPathKey(deepPath))
-    expect(repainted.count).toBe(1)
   })
 
-  it('概览直接子节点按标题优先、其次 id 命名，并保留类型与子项数', () => {
-    const { store, boxPath, deep, plain } = scopeStore()
-    deep.options.title = '深层容器'
-    const host = paint(ctxOf(store, boxPath, boxPath))
-    const items = [...host.querySelectorAll<HTMLElement>('[data-scope-child-item]')]
-    expect(items.map(item => item.querySelector('.scope-child-item-name')?.textContent))
-      .toEqual(['深层容器', plain.id])
-    const metas = items.map(item => item.querySelector('.scope-child-item-type')?.textContent)
-    expect(metas[0]).toContain('布局容器')
-    expect(metas[0]).toContain('1 子项')
-    expect(metas[1]).toContain('叶节点')
-  })
-
-  it('当前作用域是布局容器时，概览直接提供排布方向、列数与间距调整', () => {
+  it('当前作用域是布局容器时，属性台直接提供排布方向、列数与间距调整', () => {
     const { store, boxPath } = scopeStore()
     const host = paint(ctxOf(store, boxPath, boxPath))
     const layout = groupByTitle(host, '布局容器设置')!
@@ -165,16 +148,16 @@ describe('属性台作用域', () => {
     expect(plain.top).toBeGreaterThanOrEqual(deep.top + deep.height)
   })
 
-  it('非根作用域概览显示返回上级按钮', () => {
-    const { store, rootPath, boxPath } = scopeStore()
-    const ctx = ctxOf(store, boxPath, rootPath)
-    const host = paint(ctx)
-    const up = host.querySelector<HTMLButtonElement>('[data-scope-overview-up]')!
-    expect(up).not.toBeNull()
-    const fired: Array<{ type: string; detail: unknown }> = []
-    const ctx2 = ctxOf(store, boxPath, rootPath, fired)
-    paint(ctx2).querySelector<HTMLButtonElement>('[data-scope-overview-up]')!.click()
-    expect(fired.at(-1)?.type).toBe('drill-up')
+  it('表格单元格作用域未选中子节点时显示空态提示，不渲染可写控件', () => {
+    const store = new DesignerStore()
+    const table = store.addElement('table', { left: 5, top: 5 })
+    const cellPath: ElementPath = { rootId: table.id, steps: [{ relation: 'cell', row: 0, column: 0 }] }
+    const host = paint(ctxOf(store, cellPath, cellPath))
+    const pane = host.querySelector<HTMLElement>('[data-scope-pane]')!
+    expect(pane).not.toBeNull()
+    expect(pane.querySelector('.pd-empty')?.textContent).toBe('请在画布中选择一个元素')
+    expect(host.querySelector('.position-grid')).toBeNull()
+    expect(host.querySelector('[data-scope-overview]')).toBeNull()
   })
 
   it('选中直接子容器：隐藏子元素增删与内部布局项，仅保留 padding，并给出进入按钮', () => {
@@ -231,12 +214,15 @@ describe('属性台作用域', () => {
     expect(host.querySelector('.position-grid')).not.toBeNull()
   })
 
-  it('nestedSelection 指向更深层节点时不渲染可写控件，回落作用域概览', () => {
+  it('nestedSelection 指向更深层节点时不渲染元素可写控件，回落当前层布局设置', () => {
     const { store, boxPath, deepTextPath } = scopeStore()
     store.setNestedSelection(deepTextPath)
     const host = paint(ctxOf(store, boxPath, boxPath))
-    expect(host.querySelector('[data-scope-overview]')).not.toBeNull()
+    const pane = host.querySelector<HTMLElement>('[data-scope-pane]')!
+    expect(pane).not.toBeNull()
+    expect(pane.querySelector('[data-scope-layout-control="direction"]')).not.toBeNull()
     expect(host.querySelector('.position-grid')).toBeNull()
+    expect(host.querySelector('[data-scope-overview]')).toBeNull()
   })
 
   it('选中流式布局直接子节点时展示计算后的位置尺寸，并禁用无效的 X/Y 与宽度输入', () => {

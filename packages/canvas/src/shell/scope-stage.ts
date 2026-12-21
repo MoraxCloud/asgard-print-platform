@@ -193,6 +193,25 @@ function renderScopeMenu(ctx: ShellCtx, menu: NonNullable<CanvasUI['scopeMenu']>
   }, items as never)
 }
 
+function renderScopeResetButton(ctx: ShellCtx): El {
+  const canReset = ctx.scopeCanReset === true
+  return h('button', {
+    type: 'button',
+    class: 'pd-button small scope-reset-btn',
+    dataset: { scopeReset: '' },
+    // 只恢复当前层：禁用态同时给出 aria 与 title，键盘/读屏可理解
+    disabled: !canReset,
+    'aria-disabled': canReset ? 'false' : 'true',
+    title: canReset
+      ? tr(ctx, 'propertyPanel.scopeResetLayout')
+      : tr(ctx, 'propertyPanel.scopeResetNoop'),
+    text: tr(ctx, 'propertyPanel.scopeResetLayout'),
+    onClick: () => {
+      if (canReset) ctx.fire('scope-reset-layout')
+    },
+  })
+}
+
 /** 就地作用域舞台；未进入作用域或作用域无效时返回 null。 */
 export function renderScopeStage(ctx: ShellCtx, ui: CanvasUI): unknown {
   const scope = ui.scopePath ?? ui.drillPath ?? null
@@ -493,7 +512,10 @@ export function renderScopeStage(ctx: ShellCtx, ui: CanvasUI): unknown {
 
   const nodes: unknown[] = [
     editBar,
-    h('div', { class: 'scope-toolbar', dataset: { scopeToolbar: '' } }, [renderScopeActions(ctx, scope)]),
+    h('div', { class: 'scope-toolbar', dataset: { scopeToolbar: '' } }, [
+      renderScopeActions(ctx, scope),
+      renderScopeResetButton(ctx),
+    ]),
     viewport,
     note,
   ]

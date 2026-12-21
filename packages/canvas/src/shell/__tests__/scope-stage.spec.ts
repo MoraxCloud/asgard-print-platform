@@ -60,12 +60,14 @@ function renderStage(
   scope: ElementPath,
   fired: Array<{ type: string; detail: unknown }>,
   scopeRootPath?: ElementPath,
+  extra: { scopeCanReset?: boolean } = {},
 ) {
   const ctx = {
     store,
     host: {},
     state: {},
     scopeRootPath: scopeRootPath ?? null,
+    scopeCanReset: extra.scopeCanReset,
     fire: (type: string, detail?: unknown) => fired.push({ type, detail }),
   }
   const container = document.createElement('div')
@@ -368,6 +370,27 @@ describe('作用域舞台', () => {
 
     actions[0]!.click()
     expect(fired.at(-1)).toEqual({ type: 'scope-quick-add', detail: { type: 'div' } })
+  })
+
+  it('工具条固定提供「重置当前层布局」：禁用态说明原因，可重置时派发事件', () => {
+    const { store, boxPath } = stageStore()
+    const fired: Array<{ type: string; detail: unknown }> = []
+    const disabledStage = renderStage(store, boxPath, fired)!
+    const reset = disabledStage.querySelector<HTMLButtonElement>('[data-scope-toolbar] [data-scope-reset]')!
+    expect(reset).not.toBeNull()
+    expect(reset.disabled).toBe(true)
+    expect(reset.getAttribute('aria-disabled')).toBe('true')
+    expect(reset.title).toBe('当前层已是初始布局')
+    reset.click()
+    expect(fired).toHaveLength(0)
+
+    const enabledStage = renderStage(store, boxPath, fired, undefined, { scopeCanReset: true })!
+    const enabledReset = enabledStage.querySelector<HTMLButtonElement>('[data-scope-toolbar] [data-scope-reset]')!
+    expect(enabledReset.disabled).toBe(false)
+    expect(enabledReset.getAttribute('aria-disabled')).toBe('false')
+    expect(enabledReset.title).toBe('重置当前层布局')
+    enabledReset.click()
+    expect(fired).toEqual([{ type: 'scope-reset-layout', detail: undefined }])
   })
 
   it('单元格已有 div：不再显示空态，工具条不再提供「添加布局容器」', () => {

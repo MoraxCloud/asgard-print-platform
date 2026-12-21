@@ -299,7 +299,7 @@ describe('退出快照、逐层导航与面包屑', () => {
     expect(wInput().value).not.toBe(innerW)
   })
 
-  it('返回上级后选中无数据源的容器：数据源输入为空且提示静态内容', async () => {
+  it('返回上级后选中无数据源的容器：数据源输入为空', async () => {
     const { root, el, store } = await mountDesigner()
     const innerText = makeElement('inner-text', 'text', { left: 2, top: 2, width: 20, height: 8, formatter: '深层' })
     const deep = makeElement('deep', 'div', {
@@ -330,8 +330,6 @@ describe('退出快照、逐层导航与面包屑', () => {
     await settle()
     const dsInput = root.querySelector<HTMLInputElement>('.property-panel input[data-focus-key="bind:options.dataSource"]')
     expect(dsInput?.value ?? '').toBe('')
-    const hints = Array.from(root.querySelectorAll('.property-panel .pd-hint')).map(n => n.textContent ?? '')
-    expect(hints.some(text => text.includes('静态内容'))).toBe(true)
   })
 
   it('Enter 仅对可进入直接子节点生效，Tab 只在直接子节点间轮换', async () => {

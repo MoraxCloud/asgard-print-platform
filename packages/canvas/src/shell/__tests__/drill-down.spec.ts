@@ -230,7 +230,7 @@ describe('画布作用域编辑', () => {
   })
 
   it('循环预览选择后画布按所选记录绑定子元素', async () => {
-    const { root, store } = await mountDesigner()
+    const { root, store, el } = await mountDesigner()
     const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 100, height: 50, dataSource: 'goods' })
     const divPath: ElementPath = { rootId: div.id, steps: [] }
     const cell = store.addNestedElement(divPath, { type: 'cell' as never })!
@@ -238,11 +238,13 @@ describe('画布作用域编辑', () => {
     text.options.formatter = '{name}'
     store.selectOne(div.id)
     await frame()
-    const select = [...root.querySelectorAll<HTMLSelectElement>('.property-panel select')]
-      .find(item => item.querySelector('option[value="1"]'))!
-    expect(select).toBeDefined()
-    select.value = '1'
-    select.dispatchEvent(new Event('change', { bubbles: true }))
+    // 「数据」分组已移除，直接写入内部预览索引验证画布按所选记录绑定
+    const designer = el as unknown as {
+      state: { containerPreviewIndex?: Map<string, number> }
+      repaint(): void
+    }
+    designer.state.containerPreviewIndex = new Map([[div.id, 1]])
+    designer.repaint()
     await frame()
     await frame()
     const painted = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${text.id}"]`)

@@ -2423,7 +2423,7 @@ export class PrintDesignerElement extends HTMLElement {
     })
   }
 
-  /** 属性台「重置当前层布局」按钮可用：作用域有效可进入，且当前层仍有偏离基线的改动。 */
+  /** 舞台工具条「重置当前层布局」按钮可用：作用域有效可进入，且当前层仍有偏离基线的改动。 */
   private canResetScopeLayout(): boolean {
     const scope = this.drillPath
     if (!scope || !this.store.canEnterScope(scope)) return false

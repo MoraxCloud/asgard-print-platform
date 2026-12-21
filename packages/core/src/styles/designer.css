@@ -725,7 +725,6 @@ textarea.pd-input {
 .scope-stage-notice{display:flex;align-items:center;gap:var(--pd-space-6);flex-wrap:wrap;padding:var(--pd-space-4) var(--pd-space-8);border-radius:var(--pd-radius-sm);background:var(--pd-accent-soft);color:var(--pd-text);font-size:var(--pd-font-size-hint);line-height:var(--pd-line-height-hint)}
 .scope-stage-notice-text{min-width:0}
 .scope-locked-hint{color:var(--pd-warn)}
-.scope-overview-actions{display:flex;flex-wrap:wrap;gap:var(--pd-space-4);margin-bottom:var(--pd-space-4)}
 .cell-layout-actions{display:flex;flex-direction:column;gap:var(--pd-space-6);margin-top:var(--pd-space-6)}
 .menu-item-main{display:flex;align-items:center;justify-content:space-between;gap:var(--pd-space-6);min-width:0}
 .menu-item-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

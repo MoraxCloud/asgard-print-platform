@@ -45,8 +45,7 @@ import { gateItem, renderPropertySearch } from './property-search'
 import { cropAnchorField } from './crop-anchor'
 import { group } from './prop-group'
 import { paginationGroup, tableCellGroup, tableRowGroup, tableSettingsGroup } from './table-props'
-import { containerChildrenGroup, containerDataGroup, lockedContainerChildrenPlaceholder, tableCellContainerGroups } from './container-props'
-import { renderScopeActions } from './scope-actions'
+import { containerChildrenGroup, lockedContainerChildrenPlaceholder, tableCellContainerGroups } from './container-props'
 import { watermarkSection } from './watermark'
 import { parseDynamicRules, stringifyDynamicRules } from './dynamic-editor'
 import type { ShellCtx } from './controls'
@@ -223,7 +222,7 @@ function subtreeElementCount(el: RuntimeElement): number {
   return count
 }
 
-function containerGroups(ctx: ShellCtx, el: RuntimeElement, kind: 'div' | 'cell'): [El, El] {
+function containerGroups(ctx: ShellCtx, el: RuntimeElement, kind: 'div' | 'cell'): El {
   const s = ctx.store
   const scope = ctx.scopePath ?? null
   const nested = s.nestedSelection && (!scope || isDirectChildElementPath(scope, s.nestedSelection))
@@ -246,137 +245,40 @@ function containerGroups(ctx: ShellCtx, el: RuntimeElement, kind: 'div' | 'cell'
     if (!getElementDblEditableField(onlyType)) return null
     return { rootId: path.rootId, steps: [...path.steps, { relation: 'children' as const, id: only.id }] }
   })()
-  return [
-    containerDataGroup(ctx, { kind, path, element: el }),
-    scope
-      ? h('div', { class: 'scope-container-actions' }, [
-          singleLeafTarget
-            ? h('button', {
-                type: 'button',
-                class: 'pd-button small',
-                dataset: { scopeEditContent: elementPathKey(path) },
-                onClick: () => ctx.fire('scope-edit-content', path),
-              }, [tr(ctx, 'canvas.scopeEditContent')])
-            : '',
-          lockedContainerChildrenPlaceholder(ctx, { element: el, path }),
-        ])
-      : containerChildrenGroup(ctx, {
-          children,
-          childPath: child => ({ rootId: path.rootId, steps: [...path.steps, { relation: 'children', id: child.id }] }),
-          onSelect: (_child, childPath) => guard(childPath, () => s.setNestedSelection(childPath)),
-          onMove: (child, direction) => {
-            const childPath: ElementPath = { rootId: path.rootId, steps: [...path.steps, { relation: 'children', id: child.id }] }
-            guard(childPath, () => s.moveElementAtPath(childPath, direction))
-          },
-          onRemove: (_child, childPath) => guard(childPath, () => s.moveElementToParent(childPath)),
-          onToggleVisible: (child, childPath) => guard(childPath, () => s.updateElementAtPath(
-            childPath, { visible: child.options.visible === false ? undefined : false })),
-        }),
-  ]
+  return scope
+    ? h('div', { class: 'scope-container-actions' }, [
+        singleLeafTarget
+          ? h('button', {
+              type: 'button',
+              class: 'pd-button small',
+              dataset: { scopeEditContent: elementPathKey(path) },
+              onClick: () => ctx.fire('scope-edit-content', path),
+            }, [tr(ctx, 'canvas.scopeEditContent')])
+          : '',
+        lockedContainerChildrenPlaceholder(ctx, { element: el, path }),
+      ])
+    : containerChildrenGroup(ctx, {
+        children,
+        childPath: child => ({ rootId: path.rootId, steps: [...path.steps, { relation: 'children', id: child.id }] }),
+        onSelect: (_child, childPath) => guard(childPath, () => s.setNestedSelection(childPath)),
+        onMove: (child, direction) => {
+          const childPath: ElementPath = { rootId: path.rootId, steps: [...path.steps, { relation: 'children', id: child.id }] }
+          guard(childPath, () => s.moveElementAtPath(childPath, direction))
+        },
+        onRemove: (_child, childPath) => guard(childPath, () => s.moveElementToParent(childPath)),
+        onToggleVisible: (child, childPath) => guard(childPath, () => s.updateElementAtPath(
+          childPath, { visible: child.options.visible === false ? undefined : false })),
+      })
 }
 
-/** 作用域未选中直接子节点时的概览面板：尺寸、直接子节点快捷列表与退出/返回入口。 */
-export function renderScopeOverview(ctx: ShellCtx): El {
-  const s = ctx.store
+/** 作用域未选中直接子节点时的属性台：只渲染当前层布局设置；无布局设置或选区失效时显示空态，不渲染可写子元素控件。 */
+export function renderScopePane(ctx: ShellCtx): El {
   const scope = ctx.scopePath
   if (!scope) return h('div', { class: 'property-content' })
-  const box = s.scopeContentBox(scope)
-  const paths = s.scopeDirectChildPaths(scope)
-  const canGoUp = !ctx.scopeRootPath || !(elementPathKey(ctx.scopeRootPath) === elementPathKey(scope))
-  const childItems = paths.map(path => ({ path, el: s.resolvePath(path)?.element })).filter((item): item is { path: ElementPath; el: RuntimeElement } => !!item.el)
-  // 未选中直接子节点时，概览里放与本层工具条同一组按钮；选中后只显示该节点属性。
-  const selectedDirect = s.nestedSelection && isDirectChildElementPath(scope, s.nestedSelection)
-    ? s.nestedSelection
-    : null
-  const selectedEl = selectedDirect ? s.resolvePath(selectedDirect)?.element : null
-  const selectedLocked = selectedEl?.options.locked === true
-  const singleLeaf = (() => {
-    if (!selectedDirect || !selectedEl) return false
-    if (String(selectedEl.printElementType?.type ?? '') !== 'cell') return false
-    const kids = s.scopeDirectChildren(selectedDirect)
-    return kids.length === 1
-      && (CONTAINER_LEAF_TYPES as readonly string[]).includes(String(kids[0]!.printElementType?.type ?? ''))
-  })()
-  return h('div', { class: 'property-content scope-overview', dataset: { scopeOverview: '' } }, [
-    group(ctx, 'scope-overview', tr(ctx, 'propertyPanel.scopeOverview'), 'Document', [
-      h('div', { class: 'pd-form' }, [
-        h('div', { class: 'pd-field' }, [
-          h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: tr(ctx, 'containerProps.dataScope') })]),
-          h('span', { class: 'container-scope-path', title: scopePathLabel(ctx, scope), text: scopePathLabel(ctx, scope) }),
-        ]),
-        box ? h('div', { class: 'pd-field' }, [
-          h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: tr(ctx, 'propertyPanel.scopeSizeLabel') })]),
-          h('span', { class: 'scope-size-value', text: `${box.width.toFixed(1)} × ${box.height.toFixed(1)} mm` }),
-        ]) : '',
-        h('p', { class: 'pd-hint', text: tr(ctx, 'propertyPanel.scopeChildrenCount', { count: paths.length }) }),
-        selectedDirect
-          ? (singleLeaf && !selectedLocked
-              ? h('div', { class: 'scope-overview-actions', dataset: { scopeOverviewActions: '' } }, [
-                  h('button', {
-                    type: 'button',
-                    class: 'pd-button small',
-                    dataset: { scopeEditContent: elementPathKey(selectedDirect) },
-                    onClick: () => ctx.fire('scope-edit-content', selectedDirect),
-                  }, [tr(ctx, 'canvas.scopeEditContent')]),
-                ])
-              : '')
-          : h('div', { class: 'scope-overview-actions', dataset: { scopeOverviewActions: '' } }, [renderScopeActions(ctx, scope)]),
-        paths.length === 0
-          ? h('p', { class: 'pd-empty scope-empty-hint', text: tr(ctx, 'propertyPanel.scopeEmpty') })
-          : h('div', { class: 'scope-child-list' }, childItems.map(({ path, el }) => {
-              const key = elementPathKey(path)
-              const locked = el.options.locked === true
-              // 同名容器无法区分：名称优先取作者标题，其次元素 id；类型与子项数保留在同一行元信息里
-              const title = typeof el.options.title === 'string' ? el.options.title.trim() : ''
-              const name = title || el.id
-              const count = s.containerChildrenAt(path)?.length ?? 0
-              const meta = count > 0
-                ? `${layerTypeLabel(el, ctx)} · ${tr(ctx, 'propertyPanel.scopeChildCount', { count })}`
-                : `${layerTypeLabel(el, ctx)} · ${tr(ctx, 'propertyPanel.scopeChildLeaf')}`
-              return h('button', {
-                type: 'button',
-                class: 'scope-child-item',
-                dataset: { scopeChildItem: key },
-                onClick: () => {
-                  if (!isDirectChildElementPath(scope, path)) return
-                  s.setNestedSelection(path)
-                  ctx.repaint()
-                },
-              }, [
-                h('span', { class: 'scope-child-item-name', text: name }),
-                h('span', { class: 'scope-child-item-type', text: meta }),
-                locked ? h('span', { class: 'scope-child-item-lock', text: '🔒' }) : '',
-              ])
-            })),
-        h('div', { class: 'scope-overview-actions' }, [
-          canGoUp ? h('button', {
-            type: 'button', class: 'pd-button small', dataset: { scopeOverviewUp: '' },
-            text: tr(ctx, 'canvas.drillUp'), onClick: () => ctx.fire('drill-up'),
-          }) : '',
-          h('button', {
-            type: 'button', class: 'pd-button small', dataset: { scopeOverviewExit: '' },
-            text: tr(ctx, 'canvas.scopeExit'), onClick: () => ctx.fire('drill-close'),
-          }),
-          // 只恢复当前层：禁用态同时给出 aria 与 title，键盘/读屏可理解
-          h('button', {
-            type: 'button',
-            class: 'pd-button small scope-reset-btn',
-            dataset: { scopeOverviewReset: '' },
-            disabled: !ctx.scopeCanReset,
-            'aria-disabled': ctx.scopeCanReset ? 'false' : 'true',
-            title: ctx.scopeCanReset
-              ? tr(ctx, 'propertyPanel.scopeResetLayout')
-              : tr(ctx, 'propertyPanel.scopeResetNoop'),
-            text: tr(ctx, 'propertyPanel.scopeResetLayout'),
-            onClick: () => {
-              if (ctx.scopeCanReset) ctx.fire('scope-reset-layout')
-            },
-          }),
-        ].filter(Boolean)),
-      ]),
-    ]),
-    scopeLayoutEditor(ctx, scope),
-  ].filter(Boolean) as never)
+  const layout = scopeLayoutEditor(ctx, scope)
+  return h('div', { class: 'property-content', dataset: { scopePane: '' } }, [
+    layout || h('p', { class: 'pd-empty', text: tr(ctx, 'propertyPanel.k327') }),
+  ])
 }
 
 function scopeLayoutEditor(ctx: ShellCtx, scope: ElementPath): El | string {
@@ -883,10 +785,9 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
 
   if (cellSelected && !scopePath) {
     rows.push(tableRowGroup(ctx, el))
-    const cellGroups = tableCellContainerGroups(ctx, el, s.tableSelection!)
-    if (cellGroups) rows.push(cellGroups.data)
     rows.push(tableCellGroup(ctx, el))
-    if (cellGroups) rows.push(cellGroups.children)
+    const cellChildren = tableCellContainerGroups(ctx, el, s.tableSelection!)
+    if (cellChildren) rows.push(cellChildren)
   }
   if (isTable && !scopePath) {
     rows.push(tableSettingsGroup(ctx, el))
@@ -970,9 +871,8 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     const cols = typeof o.columns === 'number' && Number.isFinite(o.columns) ? Math.max(0, Math.floor(o.columns)) : 0
     const pagMode = o.paginationMode === 'dynamic' ? 'dynamic' : 'fixed'
     const overflowVal = o.overflow === 'visible' ? 'visible' : 'hidden'
-    // 统一容器组顺序：数据 → 排布 → 子元素（盒模型/边框由下方公共分组承接）
-    const [dataGroup, childrenGroup] = containerGroups(ctx, el, 'div')
-    rows.push(dataGroup)
+    // 统一容器组顺序：排布 → 子元素（盒模型/边框由下方公共分组承接）
+    const childrenGroup = containerGroups(ctx, el, 'div')
     rows.push(group(ctx, 'div-layout', tr(ctx, 'containerProps.divGroup'), 'Layers', [
       h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
         ...(scopePath ? [] : [
@@ -1043,8 +943,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
   if (type === 'cell') {
     const childLayout = o.childLayout === 'flow' ? 'flow' : 'absolute'
     const dir = o.direction === 'column' ? 'column' : 'row'
-    const [dataGroup, childrenGroup] = containerGroups(ctx, el, 'cell')
-    rows.push(dataGroup)
+    const childrenGroup = containerGroups(ctx, el, 'cell')
     rows.push(group(ctx, 'cell-layout', tr(ctx, 'containerProps.cellGroup'), 'Square', [
       h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
         ...(scopePath ? [] : [
@@ -1486,7 +1385,7 @@ export function renderPropertyPanel(ctx: ShellCtx) {
       }, scope
         ? (el
             ? [renderPropertySearch(ctx), elementPane(ctx, el)]
-            : [renderScopeOverview(ctx)])
+            : [renderScopePane(ctx)])
         : isMulti
           ? [renderPropertySearch(ctx), multiElementPane(ctx, selectedEls)]
           : el

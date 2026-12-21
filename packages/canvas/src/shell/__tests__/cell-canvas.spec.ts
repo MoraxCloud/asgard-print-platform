@@ -151,7 +151,7 @@ describe('区块小画布浮层', () => {
     expect(store.nestedSelection).toBeNull()
   })
 
-  it('空区块进入后子元素列表显示空态提示', async () => {
+  it('空区块进入后属性台只显示当前层布局设置，不渲染作用域概览', async () => {
     const { root, store } = await mountDesigner()
     const cell = store.addElement('cell' as ElementType, { left: 10, top: 10, width: 60, height: 30 })
     store.emit()
@@ -159,7 +159,11 @@ describe('区块小画布浮层', () => {
     await doubleClickCell(root, cell.id, 50, 50)
     expect(root.querySelector('.scope-edit-bar')).not.toBeNull()
     expect(root.querySelector('.container-child-row')).toBeNull()
-    expect(root.querySelector('.property-panel')?.textContent).toContain('当前作用域没有直接子节点')
+    const panelText = root.querySelector('.property-panel')?.textContent ?? ''
+    expect(panelText).toContain('区块设置')
+    expect(panelText).not.toContain('作用域概览')
+    expect(panelText).not.toContain('当前作用域没有直接子节点')
+    expect(root.querySelector('[data-scope-overview]')).toBeNull()
   })
 
   it('主画布落点直接加入区块：非法子级拒绝，合法子级按落点摆放', async () => {
