@@ -32,7 +32,7 @@
     "@ffmpeg-installer/darwin-arm64": "^4.1.0",
     "@ffmpeg-installer/darwin-x64": "^4.1.0",
     "@ffmpeg-installer/linux-x64": "^4.1.0",
-    "@ffprobe-installer/darwin-arm64": "^5.1.0",
+    "@ffprobe-installer/darwin-arm64": "^5.0.1",
     "@ffprobe-installer/darwin-x64": "^5.1.0",
     "@ffprobe-installer/linux-x64": "^5.1.0"
   },
