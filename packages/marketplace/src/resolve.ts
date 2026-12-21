@@ -16,7 +16,7 @@ export function resolvePluginName(name: string, index: MarketIndex): { id: strin
   const hasVersion = at > 0
   const base = hasVersion ? raw.slice(0, at) : raw
   const suffix = hasVersion ? raw.slice(at) : ''
-  const entry = index.plugins.find(p => p.id === base || p.npmName === base)
+  const entry = index.plugins.find(p => p.id === base || p.npmName === base || `plugin-${p.id}` === base)
   if (entry) return { id: entry.id, npmName: `${entry.npmName}${suffix}` }
   if (base.startsWith('@')) {
     return { id: base.split('/').pop()!.replace(/^plugin-/, ''), npmName: raw }

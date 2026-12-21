@@ -3,6 +3,10 @@
 // 纸面口径与 core 渲染管线一致：单位 mm，tableColWidths 之和 = 表格元素宽度，
 // tableRows 行高之和 = 表格元素高度，明细行用 rowType 'data' + '{goods.xxx}' 表达式绑定列表。
 
+import samplingFormTemplate from '../../../templates/template-sampling-form.json' with { type: 'json' }
+import samplingFormNestedTemplate from '../../../templates/template-sampling-form-nested.json' with { type: 'json' }
+import tableGridSamplingTemplate from '../../../templates/template-table-grid-sampling.json' with { type: 'json' }
+
 /** 全部示例：单据 / 标签 / 小票（group/paper/desc 供示例库卡片展示，口径同 demo） */
 export const SAMPLES = [
   // ───────────────────────── 示例1：采购收货单（A5 横向 · 190mm 版心） ─────────────────────────
@@ -257,7 +261,6 @@ export const SAMPLES = [
             top: 0,
             width: 190,
             height: 16,
-            tableMode: 'dynamic',
             tableRows: [
               {
                 id: 'row-mt45c165-1',
@@ -335,7 +338,6 @@ export const SAMPLES = [
             tableDefaultFontSize: 10,
             tableDefaultColor: '#333333',
             tableDefaultPadding: 1,
-            fields: [],
             tablePagination: { enabled: true },
           },
           printElementType: { type: 'table', title: '表格' },
@@ -348,7 +350,6 @@ export const SAMPLES = [
             top: 16,
             width: 190,
             height: 34,
-            tableMode: 'dynamic',
             tableRows: [
               {
                 id: 'row-mt45pejb-1',
@@ -597,7 +598,6 @@ export const SAMPLES = [
             tableDefaultFontSize: 10,
             tableDefaultColor: '#333333',
             tableDefaultPadding: 1,
-            fields: [],
             tablePagination: { enabled: true },
           },
           printElementType: { type: 'table', title: '表格' },
@@ -757,7 +757,6 @@ export const SAMPLES = [
             top: 0,
             width: 128,
             height: 21,
-            tableMode: 'dynamic',
             tableColWidths: [22, 42, 22, 42],
             tableDefaultFontSize: 9,
             tableDefaultPadding: 1,
@@ -808,7 +807,6 @@ export const SAMPLES = [
             top: 23,
             width: 128,
             height: 30,
-            tableMode: 'dynamic',
             dataSource: 'goods',
             tableColWidths: [50, 24, 14, 16, 12, 12],
             tableDefaultFontSize: 8.5,
@@ -877,7 +875,7 @@ export const SAMPLES = [
           type: 'text',
           options: {
             left: 0,
-            top: 56,
+            top: 100,
             width: 128,
             height: 6,
             formatter: '金额大写：{UPPER(order.total)}',
@@ -889,25 +887,25 @@ export const SAMPLES = [
         {
           id: 'so-15',
           type: 'text',
-          options: { left: 0, top: 63, width: 128, height: 6, formatter: '备注：{order.remark}', fontSize: 9, verticalAlign: 'middle' },
+          options: { left: 0, top: 107, width: 128, height: 6, formatter: '备注：{order.remark}', fontSize: 9, verticalAlign: 'middle' },
           printElementType: { type: 'text', title: '文本' },
         },
         {
           id: 'so-16',
           type: 'text',
-          options: { left: 0, top: 72, width: 42, height: 6, formatter: '制单人：{order.salesman}', fontSize: 9, verticalAlign: 'middle' },
+          options: { left: 0, top: 116, width: 42, height: 6, formatter: '制单人：{order.salesman}', fontSize: 9, verticalAlign: 'middle' },
           printElementType: { type: 'text', title: '文本' },
         },
         {
           id: 'so-17',
           type: 'text',
-          options: { left: 43, top: 72, width: 42, height: 6, formatter: '仓管员：{order.keeper}', fontSize: 9, verticalAlign: 'middle' },
+          options: { left: 43, top: 116, width: 42, height: 6, formatter: '仓管员：{order.keeper}', fontSize: 9, verticalAlign: 'middle' },
           printElementType: { type: 'text', title: '文本' },
         },
         {
           id: 'so-18',
           type: 'text',
-          options: { left: 86, top: 72, width: 42, height: 6, formatter: '收货人签字：', fontSize: 9, verticalAlign: 'middle' },
+          options: { left: 86, top: 116, width: 42, height: 6, formatter: '收货人签字：', fontSize: 9, verticalAlign: 'middle' },
           printElementType: { type: 'text', title: '文本' },
         },
       ],
@@ -2379,7 +2377,6 @@ export const SAMPLES = [
                 top: 8,
                 width: 190,
                 height: 32,
-                tableMode: 'dynamic',
                 tableColWidths: [24, 71, 24, 71],
                 tableDefaultFontSize: 9,
                 tableDefaultPadding: 1,
@@ -2596,7 +2593,6 @@ export const SAMPLES = [
                 top: 156,
                 width: 190,
                 height: 23,
-                tableMode: 'dynamic',
                 dataSource: 'abnormals',
                 tableColWidths: [22, 50, 34, 30, 54],
                 tableDefaultFontSize: 8.5,
@@ -2873,7 +2869,6 @@ export const SAMPLES = [
                 top: 8,
                 width: 190,
                 height: 16,
-                tableMode: 'dynamic',
                 dataSource: 'vitals',
                 tableColWidths: [16, 52, 30, 26, 44, 22],
                 tableDefaultFontSize: 8.5,
@@ -3024,7 +3019,6 @@ export const SAMPLES = [
                 top: 94,
                 width: 190,
                 height: 16,
-                tableMode: 'dynamic',
                 dataSource: 'clinical',
                 tableColWidths: [24, 36, 28, 102],
                 tableDefaultFontSize: 8.5,
@@ -3285,7 +3279,6 @@ export const SAMPLES = [
                 top: 8,
                 width: 190,
                 height: 24,
-                tableMode: 'dynamic',
                 dataSource: 'blood',
                 tableColWidths: [16, 54, 28, 22, 42, 28],
                 tableDefaultFontSize: 8.5,
@@ -3669,7 +3662,6 @@ export const SAMPLES = [
                 top: 8,
                 width: 190,
                 height: 23,
-                tableMode: 'dynamic',
                 dataSource: 'chemistry',
                 tableColWidths: [16, 58, 28, 24, 42, 22],
                 tableDefaultFontSize: 8.5,
@@ -4031,7 +4023,6 @@ export const SAMPLES = [
                 top: 8,
                 width: 190,
                 height: 16,
-                tableMode: 'dynamic',
                 dataSource: 'urine',
                 tableColWidths: [16, 58, 28, 24, 42, 22],
                 tableDefaultFontSize: 8.5,
@@ -4150,7 +4141,6 @@ export const SAMPLES = [
                 top: 36,
                 width: 190,
                 height: 16,
-                tableMode: 'dynamic',
                 dataSource: 'imaging',
                 tableColWidths: [24, 40, 32, 94],
                 tableDefaultFontSize: 8.5,
@@ -4604,6 +4594,7 @@ export const SAMPLES = [
             top: 6.5,
             width: 90,
             height: 13,
+            barHeight: 13,
             formatter: '{waybill.no}',
             barcodeType: 'code128',
             barWidth: 2,
@@ -4920,7 +4911,7 @@ export const SAMPLES = [
       items: [
         {
           seq: 1,
-          image: 'images/goods-1.png',
+          image: '/images/goods-1.png',
           name: '蓝牙降噪头戴耳机',
           spec: 'WH-900 / 曜石黑',
           unit: '副',
@@ -4932,7 +4923,7 @@ export const SAMPLES = [
         },
         {
           seq: 2,
-          image: 'images/goods-2.png',
+          image: '/images/goods-2.png',
           name: '机械键盘（青轴）',
           spec: 'KB-104 / RGB 背光',
           unit: '把',
@@ -4944,7 +4935,7 @@ export const SAMPLES = [
         },
         {
           seq: 3,
-          image: 'images/goods-3.png',
+          image: '/images/goods-3.png',
           name: '无线双模鼠标',
           spec: 'M-620 / 2.4G+蓝牙',
           unit: '个',
@@ -4956,7 +4947,7 @@ export const SAMPLES = [
         },
         {
           seq: 4,
-          image: 'images/goods-4.png',
+          image: '/images/goods-4.png',
           name: '高速 U 盘',
           spec: 'U3-128G / USB3.2',
           unit: '个',
@@ -4968,7 +4959,7 @@ export const SAMPLES = [
         },
         {
           seq: 5,
-          image: 'images/goods-1.png',
+          image: '/images/goods-1.png',
           name: '27 英寸 4K 显示器',
           spec: 'MN-27U / IPS',
           unit: '台',
@@ -4980,7 +4971,7 @@ export const SAMPLES = [
         },
         {
           seq: 6,
-          image: 'images/goods-2.png',
+          image: '/images/goods-2.png',
           name: 'Type-C 扩展坞',
           spec: 'DK-09 / 九合一',
           unit: '个',
@@ -4992,7 +4983,7 @@ export const SAMPLES = [
         },
         {
           seq: 7,
-          image: 'images/goods-3.png',
+          image: '/images/goods-3.png',
           name: '便携充电宝',
           spec: 'PB-20K / 20000mAh',
           unit: '个',
@@ -5004,7 +4995,7 @@ export const SAMPLES = [
         },
         {
           seq: 8,
-          image: 'images/goods-4.png',
+          image: '/images/goods-4.png',
           name: '高清网络摄像头',
           spec: 'CAM-1080 / 自动对焦',
           unit: '个',
@@ -5016,7 +5007,7 @@ export const SAMPLES = [
         },
         {
           seq: 9,
-          image: 'images/goods-1.png',
+          image: '/images/goods-1.png',
           name: '桌面立体声音箱',
           spec: 'SP-S5 / 蓝牙 5.3',
           unit: '对',
@@ -5028,7 +5019,7 @@ export const SAMPLES = [
         },
         {
           seq: 10,
-          image: 'images/goods-2.png',
+          image: '/images/goods-2.png',
           name: '无线充电板',
           spec: 'WC-15 / 15W 快充',
           unit: '个',
@@ -5040,7 +5031,7 @@ export const SAMPLES = [
         },
         {
           seq: 11,
-          image: 'images/goods-3.png',
+          image: '/images/goods-3.png',
           name: 'M.2 固态硬盘盒',
           spec: 'EN-NV3 / USB3.2',
           unit: '个',
@@ -5052,7 +5043,7 @@ export const SAMPLES = [
         },
         {
           seq: 12,
-          image: 'images/goods-4.png',
+          image: '/images/goods-4.png',
           name: '铝合金笔记本支架',
           spec: 'ST-AL / 六档可调',
           unit: '个',
@@ -5064,7 +5055,7 @@ export const SAMPLES = [
         },
         {
           seq: 13,
-          image: 'images/goods-1.png',
+          image: '/images/goods-1.png',
           name: 'USB-C 数据线（2 米）',
           spec: 'CB-C2 / 100W',
           unit: '条',
@@ -5076,7 +5067,7 @@ export const SAMPLES = [
         },
         {
           seq: 14,
-          image: 'images/goods-2.png',
+          image: '/images/goods-2.png',
           name: '磁吸防蓝光窥膜',
           spec: 'PF-14 / 14 英寸',
           unit: '片',
@@ -5088,7 +5079,7 @@ export const SAMPLES = [
         },
         {
           seq: 15,
-          image: 'images/goods-3.png',
+          image: '/images/goods-3.png',
           name: '无线演示翻页笔',
           spec: 'PP-R2 / 红光',
           unit: '支',
@@ -5100,7 +5091,7 @@ export const SAMPLES = [
         },
         {
           seq: 16,
-          image: 'images/goods-4.png',
+          image: '/images/goods-4.png',
           name: '移动硬盘（1TB）',
           spec: 'HD-1T / 2.5 英寸',
           unit: '块',
@@ -5112,7 +5103,7 @@ export const SAMPLES = [
         },
         {
           seq: 17,
-          image: 'images/goods-1.png',
+          image: '/images/goods-1.png',
           name: 'USB 电容麦克风',
           spec: 'MIC-C / 心形指向',
           unit: '套',
@@ -5124,7 +5115,7 @@ export const SAMPLES = [
         },
         {
           seq: 18,
-          image: 'images/goods-2.png',
+          image: '/images/goods-2.png',
           name: '平板触控笔',
           spec: 'PEN-T / 防误触磁吸',
           unit: '支',
@@ -5136,7 +5127,7 @@ export const SAMPLES = [
         },
         {
           seq: 19,
-          image: 'images/goods-3.png',
+          image: '/images/goods-3.png',
           name: '桌面理线器套装',
           spec: 'CX-06 / 硅胶 6 件',
           unit: '套',
@@ -5148,7 +5139,7 @@ export const SAMPLES = [
         },
         {
           seq: 20,
-          image: 'images/goods-4.png',
+          image: '/images/goods-4.png',
           name: 'WiFi6 千兆路由器',
           spec: 'RT-AX6 / 3000M',
           unit: '台',
@@ -5177,6 +5168,7 @@ export const SAMPLES = [
               width: 277,
               height: 10,
               formatter: '商品综合信息表',
+              fontFamily: 'Noto Sans SC',
               fontSize: 18,
               fontWeight: 'bold',
               textAlign: 'center',
@@ -5198,6 +5190,7 @@ export const SAMPLES = [
               width: 277,
               height: 8,
               formatter: '第 {ADD(pageIndex,1)} 页 / 共 {ADD(totalPages,1)} 页（起始页码自定义为 2）',
+              fontFamily: 'Noto Sans SC',
               fontSize: 10,
               textAlign: 'center',
               verticalAlign: 'middle',
@@ -5208,12 +5201,29 @@ export const SAMPLES = [
         ],
       },
       fonts: [
-        { family: 'Ma Shan Zheng', label: '马善政毛笔楷书', files: [{ weight: 400, url: '/fonts/MaShanZheng-Regular.ttf' }] },
-        { family: 'ZCOOL KuaiLe', label: '站酷快乐体', files: [{ weight: 400, url: '/fonts/ZCOOLKuaiLe-Regular.ttf' }] },
+        {
+          family: 'Noto Sans SC',
+          label: '思源黑体',
+          aliases: ['思源黑体', 'NotoSansSC', 'Microsoft YaHei', '微软雅黑'],
+          files: [
+            { weight: 400, url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf' },
+            { weight: 700, url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf' },
+          ],
+        },
+        {
+          family: 'Ma Shan Zheng',
+          label: '马善政毛笔楷书',
+          files: [{ weight: 400, url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/mashanzheng/MaShanZheng-Regular.ttf' }],
+        },
+        {
+          family: 'ZCOOL KuaiLe',
+          label: '站酷快乐体',
+          files: [{ weight: 400, url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/zcoolkuaile/ZCOOLKuaiLe-Regular.ttf' }],
+        },
         {
           family: 'ZCOOL QingKe HuangYou',
           label: '站酷庆科黄油体',
-          files: [{ weight: 400, url: '/fonts/ZCOOLQingKeHuangYou-Regular.ttf' }],
+          files: [{ weight: 400, url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/zcoolqingkehuangyou/ZCOOLQingKeHuangYou-Regular.ttf' }],
         },
       ],
       elements: [
@@ -5273,6 +5283,7 @@ export const SAMPLES = [
             top: 12,
             width: 277,
             height: 16,
+            tableDefaultFontFamily: 'Noto Sans SC',
             tableDefaultFontSize: 9,
             tableDefaultPadding: 1.2,
             tableColWidths: [22, 116.5, 22, 116.5],
@@ -5312,6 +5323,7 @@ export const SAMPLES = [
             width: 277,
             height: 53,
             dataSource: 'items',
+            tableDefaultFontFamily: 'Noto Sans SC',
             tableDefaultFontSize: 9,
             tableDefaultPadding: 1,
             tableColWidths: [8, 28, 48, 36, 12, 18, 22, 26, 51, 28],
@@ -5463,7 +5475,8 @@ export const SAMPLES = [
             top: 86,
             width: 277,
             height: 5,
-            formatter: '说明：本模板综合验证 A4 横向纸张、页眉标题、页脚自定义起始页码（ADD+1）、三款字体（同页直显字体名）、多级表头（跨列分组 + 跨行合并，跨页时每页自动重复）以及表格内图片、条形码、二维码三种内容类型的同页混排；20 条明细跨多页展示。',
+            formatter: '说明：本模板综合验证 A4 横向纸张、页眉标题、页脚自定义起始页码（ADD+1）、思源黑体及三款展示字体（同页直显字体名）、多级表头（跨列分组 + 跨行合并，跨页时每页自动重复）以及表格内图片、条形码、二维码三种内容类型的同页混排；20 条明细跨多页展示。',
+            fontFamily: 'Noto Sans SC',
             fontSize: 8,
             color: '#888888',
             verticalAlign: 'middle',
@@ -5478,7 +5491,7 @@ export const SAMPLES = [
         items: [
           {
             seq: 1,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '蓝牙降噪头戴耳机',
             spec: 'WH-900 / 曜石黑',
             unit: '副',
@@ -5490,7 +5503,7 @@ export const SAMPLES = [
           },
           {
             seq: 2,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '机械键盘（青轴）',
             spec: 'KB-104 / RGB 背光',
             unit: '把',
@@ -5502,7 +5515,7 @@ export const SAMPLES = [
           },
           {
             seq: 3,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '无线双模鼠标',
             spec: 'M-620 / 2.4G+蓝牙',
             unit: '个',
@@ -5514,7 +5527,7 @@ export const SAMPLES = [
           },
           {
             seq: 4,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '高速 U 盘',
             spec: 'U3-128G / USB3.2',
             unit: '个',
@@ -5526,7 +5539,7 @@ export const SAMPLES = [
           },
           {
             seq: 5,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '27 英寸 4K 显示器',
             spec: 'MN-27U / IPS',
             unit: '台',
@@ -5538,7 +5551,7 @@ export const SAMPLES = [
           },
           {
             seq: 6,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: 'Type-C 扩展坞',
             spec: 'DK-09 / 九合一',
             unit: '个',
@@ -5550,7 +5563,7 @@ export const SAMPLES = [
           },
           {
             seq: 7,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '便携充电宝',
             spec: 'PB-20K / 20000mAh',
             unit: '个',
@@ -5562,7 +5575,7 @@ export const SAMPLES = [
           },
           {
             seq: 8,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '高清网络摄像头',
             spec: 'CAM-1080 / 自动对焦',
             unit: '个',
@@ -5574,7 +5587,7 @@ export const SAMPLES = [
           },
           {
             seq: 9,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '桌面立体声音箱',
             spec: 'SP-S5 / 蓝牙 5.3',
             unit: '对',
@@ -5586,7 +5599,7 @@ export const SAMPLES = [
           },
           {
             seq: 10,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '无线充电板',
             spec: 'WC-15 / 15W 快充',
             unit: '个',
@@ -5598,7 +5611,7 @@ export const SAMPLES = [
           },
           {
             seq: 11,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: 'M.2 固态硬盘盒',
             spec: 'EN-NV3 / USB3.2',
             unit: '个',
@@ -5610,7 +5623,7 @@ export const SAMPLES = [
           },
           {
             seq: 12,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '铝合金笔记本支架',
             spec: 'ST-AL / 六档可调',
             unit: '个',
@@ -5622,7 +5635,7 @@ export const SAMPLES = [
           },
           {
             seq: 13,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: 'USB-C 数据线（2 米）',
             spec: 'CB-C2 / 100W',
             unit: '条',
@@ -5634,7 +5647,7 @@ export const SAMPLES = [
           },
           {
             seq: 14,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '磁吸防蓝光窥膜',
             spec: 'PF-14 / 14 英寸',
             unit: '片',
@@ -5646,7 +5659,7 @@ export const SAMPLES = [
           },
           {
             seq: 15,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '无线演示翻页笔',
             spec: 'PP-R2 / 红光',
             unit: '支',
@@ -5658,7 +5671,7 @@ export const SAMPLES = [
           },
           {
             seq: 16,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '移动硬盘（1TB）',
             spec: 'HD-1T / 2.5 英寸',
             unit: '块',
@@ -5670,7 +5683,7 @@ export const SAMPLES = [
           },
           {
             seq: 17,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: 'USB 电容麦克风',
             spec: 'MIC-C / 心形指向',
             unit: '套',
@@ -5682,7 +5695,7 @@ export const SAMPLES = [
           },
           {
             seq: 18,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '平板触控笔',
             spec: 'PEN-T / 防误触磁吸',
             unit: '支',
@@ -5694,7 +5707,7 @@ export const SAMPLES = [
           },
           {
             seq: 19,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '桌面理线器套装',
             spec: 'CX-06 / 硅胶 6 件',
             unit: '套',
@@ -5706,7 +5719,7 @@ export const SAMPLES = [
           },
           {
             seq: 20,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: 'WiFi6 千兆路由器',
             spec: 'RT-AX6 / 3000M',
             unit: '台',
@@ -5723,7 +5736,7 @@ export const SAMPLES = [
         items: [
           {
             seq: 1,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '蓝牙降噪头戴耳机',
             spec: 'WH-900 / 曜石黑',
             unit: '副',
@@ -5735,7 +5748,7 @@ export const SAMPLES = [
           },
           {
             seq: 2,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '机械键盘（青轴）',
             spec: 'KB-104 / RGB 背光',
             unit: '把',
@@ -5747,7 +5760,7 @@ export const SAMPLES = [
           },
           {
             seq: 3,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '无线双模鼠标',
             spec: 'M-620 / 2.4G+蓝牙',
             unit: '个',
@@ -5759,7 +5772,7 @@ export const SAMPLES = [
           },
           {
             seq: 4,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '高速 U 盘',
             spec: 'U3-128G / USB3.2',
             unit: '个',
@@ -5771,7 +5784,7 @@ export const SAMPLES = [
           },
           {
             seq: 5,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '27 英寸 4K 显示器',
             spec: 'MN-27U / IPS',
             unit: '台',
@@ -5783,7 +5796,7 @@ export const SAMPLES = [
           },
           {
             seq: 6,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: 'Type-C 扩展坞',
             spec: 'DK-09 / 九合一',
             unit: '个',
@@ -5795,7 +5808,7 @@ export const SAMPLES = [
           },
           {
             seq: 7,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '便携充电宝',
             spec: 'PB-20K / 20000mAh',
             unit: '个',
@@ -5807,7 +5820,7 @@ export const SAMPLES = [
           },
           {
             seq: 8,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '高清网络摄像头',
             spec: 'CAM-1080 / 自动对焦',
             unit: '个',
@@ -5819,7 +5832,7 @@ export const SAMPLES = [
           },
           {
             seq: 9,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '桌面立体声音箱',
             spec: 'SP-S5 / 蓝牙 5.3',
             unit: '对',
@@ -5831,7 +5844,7 @@ export const SAMPLES = [
           },
           {
             seq: 10,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '无线充电板',
             spec: 'WC-15 / 15W 快充',
             unit: '个',
@@ -5843,7 +5856,7 @@ export const SAMPLES = [
           },
           {
             seq: 11,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: 'M.2 固态硬盘盒',
             spec: 'EN-NV3 / USB3.2',
             unit: '个',
@@ -5855,7 +5868,7 @@ export const SAMPLES = [
           },
           {
             seq: 12,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '铝合金笔记本支架',
             spec: 'ST-AL / 六档可调',
             unit: '个',
@@ -5867,7 +5880,7 @@ export const SAMPLES = [
           },
           {
             seq: 13,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: 'USB-C 数据线（2 米）',
             spec: 'CB-C2 / 100W',
             unit: '条',
@@ -5879,7 +5892,7 @@ export const SAMPLES = [
           },
           {
             seq: 14,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '磁吸防蓝光窥膜',
             spec: 'PF-14 / 14 英寸',
             unit: '片',
@@ -5891,7 +5904,7 @@ export const SAMPLES = [
           },
           {
             seq: 15,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '无线演示翻页笔',
             spec: 'PP-R2 / 红光',
             unit: '支',
@@ -5903,7 +5916,7 @@ export const SAMPLES = [
           },
           {
             seq: 16,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '移动硬盘（1TB）',
             spec: 'HD-1T / 2.5 英寸',
             unit: '块',
@@ -5915,7 +5928,7 @@ export const SAMPLES = [
           },
           {
             seq: 17,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: 'USB 电容麦克风',
             spec: 'MIC-C / 心形指向',
             unit: '套',
@@ -5927,7 +5940,7 @@ export const SAMPLES = [
           },
           {
             seq: 18,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '平板触控笔',
             spec: 'PEN-T / 防误触磁吸',
             unit: '支',
@@ -5939,7 +5952,7 @@ export const SAMPLES = [
           },
           {
             seq: 19,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '桌面理线器套装',
             spec: 'CX-06 / 硅胶 6 件',
             unit: '套',
@@ -5951,7 +5964,7 @@ export const SAMPLES = [
           },
           {
             seq: 20,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: 'WiFi6 千兆路由器',
             spec: 'RT-AX6 / 3000M',
             unit: '台',
@@ -5968,7 +5981,7 @@ export const SAMPLES = [
         items: [
           {
             seq: 1,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '蓝牙降噪头戴耳机',
             spec: 'WH-900 / 曜石黑',
             unit: '副',
@@ -5980,7 +5993,7 @@ export const SAMPLES = [
           },
           {
             seq: 2,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '机械键盘（青轴）',
             spec: 'KB-104 / RGB 背光',
             unit: '把',
@@ -5992,7 +6005,7 @@ export const SAMPLES = [
           },
           {
             seq: 3,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '无线双模鼠标',
             spec: 'M-620 / 2.4G+蓝牙',
             unit: '个',
@@ -6004,7 +6017,7 @@ export const SAMPLES = [
           },
           {
             seq: 4,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '高速 U 盘',
             spec: 'U3-128G / USB3.2',
             unit: '个',
@@ -6016,7 +6029,7 @@ export const SAMPLES = [
           },
           {
             seq: 5,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '27 英寸 4K 显示器',
             spec: 'MN-27U / IPS',
             unit: '台',
@@ -6028,7 +6041,7 @@ export const SAMPLES = [
           },
           {
             seq: 6,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: 'Type-C 扩展坞',
             spec: 'DK-09 / 九合一',
             unit: '个',
@@ -6040,7 +6053,7 @@ export const SAMPLES = [
           },
           {
             seq: 7,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '便携充电宝',
             spec: 'PB-20K / 20000mAh',
             unit: '个',
@@ -6052,7 +6065,7 @@ export const SAMPLES = [
           },
           {
             seq: 8,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '高清网络摄像头',
             spec: 'CAM-1080 / 自动对焦',
             unit: '个',
@@ -6064,7 +6077,7 @@ export const SAMPLES = [
           },
           {
             seq: 9,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: '桌面立体声音箱',
             spec: 'SP-S5 / 蓝牙 5.3',
             unit: '对',
@@ -6076,7 +6089,7 @@ export const SAMPLES = [
           },
           {
             seq: 10,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '无线充电板',
             spec: 'WC-15 / 15W 快充',
             unit: '个',
@@ -6088,7 +6101,7 @@ export const SAMPLES = [
           },
           {
             seq: 11,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: 'M.2 固态硬盘盒',
             spec: 'EN-NV3 / USB3.2',
             unit: '个',
@@ -6100,7 +6113,7 @@ export const SAMPLES = [
           },
           {
             seq: 12,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '铝合金笔记本支架',
             spec: 'ST-AL / 六档可调',
             unit: '个',
@@ -6112,7 +6125,7 @@ export const SAMPLES = [
           },
           {
             seq: 13,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: 'USB-C 数据线（2 米）',
             spec: 'CB-C2 / 100W',
             unit: '条',
@@ -6124,7 +6137,7 @@ export const SAMPLES = [
           },
           {
             seq: 14,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '磁吸防蓝光窥膜',
             spec: 'PF-14 / 14 英寸',
             unit: '片',
@@ -6136,7 +6149,7 @@ export const SAMPLES = [
           },
           {
             seq: 15,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '无线演示翻页笔',
             spec: 'PP-R2 / 红光',
             unit: '支',
@@ -6148,7 +6161,7 @@ export const SAMPLES = [
           },
           {
             seq: 16,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: '移动硬盘（1TB）',
             spec: 'HD-1T / 2.5 英寸',
             unit: '块',
@@ -6160,7 +6173,7 @@ export const SAMPLES = [
           },
           {
             seq: 17,
-            image: 'images/goods-1.png',
+            image: '/images/goods-1.png',
             name: 'USB 电容麦克风',
             spec: 'MIC-C / 心形指向',
             unit: '套',
@@ -6172,7 +6185,7 @@ export const SAMPLES = [
           },
           {
             seq: 18,
-            image: 'images/goods-2.png',
+            image: '/images/goods-2.png',
             name: '平板触控笔',
             spec: 'PEN-T / 防误触磁吸',
             unit: '支',
@@ -6184,7 +6197,7 @@ export const SAMPLES = [
           },
           {
             seq: 19,
-            image: 'images/goods-3.png',
+            image: '/images/goods-3.png',
             name: '桌面理线器套装',
             spec: 'CX-06 / 硅胶 6 件',
             unit: '套',
@@ -6196,7 +6209,7 @@ export const SAMPLES = [
           },
           {
             seq: 20,
-            image: 'images/goods-4.png',
+            image: '/images/goods-4.png',
             name: 'WiFi6 千兆路由器',
             spec: 'RT-AX6 / 3000M',
             unit: '台',
@@ -6307,7 +6320,7 @@ export const SAMPLES = [
                 top: 46,
                 width: 60,
                 height: 14,
-                title: '条形码',
+                barHeight: 14,
                 testData: 'EDGE-CASE-01',
                 barcodeType: 'code128',
                 barWidth: 2,
@@ -6319,7 +6332,7 @@ export const SAMPLES = [
             {
               id: 'el4',
               type: 'qrcode',
-              options: { left: 70, top: 46, width: 24, height: 24, title: '二维码', testData: 'edge', groupId: 'g-edge' },
+              options: { left: 70, top: 46, width: 24, height: 24, testData: 'edge', groupId: 'g-edge' },
               printElementType: { type: 'qrcode', title: '二维码' },
             },
             {
@@ -6346,7 +6359,7 @@ export const SAMPLES = [
                 top: 0,
                 width: 190,
                 height: 12,
-                formatter: '第 2 页极限：60mm 页眉预算 215，组并集 205 > 标题后剩余 203 → 整组完整移入第 2 页（不拆分）',
+                formatter: '第 2 页极限：60mm 页眉预算 215，组并集 200 ≤ 标题后剩余 203 → 整组与标题同页（安全余量 2mm 已扣）',
                 fontSize: 11,
                 fontWeight: 'bold',
               },
@@ -6359,11 +6372,12 @@ export const SAMPLES = [
                 left: 0,
                 top: 12,
                 width: 190,
-                height: 115,
+                height: 110,
                 borderWidth: 0.4,
                 borderStyle: 'solid',
                 borderColor: '#165DFF',
                 groupId: 'g-huge',
+                pagination: { pageable: false },
               },
               printElementType: { type: 'rect', title: '矩形' },
             },
@@ -6372,10 +6386,10 @@ export const SAMPLES = [
               type: 'text',
               options: {
                 left: 0,
-                top: 127,
+                top: 122,
                 width: 190,
                 height: 90,
-                formatter: '本段与上方矩形同组（并集 205mm）。首页剩余不足时整组完整移入第 2 页：两成员必须同时出现且相对间距不变，任何「一半留上一页」即为回归。',
+                formatter: '本段与上方矩形同组（并集 200mm）。整组与标题同页：两成员必须同时出现且相对间距不变，任何「一半留上一页」即为回归。',
                 fontSize: 10,
                 groupId: 'g-huge',
               },
@@ -6512,7 +6526,7 @@ export const SAMPLES = [
                 top: 0,
                 width: 190,
                 height: 7,
-                formatter: '第 5 页极限：30mm 页眉 + keepWithNext 绑定对——标签与色块(合计110)放不下必须整体移页',
+                formatter: '第 5 页极限：30mm 页眉 + keepWithNext 绑定对——标签与色块(合计99)必须与填充段同页',
                 fontSize: 11,
                 fontWeight: 'bold',
               },
@@ -6525,8 +6539,8 @@ export const SAMPLES = [
                 left: 0,
                 top: 7,
                 width: 190,
-                height: 140,
-                formatter: '填充文本占 140mm：页眉 30 后预算 245，本行+标题后剩余 98；绑定对（30+69=99）差 1mm 放不下 → 必须整体移入第 2 页。',
+                height: 136,
+                formatter: '填充文本占 136mm：标题 7 + 本行后剩余 102；绑定对（30+69=99）可同页 → 不得拆出近空续页。',
                 fontSize: 10,
               },
               printElementType: { type: 'text', title: '文本' },
@@ -6536,7 +6550,7 @@ export const SAMPLES = [
               type: 'text',
               options: {
                 left: 0,
-                top: 147,
+                top: 143,
                 width: 190,
                 height: 30,
                 formatter: '标签（keepWithNext=绑定下方色块，两元素区间相切不重叠）',
@@ -6549,7 +6563,7 @@ export const SAMPLES = [
             {
               id: 'el4',
               type: 'rect',
-              options: { left: 0, top: 177, width: 190, height: 69, borderWidth: 0.4, borderStyle: 'solid', borderColor: '#165DFF' },
+              options: { left: 0, top: 173, width: 190, height: 69, borderWidth: 0.4, borderStyle: 'solid', borderColor: '#165DFF', pagination: { pageable: false } },
               printElementType: { type: 'rect', title: '矩形' },
             },
           ],
@@ -7168,6 +7182,7 @@ export const SAMPLES = [
             top: 19.3,
             width: 56,
             height: 7.7,
+            barHeight: 7.7,
             formatter: '{product.barcode}',
             barcodeType: 'code128',
             barWidth: 2,
@@ -7442,6 +7457,7 @@ export const SAMPLES = [
             top: 15.6,
             width: 37,
             height: 5.4,
+            barHeight: 5.4,
             formatter: '{product.barcode}',
             barcodeType: 'code128',
             barWidth: 2,
@@ -7874,6 +7890,7 @@ export const SAMPLES = [
             top: 10,
             width: 56,
             height: 8.6,
+            barHeight: 8.6,
             formatter: '{material.code}',
             barcodeType: 'code128',
             barWidth: 2,
@@ -7999,13 +8016,11 @@ export const SAMPLES = [
             top: 2.5,
             width: 85,
             height: 63.2,
-            tableMode: 'dynamic',
             tableColWidths: [21.4, 24.2, 17.9, 21.5],
             tableDefaultFontSize: 7,
             tableDefaultPadding: 1,
             tableDefaultColor: '#333333',
             tablePagination: { enabled: true },
-            fields: [],
             tableRows: [
               {
                 id: 'row-bml-1',
@@ -8381,13 +8396,11 @@ export const SAMPLES = [
             top: 2.5,
             width: 85,
             height: 63.2,
-            tableMode: 'dynamic',
             tableColWidths: [21.4, 24.2, 17.9, 21.5],
             tableDefaultFontSize: 7,
             tableDefaultPadding: 1,
             tableDefaultColor: '#333333',
             tablePagination: { enabled: true },
-            fields: [],
             tableRows: [
               {
                 id: 'row-bml-1',
@@ -8887,7 +8900,6 @@ export const SAMPLES = [
             top: 25.5,
             width: 76,
             height: 45,
-            tableMode: 'dynamic',
             dataSource: 'items',
             tableColWidths: [38, 12, 13, 13],
             tableDefaultFontSize: 8,
@@ -9458,7 +9470,6 @@ export const SAMPLES = [
                 top: 10,
                 width: 277,
                 height: 40,
-                tableMode: 'dynamic',
                 dataSource: 'items',
                 tableColWidths: [14, 63, 42, 16, 28, 36, 40, 38],
                 tableDefaultFontSize: 9,
@@ -9856,7 +9867,6 @@ export const SAMPLES = [
             "top": 88,
             "width": 128,
             "height": 52,
-            "tableMode": "dynamic",
             "tableColWidths": [
               20,
               54,
@@ -11213,7 +11223,7 @@ export const SAMPLES = [
             id: 'ft-row-0-sample',
             type: 'text',
             options: {
-              left: 56.4, top: 47.1, width: 133.6, height: 22,
+              left: 56.4, top: 47.1, width: 133.6, height: 18.4,
               formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
               fontFamily: "Ma Shan Zheng",
               fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
@@ -11244,7 +11254,7 @@ export const SAMPLES = [
             id: 'ft-row-1-sample',
             type: 'text',
             options: {
-              left: 56.4, top: 65.5, width: 133.6, height: 22,
+              left: 56.4, top: 65.5, width: 133.6, height: 18.4,
               formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
               fontFamily: "ZCOOL KuaiLe",
               fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
@@ -11275,7 +11285,7 @@ export const SAMPLES = [
             id: 'ft-row-2-sample',
             type: 'text',
             options: {
-              left: 56.4, top: 83.9, width: 133.6, height: 22,
+              left: 56.4, top: 83.9, width: 133.6, height: 18.4,
               formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
               fontFamily: "ZCOOL QingKe HuangYou",
               fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
@@ -11306,7 +11316,7 @@ export const SAMPLES = [
             id: 'ft-row-3-sample',
             type: 'text',
             options: {
-              left: 56.4, top: 102.3, width: 133.6, height: 22,
+              left: 56.4, top: 102.3, width: 133.6, height: 18.4,
               formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
               fontFamily: "'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif",
               fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
@@ -11337,7 +11347,7 @@ export const SAMPLES = [
             id: 'ft-row-4-sample',
             type: 'text',
             options: {
-              left: 56.4, top: 120.7, width: 133.6, height: 22,
+              left: 56.4, top: 120.7, width: 133.6, height: 18.4,
               formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
               fontFamily: "'Songti SC', 'SimSun', 'Noto Serif CJK SC', serif",
               fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
@@ -11368,7 +11378,7 @@ export const SAMPLES = [
             id: 'ft-row-5-sample',
             type: 'text',
             options: {
-              left: 56.4, top: 139, width: 133.6, height: 22,
+              left: 56.4, top: 139, width: 133.6, height: 18.4,
               formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
               fontFamily: "'Kaiti SC', 'KaiTi', 'STKaiti', serif",
               fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
@@ -11399,7 +11409,7 @@ export const SAMPLES = [
             id: 'ft-row-6-sample',
             type: 'text',
             options: {
-              left: 56.4, top: 157.4, width: 133.6, height: 22,
+              left: 56.4, top: 157.4, width: 133.6, height: 18.4,
               formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
               fontFamily: "FontMissing Demo",
               fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
@@ -11430,7 +11440,7 @@ export const SAMPLES = [
             id: 'ft-row-7-sample',
             type: 'text',
             options: {
-              left: 56.4, top: 175.8, width: 133.6, height: 22,
+              left: 56.4, top: 175.8, width: 133.6, height: 18.4,
               formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
               fontFamily: "STHeiti",
               fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
@@ -11461,7 +11471,7 @@ export const SAMPLES = [
             id: 'ft-row-8-sample',
             type: 'text',
             options: {
-              left: 56.4, top: 194.2, width: 133.6, height: 22,
+              left: 56.4, top: 194.2, width: 133.6, height: 18.4,
               formatter: '字体测试 Font Test 0123456789 ¥1,234.56',
               fontFamily: "STKaiti",
               fontSize: 18, lineHeight: 8.6, verticalAlign: 'middle',
@@ -11472,3 +11482,284 @@ export const SAMPLES = [
     },
   },
 ]
+
+// ───────────────────────── 示例8：统一字体 + 站点路径资源 + PDF 分页导出 ─────────────────────────
+// 以综合示例为基底：全部文字统一为站酷快乐体，字体声明与明细图片都使用站点路径（/fonts/…、/images/…）；
+// 渲染端（浏览器 / 服务端 PDF / 桌面客户端）通过 baseUrl 统一解析，模板不固化 origin。
+// 明细保持 20 行以触发跨页分页，用于演示在线字体加载与 PDF 导出。
+const UNIFIED_FONT_FAMILY = 'ZCOOL KuaiLe'
+const UNIFIED_FONT_URL = '/fonts/ZCOOLKuaiLe-Regular.ttf'
+
+const unifiedFontSampleSource = SAMPLES.find((sample) => sample.id === 'comprehensive-showcase')
+
+if (unifiedFontSampleSource) {
+  const template = JSON.parse(JSON.stringify(unifiedFontSampleSource.template))
+
+  // 递归改写字体引用：元素 fontFamily、表格默认字体（表格单元格沿用默认）
+  const retargetFonts = (node) => {
+    if (Array.isArray(node)) {
+      node.forEach(retargetFonts)
+      return
+    }
+    if (!node || typeof node !== 'object') return
+    if (typeof node.fontFamily === 'string') node.fontFamily = UNIFIED_FONT_FAMILY
+    if (typeof node.tableDefaultFontFamily === 'string') node.tableDefaultFontFamily = UNIFIED_FONT_FAMILY
+    Object.values(node).forEach(retargetFonts)
+  }
+  retargetFonts(template.elements)
+  retargetFonts(template.header?.elements)
+  retargetFonts(template.footer?.elements)
+
+  // 顶部原三栏是「不同在线字体」对照，统一字体后改为说明文案（第二栏展示字体路径）
+  const headerCopy = {
+    font1: '统一字体 · 站酷快乐体',
+    font2: '站点路径 · /fonts/…',
+    font3: 'PDF 矢量嵌入 · 分页导出',
+  }
+  for (const element of [...(template.header?.elements ?? []), ...(template.elements ?? [])]) {
+    if (headerCopy[element.id]) element.options.formatter = headerCopy[element.id]
+  }
+
+  template.fonts = [
+    {
+      family: UNIFIED_FONT_FAMILY,
+      label: '站酷快乐体（站点路径）',
+      files: [{ weight: 400, url: UNIFIED_FONT_URL }],
+    },
+  ]
+
+  // 明细图片数据保持站点路径（真实业务数据形态）。表格图片单元格与普通图片元素一样，
+  // 在渲染阶段按 baseUrl 解析，模板 formatter 保持 {image} 即可。
+  const data = JSON.parse(JSON.stringify(unifiedFontSampleSource.data))
+
+  SAMPLES.push({
+    id: 'unified-font-pagination',
+    name: '统一字体分页导出',
+    group: '字体',
+    desc: 'A4 横向：以综合示例为基底，全部文字统一使用站点路径字体（/fonts/…），与明细图片路径风格一致；明细跨多页，演示在线字体加载、分页重复表头与 PDF 导出。',
+    paper: 'A4 横向 · 277mm 版心',
+    fields: JSON.parse(JSON.stringify(unifiedFontSampleSource.fields)),
+    data,
+    template,
+  })
+}
+
+// ───────────────────────── 示例：采样登记表（A4 纵向 · 静态版式基线） ─────────────────────────
+// 按 docs/print-template-requirements/sample-registration-form.pdf 复刻；
+// 目前复选框用 □ 占位，样品表按 14 行静态落位，动态续页与 checkbox 单元格留待 P2。
+SAMPLES.push({
+  id: 'sampling-form',
+  name: '采样登记表',
+  group: '单据',
+  desc: 'A4 纵向：分类勾选、14 行样品明细与表尾签名，按纸质样张复刻；复选框暂以 □ 占位。',
+  paper: 'A4 纵向 · 176mm 版心',
+  fields: [],
+  data: {},
+  template: samplingFormTemplate,
+})
+
+// ───────────────────────── 示例：采样登记表样品部分（表格网格 · 固定 14 行） ─────────────────────────
+// 表格网格行（type: 'grid'）：前缀 1 列 + 每组 2 格，组内绑定同一条样品记录；固定模式每页 14 行。
+// 40 条样品 → 14 行，末行 1 组 + 2 个空组；每页容量 42 条，超过则整页组续页。
+SAMPLES.push({
+  id: 'table-grid-sampling',
+  name: '采样登记表 · 表格网格',
+  group: '单据',
+  desc: 'A4 纵向：7 列样品表，前缀 1 列按值合并，每组 2 格（耳标号/栏舍号 + 样品编号），固定 14 行、每行 3 组；40 条样品演示空槽补齐。',
+  paper: 'A4 纵向 · 176mm 版心',
+  fields: [
+    { id: '1', fieldKey: 'samples', fieldLabel: '样品明细', fieldType: 'list', sortOrder: 1 },
+    { id: '2', fieldKey: 'samples.earTag', fieldLabel: '耳标号/栏舍号', fieldType: 'string', sortOrder: 2 },
+    { id: '3', fieldKey: 'samples.sampleNo', fieldLabel: '样品编号', fieldType: 'string', sortOrder: 3 },
+  ],
+  data: {
+    samples: [
+      { earTag: 'E1001', sampleNo: 'S001' },
+      { earTag: 'E1002', sampleNo: 'S002' },
+      { earTag: 'E1003', sampleNo: 'S003' },
+      { earTag: 'E1004', sampleNo: 'S004' },
+      { earTag: 'E1005', sampleNo: 'S005' },
+      { earTag: 'E1006', sampleNo: 'S006' },
+      { earTag: 'E1007', sampleNo: 'S007' },
+      { earTag: 'E1008', sampleNo: 'S008' },
+      { earTag: 'E1009', sampleNo: 'S009' },
+      { earTag: 'E1010', sampleNo: 'S010' },
+      { earTag: 'E1011', sampleNo: 'S011' },
+      { earTag: 'E1012', sampleNo: 'S012' },
+      { earTag: 'E1013', sampleNo: 'S013' },
+      { earTag: 'E1014', sampleNo: 'S014' },
+      { earTag: 'E1015', sampleNo: 'S015' },
+      { earTag: 'E1016', sampleNo: 'S016' },
+      { earTag: 'E1017', sampleNo: 'S017' },
+      { earTag: 'E1018', sampleNo: 'S018' },
+      { earTag: 'E1019', sampleNo: 'S019' },
+      { earTag: 'E1020', sampleNo: 'S020' },
+      { earTag: 'E1021', sampleNo: 'S021' },
+      { earTag: 'E1022', sampleNo: 'S022' },
+      { earTag: 'E1023', sampleNo: 'S023' },
+      { earTag: 'E1024', sampleNo: 'S024' },
+      { earTag: 'E1025', sampleNo: 'S025' },
+      { earTag: 'E1026', sampleNo: 'S026' },
+      { earTag: 'E1027', sampleNo: 'S027' },
+      { earTag: 'E1028', sampleNo: 'S028' },
+      { earTag: 'E1029', sampleNo: 'S029' },
+      { earTag: 'E1030', sampleNo: 'S030' },
+      { earTag: 'E1031', sampleNo: 'S031' },
+      { earTag: 'E1032', sampleNo: 'S032' },
+      { earTag: 'E1033', sampleNo: 'S033' },
+      { earTag: 'E1034', sampleNo: 'S034' },
+      { earTag: 'E1035', sampleNo: 'S035' },
+      { earTag: 'E1036', sampleNo: 'S036' },
+      { earTag: 'E1037', sampleNo: 'S037' },
+      { earTag: 'E1038', sampleNo: 'S038' },
+      { earTag: 'E1039', sampleNo: 'S039' },
+      { earTag: 'E1040', sampleNo: 'S040' },
+    ],
+  },
+  template: tableGridSamplingTemplate,
+})
+
+// ───────────────────────── 示例：采样登记表·容器嵌套重构版（A4 纵向） ─────────────────────────
+// 业务字段与静态版一致，结构换成容器嵌套：表格单元格内嵌循环容器、页面级布局容器、
+// 统计值用嵌套文本绑定、明细用表格网格行并开启分页。
+SAMPLES.push({
+  id: 'sampling-form-nested',
+  name: '采样登记表 · 容器嵌套',
+  group: '单据',
+  desc: 'A4 纵向：单元格内嵌循环容器、页面级布局容器、嵌套文本绑定、表格网格行明细与分页；复选框用真实 checkbox 元素。',
+  paper: 'A4 纵向 · 176mm 版心',
+  fields: [
+    { id: '1', fieldKey: 'samples', fieldLabel: '样品明细', fieldType: 'list', sortOrder: 1 },
+    { id: '2', fieldKey: 'samples.earTag', fieldLabel: '耳标号/栏舍号', fieldType: 'string', sortOrder: 2 },
+    { id: '3', fieldKey: 'samples.sampleNo', fieldLabel: '样品编号', fieldType: 'string', sortOrder: 3 },
+    { id: '4', fieldKey: 'sampleTypes', fieldLabel: '样品类型', fieldType: 'list', sortOrder: 4 },
+    { id: '5', fieldKey: 'sampleTypes.name', fieldLabel: '类型名称', fieldType: 'string', sortOrder: 5 },
+    { id: '6', fieldKey: 'herd.groupTotal', fieldLabel: '群体总数', fieldType: 'number', sortOrder: 6 },
+    { id: '7', fieldKey: 'herd.transferTotal', fieldLabel: '调运总数', fieldType: 'number', sortOrder: 7 },
+    { id: '8', fieldKey: 'herd.sampleTotal', fieldLabel: '样品总数', fieldType: 'number', sortOrder: 8 },
+    { id: '9', fieldKey: 'clinical', fieldLabel: '临床症状及既往史', fieldType: 'string', sortOrder: 9 },
+    { id: '10', fieldKey: 'sampling.unit', fieldLabel: '采样单位', fieldType: 'string', sortOrder: 10 },
+    { id: '11', fieldKey: 'sampling.person', fieldLabel: '采样人', fieldType: 'string', sortOrder: 11 },
+    { id: '12', fieldKey: 'sampling.date', fieldLabel: '采样日期', fieldType: 'date', sortOrder: 12 },
+    { id: '13', fieldKey: 'sampling.vaccineDate', fieldLabel: '接种日期', fieldType: 'date', sortOrder: 13 },
+    { id: '14', fieldKey: 'sampleTypes.checked', fieldLabel: '是否选中', fieldType: 'boolean', sortOrder: 14 },
+    { id: '15', fieldKey: 'animalTypesRow1', fieldLabel: '动物类别1', fieldType: 'list', sortOrder: 15 },
+    { id: '16', fieldKey: 'animalTypesRow1.name', fieldLabel: '名称', fieldType: 'string', sortOrder: 16 },
+    { id: '17', fieldKey: 'animalTypesRow1.checked', fieldLabel: '是否选中', fieldType: 'boolean', sortOrder: 17 },
+    { id: '18', fieldKey: 'animalTypesRow2', fieldLabel: '动物类别2', fieldType: 'list', sortOrder: 18 },
+    { id: '19', fieldKey: 'animalTypesRow2.name', fieldLabel: '名称', fieldType: 'string', sortOrder: 19 },
+    { id: '20', fieldKey: 'animalTypesRow2.checked', fieldLabel: '是否选中', fieldType: 'boolean', sortOrder: 20 },
+    { id: '21', fieldKey: 'animalTypesRow3', fieldLabel: '动物类别3', fieldType: 'list', sortOrder: 21 },
+    { id: '22', fieldKey: 'animalTypesRow3.name', fieldLabel: '名称', fieldType: 'string', sortOrder: 22 },
+    { id: '23', fieldKey: 'animalTypesRow3.checked', fieldLabel: '是否选中', fieldType: 'boolean', sortOrder: 23 },
+    { id: '24', fieldKey: 'animalTypesRow4', fieldLabel: '动物类别4', fieldType: 'list', sortOrder: 24 },
+    { id: '25', fieldKey: 'animalTypesRow4.name', fieldLabel: '名称', fieldType: 'string', sortOrder: 25 },
+    { id: '26', fieldKey: 'animalTypesRow4.checked', fieldLabel: '是否选中', fieldType: 'boolean', sortOrder: 26 },
+    { id: '27', fieldKey: 'siteTypes', fieldLabel: '场点类别', fieldType: 'list', sortOrder: 27 },
+    { id: '28', fieldKey: 'siteTypes.name', fieldLabel: '类别名称', fieldType: 'string', sortOrder: 28 },
+    { id: '29', fieldKey: 'siteTypes.checked', fieldLabel: '是否选中', fieldType: 'boolean', sortOrder: 29 },
+    { id: '30', fieldKey: 'animalSources', fieldLabel: '采自动物', fieldType: 'list', sortOrder: 30 },
+    { id: '31', fieldKey: 'animalSources.name', fieldLabel: '名称', fieldType: 'string', sortOrder: 31 },
+    { id: '32', fieldKey: 'animalSources.checked', fieldLabel: '是否选中', fieldType: 'boolean', sortOrder: 32 },
+  ],
+  data: {
+    samples: [
+      { earTag: 'E1001', sampleNo: 'S001' },
+      { earTag: 'E1002', sampleNo: 'S002' },
+      { earTag: 'E1003', sampleNo: 'S003' },
+      { earTag: 'E1004', sampleNo: 'S004' },
+      { earTag: 'E1005', sampleNo: 'S005' },
+      { earTag: 'E1006', sampleNo: 'S006' },
+      { earTag: 'E1007', sampleNo: 'S007' },
+      { earTag: 'E1008', sampleNo: 'S008' },
+      { earTag: 'E1009', sampleNo: 'S009' },
+      { earTag: 'E1010', sampleNo: 'S010' },
+      { earTag: 'E1011', sampleNo: 'S011' },
+      { earTag: 'E1012', sampleNo: 'S012' },
+      { earTag: 'E1013', sampleNo: 'S013' },
+      { earTag: 'E1014', sampleNo: 'S014' },
+      { earTag: 'E1015', sampleNo: 'S015' },
+      { earTag: 'E1016', sampleNo: 'S016' },
+      { earTag: 'E1017', sampleNo: 'S017' },
+      { earTag: 'E1018', sampleNo: 'S018' },
+      { earTag: 'E1019', sampleNo: 'S019' },
+      { earTag: 'E1020', sampleNo: 'S020' },
+      { earTag: 'E1021', sampleNo: 'S021' },
+      { earTag: 'E1022', sampleNo: 'S022' },
+      { earTag: 'E1023', sampleNo: 'S023' },
+      { earTag: 'E1024', sampleNo: 'S024' },
+      { earTag: 'E1025', sampleNo: 'S025' },
+      { earTag: 'E1026', sampleNo: 'S026' },
+      { earTag: 'E1027', sampleNo: 'S027' },
+      { earTag: 'E1028', sampleNo: 'S028' },
+      { earTag: 'E1029', sampleNo: 'S029' },
+      { earTag: 'E1030', sampleNo: 'S030' },
+      { earTag: 'E1031', sampleNo: 'S031' },
+      { earTag: 'E1032', sampleNo: 'S032' },
+      { earTag: 'E1033', sampleNo: 'S033' },
+      { earTag: 'E1034', sampleNo: 'S034' },
+      { earTag: 'E1035', sampleNo: 'S035' },
+      { earTag: 'E1036', sampleNo: 'S036' },
+      { earTag: 'E1037', sampleNo: 'S037' },
+      { earTag: 'E1038', sampleNo: 'S038' },
+      { earTag: 'E1039', sampleNo: 'S039' },
+      { earTag: 'E1040', sampleNo: 'S040' },
+    ],
+    sampleTypes: [
+      { name: '血清', checked: true },
+      { name: '抗凝血', checked: true },
+      { name: '拭子', checked: false },
+      { name: '新鲜粪便', checked: false },
+      { name: '精液', checked: false },
+      { name: '淋巴结', checked: false },
+      { name: '环境样', checked: false },
+      { name: '组织样', checked: false },
+      { name: '其他', checked: false },
+    ],
+    siteTypes: [
+      { name: '种畜/禽场', checked: false },
+      { name: '商品代饲养场户', checked: false },
+      { name: '散养户', checked: false },
+      { name: '屠宰场', checked: false },
+      { name: '市场', checked: false },
+      { name: '其他', checked: false },
+    ],
+    animalSources: [
+      { name: '健康动物', checked: false },
+      { name: '发病动物', checked: false },
+    ],
+    animalTypesRow1: [
+      { name: '种', checked: false },
+      { name: '蛋', checked: false },
+      { name: '肉', checked: false },
+    ],
+    animalTypesRow2: [
+      { name: '猪', checked: false },
+      { name: '种猪', checked: false },
+      { name: '仔猪', checked: false },
+      { name: '育肥猪', checked: false },
+      { name: '商品猪', checked: false },
+    ],
+    animalTypesRow3: [
+      { name: '鸡', checked: false },
+      { name: '鸭', checked: false },
+      { name: '鹅', checked: false },
+      { name: '鸽子', checked: false },
+      { name: '野鸟', checked: false },
+    ],
+    animalTypesRow4: [
+      { name: '奶牛', checked: false },
+      { name: '其他牛', checked: false },
+      { name: '羊', checked: false },
+    ],
+    herd: { groupTotal: '120', transferTotal: '110', sampleTotal: '40' },
+    clinical: '无异常',
+    sampling: {
+      unit: '武汉示例检测技术服务有限公司',
+      person: '张伟',
+      date: '2026.06.20',
+      vaccineDate: '2026.06.18',
+    },
+  },
+  template: samplingFormNestedTemplate,
+})

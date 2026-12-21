@@ -22,6 +22,8 @@ export interface TileInput {
   codeRenderer?: CodeRenderer
   /** 通用扩展元素渲染器（P2） */
   renderers?: ElementRenderers
+  /** 表格图片单元格的站点/相对资源基址 */
+  baseUrl?: string
 }
 
 /**
@@ -45,6 +47,7 @@ export function composeTiledHtml(input: {
         const page = renderFinalPages(copy.bound, copy.pageLayouts, copy.data, {
           codeRenderer: copy.codeRenderer,
           renderers: copy.renderers,
+          baseUrl: copy.baseUrl,
         })
         return `<div class="print-tile" style="left:${pos.left}mm;top:${pos.top}mm">\n${page}\n</div>`
       })

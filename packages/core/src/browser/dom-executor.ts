@@ -81,8 +81,9 @@ export function readMeasurements(doc: Document): RawMeasurement[] {
     const heightPx = el.getBoundingClientRect().height
     const table = el.querySelector('table.print-table')
     if (!table) {
-      // 动态流式列表：逐行实测高度走与表格同一个 rowHeightsPx 通道（按 DOM 行序）
-      const flowRows = el.querySelectorAll<HTMLElement>('.print-flow-row[data-flow-row-index]')
+      // 动态流式列表 / 顶层动态 div：逐行实测高度走与表格同一个 rowHeightsPx 通道（仅采归属当前顶层锚点的直属行）
+      const flowRows = Array.from(el.querySelectorAll<HTMLElement>('.print-flow-row[data-flow-row-index]'))
+        .filter(row => row.closest('[data-measure-id]') === el)
       if (flowRows.length > 0) {
         const flowRowHeightsPx: number[] = []
         flowRows.forEach(row => flowRowHeightsPx.push(row.getBoundingClientRect().height))

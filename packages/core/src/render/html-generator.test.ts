@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import { generateHtml, renderFinalPages, wrapHtmlDocument } from './html-generator.js'
 import { paginate } from './pagination-engine.js'
+import { bindData } from './data-binder.js'
 import type { TemplateData, PageLayout, CodeRenderer, CodeRenderOptions } from './types.js'
 
 /** 测试用 CodeRenderer：返回可识别 SVG；EAN13 非数字码值抛错模拟非法码 */
@@ -85,6 +86,54 @@ function matrixOptions() {
 function pageWith(sections: PageLayout['sections']): PageLayout[] {
   return [{ pageIndex: 0, sections }]
 }
+
+function imageTableTemplate(): TemplateData {
+  return makeTemplate({
+    tableMode: 'dynamic',
+    tableColWidths: [100],
+    fields: [{ dataSource: 'items' }],
+    tableRows: [{
+      type: 'data',
+      height: 8,
+      cells: [{ ...baseCell, cellType: 'image', formatter: '{image}' }],
+    }],
+  })
+}
+
+const imageTableLayout = pageWith([
+  { elementId: 'tbl-1', type: 'table-slice', startRow: 0, endRow: 1 },
+])
+
+describe('表格图片单元格资源基址', () => {
+  it('站点路径与相对路径按 baseUrl 解析（formatter 端到端）', () => {
+    for (const image of ['/images/a.png', 'images/a.png']) {
+      const data = { items: [{ image }] }
+      const bound = bindData(imageTableTemplate(), data, 'https://cdn.example.com/site')
+      const html = generateHtml(bound, imageTableLayout, data, { baseUrl: 'https://cdn.example.com/site' })
+      expect(html).toContain('src="https://cdn.example.com/site/images/a.png"')
+    }
+  })
+
+  it('绝对 URL、data URL 与协议相对地址原样输出', () => {
+    for (const image of [
+      'https://other.example.com/a.png',
+      'data:image/png;base64,AA',
+      '//cdn.example.com/a.png',
+    ]) {
+      const data = { items: [{ image }] }
+      const bound = bindData(imageTableTemplate(), data, 'https://cdn.example.com/site')
+      const html = generateHtml(bound, imageTableLayout, data, { baseUrl: 'https://cdn.example.com/site' })
+      expect(html).toContain(`src="${image}"`)
+    }
+  })
+
+  it('未传 baseUrl 时保持原样（兼容旧调用）', () => {
+    const data = { items: [{ image: '/images/a.png' }] }
+    const bound = bindData(imageTableTemplate(), data)
+    const html = generateHtml(bound, imageTableLayout, data)
+    expect(html).toContain('src="/images/a.png"')
+  })
+})
 
 describe('renderTableSlice 矩阵输出', () => {
   it('colgroup 按 mm 列宽输出，border-collapse 生效', () => {
@@ -372,6 +421,105 @@ describe('页眉/页脚区域元素渲染', () => {
     expect(decls).toContain('max-width:100%')
     expect(decls).toContain('max-height:100%')
     expect(html).toContain(encodeURIComponent('data-test-code="qrcode"'))
+  })
+
+  it('二维码元素未设新外观时不落背景色/内边距/码值文本（默认不输出新外观声明）', () => {
+    const t = makeAreaTemplate({
+      footer: {
+        height: 12,
+        elements: [makeAreaEl('qrcode', { testData: 'qrcode-x' })] as any,
+      },
+    })
+    const html = generateHtml(t, singlePage, undefined, { codeRenderer: stubRenderer() })
+    // 页面基础 CSS 本身含 background-color 字样，断言只认本特性的精确产物
+    expect(html).not.toContain('background-color:#1677ff')
+    expect(html).not.toContain('padding:2mm 2mm 2mm 2mm')
+    expect(html).not.toContain('flex-direction:column')
+    expect(html).not.toContain('flex:1 1 0')
+  })
+
+  it('二维码元素前景色透传渲染器，非法值回退缺省黑', () => {
+    const t = makeAreaTemplate({
+      footer: {
+        height: 12,
+        elements: [makeAreaEl('qrcode', { testData: 'qrcode-x', qrForegroundColor: '#FFF' })] as any,
+      },
+    })
+    let captured: CodeRenderOptions = {}
+    generateHtml(t, singlePage, undefined, { codeRenderer: stubRenderer(o => { captured = o }) })
+    expect(captured.qrForegroundColor).toBe('#FFF')
+
+    const bad = makeAreaTemplate({
+      footer: {
+        height: 12,
+        elements: [makeAreaEl('qrcode', { testData: 'qrcode-x', qrForegroundColor: 'red;"><svg/onload=' })] as any,
+      },
+    })
+    let capturedBad: CodeRenderOptions = {}
+    generateHtml(bad, singlePage, undefined, { codeRenderer: stubRenderer(o => { capturedBad = o }) })
+    expect(capturedBad.qrForegroundColor).toBe('#000')
+  })
+
+  it('二维码元素落背景色与内容内边距（码面缩小、留边露背景）', () => {
+    const t = makeAreaTemplate({
+      footer: {
+        height: 12,
+        elements: [makeAreaEl('qrcode', {
+          testData: 'qrcode-x',
+          backgroundColor: '#1677ff',
+          contentPaddingTop: 2, contentPaddingRight: 2, contentPaddingBottom: 2, contentPaddingLeft: 2,
+        })] as any,
+      },
+    })
+    const html = generateHtml(t, singlePage, undefined, { codeRenderer: stubRenderer() })
+    expect(html).toContain('background-color:#1677ff;')
+    expect(html).toContain('padding:2mm 2mm 2mm 2mm;')
+  })
+
+  it('二维码背景色写入内联 style 时转义引号（不破坏属性结构）', () => {
+    const t = makeAreaTemplate({
+      footer: {
+        height: 12,
+        elements: [makeAreaEl('qrcode', { testData: 'qrcode-x', backgroundColor: 'red" onmouseover="alert(1)' })] as any,
+      },
+    })
+    const html = generateHtml(t, singlePage, undefined, { codeRenderer: stubRenderer() })
+    expect(html).toContain('background-color:red&quot; onmouseover=&quot;alert(1);')
+    expect(html).not.toContain('onmouseover="alert(1)')
+  })
+
+  it('二维码元素码值文本：默认顶部、可设底部，颜色随前景色，字号未设取缺省档', () => {
+    const mk = (options: Record<string, any>) => makeAreaTemplate({
+      footer: {
+        height: 12,
+        elements: [makeAreaEl('qrcode', { testData: 'qrcode-x', qrShowText: true, qrForegroundColor: '#fff', ...options })] as any,
+      },
+    })
+    const top = generateHtml(mk({}), singlePage, undefined, { codeRenderer: stubRenderer() })
+    expect(top).toContain('flex-direction:column;')
+    expect(top).toContain('>qrcode-x</div>')
+    expect(top).toContain('color:#fff;')
+    expect(top).toContain('font-size:8pt;')
+    expect(top).toContain('text-overflow:ellipsis;')
+    expect(top.indexOf('<div style="width:100%;font-size:8pt;color:#fff;'))
+      .toBeLessThan(top.indexOf('flex:1 1 0;min-height:0;'))
+
+    const bottom = generateHtml(mk({ qrTextPosition: 'bottom', fontSize: 6 }), singlePage, undefined, { codeRenderer: stubRenderer() })
+    expect(bottom).toContain('font-size:6pt;')
+    expect(bottom.indexOf('flex:1 1 0;min-height:0;'))
+      .toBeLessThan(bottom.indexOf('<div style="width:100%;font-size:6pt;color:#fff;'))
+  })
+
+  it('条形码元素不受二维码前景色影响（渲染器收不到该字段）', () => {
+    let captured: CodeRenderOptions = {}
+    const t = makeAreaTemplate({
+      footer: {
+        height: 12,
+        elements: [makeAreaEl('barcode', { testData: '12345678', qrForegroundColor: '#fff' })] as any,
+      },
+    })
+    generateHtml(t, singlePage, undefined, { codeRenderer: stubRenderer(o => { captured = o }) })
+    expect(captured.qrForegroundColor).toBeUndefined()
   })
 
   it('条形码元素的最大宽高并入可用框（参与结算，而非事后 CSS 缩放）', () => {
@@ -925,6 +1073,20 @@ describe('元素 z-index 渲染', () => {
     ]))
     expect(html).toContain('z-index:1')
     expect(html).toContain('z-index:10')
+  })
+
+  it('每页固定且未设 zIndex 时输出高位层级，显式 zIndex 仍原样输出', () => {
+    const t = makeTemplate({})
+    ;(t.elements as any[]) = [
+      { id: 'f1', type: 'text', options: { left: 0, top: 0, width: 40, height: 8, fixed: true, testData: 'F' } },
+      { id: 'f2', type: 'text', options: { left: 0, top: 10, width: 40, height: 8, fixed: true, zIndex: 3, testData: 'G' } },
+    ]
+    const html = generateHtml(t, pageWith([
+      { elementId: 'f1', type: 'element' },
+      { elementId: 'f2', type: 'element' },
+    ]))
+    expect(html).toContain('z-index:2147483000')
+    expect(html).toContain('z-index:3')
   })
 
   it('未设置 zIndex 时不输出 z-index（存量模板层叠回退 DOM 顺序）', () => {

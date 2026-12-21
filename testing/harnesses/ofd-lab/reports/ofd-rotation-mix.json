@@ -1,0 +1,77 @@
+{
+  "approach": "A_PRIME",
+  "timestamp": "2026-12-13T11:21:00.598Z",
+  "readerOnly": false,
+  "dpi": 144,
+  "totals": {
+    "structurePassCount": 1,
+    "totalErrors": 0,
+    "a6Errors": 0,
+    "a2Errors": 0,
+    "allPass": true
+  },
+  "items": [
+    {
+      "id": "template-multipage-mixed-orientation",
+      "category": "real",
+      "title": "真实3：多页混排",
+      "ofdMs": 324,
+      "pdfMs": 195,
+      "warningsCount": 0,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1128409,
+        "stats": {
+          "pageCount": 3,
+          "textCount": 100,
+          "pathStrokeCount": 2,
+          "pathFillCount": 19,
+          "imageCount": 0,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": {
+        "ofdCharCount": 796,
+        "pdfCharCount": 796,
+        "missingInOfd": 0,
+        "extraInOfd": 0,
+        "missingChars": [],
+        "recall": 1
+      },
+      "geometryDiff": {
+        "matchedCount": 100,
+        "totalPdfLines": 177,
+        "medianCenterDistMm": 0.572,
+        "p95CenterDistMm": 0.898
+      },
+      "pixelDiff": {
+        "pageDiffs": [
+          1.463,
+          0.271,
+          0.064
+        ],
+        "avgDiffPercent": 0.599
+      },
+      "pass": true
+    }
+  ],
+  "negativeCases": [
+    {
+      "id": "neg-undeclared-font",
+      "pass": true,
+      "detail": "正确阻断 FONT_UNDECLARED"
+    },
+    {
+      "id": "neg-font-load-failed",
+      "pass": true,
+      "detail": "正确阻断 FONT_LOAD_FAILED"
+    },
+    {
+      "id": "neg-missing-glyph",
+      "pass": true,
+      "detail": "MISSING_GLYPH告警=true, strictGlyphs阻断=true"
+    }
+  ]
+}

@@ -5,7 +5,10 @@
 // 「内容过长」的判据只能靠估算——出纸侧管线虽有测量趟，但它测的是元素整体高度，
 // 单元逐个宽度不在测量产物里；引 DOM 测量会让三端与画布出现两套结果，故不引。
 // 估算只决定「占几个列位」，不参与字号与坐标的最终结算，偏差一档不会互相放大。
-import { pointsToMm } from '../unit-system.js'
+import { estimateTextWidthMm } from './text-width.js'
+
+// 估算实现已迁入 text-width.ts；此处继续导出旧签名，保持现有调用与测试不变。
+export { estimateTextWidthMm } from './text-width.js'
 
 /** 每行列数下限 */
 export const FLOW_MIN_COLUMNS = 1
@@ -134,37 +137,6 @@ export function flowColumnWidthMm(width: number, columns: number, gapX: number):
 export function flowSpanWidthMm(colUnitMm: number, gapX: number, span: number): number {
   const k = Math.max(1, Math.floor(span))
   return colUnitMm * k + gapX * (k - 1)
-}
-
-/**
- * 文本宽度估算（mm）。按字符类别累加 em advance：
- * 汉字/全角标点 1em、大写与数字 0.6em、小写 0.5em、半角标点 0.4em、空格 0.28em、
- * 其余（含变音字母、西里尔、emoji）0.75em。等宽感强的中文场景偏差最小。
- */
-export function estimateTextWidthMm(text: string, fontSizePt: number): number {
-  if (!text) return 0
-  const em = typeof fontSizePt === 'number' && Number.isFinite(fontSizePt) && fontSizePt > 0
-    ? pointsToMm(fontSizePt)
-    : pointsToMm(12)
-  let units = 0
-  for (const ch of text) {
-    if (ch === ' ') { units += 0.28; continue }
-    const c = ch.codePointAt(0) ?? 0
-    if (
-      (c >= 0x3000 && c <= 0x303f)   // CJK 标点
-      || (c >= 0x3400 && c <= 0x4dbf) // 扩展 A
-      || (c >= 0x4e00 && c <= 0x9fff) // 基本汉字
-      || (c >= 0xf900 && c <= 0xfaff) // 兼容汉字
-      || (c >= 0xff00 && c <= 0xff60) // 全角字符
-      || (c >= 0xffe0 && c <= 0xffe6)
-      || c >= 0x20000                  // 扩展 B 及以上
-    ) units += 1
-    else if (/^[0-9A-Z]$/.test(ch)) units += 0.6
-    else if (/^[a-z]$/.test(ch)) units += 0.5
-    else if (/^[\u0020-\u007f]$/.test(ch)) units += 0.4
-    else units += 0.75
-  }
-  return units * em
 }
 
 /** 一个单元该占几个列位：跨到放得下为止，最多不超过 maxSpan（已钳到列数） */

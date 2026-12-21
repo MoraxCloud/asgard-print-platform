@@ -1,0 +1,72 @@
+{
+  "name": "@worm-print-platform/plugin-export-xlsx",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "纯数据同源 Excel（.xlsx）导出插件：复用 core.bindData 跳过分页，无冗余合并、保留数值类型与条码编码值，零 DOM 依赖，import 即注册。",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "plugin.json",
+    "README.md"
+  ],
+  "wormPrint": {
+    "id": "export-xlsx",
+    "version": "0.1.0",
+    "entry": "dist/index.js",
+    "author": {
+      "name": "allyn0303",
+      "url": "https://gitee.com/allyn0303"
+    },
+    "collaborators": [
+      {
+        "name": "liulong_oschina",
+        "url": "https://gitee.com/liulong_oschina"
+      }
+    ],
+    "i18n": {
+      "dir": "dist/i18n",
+      "base": "zh-CN"
+    },
+    "kinds": [
+      "export"
+    ],
+    "exportFormats": [
+      "xlsx"
+    ],
+    "peerDeps": {
+      "@worm-print-platform/core": "^1.6.11"
+    }
+  },
+  "scripts": {
+    "build": "tsup && node scripts/gen-i18n-dist.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@worm-print-platform/core": "^1.6.11",
+    "fflate": "^0.8.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.2",
+    "tsup": "^8.0.0",
+    "typescript": "~5.9.3",
+    "vitest": "^1.6.0"
+  },
+  "keywords": [
+    "print",
+    "export",
+    "xlsx",
+    "excel",
+    "plugin",
+    "worm-print-platform"
+  ]
+}

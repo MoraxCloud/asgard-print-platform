@@ -23,16 +23,29 @@ function readAttrNumber(el: HTMLElement, name: string): number | undefined {
   return Number.isFinite(value) ? value : undefined
 }
 
+function paddingPx(raw: string | undefined): number {
+  const value = parseFloat(raw ?? '')
+  return Number.isFinite(value) && value > 0 ? value : 0
+}
+
 /**
- * 内容是否超出可用空间。
- * 纵向：给了 data-fit-mm（单元格可用高度）按毫米换算，否则与容器裁剪盒比较。
+ * 内容是否超出可用空间。可用空间 = 自身盒减去自身 padding（内边距计入内容盒），
+ * 否则内容挤进 padding 区时 scrollWidth/clientWidth 相抵，自动缩小会漏判。
+ * 纵向：给了 data-fit-mm（单元格可用高度，已扣单元格内边距）按毫米换算后与内容高比较。
  * 横向：不换行（nowrap）时高度往往放得下但整行被裁掉，故一并按横向溢出判定。
  */
-function overflows(el: HTMLElement, targetPx: number | undefined): boolean {
-  if (el.scrollWidth > el.clientWidth + FIT_TOLERANCE_PX) return true
-  const content = el.scrollHeight
-  if (targetPx !== undefined) return content > targetPx + FIT_TOLERANCE_PX
-  return content > el.clientHeight + FIT_TOLERANCE_PX
+export function contentOverflows(el: HTMLElement, targetPx: number | undefined): boolean {
+  const cs = getComputedStyle(el)
+  const padLeft = paddingPx(cs.paddingLeft)
+  const padRight = paddingPx(cs.paddingRight)
+  const padTop = paddingPx(cs.paddingTop)
+  const padBottom = paddingPx(cs.paddingBottom)
+  // scrollWidth/scrollHeight 在 LTR/纵向均包含起始侧 padding，先扣掉才是内容尺寸
+  const contentWidth = el.scrollWidth - padLeft
+  if (contentWidth > el.clientWidth - padLeft - padRight + FIT_TOLERANCE_PX) return true
+  const contentHeight = el.scrollHeight - padTop
+  if (targetPx !== undefined) return contentHeight > targetPx + FIT_TOLERANCE_PX
+  return contentHeight > el.clientHeight - padTop - padBottom + FIT_TOLERANCE_PX
 }
 
 /**
@@ -56,7 +69,7 @@ export function fitTextNode(el: HTMLElement): number | undefined {
   }
 
   const base = apply(start)
-  if (!overflows(el, targetPx)) return base
+  if (!contentOverflows(el, targetPx)) return base
   if (start <= minPt) return base
 
   let lo = minPt
@@ -64,7 +77,7 @@ export function fitTextNode(el: HTMLElement): number | undefined {
   for (let i = 0; i < SEARCH_STEPS; i++) {
     const mid = (lo + hi) / 2
     apply(mid)
-    if (overflows(el, targetPx)) hi = mid
+    if (contentOverflows(el, targetPx)) hi = mid
     else lo = mid
   }
   return apply(lo)

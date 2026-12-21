@@ -1,0 +1,2148 @@
+{
+  "unit": "mm",
+  "paperSize": "A4",
+  "orientation": "portrait",
+  "margins": {
+    "top": 0,
+    "right": 0,
+    "bottom": 0,
+    "left": 0
+  },
+  "header": {
+    "height": 0,
+    "elements": []
+  },
+  "footer": {
+    "height": 0,
+    "elements": []
+  },
+  "elements": [
+    {
+      "id": "company",
+      "type": "text",
+      "options": {
+        "left": 120.7,
+        "top": 3,
+        "fontFamily": "SimSun",
+        "fontSize": 11,
+        "verticalAlign": "middle",
+        "width": 71.2,
+        "height": 5,
+        "formatter": "武汉示例检测技术服务有限公司",
+        "textAlign": "right"
+      },
+      "printElementType": {
+        "type": "text",
+        "title": "文本"
+      }
+    },
+    {
+      "id": "title",
+      "type": "text",
+      "options": {
+        "left": 70,
+        "top": 9.5,
+        "fontFamily": "KaiTi",
+        "fontSize": 24,
+        "verticalAlign": "middle",
+        "width": 70,
+        "height": 10,
+        "formatter": "采样登记表",
+        "fontWeight": "bold",
+        "textAlign": "center",
+        "letterSpacing": 10,
+        "lineHeight": 28
+      },
+      "printElementType": {
+        "type": "text",
+        "title": "文本"
+      }
+    },
+    {
+      "id": "serial",
+      "type": "text",
+      "options": {
+        "left": 157,
+        "top": 19,
+        "fontFamily": "SimSun",
+        "fontSize": 10,
+        "verticalAlign": "middle",
+        "width": 35,
+        "height": 4,
+        "formatter": "编号："
+      },
+      "printElementType": {
+        "type": "text",
+        "title": "文本"
+      }
+    },
+    {
+      "id": "header-table",
+      "type": "table",
+      "options": {
+        "left": 15.86,
+        "width": 176.01,
+        "tableDefaultFontSize": 10,
+        "tableDefaultFontFamily": "SimSun",
+        "tableDefaultColor": "#000000",
+        "tableDefaultPadding": 0.6,
+        "tablePagination": {
+          "enabled": false
+        },
+        "top": 25.11,
+        "height": 14.28,
+        "tableColWidths": [
+          18.77,
+          95.64,
+          23.79,
+          37.81
+        ],
+        "tableDefaultBorders": {
+          "top": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "right": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "bottom": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "left": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          }
+        },
+        "tableRows": [
+          {
+            "id": "h-r1",
+            "type": "header",
+            "height": 7.14,
+            "cells": [
+              {
+                "id": "h-r1-c1",
+                "formatter": "委托单位",
+                "align": "center"
+              },
+              {
+                "id": "h-r1-c2",
+                "formatter": "武汉市示例生态养殖场",
+                "align": "center"
+              },
+              {
+                "id": "h-r1-c3",
+                "formatter": "联系人",
+                "align": "center"
+              },
+              {
+                "id": "h-r1-c4",
+                "formatter": "张伟",
+                "align": "center"
+              }
+            ]
+          },
+          {
+            "id": "h-r2",
+            "type": "header",
+            "height": 7.14,
+            "cells": [
+              {
+                "id": "h-r2-c1",
+                "formatter": "采样地址",
+                "align": "center"
+              },
+              {
+                "id": "h-r2-c2",
+                "formatter": "",
+                "align": "center",
+                "children": [
+                  {
+                    "id": "h-r2-c2-t",
+                    "type": "text",
+                    "options": {
+                      "left": 0,
+                      "top": 0,
+                      "fontFamily": "SimSun",
+                      "fontSize": 10,
+                      "verticalAlign": "middle",
+                      "width": 94.4,
+                      "height": 7.14,
+                      "formatter": "武汉市江夏区示例大道88号",
+                      "textAlign": "center"
+                    },
+                    "printElementType": {
+                      "type": "text",
+                      "title": "文本"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "h-r2-c3",
+                "formatter": "联系电话",
+                "align": "center"
+              },
+              {
+                "id": "h-r2-c4",
+                "formatter": "13800001234",
+                "align": "center"
+              }
+            ]
+          }
+        ]
+      },
+      "printElementType": {
+        "type": "table",
+        "title": "表格"
+      }
+    },
+    {
+      "id": "category-top-table",
+      "type": "table",
+      "options": {
+        "left": 15.86,
+        "width": 176.01,
+        "tableDefaultFontSize": 10,
+        "tableDefaultFontFamily": "SimSun",
+        "tableDefaultColor": "#000000",
+        "tableDefaultPadding": 0.6,
+        "tablePagination": {
+          "enabled": false
+        },
+        "top": 39.39,
+        "height": 26.7,
+        "tableColWidths": [
+          18.77,
+          76.93,
+          18.77,
+          61.54
+        ],
+        "tableDefaultBorders": {
+          "top": {
+            "width": 0,
+            "style": "none",
+            "color": "#000000"
+          },
+          "right": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "bottom": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "left": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          }
+        },
+        "tableRows": [
+          {
+            "id": "ct-r1",
+            "type": "header",
+            "height": 26.7,
+            "cells": [
+              {
+                "id": "ct-r1-c1",
+                "formatter": "动物类别",
+                "align": "center"
+              },
+              {
+                "id": "ct-r1-c2",
+                "formatter": "",
+                "align": "left",
+                "children": [
+                  {
+                    "id": "animal-groups",
+                    "type": "div",
+                    "options": {
+                      "left": 0,
+                      "top": 0,
+                      "width": 75.47,
+                      "height": 0,
+                      "direction": "column",
+                      "columns": 0,
+                      "gapX": 0,
+                      "gapY": 0.5,
+                      "wrap": true,
+                      "paginationMode": "fixed",
+                      "padding": 0.8,
+                      "overflow": "hidden",
+                      "verticalAlign": "middle",
+                      "children": [
+                        {
+                          "id": "animal-row-1",
+                          "type": "div",
+                          "options": {
+                            "left": 0,
+                            "top": 0,
+                            "width": 73.87,
+                            "height": 0,
+                            "dataSource": "animalTypesRow1",
+                            "direction": "row",
+                            "columns": 0,
+                            "gapX": 0.5,
+                            "gapY": 0,
+                            "wrap": true,
+                            "paginationMode": "fixed",
+                            "padding": 0,
+                            "overflow": "hidden",
+                            "children": [
+                              {
+                                "id": "animal-cell-1",
+                                "type": "cell",
+                                "options": {
+                                  "left": 0,
+                                  "top": 0,
+                                  "width": 14.37,
+                                  "height": 5,
+                                  "childLayout": "flow",
+                                  "direction": "row",
+                                  "gapX": 0.5,
+                                  "gapY": 0,
+                                  "autoWidth": true,
+                                  "padding": 0,
+                                  "children": [
+                                    {
+                                      "id": "animal-item-1",
+                                      "type": "checkboxLabel",
+                                      "options": {
+                                        "left": 0,
+                                        "top": 0,
+                                        "width": 14.37,
+                                        "height": 5,
+                                        "formatter": "{name}",
+                                        "fontSize": 9,
+                                        "labelGap": 1,
+                                        "checkboxSizeMode": "fontSize",
+                                        "checked": "{checked}",
+                                        "autoWidth": true
+                                      },
+                                      "printElementType": {
+                                        "type": "checkboxLabel",
+                                        "title": "复选框"
+                                      }
+                                    }
+                                  ]
+                                },
+                                "printElementType": {
+                                  "type": "cell",
+                                  "title": "区块"
+                                }
+                              }
+                            ]
+                          },
+                          "printElementType": {
+                            "type": "div",
+                            "title": "布局容器"
+                          }
+                        },
+                        {
+                          "id": "animal-row-2",
+                          "type": "div",
+                          "options": {
+                            "left": 0,
+                            "top": 0,
+                            "width": 73.87,
+                            "height": 0,
+                            "dataSource": "animalTypesRow2",
+                            "direction": "row",
+                            "columns": 0,
+                            "gapX": 0.5,
+                            "gapY": 0,
+                            "wrap": true,
+                            "paginationMode": "fixed",
+                            "padding": 0,
+                            "overflow": "hidden",
+                            "children": [
+                              {
+                                "id": "animal-cell-2",
+                                "type": "cell",
+                                "options": {
+                                  "left": 0,
+                                  "top": 0,
+                                  "width": 14.37,
+                                  "height": 5,
+                                  "childLayout": "flow",
+                                  "direction": "row",
+                                  "gapX": 0.5,
+                                  "gapY": 0,
+                                  "autoWidth": true,
+                                  "padding": 0,
+                                  "children": [
+                                    {
+                                      "id": "animal-item-2",
+                                      "type": "checkboxLabel",
+                                      "options": {
+                                        "left": 0,
+                                        "top": 0,
+                                        "width": 14.37,
+                                        "height": 5,
+                                        "formatter": "{name}",
+                                        "fontSize": 9,
+                                        "labelGap": 1,
+                                        "checkboxSizeMode": "fontSize",
+                                        "checked": "{checked}",
+                                        "autoWidth": true
+                                      },
+                                      "printElementType": {
+                                        "type": "checkboxLabel",
+                                        "title": "复选框"
+                                      }
+                                    }
+                                  ]
+                                },
+                                "printElementType": {
+                                  "type": "cell",
+                                  "title": "区块"
+                                }
+                              }
+                            ]
+                          },
+                          "printElementType": {
+                            "type": "div",
+                            "title": "布局容器"
+                          }
+                        },
+                        {
+                          "id": "animal-row-3",
+                          "type": "div",
+                          "options": {
+                            "left": 0,
+                            "top": 0,
+                            "width": 73.87,
+                            "height": 0,
+                            "dataSource": "animalTypesRow3",
+                            "direction": "row",
+                            "columns": 0,
+                            "gapX": 0.5,
+                            "gapY": 0,
+                            "wrap": true,
+                            "paginationMode": "fixed",
+                            "padding": 0,
+                            "overflow": "hidden",
+                            "children": [
+                              {
+                                "id": "animal-cell-3",
+                                "type": "cell",
+                                "options": {
+                                  "left": 0,
+                                  "top": 0,
+                                  "width": 14.37,
+                                  "height": 5,
+                                  "childLayout": "flow",
+                                  "direction": "row",
+                                  "gapX": 0.5,
+                                  "gapY": 0,
+                                  "autoWidth": true,
+                                  "padding": 0,
+                                  "children": [
+                                    {
+                                      "id": "animal-item-3",
+                                      "type": "checkboxLabel",
+                                      "options": {
+                                        "left": 0,
+                                        "top": 0,
+                                        "width": 14.37,
+                                        "height": 5,
+                                        "formatter": "{name}",
+                                        "fontSize": 9,
+                                        "labelGap": 1,
+                                        "checkboxSizeMode": "fontSize",
+                                        "checked": "{checked}",
+                                        "autoWidth": true
+                                      },
+                                      "printElementType": {
+                                        "type": "checkboxLabel",
+                                        "title": "复选框"
+                                      }
+                                    }
+                                  ]
+                                },
+                                "printElementType": {
+                                  "type": "cell",
+                                  "title": "区块"
+                                }
+                              }
+                            ]
+                          },
+                          "printElementType": {
+                            "type": "div",
+                            "title": "布局容器"
+                          }
+                        },
+                        {
+                          "id": "animal-row-4",
+                          "type": "div",
+                          "options": {
+                            "left": 0,
+                            "top": 0,
+                            "width": 73.87,
+                            "height": 0,
+                            "dataSource": "animalTypesRow4",
+                            "direction": "row",
+                            "columns": 0,
+                            "gapX": 0.5,
+                            "gapY": 0,
+                            "wrap": true,
+                            "paginationMode": "fixed",
+                            "padding": 0,
+                            "overflow": "hidden",
+                            "children": [
+                              {
+                                "id": "animal-cell-4",
+                                "type": "cell",
+                                "options": {
+                                  "left": 0,
+                                  "top": 0,
+                                  "width": 14.37,
+                                  "height": 5,
+                                  "childLayout": "flow",
+                                  "direction": "row",
+                                  "gapX": 0.5,
+                                  "gapY": 0,
+                                  "autoWidth": true,
+                                  "padding": 0,
+                                  "children": [
+                                    {
+                                      "id": "animal-item-4",
+                                      "type": "checkboxLabel",
+                                      "options": {
+                                        "left": 0,
+                                        "top": 0,
+                                        "width": 14.37,
+                                        "height": 5,
+                                        "formatter": "{name}",
+                                        "fontSize": 9,
+                                        "labelGap": 1,
+                                        "checkboxSizeMode": "fontSize",
+                                        "checked": "{checked}",
+                                        "autoWidth": true
+                                      },
+                                      "printElementType": {
+                                        "type": "checkboxLabel",
+                                        "title": "复选框"
+                                      }
+                                    }
+                                  ]
+                                },
+                                "printElementType": {
+                                  "type": "cell",
+                                  "title": "区块"
+                                }
+                              }
+                            ]
+                          },
+                          "printElementType": {
+                            "type": "div",
+                            "title": "布局容器"
+                          }
+                        }
+                      ]
+                    },
+                    "printElementType": {
+                      "type": "div",
+                      "title": "布局容器"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "ct-r1-c3",
+                "formatter": "样品类型",
+                "align": "center"
+              },
+              {
+                "id": "ct-r1-c4",
+                "formatter": "",
+                "align": "left",
+                "children": [
+                  {
+                    "id": "ct-c4-loop",
+                    "type": "div",
+                    "options": {
+                      "left": 0,
+                      "top": 0,
+                      "width": 0,
+                      "height": 0,
+                      "dataSource": "sampleTypes",
+                      "direction": "row",
+                      "columns": 3,
+                      "gapX": 0.5,
+                      "gapY": 0.5,
+                      "wrap": true,
+                      "paginationMode": "fixed",
+                      "padding": 0.5,
+                      "overflow": "hidden",
+                      "verticalAlign": "middle",
+                      "children": [
+                        {
+                          "id": "ct-c4-cell",
+                          "type": "cell",
+                          "options": {
+                            "left": 0,
+                            "top": 0,
+                            "width": 19,
+                            "height": 5,
+                            "childLayout": "flow",
+                            "direction": "row",
+                            "gapX": 0.5,
+                            "gapY": 0,
+                            "autoWidth": true,
+                            "padding": 0,
+                            "children": [
+                              {
+                                "id": "ct-c4-item",
+                                "type": "checkboxLabel",
+                                "options": {
+                                  "left": 0,
+                                  "top": 0,
+                                  "width": 19,
+                                  "height": 5,
+                                  "formatter": "{name}",
+                                  "fontSize": 9,
+                                  "labelGap": 1,
+                                  "checkboxSizeMode": "fontSize",
+                                  "checked": "{checked}",
+                                  "autoWidth": true
+                                },
+                                "printElementType": {
+                                  "type": "checkboxLabel",
+                                  "title": "复选框"
+                                }
+                              }
+                            ]
+                          },
+                          "printElementType": {
+                            "type": "cell",
+                            "title": "区块"
+                          }
+                        }
+                      ]
+                    },
+                    "printElementType": {
+                      "type": "div",
+                      "title": "布局容器"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "printElementType": {
+        "type": "table",
+        "title": "表格"
+      }
+    },
+    {
+      "id": "category-bottom-table",
+      "type": "table",
+      "options": {
+        "left": 15.86,
+        "width": 176.01,
+        "tableDefaultFontSize": 10,
+        "tableDefaultFontFamily": "SimSun",
+        "tableDefaultColor": "#000000",
+        "tableDefaultPadding": 0.6,
+        "tablePagination": {
+          "enabled": false
+        },
+        "top": 66.09,
+        "height": 21.42,
+        "tableColWidths": [
+          18.77,
+          76.93,
+          18.77,
+          23.79,
+          18.77,
+          18.98
+        ],
+        "tableDefaultBorders": {
+          "top": {
+            "width": 0,
+            "style": "none",
+            "color": "#000000"
+          },
+          "right": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "bottom": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "left": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          }
+        },
+        "tableRows": [
+          {
+            "id": "cb-r1",
+            "type": "header",
+            "height": 7.14,
+            "cells": [
+              {
+                "id": "cb-r1-c1",
+                "formatter": "场点类别",
+                "rowspan": 3,
+                "align": "center"
+              },
+              {
+                "id": "cb-r1-c2",
+                "formatter": "",
+                "rowspan": 3,
+                "align": "left",
+                "children": [
+                  {
+                    "id": "site-types",
+                    "type": "div",
+                    "options": {
+                      "left": 0,
+                      "top": 0,
+                      "width": 0,
+                      "height": 0,
+                      "dataSource": "siteTypes",
+                      "direction": "row",
+                      "columns": 2,
+                      "gapX": 0.5,
+                      "gapY": 0.5,
+                      "wrap": true,
+                      "paginationMode": "fixed",
+                      "padding": 0.8,
+                      "overflow": "hidden",
+                      "verticalAlign": "middle",
+                      "children": [
+                        {
+                          "id": "site-types-cell",
+                          "type": "cell",
+                          "options": {
+                            "left": 0,
+                            "top": 0,
+                            "width": 37,
+                            "height": 5,
+                            "childLayout": "flow",
+                            "direction": "row",
+                            "gapX": 0.5,
+                            "gapY": 0,
+                            "autoWidth": true,
+                            "padding": 0,
+                            "children": [
+                              {
+                                "id": "site-types-item",
+                                "type": "checkboxLabel",
+                                "options": {
+                                  "left": 0,
+                                  "top": 0,
+                                  "width": 37,
+                                  "height": 5,
+                                  "formatter": "{name}",
+                                  "fontSize": 9,
+                                  "labelGap": 1,
+                                  "checkboxSizeMode": "fontSize",
+                                  "checked": "{checked}",
+                                  "autoWidth": true
+                                },
+                                "printElementType": {
+                                  "type": "checkboxLabel",
+                                  "title": "复选框"
+                                }
+                              }
+                            ]
+                          },
+                          "printElementType": {
+                            "type": "cell",
+                            "title": "区块"
+                          }
+                        }
+                      ]
+                    },
+                    "printElementType": {
+                      "type": "div",
+                      "title": "布局容器"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "cb-r1-c3",
+                "formatter": "采自动物",
+                "rowspan": 3,
+                "align": "center"
+              },
+              {
+                "id": "cb-r1-c4",
+                "formatter": "",
+                "rowspan": 3,
+                "align": "left",
+                "children": [
+                  {
+                    "id": "animal-sources",
+                    "type": "div",
+                    "options": {
+                      "left": 0,
+                      "top": 0,
+                      "width": 0,
+                      "height": 0,
+                      "dataSource": "animalSources",
+                      "direction": "row",
+                      "columns": 1,
+                      "gapX": 0.5,
+                      "gapY": 0.5,
+                      "wrap": true,
+                      "paginationMode": "fixed",
+                      "padding": 0.8,
+                      "overflow": "hidden",
+                      "verticalAlign": "middle",
+                      "children": [
+                        {
+                          "id": "animal-sources-cell",
+                          "type": "cell",
+                          "options": {
+                            "left": 0,
+                            "top": 0,
+                            "width": 21.8,
+                            "height": 5,
+                            "childLayout": "flow",
+                            "direction": "row",
+                            "gapX": 0.5,
+                            "gapY": 0,
+                            "autoWidth": true,
+                            "padding": 0,
+                            "children": [
+                              {
+                                "id": "animal-sources-item",
+                                "type": "checkboxLabel",
+                                "options": {
+                                  "left": 0,
+                                  "top": 0,
+                                  "width": 21.8,
+                                  "height": 5,
+                                  "formatter": "{name}",
+                                  "fontSize": 9,
+                                  "labelGap": 1,
+                                  "checkboxSizeMode": "fontSize",
+                                  "checked": "{checked}",
+                                  "autoWidth": true
+                                },
+                                "printElementType": {
+                                  "type": "checkboxLabel",
+                                  "title": "复选框"
+                                }
+                              }
+                            ]
+                          },
+                          "printElementType": {
+                            "type": "cell",
+                            "title": "区块"
+                          }
+                        }
+                      ]
+                    },
+                    "printElementType": {
+                      "type": "div",
+                      "title": "布局容器"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "cb-r1-c5",
+                "formatter": "群体总数",
+                "align": "center"
+              },
+              {
+                "id": "cb-r1-c6",
+                "formatter": "",
+                "align": "center",
+                "children": [
+                  {
+                    "id": "cb-r1-c6-t",
+                    "type": "text",
+                    "options": {
+                      "left": 0,
+                      "top": 0,
+                      "fontFamily": "SimSun",
+                      "fontSize": 10,
+                      "verticalAlign": "middle",
+                      "width": 17.8,
+                      "height": 7.14,
+                      "formatter": "{herd.groupTotal}",
+                      "textAlign": "center"
+                    },
+                    "printElementType": {
+                      "type": "text",
+                      "title": "文本"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "cb-r2",
+            "type": "header",
+            "height": 7.14,
+            "cells": [
+              {
+                "id": "cb-r2-c1",
+                "merged": true
+              },
+              {
+                "id": "cb-r2-c2",
+                "merged": true
+              },
+              {
+                "id": "cb-r2-c3",
+                "merged": true
+              },
+              {
+                "id": "cb-r2-c4",
+                "merged": true
+              },
+              {
+                "id": "cb-r2-c5",
+                "formatter": "调运总数",
+                "align": "center"
+              },
+              {
+                "id": "cb-r2-c6",
+                "formatter": "",
+                "align": "center",
+                "children": [
+                  {
+                    "id": "cb-r2-c6-t",
+                    "type": "text",
+                    "options": {
+                      "left": 0,
+                      "top": 0,
+                      "fontFamily": "SimSun",
+                      "fontSize": 10,
+                      "verticalAlign": "middle",
+                      "width": 17.8,
+                      "height": 7.14,
+                      "formatter": "{herd.transferTotal}",
+                      "textAlign": "center"
+                    },
+                    "printElementType": {
+                      "type": "text",
+                      "title": "文本"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "cb-r3",
+            "type": "header",
+            "height": 7.14,
+            "cells": [
+              {
+                "id": "cb-r3-c1",
+                "merged": true
+              },
+              {
+                "id": "cb-r3-c2",
+                "merged": true
+              },
+              {
+                "id": "cb-r3-c3",
+                "merged": true
+              },
+              {
+                "id": "cb-r3-c4",
+                "merged": true
+              },
+              {
+                "id": "cb-r3-c5",
+                "formatter": "样品总数",
+                "align": "center"
+              },
+              {
+                "id": "cb-r3-c6",
+                "formatter": "",
+                "align": "center",
+                "children": [
+                  {
+                    "id": "cb-r3-c6-t",
+                    "type": "text",
+                    "options": {
+                      "left": 0,
+                      "top": 0,
+                      "fontFamily": "SimSun",
+                      "fontSize": 10,
+                      "verticalAlign": "middle",
+                      "width": 17.8,
+                      "height": 7.14,
+                      "formatter": "{herd.sampleTotal}",
+                      "textAlign": "center"
+                    },
+                    "printElementType": {
+                      "type": "text",
+                      "title": "文本"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "printElementType": {
+        "type": "table",
+        "title": "表格"
+      }
+    },
+    {
+      "id": "sample-table",
+      "type": "table",
+      "options": {
+        "left": 15.86,
+        "width": 176.01,
+        "tableDefaultFontSize": 10,
+        "tableDefaultFontFamily": "SimSun",
+        "tableDefaultColor": "#000000",
+        "tableDefaultPadding": 0.6,
+        "tablePagination": {
+          "enabled": true
+        },
+        "top": 87.6,
+        "height": 130.8,
+        "tableColWidths": [
+          17.71,
+          28.29,
+          23.8,
+          27.23,
+          25.65,
+          27.24,
+          26.09
+        ],
+        "tableDefaultBorders": {
+          "top": {
+            "width": 0,
+            "style": "none",
+            "color": "#000000"
+          },
+          "right": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "bottom": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "left": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          }
+        },
+        "dataSource": "samples",
+        "tableGridMode": "fixed",
+        "tableGridPrefixColumns": 1,
+        "tableGridCellsPerRecord": 2,
+        "tableRows": [
+          {
+            "id": "s-h",
+            "type": "header",
+            "height": 8.72,
+            "repeatOnPage": true,
+            "cells": [
+              {
+                "id": "s-h-c1",
+                "formatter": "",
+                "align": "center"
+              },
+              {
+                "id": "s-h-c2",
+                "formatter": "耳标号/栏舍号",
+                "align": "center"
+              },
+              {
+                "id": "s-h-c3",
+                "formatter": "样品编号",
+                "align": "center"
+              },
+              {
+                "id": "s-h-c4",
+                "formatter": "耳标号/栏舍号",
+                "align": "center"
+              },
+              {
+                "id": "s-h-c5",
+                "formatter": "样品编号",
+                "align": "center"
+              },
+              {
+                "id": "s-h-c6",
+                "formatter": "耳标号/栏舍号",
+                "align": "center"
+              },
+              {
+                "id": "s-h-c7",
+                "formatter": "样品编号",
+                "align": "center"
+              }
+            ]
+          },
+          {
+            "id": "s-g1",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {
+                "id": "s-g1-c1",
+                "formatter": "样品信息",
+                "align": "center",
+                "mergeSameValue": true
+              },
+              {
+                "id": "s-g1-c2",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g1-c3",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g1-c4",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g1-c5",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g1-c6",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g1-c7",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              }
+            ]
+          },
+          {
+            "id": "s-g2",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {
+                "id": "s-g2-c1",
+                "formatter": "样品信息",
+                "align": "center",
+                "mergeSameValue": true
+              },
+              {
+                "id": "s-g2-c2",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g2-c3",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g2-c4",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g2-c5",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g2-c6",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g2-c7",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              }
+            ]
+          },
+          {
+            "id": "s-g3",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {
+                "id": "s-g3-c1",
+                "formatter": "样品信息",
+                "align": "center",
+                "mergeSameValue": true
+              },
+              {
+                "id": "s-g3-c2",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g3-c3",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g3-c4",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g3-c5",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g3-c6",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g3-c7",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              }
+            ]
+          },
+          {
+            "id": "s-g4",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {
+                "id": "s-g4-c1",
+                "formatter": "样品信息",
+                "align": "center",
+                "mergeSameValue": true
+              },
+              {
+                "id": "s-g4-c2",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g4-c3",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g4-c4",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g4-c5",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g4-c6",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g4-c7",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              }
+            ]
+          },
+          {
+            "id": "s-g5",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {
+                "id": "s-g5-c1",
+                "formatter": "样品信息",
+                "align": "center",
+                "mergeSameValue": true
+              },
+              {
+                "id": "s-g5-c2",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g5-c3",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g5-c4",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g5-c5",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g5-c6",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g5-c7",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              }
+            ]
+          },
+          {
+            "id": "s-g6",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {
+                "id": "s-g6-c1",
+                "formatter": "样品信息",
+                "align": "center",
+                "mergeSameValue": true
+              },
+              {
+                "id": "s-g6-c2",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g6-c3",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g6-c4",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g6-c5",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g6-c6",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g6-c7",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              }
+            ]
+          },
+          {
+            "id": "s-g7",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {
+                "id": "s-g7-c1",
+                "formatter": "样品信息",
+                "align": "center",
+                "mergeSameValue": true
+              },
+              {
+                "id": "s-g7-c2",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g7-c3",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g7-c4",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g7-c5",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g7-c6",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g7-c7",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              }
+            ]
+          },
+          {
+            "id": "s-g8",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {
+                "id": "s-g8-c1",
+                "formatter": "样品信息",
+                "align": "center",
+                "mergeSameValue": true
+              },
+              {
+                "id": "s-g8-c2",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g8-c3",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g8-c4",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g8-c5",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g8-c6",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g8-c7",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              }
+            ]
+          },
+          {
+            "id": "s-g9",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {
+                "id": "s-g9-c1",
+                "formatter": "样品信息",
+                "align": "center",
+                "mergeSameValue": true
+              },
+              {
+                "id": "s-g9-c2",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g9-c3",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g9-c4",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g9-c5",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g9-c6",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g9-c7",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              }
+            ]
+          },
+          {
+            "id": "s-g10",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {
+                "id": "s-g10-c1",
+                "formatter": "样品信息",
+                "align": "center",
+                "mergeSameValue": true
+              },
+              {
+                "id": "s-g10-c2",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g10-c3",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g10-c4",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g10-c5",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g10-c6",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g10-c7",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              }
+            ]
+          },
+          {
+            "id": "s-g11",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {
+                "id": "s-g11-c1",
+                "formatter": "样品信息",
+                "align": "center",
+                "mergeSameValue": true
+              },
+              {
+                "id": "s-g11-c2",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g11-c3",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g11-c4",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g11-c5",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g11-c6",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g11-c7",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              }
+            ]
+          },
+          {
+            "id": "s-g12",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {
+                "id": "s-g12-c1",
+                "formatter": "样品信息",
+                "align": "center",
+                "mergeSameValue": true
+              },
+              {
+                "id": "s-g12-c2",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g12-c3",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g12-c4",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g12-c5",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g12-c6",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g12-c7",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              }
+            ]
+          },
+          {
+            "id": "s-g13",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {
+                "id": "s-g13-c1",
+                "formatter": "样品信息",
+                "align": "center",
+                "mergeSameValue": true
+              },
+              {
+                "id": "s-g13-c2",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g13-c3",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g13-c4",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g13-c5",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g13-c6",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g13-c7",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              }
+            ]
+          },
+          {
+            "id": "s-g14",
+            "type": "grid",
+            "height": 8.72,
+            "cells": [
+              {
+                "id": "s-g14-c1",
+                "formatter": "样品信息",
+                "align": "center",
+                "mergeSameValue": true
+              },
+              {
+                "id": "s-g14-c2",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g14-c3",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g14-c4",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g14-c5",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              },
+              {
+                "id": "s-g14-c6",
+                "formatter": "{samples.earTag}",
+                "align": "center"
+              },
+              {
+                "id": "s-g14-c7",
+                "formatter": "{samples.sampleNo}",
+                "align": "center"
+              }
+            ]
+          }
+        ]
+      },
+      "printElementType": {
+        "type": "table",
+        "title": "表格"
+      }
+    },
+    {
+      "id": "footer-table",
+      "type": "table",
+      "options": {
+        "left": 15.86,
+        "width": 176.01,
+        "tableDefaultFontSize": 10,
+        "tableDefaultFontFamily": "SimSun",
+        "tableDefaultColor": "#000000",
+        "tableDefaultPadding": 0.6,
+        "tablePagination": {
+          "enabled": false
+        },
+        "top": 218.4,
+        "height": 44.05,
+        "tableColWidths": [
+          17.71,
+          52.09,
+          27.23,
+          25.64,
+          27.24,
+          26.1
+        ],
+        "tableDefaultBorders": {
+          "top": {
+            "width": 0,
+            "style": "none",
+            "color": "#000000"
+          },
+          "right": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "bottom": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "left": {
+            "width": 0.75,
+            "style": "solid",
+            "color": "#000000"
+          }
+        },
+        "tableRows": [
+          {
+            "id": "f-r1",
+            "type": "header",
+            "height": 8.5,
+            "cells": [
+              {
+                "id": "f-r1-c1",
+                "formatter": "免疫情况",
+                "align": "center"
+              },
+              {
+                "id": "f-r1-c2",
+                "formatter": "",
+                "colspan": 5,
+                "align": "left",
+                "children": [
+                  {
+                    "id": "f-r1-chk1",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 0.8,
+                      "top": 0.8,
+                      "width": 20,
+                      "height": 5,
+                      "formatter": "已接种",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "f-r1-chk2",
+                    "type": "checkboxLabel",
+                    "options": {
+                      "left": 22.8,
+                      "top": 0.8,
+                      "width": 20,
+                      "height": 5,
+                      "formatter": "未接种",
+                      "fontSize": 9,
+                      "labelGap": 1,
+                      "checkboxSizeMode": "fontSize",
+                      "checked": false
+                    },
+                    "printElementType": {
+                      "type": "checkboxLabel",
+                      "title": "复选框"
+                    }
+                  },
+                  {
+                    "id": "f-r1-date",
+                    "type": "text",
+                    "options": {
+                      "left": 44.8,
+                      "top": 0.8,
+                      "fontFamily": "SimSun",
+                      "fontSize": 9,
+                      "verticalAlign": "middle",
+                      "width": 80,
+                      "height": 5.5,
+                      "formatter": "接种日期：{sampling.vaccineDate}"
+                    },
+                    "printElementType": {
+                      "type": "text",
+                      "title": "文本"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "f-r1-c3",
+                "merged": true
+              },
+              {
+                "id": "f-r1-c4",
+                "merged": true
+              },
+              {
+                "id": "f-r1-c5",
+                "merged": true
+              },
+              {
+                "id": "f-r1-c6",
+                "merged": true
+              }
+            ]
+          },
+          {
+            "id": "f-r2",
+            "type": "header",
+            "height": 7.14,
+            "cells": [
+              {
+                "id": "f-r2-c1",
+                "formatter": "临床症状\n及既往史",
+                "align": "center",
+                "fit": "shrink"
+              },
+              {
+                "id": "f-r2-c2",
+                "formatter": "",
+                "colspan": 5,
+                "align": "left",
+                "children": [
+                  {
+                    "id": "f-r2-t",
+                    "type": "text",
+                    "options": {
+                      "left": 0,
+                      "top": 0,
+                      "fontFamily": "SimSun",
+                      "fontSize": 10,
+                      "verticalAlign": "middle",
+                      "width": 158.3,
+                      "height": 7.14,
+                      "formatter": "{clinical}",
+                      "align": "left"
+                    },
+                    "printElementType": {
+                      "type": "text",
+                      "title": "文本"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "f-r2-c3",
+                "merged": true
+              },
+              {
+                "id": "f-r2-c4",
+                "merged": true
+              },
+              {
+                "id": "f-r2-c5",
+                "merged": true
+              },
+              {
+                "id": "f-r2-c6",
+                "merged": true
+              }
+            ]
+          },
+          {
+            "id": "f-r3",
+            "type": "header",
+            "height": 7,
+            "cells": [
+              {
+                "id": "f-r3-c1",
+                "formatter": "采样单位",
+                "align": "center"
+              },
+              {
+                "id": "f-r3-c2",
+                "formatter": "",
+                "align": "center",
+                "children": [
+                  {
+                    "id": "f-r3-unit",
+                    "type": "text",
+                    "options": {
+                      "left": 0,
+                      "top": 0,
+                      "fontFamily": "SimSun",
+                      "fontSize": 8,
+                      "verticalAlign": "middle",
+                      "width": 51,
+                      "height": 6.34,
+                      "formatter": "{sampling.unit}",
+                      "textAlign": "center"
+                    },
+                    "printElementType": {
+                      "type": "text",
+                      "title": "文本"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "f-r3-c3",
+                "formatter": "采样人",
+                "align": "center"
+              },
+              {
+                "id": "f-r3-c4",
+                "formatter": "",
+                "align": "center",
+                "children": [
+                  {
+                    "id": "f-r3-person",
+                    "type": "text",
+                    "options": {
+                      "left": 0,
+                      "top": 0,
+                      "fontFamily": "SimSun",
+                      "fontSize": 10,
+                      "verticalAlign": "middle",
+                      "width": 24.6,
+                      "height": 6.34,
+                      "formatter": "{sampling.person}",
+                      "textAlign": "center"
+                    },
+                    "printElementType": {
+                      "type": "text",
+                      "title": "文本"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "f-r3-c5",
+                "formatter": "日期",
+                "align": "center"
+              },
+              {
+                "id": "f-r3-c6",
+                "formatter": "",
+                "align": "center",
+                "children": [
+                  {
+                    "id": "f-r3-date",
+                    "type": "text",
+                    "options": {
+                      "left": 0,
+                      "top": 0,
+                      "fontFamily": "SimSun",
+                      "fontSize": 10,
+                      "verticalAlign": "middle",
+                      "width": 25,
+                      "height": 6.34,
+                      "formatter": "{sampling.date}",
+                      "textAlign": "center"
+                    },
+                    "printElementType": {
+                      "type": "text",
+                      "title": "文本"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "f-r4",
+            "type": "header",
+            "height": 21.41,
+            "cells": [
+              {
+                "id": "f-r4-c1",
+                "formatter": "备注",
+                "align": "center"
+              },
+              {
+                "id": "f-r4-c2",
+                "formatter": "",
+                "colspan": 5,
+                "align": "left",
+                "children": [
+                  {
+                    "id": "f-r4-note1",
+                    "type": "text",
+                    "options": {
+                      "left": 0.8,
+                      "top": 0.8,
+                      "fontFamily": "SimSun",
+                      "fontSize": 9,
+                      "verticalAlign": "middle",
+                      "width": 156,
+                      "height": 5.2,
+                      "formatter": "1、采样单位（采样人）负责采集样品的真实有效性。"
+                    },
+                    "printElementType": {
+                      "type": "text",
+                      "title": "文本"
+                    }
+                  },
+                  {
+                    "id": "f-r4-note2",
+                    "type": "text",
+                    "options": {
+                      "left": 0.8,
+                      "top": 6.5,
+                      "fontFamily": "SimSun",
+                      "fontSize": 9,
+                      "verticalAlign": "middle",
+                      "width": 156,
+                      "height": 5.2,
+                      "formatter": "2、家禽需填写采样栏、圈或笼舍号。"
+                    },
+                    "printElementType": {
+                      "type": "text",
+                      "title": "文本"
+                    }
+                  },
+                  {
+                    "id": "f-r4-note3",
+                    "type": "text",
+                    "options": {
+                      "left": 0.8,
+                      "top": 12.200000000000001,
+                      "fontFamily": "SimSun",
+                      "fontSize": 9,
+                      "verticalAlign": "middle",
+                      "width": 156,
+                      "height": 5.2,
+                      "formatter": "3、家畜需填写耳标号。"
+                    },
+                    "printElementType": {
+                      "type": "text",
+                      "title": "文本"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "f-r4-c3",
+                "merged": true
+              },
+              {
+                "id": "f-r4-c4",
+                "merged": true
+              },
+              {
+                "id": "f-r4-c5",
+                "merged": true
+              },
+              {
+                "id": "f-r4-c6",
+                "merged": true
+              }
+            ]
+          }
+        ]
+      },
+      "printElementType": {
+        "type": "table",
+        "title": "表格"
+      }
+    },
+    {
+      "id": "table-no-layout",
+      "type": "cell",
+      "options": {
+        "left": 15.86,
+        "top": 281.9,
+        "width": 176.01,
+        "height": 4,
+        "childLayout": "absolute",
+        "direction": "row",
+        "gapX": 0.5,
+        "gapY": 0.5,
+        "padding": 0,
+        "autoWidth": false,
+        "children": [
+          {
+            "id": "table-no",
+            "type": "text",
+            "options": {
+              "left": 0,
+              "top": 0,
+              "fontFamily": "SimSun",
+              "fontSize": 10,
+              "verticalAlign": "middle",
+              "width": 176.01,
+              "height": 4,
+              "formatter": "表号：ZYMK-D1046",
+              "textAlign": "right"
+            },
+            "printElementType": {
+              "type": "text",
+              "title": "文本"
+            }
+          }
+        ]
+      },
+      "printElementType": {
+        "type": "cell",
+        "title": "区块"
+      }
+    }
+  ],
+  "name": "采样登记表（容器嵌套重构版）"
+}

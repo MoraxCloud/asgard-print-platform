@@ -3,6 +3,7 @@
 
 // type-only：仅借用批量数据联合类型，编译后擦除，无运行时模块依赖
 import type { PrintDataInput } from '../print/normalize-print-data.js'
+import type { PrintFontDeclaration } from '../print/fonts.js'
 
 // ─── 纸张 ───
 
@@ -104,6 +105,11 @@ export interface TemplateData {
   dynamic?: Record<string, string>
   /** 页级条件规则组 */
   rules?: import('../designer/types.js').DynamicRule[]
+  /**
+   * 分页安全设计余量（mm）：每页分页预算在内容区高度之外再预留的冗余，缺省 2。
+   * 仅固定纸生效（连续纸不分页）；只影响换页判定，不改变物理裁切与元素落位。
+   */
+  safetyMargin?: number
   /** 水印配置（同 design/WatermarkOptions，渲染端读取其颜色/透明度/角度/密度/绑定） */
   watermark?: import('../designer/types.js').WatermarkOptions
   /** 页面名称（多页面模板中用于设计器页签与错误上下文；渲染端忽略） */
@@ -171,6 +177,8 @@ export interface RenderCellBorders {
 
 /** 绑定后的单元格：content 已是最终文本（小计行 content 为占位值，真实值按每页数据渲染时求值） */
 export interface RenderCell {
+  /** 网格中同时引用记录字段与页码时，保留该格所属记录。 */
+  gridContext?: Record<string, unknown>
   content: string
   /**
    * 单元格原始 formatter 表达式，渲染阶段重新求值：
@@ -219,6 +227,8 @@ export interface RenderCell {
   _hiddenContent?: boolean
   align?: string
   valign?: string
+  /** 单元格子树（表格单元格容器模式）：已按本行上下文绑定，渲染于单元格内容区原点。 */
+  children?: TemplateElement[]
   fontSize?: number       // pt
   /** 字体族名；未设置时单元格不输出 font-family，交还 CSS 继承 */
   fontFamily?: string
@@ -256,6 +266,8 @@ export interface CodeRenderOptions {
   qrCodeLevel?: string
   /** 二维码静区（白边）宽度，单位「模块」，仅 qrcode 类型使用；缺省 0 = 无白边，码面即整张图 */
   qrQuietZone?: number
+  /** 二维码前景色（模块颜色），仅 qrcode 类型使用；缺省/非法回退 #000 */
+  qrForegroundColor?: string
   /** 条形码静区（左右白边）宽度，单位「模块」，仅 barcode 类型使用；缺省 10（= 一维码码制要求下限），0 = 不留白边 */
   barQuietZone?: number
   /**
@@ -269,6 +281,8 @@ export interface CodeRenderOptions {
   barWidth?: number
   /** 条码下方文本字号（pt） */
   fontSize?: number
+  /** 条码下方文本字体族名（缺省由 jsbarcode 使用 monospace） */
+  fontFamily?: string
   /**
    * 打印机分辨率（点/英寸）；给出时首选尺寸吸附到「每模块整数个打印点」，dpi 优先于条宽的精确毫米值。
    */
@@ -299,6 +313,8 @@ export interface ElementRenderSpec {
   type: string
   /** 稳定键：缺省时由主体按 spec 内容生成 */
   key?: string
+  /** 主体注入：把子元素渲染为嵌套 HTML（容器类插件使用，不写入模板 options） */
+  renderNested?: (child: TemplateElement) => string
   [field: string]: unknown
 }
 
@@ -327,6 +343,10 @@ export interface RenderRequest {
   baseUrl?: string
   /** 相对路径字体基址；缺省回落 `baseUrl`（缺省时二者同域），传空串表示不拼接 */
   fontBaseUrl?: string
+  /** 宿主字体声明（与模板 fonts 按 family 合并） */
+  fonts?: readonly PrintFontDeclaration[]
+  /** 严格字体校验：true 时命中阻断级 FontIssue 直接抛错；缺省 false 仅警告 */
+  strictFonts?: boolean
   /** 是否启用本机已装同名体优先；缺省 false */
   preferInstalledFonts?: boolean
   /** 宿主探测到的本机已装字体族名；为空表示全部保留 URL 字体 */

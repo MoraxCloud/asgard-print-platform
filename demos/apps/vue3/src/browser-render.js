@@ -10,9 +10,14 @@ import {
  * @param templateJson 当前画布模板 JSON（单模板或 { pages } 多页面模板）
  * @param printData 业务数据；传非空对象数组时批量渲染并合并为单个 HTML（份间分页）
  * @param baseUrl 相对路径图片拼接用的宿主基址
+ * @param options 渲染选项；预渲染给桌面客户端时可传 fontBaseUrl 让字体地址绝对化
  */
-export async function renderInBrowser(templateJson, printData, baseUrl) {
-  const result = await renderHtmlPages(templateJson, printData, baseUrl, browserCodeRenderer)
+export async function renderInBrowser(templateJson, printData, baseUrl, options) {
+  // 预览默认与导出插件的 fontPolicy 缺省值一致：声明字体缺失只告警不阻断，调用方可显式覆盖。
+  const result = await renderHtmlPages(templateJson, printData, baseUrl, browserCodeRenderer, {
+    fontPolicy: 'system-fallback',
+    ...(options ?? {}),
+  })
   return {
     html: result.html,
     paperMm: result.paperMm,

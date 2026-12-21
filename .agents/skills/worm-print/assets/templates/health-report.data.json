@@ -1,0 +1,30 @@
+{
+  "report": {
+    "org": "明德健康体检中心",
+    "no": "TJ20261213001",
+    "name": "张明远",
+    "sex": "男",
+    "age": 42,
+    "examDate": "2026-12-13",
+    "package": "职工年度体检套餐",
+    "doctor": "李明"
+  },
+  "summary": {
+    "conclusion": "本次体检共发现异常指标 3 项：体重指数偏高、收缩压接近上限、总胆固醇升高。其余血常规、尿常规、肝肾功能未见明显异常。",
+    "advice": "1. 控制体重：合理膳食、每周至少 150 分钟中等强度运动；\n2. 限制高脂高盐饮食，戒烟限酒；\n3. 三个月后复查血脂、血压；如有头晕胸闷请及时就诊。",
+    "abnormalCount": 3
+  },
+  "abnormals": [
+    { "dept": "一般检查", "item": "体重指数 BMI", "result": "27.4", "ref": "18.5~23.9", "advice": "减重，复查" },
+    { "dept": "一般检查", "item": "收缩压", "result": "138 mmHg", "ref": "90~139", "advice": "监测血压" },
+    { "dept": "生化检验", "item": "总胆固醇", "result": "6.28 mmol/L", "ref": "2.8~5.2", "advice": "低脂饮食，复查" }
+  ],
+  "vitals": [
+    { "seq": 1, "item": "身高", "result": "175", "unit": "cm", "ref": "-", "flag": "" },
+    { "seq": 2, "item": "体重", "result": "84.0", "unit": "kg", "ref": "-", "flag": "" },
+    { "seq": 3, "item": "体重指数", "result": "27.4", "unit": "kg/m²", "ref": "18.5~23.9", "flag": "↑" },
+    { "seq": 4, "item": "收缩压", "result": "138", "unit": "mmHg", "ref": "90~139", "flag": "临界" },
+    { "seq": 5, "item": "舒张压", "result": "86", "unit": "mmHg", "ref": "60~89", "flag": "" },
+    { "seq": 6, "item": "心率", "result": "72", "unit": "次/分", "ref": "60~100", "flag": "" }
+  ]
+}

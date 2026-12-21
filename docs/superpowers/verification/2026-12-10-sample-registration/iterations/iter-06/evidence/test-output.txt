@@ -1,0 +1,9 @@
+
+ RUN  v5.1.0 /Users/worm/worm/worm-print-platform/docs/superpowers/verification/2026-12-10-sample-registration/harness
+
+
+ Test Files  8 passed (8)
+      Tests  91 passed (91)
+   Start at  23:09:56
+   Duration  790ms (import 49%, tests 21%, transform 20%, worker 10%, environment 1%)
+

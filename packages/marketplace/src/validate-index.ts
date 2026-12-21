@@ -52,6 +52,27 @@ export function validateIndex(index: MarketIndex): IndexIssue[] {
     checkLocalized(plugin.title, `${base}.title`)
     checkLocalized(plugin.description, `${base}.description`)
 
+    if (plugin.author !== undefined) {
+      const authorPath = `${base}.author`
+      if (!plugin.author.name) add(`${authorPath}.name`, '作者 name 不能为空')
+      if (plugin.author.url !== undefined && !/^https?:\/\//.test(plugin.author.url)) {
+        add(`${authorPath}.url`, `作者 url 须为 http(s) 地址：${plugin.author.url}`)
+      }
+    }
+
+    if (plugin.collaborators !== undefined) {
+      if (plugin.collaborators.length === 0) {
+        add(`${base}.collaborators`, '协作者列表不能为空')
+      }
+      plugin.collaborators.forEach((collaborator, ci) => {
+        const collaboratorPath = `${base}.collaborators[${ci}]`
+        if (!collaborator.name) add(`${collaboratorPath}.name`, '协作者 name 不能为空')
+        if (collaborator.url !== undefined && !/^https?:\/\//.test(collaborator.url)) {
+          add(`${collaboratorPath}.url`, `协作者 url 须为 http(s) 地址：${collaborator.url}`)
+        }
+      })
+    }
+
     const meta = plugin.metadata
     if (meta) {
       if (meta.category !== undefined && !categories.has(meta.category)) {

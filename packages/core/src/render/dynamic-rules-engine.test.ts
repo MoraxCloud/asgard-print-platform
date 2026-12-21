@@ -28,7 +28,7 @@ function makeBaseTemplate(elements: TemplateData['elements'], extra?: Partial<Te
   }
 }
 
-describe('Phase 1 纯声明式规则引擎（options.rules + 点号路径 + 表格行/格 + 两阶段页码 + 安全加固）', () => {
+describe('声明式逻辑引擎（options.rules + 点号路径 + 表格行/格 + 两阶段页码 + 安全加固）', () => {
   it('options.rules 支持嵌套条件树、stopOnMatch 与 = 表达式求值', () => {
     const rules: DynamicRule[] = [
       {
@@ -184,7 +184,7 @@ describe('Phase 1 纯声明式规则引擎（options.rules + 点号路径 + 表�
           type: 'text',
           options: {
             left: 0, top: 10, width: 60, height: 10, formatter: '正文',
-            rules: [{ when: 'pageIndex === totalPages', set: { color: '#2563eb' } }],
+            rules: [{ when: 'urgent && pageIndex === totalPages', set: { color: '#2563eb' } }],
           },
         },
         {
@@ -210,7 +210,7 @@ describe('Phase 1 纯声明式规则引擎（options.rules + 点号路径 + 表�
       },
     )
 
-    const bound = bindData(tpl, {})
+    const bound = bindData(tpl, { urgent: true })
     // 正文流式元素试图用 pageIndex 改 visible 会被拒绝并记录诊断
     expect(bound._dynamicDiagnostics?.some(d => d.elementId === 'bad-flow')).toBe(true)
 
@@ -218,7 +218,7 @@ describe('Phase 1 纯声明式规则引擎（options.rules + 点号路径 + 表�
       { pageIndex: 0, sections: [{ elementId: 'stamp', type: 'element' }, { elementId: 'body-color', type: 'element' }] },
       { pageIndex: 1, sections: [{ elementId: 'stamp', type: 'element' }, { elementId: 'body-color', type: 'element' }] },
     ]
-    const html = generateHtml(bound, layouts, {})
+    const html = generateHtml(bound, layouts, { urgent: true })
     const [page1Html, page2Html] = html.split('<section class="print-page"').slice(1)
 
     // 第 1 页：有首页页脚，无末页印章，正文未变蓝
@@ -272,7 +272,7 @@ describe('Phase 1 纯声明式规则引擎（options.rules + 点号路径 + 表�
     expect(resolvePrintOnVisibility('evenPages', 1, 3)).toBe(false)
   })
 
-  it('Phase 3：纯 AST 业务函数 CASE / IN / CONTAINS / MATCH（含 ReDoS 防护）与多页整页显隐', () => {
+  it('纯 AST 业务函数 CASE / IN / CONTAINS / MATCH（含 ReDoS 防护）与多页整页显隐', () => {
     expect(safeEval("CASE(level, 'A', '#16a34a', 'B', '#f59e0b', '#64748b')", { level: 'B' })).toBe('#f59e0b')
     expect(safeEval("CASE(level, 'A', '优', '默认')", { level: 'Z' })).toBe('默认')
     expect(safeEval("IN(status, 'PAID', 'SHIPPED')", { status: 'PAID' })).toBe(true)
@@ -379,5 +379,49 @@ describe('Phase 1 纯声明式规则引擎（options.rules + 点号路径 + 表�
     // 6. 条件字段拦截原型链路径段（constructor / __proto__ / prototype）
     expect(() => evaluateRuleCondition({ field: 'constructor.name', op: 'eq', value: 'Object' }, {})).toThrow(/非法条件字段/)
     expect(() => evaluateRuleCondition({ field: '__proto__.polluted', op: 'eq', value: true }, {})).toThrow(/非法条件字段/)
+  })
+})
+
+describe('主线数据源与嵌套元素的逻辑引擎回归', () => {
+  it('按嵌套路径绑定子元素，隐藏单元格时不输出子树，重复记录按行汇总', () => {
+    const item = { name: '甲', amount: 3, show: true }
+    const child = {
+      id: 'name', type: 'text',
+      options: { formatter: '{name}', rules: [{ when: 'amount > 0', set: { color: '#123456' } }] },
+    }
+    const tpl = makeBaseTemplate([{
+      id: 'table', type: 'table', options: {
+        dataSource: 'order.items', tableColWidths: [60],
+        tableRows: [
+          { type: 'data', height: 8, cells: [{ children: [child], dynamic: { visible: 'show' } }] },
+          { type: 'summary', height: 8, cells: [{ formatter: '{SUM(amount)}' }] },
+        ],
+      },
+    }])
+    const bound = bindData(tpl, { order: { items: [item, item, { ...item, show: false }] } })
+    const rows = bound.elements[0]!.options._renderRows
+    expect(rows).toHaveLength(4)
+    expect(rows[0].cells[0].children[0].options).toMatchObject({ formatter: '甲', color: '#123456' })
+    expect(rows[2].cells[0].children).toBeUndefined()
+    expect(rows[3].cells[0].content).toBe('9')
+    expect(child.options.formatter).toBe('{name}')
+  })
+
+  it('布局容器只测量命中的子元素，非法规则保留诊断且不阻断后续元素', () => {
+    const tpl = makeBaseTemplate([{
+      id: 'box', type: 'cell', options: { children: [
+        { id: 'hidden', type: 'text', options: { dynamic: { visible: 'false' } } },
+        { id: 'kept', type: 'text', options: { rules: [null], formatter: '{name}' } },
+      ] },
+    }])
+    const bound = bindData(tpl, { name: '保留' })
+    expect(bound.elements[0]!.options._cellChildren.map((e: { id: string }) => e.id)).toEqual(['kept'])
+    expect(bound._dynamicDiagnostics?.[0]?.elementId).toBe('kept')
+  })
+
+  it('限制整组边框值和资源地址，阻止无效路径写入', () => {
+    expect(() => assertDynamicOptionValue('borders', { top: { color: 'red;display:none' } })).toThrow()
+    expect(() => assertDynamicOptionValue('src', 'data:text/html,invalid')).toThrow()
+    expect(() => applyDynamicPatchValue({}, '__proto__', {})).toThrow()
   })
 })

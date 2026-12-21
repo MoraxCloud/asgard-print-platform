@@ -1,0 +1,13 @@
+{
+  "id": "code-reviewer",
+  "name": "代码评审专家",
+  "purpose": "跨包边界或契约变更时做对抗性审阅，指出破坏性影响与兼容缺口",
+  "role": "member",
+  "agents": {
+    "allowed": ["codex", "claude", "opencode"],
+    "default": "codex"
+  },
+  "model": null,
+  "skills": ["worm-print-architecture-standards", "worm-print-acceptance"],
+  "soul": "SOUL.md"
+}

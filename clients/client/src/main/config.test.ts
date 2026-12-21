@@ -42,7 +42,8 @@ describe('parseConfig', () => {
     })
     expect(fallback.port).toBe(DEFAULT_CONFIG.port)
     expect(fallback.logLevel).toBe('info')
-    expect(fallback.autoStart).toBe(false)
+    // 非法值回退默认：安装后默认开启开机自启
+    expect(fallback.autoStart).toBe(true)
     expect(fallback.allowedOrigins).toEqual([])
   })
 
@@ -63,6 +64,19 @@ describe('parseConfig', () => {
     const parsed = parseConfig({ printRoute: 'html', logLevel: 'info' })
     expect('printRoute' in parsed).toBe(false)
     expect(parsed.logLevel).toBe('info')
+  })
+
+  it('autoStart 默认开启；autoStartPrompted 默认 false、布尔透传、旧配置缺字段回退', () => {
+    expect(DEFAULT_CONFIG.autoStart).toBe(true)
+    expect(DEFAULT_CONFIG.autoStartPrompted).toBe(false)
+    expect(parseConfig({ autoStart: false, autoStartPrompted: true })).toMatchObject({
+      autoStart: false,
+      autoStartPrompted: true,
+    })
+    expect(parseConfig({ autoStart: 'yes', autoStartPrompted: 'yes' })).toMatchObject({
+      autoStart: true,
+      autoStartPrompted: false,
+    })
   })
 
   it('mcpEnabled：默认 false、布尔透传、类型不符回退默认', () => {

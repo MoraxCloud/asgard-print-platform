@@ -1,0 +1,448 @@
+{
+  "approach": "C",
+  "timestamp": "2026-12-10T01:52:45.645Z",
+  "readerOnly": true,
+  "dpi": 144,
+  "totals": {
+    "structurePassCount": 16,
+    "totalErrors": 0,
+    "a6Errors": 0,
+    "a2Errors": 0,
+    "allPass": true
+  },
+  "items": [
+    {
+      "id": "template-comprehensive-showcase",
+      "category": "real",
+      "title": "真实1：综合示例",
+      "ofdMs": 1074,
+      "pdfMs": 550,
+      "warningsCount": 2,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 9768492,
+        "stats": {
+          "pageCount": 2,
+          "textCount": 0,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 2,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": null,
+      "geometryDiff": null,
+      "pixelDiff": null,
+      "pass": true
+    },
+    {
+      "id": "template-dot-matrix-triplicate",
+      "category": "real",
+      "title": "真实2：针式三联单",
+      "ofdMs": 203,
+      "pdfMs": 134,
+      "warningsCount": 3,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1158450,
+        "stats": {
+          "pageCount": 3,
+          "textCount": 0,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 3,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": null,
+      "geometryDiff": null,
+      "pixelDiff": null,
+      "pass": true
+    },
+    {
+      "id": "template-multipage-mixed-orientation",
+      "category": "real",
+      "title": "真实3：多页混排",
+      "ofdMs": 170,
+      "pdfMs": 151,
+      "warningsCount": 3,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1183802,
+        "stats": {
+          "pageCount": 3,
+          "textCount": 0,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 3,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": null,
+      "geometryDiff": null,
+      "pixelDiff": null,
+      "pass": true
+    },
+    {
+      "id": "template-pagination-edge",
+      "category": "real",
+      "title": "真实4：分页边界",
+      "ofdMs": 266,
+      "pdfMs": 192,
+      "warningsCount": 8,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1298016,
+        "stats": {
+          "pageCount": 8,
+          "textCount": 0,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 8,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": null,
+      "geometryDiff": null,
+      "pixelDiff": null,
+      "pass": true
+    },
+    {
+      "id": "template-payment-request",
+      "category": "real",
+      "title": "真实5：付款申请单",
+      "ofdMs": 152,
+      "pdfMs": 121,
+      "warningsCount": 2,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1144879,
+        "stats": {
+          "pageCount": 2,
+          "textCount": 0,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 2,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": null,
+      "geometryDiff": null,
+      "pixelDiff": null,
+      "pass": true
+    },
+    {
+      "id": "template-purchase-receipt",
+      "category": "real",
+      "title": "真实6：采购收货单",
+      "ofdMs": 140,
+      "pdfMs": 167,
+      "warningsCount": 2,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1146378,
+        "stats": {
+          "pageCount": 2,
+          "textCount": 0,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 2,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": null,
+      "geometryDiff": null,
+      "pixelDiff": null,
+      "pass": true
+    },
+    {
+      "id": "template-sampling-form",
+      "category": "real",
+      "title": "真实7：采样登记表",
+      "ofdMs": 151,
+      "pdfMs": 127,
+      "warningsCount": 1,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1144601,
+        "stats": {
+          "pageCount": 1,
+          "textCount": 0,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 1,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": null,
+      "geometryDiff": null,
+      "pixelDiff": null,
+      "pass": true
+    },
+    {
+      "id": "template-unified-font-pagination",
+      "category": "real",
+      "title": "真实8：统一字体分页",
+      "ofdMs": 146,
+      "pdfMs": 164,
+      "warningsCount": 5,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1157253,
+        "stats": {
+          "pageCount": 2,
+          "textCount": 0,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 2,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": null,
+      "geometryDiff": null,
+      "pixelDiff": null,
+      "pass": true
+    },
+    {
+      "id": "synth-cjk-wrap-surrogate",
+      "category": "synthetic",
+      "title": "合成1：中英混排自动换行与代理对码点",
+      "ofdMs": 155,
+      "pdfMs": 133,
+      "warningsCount": 1,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1144591,
+        "stats": {
+          "pageCount": 1,
+          "textCount": 0,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 1,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": null,
+      "geometryDiff": null,
+      "pixelDiff": null,
+      "pass": true
+    },
+    {
+      "id": "synth-table-multipage-dashed",
+      "category": "synthetic",
+      "title": "合成2：跨页表格与虚线/实线边框",
+      "ofdMs": 176,
+      "pdfMs": 111,
+      "warningsCount": 2,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1146405,
+        "stats": {
+          "pageCount": 2,
+          "textCount": 0,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 2,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": null,
+      "geometryDiff": null,
+      "pixelDiff": null,
+      "pass": true
+    },
+    {
+      "id": "synth-barcode-qrcode",
+      "category": "synthetic",
+      "title": "合成3：条码与二维码 SVG 矢量化（检验 C 闭合）",
+      "ofdMs": 131,
+      "pdfMs": 100,
+      "warningsCount": 1,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1144585,
+        "stats": {
+          "pageCount": 1,
+          "textCount": 0,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 1,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": null,
+      "geometryDiff": null,
+      "pixelDiff": null,
+      "pass": true
+    },
+    {
+      "id": "synth-svg-path-arcs",
+      "category": "synthetic",
+      "title": "合成4：SVG 复杂路径（圆弧/贝塞尔/闭合）",
+      "ofdMs": 116,
+      "pdfMs": 79,
+      "warningsCount": 1,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1144570,
+        "stats": {
+          "pageCount": 1,
+          "textCount": 0,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 1,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": null,
+      "geometryDiff": null,
+      "pixelDiff": null,
+      "pass": true
+    },
+    {
+      "id": "synth-images-opacity",
+      "category": "synthetic",
+      "title": "合成5：PNG 图片与透明度 Alpha",
+      "ofdMs": 173,
+      "pdfMs": 116,
+      "warningsCount": 1,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1144589,
+        "stats": {
+          "pageCount": 1,
+          "textCount": 0,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 1,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": null,
+      "geometryDiff": null,
+      "pixelDiff": null,
+      "pass": true
+    },
+    {
+      "id": "synth-rotation-watermark",
+      "category": "synthetic",
+      "title": "合成6：旋转元素 90/180/270 与水印",
+      "ofdMs": 152,
+      "pdfMs": 89,
+      "warningsCount": 1,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1144582,
+        "stats": {
+          "pageCount": 1,
+          "textCount": 0,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 1,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": null,
+      "geometryDiff": null,
+      "pixelDiff": null,
+      "pass": true
+    },
+    {
+      "id": "synth-rounded-dashed-card",
+      "category": "synthetic",
+      "title": "合成7：圆角卡片与点虚线边框",
+      "ofdMs": 161,
+      "pdfMs": 103,
+      "warningsCount": 1,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1144595,
+        "stats": {
+          "pageCount": 1,
+          "textCount": 0,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 1,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": null,
+      "geometryDiff": null,
+      "pixelDiff": null,
+      "pass": true
+    },
+    {
+      "id": "synth-mixed-paper",
+      "category": "synthetic",
+      "title": "合成8：多页混纸型宿主分页",
+      "ofdMs": 119,
+      "pdfMs": 0,
+      "warningsCount": 2,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1140584,
+        "stats": {
+          "pageCount": 2,
+          "textCount": 0,
+          "pathStrokeCount": 0,
+          "pathFillCount": 0,
+          "imageCount": 2,
+          "errorCount": 0,
+          "warningCount": 0
+        },
+        "issues": []
+      },
+      "textDiff": null,
+      "geometryDiff": null,
+      "pixelDiff": null,
+      "pass": true
+    }
+  ],
+  "negativeCases": [
+    {
+      "id": "neg-undeclared-font",
+      "pass": true,
+      "detail": "正确阻断 FONT_UNDECLARED"
+    },
+    {
+      "id": "neg-font-load-failed",
+      "pass": true,
+      "detail": "正确阻断 FONT_LOAD_FAILED"
+    },
+    {
+      "id": "neg-missing-glyph",
+      "pass": true,
+      "detail": "MISSING_GLYPH告警=true, strictGlyphs阻断=true"
+    }
+  ]
+}

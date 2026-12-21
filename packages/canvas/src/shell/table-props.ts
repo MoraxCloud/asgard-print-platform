@@ -9,16 +9,18 @@ import type {
   TableCellType, TextAlign, TextFit, TableRow, TableRowType,
 } from '@worm-print-platform/core/designer'
 import {
+  gridEditError, gridReplacesContent, gridHints, gridSettings, resizeGridRows, syncGridRows,
   applyBorderPreset, canMergeReason, cellFitCapMm, cellFitWidthMm, findMainCell, mergeCells,
   resolveBorderEdgeStates, resolveCellBorderDisplay, collectWritableCells, resolveCellGroupMode,
   resolveSharedCellType, resolveCellTextFit, setCellBorderEdge, setHeaderRepeat, setFooterRepeat,
   BORDER_LINE_STYLES,
   DEFAULT_BORDER,
-  setRowType, splitCells, imageFitOptions, resolveDesignImageSrc, barcodeBarWidthRecommendText, createDefaultOptions,
+  MIN_ROW_HEIGHT_MM,
+  setRowTypeRange, splitCells, imageFitOptions, resolveDesignImageSrc, barcodeBarWidthRecommendText, createDefaultOptions,
   CELL_BORDER_APPLY_HINT_KEY, CELL_BORDER_APPLY_HINT_MULTI_KEY, CELL_BORDER_APPLY_HINT_MIXED_KEY,
 } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
-import { ROW_VISUAL_TARGET_PROPS, renderVisualRulesEditor } from './dynamic-editor'
+import { designRowContext, CELL_VISUAL_TARGET_PROPS, ROW_VISUAL_TARGET_PROPS, renderVisualRulesEditor } from './dynamic-editor'
 import type { El } from '../core/h'
 import type { DesignerStore } from '../core/store'
 import { colorTrigger, divider, fieldHelp, plainSelect, radioGroup, resetButton, stepper } from './controls'
@@ -27,6 +29,7 @@ import { renderFontSelect } from './font-select'
 import { gateItem } from './property-search'
 import { cropAnchorField } from './crop-anchor'
 import { group, pdForm } from './prop-group'
+import { cellLayoutRejectionReason } from './scope-reasons'
 
 /** Common 的 stepper 没有「清空」通道：未设置以 0 呈现，提交时 0 回落 undefined（= 继承表格/全局默认） */
 const optNum = (v: number | undefined): number => Number(v ?? 0)
@@ -95,6 +98,7 @@ const ROW_TYPE_OPTIONS: KeyedOption[] = [
   { value: 'subtotal', labelKey: 'tableProps.k333' },
   { value: 'summary', labelKey: 'tableProps.k334' },
   { value: 'footer', labelKey: 'tableProps.k450' },
+  { value: 'grid', labelKey: 'grid.row' },
 ]
 
 const BARCODE_TYPE_OPTIONS: KeyedOption[] = [
@@ -122,7 +126,7 @@ const TEXT_FIT_OPTIONS: KeyedOption[] = [
 /** 多选占位项：禁用且用哨兵值，避免和「不指定/默认」这类真实空值撞车 */
 const MULTI_OPTION: KeyedOption = { value: '__multi__', labelKey: 'tableProps.k343', disabled: true }
 
-/** 行属性：行类型 / 行高 / 表头每页重复（作用于整个表头区） */
+/** 行属性：行类型（多行选区批量应用） / 行高 / 表头每页重复（作用于整个表头区） */
 export function tableRowGroup(ctx: ShellCtx, el: RuntimeElement): El {
   const s = ctx.store
   const sel = s.tableSelection
@@ -131,27 +135,55 @@ export function tableRowGroup(ctx: ShellCtx, el: RuntimeElement): El {
   if (!sel || !row) return group(ctx, 'table-row', tr(ctx, 'tableProps.k344'), 'Grid', [])
 
   const commit = (patch: Partial<ElementOptions>) => s.updateElement(el.id, patch)
+  const multi = sel.r1 !== sel.r2
+  const selected = rows.slice(sel.r1, sel.r2 + 1)
+  const sameType = selected.length > 0 && selected.every(r => r.type === selected[0]!.type)
+  // 多行选区：类型下拉以禁用的「多选」占位，各行一致时显示该类型
+  const typeValue = multi ? (sameType ? selected[0]!.type : '__multi__') : row.type
+  const typeOptions = localize(multi
+    ? [MULTI_OPTION, ...ROW_TYPE_OPTIONS.map(o => (o.value === 'data' ? { ...o, disabled: true } : o))]
+    : ROW_TYPE_OPTIONS, ctx)
+  // 重复开关按块级语义：单行取本行，多行只在类型一致时出现
+  const blockType = multi ? (sameType ? selected[0]!.type : null) : row.type
+
+  const commitType = (v: string) => {
+    if (v === MULTI_OPTION.value) return
+    const type = v as TableRowType
+    // 批量原子校验：任一行不合法整批不生效
+    const draft = JSON.parse(JSON.stringify(rows)) as TableRow[]
+    const err = setRowTypeRange(draft, sel.r1, sel.r2, type)
+      ?? gridEditError({ ...el.options, tableRows: draft })
+    if (err) { window.alert(err); return }
+    if (type === 'grid' && gridReplacesContent({ ...el.options, tableRows: draft }) && !window.confirm(tr(ctx, 'grid.replace'))) {
+      ctx.repaint()
+      return
+    }
+    // 与表格菜单 executeMatrix 同口径：先记历史再写真实行，undo 才能回到改前快照
+    s.recordHistory()
+    syncGridRows({ ...el.options, tableRows: draft })
+    s.updateElement(el.id, { tableRows: draft }, false)
+  }
 
   return group(ctx, 'table-row', tr(ctx, 'tableProps.k345'), 'Grid', [
     pdForm([
-      selectRow(tr(ctx, 'tableProps.k346'), row.type, localize(ROW_TYPE_OPTIONS, ctx), (v) => {
-        const err = setRowType(rows, sel.r1, v as TableRowType)
-        if (err) { window.alert(err); return }
-        commit({ tableRows: rows })
-      }, true),
-      h('div', { class: 'pd-field' }, [
+      // 多行时首项是禁用占位，必须用 plainSelect 显式赋 value，避免显示错项
+      selectRowPlain(tr(ctx, 'tableProps.k346'), typeValue, typeOptions, commitType, { full: true }),
+      // 行高是逐行属性：多行选区不提供批量行高，隐藏避免误以为作用于整段
+      multi ? '' : h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label', text: tr(ctx, 'tableProps.k347') }),
         stepper({
-          value: row.height, min: 3, max: 100, step: 0.5,
-          onCommit: (v) => { row.height = v; commit({ tableRows: rows }) },
+          value: row.height, min: MIN_ROW_HEIGHT_MM, max: 100, step: 0.5,
+          onCommit: (v) => commit({ tableRows: rows.map(r => r === row ? { ...r, height: v } : r) }),
         }),
       ]),
-      row.type === 'header'
-        ? switchRow(tr(ctx, 'tableProps.k348'), row.repeatOnPage ?? false, (v) => {
+      blockType === 'header'
+        ? switchRow(tr(ctx, 'tableProps.k348'), multi
+          ? rows.some(r => r.type === 'header' && r.repeatOnPage === true)
+          : row.repeatOnPage ?? false, (v) => {
           setHeaderRepeat(rows, v)
           commit({ tableRows: rows })
         }, tr(ctx, HEADER_REPEAT_TIP_KEY))
-        : row.type === 'footer'
+        : blockType === 'footer'
           // 表脚是整块原子：开关状态取整块（任一脚行开启即视为开启），与 countRepeatFooter 同口径
           ? switchRow(tr(ctx, 'tableProps.k451'), rows.some(r => r.type === 'footer' && r.repeatOnPage === true), (v) => {
             setFooterRepeat(rows, v)
@@ -162,19 +194,55 @@ export function tableRowGroup(ctx: ShellCtx, el: RuntimeElement): El {
         titleKey: 'dynamicEditor.rowRulesTitle',
         targetProps: ROW_VISUAL_TARGET_PROPS,
         rules: row.rules,
-        designData: (() => {
-          const root = ctx.host.designData?.[0]
-          const dsKey = el.options.dataSource
-          const firstRow = dsKey && Array.isArray(root?.[dsKey]) ? root[dsKey][0] : undefined
-          return firstRow && typeof firstRow === 'object' ? { ...root, ...firstRow } : root
-        })(),
+        designData: designRowContext(el, sel?.r1 ?? 0, ctx.host.designData?.[0]),
         onUpdateRules: next => {
           row.rules = next
           commit({ tableRows: rows })
         },
       }),
-    ]),
+    ].filter(Boolean) as El[]),
   ])
+}
+
+function gridFields(ctx: ShellCtx, el: RuntimeElement): El[] {
+  const o = el.options
+  const { rows, prefix, columns, group, fixed, limit } = gridSettings(o)
+  if (!rows.length) return []
+  const change = (patch: Partial<ElementOptions>, count?: number) => {
+    const tableRows = JSON.parse(JSON.stringify(o.tableRows)) as TableRow[]
+    if (count !== undefined) resizeGridRows(tableRows, count)
+    const next = { ...o, ...patch, tableRows }
+    const error = gridEditError(next)
+    if (error) { window.alert(error); ctx.repaint(); return }
+    if (gridReplacesContent(next) && !window.confirm(tr(ctx, 'grid.replace'))) { ctx.repaint(); return }
+    syncGridRows(next)
+    if (count !== undefined) ctx.store.tableSelection = null
+    ctx.store.updateElement(el.id, { ...patch, tableRows })
+  }
+  const number = (key: string, value: number, min: number, max: number, onCommit: (v: number) => void) =>
+    h('div', { class: 'pd-field' }, [
+      h('span', { class: 'pd-label', text: tr(ctx, key) }),
+      stepper({ value, min, max, onCommit }),
+    ])
+  return [
+    selectRow(tr(ctx, 'grid.mode'), fixed ? 'fixed' : 'dynamic', [
+      { value: 'fixed', label: tr(ctx, 'grid.fixed') },
+      { value: 'dynamic', label: tr(ctx, 'grid.dynamic') },
+    ], mode => {
+      if (mode === 'dynamic') {
+        if (rows.length > 1 && !window.confirm(tr(ctx, 'grid.confirm'))) { ctx.repaint(); return }
+        change({ tableGridMode: 'dynamic', tableGridRowsPerPage: o.tableGridRowsPerPage ?? limit }, 1)
+      } else change({ tableGridMode: 'fixed' })
+    }, true),
+    number(fixed ? 'grid.rows' : 'grid.limit', limit, 1, 1000,
+      count => fixed ? change({}, count) : change({ tableGridRowsPerPage: count })),
+    number('grid.prefix', prefix, 0, columns - group, v => change({ tableGridPrefixColumns: v })),
+    number('grid.group', group, 1, columns - prefix, v => change({ tableGridCellsPerRecord: v })),
+    switchRow(tr(ctx, 'grid.span'), group === 1 && !!o.tableGridAllowSpan,
+      v => change({ tableGridAllowSpan: v }), tr(ctx, 'grid.span-ignored'), undefined, group !== 1),
+    hint(tr(ctx, 'grid.sync')),
+    ...gridHints(o).map(code => hint(tr(ctx, code))),
+  ]
 }
 
 /** 表格设置：列表数据源、表格级默认样式、逐列列宽 */
@@ -187,7 +255,7 @@ export function tableSettingsGroup(ctx: ShellCtx, el: RuntimeElement): El {
   const maxTableWidth = s.paperSize.width - s.templateData.margins.left - s.templateData.margins.right
   const listFields = s.fields
     .filter(f => f.fieldType === 'list')
-    .map(f => ({ value: f.fieldKey, label: f.fieldLabel }))
+    .map(f => ({ value: `{${f.fieldKey}}`, label: f.fieldLabel }))
 
   /** 表格级默认的出厂值就是新建表格时被写上的那组字面值：删键会让 matrixCellStyle 的判空跳过整条声明、
    *  落进 CSS 继承从而改变出纸，所以这三项必须写回字面值而非删键——与元素级同一条派生规则自动覆盖。 */
@@ -199,6 +267,7 @@ export function tableSettingsGroup(ctx: ShellCtx, el: RuntimeElement): El {
 
   return group(ctx, 'table-settings', tr(ctx, 'tableProps.k349'), 'Grid', [
     pdForm([
+      ...gridFields(ctx, el),
       selectRow(tr(ctx, 'tableProps.k350'), o.dataSource ?? '', listFields, (v) => commit({ dataSource: v || undefined }), true),
       h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: tr(ctx, 'tableProps.k351') }), tableReset('tableDefaultFontFamily')]),
@@ -327,9 +396,10 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
     ctx.repaint()
   }
   const write = (fn: (c: TableCell) => void, patch?: Partial<TableCell>) => {
+    s.recordHistory()
     writableCells().forEach(fn)
     if (isMulti && patch) rememberDraft({ values: { ...groupDraft.values, ...patch } })
-    s.updateElement(el.id, { tableRows: rows })
+    s.updateElement(el.id, { tableRows: rows }, false)
   }
   /** 单键批写：多选下同时更新草稿，避免写完整组控件弹回「多选」 */
   const writeField = (key: keyof TableCell, value: unknown) => {
@@ -416,20 +486,72 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
   const qrCodeLevelValue = isMulti ? (val('qrCodeLevel') ?? '__multi__') : (cell0.qrCodeLevel || 'M')
   const fitValue = isMulti ? (val('fit') ?? '__multi__') : (cell0.fit || 'contain')
   const textFitValue: string = cellTextFit ?? '__multi__'
-  const mergeReason = canMergeReason(rows, sel)
+  const grid = gridSettings(el.options)
+  const gridCell = rows[main.r]?.type === 'grid'
+  const mergeReason = canMergeReason(rows, sel, grid.prefix)
   /** 按值合并仅对数据行模板格有意义：选区覆盖行全为 data 才可用（多选跨行类型不一致时禁用） */
   let mergeSameValueEnabled = true
   for (let r = sel.r1; r <= sel.r2; r++) {
+    if (rows[r]?.type === 'grid' && sel.c2 < grid.prefix) continue
     if (rows[r]?.type !== 'data') { mergeSameValueEnabled = false; break }
   }
   const mergeSameValueReason = mergeSameValueEnabled ? '' : tr(ctx, 'tableProps.k373')
   let canSplit = false
-  for (let r = sel.r1; r <= sel.r2 && !canSplit; r++) {
-    for (let c = sel.c1; c <= sel.c2 && !canSplit; c++) {
+  let hasNestedChildren = false
+  let hasLayoutContainer = false
+  for (let r = sel.r1; r <= sel.r2; r++) {
+    for (let c = sel.c1; c <= sel.c2; c++) {
       const cell = rows[r]?.cells[c]
+      if (cell?.children?.length) hasNestedChildren = true
+      if ((cell?.children ?? []).some(ch => String((ch as RuntimeElement)?.printElementType?.type ?? '') === 'div')) hasLayoutContainer = true
       if (cell && !cell.merged && ((cell.rowspan ?? 1) > 1 || (cell.colspan ?? 1) > 1)) canSplit = true
     }
   }
+  // 单元格有布局容器时，容器内整体对齐在容器属性台；无直接文本时单元格对齐控件没有作用对象，置灰。
+  const cellHasDirectText = String(isMulti ? (val('formatter') ?? '') : (cell0.formatter ?? '')).trim() !== ''
+  const cellAlignDisabled = hasLayoutContainer && !cellHasDirectText
+  const cellAlignHint = hasLayoutContainer
+    ? tr(ctx, 'tableProps.cellAlignUseContainer') + (cellHasDirectText ? '' : ` ${tr(ctx, 'tableProps.cellAlignNoText')}`)
+    : ''
+  // 方案 1 主入口 / 方案 2 次级入口：单元格路径从选区推导，空单元格同样可用
+  const cellPath = s.selectedTableCellPath()
+  const addRejection = cellPath ? s.cellLayoutAddRejection(cellPath) : null
+  const addReason = isMulti
+    ? { key: 'canvas.scopeMultiCell' }
+    : addRejection
+      ? cellLayoutRejectionReason(addRejection)
+      : !cellPath
+        ? { key: 'canvas.scopeInvalidTarget' }
+        : null
+  const enterReason = isMulti
+    ? { key: 'canvas.scopeMultiCell' }
+    : !cellPath
+      ? { key: 'canvas.scopeInvalidTarget' }
+      : addRejection === 'locked' || addRejection === 'merged'
+        ? cellLayoutRejectionReason(addRejection)
+        : !s.canEnterScope(cellPath)
+          ? { key: 'canvas.scopeInvalidTarget' }
+          : null
+  const fireOrReason = (reason: { key: string; params?: Record<string, string | number> } | null, action: string): void => {
+    if (reason) { ctx.fire('scope-notice', reason); return }
+    if (cellPath) ctx.fire(action, cellPath)
+  }
+  const cellLayoutActions = h('div', { class: 'cell-layout-actions' }, [
+    h('button', {
+      type: 'button', class: 'pd-button small primary',
+      dataset: { addCellLayout: '' },
+      'aria-disabled': addReason ? 'true' : 'false',
+      title: addReason ? tr(ctx, addReason.key, addReason.params) : '',
+      onClick: () => fireOrReason(addReason, 'cell-add-layout-container'),
+    }, [tr(ctx, 'propertyPanel.addFirstLayoutContainer')]),
+    h('button', {
+      type: 'button', class: 'pd-button small scope-enter-btn',
+      dataset: { scopeEnterCell: '' },
+      'aria-disabled': enterReason ? 'true' : 'false',
+      title: enterReason ? tr(ctx, enterReason.key, enterReason.params) : '',
+      onClick: () => fireOrReason(enterReason, 'cell-enter-layout'),
+    }, [tr(ctx, 'propertyPanel.scopeEnterCell')]),
+  ])
 
   const numField = (label: string, value: number | undefined, key: keyof TableCell,
     opts: { min?: number; max?: number; step?: number; placeholder?: string } = {}, reset?: El): El => h('div', { class: 'pd-field' }, [
@@ -457,6 +579,7 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
 
   return group(ctx, 'table-cell', tr(ctx, 'tableProps.k375'), 'Menu', [
     pdForm([
+      cellLayoutActions,
       isMulti ? hint(tr(ctx, 'tableProps.k376', { v0: cellCount })) : '',
       h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label', text: tr(ctx, 'tableProps.k377') }),
@@ -553,19 +676,20 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
         }),
       ]),
 
+      cellAlignHint ? h('p', { class: 'pd-hint', dataset: { cellAlignHint: '' }, text: cellAlignHint }) : '',
       h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: tr(ctx, 'tableProps.k412') }), cellReset('align')]),
         radioGroup('cell-align', [
           { value: 'left', label: tr(ctx, 'tableProps.k413') }, { value: 'center', label: tr(ctx, 'tableProps.k414') }, { value: 'right', label: tr(ctx, 'tableProps.k415') }, { value: 'justify', label: tr(ctx, 'tableProps.k416') },
         ], isMulti ? (groupDraft.values.align ?? '') : (cell0.align || 'left'),
-        v => writeField('align', v as TextAlign)),
+        v => writeField('align', v as TextAlign), false, cellAlignDisabled),
       ]),
       h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: tr(ctx, 'tableProps.k417') }), cellReset('valign')]),
         radioGroup('cell-valign', [
           { value: 'top', label: tr(ctx, 'tableProps.k418') }, { value: 'middle', label: tr(ctx, 'tableProps.k419') }, { value: 'bottom', label: tr(ctx, 'tableProps.k420') },
         ], isMulti ? (groupDraft.values.valign ?? '') : (cell0.valign || 'top'),
-        v => writeField('valign', v as TableCell['valign'])),
+        v => writeField('valign', v as TableCell['valign']), false, cellAlignDisabled),
       ]),
       h('div', { class: 'cell-style-grid' }, [
         h('div', { class: 'pd-field cell-font-field' }, [
@@ -622,8 +746,9 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
         type: 'button', class: 'pd-button small', text: label,
         // 线型＝无 ⇒ 预设就是清边框（不写一条隐形的 none 边）
         onClick: () => {
+          s.recordHistory()
           applyBorderPreset(rows, sel, draft.style === 'none' ? 'none' : p, currentBorder())
-          s.updateElement(el.id, { tableRows: rows })
+          s.updateElement(el.id, { tableRows: rows }, false)
         },
       }))),
       h('div', { class: 'pd-checkbox-group' }, BORDER_EDGES.map(edge => h('label', { class: 'pd-checkbox' }, [
@@ -648,11 +773,14 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
 
       numField(tr(ctx, 'tableProps.k439'), numValue('padding', optNum(cell0.padding)), 'padding',
         { min: 0, max: 10, step: 0.5, placeholder: multiPlaceholder(tr(ctx, 'tableProps.k440')) }, cellReset('padding')),
-      switchRow(tr(ctx, 'tableProps.k441'), isMulti ? groupDraft.values.wordWrap === true : (cell0.wordWrap ?? true),
+      gridCell && isTextCell && grid.group === 1 && el.options.tableGridAllowSpan && sel.c1 >= grid.prefix
+        ? numField(tr(ctx, 'grid.maxSpan'), cell0.gridMaxSpan ?? grid.columns - grid.prefix, 'gridMaxSpan',
+          { min: 1, max: grid.columns - grid.prefix }, cellReset('gridMaxSpan')) : '',
+      gridCell ? '' : switchRow(tr(ctx, 'tableProps.k441'), isMulti ? groupDraft.values.wordWrap === true : (cell0.wordWrap ?? true),
         v => writeField('wordWrap', v), undefined, cellReset('wordWrap')),
-      isTextCell ? selectRowPlain(tr(ctx, 'tableProps.k442'), textFitValue, withMulti(TEXT_FIT_OPTIONS),
+      !gridCell && isTextCell ? selectRowPlain(tr(ctx, 'tableProps.k442'), textFitValue, withMulti(TEXT_FIT_OPTIONS),
         v => { if (v !== '__multi__') writeField('textFit', v as TextFit) }, { full: true, reset: cellReset('textFit') }) : '',
-      (isTextCell && cellTextFit === 'shrink')
+      (!gridCell && isTextCell && cellTextFit === 'shrink')
         ? numField(tr(ctx, 'tableProps.k443'), numValue('shrinkMinFontSize', optNum(cell0.shrinkMinFontSize)), 'shrinkMinFontSize',
           { min: 0, max: 72, step: 0.5, placeholder: multiPlaceholder(tr(ctx, 'tableProps.k444')) }, cellReset('shrinkMinFontSize'))
         : '',
@@ -663,31 +791,27 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
         h('div', { class: 'merge-btns' }, [
           h('button', {
             type: 'button', class: 'pd-button small', text: tr(ctx, 'tableProps.k446'),
-            disabled: !!mergeReason, title: mergeReason || '',
-            onClick: () => { mergeCells(rows, sel); s.updateElement(el.id, { tableRows: rows }) },
+            disabled: !!mergeReason || hasNestedChildren, title: mergeReason || '',
+            onClick: () => { s.recordHistory(); mergeCells(rows, sel); s.resetSelection(); s.updateElement(el.id, { tableRows: rows }, false) },
           }),
           h('button', {
-            type: 'button', class: 'pd-button small', text: tr(ctx, 'tableProps.k447'), disabled: !canSplit,
-            onClick: () => { splitCells(rows, sel); s.updateElement(el.id, { tableRows: rows }) },
+            type: 'button', class: 'pd-button small', text: tr(ctx, 'tableProps.k447'), disabled: !canSplit || hasNestedChildren,
+            onClick: () => { s.recordHistory(); splitCells(rows, sel); s.resetSelection(); s.updateElement(el.id, { tableRows: rows }, false) },
           }),
         ]),
         h('div', { class: 'merge-card-divider' }),
         switchRow(tr(ctx, 'tableProps.k448'), isMulti ? groupDraft.values.mergeSameValue === true : cell0.mergeSameValue === true,
           v => writeField('mergeSameValue', v), mergeSameValueReason || undefined,
           mergeSameValueEnabled ? cellReset('mergeSameValue') : undefined, !mergeSameValueEnabled),
-        hint(tr(ctx, 'tableProps.k449')),
+        hint(tr(ctx, gridCell ? 'grid.merge-invalid' : 'tableProps.k449')),
       ]),
 
       // 单元格级可视化条件规则（如金额 < 0 标红 / 条件隐藏单元格内容）
       renderVisualRulesEditor(ctx, {
         titleKey: 'dynamicEditor.cellRulesTitle',
+        targetProps: CELL_VISUAL_TARGET_PROPS,
         rules: cell0.rules,
-        designData: (() => {
-          const root = ctx.host.designData?.[0]
-          const dsKey = el.options.dataSource
-          const firstRow = dsKey && Array.isArray(root?.[dsKey]) ? root[dsKey][0] : undefined
-          return firstRow && typeof firstRow === 'object' ? { ...root, ...firstRow } : root
-        })(),
+        designData: designRowContext(el, sel?.r1 ?? 0, ctx.host.designData?.[0]),
         onUpdateRules: next => write(c => { c.rules = next }),
       }),
     ]),

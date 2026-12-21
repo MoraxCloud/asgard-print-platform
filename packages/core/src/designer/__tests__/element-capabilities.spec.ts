@@ -20,14 +20,14 @@ afterEach(() => {
 })
 
 describe('元素能力位注册表：内置基线', () => {
-  it('13 类内置元素全部预注册，顺序稳定', () => {
+  it('16 类内置元素全部预注册，顺序稳定', () => {
     const types = getElementCapabilityTypes()
-    expect(types).toHaveLength(13)
+    expect(types).toHaveLength(16)
     expect(types).toEqual(Object.keys(BUILTIN_ELEMENT_CAPABILITIES))
   })
 
   it('六处历史白名单取值与基线逐项一致（零回归）', () => {
-    expect(getZoneAllowedTypes()).toEqual(['text', 'barcode', 'qrcode', 'image', 'hline', 'vline', 'rect', 'oval'])
+    expect(getZoneAllowedTypes()).toEqual(['text', 'barcode', 'qrcode', 'image', 'hline', 'vline', 'rect', 'oval', 'checkboxLabel', 'div', 'cell'])
     expect(ZONE_ALLOWED_TYPES).toEqual(getZoneAllowedTypes())
     expect(isZoneAllowedType('table')).toBe(false)
     expect(BLOCKED_ELEMENT_TYPES).toEqual(['html'])
@@ -41,6 +41,12 @@ describe('元素能力位注册表：内置基线', () => {
     expect(acceptsElementBorder('text')).toBe(true)
     expect(acceptsElementBorder('rect')).toBe(false)
     expect(ELEMENT_BINDING_REGISTRY['longText']).toHaveLength(2)
+    // 布局容器的数据源绑定进注册表：与叶子共用同一套描述符与控件
+    expect(ELEMENT_BINDING_REGISTRY['div']).toEqual([
+      expect.objectContaining({
+        targetPath: 'options.dataSource', dataSource: 'main', placeholder: '{animalTypesRow1}', dataSourcePath: true,
+      }),
+    ])
     expect(createDefaultOptions('text')).toMatchObject({ fontSize: 12, textAlign: 'left', height: 5.3 })
     expect(createRuntimeElement('qrcode').printElementType.title).toBe('二维码')
   })
@@ -48,6 +54,17 @@ describe('元素能力位注册表：内置基线', () => {
   it('出厂默认值只有一个出口：base 盒来自共享源', () => {
     expect(createDefaultOptions('pageNumber')).toEqual({ left: 7, top: 17.6, width: 42.3, height: 7.1 })
     expect(createDefaultOptions('table').tablePagination).toEqual({ enabled: true })
+  })
+
+  it('checkboxLabel 与文本同口径吃元素边框，定高禁 autoHeight', () => {
+    expect(acceptsElementBorder('checkboxLabel')).toBe(true)
+    expect(resolveElementBorder('checkboxLabel', { borderWidth: 1 })?.all).toEqual({
+      borderWidth: '1pt', borderStyle: 'solid', borderColor: '#000',
+    })
+    expect(getElementCapabilities('checkboxLabel')).toMatchObject({ fixedHeight: true, defaultTextFit: 'clip' })
+    expect(resolveElementTextFit('checkboxLabel', {})).toBe('clip')
+    expect(resolveElementTextFit('checkboxLabel', { textFit: 'shrink' })).toBe('shrink')
+    expect(resolveElementTextFit('checkboxLabel', { textFit: 'autoHeight' })).toBe('clip')
   })
 })
 

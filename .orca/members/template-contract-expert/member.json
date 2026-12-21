@@ -1,0 +1,13 @@
+{
+  "id": "template-contract-expert",
+  "name": "模板契约专家",
+  "purpose": "讨论模板 JSON 与 packages/contract 的字段语义、兼容性与迁移方案",
+  "role": "member",
+  "agents": {
+    "allowed": ["codex", "opencode", "claude"],
+    "default": "codex"
+  },
+  "model": null,
+  "skills": ["print-template-json"],
+  "soul": "SOUL.md"
+}

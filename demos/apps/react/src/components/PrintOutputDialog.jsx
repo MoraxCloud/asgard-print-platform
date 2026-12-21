@@ -157,7 +157,7 @@ export default function PrintOutputDialog({ visible, onClose, designerRef, print
     setClientMessage('')
     setClientMessageKind('')
     try {
-      const rendered = await renderInBrowser(templateJson, printData, baseUrl)
+      const rendered = await renderInBrowser(templateJson, printData, baseUrl, { fontBaseUrl: baseUrl })
       const res = await client.printHtml(rendered, {
         printerName: selectedPrinter || undefined,
       }, currentSampleName ?? '打印模板')

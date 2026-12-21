@@ -9,6 +9,7 @@ import type { ShellCtx } from './controls'
 
 export function renderToolbar(ctx: ShellCtx, formatSection: unknown) {
   const s = ctx.store
+  const inScope = !!ctx.scopePath
   const hasSelection = s.selectedIds.size > 0
   const hasMulti = s.selectedIds.size > 1
   const el = s.selectedElement
@@ -85,10 +86,10 @@ export function renderToolbar(ctx: ShellCtx, formatSection: unknown) {
       dropdown(ctx, 'view', { icon: 'Eye', text: tr(ctx, 'toolbar.k521'), tip: tr(ctx, 'toolbar.k522'), testId: 'view-dd' }, viewPanel),
     ]),
     h('div', { class: 'tb-ou tb-group', dataset: { unit: 'zoom' } }, [
-      tbIconBtn(ctx, 'Maximize', 'fit-window', { tip: tr(ctx, 'toolbar.k523') }),
-      tbIconBtn(ctx, 'ZoomOut', 'zoom', { arg: -10, tip: tr(ctx, 'toolbar.k524') }),
-      h('span', { class: 'tb-zoom', text: `${s.scale}%` }),
-      tbIconBtn(ctx, 'ZoomIn', 'zoom', { arg: 10, tip: tr(ctx, 'toolbar.k525') }),
+      tbIconBtn(ctx, 'Maximize', 'fit-window', { tip: tr(ctx, 'toolbar.k523'), disabled: inScope }),
+      tbIconBtn(ctx, 'ZoomOut', 'zoom', { arg: -10, tip: tr(ctx, 'toolbar.k524'), disabled: inScope }),
+      h('span', { class: 'tb-zoom', text: `${inScope ? Math.round(ctx.store.scopeFitScale * 100) : s.scale}%` }),
+      tbIconBtn(ctx, 'ZoomIn', 'zoom', { arg: 10, tip: tr(ctx, 'toolbar.k525'), disabled: inScope }),
     ]),
     h('div', { class: 'tb-ou tb-group', dataset: { unit: 'clipboard' } }, [
       tbIconBtn(ctx, 'Copy', 'copy', {

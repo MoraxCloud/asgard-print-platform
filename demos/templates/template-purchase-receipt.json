@@ -84,7 +84,6 @@
         "top": 0,
         "width": 190,
         "height": 16,
-        "tableMode": "dynamic",
         "tableRows": [
           {
             "id": "row-mt45c165-1",
@@ -251,7 +250,6 @@
         "tableDefaultFontSize": 10,
         "tableDefaultColor": "#333333",
         "tableDefaultPadding": 1,
-        "fields": [],
         "tablePagination": {
           "enabled": true
         }
@@ -269,7 +267,6 @@
         "top": 16,
         "width": 190,
         "height": 34,
-        "tableMode": "dynamic",
         "tableRows": [
           {
             "id": "row-mt45pejb-1",
@@ -844,7 +841,6 @@
         "tableDefaultFontSize": 10,
         "tableDefaultColor": "#333333",
         "tableDefaultPadding": 1,
-        "fields": [],
         "tablePagination": {
           "enabled": true
         }

@@ -5,8 +5,10 @@ import { trG } from './controls.js'
 import {
   DEFAULT_DEMO_DATA,
   MM_PER_PX,
+  buildLoopItemContext,
   detectFlowListKey,
   evaluateTemplate,
+  resolveDataSource,
   resolveFlowColumns,
   resolveFlowGapX,
   resolveFlowLayoutMode,
@@ -14,6 +16,8 @@ import {
   resolveFlowRowHeight,
 } from '@worm-print-platform/core/designer'
 import type { RuntimeElement } from '@worm-print-platform/core/designer'
+import { resolveCanvasFontFamily } from '@worm-print-platform/core'
+import type { PrintFontDeclaration } from '@worm-print-platform/core'
 import { h } from '../core/h'
 import type { DesignerStore } from '../core/store'
 
@@ -32,29 +36,45 @@ function asList(source: unknown): Record<string, any>[] {
   return Array.isArray(source) && source.length > 0 ? source as Record<string, any>[] : []
 }
 
-/** 列表源解析，与出纸侧同一序：模板里出现的数组字段 → 记录里第一个数组 → demo 数据 */
-function resolveItems(formatter: string, record?: Record<string, any>): Record<string, any>[] {
-  const key = detectFlowListKey(formatter, record)
-    ?? (record ? Object.keys(record).find(k => Array.isArray(record[k])) : undefined)
-  if (key) return asList(record?.[key])
-  const demoKey = detectFlowListKey(formatter, DEFAULT_DEMO_DATA)
-  return demoKey ? asList(DEFAULT_DEMO_DATA[demoKey]) : []
+/** 列表源解析，与出纸侧同一序：显式 dataSource → 模板里出现的数组字段 → 记录里第一个数组 → demo 数据 */
+function resolveItems(
+  el: RuntimeElement,
+  template: string,
+  record?: Record<string, any>,
+): { list: Record<string, any>[]; rawSource?: string } {
+  const o = el.options
+  const explicit = typeof o.dataSource === 'string' && o.dataSource.trim() ? o.dataSource.trim() : undefined
+  const rawSource = explicit ?? detectFlowListKey(template, record)
+  if (rawSource) {
+    const resolved = resolveDataSource(rawSource, record ?? {})
+    if (Array.isArray(resolved.value) && resolved.value.length > 0) {
+      return { list: resolved.value as Record<string, any>[], rawSource }
+    }
+    if (explicit) return { list: [], rawSource: explicit }
+  }
+  if (record) {
+    const key = Object.keys(record).find(k => Array.isArray(record[k]))
+    if (key) return { list: asList(record[key]), rawSource: key }
+  }
+  const demoKey = detectFlowListKey(template, DEFAULT_DEMO_DATA)
+  return { list: demoKey ? asList(DEFAULT_DEMO_DATA[demoKey]) : [], rawSource: demoKey }
 }
 
 export function flowListCells(el: RuntimeElement, data?: Record<string, any>[]): string[] {
   const o = el.options
   const template = typeof o.formatter === 'string' ? o.formatter : ''
   const record = asList(data)[0]
-  const list = resolveItems(template, record)
+  const { list, rawSource } = resolveItems(el, template, record)
   if (list.length === 0) return demoItems()
   if (!template) return list.map(item => String(item?.name ?? JSON.stringify(item)))
   const rec = record ?? {}
-  const key = detectFlowListKey(template, rec) ?? Object.keys(rec).find(k => Array.isArray(rec[k]))
   return list.map(item => {
     try {
       // 行上下文同时暴露列表前缀与行内字段：前缀必须指向这一项而不是整个数组，
       // 否则 {drugs.name} 会对数组取路径得到空串（与出纸 itemCtx 同形）
-      return evaluateTemplate(template, { ...rec, ...item, ...(key ? { [key]: item } : {}) })
+      return evaluateTemplate(template, rawSource
+        ? buildLoopItemContext(rec, rawSource, item)
+        : { ...rec, ...item })
     } catch {
       return template
     }
@@ -105,7 +125,10 @@ function measureProbe(store: DesignerStore, elId: string): Node {
 }
 
 export function renderFlowListElement(
-  el: RuntimeElement, data?: Record<string, any>[], store?: DesignerStore,
+  el: RuntimeElement,
+  data?: Record<string, any>[],
+  store?: DesignerStore,
+  fonts?: readonly PrintFontDeclaration[],
 ) {
   const o = el.options
   const columns = resolveFlowColumns(o.flowColumns)
@@ -131,7 +154,7 @@ export function renderFlowListElement(
     color: o.color || '#333',
     boxSizing: 'border-box',
   }
-  if (o.fontFamily) style.fontFamily = String(o.fontFamily)
+  if (o.fontFamily) style.fontFamily = resolveCanvasFontFamily(String(o.fontFamily), fonts)
   if (o.backgroundColor) style.backgroundColor = String(o.backgroundColor)
   const children = flowListCells(el, data).map(text =>
     h('div', { class: 'print-flow-cell', text }),

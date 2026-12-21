@@ -1,6 +1,6 @@
 {
   "name": "@worm-print-platform/plugin-data-preview",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "数据源预览插件：字段树父节点加查看数据源按钮，按 JSON 形态解析为多 tab 表单/表格，import 即注册。",
   "license": "MIT",
@@ -20,12 +20,12 @@
   ],
   "wormPrint": {
     "id": "data-preview",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "entry": "dist/index.js",
     "kinds": [],
     "exportFormats": [],
     "peerDeps": {
-      "@worm-print-platform/core": "^1.6.7"
+      "@worm-print-platform/core": "^1.6.11"
     }
   },
   "scripts": {
@@ -34,7 +34,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@worm-print-platform/core": "^1.6.7"
+    "@worm-print-platform/core": "^1.6.11"
   },
   "devDependencies": {
     "happy-dom": "^20.10.6",

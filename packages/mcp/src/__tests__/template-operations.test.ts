@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { elementPathKey } from '@worm-print-platform/core'
 import { applyTemplateOperations, projectTemplateSummary } from '../template-operations.js'
 
 const template = {
@@ -62,5 +63,94 @@ describe('模板摘要投影', () => {
   it('拒绝重复或空白的元素 ID', () => {
     expect(() => projectTemplateSummary(template, { elementIds: ['title', 'title'] })).toThrow('重复')
     expect(() => projectTemplateSummary(template, { elementIds: [' '] })).toThrow('空白')
+  })
+})
+
+describe('嵌套元素寻址与结构字段保护', () => {
+  const nested = () => ({
+    paperSize: 'A4', unit: 'mm', margins: {},
+    elements: [
+      { id: 'layout', type: 'cell', options: { children: [
+        { id: 'n1', type: 'text', options: { formatter: '旧值' } },
+      ] } },
+      { id: 'tb', type: 'table', options: { tableRows: [{ id: 'r', type: 'data', height: 5, cells: [
+        { id: 'c1', formatter: '', children: [{ id: 'dup', type: 'text', options: {} }] },
+        { id: 'c2', formatter: '', children: [{ id: 'dup', type: 'text', options: {} }] },
+      ] }] } },
+    ],
+  } as any)
+  const findById = (t: any, id: string): any => {
+    let hit: any
+    const walk = (els: any[] | undefined) => els?.forEach((el) => {
+      if (!hit && el?.id === id) hit = el
+      walk(el?.options?.children)
+      el?.options?.tableRows?.forEach((row: any) => row.cells?.forEach((cell: any) => walk(cell.children)))
+    })
+    walk(t.elements)
+    return hit
+  }
+
+  it('可以按 id 更新嵌套子元素，变更路径带嵌套段', () => {
+    const result = applyTemplateOperations(nested(), [
+      { op: 'updateElement', elementId: 'n1', changes: { formatter: '新值' } },
+    ])
+    expect(findById(result.templateJson, 'n1').options.formatter).toBe('新值')
+    expect(result.changedPaths).toEqual(['elements[0].children[n1].options.formatter'])
+  })
+
+  it('结构字段只读', () => {
+    expect(() => applyTemplateOperations(nested(), [
+      { op: 'updateElement', elementId: 'n1', changes: { children: [] } },
+    ])).toThrow(/只读|STRUCTURE/)
+  })
+
+  it('跨单元格重复 id 拒绝并给出全部路径', () => {
+    expect(() => applyTemplateOperations(nested(), [
+      { op: 'updateElement', elementId: 'dup', changes: { formatter: 'x' } },
+    ])).toThrow(/dup.*tableRows\[0\]\.cells\[0\]\.children\[dup\].*tableRows\[0\]\.cells\[1\]\.children\[dup\]/)
+  })
+
+  it('摘要投影包含嵌套元素路径', () => {
+    const summary = projectTemplateSummary(nested(), { elementIds: ['n1'] }) as { elements: Array<Record<string, unknown>> }
+    expect(summary.elements[0]).toMatchObject({ id: 'n1', path: 'elements[0].children[n1]' })
+  })
+
+  it('按路径寻址更新嵌套节点，多单元格同 ID 不误报', () => {
+    const t = nested()
+    const path = elementPathKey({ rootId: 'tb', steps: [
+      { relation: 'cell', row: 0, column: 1 },
+      { relation: 'children', id: 'dup' },
+    ] })
+    const result = applyTemplateOperations(t, [
+      { op: 'updateElementAtPath', path, changes: { formatter: '第二格' } },
+    ])
+    // 只改第二格 (0,1) 的 dup，第一格 (0,0) 不变
+    expect(result.templateJson.elements[1].options.tableRows[0].cells[1].children[0].options.formatter).toBe('第二格')
+    expect(result.templateJson.elements[1].options.tableRows[0].cells[0].children[0].options).toEqual({})
+  })
+
+  it('按路径移动嵌套节点坐标', () => {
+    const t = nested()
+    const path = elementPathKey({ rootId: 'layout', steps: [{ relation: 'children', id: 'n1' }] })
+    const result = applyTemplateOperations(t, [{ op: 'moveElementAtPath', path, x: 5, y: 6 }])
+    expect(result.templateJson.elements[0].options.children[0].options).toMatchObject({ left: 5, top: 6 })
+  })
+
+  it('按路径工具写结构字段同样被拒绝', () => {
+    const t = nested()
+    const path = elementPathKey({ rootId: 'layout', steps: [{ relation: 'children', id: 'n1' }] })
+    expect(() => applyTemplateOperations(t, [
+      { op: 'updateElementAtPath', path, changes: { children: [] } },
+    ])).toThrow(/只读|STRUCTURE/)
+  })
+
+  it('路径不存在或非法时整批拒绝', () => {
+    const t = nested()
+    expect(() => applyTemplateOperations(t, [
+      { op: 'updateElementAtPath', path: 'layout/children:not-exist', changes: { formatter: 'x' } },
+    ])).toThrow(/不存在/)
+    expect(() => applyTemplateOperations(t, [
+      { op: 'updateElementAtPath', path: 'garbage', changes: { formatter: 'x' } },
+    ])).toThrow()
   })
 })

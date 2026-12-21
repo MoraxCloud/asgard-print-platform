@@ -62,6 +62,7 @@ const watermarkSchema = z.object({
   rotate: z.number().finite().optional(),
   color: z.string().optional(),
   opacity: z.number().finite().min(0).max(1).optional(),
+  fontSize: z.number().finite().positive().optional(),
   timestamp: z.boolean().optional(),
   format: z.string().optional(),
   tileWidth: z.number().finite().positive().optional(),
@@ -83,6 +84,7 @@ const fontFileSchema = z.object({
 const fontDeclarationSchema = z.object({
   family: z.string(),
   label: z.string().optional(),
+  aliases: z.array(z.string()).optional(),
   files: z.array(fontFileSchema).optional(),
 }).catchall(z.unknown())
 
@@ -104,6 +106,8 @@ export function createTemplateDataSchema(elementSchema: z.ZodTypeAny = printElem
     customWidth: z.number().finite().positive().optional(),
     customHeight: z.number().finite().positive().optional(),
     pageBackground: z.string().optional(),
+    /** 分页安全设计余量（mm），缺省 2；只影响固定纸的换页预算 */
+    safetyMargin: z.number().finite().nonnegative().optional(),
     watermark: watermarkSchema.optional(),
     guides: z.array(z.object({
       type: z.enum(['vertical', 'horizontal']),

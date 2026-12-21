@@ -1,0 +1,84 @@
+{
+  "unit": "mm",
+  "paperSize": "A4",
+  "orientation": "portrait",
+  "margins": { "top": 10, "right": 10, "bottom": 10, "left": 10 },
+  "header": { "height": 0, "elements": [] },
+  "footer": { "height": 0, "elements": [] },
+  "elements": [
+    {
+      "id": "stamp",
+      "type": "text",
+      "options": {
+        "left": 0,
+        "top": 12,
+        "width": 60,
+        "height": 8,
+        "formatter": "每页固定章",
+        "fixed": true
+      },
+      "printElementType": { "type": "text", "title": "文本" }
+    },
+    {
+      "id": "vitals",
+      "type": "table",
+      "options": {
+        "left": 0,
+        "top": 10,
+        "width": 190,
+        "height": 20,
+        "dataSource": "vitals",
+        "tableColWidths": [50, 70, 70],
+        "tableRows": [
+          {
+            "id": "h",
+            "type": "header",
+            "height": 8,
+            "repeatOnPage": true,
+            "cells": [
+              { "id": "h1", "formatter": "项目" },
+              { "id": "h2", "formatter": "结果" },
+              { "id": "h3", "formatter": "单位" }
+            ]
+          },
+          {
+            "id": "d",
+            "type": "data",
+            "height": 8,
+            "cells": [
+              { "id": "d1", "formatter": "{item}" },
+              { "id": "d2", "formatter": "{result}" },
+              { "id": "d3", "formatter": "{unit}" }
+            ]
+          }
+        ]
+      },
+      "printElementType": { "type": "table", "title": "表格" }
+    },
+    {
+      "id": "title",
+      "type": "text",
+      "options": {
+        "left": 0,
+        "top": 60,
+        "width": 190,
+        "height": 7,
+        "formatter": "可分页标题"
+      },
+      "printElementType": { "type": "text", "title": "文本" }
+    },
+    {
+      "id": "chart",
+      "type": "image",
+      "options": {
+        "left": 0,
+        "top": 60,
+        "width": 190,
+        "height": 47,
+        "src": "data:image/svg+xml,test",
+        "pagination": { "pageable": false }
+      },
+      "printElementType": { "type": "image", "title": "图片" }
+    }
+  ]
+}

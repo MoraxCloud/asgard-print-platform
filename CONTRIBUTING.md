@@ -4,7 +4,7 @@
 
 ## 开发环境
 
-需要 Node.js 20+ 与 npm 9+（workspace 依赖）。
+需要 Node.js 24+ 与 npm 10+（workspace 依赖；记忆检索依赖 `node:sqlite`，需 Node ≥ 22.5，本仓统一按 24 口径）。
 
 ```bash
 npm install          # 安装全部 workspace 依赖

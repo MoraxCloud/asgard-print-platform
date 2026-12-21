@@ -50,7 +50,7 @@ const optionKinds: Record<string, readonly string[]> = {
   zIndex: ['number'], borderWidth: ['number'], borderStyle: ['string'], borderColor: ['string'],
   borders: ['object'], contentPaddingLeft: ['number'], contentPaddingTop: ['number'],
   contentPaddingRight: ['number'], contentPaddingBottom: ['number'], textDecoration: ['string'],
-  src: ['string'], formatter: ['string'], rotate: ['number'],
+  src: ['string'], formatter: ['string'], checked: ['boolean', 'string', 'number'], rotate: ['number'],
   textType: ['string'], barcodeType: ['string'], barWidth: ['number'], barQuietZone: ['number'],
   barHeight: ['number'], barAutoWidth: ['string'], showBarcodeText: ['boolean'], printerDpi: ['number'],
   qrCodeLevel: ['string'], qrQuietZone: ['number'], fit: ['string'], objectPosition: ['string'],
@@ -83,7 +83,7 @@ const optionRanges: Record<string, { min?: number; max?: number }> = {
 const COLOR_KEYS = new Set(['color', 'backgroundColor', 'borderColor', 'tableDefaultColor'])
 const SAFE_COLOR_RE = /^(#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla)\(\s*[\d.\s,%\/+-]+\s*\)|[a-zA-Z]{2,32})$/
 const UNSAFE_CSS_RE = /[;{}]|url\s*\(|expression\s*\(|javascript\s*:/i
-const UNSAFE_URL_RE = /^\s*(javascript|vbscript|data\s*:\s*text\/html)\s*:/i
+const UNSAFE_URL_RE = /^(?:javascript:|vbscript:|data:(?!image\/))/i
 
 /** 阶段二（分页后）允许求值的纯视觉不改几何属性（零重排硬约束） */
 const POST_LAYOUT_VISUAL_KEYS = new Set([
@@ -120,13 +120,13 @@ export function assertSafeCssColor(key: string, value: string): void {
 }
 
 export function assertSafeCssString(key: string, value: string): void {
-  if (UNSAFE_CSS_RE.test(value)) {
+  if (UNSAFE_CSS_RE.test(value) || /["<>\\]/.test(value)) {
     throw new Error(`不安全的 CSS 属性值：${key}`)
   }
 }
 
 export function assertSafeSrcUrl(value: string): void {
-  if (UNSAFE_URL_RE.test(value)) {
+  if (UNSAFE_URL_RE.test(value.replace(/[\x00-\x20]/g, ''))) {
     throw new Error(`不安全的资源地址：src`)
   }
 }
@@ -199,6 +199,16 @@ export function assertDynamicOptionValue(key: string, value: unknown): void {
     return
   }
 
+  if (key === 'borders' || key === 'tableDefaultBorders') {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('边框格式错误')
+    for (const [side, edge] of Object.entries(value)) {
+      if (!BORDER_SIDES.has(side) || !edge || typeof edge !== 'object') throw new Error('边框方向错误')
+      for (const [prop, field] of Object.entries(edge)) {
+        if (!BORDER_PROPS.has(prop)) throw new Error('边框属性错误')
+        assertDynamicOptionValue(`${key}.${side}.${prop}`, field)
+      }
+    }
+  }
   assertValueKind(key, value, optionKinds)
   const allowed = optionEnums[key]
   if (allowed && !allowed.includes(String(value))) {
@@ -211,7 +221,7 @@ export function assertDynamicOptionValue(key: string, value: unknown): void {
   }
   if (typeof value === 'string') {
     if (COLOR_KEYS.has(key)) assertSafeCssColor(key, value)
-    else if (key === 'fontFamily' || key === 'tableDefaultFontFamily' || key === 'borderStyle' || key === 'textDecoration') {
+    else if (key === 'fontWeight' || key === 'fontStyle' || key === 'align' || key === 'valign' || key === 'objectPosition' || key === 'fontFamily' || key === 'tableDefaultFontFamily' || key === 'borderStyle' || key === 'textDecoration') {
       assertSafeCssString(key, value)
     } else if (key === 'src') {
       assertSafeSrcUrl(value)
@@ -225,6 +235,7 @@ export function isDynamicOptionKey(key: string): key is DynamicOptionKey {
 
 /** 不可变写入动态属性（支持点号路径；单边边框不存在时自动补齐 width/style/color 兄弟默认值） */
 export function applyDynamicPatchValue(target: Record<string, any>, key: string, value: unknown): void {
+  if (FORBIDDEN_PATH_SEGMENTS.has(key)) throw new Error(`非法路径：${key}`)
   if (!key.includes('.')) {
     target[key] = value
     return
@@ -302,9 +313,10 @@ export function expressionReferencesPageNumbers(expression: string): boolean {
   return visit(ast)
 }
 
-export function conditionReferencesPageNumbers(cond: RuleCondition): boolean {
+export function conditionReferencesPageNumbers(cond: RuleCondition, depth = 1): boolean {
+  if (depth > MAX_CONDITION_DEPTH) throw new Error('规则条件嵌套深度超限')
   if (typeof cond === 'string') return expressionReferencesPageNumbers(cond)
-  if ('logic' in cond) return cond.conditions.some(conditionReferencesPageNumbers)
+  if ('logic' in cond) return cond.conditions.some(child => conditionReferencesPageNumbers(child, depth + 1))
   return cond.field === 'pageIndex' || cond.field === 'totalPages'
 }
 
@@ -426,8 +438,8 @@ export function evaluateDynamicRules(
     return { patches, errors }
   }
   for (const rule of rules) {
-    if (rule.enabled === false) continue
     try {
+      if (rule.enabled === false) continue
       const matched = evaluateRuleCondition(rule.when, data)
       if (!matched) continue
       for (const [key, rawVal] of Object.entries(rule.set ?? {})) {
@@ -497,4 +509,63 @@ export function evaluateScopedDynamicPatches(
     }
   }
   return patch
+}
+
+/** 画布和出纸共用的元素求值入口。仅分页后的视觉属性延迟求值，不写回模板。 */
+export function resolveElementLogic<T extends object>(
+  source: T & { dynamic?: unknown; rules?: unknown },
+  elementType: string,
+  data: Record<string, unknown>,
+  nonFlow = false,
+) {
+  const errors: string[] = []
+  const rules: DynamicRule[] = Array.isArray(source.rules) ? source.rules : []
+  if (!source.dynamic && !rules.length) return { options: source, hidden: false, errors }
+  const options: Record<string, unknown> = { ...source } as Record<string, unknown>
+  const later: Record<string, string> = {}
+  const pageRules: DynamicRule[] = []
+  const report = (e: unknown) => errors.push(e instanceof Error ? e.message : String(e))
+  const check = (key: string, page: boolean) => {
+    if (!isValidDynamicTargetKey(key, elementType)) throw new Error(`非法动态属性：${key}`)
+    if (page && !isPostLayoutSafeKey(key, nonFlow)) throw new Error(`页码条件不允许修改属性：${key}`)
+  }
+  let hidden = false
+  function write(key: string, value: unknown) {
+    check(key, false)
+    assertDynamicOptionValue(key, value)
+    applyDynamicPatchValue(options, key, value)
+    if (key === 'visible') hidden = !value
+  }
+  for (const [key, expr] of Object.entries(source.dynamic ?? {})) {
+    try {
+      if (typeof expr !== 'string') throw new Error(`非法动态表达式：${key}`)
+      assertSafeExpressionDepth(expr)
+      const page = expressionReferencesPageNumbers(expr)
+      check(key, page)
+      if (page) later[key] = expr
+      else {
+        const value = safeEval(expr, data)
+        write(key, key === 'visible' ? Boolean(value) : value)
+      }
+    } catch (e) { report(e) }
+  }
+  if (rules.length > MAX_RULES_PER_ELEMENT) errors.push('单元素规则数量超限')
+  else for (const rule of rules) {
+    try {
+      if (rule.enabled === false) continue
+      if (ruleReferencesPageNumbers(rule)) {
+        for (const key of Object.keys(rule.set)) check(key, true)
+        pageRules.push(rule)
+        continue
+      }
+      if (!evaluateRuleCondition(rule.when, data)) continue
+      for (const [key, raw] of Object.entries(rule.set)) {
+        try { write(key, resolveRuleSetValue(raw, data)) } catch (e) { report(e) }
+      }
+      if (rule.stopOnMatch) break
+    } catch (e) { report(e) }
+  }
+  if (Object.keys(later).length) options._postLayoutDynamic = later
+  if (pageRules.length) options._postLayoutRules = pageRules
+  return { options: options as T, hidden, errors }
 }

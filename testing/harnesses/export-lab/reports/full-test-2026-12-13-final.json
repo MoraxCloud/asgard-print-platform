@@ -1,0 +1,4820 @@
+{
+  "tool": "export-lab",
+  "timestamp": "2026-12-13T14:27:37.142Z",
+  "args": {
+    "corpus": null,
+    "rot": null,
+    "format": null
+  },
+  "spec": "testing/plans/pdf-ofd-export.md",
+  "results": [
+    {
+      "caseId": "EXP-MIX-R0-pdf",
+      "sampleId": "mix",
+      "tier": "R0",
+      "format": "pdf",
+      "gate": true,
+      "note": "基线 outputRotation=0",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": null,
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 275,
+      "warnings": [
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "direct": {
+        "byteSize": 72618,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 297,
+            "heightMm": 210,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 357,
+            "items": 29,
+            "dominantTransform": "h",
+            "footers": [
+              "第 1 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 553,
+            "items": 124,
+            "dominantTransform": "h",
+            "footers": [
+              "第 2 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 3,
+            "chars": 375,
+            "items": 17,
+            "dominantTransform": "h",
+            "footers": [
+              "第 3 页 / 共 3 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 297,
+            "heightMm": 209.9,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 29,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 2,
+            "items": 125,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 3,
+            "items": 17,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 41123,
+            "diffRatio": 0.01890747416044433,
+            "blobs": 60,
+            "matched": 24,
+            "maxOffsetMm": 23.783,
+            "p95OffsetMm": 10.186,
+            "medianOffsetMm": 1.43,
+            "offsetViolations": 3,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 28,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 324.817,
+            "minMatchIoU": 0.063,
+            "topOffsets": [
+              {
+                "offsetMm": 10.19,
+                "iou": 0.063,
+                "bboxMm": [
+                  169.2,
+                  260.9,
+                  170.3,
+                  261.3
+                ],
+                "baseArea": 23,
+                "artifactArea": 382
+              },
+              {
+                "offsetMm": 5.76,
+                "iou": 0.491,
+                "bboxMm": [
+                  75,
+                  142.2,
+                  88.7,
+                  144.9
+                ],
+                "baseArea": 337,
+                "artifactArea": 1226
+              },
+              {
+                "offsetMm": 5.19,
+                "iou": 0.562,
+                "bboxMm": [
+                  86.5,
+                  46.6,
+                  103,
+                  49.1
+                ],
+                "baseArea": 274,
+                "artifactArea": 592
+              }
+            ],
+            "verdict": "offsets"
+          },
+          {
+            "page": 2,
+            "width": 1754,
+            "height": 1240,
+            "diffPixels": 65758,
+            "diffRatio": 0.030234119248170082,
+            "blobs": 147,
+            "matched": 146,
+            "maxOffsetMm": 1.122,
+            "p95OffsetMm": 0.622,
+            "medianOffsetMm": 0.399,
+            "offsetViolations": 0,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 0,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 0,
+            "minMatchIoU": 0,
+            "topOffsets": [],
+            "verdict": "clean"
+          },
+          {
+            "page": 3,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 30055,
+            "diffRatio": 0.013818644940596609,
+            "blobs": 78,
+            "matched": 42,
+            "maxOffsetMm": 14.731,
+            "p95OffsetMm": 13.365,
+            "medianOffsetMm": 0.296,
+            "offsetViolations": 6,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 27,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 178.15,
+            "minMatchIoU": 0.007,
+            "topOffsets": [
+              {
+                "offsetMm": 14.73,
+                "iou": 0.262,
+                "bboxMm": [
+                  107.9,
+                  49.6,
+                  118.9,
+                  52.3
+                ],
+                "baseArea": 221,
+                "artifactArea": 1047
+              },
+              {
+                "offsetMm": 13.76,
+                "iou": 0.009,
+                "bboxMm": [
+                  131.7,
+                  67.4,
+                  132.4,
+                  68.2
+                ],
+                "baseArea": 9,
+                "artifactArea": 676
+              },
+              {
+                "offsetMm": 12.11,
+                "iou": 0.007,
+                "bboxMm": [
+                  179,
+                  251,
+                  179.3,
+                  251
+                ],
+                "baseArea": 3,
+                "artifactArea": 386
+              },
+              {
+                "offsetMm": 6.61,
+                "iou": 0.072,
+                "bboxMm": [
+                  116.3,
+                  82,
+                  117.9,
+                  83.7
+                ],
+                "baseArea": 11,
+                "artifactArea": 361
+              },
+              {
+                "offsetMm": 6.1,
+                "iou": 1,
+                "bboxMm": [
+                  10,
+                  183.4,
+                  35.9,
+                  186.4
+                ],
+                "baseArea": 383,
+                "artifactArea": 1538
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-MIX-R0-ofd",
+      "sampleId": "mix",
+      "tier": "R0",
+      "format": "ofd",
+      "gate": true,
+      "note": "基线 outputRotation=0",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": null,
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 276,
+      "warnings": [
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 166,
+      "ofdPages": [
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "ofdIssues": [],
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 57334,
+            "diffRatio": 0.026360944569095525,
+            "blobs": 42,
+            "matched": 23,
+            "maxOffsetMm": 23.98,
+            "p95OffsetMm": 17.849,
+            "medianOffsetMm": 2.953,
+            "offsetViolations": 7,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 18,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 301.992,
+            "minMatchIoU": 0.069,
+            "topOffsets": [
+              {
+                "offsetMm": 17.85,
+                "iou": 0.36,
+                "bboxMm": [
+                  77.9,
+                  31.2,
+                  98.7,
+                  38.6
+                ],
+                "baseArea": 1335,
+                "artifactArea": 5530
+              },
+              {
+                "offsetMm": 15.17,
+                "iou": 0.574,
+                "bboxMm": [
+                  39.6,
+                  77,
+                  70.3,
+                  83.5
+                ],
+                "baseArea": 1290,
+                "artifactArea": 2510
+              },
+              {
+                "offsetMm": 10.2,
+                "iou": 0.069,
+                "bboxMm": [
+                  169.2,
+                  261.1,
+                  170.5,
+                  261.3
+                ],
+                "baseArea": 17,
+                "artifactArea": 260
+              },
+              {
+                "offsetMm": 8.58,
+                "iou": 0.441,
+                "bboxMm": [
+                  39.5,
+                  90.1,
+                  52.5,
+                  92.6
+                ],
+                "baseArea": 437,
+                "artifactArea": 1059
+              },
+              {
+                "offsetMm": 7.44,
+                "iou": 0.185,
+                "bboxMm": [
+                  149.4,
+                  68.1,
+                  152.7,
+                  70.6
+                ],
+                "baseArea": 127,
+                "artifactArea": 599
+              }
+            ],
+            "verdict": "offsets"
+          },
+          {
+            "page": 2,
+            "width": 1754,
+            "height": 1240,
+            "diffPixels": 65673,
+            "diffRatio": 0.03019503806966565,
+            "blobs": 147,
+            "matched": 146,
+            "maxOffsetMm": 0.671,
+            "p95OffsetMm": 0.614,
+            "medianOffsetMm": 0.398,
+            "offsetViolations": 0,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 0,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 0,
+            "minMatchIoU": 0,
+            "topOffsets": [],
+            "verdict": "clean"
+          },
+          {
+            "page": 3,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 19597,
+            "diffRatio": 0.00901028064883952,
+            "blobs": 37,
+            "matched": 14,
+            "maxOffsetMm": 13.3,
+            "p95OffsetMm": 13.3,
+            "medianOffsetMm": 0.064,
+            "offsetViolations": 2,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 21,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 130.15,
+            "minMatchIoU": 0.007,
+            "topOffsets": [
+              {
+                "offsetMm": 12.11,
+                "iou": 0.007,
+                "bboxMm": [
+                  179,
+                  251,
+                  179.3,
+                  251
+                ],
+                "baseArea": 3,
+                "artifactArea": 386
+              },
+              {
+                "offsetMm": 6.1,
+                "iou": 1,
+                "bboxMm": [
+                  10,
+                  183.4,
+                  35.9,
+                  186.4
+                ],
+                "baseArea": 383,
+                "artifactArea": 1538
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "MISSING_GLYPH"
+    },
+    {
+      "caseId": "EXP-MIX-L90-pdf",
+      "sampleId": "mix",
+      "tier": "L90",
+      "format": "pdf",
+      "gate": true,
+      "note": "横向页 90°",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": {
+        "index": 1,
+        "name": "明细",
+        "angle": 90
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 190,
+      "warnings": [
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "direct": {
+        "byteSize": 72631,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 357,
+            "items": 29,
+            "dominantTransform": "h",
+            "footers": [
+              "第 1 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 553,
+            "items": 124,
+            "dominantTransform": "r90",
+            "footers": [
+              "第 2 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 3,
+            "chars": 375,
+            "items": 17,
+            "dominantTransform": "h",
+            "footers": [
+              "第 3 页 / 共 3 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 29,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 2,
+            "items": 125,
+            "dominantTransform": "r90"
+          },
+          {
+            "page": 3,
+            "items": 17,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 40720,
+            "diffRatio": 0.018722183396476258,
+            "blobs": 70,
+            "matched": 36,
+            "maxOffsetMm": 35.507,
+            "p95OffsetMm": 19.761,
+            "medianOffsetMm": 1.239,
+            "offsetViolations": 3,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 28,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 343.913,
+            "minMatchIoU": 0.016,
+            "topOffsets": [
+              {
+                "offsetMm": 19.76,
+                "iou": 0.468,
+                "bboxMm": [
+                  39.5,
+                  77,
+                  68.4,
+                  83.3
+                ],
+                "baseArea": 1005,
+                "artifactArea": 2652
+              },
+              {
+                "offsetMm": 10.36,
+                "iou": 0.016,
+                "bboxMm": [
+                  169.5,
+                  260.9,
+                  170.3,
+                  260.9
+                ],
+                "baseArea": 6,
+                "artifactArea": 380
+              },
+              {
+                "offsetMm": 9.05,
+                "iou": 0.388,
+                "bboxMm": [
+                  39.5,
+                  89.9,
+                  52.3,
+                  92.5
+                ],
+                "baseArea": 425,
+                "artifactArea": 1155
+              }
+            ],
+            "verdict": "offsets"
+          },
+          {
+            "page": 2,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 71587,
+            "diffRatio": 0.03291416853643286,
+            "blobs": 146,
+            "matched": 90,
+            "maxOffsetMm": 6.593,
+            "p95OffsetMm": 3.84,
+            "medianOffsetMm": 1.536,
+            "offsetViolations": 3,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 54,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 492.042,
+            "minMatchIoU": 0,
+            "topOffsets": [
+              {
+                "offsetMm": 6.59,
+                "iou": 0.387,
+                "bboxMm": [
+                  165.8,
+                  90.6,
+                  168.7,
+                  101.8
+                ],
+                "baseArea": 156,
+                "artifactArea": 1134
+              },
+              {
+                "offsetMm": 6.18,
+                "iou": 0.001,
+                "bboxMm": [
+                  43,
+                  207.4,
+                  43,
+                  207.4
+                ],
+                "baseArea": 1,
+                "artifactArea": 501
+              },
+              {
+                "offsetMm": 5.63,
+                "iou": 0.197,
+                "bboxMm": [
+                  58.1,
+                  88.1,
+                  60.6,
+                  90.8
+                ],
+                "baseArea": 86,
+                "artifactArea": 565
+              }
+            ],
+            "verdict": "offsets"
+          },
+          {
+            "page": 3,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 40236,
+            "diffRatio": 0.018499650568286313,
+            "blobs": 68,
+            "matched": 42,
+            "maxOffsetMm": 14.529,
+            "p95OffsetMm": 10.109,
+            "medianOffsetMm": 0.43,
+            "offsetViolations": 5,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 25,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 195.813,
+            "minMatchIoU": 0.02,
+            "topOffsets": [
+              {
+                "offsetMm": 14.53,
+                "iou": 0.269,
+                "bboxMm": [
+                  107.9,
+                  49.6,
+                  118.5,
+                  52.5
+                ],
+                "baseArea": 358,
+                "artifactArea": 1466
+              },
+              {
+                "offsetMm": 13.31,
+                "iou": 0.02,
+                "bboxMm": [
+                  131.1,
+                  67.4,
+                  132.4,
+                  68.4
+                ],
+                "baseArea": 10,
+                "artifactArea": 976
+              },
+              {
+                "offsetMm": 10.11,
+                "iou": 0.287,
+                "bboxMm": [
+                  57.4,
+                  65.5,
+                  65,
+                  68.4
+                ],
+                "baseArea": 146,
+                "artifactArea": 807
+              },
+              {
+                "offsetMm": 6.07,
+                "iou": 1,
+                "bboxMm": [
+                  10,
+                  183.4,
+                  35.9,
+                  186.3
+                ],
+                "baseArea": 291,
+                "artifactArea": 1175
+              },
+              {
+                "offsetMm": 5.15,
+                "iou": 0.662,
+                "bboxMm": [
+                  148.7,
+                  28.4,
+                  171,
+                  31.3
+                ],
+                "baseArea": 635,
+                "artifactArea": 1400
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-MIX-L90-ofd",
+      "sampleId": "mix",
+      "tier": "L90",
+      "format": "ofd",
+      "gate": true,
+      "note": "横向页 90°",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": {
+        "index": 1,
+        "name": "明细",
+        "angle": 90
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 259,
+      "warnings": [
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 166,
+      "ofdPages": [
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "ofdIssues": [],
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 40232,
+            "diffRatio": 0.01849781145400375,
+            "blobs": 72,
+            "matched": 37,
+            "maxOffsetMm": 35.478,
+            "p95OffsetMm": 10.37,
+            "medianOffsetMm": 1.145,
+            "offsetViolations": 3,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 30,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 362.465,
+            "minMatchIoU": 0.016,
+            "topOffsets": [
+              {
+                "offsetMm": 10.37,
+                "iou": 0.711,
+                "bboxMm": [
+                  39.5,
+                  77,
+                  68.4,
+                  83.3
+                ],
+                "baseArea": 999,
+                "artifactArea": 1861
+              },
+              {
+                "offsetMm": 10.36,
+                "iou": 0.016,
+                "bboxMm": [
+                  169.5,
+                  260.9,
+                  170.3,
+                  260.9
+                ],
+                "baseArea": 6,
+                "artifactArea": 380
+              },
+              {
+                "offsetMm": 8.94,
+                "iou": 0.388,
+                "bboxMm": [
+                  39.5,
+                  89.9,
+                  52.3,
+                  92.5
+                ],
+                "baseArea": 424,
+                "artifactArea": 1139
+              }
+            ],
+            "verdict": "offsets"
+          },
+          {
+            "page": 2,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 71525,
+            "diffRatio": 0.03288566226505315,
+            "blobs": 146,
+            "matched": 90,
+            "maxOffsetMm": 6.66,
+            "p95OffsetMm": 3.843,
+            "medianOffsetMm": 1.554,
+            "offsetViolations": 3,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 54,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 492.214,
+            "minMatchIoU": 0,
+            "topOffsets": [
+              {
+                "offsetMm": 6.66,
+                "iou": 0.387,
+                "bboxMm": [
+                  165.8,
+                  90.6,
+                  168.7,
+                  101.8
+                ],
+                "baseArea": 148,
+                "artifactArea": 1111
+              },
+              {
+                "offsetMm": 6.18,
+                "iou": 0.001,
+                "bboxMm": [
+                  43,
+                  207.4,
+                  43,
+                  207.4
+                ],
+                "baseArea": 1,
+                "artifactArea": 501
+              },
+              {
+                "offsetMm": 5.63,
+                "iou": 0.197,
+                "bboxMm": [
+                  58.1,
+                  88.1,
+                  60.6,
+                  90.8
+                ],
+                "baseArea": 86,
+                "artifactArea": 565
+              }
+            ],
+            "verdict": "offsets"
+          },
+          {
+            "page": 3,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 36197,
+            "diffRatio": 0.01664260492146982,
+            "blobs": 73,
+            "matched": 47,
+            "maxOffsetMm": 13.865,
+            "p95OffsetMm": 10.197,
+            "medianOffsetMm": 0.31,
+            "offsetViolations": 5,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 25,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 176.774,
+            "minMatchIoU": 0.02,
+            "topOffsets": [
+              {
+                "offsetMm": 13.87,
+                "iou": 0.271,
+                "bboxMm": [
+                  107.9,
+                  49.6,
+                  118.5,
+                  52.5
+                ],
+                "baseArea": 300,
+                "artifactArea": 1252
+              },
+              {
+                "offsetMm": 13.67,
+                "iou": 0.02,
+                "bboxMm": [
+                  131.1,
+                  67.4,
+                  132.4,
+                  68.4
+                ],
+                "baseArea": 7,
+                "artifactArea": 791
+              },
+              {
+                "offsetMm": 10.2,
+                "iou": 0.271,
+                "bboxMm": [
+                  57.4,
+                  65.5,
+                  65,
+                  68.2
+                ],
+                "baseArea": 116,
+                "artifactArea": 659
+              },
+              {
+                "offsetMm": 6.07,
+                "iou": 1,
+                "bboxMm": [
+                  10,
+                  183.4,
+                  35.9,
+                  186.3
+                ],
+                "baseArea": 291,
+                "artifactArea": 1175
+              },
+              {
+                "offsetMm": 5.49,
+                "iou": 0.665,
+                "bboxMm": [
+                  148.7,
+                  28.4,
+                  170.9,
+                  31.3
+                ],
+                "baseArea": 518,
+                "artifactArea": 1206
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "MISSING_GLYPH"
+    },
+    {
+      "caseId": "EXP-MIX-L180-pdf",
+      "sampleId": "mix",
+      "tier": "L180",
+      "format": "pdf",
+      "gate": true,
+      "note": "横向页 180°（页尺寸不变，最易漏检）",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": {
+        "index": 1,
+        "name": "明细",
+        "angle": 180
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 183,
+      "warnings": [
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "direct": {
+        "byteSize": 72646,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 297,
+            "heightMm": 210,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 357,
+            "items": 29,
+            "dominantTransform": "h",
+            "footers": [
+              "第 1 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 553,
+            "items": 124,
+            "dominantTransform": "r180",
+            "footers": [
+              "第 2 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 3,
+            "chars": 375,
+            "items": 17,
+            "dominantTransform": "h",
+            "footers": [
+              "第 3 页 / 共 3 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 297,
+            "heightMm": 209.9,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 29,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 2,
+            "items": 125,
+            "dominantTransform": "r180"
+          },
+          {
+            "page": 3,
+            "items": 17,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 41123,
+            "diffRatio": 0.01890747416044433,
+            "blobs": 60,
+            "matched": 24,
+            "maxOffsetMm": 23.783,
+            "p95OffsetMm": 10.186,
+            "medianOffsetMm": 1.43,
+            "offsetViolations": 3,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 28,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 324.817,
+            "minMatchIoU": 0.063,
+            "topOffsets": [
+              {
+                "offsetMm": 10.19,
+                "iou": 0.063,
+                "bboxMm": [
+                  169.2,
+                  260.9,
+                  170.3,
+                  261.3
+                ],
+                "baseArea": 23,
+                "artifactArea": 382
+              },
+              {
+                "offsetMm": 5.76,
+                "iou": 0.491,
+                "bboxMm": [
+                  75,
+                  142.2,
+                  88.7,
+                  144.9
+                ],
+                "baseArea": 337,
+                "artifactArea": 1226
+              },
+              {
+                "offsetMm": 5.19,
+                "iou": 0.562,
+                "bboxMm": [
+                  86.5,
+                  46.6,
+                  103,
+                  49.1
+                ],
+                "baseArea": 274,
+                "artifactArea": 592
+              }
+            ],
+            "verdict": "offsets"
+          },
+          {
+            "page": 2,
+            "width": 1754,
+            "height": 1240,
+            "diffPixels": 63079,
+            "diffRatio": 0.029002372457424503,
+            "blobs": 142,
+            "matched": 141,
+            "maxOffsetMm": 1.17,
+            "p95OffsetMm": 0.585,
+            "medianOffsetMm": 0.394,
+            "offsetViolations": 0,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 0,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 0,
+            "minMatchIoU": 0.2,
+            "topOffsets": [],
+            "verdict": "clean"
+          },
+          {
+            "page": 3,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 30055,
+            "diffRatio": 0.013818644940596609,
+            "blobs": 78,
+            "matched": 42,
+            "maxOffsetMm": 14.731,
+            "p95OffsetMm": 13.365,
+            "medianOffsetMm": 0.296,
+            "offsetViolations": 6,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 27,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 178.15,
+            "minMatchIoU": 0.007,
+            "topOffsets": [
+              {
+                "offsetMm": 14.73,
+                "iou": 0.262,
+                "bboxMm": [
+                  107.9,
+                  49.6,
+                  118.9,
+                  52.3
+                ],
+                "baseArea": 221,
+                "artifactArea": 1047
+              },
+              {
+                "offsetMm": 13.76,
+                "iou": 0.009,
+                "bboxMm": [
+                  131.7,
+                  67.4,
+                  132.4,
+                  68.2
+                ],
+                "baseArea": 9,
+                "artifactArea": 676
+              },
+              {
+                "offsetMm": 12.11,
+                "iou": 0.007,
+                "bboxMm": [
+                  179,
+                  251,
+                  179.3,
+                  251
+                ],
+                "baseArea": 3,
+                "artifactArea": 386
+              },
+              {
+                "offsetMm": 6.61,
+                "iou": 0.072,
+                "bboxMm": [
+                  116.3,
+                  82,
+                  117.9,
+                  83.7
+                ],
+                "baseArea": 11,
+                "artifactArea": 361
+              },
+              {
+                "offsetMm": 6.1,
+                "iou": 1,
+                "bboxMm": [
+                  10,
+                  183.4,
+                  35.9,
+                  186.4
+                ],
+                "baseArea": 383,
+                "artifactArea": 1538
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-MIX-L180-ofd",
+      "sampleId": "mix",
+      "tier": "L180",
+      "format": "ofd",
+      "gate": true,
+      "note": "横向页 180°（页尺寸不变，最易漏检）",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": {
+        "index": 1,
+        "name": "明细",
+        "angle": 180
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 229,
+      "warnings": [
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 166,
+      "ofdPages": [
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "ofdIssues": [],
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 40368,
+            "diffRatio": 0.018560341339610844,
+            "blobs": 54,
+            "matched": 20,
+            "maxOffsetMm": 23.813,
+            "p95OffsetMm": 23.813,
+            "medianOffsetMm": 2.222,
+            "offsetViolations": 3,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 26,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 315.153,
+            "minMatchIoU": 0.063,
+            "topOffsets": [
+              {
+                "offsetMm": 10.19,
+                "iou": 0.063,
+                "bboxMm": [
+                  169.2,
+                  260.9,
+                  170.3,
+                  261.3
+                ],
+                "baseArea": 23,
+                "artifactArea": 382
+              },
+              {
+                "offsetMm": 5.76,
+                "iou": 0.491,
+                "bboxMm": [
+                  75,
+                  142.2,
+                  88.7,
+                  144.9
+                ],
+                "baseArea": 337,
+                "artifactArea": 1226
+              },
+              {
+                "offsetMm": 5.29,
+                "iou": 0.562,
+                "bboxMm": [
+                  86.5,
+                  46.6,
+                  103,
+                  49.1
+                ],
+                "baseArea": 259,
+                "artifactArea": 583
+              }
+            ],
+            "verdict": "offsets"
+          },
+          {
+            "page": 2,
+            "width": 1754,
+            "height": 1240,
+            "diffPixels": 63027,
+            "diffRatio": 0.028978463971751203,
+            "blobs": 143,
+            "matched": 142,
+            "maxOffsetMm": 0.666,
+            "p95OffsetMm": 0.578,
+            "medianOffsetMm": 0.394,
+            "offsetViolations": 0,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 0,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 0,
+            "minMatchIoU": 0.2,
+            "topOffsets": [],
+            "verdict": "clean"
+          },
+          {
+            "page": 3,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 19597,
+            "diffRatio": 0.00901028064883952,
+            "blobs": 37,
+            "matched": 14,
+            "maxOffsetMm": 13.3,
+            "p95OffsetMm": 13.3,
+            "medianOffsetMm": 0.064,
+            "offsetViolations": 2,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 21,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 130.15,
+            "minMatchIoU": 0.007,
+            "topOffsets": [
+              {
+                "offsetMm": 12.11,
+                "iou": 0.007,
+                "bboxMm": [
+                  179,
+                  251,
+                  179.3,
+                  251
+                ],
+                "baseArea": 3,
+                "artifactArea": 386
+              },
+              {
+                "offsetMm": 6.1,
+                "iou": 1,
+                "bboxMm": [
+                  10,
+                  183.4,
+                  35.9,
+                  186.4
+                ],
+                "baseArea": 383,
+                "artifactArea": 1538
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "MISSING_GLYPH"
+    },
+    {
+      "caseId": "EXP-MIX-L270-pdf",
+      "sampleId": "mix",
+      "tier": "L270",
+      "format": "pdf",
+      "gate": false,
+      "note": "横向页 270°",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": {
+        "index": 1,
+        "name": "明细",
+        "angle": 270
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 179,
+      "warnings": [
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "direct": {
+        "byteSize": 72635,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 357,
+            "items": 29,
+            "dominantTransform": "h",
+            "footers": [
+              "第 1 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 553,
+            "items": 124,
+            "dominantTransform": "r270",
+            "footers": [
+              "第 2 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 3,
+            "chars": 375,
+            "items": 17,
+            "dominantTransform": "h",
+            "footers": [
+              "第 3 页 / 共 3 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 29,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 2,
+            "items": 125,
+            "dominantTransform": "r270"
+          },
+          {
+            "page": 3,
+            "items": 17,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 40720,
+            "diffRatio": 0.018722183396476258,
+            "blobs": 70,
+            "matched": 36,
+            "maxOffsetMm": 35.507,
+            "p95OffsetMm": 19.761,
+            "medianOffsetMm": 1.239,
+            "offsetViolations": 3,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 28,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 343.913,
+            "minMatchIoU": 0.016,
+            "topOffsets": [
+              {
+                "offsetMm": 19.76,
+                "iou": 0.468,
+                "bboxMm": [
+                  39.5,
+                  77,
+                  68.4,
+                  83.3
+                ],
+                "baseArea": 1005,
+                "artifactArea": 2652
+              },
+              {
+                "offsetMm": 10.36,
+                "iou": 0.016,
+                "bboxMm": [
+                  169.5,
+                  260.9,
+                  170.3,
+                  260.9
+                ],
+                "baseArea": 6,
+                "artifactArea": 380
+              },
+              {
+                "offsetMm": 9.05,
+                "iou": 0.388,
+                "bboxMm": [
+                  39.5,
+                  89.9,
+                  52.3,
+                  92.5
+                ],
+                "baseArea": 425,
+                "artifactArea": 1155
+              }
+            ],
+            "verdict": "offsets"
+          },
+          {
+            "page": 2,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 68491,
+            "diffRatio": 0.03149069408173024,
+            "blobs": 141,
+            "matched": 88,
+            "maxOffsetMm": 7.866,
+            "p95OffsetMm": 5.846,
+            "medianOffsetMm": 1.323,
+            "offsetViolations": 5,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 52,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 379.555,
+            "minMatchIoU": 0,
+            "topOffsets": [
+              {
+                "offsetMm": 7.87,
+                "iou": 0.17,
+                "bboxMm": [
+                  194.7,
+                  264,
+                  196.9,
+                  268.6
+                ],
+                "baseArea": 91,
+                "artifactArea": 891
+              },
+              {
+                "offsetMm": 7.83,
+                "iou": 0.152,
+                "bboxMm": [
+                  149,
+                  254.2,
+                  151.7,
+                  257
+                ],
+                "baseArea": 62,
+                "artifactArea": 994
+              },
+              {
+                "offsetMm": 6.34,
+                "iou": 0.115,
+                "bboxMm": [
+                  180,
+                  14.2,
+                  180.7,
+                  16.8
+                ],
+                "baseArea": 28,
+                "artifactArea": 309
+              },
+              {
+                "offsetMm": 6.09,
+                "iou": 0.186,
+                "bboxMm": [
+                  158.2,
+                  269.1,
+                  160.7,
+                  271.8
+                ],
+                "baseArea": 127,
+                "artifactArea": 799
+              },
+              {
+                "offsetMm": 5.85,
+                "iou": 0.059,
+                "bboxMm": [
+                  12.4,
+                  266.4,
+                  13.9,
+                  267.9
+                ],
+                "baseArea": 45,
+                "artifactArea": 1036
+              }
+            ],
+            "verdict": "offsets"
+          },
+          {
+            "page": 3,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 40236,
+            "diffRatio": 0.018499650568286313,
+            "blobs": 68,
+            "matched": 42,
+            "maxOffsetMm": 14.529,
+            "p95OffsetMm": 10.109,
+            "medianOffsetMm": 0.43,
+            "offsetViolations": 5,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 25,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 195.813,
+            "minMatchIoU": 0.02,
+            "topOffsets": [
+              {
+                "offsetMm": 14.53,
+                "iou": 0.269,
+                "bboxMm": [
+                  107.9,
+                  49.6,
+                  118.5,
+                  52.5
+                ],
+                "baseArea": 358,
+                "artifactArea": 1466
+              },
+              {
+                "offsetMm": 13.31,
+                "iou": 0.02,
+                "bboxMm": [
+                  131.1,
+                  67.4,
+                  132.4,
+                  68.4
+                ],
+                "baseArea": 10,
+                "artifactArea": 976
+              },
+              {
+                "offsetMm": 10.11,
+                "iou": 0.287,
+                "bboxMm": [
+                  57.4,
+                  65.5,
+                  65,
+                  68.4
+                ],
+                "baseArea": 146,
+                "artifactArea": 807
+              },
+              {
+                "offsetMm": 6.07,
+                "iou": 1,
+                "bboxMm": [
+                  10,
+                  183.4,
+                  35.9,
+                  186.3
+                ],
+                "baseArea": 291,
+                "artifactArea": 1175
+              },
+              {
+                "offsetMm": 5.15,
+                "iou": 0.662,
+                "bboxMm": [
+                  148.7,
+                  28.4,
+                  171,
+                  31.3
+                ],
+                "baseArea": 635,
+                "artifactArea": 1400
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-MIX-L270-ofd",
+      "sampleId": "mix",
+      "tier": "L270",
+      "format": "ofd",
+      "gate": false,
+      "note": "横向页 270°",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": {
+        "index": 1,
+        "name": "明细",
+        "angle": 270
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 225,
+      "warnings": [
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 166,
+      "ofdPages": [
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "ofdIssues": [],
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 40232,
+            "diffRatio": 0.01849781145400375,
+            "blobs": 72,
+            "matched": 37,
+            "maxOffsetMm": 35.478,
+            "p95OffsetMm": 10.37,
+            "medianOffsetMm": 1.145,
+            "offsetViolations": 3,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 30,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 362.465,
+            "minMatchIoU": 0.016,
+            "topOffsets": [
+              {
+                "offsetMm": 10.37,
+                "iou": 0.711,
+                "bboxMm": [
+                  39.5,
+                  77,
+                  68.4,
+                  83.3
+                ],
+                "baseArea": 999,
+                "artifactArea": 1861
+              },
+              {
+                "offsetMm": 10.36,
+                "iou": 0.016,
+                "bboxMm": [
+                  169.5,
+                  260.9,
+                  170.3,
+                  260.9
+                ],
+                "baseArea": 6,
+                "artifactArea": 380
+              },
+              {
+                "offsetMm": 8.94,
+                "iou": 0.388,
+                "bboxMm": [
+                  39.5,
+                  89.9,
+                  52.3,
+                  92.5
+                ],
+                "baseArea": 424,
+                "artifactArea": 1139
+              }
+            ],
+            "verdict": "offsets"
+          },
+          {
+            "page": 2,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 68534,
+            "diffRatio": 0.03151046456026777,
+            "blobs": 141,
+            "matched": 88,
+            "maxOffsetMm": 7.899,
+            "p95OffsetMm": 5.849,
+            "medianOffsetMm": 1.306,
+            "offsetViolations": 5,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 52,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 379.698,
+            "minMatchIoU": 0,
+            "topOffsets": [
+              {
+                "offsetMm": 7.9,
+                "iou": 0.17,
+                "bboxMm": [
+                  194.7,
+                  264,
+                  196.9,
+                  268.6
+                ],
+                "baseArea": 92,
+                "artifactArea": 876
+              },
+              {
+                "offsetMm": 7.83,
+                "iou": 0.152,
+                "bboxMm": [
+                  149,
+                  254.2,
+                  151.7,
+                  257
+                ],
+                "baseArea": 62,
+                "artifactArea": 994
+              },
+              {
+                "offsetMm": 6.34,
+                "iou": 0.115,
+                "bboxMm": [
+                  180,
+                  14.2,
+                  180.7,
+                  16.8
+                ],
+                "baseArea": 28,
+                "artifactArea": 309
+              },
+              {
+                "offsetMm": 6.09,
+                "iou": 0.186,
+                "bboxMm": [
+                  158.2,
+                  269.1,
+                  160.7,
+                  271.8
+                ],
+                "baseArea": 127,
+                "artifactArea": 799
+              },
+              {
+                "offsetMm": 5.85,
+                "iou": 0.059,
+                "bboxMm": [
+                  12.4,
+                  266.4,
+                  13.9,
+                  267.9
+                ],
+                "baseArea": 44,
+                "artifactArea": 1036
+              }
+            ],
+            "verdict": "offsets"
+          },
+          {
+            "page": 3,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 36197,
+            "diffRatio": 0.01664260492146982,
+            "blobs": 73,
+            "matched": 47,
+            "maxOffsetMm": 13.865,
+            "p95OffsetMm": 10.197,
+            "medianOffsetMm": 0.31,
+            "offsetViolations": 5,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 25,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 176.774,
+            "minMatchIoU": 0.02,
+            "topOffsets": [
+              {
+                "offsetMm": 13.87,
+                "iou": 0.271,
+                "bboxMm": [
+                  107.9,
+                  49.6,
+                  118.5,
+                  52.5
+                ],
+                "baseArea": 300,
+                "artifactArea": 1252
+              },
+              {
+                "offsetMm": 13.67,
+                "iou": 0.02,
+                "bboxMm": [
+                  131.1,
+                  67.4,
+                  132.4,
+                  68.4
+                ],
+                "baseArea": 7,
+                "artifactArea": 791
+              },
+              {
+                "offsetMm": 10.2,
+                "iou": 0.271,
+                "bboxMm": [
+                  57.4,
+                  65.5,
+                  65,
+                  68.2
+                ],
+                "baseArea": 116,
+                "artifactArea": 659
+              },
+              {
+                "offsetMm": 6.07,
+                "iou": 1,
+                "bboxMm": [
+                  10,
+                  183.4,
+                  35.9,
+                  186.3
+                ],
+                "baseArea": 291,
+                "artifactArea": 1175
+              },
+              {
+                "offsetMm": 5.49,
+                "iou": 0.665,
+                "bboxMm": [
+                  148.7,
+                  28.4,
+                  170.9,
+                  31.3
+                ],
+                "baseArea": 518,
+                "artifactArea": 1206
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "MISSING_GLYPH"
+    },
+    {
+      "caseId": "EXP-MIX-P90-pdf",
+      "sampleId": "mix",
+      "tier": "P90",
+      "format": "pdf",
+      "gate": true,
+      "note": "纵向页 90°",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": {
+        "index": 0,
+        "name": "封面",
+        "angle": 90
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 2,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 187,
+      "warnings": [
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "direct": {
+        "byteSize": 72661,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 297,
+            "heightMm": 210,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 297,
+            "heightMm": 210,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 357,
+            "items": 29,
+            "dominantTransform": "r90",
+            "footers": [
+              "第 1 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 553,
+            "items": 124,
+            "dominantTransform": "h",
+            "footers": [
+              "第 2 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 3,
+            "chars": 375,
+            "items": 17,
+            "dominantTransform": "h",
+            "footers": [
+              "第 3 页 / 共 3 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 297,
+            "heightMm": 209.9,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 297,
+            "heightMm": 209.9,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 23,
+            "dominantTransform": "r90"
+          },
+          {
+            "page": 2,
+            "items": 125,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 3,
+            "items": 17,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1754,
+            "height": 1240,
+            "diffPixels": 38445,
+            "diffRatio": 0.017676187148269393,
+            "blobs": 62,
+            "matched": 43,
+            "maxOffsetMm": 8.623,
+            "p95OffsetMm": 0.686,
+            "medianOffsetMm": 0.231,
+            "offsetViolations": 0,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 12,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 145.089,
+            "minMatchIoU": 0.765,
+            "topOffsets": [],
+            "verdict": "unmatched"
+          },
+          {
+            "page": 2,
+            "width": 1754,
+            "height": 1240,
+            "diffPixels": 66471,
+            "diffRatio": 0.03056194136903667,
+            "blobs": 147,
+            "matched": 146,
+            "maxOffsetMm": 1.122,
+            "p95OffsetMm": 0.628,
+            "medianOffsetMm": 0.407,
+            "offsetViolations": 0,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 0,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 0,
+            "minMatchIoU": 0,
+            "topOffsets": [],
+            "verdict": "clean"
+          },
+          {
+            "page": 3,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 30055,
+            "diffRatio": 0.013818644940596609,
+            "blobs": 78,
+            "matched": 42,
+            "maxOffsetMm": 14.731,
+            "p95OffsetMm": 13.365,
+            "medianOffsetMm": 0.296,
+            "offsetViolations": 6,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 27,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 178.15,
+            "minMatchIoU": 0.007,
+            "topOffsets": [
+              {
+                "offsetMm": 14.73,
+                "iou": 0.262,
+                "bboxMm": [
+                  107.9,
+                  49.6,
+                  118.9,
+                  52.3
+                ],
+                "baseArea": 221,
+                "artifactArea": 1047
+              },
+              {
+                "offsetMm": 13.76,
+                "iou": 0.009,
+                "bboxMm": [
+                  131.7,
+                  67.4,
+                  132.4,
+                  68.2
+                ],
+                "baseArea": 9,
+                "artifactArea": 676
+              },
+              {
+                "offsetMm": 12.11,
+                "iou": 0.007,
+                "bboxMm": [
+                  179,
+                  251,
+                  179.3,
+                  251
+                ],
+                "baseArea": 3,
+                "artifactArea": 386
+              },
+              {
+                "offsetMm": 6.61,
+                "iou": 0.072,
+                "bboxMm": [
+                  116.3,
+                  82,
+                  117.9,
+                  83.7
+                ],
+                "baseArea": 11,
+                "artifactArea": 361
+              },
+              {
+                "offsetMm": 6.1,
+                "iou": 1,
+                "bboxMm": [
+                  10,
+                  183.4,
+                  35.9,
+                  186.4
+                ],
+                "baseArea": 383,
+                "artifactArea": 1538
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-MIX-P90-ofd",
+      "sampleId": "mix",
+      "tier": "P90",
+      "format": "ofd",
+      "gate": true,
+      "note": "纵向页 90°",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": {
+        "index": 0,
+        "name": "封面",
+        "angle": 90
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 2,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 238,
+      "warnings": [
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 166,
+      "ofdPages": [
+        {
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "ofdIssues": [],
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1754,
+            "height": 1240,
+            "diffPixels": 37697,
+            "diffRatio": 0.01733227277743039,
+            "blobs": 57,
+            "matched": 38,
+            "maxOffsetMm": 8.623,
+            "p95OffsetMm": 0.758,
+            "medianOffsetMm": 0.284,
+            "offsetViolations": 0,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 12,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 145.118,
+            "minMatchIoU": 0.542,
+            "topOffsets": [],
+            "verdict": "unmatched"
+          },
+          {
+            "page": 2,
+            "width": 1754,
+            "height": 1240,
+            "diffPixels": 66388,
+            "diffRatio": 0.03052377974767352,
+            "blobs": 147,
+            "matched": 146,
+            "maxOffsetMm": 0.671,
+            "p95OffsetMm": 0.625,
+            "medianOffsetMm": 0.405,
+            "offsetViolations": 0,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 0,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 0,
+            "minMatchIoU": 0,
+            "topOffsets": [],
+            "verdict": "clean"
+          },
+          {
+            "page": 3,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 19597,
+            "diffRatio": 0.00901028064883952,
+            "blobs": 37,
+            "matched": 14,
+            "maxOffsetMm": 13.3,
+            "p95OffsetMm": 13.3,
+            "medianOffsetMm": 0.064,
+            "offsetViolations": 2,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 21,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 130.15,
+            "minMatchIoU": 0.007,
+            "topOffsets": [
+              {
+                "offsetMm": 12.11,
+                "iou": 0.007,
+                "bboxMm": [
+                  179,
+                  251,
+                  179.3,
+                  251
+                ],
+                "baseArea": 3,
+                "artifactArea": 386
+              },
+              {
+                "offsetMm": 6.1,
+                "iou": 1,
+                "bboxMm": [
+                  10,
+                  183.4,
+                  35.9,
+                  186.4
+                ],
+                "baseArea": 383,
+                "artifactArea": 1538
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "MISSING_GLYPH"
+    },
+    {
+      "caseId": "EXP-MIX-P270-pdf",
+      "sampleId": "mix",
+      "tier": "P270",
+      "format": "pdf",
+      "gate": false,
+      "note": "纵向页 270°",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": {
+        "index": 0,
+        "name": "封面",
+        "angle": 270
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 2,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 188,
+      "warnings": [
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "direct": {
+        "byteSize": 72661,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 297,
+            "heightMm": 210,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 297,
+            "heightMm": 210,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 357,
+            "items": 29,
+            "dominantTransform": "r270",
+            "footers": [
+              "第 1 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 553,
+            "items": 124,
+            "dominantTransform": "h",
+            "footers": [
+              "第 2 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 3,
+            "chars": 375,
+            "items": 17,
+            "dominantTransform": "h",
+            "footers": [
+              "第 3 页 / 共 3 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 297,
+            "heightMm": 209.9,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 297,
+            "heightMm": 209.9,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 23,
+            "dominantTransform": "r270"
+          },
+          {
+            "page": 2,
+            "items": 125,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 3,
+            "items": 17,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1754,
+            "height": 1240,
+            "diffPixels": 37514,
+            "diffRatio": 0.0172481332990032,
+            "blobs": 61,
+            "matched": 44,
+            "maxOffsetMm": 5.919,
+            "p95OffsetMm": 0.731,
+            "medianOffsetMm": 0.213,
+            "offsetViolations": 0,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 11,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 145.261,
+            "minMatchIoU": 0.711,
+            "topOffsets": [],
+            "verdict": "unmatched"
+          },
+          {
+            "page": 2,
+            "width": 1754,
+            "height": 1240,
+            "diffPixels": 66471,
+            "diffRatio": 0.03056194136903667,
+            "blobs": 147,
+            "matched": 146,
+            "maxOffsetMm": 1.122,
+            "p95OffsetMm": 0.628,
+            "medianOffsetMm": 0.407,
+            "offsetViolations": 0,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 0,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 0,
+            "minMatchIoU": 0,
+            "topOffsets": [],
+            "verdict": "clean"
+          },
+          {
+            "page": 3,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 30055,
+            "diffRatio": 0.013818644940596609,
+            "blobs": 78,
+            "matched": 42,
+            "maxOffsetMm": 14.731,
+            "p95OffsetMm": 13.365,
+            "medianOffsetMm": 0.296,
+            "offsetViolations": 6,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 27,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 178.15,
+            "minMatchIoU": 0.007,
+            "topOffsets": [
+              {
+                "offsetMm": 14.73,
+                "iou": 0.262,
+                "bboxMm": [
+                  107.9,
+                  49.6,
+                  118.9,
+                  52.3
+                ],
+                "baseArea": 221,
+                "artifactArea": 1047
+              },
+              {
+                "offsetMm": 13.76,
+                "iou": 0.009,
+                "bboxMm": [
+                  131.7,
+                  67.4,
+                  132.4,
+                  68.2
+                ],
+                "baseArea": 9,
+                "artifactArea": 676
+              },
+              {
+                "offsetMm": 12.11,
+                "iou": 0.007,
+                "bboxMm": [
+                  179,
+                  251,
+                  179.3,
+                  251
+                ],
+                "baseArea": 3,
+                "artifactArea": 386
+              },
+              {
+                "offsetMm": 6.61,
+                "iou": 0.072,
+                "bboxMm": [
+                  116.3,
+                  82,
+                  117.9,
+                  83.7
+                ],
+                "baseArea": 11,
+                "artifactArea": 361
+              },
+              {
+                "offsetMm": 6.1,
+                "iou": 1,
+                "bboxMm": [
+                  10,
+                  183.4,
+                  35.9,
+                  186.4
+                ],
+                "baseArea": 383,
+                "artifactArea": 1538
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-MIX-P270-ofd",
+      "sampleId": "mix",
+      "tier": "P270",
+      "format": "ofd",
+      "gate": false,
+      "note": "纵向页 270°",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": {
+        "index": 0,
+        "name": "封面",
+        "angle": 270
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 2,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 235,
+      "warnings": [
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 166,
+      "ofdPages": [
+        {
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "ofdIssues": [],
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1754,
+            "height": 1240,
+            "diffPixels": 36154,
+            "diffRatio": 0.016622834442932284,
+            "blobs": 51,
+            "matched": 32,
+            "maxOffsetMm": 5.938,
+            "p95OffsetMm": 0.732,
+            "medianOffsetMm": 0.296,
+            "offsetViolations": 0,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 12,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 145.462,
+            "minMatchIoU": 0.765,
+            "topOffsets": [],
+            "verdict": "unmatched"
+          },
+          {
+            "page": 2,
+            "width": 1754,
+            "height": 1240,
+            "diffPixels": 66388,
+            "diffRatio": 0.03052377974767352,
+            "blobs": 147,
+            "matched": 146,
+            "maxOffsetMm": 0.671,
+            "p95OffsetMm": 0.625,
+            "medianOffsetMm": 0.405,
+            "offsetViolations": 0,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 0,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 0,
+            "minMatchIoU": 0,
+            "topOffsets": [],
+            "verdict": "clean"
+          },
+          {
+            "page": 3,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 19597,
+            "diffRatio": 0.00901028064883952,
+            "blobs": 37,
+            "matched": 14,
+            "maxOffsetMm": 13.3,
+            "p95OffsetMm": 13.3,
+            "medianOffsetMm": 0.064,
+            "offsetViolations": 2,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 21,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 130.15,
+            "minMatchIoU": 0.007,
+            "topOffsets": [
+              {
+                "offsetMm": 12.11,
+                "iou": 0.007,
+                "bboxMm": [
+                  179,
+                  251,
+                  179.3,
+                  251
+                ],
+                "baseArea": 3,
+                "artifactArea": 386
+              },
+              {
+                "offsetMm": 6.1,
+                "iou": 1,
+                "bboxMm": [
+                  10,
+                  183.4,
+                  35.9,
+                  186.4
+                ],
+                "baseArea": 383,
+                "artifactArea": 1538
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "MISSING_GLYPH"
+    },
+    {
+      "caseId": "EXP-HEALTH-R0-pdf",
+      "sampleId": "health",
+      "tier": "R0",
+      "format": "pdf",
+      "gate": true,
+      "note": "基线 outputRotation=0",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": null,
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 192,
+      "warnings": [
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：²）"
+        },
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        }
+      ],
+      "direct": {
+        "byteSize": 46318,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 413,
+            "items": 46,
+            "dominantTransform": "h",
+            "footers": [
+              "第 1 页 / 共 2 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 357,
+            "items": 53,
+            "dominantTransform": "h",
+            "footers": [
+              "第 2 页 / 共 2 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 46,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 2,
+            "items": 54,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 57917,
+            "diffRatio": 0.026628995475778863,
+            "blobs": 78,
+            "matched": 49,
+            "maxOffsetMm": 14.627,
+            "p95OffsetMm": 6.523,
+            "medianOffsetMm": 0.832,
+            "offsetViolations": 6,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 26,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 390.881,
+            "minMatchIoU": 0.015,
+            "topOffsets": [
+              {
+                "offsetMm": 14.63,
+                "iou": 0.048,
+                "bboxMm": [
+                  155.1,
+                  69.1,
+                  157.1,
+                  71.6
+                ],
+                "baseArea": 28,
+                "artifactArea": 1313
+              },
+              {
+                "offsetMm": 7.42,
+                "iou": 0.196,
+                "bboxMm": [
+                  72.1,
+                  96.2,
+                  77.6,
+                  98.7
+                ],
+                "baseArea": 236,
+                "artifactArea": 994
+              },
+              {
+                "offsetMm": 6.52,
+                "iou": 0.4,
+                "bboxMm": [
+                  10,
+                  11.2,
+                  19.5,
+                  13.7
+                ],
+                "baseArea": 248,
+                "artifactArea": 873
+              },
+              {
+                "offsetMm": 6.46,
+                "iou": 0.364,
+                "bboxMm": [
+                  75.5,
+                  48.8,
+                  85.2,
+                  51.3
+                ],
+                "baseArea": 172,
+                "artifactArea": 952
+              },
+              {
+                "offsetMm": 5.4,
+                "iou": 0.05,
+                "bboxMm": [
+                  151,
+                  199.5,
+                  152.9,
+                  200.2
+                ],
+                "baseArea": 27,
+                "artifactArea": 553
+              }
+            ],
+            "verdict": "offsets"
+          },
+          {
+            "page": 2,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 78846,
+            "diffRatio": 0.03625170118071137,
+            "blobs": 84,
+            "matched": 39,
+            "maxOffsetMm": 8.027,
+            "p95OffsetMm": 6.523,
+            "medianOffsetMm": 0.898,
+            "offsetViolations": 2,
+            "wideBlobs": 0,
+            "missingRegions": 3,
+            "addedRegions": 40,
+            "missingAreaMm2": 559.11,
+            "addedAreaMm2": 319.196,
+            "minMatchIoU": 0.041,
+            "topOffsets": [
+              {
+                "offsetMm": 8.03,
+                "iou": 0.382,
+                "bboxMm": [
+                  16.6,
+                  161.9,
+                  26.2,
+                  164.6
+                ],
+                "baseArea": 252,
+                "artifactArea": 985
+              },
+              {
+                "offsetMm": 6.52,
+                "iou": 0.4,
+                "bboxMm": [
+                  10,
+                  11.2,
+                  19.5,
+                  13.7
+                ],
+                "baseArea": 248,
+                "artifactArea": 873
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "FONT_GLYPH_MISSING,FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-HEALTH-R0-ofd",
+      "sampleId": "health",
+      "tier": "R0",
+      "format": "ofd",
+      "gate": true,
+      "note": "基线 outputRotation=0",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": null,
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 227,
+      "warnings": [
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：²）"
+        },
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        },
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        }
+      ],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 101,
+      "ofdPages": [
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "ofdIssues": [],
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 57933,
+            "diffRatio": 0.02663635193290911,
+            "blobs": 78,
+            "matched": 49,
+            "maxOffsetMm": 14.671,
+            "p95OffsetMm": 6.525,
+            "medianOffsetMm": 0.804,
+            "offsetViolations": 6,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 26,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 390.594,
+            "minMatchIoU": 0.012,
+            "topOffsets": [
+              {
+                "offsetMm": 14.67,
+                "iou": 0.045,
+                "bboxMm": [
+                  155.1,
+                  69.1,
+                  157.1,
+                  71.6
+                ],
+                "baseArea": 30,
+                "artifactArea": 1313
+              },
+              {
+                "offsetMm": 7.42,
+                "iou": 0.196,
+                "bboxMm": [
+                  72.1,
+                  96.2,
+                  77.6,
+                  98.7
+                ],
+                "baseArea": 236,
+                "artifactArea": 994
+              },
+              {
+                "offsetMm": 6.53,
+                "iou": 0.4,
+                "bboxMm": [
+                  10,
+                  11.2,
+                  19.5,
+                  13.7
+                ],
+                "baseArea": 248,
+                "artifactArea": 877
+              },
+              {
+                "offsetMm": 6.46,
+                "iou": 0.364,
+                "bboxMm": [
+                  75.5,
+                  48.8,
+                  85.2,
+                  51.3
+                ],
+                "baseArea": 172,
+                "artifactArea": 952
+              },
+              {
+                "offsetMm": 5.41,
+                "iou": 0.05,
+                "bboxMm": [
+                  151,
+                  199.5,
+                  152.9,
+                  200.2
+                ],
+                "baseArea": 27,
+                "artifactArea": 559
+              }
+            ],
+            "verdict": "offsets"
+          },
+          {
+            "page": 2,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 77890,
+            "diffRatio": 0.03581215286717917,
+            "blobs": 87,
+            "matched": 42,
+            "maxOffsetMm": 8.027,
+            "p95OffsetMm": 4.23,
+            "medianOffsetMm": 0.677,
+            "offsetViolations": 2,
+            "wideBlobs": 0,
+            "missingRegions": 3,
+            "addedRegions": 40,
+            "missingAreaMm2": 559.11,
+            "addedAreaMm2": 315.412,
+            "minMatchIoU": 0.041,
+            "topOffsets": [
+              {
+                "offsetMm": 8.03,
+                "iou": 0.382,
+                "bboxMm": [
+                  16.6,
+                  161.9,
+                  26.2,
+                  164.6
+                ],
+                "baseArea": 252,
+                "artifactArea": 985
+              },
+              {
+                "offsetMm": 6.53,
+                "iou": 0.4,
+                "bboxMm": [
+                  10,
+                  11.2,
+                  19.5,
+                  13.7
+                ],
+                "baseArea": 248,
+                "artifactArea": 877
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "MISSING_GLYPH,MISSING_GLYPH,MISSING_GLYPH"
+    },
+    {
+      "caseId": "EXP-HEALTH-P90-pdf",
+      "sampleId": "health",
+      "tier": "P90",
+      "format": "pdf",
+      "gate": true,
+      "note": "纵向页 90°",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": {
+        "index": 0,
+        "name": "封面与总检结论",
+        "angle": 90
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 161,
+      "warnings": [
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：²）"
+        },
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        }
+      ],
+      "direct": {
+        "byteSize": 46374,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 297,
+            "heightMm": 210,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 413,
+            "items": 46,
+            "dominantTransform": "r90",
+            "footers": [
+              "第 1 页 / 共 2 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 357,
+            "items": 53,
+            "dominantTransform": "h",
+            "footers": [
+              "第 2 页 / 共 2 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 297,
+            "heightMm": 209.9,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 44,
+            "dominantTransform": "r90"
+          },
+          {
+            "page": 2,
+            "items": 54,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1754,
+            "height": 1240,
+            "diffPixels": 58903,
+            "diffRatio": 0.02708233714643028,
+            "blobs": 77,
+            "matched": 68,
+            "maxOffsetMm": 0.841,
+            "p95OffsetMm": 0.649,
+            "medianOffsetMm": 0.406,
+            "offsetViolations": 0,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 6,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 76.702,
+            "minMatchIoU": 0.7,
+            "topOffsets": [],
+            "verdict": "unmatched"
+          },
+          {
+            "page": 2,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 78846,
+            "diffRatio": 0.03625170118071137,
+            "blobs": 84,
+            "matched": 39,
+            "maxOffsetMm": 8.027,
+            "p95OffsetMm": 6.523,
+            "medianOffsetMm": 0.898,
+            "offsetViolations": 2,
+            "wideBlobs": 0,
+            "missingRegions": 3,
+            "addedRegions": 40,
+            "missingAreaMm2": 559.11,
+            "addedAreaMm2": 319.196,
+            "minMatchIoU": 0.041,
+            "topOffsets": [
+              {
+                "offsetMm": 8.03,
+                "iou": 0.382,
+                "bboxMm": [
+                  16.6,
+                  161.9,
+                  26.2,
+                  164.6
+                ],
+                "baseArea": 252,
+                "artifactArea": 985
+              },
+              {
+                "offsetMm": 6.52,
+                "iou": 0.4,
+                "bboxMm": [
+                  10,
+                  11.2,
+                  19.5,
+                  13.7
+                ],
+                "baseArea": 248,
+                "artifactArea": 873
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "FONT_GLYPH_MISSING,FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-HEALTH-P90-ofd",
+      "sampleId": "health",
+      "tier": "P90",
+      "format": "ofd",
+      "gate": true,
+      "note": "纵向页 90°",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": {
+        "index": 0,
+        "name": "封面与总检结论",
+        "angle": 90
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 219,
+      "warnings": [
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：²）"
+        },
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        },
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        }
+      ],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 101,
+      "ofdPages": [
+        {
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "ofdIssues": [],
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1754,
+            "height": 1240,
+            "diffPixels": 58902,
+            "diffRatio": 0.02708187736785964,
+            "blobs": 77,
+            "matched": 68,
+            "maxOffsetMm": 0.844,
+            "p95OffsetMm": 0.645,
+            "medianOffsetMm": 0.406,
+            "offsetViolations": 0,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 6,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 76.674,
+            "minMatchIoU": 0.7,
+            "topOffsets": [],
+            "verdict": "unmatched"
+          },
+          {
+            "page": 2,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 77890,
+            "diffRatio": 0.03581215286717917,
+            "blobs": 87,
+            "matched": 42,
+            "maxOffsetMm": 8.027,
+            "p95OffsetMm": 4.23,
+            "medianOffsetMm": 0.677,
+            "offsetViolations": 2,
+            "wideBlobs": 0,
+            "missingRegions": 3,
+            "addedRegions": 40,
+            "missingAreaMm2": 559.11,
+            "addedAreaMm2": 315.412,
+            "minMatchIoU": 0.041,
+            "topOffsets": [
+              {
+                "offsetMm": 8.03,
+                "iou": 0.382,
+                "bboxMm": [
+                  16.6,
+                  161.9,
+                  26.2,
+                  164.6
+                ],
+                "baseArea": 252,
+                "artifactArea": 985
+              },
+              {
+                "offsetMm": 6.53,
+                "iou": 0.4,
+                "bboxMm": [
+                  10,
+                  11.2,
+                  19.5,
+                  13.7
+                ],
+                "baseArea": 248,
+                "artifactArea": 877
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "MISSING_GLYPH,MISSING_GLYPH,MISSING_GLYPH"
+    },
+    {
+      "caseId": "EXP-HEALTH-P270-pdf",
+      "sampleId": "health",
+      "tier": "P270",
+      "format": "pdf",
+      "gate": false,
+      "note": "纵向页 270°",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": {
+        "index": 0,
+        "name": "封面与总检结论",
+        "angle": 270
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 157,
+      "warnings": [
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：²）"
+        },
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        }
+      ],
+      "direct": {
+        "byteSize": 46370,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 297,
+            "heightMm": 210,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 413,
+            "items": 46,
+            "dominantTransform": "r270",
+            "footers": [
+              "第 1 页 / 共 2 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 357,
+            "items": 53,
+            "dominantTransform": "h",
+            "footers": [
+              "第 2 页 / 共 2 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 297,
+            "heightMm": 209.9,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 44,
+            "dominantTransform": "r270"
+          },
+          {
+            "page": 2,
+            "items": 54,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1754,
+            "height": 1240,
+            "diffPixels": 55231,
+            "diffRatio": 0.025394030235038806,
+            "blobs": 79,
+            "matched": 70,
+            "maxOffsetMm": 0.847,
+            "p95OffsetMm": 0.651,
+            "medianOffsetMm": 0.313,
+            "offsetViolations": 0,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 6,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 76.788,
+            "minMatchIoU": 0.674,
+            "topOffsets": [],
+            "verdict": "unmatched"
+          },
+          {
+            "page": 2,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 78846,
+            "diffRatio": 0.03625170118071137,
+            "blobs": 84,
+            "matched": 39,
+            "maxOffsetMm": 8.027,
+            "p95OffsetMm": 6.523,
+            "medianOffsetMm": 0.898,
+            "offsetViolations": 2,
+            "wideBlobs": 0,
+            "missingRegions": 3,
+            "addedRegions": 40,
+            "missingAreaMm2": 559.11,
+            "addedAreaMm2": 319.196,
+            "minMatchIoU": 0.041,
+            "topOffsets": [
+              {
+                "offsetMm": 8.03,
+                "iou": 0.382,
+                "bboxMm": [
+                  16.6,
+                  161.9,
+                  26.2,
+                  164.6
+                ],
+                "baseArea": 252,
+                "artifactArea": 985
+              },
+              {
+                "offsetMm": 6.52,
+                "iou": 0.4,
+                "bboxMm": [
+                  10,
+                  11.2,
+                  19.5,
+                  13.7
+                ],
+                "baseArea": 248,
+                "artifactArea": 873
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "FONT_GLYPH_MISSING,FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-HEALTH-P270-ofd",
+      "sampleId": "health",
+      "tier": "P270",
+      "format": "ofd",
+      "gate": false,
+      "note": "纵向页 270°",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": {
+        "index": 0,
+        "name": "封面与总检结论",
+        "angle": 270
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 224,
+      "warnings": [
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：²）"
+        },
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        },
+        {
+          "code": "MISSING_GLYPH",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：↑）"
+        }
+      ],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 101,
+      "ofdPages": [
+        {
+          "widthMm": 297,
+          "heightMm": 210
+        },
+        {
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "ofdIssues": [],
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "offsets",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1754,
+            "height": 1240,
+            "diffPixels": 55211,
+            "diffRatio": 0.025384834663625996,
+            "blobs": 81,
+            "matched": 72,
+            "maxOffsetMm": 0.847,
+            "p95OffsetMm": 0.651,
+            "medianOffsetMm": 0.313,
+            "offsetViolations": 0,
+            "wideBlobs": 0,
+            "missingRegions": 0,
+            "addedRegions": 6,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 76.731,
+            "minMatchIoU": 0.674,
+            "topOffsets": [],
+            "verdict": "unmatched"
+          },
+          {
+            "page": 2,
+            "width": 1240,
+            "height": 1754,
+            "diffPixels": 77890,
+            "diffRatio": 0.03581215286717917,
+            "blobs": 87,
+            "matched": 42,
+            "maxOffsetMm": 8.027,
+            "p95OffsetMm": 4.23,
+            "medianOffsetMm": 0.677,
+            "offsetViolations": 2,
+            "wideBlobs": 0,
+            "missingRegions": 3,
+            "addedRegions": 40,
+            "missingAreaMm2": 559.11,
+            "addedAreaMm2": 315.412,
+            "minMatchIoU": 0.041,
+            "topOffsets": [
+              {
+                "offsetMm": 8.03,
+                "iou": 0.382,
+                "bboxMm": [
+                  16.6,
+                  161.9,
+                  26.2,
+                  164.6
+                ],
+                "baseArea": 252,
+                "artifactArea": 985
+              },
+              {
+                "offsetMm": 6.53,
+                "iou": 0.4,
+                "bboxMm": [
+                  10,
+                  11.2,
+                  19.5,
+                  13.7
+                ],
+                "baseArea": 248,
+                "artifactArea": 877
+              }
+            ],
+            "verdict": "offsets"
+          }
+        ]
+      },
+      "warningNote": "MISSING_GLYPH,MISSING_GLYPH,MISSING_GLYPH"
+    },
+    {
+      "caseId": "EXP-CONT-R0-pdf",
+      "sampleId": "cont",
+      "tier": "R0",
+      "format": "pdf",
+      "gate": false,
+      "note": "基线 outputRotation=0",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": null,
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 241,
+          "heightMm": 139.7
+        },
+        {
+          "page": 2,
+          "widthMm": 241,
+          "heightMm": 139.7
+        },
+        {
+          "page": 3,
+          "widthMm": 241,
+          "heightMm": 139.7
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 145,
+      "warnings": [],
+      "direct": {
+        "byteSize": 25934,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 241,
+            "heightMm": 139.7,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 241,
+            "heightMm": 139.7,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 241,
+            "heightMm": 139.7,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 81,
+            "items": 14,
+            "dominantTransform": "h",
+            "footers": [
+              "第 1 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 49,
+            "items": 14,
+            "dominantTransform": "h",
+            "footers": [
+              "第 2 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 3,
+            "chars": 116,
+            "items": 13,
+            "dominantTransform": "h",
+            "footers": [
+              "第 3 页 / 共 3 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 241,
+            "heightMm": 139.7,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 241,
+            "heightMm": 139.7,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 241,
+            "heightMm": 139.7,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 14,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 2,
+            "items": 14,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 3,
+            "items": 13,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "clean",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1423,
+            "height": 825,
+            "diffPixels": 22233,
+            "diffRatio": 0.018938222704912796,
+            "blobs": 24,
+            "matched": 24,
+            "maxOffsetMm": 0.416,
+            "p95OffsetMm": 0.401,
+            "medianOffsetMm": 0.255,
+            "offsetViolations": 0,
+            "wideBlobs": 2,
+            "missingRegions": 0,
+            "addedRegions": 0,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 0,
+            "minMatchIoU": 0.667,
+            "topOffsets": [],
+            "verdict": "clean"
+          },
+          {
+            "page": 2,
+            "width": 1423,
+            "height": 825,
+            "diffPixels": 22828,
+            "diffRatio": 0.019445047807662003,
+            "blobs": 17,
+            "matched": 17,
+            "maxOffsetMm": 1.736,
+            "p95OffsetMm": 1.736,
+            "medianOffsetMm": 0.402,
+            "offsetViolations": 0,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 0,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 0,
+            "minMatchIoU": 0.733,
+            "topOffsets": [],
+            "verdict": "clean"
+          },
+          {
+            "page": 3,
+            "width": 1423,
+            "height": 825,
+            "diffPixels": 20143,
+            "diffRatio": 0.017157946293575248,
+            "blobs": 23,
+            "matched": 22,
+            "maxOffsetMm": 0.401,
+            "p95OffsetMm": 0.401,
+            "medianOffsetMm": 0.25,
+            "offsetViolations": 0,
+            "wideBlobs": 2,
+            "missingRegions": 0,
+            "addedRegions": 0,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 0,
+            "minMatchIoU": 0.333,
+            "topOffsets": [],
+            "verdict": "clean"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "EXP-CONT-R0-ofd",
+      "sampleId": "cont",
+      "tier": "R0",
+      "format": "ofd",
+      "gate": false,
+      "note": "基线 outputRotation=0",
+      "layoutMode": "crop",
+      "checks": null,
+      "rotPage": null,
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 241,
+          "heightMm": 139.7
+        },
+        {
+          "page": 2,
+          "widthMm": 241,
+          "heightMm": 139.7
+        },
+        {
+          "page": 3,
+          "widthMm": 241,
+          "heightMm": 139.7
+        }
+      ],
+      "tilePlan": null,
+      "elapsedMs": 218,
+      "warnings": [],
+      "ofdAuditOk": true,
+      "ofdTextObjects": 36,
+      "ofdPages": [
+        {
+          "widthMm": 241,
+          "heightMm": 139.7
+        },
+        {
+          "widthMm": 241,
+          "heightMm": 139.7
+        },
+        {
+          "widthMm": 241,
+          "heightMm": 139.7
+        }
+      ],
+      "ofdIssues": [],
+      "a7": {
+        "status": "appendix",
+        "dpi": 150,
+        "noiseFloorMm2": 0.5,
+        "offsetLimitMm": 5,
+        "verdict": "clean",
+        "pages": [
+          {
+            "page": 1,
+            "width": 1423,
+            "height": 825,
+            "diffPixels": 22870,
+            "diffRatio": 0.019480823697267828,
+            "blobs": 25,
+            "matched": 25,
+            "maxOffsetMm": 0.416,
+            "p95OffsetMm": 0.401,
+            "medianOffsetMm": 0.253,
+            "offsetViolations": 0,
+            "wideBlobs": 2,
+            "missingRegions": 0,
+            "addedRegions": 0,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 0,
+            "minMatchIoU": 0.667,
+            "topOffsets": [],
+            "verdict": "clean"
+          },
+          {
+            "page": 2,
+            "width": 1423,
+            "height": 825,
+            "diffPixels": 22834,
+            "diffRatio": 0.019450158649034262,
+            "blobs": 17,
+            "matched": 17,
+            "maxOffsetMm": 1.744,
+            "p95OffsetMm": 1.744,
+            "medianOffsetMm": 0.401,
+            "offsetViolations": 0,
+            "wideBlobs": 1,
+            "missingRegions": 0,
+            "addedRegions": 0,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 0,
+            "minMatchIoU": 0.733,
+            "topOffsets": [],
+            "verdict": "clean"
+          },
+          {
+            "page": 3,
+            "width": 1423,
+            "height": 825,
+            "diffPixels": 20125,
+            "diffRatio": 0.017142613769458463,
+            "blobs": 23,
+            "matched": 22,
+            "maxOffsetMm": 0.401,
+            "p95OffsetMm": 0.401,
+            "medianOffsetMm": 0.251,
+            "offsetViolations": 0,
+            "wideBlobs": 2,
+            "missingRegions": 0,
+            "addedRegions": 0,
+            "missingAreaMm2": 0,
+            "addedAreaMm2": 0,
+            "minMatchIoU": 0.333,
+            "topOffsets": [],
+            "verdict": "clean"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "EXP-TILE-R0-pdf",
+      "sampleId": "tile",
+      "tier": "R0",
+      "format": "pdf",
+      "gate": false,
+      "note": "基线 outputRotation=0",
+      "layoutMode": "a4-tile",
+      "checks": [
+        "A1",
+        "A2",
+        "A5"
+      ],
+      "rotPage": null,
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": {
+        "perSheet": 1,
+        "sheetCount": 3,
+        "sheetSizes": [
+          {
+            "page": 1,
+            "widthMm": 210,
+            "heightMm": 297
+          },
+          {
+            "page": 2,
+            "widthMm": 210,
+            "heightMm": 297
+          },
+          {
+            "page": 3,
+            "widthMm": 210,
+            "heightMm": 297
+          }
+        ]
+      },
+      "elapsedMs": 192,
+      "warnings": [
+        {
+          "code": "MIXED_PAGE_SIZES_TILED",
+          "detail": "a4-tile 拼版遇到不同尺寸页面，将按各页最大尺寸统一排布"
+        },
+        {
+          "code": "PAGE_EXCEEDS_A4",
+          "detail": "单页尺寸（297.0×297.0mm）超出 A4 可用区，已按 64.0% 等比缩放"
+        },
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "direct": {
+        "byteSize": 73944,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 357,
+            "items": 29,
+            "dominantTransform": "h",
+            "footers": [
+              "第 1 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 553,
+            "items": 124,
+            "dominantTransform": "h",
+            "footers": [
+              "第 2 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 3,
+            "chars": 375,
+            "items": 17,
+            "dominantTransform": "h",
+            "footers": [
+              "第 3 页 / 共 3 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 297,
+            "heightMm": 209.9,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 29,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 2,
+            "items": 125,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 3,
+            "items": 17,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "warningNote": "MIXED_PAGE_SIZES_TILED,PAGE_EXCEEDS_A4,FONT_GLYPH_MISSING"
+    },
+    {
+      "caseId": "EXP-TILE-L90-pdf",
+      "sampleId": "tile",
+      "tier": "L90",
+      "format": "pdf",
+      "gate": false,
+      "note": "横向页 90°",
+      "layoutMode": "a4-tile",
+      "checks": [
+        "A1",
+        "A2",
+        "A5"
+      ],
+      "rotPage": {
+        "index": 1,
+        "name": "明细",
+        "angle": 90
+      },
+      "expectedSizes": [
+        {
+          "page": 1,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 2,
+          "widthMm": 210,
+          "heightMm": 297
+        },
+        {
+          "page": 3,
+          "widthMm": 210,
+          "heightMm": 297
+        }
+      ],
+      "tilePlan": {
+        "perSheet": 1,
+        "sheetCount": 3,
+        "sheetSizes": [
+          {
+            "page": 1,
+            "widthMm": 210,
+            "heightMm": 297
+          },
+          {
+            "page": 2,
+            "widthMm": 210,
+            "heightMm": 297
+          },
+          {
+            "page": 3,
+            "widthMm": 210,
+            "heightMm": 297
+          }
+        ]
+      },
+      "elapsedMs": 178,
+      "warnings": [
+        {
+          "code": "PAGE_EXCEEDS_A4",
+          "detail": "单页尺寸（210.0×297.0mm）超出 A4 可用区，已按 90.5% 等比缩放"
+        },
+        {
+          "code": "FONT_GLYPH_MISSING",
+          "detail": "字体「ZCOOL KuaiLe」缺少字形（1 个字符，如：φ）"
+        }
+      ],
+      "direct": {
+        "byteSize": 73704,
+        "header": "%PDF-1.7",
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 210,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "chars": 357,
+            "items": 29,
+            "dominantTransform": "h",
+            "footers": [
+              "第 1 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 2,
+            "chars": 553,
+            "items": 124,
+            "dominantTransform": "r90",
+            "footers": [
+              "第 2 页 / 共 3 页"
+            ]
+          },
+          {
+            "page": 3,
+            "chars": 375,
+            "items": 17,
+            "dominantTransform": "h",
+            "footers": [
+              "第 3 页 / 共 3 页"
+            ]
+          }
+        ]
+      },
+      "print": {
+        "pages": [
+          {
+            "index": 1,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 2,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          },
+          {
+            "index": 3,
+            "widthMm": 209.9,
+            "heightMm": 297,
+            "rotateNode": "(none)"
+          }
+        ],
+        "texts": [
+          {
+            "page": 1,
+            "items": 29,
+            "dominantTransform": "h"
+          },
+          {
+            "page": 2,
+            "items": 125,
+            "dominantTransform": "r90"
+          },
+          {
+            "page": 3,
+            "items": 17,
+            "dominantTransform": "h"
+          }
+        ]
+      },
+      "warningNote": "PAGE_EXCEEDS_A4,FONT_GLYPH_MISSING"
+    }
+  ],
+  "problems": [],
+  "uncovered": [
+    "服务端 PDF（render 微服务）未纳入本 harness，属 L5 三端对照",
+    "客户端静默打印未纳入本 harness，属 L5 三端对照",
+    "OFD 文字旋转方向未做与浏览器打印的 transform 对照（OFD @Transform 语义不同，判据 A3/A4 不硬套）"
+  ]
+}

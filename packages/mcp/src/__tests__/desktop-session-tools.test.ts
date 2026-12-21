@@ -120,6 +120,33 @@ describe('模板会话工具 print_list_open_templates', () => {
     expect(text).toContain('会话不存在')
     expect(text).not.toContain('stack leak')
   })
+
+  it('refresh 默认开启：调用 refreshSessions 并返回刷新结果', async () => {
+    const refreshed = [session({ sessionId: 'refresh1', templateName: '新模板' })]
+    const refreshSessions = vi.fn(async () => refreshed)
+    const tools = createTemplateSessionTools(makeBridge([session({ templateName: '旧模板' })], { refreshSessions }))
+    const t = tools.find(x => x.name === 'print_list_open_templates')!
+    const r = await t.handler({})
+    expect(refreshSessions).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(firstText(r)).sessions[0].templateName).toBe('新模板')
+  })
+
+  it('refresh:false 时不刷新', async () => {
+    const refreshSessions = vi.fn(async () => [])
+    const tools = createTemplateSessionTools(makeBridge([session()], { refreshSessions }))
+    const t = tools.find(x => x.name === 'print_list_open_templates')!
+    await t.handler({ refresh: false })
+    expect(refreshSessions).not.toHaveBeenCalled()
+  })
+
+  it('刷新抛错时回退 listSessions', async () => {
+    const refreshSessions = vi.fn(async () => { throw new Error('boom') })
+    const tools = createTemplateSessionTools(makeBridge([session({ templateName: '旧模板' })], { refreshSessions }))
+    const t = tools.find(x => x.name === 'print_list_open_templates')!
+    const r = await t.handler({})
+    expect(r.isError).toBeFalsy()
+    expect(JSON.parse(firstText(r)).sessions[0].templateName).toBe('旧模板')
+  })
 })
 
 describe('模板会话工具 print_apply_open_template', () => {
@@ -267,6 +294,33 @@ describe('模板会话性能工具', () => {
     const applied = (apply.mock.calls[0] as unknown[] | undefined)?.[0] as
       { templateJson: typeof validTemplate } | undefined
     expect(applied?.templateJson.elements[0]!.options.formatter).toBe('销售出库单')
+  })
+
+  it('Patch 支持按路径寻址的嵌套操作（多单元格同 ID 场景）', async () => {
+    const nestedTemplate = {
+      ...validTemplate,
+      elements: [{ id: 'tb', type: 'table', printElementType: { type: 'table' }, options: {
+        left: 10, top: 10, width: 100, height: 20, tableColWidths: [50, 50],
+        tableRows: [{ id: 'r', type: 'data', height: 10, cells: [
+          { id: 'c0', formatter: '', children: [{ id: 'dup', type: 'text', printElementType: { type: 'text' }, options: { left: 0, top: 0, width: 10, height: 5, formatter: '第一格' } }] },
+          { id: 'c1', formatter: '', children: [{ id: 'dup', type: 'text', printElementType: { type: 'text' }, options: { left: 0, top: 0, width: 10, height: 5, formatter: '第二格' } }] },
+        ] }],
+      } }],
+    }
+    const apply = vi.fn(async () => ({ revision: 'rev-2', templateJson: nestedTemplate, warnings: [] }))
+    const bridge = makeBridge([target], { applyTemplate: apply })
+    bridge.getTemplate = async () => ({ session: target, revision: 'rev-1', templateJson: nestedTemplate, fields: [] })
+    const tools = createTemplateSessionTools(bridge)
+    const patch = tools.find(x => x.name === 'print_patch_open_template')!
+    const result = await patch.handler({
+      baseRevision: 'rev-1', reason: '按路径改嵌套节点',
+      operations: [{ op: 'updateElementAtPath', path: 'tb/cell:0:1/children:dup', changes: { formatter: '改后' } }],
+    })
+    expect(result.isError).toBeFalsy()
+    const applied = (apply.mock.calls[0] as unknown[] | undefined)?.[0] as
+      { templateJson: typeof nestedTemplate } | undefined
+    expect(applied?.templateJson.elements[0].options.tableRows[0].cells[1].children[0].options.formatter).toBe('改后')
+    expect(applied?.templateJson.elements[0].options.tableRows[0].cells[0].children[0].options.formatter).toBe('第一格')
   })
 
   it('Patch 在快照 revision 陈旧或操作失败时不写回', async () => {

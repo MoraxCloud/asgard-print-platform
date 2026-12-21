@@ -2,12 +2,14 @@ import { pxToMm } from './units.js'
 import type { RawMeasurement } from './types.js'
 import type { MeasuredElement, TemplateData } from '../render/types.js'
 import { resolveFlowLayoutMode } from '../render/flow-list.js'
+import { resolveDivPaginationMode } from '../render/html-container.js'
 
-/** 是否 dynamic 模式的流式列表：逐行高度写入 measuredFlowRowHeights，不占用表格通道 */
-function isDynamicFlowList(element: { type?: string; printElementType?: { type?: string }; options?: Record<string, any> } | undefined): boolean {
+/** 是否 dynamic 模式的流式列表或顶层动态 div：逐行高度写入 measuredFlowRowHeights，不占用表格通道 */
+function isDynamicFlowAnchor(element: { type?: string; printElementType?: { type?: string }; options?: Record<string, any> } | undefined): boolean {
   const type = element?.type ?? element?.printElementType?.type
-  if (type !== 'flowList') return false
-  return resolveFlowLayoutMode(element?.options?.flowLayoutMode) === 'dynamic'
+  if (type === 'flowList') return resolveFlowLayoutMode(element?.options?.flowLayoutMode) === 'dynamic'
+  if (type === 'div') return resolveDivPaginationMode(element?.options?.paginationMode) === 'dynamic'
+  return false
 }
 
 /**
@@ -25,7 +27,7 @@ export function normalizeMeasurements(
     const element = index.get(item.id)
     const repeatCount: number = element?.options?._repeatHeaderCount ?? 0
     const rowHeights = item.rowHeightsPx?.map(pxToMm)
-    const dynamicFlow = isDynamicFlowList(element)
+    const dynamicFlow = isDynamicFlowAnchor(element)
     measured.set(item.id, {
       id: item.id,
       measuredHeight: pxToMm(item.heightPx),

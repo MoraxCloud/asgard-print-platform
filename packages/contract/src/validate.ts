@@ -1,6 +1,12 @@
 import { z } from 'zod'
 import type { TemplateData, MultiPageTemplateData } from '@worm-print-platform/core/designer'
 import { getElementPluginKinds, getElementPluginById, getExportPluginById } from '@worm-print-platform/core/designer'
+import {
+  canPlaceContainerChild, forEachNestedElement, getAllowedChildTypes, getAncestorContainerTypes,
+  MAX_TABLE_CELL_DIV_DEPTH,
+  resolveElementPath, resolveElementPathAddress,
+  type ContainerHost, type ElementPath, type ElementPathStep, type TemplateInput,
+} from '@worm-print-platform/core'
 import type { OptionIssue } from './units.js'
 import { DEPRECATED_OPTION_KEYS, FORBIDDEN_OPTION_KEYS } from './option-meta.js'
 import {
@@ -226,6 +232,144 @@ function scanPluginDeclarations(list: readonly PluginDeclaration[], issues: Opti
   }
 }
 
+/**
+ * ElementPath → 可读路径，沿用 joinPath 的 `[i]` / `.key` 规则：
+ * `l1.children[t1]`、`tb.tableRows[0].cells[1].children[x]`。
+ */
+function formatElementPath(path: ElementPath): string {
+  let out = path.rootId
+  for (const step of path.steps) {
+    out += step.relation === 'cell'
+      ? `.tableRows[${step.row}].cells[${step.column}]`
+      : `.${step.relation}[${step.id}]`
+  }
+  return out
+}
+
+/** 解析元素所在容器宿主（tableCell / div / cell）；顶层元素返回 undefined */
+function nestedHost(template: TemplateInput, path: ElementPath): ContainerHost | undefined {
+  const steps = path.steps
+  const last = steps[steps.length - 1]
+  if (!last || last.relation !== 'children') return undefined
+  const prev = steps.length >= 2 ? steps[steps.length - 2] : undefined
+  if (prev?.relation === 'cell') return 'tableCell'
+  const parent = resolveElementPath(template, { rootId: path.rootId, steps: steps.slice(0, -1) })
+  const parentType = parent?.type ?? parent?.printElementType?.type
+  if (parentType === 'div') return 'div'
+  if (parentType === 'cell') return 'cell'
+  return undefined
+}
+
+/** 沿路径取表格行与单元格：仅对「单元格的直接子元素」有效 */
+function tableCellAt(
+  template: TemplateInput,
+  path: ElementPath,
+): { row: Record<string, unknown>; cell: Record<string, unknown> } | undefined {
+  const steps = path.steps
+  if (steps.length < 2) return undefined
+  const cellStep = steps[steps.length - 2]
+  if (cellStep.relation !== 'cell') return undefined
+  const table = resolveElementPath(template, { rootId: path.rootId, steps: steps.slice(0, -2) })
+  const rows = (table?.options as Record<string, unknown> | undefined)?.tableRows
+  const row = Array.isArray(rows) ? rows[cellStep.row] as Record<string, unknown> | undefined : undefined
+  const cells = row?.cells
+  const cell = Array.isArray(cells) ? cells[cellStep.column] as Record<string, unknown> | undefined : undefined
+  return row && cell ? { row, cell } : undefined
+}
+
+const REMOVED_ELEMENT_TYPES = new Set(['layoutContainer', 'loopContainer', 'recordList', 'htmlDiv'])
+
+function isInHeaderOrFooterZone(template: TemplateInput, rootId: string): boolean {
+  const pages = 'pages' in template ? template.pages : [template]
+  for (const page of pages) {
+    if ((page.header?.elements ?? []).some(e => e.id === rootId)) return true
+    if ((page.footer?.elements ?? []).some(e => e.id === rootId)) return true
+  }
+  return false
+}
+
+/**
+ * 嵌套容器语义（结构 schema 管不到的跨字段规则）：宿主白名单、容器组合与深度、
+ * 嵌套元素不支持的顶层属性、容器自身字段、表格单元格专项。
+ */
+function validateContainerSemantics(template: TemplateInput, issues: OptionIssue[]): void {
+  forEachNestedElement(template, (el, path) => {
+    const type = el.type ?? el.printElementType?.type
+    const label = formatElementPath(path)
+    const opts = el.options as Record<string, unknown>
+    // R10：递归校验同父 ID 唯一（只要求同父，不要求全局唯一；单元格可跨列复用 ID）
+    const address = resolveElementPathAddress(template, path)
+    if (address && el.id) {
+      const sameId = address.siblings.filter((s) => s.id === el.id)
+      if (sameId.length > 1 && sameId[0] === el) {
+        issues.push({ path: label, message: `[duplicate-id] 同一父容器内元素 ID 重复：${el.id}`, level: 'error' })
+      }
+    }
+    if (type && REMOVED_ELEMENT_TYPES.has(type)) {
+      issues.push({ path: label, message: `已移除的容器类型 ${type}，请改用布局容器（div）或区块（cell）`, level: 'error' })
+      return
+    }
+    if (opts.itemTemplate !== undefined) {
+      issues.push({ path: label, message: 'itemTemplate 已移除，循环改为在布局容器（div）上配置 dataSource', level: 'error' })
+    }
+    if (type !== 'div' && type !== 'cell' && Array.isArray(opts.children) && opts.children.length > 0) {
+      issues.push({ path: label, message: '只有布局容器（div）和区块（cell）可以拥有 children', level: 'error' })
+    }
+    if (type === 'div') {
+      const isDynamic = opts.paginationMode === 'dynamic'
+      const hasPlaceholders = (typeof opts.fixedColumns === 'number' && opts.fixedColumns > 0)
+        || (typeof opts.fixedRows === 'number' && opts.fixedRows > 0)
+      if (isDynamic && hasPlaceholders) {
+        issues.push({ path: label, message: '[div.placeholders-in-dynamic] 动态模式同时配置了固定列/行，固定占位将被忽略', level: 'warning' })
+      }
+      if (isDynamic && path.steps.length === 0 && isInHeaderOrFooterZone(template, path.rootId)) {
+        issues.push({ path: label, message: '[div.dynamic-in-zone] 页眉/页脚区不允许使用动态分页模式', level: 'error' })
+      }
+      if (isDynamic && path.steps.some(s => s.relation === 'cell')) {
+        issues.push({ path: label, message: '[div.dynamic-in-table-cell] 表格单元格内的布局容器不支持动态分页，将按 fixed 处理并裁剪', level: 'warning' })
+      }
+    }
+
+    const host = nestedHost(template, path)
+    if (!host) return
+    const ancestors = getAncestorContainerTypes(template, path)
+    if (!type || !getAllowedChildTypes(host).includes(type)) {
+      const code = host === 'div' ? 'div.invalid-child' : (host === 'cell' ? 'cell.container-child' : 'container.invalid-child')
+      issues.push({ path: label, message: `[${code}] 嵌套层级不允许元素类型 ${type ?? '（未声明）'}`, level: 'error' })
+    } else if (!canPlaceContainerChild(host, type, ancestors)) {
+      const code = type === 'div' ? 'div.depth-exceeded' : 'cell.depth-exceeded'
+      const ancestorDivCount = ancestors.filter(t => t === 'div').length
+      // 表格单元格内的第 3 层及更深 div 是存量结构：继续可用，只提示收敛，不阻断加载与出纸
+      const legacyTableCellDiv = type === 'div'
+        && ancestors.includes('table')
+        && ancestorDivCount >= MAX_TABLE_CELL_DIV_DEPTH
+      issues.push({
+        path: label,
+        message: legacyTableCellDiv
+          ? `[${code}] 表格单元格内新建仅允许 ${MAX_TABLE_CELL_DIV_DEPTH} 层布局容器；该模板为存量 ${ancestorDivCount + 1} 层结构，继续可用，建议后续收敛`
+          : `[${code}] 容器放置规则不满足（容器组合或深度超限）`,
+        level: legacyTableCellDiv ? 'warning' : 'error',
+      })
+    }
+    if (opts.fixed !== undefined || opts.groupId !== undefined || opts.repeatOnEveryPage !== undefined) {
+      issues.push({ path: label, message: '嵌套元素不支持固定尺寸、分组或每页重复', level: 'error' })
+    }
+
+    if (host !== 'tableCell') return
+    const hit = tableCellAt(template, path)
+    if (!hit) return
+    if (hit.row.type === 'grid') {
+      issues.push({ path: label, message: '网格行单元格不能包含子元素', level: 'error' })
+    }
+    const formatter = hit.cell.formatter
+    const hasContent = (typeof formatter === 'string' && formatter.trim() !== '')
+      || (typeof hit.cell.cellType === 'string' && hit.cell.cellType !== 'text')
+    if (hasContent && Array.isArray(hit.cell.children) && hit.cell.children.length > 0) {
+      issues.push({ path: label, message: '已有内容或非文本类型的单元格不能包含子元素', level: 'error' })
+    }
+  })
+}
+
 export function validateTemplateJson(input: unknown): ValidationResult {
   const isMultiPage = !Array.isArray(input) && !!input
     && Array.isArray((input as MultiPageTemplateData).pages)
@@ -261,6 +405,8 @@ export function validateTemplateJson(input: unknown): ValidationResult {
       const options = element.options as Record<string, unknown>
       delete options.script
     })
+    // 多页时 forEachNestedElement 内部按页展开，无需在外层再拆
+    validateContainerSemantics(data as unknown as TemplateInput, issues)
   }
 
   const knownKeys = new Set<string>([...KNOWN_OPTION_KEYS, ...pluginOptionKeys()])

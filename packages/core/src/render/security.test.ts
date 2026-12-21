@@ -14,6 +14,11 @@ describe('打印文档无脚本 CSP', () => {
     expect(html).toContain('img-src data: blob: http: https: file:')
   })
 
+  it('字体来源放行 blob：，测量 iframe 的 @font-face 由 createObjectURL 注入', () => {
+    const html = wrapHtmlDocument('', '<section class="print-page"></section>')
+    expect(html).toContain('font-src data: blob: http: https: file:')
+  })
+
   it('测量趟文档同样禁止脚本', () => {
     const template = {
       paperSize: 'A4', orientation: 'portrait',

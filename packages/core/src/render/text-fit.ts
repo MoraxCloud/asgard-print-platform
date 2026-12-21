@@ -27,10 +27,12 @@ const DEFAULT_FIT_FALLBACK: Record<string, TextFit> = {
   flowList: 'clip',
 }
 
-/** 元素级显示形式：未配置时按能力位注册表取默认（插件可声明自己的 defaultTextFit） */
+/** 元素级显示形式：未配置时按能力位注册表取默认（插件可声明自己的 defaultTextFit）；
+ *  fixedHeight 类型禁 autoHeight（高度由设计盒钉死，内容撑开会破坏几何夹取），显式写入也归一为 clip */
 export function resolveElementTextFit(type: string, opts?: { textFit?: TextFit } | undefined): TextFit {
-  const declared = getElementCapabilities(type).defaultTextFit
-  return normalizeFit(opts?.textFit) ?? declared ?? DEFAULT_FIT_FALLBACK[type] ?? 'clip'
+  const caps = getElementCapabilities(type)
+  const fit = normalizeFit(opts?.textFit) ?? caps.defaultTextFit ?? DEFAULT_FIT_FALLBACK[type] ?? 'clip'
+  return fit === 'autoHeight' && caps.fixedHeight === true ? 'clip' : fit
 }
 
 /**

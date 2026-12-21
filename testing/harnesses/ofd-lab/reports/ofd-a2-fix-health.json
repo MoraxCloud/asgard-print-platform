@@ -1,0 +1,117 @@
+{
+  "approach": "A_PRIME",
+  "timestamp": "2026-12-13T11:45:48.976Z",
+  "readerOnly": false,
+  "dpi": 144,
+  "totals": {
+    "structurePassCount": 1,
+    "totalErrors": 0,
+    "a6Errors": 0,
+    "a2Errors": 0,
+    "allPass": true
+  },
+  "items": [
+    {
+      "id": "template-health-report",
+      "category": "real",
+      "title": "真实9：健康体检报告",
+      "ofdMs": 236,
+      "pdfMs": 205,
+      "warningsCount": 3,
+      "audit": {
+        "ok": true,
+        "fileSizeBytes": 1127943,
+        "stats": {
+          "pageCount": 2,
+          "textCount": 101,
+          "pathStrokeCount": 0,
+          "pathFillCount": 6,
+          "imageCount": 0,
+          "errorCount": 0,
+          "warningCount": 4
+        },
+        "issues": [
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 2 页 TextObject ID=80 存在字体 cmap 缺失字形：²",
+            "pageIdx": 1,
+            "id": 80,
+            "missing": [
+              "²"
+            ]
+          },
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 2 页 TextObject ID=82 存在字体 cmap 缺失字形：↑",
+            "pageIdx": 1,
+            "id": 82,
+            "missing": [
+              "↑"
+            ]
+          },
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 2 页 TextObject ID=102 存在字体 cmap 缺失字形：↑",
+            "pageIdx": 1,
+            "id": 102,
+            "missing": [
+              "↑"
+            ]
+          },
+          {
+            "code": "A4",
+            "severity": "warning",
+            "message": "第 2 页 TextObject ID=106 存在字体 cmap 缺失字形：↑",
+            "pageIdx": 1,
+            "id": 106,
+            "missing": [
+              "↑"
+            ]
+          }
+        ]
+      },
+      "textDiff": {
+        "ofdCharCount": 716,
+        "pdfCharCount": 712,
+        "missingInOfd": 0,
+        "extraInOfd": 4,
+        "missingChars": [],
+        "recall": 1
+      },
+      "geometryDiff": {
+        "matchedCount": 98,
+        "totalPdfLines": 162,
+        "medianCenterDistMm": 0.612,
+        "p95CenterDistMm": 83.502
+      },
+      "pixelDiff": {
+        "pageDiffs": [
+          2.858,
+          0.53
+        ],
+        "avgDiffPercent": 1.694
+      },
+      "pass": true
+    }
+  ],
+  "negativeCases": [
+    {
+      "id": "neg-undeclared-font",
+      "pass": true,
+      "detail": "正确阻断 FONT_UNDECLARED"
+    },
+    {
+      "id": "neg-font-load-failed",
+      "pass": true,
+      "detail": "正确阻断 FONT_LOAD_FAILED"
+    },
+    {
+      "id": "neg-missing-glyph",
+      "pass": true,
+      "detail": "MISSING_GLYPH告警=true, strictGlyphs阻断=true"
+    }
+  ]
+}

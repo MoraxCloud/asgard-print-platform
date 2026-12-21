@@ -50,6 +50,21 @@ describe('browserCodeRenderer 二维码', () => {
     expect(dim({ qrQuietZone: -3 })).toBe(face)
     expect(dim({ qrQuietZone: Number.NaN })).toBe(face)
   })
+
+  it('前景色写入模块 fill：未设置与非法值都回退缺省黑（存量逐字节一致）', () => {
+    const d1 = browserCodeRenderer.render('qrcode', 'qrcode', {})
+    expect(d1).toContain('fill="#000"')
+    // 非法值不得进入 SVG 属性（防 data URI 属性逃逸）
+    const bad = browserCodeRenderer.render('qrcode', 'qrcode', { qrForegroundColor: 'red;"><svg/onload=' })
+    expect(bad).toBe(d1)
+    expect(bad).not.toContain('onload')
+  })
+
+  it('合法前景色写入全部模块 fill', () => {
+    const svg = browserCodeRenderer.render('qrcode', 'qrcode', { qrForegroundColor: '#fff' })
+    expect(svg).toContain('fill="#fff"')
+    expect(svg).not.toContain('fill="#000"')
+  })
 })
 
 describe('browserCodeRenderer 条形码', () => {
@@ -201,5 +216,53 @@ describe('browserCodeRenderer 条形码条高（barHeightMm，只算条区不含
     // 0.25mm 在 203dpi 下吸附到 2 点 = 0.25025mm/模块，20mm ÷ 该粒度 = 80 模块 → 整图 94 模块
     expect(heightMm).toBeCloseTo(94 * (2 * MM_PER_INCH / 203), 6)
     expect((heightMm * 203) / MM_PER_INCH).toBeCloseTo(Math.round((heightMm * 203) / MM_PER_INCH), 6)
+  })
+})
+
+describe('browserCodeRenderer SVG 子集契约（供 export-pdf 矢量解析锁定）', () => {
+  const ALLOWED_TAGS = new Set(['svg', 'rect', 'path', 'g', 'text'])
+  const ALLOWED_G_ATTRS = new Set(['transform', 'fill', 'style'])
+
+  function assertSvgSubsetContract(svg: string): void {
+    const parser = new DOMParser()
+    const doc = parser.parseFromString(svg, 'image/svg+xml')
+    const all = Array.from(doc.querySelectorAll('*'))
+    expect(all.length).toBeGreaterThan(0)
+    for (const el of all) {
+      const tag = el.tagName.toLowerCase()
+      expect(ALLOWED_TAGS.has(tag), `意外的 SVG 标签 <${tag}> 超出 export-pdf 子集契约`).toBe(true)
+      if (tag === 'g') {
+        for (const attr of Array.from(el.attributes)) {
+          expect(ALLOWED_G_ATTRS.has(attr.name.toLowerCase()), `<g> 出现未约定属性 ${attr.name}`).toBe(true)
+          if (attr.name.toLowerCase() === 'transform') {
+            // transform 仅允许 translate(...)，防止引入 scale/rotate/matrix 静默错位
+            const stripped = attr.value.replace(/translate\s*\([^)]*\)/gi, '').trim()
+            expect(stripped, `<g transform="${attr.value}"> 含 translate 以外的变换`).toBe('')
+          }
+        }
+      }
+    }
+  }
+
+  it('条码（含/不含下方文本）与二维码产物均严格落在约定 SVG 子集内', () => {
+    const samples = [
+      browserCodeRenderer.render('221005-0007-0012', 'barcode', { showText: true, barWidth: 2 }),
+      browserCodeRenderer.render('221005-0007-0012', 'barcode', { showText: false, barWidth: 2 }),
+      browserCodeRenderer.render('https://example.com/item/1', 'qrcode', { qrQuietZone: 0 }),
+      browserCodeRenderer.render('https://example.com/item/1', 'qrcode', { qrQuietZone: 4 }),
+    ]
+    for (const svg of samples) {
+      assertSvgSubsetContract(svg)
+    }
+  })
+
+  it('传入 fontFamily 时透传给 jsbarcode <text>，保证三端条码数字字形同源', () => {
+    const svg = browserCodeRenderer.render('12345678', 'barcode', {
+      showText: true,
+      fontFamily: 'Noto Sans SC',
+    })
+    assertSvgSubsetContract(svg)
+    expect(svg).toContain('<text')
+    expect(svg).toContain('Noto Sans SC')
   })
 })

@@ -66,6 +66,45 @@ describe('多页面模板渲染（真实 Chromium）', () => {
     expect(texts[1]).toContain('内容正文')
   }, 60000)
 
+  it('容器嵌套 cell > cell > text 正常出纸：页尺寸不变、子元素文本出现', async () => {
+    const nested: PrintTemplateElement = {
+      id: 'layout-1', type: 'div',
+      options: {
+        left: 10, top: 10, width: 180, height: 60, direction: 'row', wrap: true, gapX: 2, gapY: 2, padding: 2,
+        children: [{
+          id: 'loop-1', type: 'div',
+          options: {
+            left: 0, top: 0, width: 120, height: 40, dataSource: 'list',
+            direction: 'row', columns: 0, gapX: 2, gapY: 2, padding: 0, wrap: false,
+            children: [{
+              id: 'item-cell', type: 'cell',
+              options: {
+                left: 0, top: 0, width: 50, height: 10, childLayout: 'absolute',
+                children: [{
+                  id: 'loop-text', type: 'text',
+                  options: { left: 0, top: 0, width: 50, height: 10, formatter: '{name}' },
+                }],
+              },
+            }],
+          },
+        }],
+      },
+    }
+    const { pdf } = await coreRenderPdf({
+      templateJson: { version: 1, pages: [page('嵌套容器', [nested])] },
+      printData: { list: [{ name: '嵌套甲' }, { name: '嵌套乙' }] },
+    }, runtime)
+    const doc = await getDocument({ data: pdf.slice() }).promise
+    expect(doc.numPages).toBe(1)
+    const viewport = (await doc.getPage(1)).getViewport({ scale: 1 })
+    expect(Math.abs(viewport.width / PT_PER_MM - 210)).toBeLessThan(0.5)
+    expect(Math.abs(viewport.height / PT_PER_MM - 297)).toBeLessThan(0.5)
+    const content = await (await doc.getPage(1)).getTextContent()
+    const text = content.items.map((it: any) => ('str' in it ? it.str : '')).join('').normalize('NFKC')
+    expect(text).toContain('嵌套甲')
+    expect(text).toContain('嵌套乙')
+  }, 60000)
+
   it('封面 1 页 + 内容 2 页 × 2 份 → 6 页 PDF，份间分页、份内页码重置', async () => {
     const { pdf } = await coreRenderPdf({
       templateJson: {

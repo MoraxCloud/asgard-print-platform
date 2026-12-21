@@ -1,5 +1,10 @@
 import { bindData } from '../render/data-binder.js'
-import { filterFontDeclarations } from './fonts.js'
+import {
+  collectFontIssues,
+  filterFontDeclarations,
+  isBlockingFontIssue,
+  mergeHostAndTemplateFonts,
+} from './fonts.js'
 import { generateHtml } from '../render/html-generator.js'
 import { paginate } from '../render/pagination-engine.js'
 import { compactDynamicLayout } from '../render/dynamic-layout.js'
@@ -35,8 +40,24 @@ import { computeTileLayout } from './tiling.js'
 import { composeMultiPageDocument, isPageTemplateVisible, normalizeTemplate } from './multi-template.js'
 import type { MultiPageCopyInput } from './multi-template.js'
 
-/** 宿主开启本机字体优先时，剔除已装同名体的声明；测量趟与最终趟共用同一份 bound */
+/** 合并宿主字体声明、执行字体校验，并在开启本机字体优先时剔除已装同名体 */
 function applyFontPreference(bound: TemplateData, job: PrintJob): void {
+  if (job.fonts?.length) {
+    bound.fonts = mergeHostAndTemplateFonts(bound.fonts, job.fonts)
+  }
+  const issues = collectFontIssues(bound, {
+    fontBaseUrl: job.fontBaseUrl ?? job.baseUrl,
+    fontPolicy: job.fontPolicy,
+    availableSystemFonts: job.installedFontFamilies,
+  })
+  const blocking = issues.filter(i => isBlockingFontIssue(i))
+  if (blocking.length > 0) {
+    const summary = blocking.map(i => `[${i.code}] ${i.message}`).join('; ')
+    if (job.strictFonts === true) {
+      throw new Error(`字体声明校验失败：${summary}`)
+    }
+    console.warn(`[worm-print] 字体声明告警：${summary}`)
+  }
   if (job.preferInstalledFonts !== true) return
   bound.fonts = filterFontDeclarations(bound.fonts, job.installedFontFamilies ?? [])
 }
@@ -119,6 +140,7 @@ async function prepareWithSession(job: PrintJob, session: PrintSession): Promise
         derivedHeightMm: single.derivedHeightMm,
         paperMm: single.paperMm,
         heightSource: single.heightSource,
+        baseUrl: job.baseUrl,
       }])
     }
     return toPreparedDocument(single)
@@ -138,6 +160,7 @@ async function prepareWithSession(job: PrintJob, session: PrintSession): Promise
         derivedHeightMm: single.derivedHeightMm,
         paperMm: single.paperMm,
         heightSource: single.heightSource,
+        baseUrl: job.baseUrl,
       })
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err)
@@ -206,6 +229,7 @@ function composeTiledPrepared(job: PrintJob, copies: BatchCopyInput[]): Prepared
       data: c.data,
       codeRenderer: c.codeRenderer,
       renderers: c.renderers,
+      baseUrl: c.baseUrl,
     })),
     layout,
   })
@@ -267,6 +291,7 @@ async function prepareSingleWithSession(
       codeRenderer: finalBuild.codeRenderer,
       renderers: finalBuild.renderers,
       pageHeightMm: derivedHeightMm,
+      baseUrl: job.baseUrl,
     })
   }
 
@@ -316,7 +341,11 @@ async function prepareMultiCopy(
   if (visibleTemplates.length === 0) {
     console.warn('[print-pipeline] 所有页面模板均被动态规则隐藏，已回退为空白页输出')
   }
-  const templates = visibleTemplates.length > 0 ? visibleTemplates : [{ ...allTemplates[0]!, elements: [] }]
+  const templates: TemplateData[] = visibleTemplates.length ? visibleTemplates : [{
+    ...allTemplates[0]!,
+    elements: [], header: { height: 0, elements: [] }, footer: { height: 0, elements: [] },
+    watermark: undefined, pageBackground: undefined, dynamic: undefined, rules: undefined,
+  }]
   const boundPages: TemplateData[] = []
   const layoutsPerPage: PageLayout[][] = []
   const codeRenderers: Array<CodeRenderer | undefined> = []
@@ -341,7 +370,7 @@ async function prepareMultiCopy(
     codeRenderers.push(final.codeRenderer)
     renderersPerPage.push(final.renderers)
   }
-  return { boundPages, layoutsPerPage, data, codeRenderers, renderersPerPage }
+  return { boundPages, layoutsPerPage, data, codeRenderers, renderersPerPage, baseUrl: job.baseUrl }
 }
 
 interface BuildHtmlInput {
@@ -381,6 +410,7 @@ async function buildHtmlWithAssets(input: BuildHtmlInput): Promise<{
       isMeasurementPass: input.isMeasurementPass,
       codeRenderer: job.codeRenderer,
       renderers: hostRenderers,
+      baseUrl: job.baseUrl,
     })
     return {
       html, codeRenderer: job.codeRenderer,
@@ -396,6 +426,7 @@ async function buildHtmlWithAssets(input: BuildHtmlInput): Promise<{
     isMeasurementPass: input.isMeasurementPass,
     codeRenderer: codeRendererInput,
     renderers: draftRenderers,
+    baseUrl: job.baseUrl,
   })
   const extraCodes = job.codeRenderer ? [] : codeCollector.takeSpecs()
   const extraAssets = hostRenderers ? [] : assetCollector.takeSpecs()
@@ -415,6 +446,7 @@ async function buildHtmlWithAssets(input: BuildHtmlInput): Promise<{
     isMeasurementPass: input.isMeasurementPass,
     codeRenderer,
     renderers,
+    baseUrl: job.baseUrl,
   })
   return { html, codeRenderer, renderers, codeMap, assetMap }
 }

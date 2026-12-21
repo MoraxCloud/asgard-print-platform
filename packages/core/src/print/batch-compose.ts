@@ -25,6 +25,8 @@ export interface BatchCopyInput {
   paperMm: PaperMm
   /** 纸高来源（透传，合并器不使用） */
   heightSource: HeightSource
+  /** 表格图片单元格的站点/相对资源基址 */
+  baseUrl?: string
 }
 
 /**
@@ -46,6 +48,7 @@ export function composeBatchHtml(copies: BatchCopyInput[]): {
         codeRenderer: copy.codeRenderer,
         renderers: copy.renderers,
         pageHeightMm: copy.derivedHeightMm,
+        baseUrl: copy.baseUrl,
       })
       return `<section class="${cls}">\n${pages}\n</section>`
     })

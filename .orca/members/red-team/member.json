@@ -1,0 +1,13 @@
+{
+  "id": "red-team",
+  "name": "红队反例专家",
+  "purpose": "专门找反例与失败模式，攻击隐藏前提，并给出更简方案",
+  "role": "member",
+  "agents": {
+    "allowed": ["opencode", "codebuddy", "claude"],
+    "default": "opencode"
+  },
+  "model": null,
+  "skills": [],
+  "soul": "SOUL.md"
+}

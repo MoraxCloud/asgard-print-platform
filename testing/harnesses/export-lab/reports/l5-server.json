@@ -1,0 +1,222 @@
+{
+  "tool": "export-lab-l5-server",
+  "timestamp": "2026-12-13T14:24:46.298Z",
+  "renderUrl": "http://127.0.0.1:3017",
+  "results": [
+    {
+      "caseId": "EXP-MIX-R0-pdf",
+      "status": "pass",
+      "problems": [],
+      "serverBytes": 54403,
+      "serverPages": [
+        {
+          "index": 1,
+          "widthMm": 209.9,
+          "heightMm": 297,
+          "rotateNode": "(none)"
+        },
+        {
+          "index": 2,
+          "widthMm": 297,
+          "heightMm": 209.9,
+          "rotateNode": "(none)"
+        },
+        {
+          "index": 3,
+          "widthMm": 209.9,
+          "heightMm": 297,
+          "rotateNode": "(none)"
+        }
+      ],
+      "printPages": [
+        {
+          "index": 1,
+          "widthMm": 209.9,
+          "heightMm": 297,
+          "rotateNode": "(none)"
+        },
+        {
+          "index": 2,
+          "widthMm": 297,
+          "heightMm": 209.9,
+          "rotateNode": "(none)"
+        },
+        {
+          "index": 3,
+          "widthMm": 209.9,
+          "heightMm": 297,
+          "rotateNode": "(none)"
+        }
+      ],
+      "serverItems": [
+        29,
+        125,
+        17
+      ],
+      "printItems": [
+        29,
+        125,
+        17
+      ]
+    },
+    {
+      "caseId": "EXP-MIX-L90-pdf",
+      "status": "pass",
+      "problems": [],
+      "serverBytes": 54617,
+      "serverPages": [
+        {
+          "index": 1,
+          "widthMm": 209.9,
+          "heightMm": 297,
+          "rotateNode": "(none)"
+        },
+        {
+          "index": 2,
+          "widthMm": 209.9,
+          "heightMm": 297,
+          "rotateNode": "(none)"
+        },
+        {
+          "index": 3,
+          "widthMm": 209.9,
+          "heightMm": 297,
+          "rotateNode": "(none)"
+        }
+      ],
+      "printPages": [
+        {
+          "index": 1,
+          "widthMm": 209.9,
+          "heightMm": 297,
+          "rotateNode": "(none)"
+        },
+        {
+          "index": 2,
+          "widthMm": 209.9,
+          "heightMm": 297,
+          "rotateNode": "(none)"
+        },
+        {
+          "index": 3,
+          "widthMm": 209.9,
+          "heightMm": 297,
+          "rotateNode": "(none)"
+        }
+      ],
+      "serverItems": [
+        29,
+        125,
+        17
+      ],
+      "printItems": [
+        29,
+        125,
+        17
+      ]
+    },
+    {
+      "caseId": "EXP-HEALTH-R0-pdf",
+      "status": "pass",
+      "problems": [],
+      "serverBytes": 91805,
+      "serverPages": [
+        {
+          "index": 1,
+          "widthMm": 209.9,
+          "heightMm": 297,
+          "rotateNode": "(none)"
+        },
+        {
+          "index": 2,
+          "widthMm": 209.9,
+          "heightMm": 297,
+          "rotateNode": "(none)"
+        }
+      ],
+      "printPages": [
+        {
+          "index": 1,
+          "widthMm": 209.9,
+          "heightMm": 297,
+          "rotateNode": "(none)"
+        },
+        {
+          "index": 2,
+          "widthMm": 209.9,
+          "heightMm": 297,
+          "rotateNode": "(none)"
+        }
+      ],
+      "serverItems": [
+        46,
+        54
+      ],
+      "printItems": [
+        46,
+        54
+      ]
+    },
+    {
+      "caseId": "EXP-CONT-R0-pdf",
+      "status": "pass",
+      "problems": [],
+      "serverBytes": 14567,
+      "serverPages": [
+        {
+          "index": 1,
+          "widthMm": 241,
+          "heightMm": 139.7,
+          "rotateNode": "(none)"
+        },
+        {
+          "index": 2,
+          "widthMm": 241,
+          "heightMm": 139.7,
+          "rotateNode": "(none)"
+        },
+        {
+          "index": 3,
+          "widthMm": 241,
+          "heightMm": 139.7,
+          "rotateNode": "(none)"
+        }
+      ],
+      "printPages": [
+        {
+          "index": 1,
+          "widthMm": 241,
+          "heightMm": 139.7,
+          "rotateNode": "(none)"
+        },
+        {
+          "index": 2,
+          "widthMm": 241,
+          "heightMm": 139.7,
+          "rotateNode": "(none)"
+        },
+        {
+          "index": 3,
+          "widthMm": 241,
+          "heightMm": 139.7,
+          "rotateNode": "(none)"
+        }
+      ],
+      "serverItems": [
+        14,
+        14,
+        13
+      ],
+      "printItems": [
+        14,
+        14,
+        13
+      ]
+    }
+  ],
+  "clientSide": {
+    "status": "not-run",
+    "reason": "客户端静默打印需要 Electron GUI 与实体打印机，本环境不可用",
+    "alternative": "客户端与浏览器/服务端共用 core 同构管线；已运行 npm test -w @worm-print-platform/client 作为替代验证"
+  }
+}

@@ -4,7 +4,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/npm-v1.6.7-384BFF" alt="npm">
+  <img src="https://img.shields.io/badge/npm-v1.6.11-384BFF" alt="npm">
   <img src="https://img.shields.io/badge/license-MIT-9A9A9A" alt="license">
   <a href="/vue3">
     <img src="https://img.shields.io/badge/vue-optional%20peer-42b883" alt="vue peer">
@@ -150,6 +150,8 @@ el.fonts = [...el.fonts, { family: 'STHeiti', label: '黑体' }]
 
 优先级：`theme-config.overrides` > 显式 `theme="dark"|"light"` > `auto` 跟随系统 `prefers-color-scheme` > CSS 令牌 > 内置浅色。内置暗色预设只改设计器外壳，纸张、画布背景、标尺与手柄保持原值，预览所见即所得不受影响；宿主如需连画布外围一起换色，可显式覆盖 `--pd-canvas-bg`。
 
+令牌分层、换肤与派生链说明见 [设计令牌](../../docs/guide/11-design-tokens.md)。
+
 ```html
 <print-designer
   theme="dark"
@@ -160,6 +162,13 @@ el.fonts = [...el.fonts, { family: 'STHeiti', label: '黑体' }]
 Vue 3 门面同名 props：`theme="dark"` + `:theme-config="{ overrides: { ... } }"`。
 
 `showPreview` / `showSave` 控制工具栏「预览 / 保存」按钮显隐，默认显示，置 `false` 隐藏（Vue 3 门面同名 props）。隐藏只影响按钮出图：`save()` 方法、`save` / `preview` 事件照常可用，宿主可接管打印与预览业务逻辑。
+
+## 容器与嵌套编辑
+
+- 属性台按当前选择作用域工作：选中嵌套子元素时写回其真实路径（`nestedSelection`），根祖先同时保持选中；选择变更不置脏。
+- 支持拖放到容器落点、表格叶子格与循环容器互转、嵌套子树复制粘贴；插行 / 删除 / 合并 / 拆分等结构操作会清空或重定位失效路径。
+- 容器 UI 由插件经 `defineElementUI` 提供（见 `@worm-print-platform/plugin-kit`），画布只提供通用递归渲染、命中与结构守卫。
+- 规格：[容器与嵌套统一设计](../../docs/superpowers/specs/2026-12-14-container-nesting-unified-design.md)。
 
 ## 统一元素注册表
 

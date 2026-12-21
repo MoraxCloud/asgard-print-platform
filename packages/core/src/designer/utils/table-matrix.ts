@@ -119,11 +119,12 @@ export function normalizeSelection(
 }
 
 /** 合并合法性校验，返回拒绝原因或 null */
-export function canMergeReason(rows: TableRow[], rect: CellRect): string | null {
+export function canMergeReason(rows: TableRow[], rect: CellRect, prefix = 0): string | null {
   const cellCount = (rect.r2 - rect.r1 + 1) * (rect.c2 - rect.c1 + 1)
   if (cellCount < 2) { return tr('table.atLeastTwoCells') }
   const types = new Set<TableRowType>()
   for (let r = rect.r1; r <= rect.r2; r++) { types.add(rows[r]!.type) }
+  if (types.has('grid') && (rect.r1 !== rect.r2 || rect.c2 >= prefix)) return tr('grid.merge-invalid')
   if (types.size > 1) { return tr('table.crossRowTypes') }
   // 数据行按列表逐项展开，模板静态纵向 span 复制到每个数据行会错位：
   // 跨行合并一律拒绝（横向单行合并不受限），纵向同值归并用单元格属性「按值合并」表达
@@ -140,6 +141,7 @@ export function canMergeReason(rows: TableRow[], rect: CellRect): string | null 
 
 /** 合并：左上为主格，非空内容空格拼接并入主格 */
 export function mergeCells(rows: TableRow[], rect: CellRect): void {
+  assertNoNestedChildren(rows, rect)
   const main = rows[rect.r1]!.cells[rect.c1]!
   const contents: string[] = []
   for (let r = rect.r1; r <= rect.r2; r++) {
@@ -160,6 +162,7 @@ export function mergeCells(rows: TableRow[], rect: CellRect): void {
 
 /** 拆分选区内所有合并格：占位格恢复并复制主格样式 */
 export function splitCells(rows: TableRow[], rect: CellRect): void {
+  assertNoNestedChildren(rows, rect)
   for (let r = rect.r1; r <= rect.r2; r++) {
     for (let c = rect.c1; c <= rect.c2; c++) {
       const cell = rows[r]!.cells[c]!
@@ -178,6 +181,16 @@ export function splitCells(rows: TableRow[], rect: CellRect): void {
         cell.rowspan = 1
         cell.colspan = 1
       }
+    }
+  }
+}
+
+/** 含嵌套子元素的单元格参与合并/拆分会丢失子树，入口直接拒绝。 */
+function assertNoNestedChildren(rows: TableRow[], rect: CellRect): void {
+  for (let r = rect.r1; r <= rect.r2; r++) {
+    for (let c = rect.c1; c <= rect.c2; c++) {
+      const cell = rows[r]?.cells[c]
+      if (cell?.children?.length) throw new Error(tr('table.nestedCellStructure'))
     }
   }
 }
@@ -211,7 +224,9 @@ export function insertRow(rows: TableRow[], index: number, position: 'above' | '
     ...(type === 'header' || type === 'footer'
       ? { repeatOnPage: [rows[insertAt - 1], rows[insertAt]].find(r => r?.type === type)?.repeatOnPage === true }
       : {}),
-    cells: Array.from({ length: colCount }, () => createCell()),
+    cells: type === 'grid'
+      ? ref.cells.map(cell => ({ ...deepClone(cell), id: genCellId() }))
+      : Array.from({ length: colCount }, () => createCell()),
   }
   // 处理跨越插入边界的纵向合并：主格 rowspan+1，新行对应格置 merged
   for (let c = 0; c < colCount; c++) {
@@ -298,6 +313,35 @@ export function deleteCol(rows: TableRow[], colWidths: number[], index: number):
   return null
 }
 
+// 整段同时转换，避免从默认的「数据、小计、汇总」切换时出现非法中间态。
+function changeGridRange(rows: TableRow[], start: number, end: number, type: TableRowType): string | null {
+  const types = rows.map((r, i) => i >= start && i <= end ? type : r.type)
+  if (types.includes('grid')) {
+    const first = types.indexOf('grid')
+    const last = types.lastIndexOf('grid')
+    if (types.some((t, i) => t !== (i < first ? 'header' : i > last ? 'footer' : 'grid'))) {
+      return tr('grid.row-mixed')
+    }
+  } else if (type === 'data' && start !== end) return tr('table.batchDataRow')
+  else if (type === 'subtotal' || type === 'summary') return tr('table.subtotalAfterData')
+  for (let i = start; i <= end; i++) {
+    const row = rows[i]!
+    row.type = type
+    if (type === 'header' || type === 'footer') row.repeatOnPage = rows.some(r => r.type === type && r.repeatOnPage)
+    else delete row.repeatOnPage
+  }
+  return null
+}
+
+/** 仅修改网格块尾部，保留表头、表脚和未删除的行标识。 */
+export function resizeGridRows(rows: TableRow[], count: number): void {
+  const first = rows.findIndex(row => row.type === 'grid')
+  if (first < 0 || !Number.isSafeInteger(count) || count < 1) return
+  const size = rows.filter(row => row.type === 'grid').length
+  if (size > count) rows.splice(first + count, size - count)
+  for (let i = size; i < count; i++) insertRow(rows, first + i - 1, 'below')
+}
+
 /**
  * 行类型变更校验 + 写入。
  * 约束：header 顶部连续；data 唯一；subtotal/footer/summary 在 data 之后；
@@ -306,6 +350,9 @@ export function deleteCol(rows: TableRow[], colWidths: number[], index: number):
 export function setRowType(
   rows: TableRow[], index: number, type: TableRowType,
 ): string | null {
+  if (type === 'grid' || rows.some(r => r.type === 'grid')) {
+    return changeGridRange(rows, index, index, type)
+  }
   if (type === 'data') {
     const existing = rows.findIndex((r, i) => r.type === 'data' && i !== index)
     if (existing >= 0) { return tr('table.dataRowExists', { row: existing + 1 }) }
@@ -366,6 +413,45 @@ export function setRowType(
     } else {
       delete rows[index]!.repeatOnPage
     }
+  }
+  return null
+}
+
+/**
+ * 批量设置闭区间 [r1, r2] 的行类型（选区覆盖的多行）。
+ * 单行委托 setRowType；多行先在深拷贝上按正序、倒序各试算一次——进表头需正序，
+ * 构造靠尾的表脚块与「汇总在小计之后」需倒序。全部行合法才把试算结果的类型与
+ * 重复设置回写真实行，任一行失败则整批不生效。数据行整表唯一，多行区间直接拒绝。
+ */
+export function setRowTypeRange(
+  rows: TableRow[], r1: number, r2: number, type: TableRowType,
+): string | null {
+  const start = Math.min(r1, r2)
+  const end = Math.max(r1, r2)
+  if (type === 'grid' || rows.some(r => r.type === 'grid')) {
+    return changeGridRange(rows, start, end, type)
+  }
+  if (start === end) return setRowType(rows, start, type)
+  if (type === 'data') return tr('table.batchDataRow')
+
+  const indexes = Array.from({ length: end - start + 1 }, (_, i) => start + i)
+  type Attempt = { draft: TableRow[]; error: null } | { draft: null; error: string }
+  const attempt = (order: number[]): Attempt => {
+    const draft = deepClone(rows)
+    for (const index of order) {
+      const error = setRowType(draft, index, type)
+      if (error) return { draft: null, error }
+    }
+    return { draft, error: null }
+  }
+
+  const first = attempt(indexes)
+  const applied = first.error === null ? first : attempt([...indexes].reverse())
+  if (applied.error !== null) return first.error
+  for (const index of indexes) {
+    rows[index]!.type = applied.draft[index]!.type
+    if (applied.draft[index]!.repeatOnPage === undefined) delete rows[index]!.repeatOnPage
+    else rows[index]!.repeatOnPage = applied.draft[index]!.repeatOnPage
   }
   return null
 }
@@ -543,6 +629,195 @@ export function syncTableElementSize(options: ElementOptions): void {
 
 /** 列宽拖拽的最小列宽（mm），与属性面板列宽输入下限一致 */
 export const MIN_COL_WIDTH_MM = 5
+
+/** 表格行高编辑下限（mm），与属性面板行高输入下限一致（与流式列表行高语义独立） */
+export const MIN_ROW_HEIGHT_MM = 3
+
+/** 表格整体缩放返回的不可变补丁（width/height 为量化后矩阵之和，不再二次派生） */
+export interface TableResizePatch {
+  width: number
+  height: number
+  tableColWidths: number[]
+  tableRows: TableRow[]
+}
+
+const SCALE_NOOP_EPSILON_MM = 0.1
+
+/** 量化到 0.1mm 整数单位（tenth） */
+function toTenths(mm: number): number {
+  return Math.round(mm * 10)
+}
+
+/** 0.1mm 整数单位转回 mm（消除二进制浮点尾差） */
+function fromTenths(tenths: number): number {
+  return Math.round(tenths) / 10
+}
+
+/**
+ * 将正数序列按原比例分摊到目标总和（0.1mm 粒度），采用「迭代下限冻结 + 最大余数法」：
+ * - 每项严格不低于 mins[i]；
+ * - 目标低于下限和时直接返回下限和；
+ * - 否则数学上保证 sum(result) === round(targetMm * 10) / 10 且未触底项保持原始比例。
+ */
+function distributeScaledDimension(
+  values: readonly number[],
+  mins: readonly number[],
+  targetMm: number,
+): number[] {
+  const n = values.length
+  if (n === 0) return []
+
+  const minTenths = mins.map(toTenths)
+  const minSumTenths = minTenths.reduce((s, v) => s + v, 0)
+  const targetTenths = Math.max(minSumTenths, toTenths(targetMm))
+
+  if (targetTenths <= minSumTenths) {
+    return minTenths.map(fromTenths)
+  }
+
+  // 1. 迭代下限冻结（water-filling）：锁定触底项后将剩余预算按原比例重分配给未冻结项
+  const frozen = new Array<boolean>(n).fill(false)
+  const exactTenths = new Array<number>(n).fill(0)
+  for (;;) {
+    let frozenSum = 0
+    let freeOrigSum = 0
+    let freeCount = 0
+    for (let i = 0; i < n; i++) {
+      if (frozen[i]) {
+        frozenSum += minTenths[i]!
+      } else {
+        freeOrigSum += Math.max(0, values[i]!)
+        freeCount++
+      }
+    }
+    const remaining = targetTenths - frozenSum
+    if (freeCount === 0 || remaining <= 0) {
+      for (let i = 0; i < n; i++) {
+        if (!frozen[i]) exactTenths[i] = minTenths[i]!
+      }
+      break
+    }
+
+    let newlyFrozen = false
+    for (let i = 0; i < n; i++) {
+      if (frozen[i]) continue
+      const share = freeOrigSum > 0
+        ? (remaining * Math.max(0, values[i]!)) / freeOrigSum
+        : remaining / freeCount
+      if (share <= minTenths[i]!) {
+        frozen[i] = true
+        exactTenths[i] = minTenths[i]!
+        newlyFrozen = true
+      } else {
+        exactTenths[i] = share
+      }
+    }
+    if (!newlyFrozen) break
+  }
+
+  // 2. 最大余数法（Largest Remainder）：在满足 >= minTenths[i] 前提下精确凑齐 targetTenths
+  const resultTenths = new Array<number>(n)
+  const remainders: Array<{ index: number; rem: number }> = []
+  let floorSum = 0
+  for (let i = 0; i < n; i++) {
+    if (frozen[i]) {
+      resultTenths[i] = minTenths[i]!
+      floorSum += minTenths[i]!
+    } else {
+      const fl = Math.max(minTenths[i]!, Math.floor(exactTenths[i]!))
+      resultTenths[i] = fl
+      floorSum += fl
+      remainders.push({ index: i, rem: exactTenths[i]! - fl })
+    }
+  }
+
+  let deficit = targetTenths - floorSum
+  if (deficit > 0 && remainders.length > 0) {
+    remainders.sort((a, b) => (b.rem - a.rem) || (a.index - b.index))
+    for (let k = 0; k < deficit; k++) {
+      const idx = remainders[k % remainders.length]!.index
+      resultTenths[idx]! += 1
+    }
+  } else if (deficit < 0) {
+    // 极端浮点向下调整：只从高于下限的项扣减
+    remainders.sort((a, b) => (a.rem - b.rem) || (b.index - a.index))
+    for (const item of remainders) {
+      while (deficit < 0 && resultTenths[item.index]! > minTenths[item.index]!) {
+        resultTenths[item.index]! -= 1
+        deficit += 1
+      }
+      if (deficit === 0) break
+    }
+  }
+
+  return resultTenths.map(fromTenths)
+}
+
+/**
+ * 表格整体缩放纯函数：按比例分摊目标宽高到 `tableColWidths` 与 `tableRows[].height`。
+ * - 不修改入参；行对象浅拷贝仅改 `height`，`cells` 引用不变；
+ * - 存量低于标准下限的列/行以下限 `min(标准下限, 原值)` 保护，不强行拉宽；
+ * - 宽度上限仅在宽度维度实际变化时按 `effectiveMax = max(maxWidth, 当前列宽和)` 封顶；
+ * - 单维目标与当前和在 0.1mm 内相等时原样返回，避免纯高度缩放改写列宽。
+ */
+export function scaleTableMatrix(
+  source: Pick<ElementOptions, 'tableColWidths' | 'tableRows'>,
+  targetWidth: number,
+  targetHeight: number,
+  maxWidth?: number,
+): TableResizePatch {
+  const srcCols = source.tableColWidths ?? []
+  const srcRows = source.tableRows ?? []
+
+  const curWidth = srcCols.reduce((s, w) => s + w, 0)
+  const curHeight = srcRows.reduce((s, r) => s + r.height, 0)
+
+  // 宽度维度
+  let nextCols: number[]
+  let nextWidth: number
+  if (srcCols.length === 0) {
+    nextCols = []
+    nextWidth = 0
+  } else if (!Number.isFinite(targetWidth) || Math.abs(targetWidth - curWidth) < SCALE_NOOP_EPSILON_MM) {
+    nextCols = [...srcCols]
+    nextWidth = Math.round(curWidth * 100) / 100
+  } else {
+    const colMins = srcCols.map(w => Math.min(MIN_COL_WIDTH_MM, Math.max(0, w)))
+    const effectiveMax = maxWidth !== undefined && Number.isFinite(maxWidth)
+      ? Math.max(maxWidth, curWidth)
+      : Infinity
+    const boundedTargetW = Math.min(targetWidth, effectiveMax)
+    nextCols = distributeScaledDimension(srcCols, colMins, boundedTargetW)
+    nextWidth = fromTenths(nextCols.reduce((s, w) => s + toTenths(w), 0))
+  }
+
+  // 高度维度
+  let nextRows: TableRow[]
+  let nextHeight: number
+  if (srcRows.length === 0) {
+    nextRows = []
+    nextHeight = 0
+  } else if (!Number.isFinite(targetHeight) || Math.abs(targetHeight - curHeight) < SCALE_NOOP_EPSILON_MM) {
+    nextRows = srcRows.map(r => ({ ...r }))
+    nextHeight = Math.round(curHeight * 100) / 100
+  } else {
+    const srcHeights = srcRows.map(r => r.height)
+    const rowMins = srcHeights.map(h => Math.min(MIN_ROW_HEIGHT_MM, Math.max(0, h)))
+    const nextHeights = distributeScaledDimension(srcHeights, rowMins, targetHeight)
+    // 十分位余数不能只落到最后一个网格行，否则缩放后同构校验失败。
+    const grid = srcRows.flatMap((r, i) => r.type === 'grid' ? [nextHeights[i]!] : [])
+    const common = grid.length ? grid.reduce((sum, h) => sum + h, 0) / grid.length : 0
+    nextRows = srcRows.map((r, i) => ({ ...r, height: r.type === 'grid' ? common : nextHeights[i]! }))
+    nextHeight = fromTenths(nextHeights.reduce((s, h) => s + toTenths(h), 0))
+  }
+
+  return {
+    width: nextWidth,
+    height: nextHeight,
+    tableColWidths: nextCols,
+    tableRows: nextRows,
+  }
+}
 
 /**
  * 列宽拖拽钳制（纯函数，不修改入参，调用方负责回写）：

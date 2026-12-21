@@ -1,0 +1,13 @@
+{
+  "id": "designer-ui-expert",
+  "name": "设计器 UI 专家",
+  "purpose": "讨论 packages/canvas、样式与设计器交互的方案取舍与体验代价",
+  "role": "member",
+  "agents": {
+    "allowed": ["claude", "codex", "opencode"],
+    "default": "claude"
+  },
+  "model": null,
+  "skills": ["frontend-design", "worm-print-web-component-standards", "worm-print-ui-design-standards"],
+  "soul": "SOUL.md"
+}

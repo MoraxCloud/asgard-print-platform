@@ -1,0 +1,14 @@
+{
+  "loopList": [
+    { "name": "L1" }, { "name": "L2" }, { "name": "L3" }, { "name": "L4" }, { "name": "L5" },
+    { "name": "L6" }, { "name": "L7" }, { "name": "L8" }, { "name": "L9" }, { "name": "L10" }
+  ],
+  "tableRows": [
+    { "name": "R01" }, { "name": "R02" }, { "name": "R03" }, { "name": "R04" }, { "name": "R05" },
+    { "name": "R06" }, { "name": "R07" }, { "name": "R08" }, { "name": "R09" }, { "name": "R10" },
+    { "name": "R11" }, { "name": "R12" }, { "name": "R13" }, { "name": "R14" }, { "name": "R15" },
+    { "name": "R16" }, { "name": "R17" }, { "name": "R18" }, { "name": "R19" }, { "name": "R20" },
+    { "name": "R21" }, { "name": "R22" }, { "name": "R23" }, { "name": "R24" }, { "name": "R25" },
+    { "name": "R26" }, { "name": "R27" }, { "name": "R28" }, { "name": "R29" }, { "name": "R30" }
+  ]
+}

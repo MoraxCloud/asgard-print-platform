@@ -49,6 +49,7 @@ async function dragById(root: ShadowRoot, id: string, dxMm: number, dyMm = 0) {
     bubbles: true, cancelable: true, button: 0, clientX: startX, clientY: startY,
   }))
   window.dispatchEvent(new MouseEvent('mousemove', {
+    buttons: 1,
     clientX: startX + dxMm * pxPerMm, clientY: startY + dyMm * pxPerMm,
   }))
   window.dispatchEvent(new MouseEvent('mouseup', {}))

@@ -22,8 +22,14 @@ export * from './element-capabilities.js'
 
 // ─── 文字溢出显示形式的判定（与渲染端共用同一份，避免设计态/出纸两套规则） ───
 export * from '../render/text-fit.js'
+
+// ─── 复选框几何/勾选图形/标签排版的纯逻辑（画布不得再写一份坐标） ───
+export * from '../render/checkbox.js'
 // 流式列表的排布纯逻辑：三端出纸与两套设计器外壳共用同一份列数/跨列/估算口径
 export * from '../render/flow-list.js'
+// 布局容器（div）与区块（cell）的排布纯逻辑与容器嵌套规则
+export * from '../render/html-container.js'
+export * from './container-rules.js'
 
 // ─── 条码打印点对齐（与渲染端共用同一份，设计态条宽必须等于出纸条宽） ───
 export * from '../render/barcode-dot.js'
@@ -48,6 +54,7 @@ export {
   assertSafeExpressionDepth,
   applyDynamicPatchValue,
   evaluateRuleCondition,
+  resolveElementLogic,
   evaluateDynamicRules,
   resolvePrintOnVisibility,
   isPostLayoutSafeKey,
@@ -56,6 +63,8 @@ export {
   MAX_RULES_PER_ELEMENT,
   MAX_CONDITION_DEPTH,
 } from '../render/dynamic-rules.js'
+// ─── 元素内容内边距的解析与内容盒口径（画布属性台与出纸同源） ───
+export * from '../render/element-padding.js'
 
 // ─── 分页几何判据最小输入（与分页同源）：画布旋转入口复用同一判据 ───
 // collectFollowMemberIds 为兼容旧下游（含 worm-vue3-print 同源分叉）保留的 @deprecated 空实现
@@ -70,6 +79,21 @@ export * from './utils/overlay-placement.js'
 export * from './utils/migrate.js'
 export * from './utils/default-config.js'
 export * from './utils/table-matrix.js'
+export * from './utils/table-grid.js'
+export { previewGridRows } from '../render/data-binder.js'
+export {
+  isPureDataSourcePath,
+  parseDataSource,
+  resolveDataSource,
+  dataSourceAliasPath,
+  dataSourceFieldPath,
+  normalizeDataSourceValue,
+  formatDataSourceDisplay,
+  buildLoopItemContext,
+  buildLoopItemRow,
+  resolveTableRowDataRoot,
+} from '../render/data-source.js'
+export type { DataSourceKind, DataSourceTarget, DataSourceResolution, TableRowContextTable } from '../render/data-source.js'
 export * from './utils/element-border-edit.js'
 // 预览查看缩放的纯逻辑：canvas 的预览组件、无框架外壳的 UMD 命名空间与四个宿主复刻预览层同源
 export * from './utils/preview-zoom.js'
@@ -78,6 +102,7 @@ export * from './utils/zone-layout.js'
 export * from './utils/ruler.js'
 export * from './utils/preset-colors.js'
 export * from './utils/property-search.js'
+export * from './utils/element-type.js'
 // 素材卡标签「文本较长」判据：Vue 3 轨素材台与本包零框架外壳共用同一份
 export * from './utils/material-label.js'
 export * from './utils/crop-anchor.js'
@@ -85,6 +110,7 @@ export * from './utils/field-groups.js'
 // 复制文本到系统剪贴板：素材台字段单击复制、表达式弹窗字段复制按钮共用（浏览器环境专用）
 export * from './utils/clipboard.js'
 export * from './utils/binding-registry.js'
+export * from './utils/container-scope.js'
 export * from './utils/demo-data.js'
 export * from './utils/engine.js'
 export * from './utils/expression-eval.js'

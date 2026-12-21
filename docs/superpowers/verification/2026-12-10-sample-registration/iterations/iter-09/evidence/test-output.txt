@@ -1,0 +1,12 @@
+
+ RUN  v5.1.0 /Users/worm/worm/worm-print-platform/docs/superpowers/verification/2026-12-10-sample-registration/harness
+
+
+ Test Files  15 passed (15)
+      Tests  167 passed (167)
+   Start at  23:44:56
+   Duration  1.35s (import 48%, transform 22%, tests 18%, worker 11%)
+
+    Isolate  15 workers spawned · ~278ms startup each (spawn + environment, per file)
+             at least ~556ms faster with isolate: false — reuses workers across files instead of one per file
+

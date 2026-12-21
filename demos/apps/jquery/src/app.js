@@ -465,6 +465,7 @@ $(function () {
     applySample,
   })
   initPrintDialog({
+    baseUrl: BASE_URL,
     printData,
     currentTemplateJson,
     currentSampleName: () => state.currentSample?.name,

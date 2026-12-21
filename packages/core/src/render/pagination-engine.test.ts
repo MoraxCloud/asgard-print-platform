@@ -1,6 +1,6 @@
 // print-render/src/pagination-engine.test.ts
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { paginate, tableDesignBottom } from './pagination-engine.js'
+import { paginate, tableDesignBottom, DEFAULT_SAFETY_MARGIN } from './pagination-engine.js'
 import type { TemplateData, MeasuredElement } from './types.js'
 import { getLocale, setLocale } from '../i18n/index.js'
 
@@ -246,7 +246,7 @@ function makeBelowTable(): Record<string, any> {
 }
 
 describe('表格下方元素：设计坐标 + 末页预检', () => {
-  it('表格跨页且末片能压住下方签名时，尾元素顺排到表格底部，不拆出近空续页', () => {
+  it('表格跨页且末片压住下方签名时，尾元素贴合末片实际底部并保持设计间隙', () => {
     const tpl: TemplateData = {
       paperSize: 'A4', orientation: 'portrait',
       margins: { top: 10, right: 10, bottom: 10, left: 10 },
@@ -271,12 +271,12 @@ describe('表格下方元素：设计坐标 + 末页预检', () => {
     expect(pages).toHaveLength(2)
     const slices = pages.flatMap(p => p.sections).filter(s => s.type === 'table-slice')
     expect(slices[slices.length - 1]).toMatchObject({ elementId: 'tbl-1', endRow: 30 })
-    // 签名顺排到表格底部 40（续页重复表头 10 + 2 行 20 + 设计间隙 10）
+    // 末片实际底部 40（重复表头 10 + 3 行 30），叠加设计间隙 5（签名 39 − 表格设计底部 34）
     const sign = pages[1].sections.find(s => s.elementId === 'sign')!
-    expect(sign).toMatchObject({ type: 'element', renderTop: 40 })
+    expect(sign).toMatchObject({ type: 'element', renderTop: 45 })
   })
 
-  it('表格续页末片能压住尾元素时，尾元素顺排到表格底部而不是拆出近空续页', () => {
+  it('表格续页末片能压住尾元素时，尾元素贴合实际底部而不是拆出近空续页', () => {
     const tpl: TemplateData = {
       paperSize: 'A4', orientation: 'portrait',
       margins: { top: 10, right: 10, bottom: 10, left: 10 },
@@ -301,9 +301,9 @@ describe('表格下方元素：设计坐标 + 末页预检', () => {
     expect(pages).toHaveLength(2)
     const slices = pages.flatMap(p => p.sections).filter(s => s.type === 'table-slice')
     expect(slices[slices.length - 1]).toMatchObject({ elementId: 'tbl-1', endRow: 30 })
-    // 顺排：表格底部（重复表头 10 + 2 行 20 + 设计间隙 10）落在 40
+    // 贴合：末片实际底部 40（重复表头 10 + 3 行 30）+ 设计间隙 5 = 45
     expect(pages[1]!.sections.find(s => s.elementId === 'sign')).toMatchObject({
-      type: 'element', renderTop: 40,
+      type: 'element', renderTop: 45,
     })
   })
 
@@ -357,7 +357,7 @@ describe('表格下方元素：设计坐标 + 末页预检', () => {
     })
   })
 
-  it('A5 横向：末片未压住签名时，签名续页仍保持设计 top', () => {
+  it('A5 横向：末片低于设计底部时，签名随实底上移并保持设计间隙', () => {
     const renderRows = [
       { type: 'header', height: 8, cells: [] },
       ...Array.from({ length: 10 }, () => ({ type: 'data', height: 10, cells: [] })),
@@ -395,10 +395,10 @@ describe('表格下方元素：设计坐标 + 末页预检', () => {
     ])
     const pages = paginate(tpl, measured)
     expect(pages).toHaveLength(2)
-    expect(pages[1]!.sections.find(s => s.elementId === 'sign')).toMatchObject({
-      type: 'element',
-      renderTop: 100.21,
-    })
+    // 末片实际底部 18（重复表头 8 + 1 行 10），设计间隙 44.21（100.21 − 设计底部 56）→ 62.21
+    const sign = pages[1]!.sections.find(s => s.elementId === 'sign')!
+    expect(sign).toMatchObject({ type: 'element' })
+    expect(sign.renderTop).toBeCloseTo(62.21, 6)
   })
 
   it('与表格横向不相交、但设计上位于表格下方的签名，续页同样保持设计 top', () => {
@@ -724,6 +724,20 @@ describe('元素 fixed：每页保持首页设计位置', () => {
 
     expect(pages).toHaveLength(2)
     expect(pages[1]!.sections).toContainEqual({ elementId: 'body', type: 'element', renderTop: 0 })
+  })
+
+  it('固定元素刻意越界不置 overflow、不产生越界告警', () => {
+    const tpl = makeFreeTemplate([
+      freeEl('fixed', 270, 40, { fixed: true }),
+      freeEl('body', 0, 100),
+    ])
+    const pages = paginate(tpl, measureFree([
+      ['fixed', 40], ['body', 100],
+    ]))
+
+    expect(pages).toHaveLength(1)
+    expect(pages[0]!.overflow).toBeUndefined()
+    expect(pages[0]!.warnings ?? []).toEqual([])
   })
 
   it('固定与每页重复同时开启时只按固定输出一次', () => {
@@ -1432,5 +1446,94 @@ describe('同页多锚点让位', () => {
     expect(pages).toHaveLength(1)
     expect(pages[0]!.sections.find(s => s.elementId === 'tbl-b')!)
       .toMatchObject({ type: 'table-slice', startRow: 0, endRow: 6, renderTop: 80 })
+  })
+})
+
+// ─── 分页安全设计余量：模板级 safetyMargin（缺省 2mm） ───
+
+describe('分页安全设计余量 safetyMargin', () => {
+  /** A4 竖版边距 10：内容区 277，缺省预算 275；放一个 274 高的元素 */
+  function makeHeightTemplate(safetyMargin?: number, top = 0): TemplateData {
+    const tpl: TemplateData = {
+      paperSize: 'A4', orientation: 'portrait',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      header: { height: 0, elements: [] },
+      footer: { height: 0, elements: [] },
+      elements: [
+        { id: 'box', type: 'text', options: { left: 10, top, width: 100, height: 274 } } as any,
+        { id: 'next', type: 'text', options: { left: 10, top: top + 274, width: 100, height: 6 } } as any,
+      ],
+    }
+    if (safetyMargin !== undefined) tpl.safetyMargin = safetyMargin
+    return tpl
+  }
+  const measured = new Map<string, MeasuredElement>([
+    ['box', { id: 'box', measuredHeight: 274 }],
+    ['next', { id: 'next', measuredHeight: 6 }],
+  ])
+
+  it('缺省按 2mm 扣减：274 > 275 仍单页，超高元素把后续内容挤到第 2 页', () => {
+    const pages = paginate(makeHeightTemplate(), measured)
+    expect(pages).toHaveLength(2)
+    expect(pages[0].sections.map(s => s.elementId)).toEqual(['box'])
+  })
+
+  it('模板声明 0 时不扣减：274 + 6 > 277 仍两页（预算真到 277，但 280 越界）', () => {
+    // 274 单独可放，274 + 6 = 280 > 277 → 仍换页，证明 0 时预算按满 277 计而非无限
+    const pages = paginate(makeHeightTemplate(0), measured)
+    expect(pages).toHaveLength(2)
+  })
+
+  it('模板声明 6 时扣 6：268 可放、274 不可放（边界随配置移动）', () => {
+    const tpl = makeHeightTemplate(6)
+    tpl.elements = [
+      { id: 'box', type: 'text', options: { left: 10, top: 0, width: 100, height: 270 } } as any,
+      { id: 'next', type: 'text', options: { left: 10, top: 270, width: 100, height: 6 } } as any,
+    ]
+    const m = new Map<string, MeasuredElement>([
+      ['box', { id: 'box', measuredHeight: 270 }],
+      ['next', { id: 'next', measuredHeight: 6 }],
+    ])
+    // 预算 277 - 6 = 271：270 + 6 = 276 > 271 → 换页；低于 271 的组合可同页
+    expect(paginate(tpl, m)).toHaveLength(2)
+    m.set('box', { id: 'box', measuredHeight: 264 })
+    m.set('next', { id: 'next', measuredHeight: 6 })
+    expect(paginate(tpl, m)).toHaveLength(1)
+  })
+
+  it('余量直接作用于表格切片：余量加大到 8mm 时首片少收一行', () => {
+    const renderRows = Array.from({ length: 30 }, (_, r) => ({
+      type: r < 1 ? 'header' : 'data', height: 10,
+      cells: [{ content: `row${r}`, rowspan: 1, colspan: 1, merged: false }],
+    }))
+    const table = {
+      id: 'tbl-1', type: 'table',
+      options: { left: 10, top: 10, width: 100, _renderRows: renderRows, _repeatHeaderCount: 1 },
+      tablePagination: { enabled: true },
+    }
+    const m = new Map<string, MeasuredElement>([['tbl-1', {
+      id: 'tbl-1', measuredHeight: 300, measuredRowHeights: Array(30).fill(10), repeatHeaderHeight: 10,
+    }]])
+    const build = (safetyMargin: number): TemplateData => ({
+      ...makeTemplate(table as any), safetyMargin,
+    })
+    const firstEnd = (tpl: TemplateData) => {
+      const s = paginate(tpl, m)[0].sections.find(x => x.type === 'table-slice')!
+      return (s as { endRow: number }).endRow
+    }
+    const loose = firstEnd(build(2))
+    const strict = firstEnd(build(8))
+    expect(strict).toBeLessThan(loose)
+  })
+
+  it('非法值（负数 / 非有限）按缺省 2mm 处理', () => {
+    const neg = makeHeightTemplate(-5)
+    expect(paginate(neg, measured)).toHaveLength(2)
+    const nan = makeHeightTemplate(Number.NaN)
+    expect(paginate(nan, measured)).toHaveLength(2)
+  })
+
+  it('DEFAULT_SAFETY_MARGIN 为 2mm', () => {
+    expect(DEFAULT_SAFETY_MARGIN).toBe(2)
   })
 })

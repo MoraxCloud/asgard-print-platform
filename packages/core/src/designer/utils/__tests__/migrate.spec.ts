@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { normalizeTemplateUnits, stripBlockedElements, countBlockedElements } from '../migrate.js'
 import type { TemplateData } from '../../types.js'
 import { MM_PER_PT } from '../../../unit-system.js'
+import { WATERMARK_DEFAULTS, resolveWatermarkLayout } from '../../../render/watermark.js'
 
 const PT_TO_MM = MM_PER_PT
 
@@ -98,6 +99,103 @@ describe('stripBlockedElements', () => {
   })
 })
 
+// 嵌套容器：屏蔽/计数/单位换算必须下钻区块 children / 单元格 children
+describe('嵌套元素遍历（strip / count / 单位换算）', () => {
+  const nested = () => ({
+    unit: 'pt',
+    elements: [
+      { id: 'l1', type: 'cell', options: { left: 10, children: [
+        { id: 't1', type: 'text', options: { left: 10 } },
+        { id: 'h1', type: 'html', options: {} },
+      ] } },
+      { id: 'lp1', type: 'cell', options: { children: [
+        { id: 'h2', type: 'html', options: {} },
+        { id: 't2', type: 'text', options: { top: 5 } },
+      ] } },
+      { id: 'tb', type: 'table', options: { tableRows: [{ id: 'r', type: 'data', height: 5, cells: [
+        { id: 'c1', formatter: '', children: [
+          { id: 'h3', type: 'html', options: {} },
+          { id: 't3', type: 'text', options: { width: 20 } },
+        ] },
+      ] }] } },
+    ],
+  } as unknown as TemplateData)
+
+  it('strip 与 count 下钻两层嵌套且口径一致', () => {
+    expect(countBlockedElements(nested())).toBe(3)
+    const out = stripBlockedElements(nested())
+    const dump = JSON.stringify(out)
+    expect(dump).not.toContain('"html"')
+    for (const id of ['t1', 't2', 't3']) expect(dump).toContain(`"${id}"`)
+  })
+
+  it('pt→mm 换算覆盖嵌套元素几何（只动 8 个几何键）', () => {
+    const out = normalizeTemplateUnits(nested())
+    const l1 = out.elements![0]!
+    const t1 = (l1.options.children as Array<{ options: Record<string, number> }>)[0]!
+    const lp = out.elements![1]!
+    // 先剥离后换算：嵌套 html 已删除，索引按剥离后的数组取
+    const t2 = (lp.options.children as Array<{ options: Record<string, number> }>)[0]!
+    const tb = out.elements![2]!
+    const t3 = (tb.options.tableRows![0]!.cells[0]!.children as Array<{ options: Record<string, number> }>)[0]!
+    expect(l1.options.left).toBe(3.53)
+    expect(t1.options.left).toBe(3.53)
+    expect(t2.options.top).toBe(1.76)
+    expect(t3.options.width).toBe(7.06)
+    expect(out.unit).toBe('mm')
+  })
+
+  it('多页 wrapper：逐页剥离/换算（wrapper 自身不丢 pages）', () => {
+    const out = normalizeTemplateUnits({
+      version: 1,
+      pages: [
+        { unit: 'pt', elements: [{ id: 'a', type: 'text', options: { left: 10 } }] },
+        { unit: 'mm', elements: [{ id: 'b', type: 'html', options: {} }, { id: 'c', type: 'text', options: {} }] },
+      ],
+    } as unknown as TemplateData)
+    const pages = (out as unknown as { pages: TemplateData[] }).pages
+    expect(pages).toHaveLength(2)
+    expect(pages[0]!.unit).toBe('mm')
+    expect(pages[0]!.elements![0]!.options.left).toBe(3.53)
+    expect(pages[1]!.elements!.map(e => e.id)).toEqual(['c'])
+  })
+})
+
+describe('复选框存量边框语义迁移（装载路径）', () => {
+  const legacy = () => ({
+    unit: 'mm',
+    elements: [
+      { id: 'cb', type: 'checkboxLabel', options: { left: 10, top: 10, width: 20, height: 3.5, borderWidth: 1, borderStyle: 'dashed', borderColor: '#ff0000' } },
+      { id: 'tx', type: 'text', options: { left: 10, top: 20, width: 20, height: 5, borderWidth: 1 } },
+    ],
+    header: { height: 10, elements: [{ id: 'hcb', type: 'checkboxLabel', options: { borderWidth: 0.75 } }] },
+    footer: { height: 10, elements: [{ id: 'fcb', printElementType: { type: 'checkboxLabel' }, options: { borderColor: '#123456' } }] },
+  } as unknown as TemplateData)
+
+  it('三区 checkboxLabel 的旧边框键搬到 boxBorder*，文本元素不受影响', () => {
+    const out = normalizeTemplateUnits(legacy())
+    expect(out.elements![0]!.options).toMatchObject({ boxBorderWidth: 1, boxBorderStyle: 'dashed', boxBorderColor: '#ff0000' })
+    expect(out.elements![0]!.options).not.toHaveProperty('borderWidth')
+    expect(out.elements![1]!.options).toMatchObject({ borderWidth: 1 })
+    expect(out.header!.elements[0]!.options).toMatchObject({ boxBorderWidth: 0.75 })
+    expect(out.footer!.elements[0]!.options).toMatchObject({ boxBorderWidth: 0.75, boxBorderColor: '#123456' })
+  })
+
+  it('迁移幂等：二次装载不再改动', () => {
+    const once = normalizeTemplateUnits(legacy())
+    expect(normalizeTemplateUnits(once)).toEqual(once)
+  })
+
+  it('已写 boxBorderWidth 的新模板保留元素边框字段', () => {
+    const tpl = {
+      unit: 'mm',
+      elements: [{ id: 'cb', type: 'checkboxLabel', options: { boxBorderWidth: 0.5, borderWidth: 2 } }],
+    } as unknown as TemplateData
+    const out = normalizeTemplateUnits(tpl)
+    expect(out.elements![0]!.options).toMatchObject({ boxBorderWidth: 0.5, borderWidth: 2 })
+  })
+})
+
 describe('元素外边距单位迁移', () => {
   it('旧 pt 模板换算四边距，mm 模板幂等', () => {
     const tpl = {
@@ -145,5 +243,49 @@ describe('水印瓦片单位迁移（px → mm）', () => {
     const out = normalizeTemplateUnits(tpl)
     expect(out.watermark).toMatchObject({ tileUnit: 'mm', binding: '${d.wm}', rotate: 15 })
     expect(out.watermark!.tileWidth).toBeUndefined()
+  })
+
+  it('换算结果夹到下限，与渲染侧口径一致', () => {
+    const tpl = {
+      unit: 'mm',
+      elements: [],
+      watermark: { mode: 'fixed', content: '内部', tileWidth: 100, tileHeight: 80 },
+    } as unknown as TemplateData
+    const out = normalizeTemplateUnits(tpl)
+    expect(out.watermark).toMatchObject({
+      tileUnit: 'mm',
+      tileWidth: WATERMARK_DEFAULTS.minTileWidth,
+      tileHeight: WATERMARK_DEFAULTS.minTileHeight,
+    })
+    // 渲染侧对同一份模板给出的瓦片尺寸应与落盘值一致
+    const layout = resolveWatermarkLayout(out.watermark, [], { width: 210, height: 297 })
+    expect(layout!.tileWidthMm).toBe(WATERMARK_DEFAULTS.minTileWidth)
+    expect(layout!.tileHeightMm).toBe(WATERMARK_DEFAULTS.minTileHeight)
+  })
+
+  it('负数与零不再原样落盘，统一夹到下限', () => {
+    for (const tileWidth of [-260, 0]) {
+      const tpl = {
+        unit: 'mm',
+        elements: [],
+        watermark: { mode: 'fixed', content: '内部', tileWidth, tileHeight: tileWidth },
+      } as unknown as TemplateData
+      const out = normalizeTemplateUnits(tpl)
+      expect(out.watermark!.tileWidth).toBe(WATERMARK_DEFAULTS.minTileWidth)
+      expect(out.watermark!.tileHeight).toBe(WATERMARK_DEFAULTS.minTileHeight)
+    }
+  })
+
+  it('非有限瓦片值被丢弃，回退到默认尺寸', () => {
+    const tpl = {
+      unit: 'mm',
+      elements: [],
+      watermark: { mode: 'fixed', content: '内部', tileWidth: Number.NaN, tileHeight: Number.POSITIVE_INFINITY },
+    } as unknown as TemplateData
+    const out = normalizeTemplateUnits(tpl)
+    expect(out.watermark!.tileUnit).toBe('mm')
+    expect(out.watermark!.tileWidth).toBeUndefined()
+    expect(out.watermark!.tileHeight).toBeUndefined()
+    expect(JSON.stringify(out.watermark)).not.toContain('null')
   })
 })

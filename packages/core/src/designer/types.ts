@@ -77,6 +77,11 @@ export interface TemplateData {
   customHeight?: number
   /** 页面（纸张）背景色；未设置时默认白色 */
   pageBackground?: string
+  /**
+   * 分页安全设计余量（mm）：每页分页预算在内容区高度之外再预留的冗余，缺省 2。
+   * 仅固定纸生效（连续纸不分页）；只影响换页判定，不改变物理裁切与元素落位。
+   */
+  safetyMargin?: number
   /** 水印配置 */
   watermark?: WatermarkOptions
   /** 手动参考线（设计态辅助，序列化保留，渲染端忽略） */
@@ -123,8 +128,10 @@ export interface PluginElementTypeMap {}
 export type BuiltinElementType =
   | 'text' | 'image' | 'longText' | 'table' | 'flowList'
   | 'hline' | 'vline' | 'rect' | 'oval'
+  | 'checkboxLabel'
   | 'barcode' | 'qrcode' | 'html'
   | 'pageNumber'
+  | 'cell' | 'div'
 
 /** 元素类型：内置项 ∪ 声明合并注入的插件类型 */
 export type ElementType = BuiltinElementType | keyof PluginElementTypeMap
@@ -185,7 +192,7 @@ export interface ElementRect {
 // ─── Excel 风格表格矩阵模型 ───
 
 /** 表格行类型：header 标题 / data 数据（全表唯一） / subtotal 当前页小计（每页末尾） / footer 表脚（整块原子） / summary 整表汇总 */
-export type TableRowType = 'header' | 'data' | 'subtotal' | 'footer' | 'summary'
+export type TableRowType = 'header' | 'data' | 'grid' | 'subtotal' | 'footer' | 'summary'
 
 /** 单边边框样式 */
 export interface TableCellBorder {
@@ -207,6 +214,8 @@ export type TableCellType = 'text' | 'barcode' | 'qrcode' | 'image'
 
 /** 单元格 */
 export interface TableCell {
+  /** 单格记录的跨列上限，缺省为循环区宽度 */
+  gridMaxSpan?: number
   id: string
   formatter?: string          // 表达式模板：data 行 {field}；subtotal/summary 行 {MONEY(SUM(field))}（subtotal 聚合当前页数据）；header 行 "文本: {field}"
   cellType?: TableCellType    // 内容类型，缺省 text
@@ -261,6 +270,8 @@ export interface TableCell {
   textFit?: TextFit
   /** 自动缩小（textFit='shrink'）的下限字号（pt）；缺省 6pt */
   shrinkMinFontSize?: number
+  /** 单元格子树（容器模式）：绑定后按本行上下文渲染；记录网格 v1 不支持 */
+  children?: TemplateElement[]
   // 图片类型特有属性
   fit?: 'contain' | 'cover' | 'fill' | 'none' | 'scale-down'  // 缩放模式，默认 contain
   objectPosition?: string   // 裁剪锚点（CSS object-position 值），仅 cellType='image' 生效；缺省居中
@@ -358,9 +369,10 @@ export const DYNAMIC_OPTION_KEYS = [
   'keepLineBreaks', 'repeatOnEveryPage', 'fixed', 'zIndex',
   'borderWidth', 'borderStyle', 'borderColor', 'borders',
   'contentPaddingLeft', 'contentPaddingTop', 'contentPaddingRight', 'contentPaddingBottom',
-  'textDecoration', 'src', 'formatter', 'rotate', 'printOn',
+  'textDecoration', 'src', 'formatter', 'checked', 'rotate', 'printOn',
   'textType', 'barcodeType', 'barWidth', 'barQuietZone', 'barHeight', 'barAutoWidth',
   'showBarcodeText', 'printerDpi', 'qrCodeLevel', 'qrQuietZone',
+  'qrForegroundColor', 'qrShowText', 'qrTextPosition',
   'fit', 'objectPosition', 'fitScale', 'maxWidth', 'maxHeight', 'hideTitle',
   'longTextIndent', 'tableDefaultFontSize', 'tableDefaultFontFamily',
   'tableDefaultColor', 'tableDefaultPadding', 'tableDefaultBorders',
@@ -392,6 +404,8 @@ export interface ElementOptions {
   fontSize?: number
   fontWeight?: string
   fontFamily?: string
+  /** 内容自适应宽度：checkboxLabel/text 消费；内容非空时总宽由内容决定，受 maxWidth 封顶；缺省 false */
+  autoWidth?: boolean
   color?: string
   backgroundColor?: string
   textAlign?: TextAlign
@@ -412,7 +426,7 @@ export interface ElementOptions {
   keepLineBreaks?: boolean
   /** 每页重复：首页保留设计 top；续页将整组重复元素归一到页眉底部 0 起排并保持相对间距，正文接在重复区后并扣减其预算；不参与编组或尾元素预检，表格/动态列表完整重复，连续纸仅输出一次 */
   repeatOnEveryPage?: boolean
-  /** 固定：每页保持首页设计 top/left，不参与正文分页结算、编组或尾元素预检；连续纸仅输出一次。与每页重复同时开启时优先固定 */
+  /** 固定：每页保持首页设计 top/left，不参与正文分页结算、编组、尾元素预检与越界阻断；未设 zIndex 时自动浮于其它元素上方（显式 zIndex 原样尊重）；连续纸仅输出一次。与每页重复同时开启时优先固定 */
   fixed?: boolean
   locked?: boolean
   /** 元素可见性（图层面板切换） */
@@ -463,6 +477,15 @@ export interface ElementOptions {
    * 值越大码面在框内占比越小（21 模块时：0→100%、2→84%、4→72.4%）。
    */
   qrQuietZone?: number
+  /**
+   * 二维码前景色（模块与码值文本颜色），仅独立 qrcode 元素消费；缺省/非法回退 #000。
+   * 反色码（浅模块 + 深底）不在 ISO/IEC 18004 推荐对比方向上，部分扫描枪不识别，需实机验证。
+   */
+  qrForegroundColor?: string
+  /** 二维码是否显示码值文本，仅独立 qrcode 元素消费；缺省不显示（存量出纸不变） */
+  qrShowText?: boolean
+  /** 二维码码值文本位置：top（缺省）/ bottom，仅 qrShowText 时消费 */
+  qrTextPosition?: 'top' | 'bottom'
   src?: string
   /** 内容缩放模式（image/qrcode）：contain | cover | fill | none | scale-down。条形码不接受拉伸——尺寸已由结算确定 */
   fit?: string
@@ -490,6 +513,12 @@ export interface ElementOptions {
   pagination?: PaginationConfig
   // 表格分页配置（表格元素）
   tablePagination?: TablePaginationConfig
+  /** 固定模式以网格行数为准，动态模式只存一行模板 */
+  tableGridMode?: 'fixed' | 'dynamic'
+  tableGridPrefixColumns?: number
+  tableGridCellsPerRecord?: number
+  tableGridRowsPerPage?: number
+  tableGridAllowSpan?: boolean
   // Excel 风格表格矩阵模型
   /** @deprecated 静态布局模式已移除，所有表格统一使用动态模式 */
   tableMode?: 'dynamic' | 'static'       // 默认 dynamic
@@ -510,6 +539,38 @@ export interface ElementOptions {
   /** @deprecated 兼容存量表格模型；列表数据源优先使用 dataSource */
   fields?: ElementFieldBinding[]
   formatter?: string
+  // ─── 复选框（checkboxLabel，单类型兼容纯方框与带标签两种模式）特有 ───
+  /** 是否勾选：布尔字面值或表达式；缺省 false。表达式在绑定阶段按当前行数据求值 */
+  checked?: boolean | string
+  /** 勾选图形：勾 / 叉 / 实心，缺省 check */
+  checkedStyle?: 'check' | 'cross' | 'fill'
+  /** 勾选图形颜色，缺省 #333333 */
+  checkedColor?: string
+  /** 勾选线宽（pt），缺省 0.6 */
+  checkedLineWidth?: number
+  /** 勾选图形到方框内沿的留白（mm），缺省 0.6 */
+  checkedPadding?: number
+  /** 方框圆角（mm），缺省 0 */
+  checkboxRadius?: number
+  /** 仅 checkboxLabel：标签相对方框的位置，缺省 left（方框在前） */
+  labelPosition?: 'left' | 'right'
+  /** 仅 checkboxLabel：方框与标签间距（mm），缺省 1.5；标签为空时按 0 处理 */
+  labelGap?: number
+  /**
+   * 仅 checkboxLabel：方框边长来源。缺省（未写字段）沿用旧口径 height / 元素盒短边，
+   * 保证存量模板纸面版式不变；新模板由 defaultOptions 显式写 'fontSize' 与标签字号等大。
+   */
+  checkboxSizeMode?: 'height' | 'fontSize'
+  /** 仅 checkboxLabel：方框显式边长（mm），优先级高于 checkboxSizeMode */
+  checkboxSize?: number
+  /** 仅 checkboxLabel：方框边框宽（pt），缺省 0.75；元素边框走 borderWidth，二者互不混用 */
+  boxBorderWidth?: number
+  /** 仅 checkboxLabel：方框边框线型，缺省 solid；none 表示不画方框边框 */
+  boxBorderStyle?: string
+  /** 仅 checkboxLabel：方框边框颜色，缺省 #333 */
+  boxBorderColor?: string
+  /** 仅 checkboxLabel：方框背景色；元素背景走 backgroundColor */
+  boxBackgroundColor?: string
   styler?: string
   rowStyler?: string
   /** 属性动态规则：键为允许的渲染属性（支持点号路径），值为不带花括号的纯表达式 */
@@ -554,6 +615,36 @@ export interface ElementOptions {
   flowPaddingRight?: number
   flowPaddingBottom?: number
   flowPaddingLeft?: number
+
+  // ─── 布局容器（div）与区块（cell）选项 ───
+  /** 子元素列表（div 仅允许 cell/div；cell 仅允许叶子元素） */
+  children?: TemplateElement[]
+  /** 主轴方向：row 横向排布 / column 纵向一项一行（div 与 cell flow 模式共用） */
+  direction?: 'row' | 'column'
+  /** 列数（仅 div）：0 = 流式自动换行；> 0 = 固定列位模式 */
+  columns?: number
+  /** 横向项间距（mm） */
+  gapX?: number
+  /** 纵向项/行间距（mm） */
+  gapY?: number
+  /** 流式模式下是否自动换行（仅 div，缺省 true） */
+  wrap?: boolean
+  /** 固定列位模式下内容超宽时是否跨列（仅 div，缺省 false） */
+  autoSpan?: boolean
+  /** 跨列上限（仅 div，缺省 2，钳到 columns） */
+  maxSpan?: number
+  /** 固定占位列数（仅 div fixed 模式，与 fixedRows 共同补满空槽） */
+  fixedColumns?: number
+  /** 固定占位行数（仅 div fixed 模式） */
+  fixedRows?: number
+  /** 布局容器分页/高度模式（仅 div）：fixed 固定外框 / dynamic 顶层按行续页 */
+  paginationMode?: 'fixed' | 'dynamic'
+  /** 区块内部排布模式（仅 cell）：absolute 绝对坐标 / flow 单轴流式 */
+  childLayout?: 'absolute' | 'flow'
+  /** 单值内边距简写（mm，div / cell 共用；四边 contentPadding* 优先覆盖） */
+  padding?: number
+  /** 固定外框内的溢出策略（仅 div，缺省 hidden） */
+  overflow?: 'hidden' | 'visible'
   // 扩展元素专属属性不写在主体里：插件包经 `declare module` 对本接口声明合并注入，
   // 运行时由插件 optionMeta / binding.bind 解释（设计文档 §3.5 / §3.2）。
 }
@@ -591,6 +682,8 @@ export interface WatermarkOptions {
   color?: string
   /** 透明度 */
   opacity?: number
+  /** 字号（pt，默认 12，范围 8–72；与平铺瓦片尺寸相互独立） */
+  fontSize?: number
   /** 显示时间戳 */
   timestamp?: boolean
   /** 时间格式（timestamp=true 时使用，token 支持 YYYY/MM/DD/HH/mm/ss） */
@@ -641,6 +734,8 @@ export interface BindingDescriptor {
   placeholder?: string
   /** 是否允许清空 */
   clearable?: boolean
+  /** dataSource 路径语义：展示为 {path}，写回时规范化为 {expr} */
+  dataSourcePath?: boolean
 }
 // ─── 宿主能力注入：开源核心不直接发起网络请求，以下能力由宿主实现后注入 ───
 

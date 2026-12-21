@@ -1,6 +1,8 @@
 // 左栏素材台 / 页签栏 / 状态栏：DOM 类名对齐 Vue 3 轨的
 // LeftPanel.vue、FieldTreePanel.vue、LayerPanel.vue、PageTabs.vue、StatusBar.vue。
 import { tr } from './controls.js'
+import { collectLayerTree, elementPathKey, isDirectChildElementPath, resolveTableCellPath } from '@worm-print-platform/core'
+import type { ElementPath, LayerTreeNode } from '@worm-print-platform/core'
 import { PAPER_PRESETS, copyTextToClipboard, getPaperDimensions, groupFields, isWideMaterialLabel } from '@worm-print-platform/core/designer'
 import type { ElementType, PrintBusinessField, RuntimeElement } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
@@ -80,6 +82,8 @@ const ELEMENT_LABEL_KEYS: Record<string, string> = {
   image: 'elementDefinitions.k556', table: 'elementDefinitions.k557', longText: 'elementDefinitions.k558',
   flowList: 'elementDefinitions.k559', hline: 'elementDefinitions.k560', vline: 'elementDefinitions.k561',
   rect: 'elementDefinitions.k562', oval: 'elementDefinitions.k563', pageNumber: 'elementDefinitions.k564',
+  checkboxLabel: 'elementDefinitions.k568',
+  div: 'elementDefinitions.k569', cell: 'elementDefinitions.k570',
   // 图表插件十类（键在 echarts 插件语言包；旧的数字后缀键已废弃，统一用语义键）
   barChart: 'echarts.series.typeNames.bar', barHChart: 'echarts.series.typeNames.barH',
   lineChart: 'echarts.series.typeNames.line', areaChart: 'echarts.series.typeNames.area',
@@ -90,19 +94,34 @@ const ELEMENT_LABEL_KEYS: Record<string, string> = {
 
 /** 素材台分组标题的英文映射（group 来自 core 插件描述符，中文常量） */
 // 插件元素分组标题 → 语言包 key（group 来自插件描述符，按英文 type 识别避免中文字面量）
-const MATERIAL_GROUP_BY_TYPE: Record<string, string> = { barChart: 'elementGroup.chart' }
+const MATERIAL_GROUP_BY_TYPE: Record<string, string> = {
+  barChart: 'elementGroup.chart',
+  div: 'containers.group',
+  cell: 'containers.group',
+}
 
-function materialCard(type: string, label: string, icon: string, translatedLabel?: string) {
+function materialCard(ctx: ShellCtx, type: string, label: string, icon: string, translatedLabel?: string) {
+  const activate = (): void => { ctx.fire('material-activate', { type }) }
   return h('div', {
     // 与 Vue 3 轨 LeftPanel 同构：标签文本较长的素材在两列栅格下独占整行
     class: `material-card${isWideMaterialLabel(translatedLabel ?? label) ? ' material-card--wide' : ''}`,
     draggable: true,
+    role: 'button',
+    tabindex: '0',
+    'aria-label': translatedLabel ?? label,
     dataset: { test: `material-${type}` },
     onDragstart: (ev: Event) => {
       const dt = (ev as DragEvent).dataTransfer
       dt?.setData('elementType', type)
       // 宽效果集，理由同 canvas LeftPanel：收窄会让 macOS 的 ⌘ 重算落到允许集外被会话拒绝
       if (dt) dt.effectAllowed = 'all'
+    },
+    onClick: activate,
+    onKeydown: (ev: Event) => {
+      const e = ev as KeyboardEvent
+      if (e.key !== 'Enter' && e.key !== ' ') return
+      e.preventDefault()
+      activate()
     },
   }, [
     h('span', { class: 'material-icon', 'data-icon': icon, html: iconMarkup(icon, 14) }),
@@ -127,7 +146,7 @@ function elementsPane(ctx: ShellCtx): unknown[] {
     const labelKey = ELEMENT_LABEL_KEYS[item.type]
     const candidate = labelKey ? tr(ctx, labelKey) : undefined
     const translated = candidate && candidate !== labelKey ? candidate : undefined
-    cards.push(materialCard(item.type, item.label, item.icon, translated))
+    cards.push(materialCard(ctx, item.type, item.label, item.icon, translated))
   }
   return [h('div', { class: 'panel-title', text: tr(ctx, 'panels.k146') }), ...cards]
 }
@@ -146,6 +165,7 @@ function fieldsPane(ctx: ShellCtx) {
     h('div', { class: 'panel-title', text: tr(ctx, 'panels.k147') }),
     h('input', {
       class: 'pd-input search-input', type: 'search', placeholder: tr(ctx, 'panels.k148'),
+      dataset: { focusKey: 'field-search' },
       'aria-label': tr(ctx, 'panels.k149'), value: st.fieldSearch ?? '',
       onInput: (ev: Event) => { st.fieldSearch = (ev.target as HTMLInputElement).value },
       onChange: () => ctx.repaint(),
@@ -204,36 +224,270 @@ function fieldsPane(ctx: ShellCtx) {
   ].filter(Boolean))
 }
 
-/** 图层名：自定义 title 优先；否则按元素类型取当前实例语言的译文（definitions 的 label 在模块加载时已冻结） */
-function layerLabel(layer: RuntimeElement, ctx: ShellCtx): string {
-  if (layer.options.title) return layer.options.title
-  const key = ELEMENT_LABEL_KEYS[layer.printElementType.type]
-  return key ? tr(ctx, key) : (layer.printElementType.title || layer.printElementType.type)
+/** 元素类型名：按当前实例语言取译文，不混入图层自定义 title。 */
+export function elementTypeLabel(ctx: ShellCtx, type: string): string {
+  const key = ELEMENT_LABEL_KEYS[type]
+  return key ? tr(ctx, key) : type
 }
 
-function layersPane(ctx: ShellCtx) {
+export function layerTypeLabel(layer: RuntimeElement, ctx: ShellCtx): string {
+  return elementTypeLabel(ctx, layer.printElementType.type)
+}
+
+/** 图层名：自定义 title 优先；否则回落到类型名。 */
+export function layerLabel(layer: RuntimeElement, ctx: ShellCtx): string {
+  if (layer.options.title) return layer.options.title
+  return layerTypeLabel(layer, ctx)
+}
+
+// ─── 作用域路径标签（属性台/容器属性的面包屑文本） ───
+function elementTypeOf(el: RuntimeElement | undefined | null): string {
+  return String(el?.printElementType?.type ?? '')
+}
+function isContainerType(type: string): type is 'div' | 'cell' {
+  return type === 'div' || type === 'cell'
+}
+function tableLabelOf(ctx: ShellCtx, table: RuntimeElement | undefined): string {
+  const title = (table?.options as unknown as Record<string, unknown> | undefined)?.title
+  return typeof title === 'string' && title.trim() ? title : tr(ctx, 'cellCanvas.k11')
+}
+
+/** 作用域路径的可读标签：容器/表格/单元格面包屑，末级叶子再补元素名。 */
+export function scopePathLabel(ctx: ShellCtx, path: ElementPath): string {
+  const store = ctx.store
+  const labels: string[] = []
+  const root = store.resolvePath({ rootId: path.rootId, steps: [] })?.element
+  const rootType = elementTypeOf(root)
+  if (isContainerType(rootType)) {
+    labels.push(tr(ctx, rootType === 'div' ? 'elementDefinitions.k569' : 'elementDefinitions.k570'))
+  }
+  for (let i = 0; i < path.steps.length; i++) {
+    const step = path.steps[i]!
+    const prefix: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, i + 1) }
+    if (step.relation === 'cell') {
+      const tablePath: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, i) }
+      labels.push(tableLabelOf(ctx, store.resolvePath(tablePath)?.element))
+      labels.push(tr(ctx, 'cellCanvas.k7', { row: step.row + 1, col: step.column + 1 }))
+      continue
+    }
+    const el = store.resolvePath(prefix)?.element
+    const type = elementTypeOf(el)
+    if (isContainerType(type)) {
+      labels.push(tr(ctx, type === 'div' ? 'elementDefinitions.k569' : 'elementDefinitions.k570'))
+    }
+  }
+  const target = store.resolvePath(path)?.element
+  const last = path.steps[path.steps.length - 1]
+  if (path.steps.length === 0) {
+    return isContainerType(rootType)
+      ? labels[0]!
+      : tableLabelOf(ctx, target)
+  }
+  if (target && last?.relation === 'children' && !isContainerType(elementTypeOf(target))) {
+    labels.push(layerLabel(target, ctx))
+  }
+  return labels.join(' › ')
+}
+
+/** 选中图层的 AI 提示词：模板名称 + 图层 ID + 图层名，嵌套层再附可读路径。 */
+function layerAiPrompt(ctx: ShellCtx, path: ElementPath, id: string, label: string): string {
+  const templateName = ctx.store.templateData.name?.trim()
+    || (typeof document !== 'undefined' ? document.title.trim() : '')
+    || tr(ctx, 'panels.layerPromptUntitled')
+  const lines = [
+    tr(ctx, 'panels.layerPromptTemplate', { name: templateName }),
+    tr(ctx, 'panels.layerPromptId', { id }),
+    tr(ctx, 'panels.layerPromptName', { name: label }),
+  ]
+  if (path.steps.length) lines.push(tr(ctx, 'panels.layerPromptPath', { path: scopePathLabel(ctx, path) }))
+  return lines.join('\n')
+}
+
+/** 提示词中的图层 ID：元素取自身 id；表格单元格中间节点取单元格 id，缺 id 时回退可定位的路径 key。 */
+function layerPromptId(ctx: ShellCtx, node: LayerTreeNode<RuntimeElement>): string | null {
+  if (node.element) return node.element.id
+  const last = node.path.steps[node.path.steps.length - 1]
+  if (node.type !== 'table-cell' || last?.relation !== 'cell') return null
+  const hit = resolveTableCellPath({ elements: ctx.store.templateData.elements as RuntimeElement[] }, node.path)
+  const id = typeof hit?.cell.id === 'string' ? hit.cell.id.trim() : ''
+  return id || elementPathKey(node.path)
+}
+
+/** 图层面板（可折叠树）：根层按 zIndex 降序，嵌套层按 children/cells 数组顺序；表格只展开有嵌套的单元格。 */
+export function layersPane(ctx: ShellCtx) {
   const s = ctx.store
-  const layers = [...(s.elements as RuntimeElement[])].sort((a, b) => (b.options.zIndex ?? 0) - (a.options.zIndex ?? 0))
+  const st = ctx.state
+  // 会话内展开态：缺省视为全部折叠；与字段折叠同构，直接改 state + repaint，不经动作分发
+  const expanded = st.expandedLayerPaths ?? (st.expandedLayerPaths = new Set<string>())
   const selected = s.elements.filter(e => s.selectedIds.has(e.id))
   const canGroup = selected.length >= 2
   const canUngroup = selected.some(e => !!(e.options as { groupId?: string }).groupId)
   const zoneTag = (el: RuntimeElement) => el.zone === 'header' ? tr(ctx, 'panels.k153') : el.zone === 'footer' ? tr(ctx, 'panels.k154') : ''
+  const scope = ctx.scopePath ?? null
+  const nestedKey = s.nestedSelection ? elementPathKey(s.nestedSelection) : null
+  const cellOnlySelection = !!s.selectedTableCell
+
+  // collectLayerTree 的根节点顺序即模板顺序；根层另按 zIndex 降序（保持现状）
+  const roots = collectLayerTree({ elements: s.elements as RuntimeElement[] })
+    .sort((a, b) => ((b.element?.options as { zIndex?: number } | undefined)?.zIndex ?? 0)
+      - ((a.element?.options as { zIndex?: number } | undefined)?.zIndex ?? 0))
+
+  const toggle = (key: string) => {
+    if (expanded.has(key)) expanded.delete(key)
+    else expanded.add(key)
+    ctx.repaint()
+  }
+
+  const renderNode = (node: LayerTreeNode<RuntimeElement>, depth: number): unknown[] => {
+    const key = elementPathKey(node.path)
+    const isExpanded = expanded.has(key)
+    const element = node.element
+    const isCellNode = node.type === 'table-cell'
+    const icon = isCellNode ? 'Table2' : getElementLayerIcon(element?.printElementType.type)
+    const lastStep = node.path.steps[node.path.steps.length - 1]
+    const cellPos = isCellNode && lastStep?.relation === 'cell' ? lastStep : null
+    const label = cellPos
+      ? tr(ctx, 'panels.layerCell', { row: cellPos.row + 1, col: cellPos.column + 1 })
+      : element ? layerLabel(element, ctx) : ''
+    const isScopeNode = !!scope && elementPathKey(scope) === key
+    const isScopeDirectChild = !!scope && isDirectChildElementPath(scope, node.path)
+    const isScopeLocked = !!scope && !isScopeNode && !isScopeDirectChild
+    const isActive = isScopeNode
+      ? false
+      : depth === 0
+        ? s.selectedIds.has(node.path.rootId) && !cellOnlySelection && !scope
+        : nestedKey === key
+    // 可复制的图层：普通元素取自身，表格单元格中间节点也能复制（element 为空）
+    const promptId = isActive ? layerPromptId(ctx, node) : null
+    const promptText = promptId ? layerAiPrompt(ctx, node.path, promptId, label) : ''
+    // 当前项标记：有嵌套选中时只看嵌套路径，否则看根选中；供滚动定位与测试使用
+    const isCurrent = nestedKey ? nestedKey === key : depth === 0 && s.selectedIds.has(node.path.rootId)
+    const expandable = node.children.length > 0
+    const dataset: Record<string, string> = {}
+    if (depth === 0 && element) dataset.layerId = node.path.rootId
+    if (isCellNode) dataset.layerType = 'table-cell'
+    if (isCurrent) dataset.layerCurrent = ''
+    if (isScopeNode) dataset.layerScope = 'true'
+    if (isScopeLocked) dataset.layerLocked = 'true'
+    const scopeClick = (ev: Event) => {
+      ev.stopPropagation()
+      if (!scope) return
+      if (isScopeNode) return
+      if (!isScopeDirectChild) {
+        ctx.fire('scope-notice', 'canvas.scopeNoticeCrossLayer')
+        return
+      }
+      ctx.fire('scope-select-path', node.path)
+    }
+    const scopeDblclick = () => {
+      if (!scope) return
+      if (!isScopeDirectChild) {
+        ctx.fire('scope-notice', isScopeNode ? 'canvas.scopeNoticeCrossLayer' : 'canvas.scopeNoticeCrossLayer')
+        return
+      }
+      const locked = element?.options.locked === true
+      if (locked) {
+        ctx.fire('scope-select-path', node.path)
+        ctx.fire('scope-notice', 'canvas.scopeNoticeLocked')
+        return
+      }
+      ctx.fire('scope-open-path', node.path)
+    }
+    const editCell = (() => {
+      if (!isCellNode || scope) return null
+      const hit = resolveTableCellPath({ elements: s.templateData.elements as RuntimeElement[] }, node.path)
+      const reasonKey = hit?.table.options.locked
+        ? 'canvas.scopeLockedCell'
+        : hit?.cell.merged
+          ? 'canvas.scopeMergedCell'
+          : ''
+      const reason = reasonKey ? tr(ctx, reasonKey) : ''
+      const actionTitle = reason || tr(ctx, 'panels.editCellLayoutAria', {
+        row: cellPos ? cellPos.row + 1 : 1,
+        col: cellPos ? cellPos.column + 1 : 1,
+      })
+      return h('button', {
+        type: 'button',
+        class: 'layer-edit-cell',
+        dataset: { layerEditCell: '' },
+        'aria-disabled': reasonKey ? 'true' : 'false',
+        'aria-label': actionTitle,
+        title: actionTitle,
+        onClick: (ev: Event) => {
+          ev.stopPropagation()
+          if (reasonKey) { ctx.fire('scope-notice', { key: reasonKey }); return }
+          ctx.fire('cell-enter-layout', node.path)
+        },
+      }, [tr(ctx, 'panels.editCellLayout')])
+    })()
+    const row = h('div', {
+      class: `layer-item${depth > 0 ? ' layer-child' : ''}${isActive ? ' active' : ''}${isCellNode ? ' layer-cell-node' : ''}${isScopeNode ? ' layer-scope-node' : ''}${isScopeLocked ? ' layer-locked' : ''}`,
+      style: depth > 0 ? { paddingLeft: `${8 + depth * 14}px` } : {},
+      dataset,
+      onMousedown: !scope
+        ? (ev: Event) => ctx.fire('layer-mousedown', {
+          id: node.path.rootId,
+          path: node.path,
+          event: ev,
+          elementType: element ? String(element.printElementType?.type ?? '') : node.type,
+          locked: element?.options.locked === true,
+        })
+        : undefined,
+      onClick: scope ? scopeClick : (ev: Event) => {
+        if (depth === 0) s.selectElement(node.path.rootId, (ev as MouseEvent).ctrlKey || (ev as MouseEvent).metaKey)
+        else s.setNestedSelection(node.path)
+      },
+      onDblclick: scope ? scopeDblclick : undefined,
+    }, [      expandable
+        ? h('button', {
+          type: 'button', class: 'layer-expand-btn',
+          title: isExpanded ? tr(ctx, 'panels.collapseLayer') : tr(ctx, 'panels.expandLayer'),
+          'aria-label': isExpanded ? tr(ctx, 'panels.collapseLayer') : tr(ctx, 'panels.expandLayer'),
+          'aria-expanded': String(isExpanded),
+          dataset: { layerExpand: '' },
+          text: isExpanded ? '▾' : '▸',
+          onMousedown: (ev: Event) => { ev.stopPropagation() },
+          onClick: (ev: Event) => { ev.stopPropagation(); toggle(key) },
+        })
+        : h('span', { class: 'layer-expand-spacer' }),
+      h('span', { class: 'layer-icon', 'data-icon': icon ?? 'Shapes', html: iconMarkup(icon, 12) }),
+      h('span', { class: 'layer-name', text: label }),
+      isScopeNode ? h('span', { class: 'layer-scope-badge', text: tr(ctx, 'canvas.scopeLabel') }) : '',
+      isScopeLocked ? h('span', { class: 'layer-lock-mark', text: '🔒', 'aria-label': tr(ctx, 'canvas.scopeNoticeLocked') }) : '',
+      depth === 0 && element && zoneTag(element) ? h('span', { class: 'layer-zone', text: zoneTag(element) }) : '',
+      depth === 0 && element ? h('span', { class: 'layer-zindex', text: `z:${element.options.zIndex ?? 0}` }) : '',
+      promptId ? h('button', {
+        type: 'button', class: 'layer-copy-prompt',
+        'aria-label': tr(ctx, 'panels.copyLayerPrompt'),
+        dataset: { test: 'copy-layer-prompt', layerKey: key, tip: `${tr(ctx, 'panels.copyLayerPrompt')}\n${promptText}` },
+        html: iconSvg('Copy', 12),
+        onMousedown: (ev: Event) => { ev.stopPropagation() },
+        onClick: (ev: Event) => {
+          ev.stopPropagation()
+          copyTextToClipboard(promptText).then((ok) => {
+            if (!ok) return
+            st.copiedLayerKey = key
+            ctx.repaint()
+            setTimeout(() => {
+              if (st.copiedLayerKey !== key) return
+              st.copiedLayerKey = ''
+              ctx.repaint()
+            }, 1200)
+          })
+        },
+      }) : '',
+      isActive && st.copiedLayerKey === key ? h('span', { class: 'copy-hint', text: tr(ctx, 'panels.k151') }) : '',
+      editCell,
+    ].filter(Boolean))
+    return isExpanded
+      ? [row, ...node.children.flatMap(child => renderNode(child, depth + 1))]
+      : [row]
+  }
+
   return h('div', { class: 'layer-panel' }, [
     h('div', { class: 'panel-title', text: tr(ctx, 'panels.k155') }),
-    ...layers.map(layer => {
-      // 统一注册表：内置 / 自定义覆盖 / core 插件项共用同一条解析路径，未注册回落 Shapes
-      const icon = getElementLayerIcon(layer.printElementType.type)
-      return h('div', {
-        class: `layer-item${s.selectedIds.has(layer.id) ? ' active' : ''}`,
-        onClick: (ev: Event) => s.selectElement(layer.id, (ev as MouseEvent).ctrlKey || (ev as MouseEvent).metaKey),
-      }, [
-        h('span', { class: 'layer-icon', 'data-icon': icon ?? 'Shapes', html: iconMarkup(icon, 12) }),
-        h('span', { class: 'layer-name', text: layerLabel(layer, ctx) }),
-        zoneTag(layer) ? h('span', { class: 'layer-zone', text: zoneTag(layer) }) : '',
-        h('span', { class: 'layer-zindex', text: `z:${layer.options.zIndex ?? 0}` }),
-      ].filter(Boolean))
-    }),
-    layers.length ? h('div', { class: 'layer-actions' }, [
+    ...roots.flatMap(root => renderNode(root, 0)),
+    roots.length ? h('div', { class: 'layer-actions' }, [
       ...([['top', tr(ctx, 'panels.k156'), 'ArrowUpToLine'], ['up', tr(ctx, 'panels.k157'), 'ArrowUp'], ['down', tr(ctx, 'panels.k158'), 'ArrowDown'], ['bottom', tr(ctx, 'panels.k159'), 'ArrowDownToLine']] as const).map(([dir, title, icon]) =>
         h('button', {
           type: 'button', class: 'pd-button small', title,
@@ -257,6 +511,7 @@ function layersPane(ctx: ShellCtx) {
 export function renderPageTabs(ctx: ShellCtx) {
   const s = ctx.store
   const st = ctx.state
+  const inScope = !!ctx.scopePath
   const multi = s.pages.length > 1
   const activeName = s.pages[s.activePageIndex]?.name || tr(ctx, 'panels.k162', { v0: s.activePageIndex + 1 })
   const tiling = s.tilingEnabled
@@ -265,7 +520,7 @@ export function renderPageTabs(ctx: ShellCtx) {
       if (st.renamingPage === i) {
         return h('input', {
           class: 'page-tab-rename',
-          dataset: { test: 'page-rename-input' },
+          dataset: { test: 'page-rename-input', focusKey: `page-rename:${i}` },
           value: st.renameText ?? '',
           onInput: (ev: Event) => { st.renameText = (ev.target as HTMLInputElement).value },
           onBlur: () => commitRename(),
@@ -280,31 +535,35 @@ export function renderPageTabs(ctx: ShellCtx) {
         type: 'button',
         class: `page-tab${i === s.activePageIndex ? ' active' : ''}`,
         dataset: { tip: p.name ? tr(ctx, 'panels.k163', { v0: p.name }) : tr(ctx, 'panels.k164') },
+        disabled: inScope,
         text: p.name || tr(ctx, 'panels.k165', { v0: i + 1 }),
-        onClick: () => s.switchPage(i),
-        onDblclick: () => { st.renamingPage = i; st.renameText = p.name ?? ''; ctx.repaint() },
+        onClick: () => { if (!inScope) s.switchPage(i) },
+        onDblclick: () => {
+          if (inScope) return
+          st.renamingPage = i; st.renameText = p.name ?? ''; ctx.repaint()
+        },
       })
     })),
     h('div', { class: 'page-tabs-actions' }, [
       h('button', {
         type: 'button', dataset: { test: 'add-page', tip: tiling ? tr(ctx, 'panels.k166') : tr(ctx, 'panels.k167') },
-        disabled: tiling, text: '＋', onClick: () => ctx.fire('add-page'),
+        disabled: tiling || inScope, text: '＋', onClick: () => ctx.fire('add-page'),
       }),
       h('button', {
         type: 'button', dataset: { test: 'duplicate-page', tip: tiling ? tr(ctx, 'panels.k168') : tr(ctx, 'panels.k169', { v0: activeName }) },
-        disabled: tiling, text: '⧉', onClick: () => ctx.fire('duplicate-page'),
+        disabled: tiling || inScope, text: '⧉', onClick: () => ctx.fire('duplicate-page'),
       }),
       h('button', {
         type: 'button', dataset: { test: 'delete-page', tip: multi ? tr(ctx, 'panels.k170', { v0: activeName }) : tr(ctx, 'panels.k171') },
-        disabled: !multi, text: '✕', onClick: () => ctx.fire('delete-page'),
+        disabled: !multi || inScope, text: '✕', onClick: () => ctx.fire('delete-page'),
       }),
       h('button', {
         type: 'button', dataset: { test: 'move-left', tip: tr(ctx, 'panels.k172', { v0: activeName }) },
-        disabled: s.activePageIndex <= 0, text: '←', onClick: () => ctx.fire('move-page', -1),
+        disabled: inScope || s.activePageIndex <= 0, text: '←', onClick: () => ctx.fire('move-page', -1),
       }),
       h('button', {
         type: 'button', dataset: { test: 'move-right', tip: tr(ctx, 'panels.k173', { v0: activeName }) },
-        disabled: s.activePageIndex >= s.pages.length - 1, text: '→', onClick: () => ctx.fire('move-page', 1),
+        disabled: inScope || s.activePageIndex >= s.pages.length - 1, text: '→', onClick: () => ctx.fire('move-page', 1),
       }),
     ]),
   ])
@@ -340,5 +599,20 @@ export function renderStatusBar(ctx: ShellCtx) {
     }),
     h('span', { class: 'status-item status-version', text: `v${CANVAS_VERSION}` }),
     h('span', { class: 'status-item status-paper', text: paper }),
+    ctx.scopePath
+      ? h('span', {
+          class: 'status-item status-scope',
+          dataset: { statusScope: '' },
+          text: tr(ctx, 'canvas.scopeStatus', { path: scopePathLabel(ctx, ctx.scopePath) }),
+        })
+      : '',
+    ctx.scopeNotice
+      ? h('span', {
+          class: 'status-item status-scope-notice',
+          dataset: { statusScopeNotice: '' },
+          role: 'status',
+          text: ctx.scopeNotice,
+        })
+      : '',
   ])
 }

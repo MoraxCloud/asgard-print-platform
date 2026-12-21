@@ -1,11 +1,12 @@
+import { designRowContext } from './dynamic-editor.js'
 // 表格元素：逐段移植 print-Vue 3 轨的 elements/TableElement.vue + TableContextMenu.vue
 // （渲染 + 交互），DOM 类名与 Vue 3 轨 逐字一致 —— 样式由 scripts/gen-styles.mjs 从 canvas
 // 构建 CSS 剥离 [data-v-*] 派生，类名对不上样式就会掉。
 //
 // ─── fire(action, arg) 动作清单 ───
 // 矩阵变更、历史、重绘都在本文件内完成（store 为唯一数据源）；除首条外均为通知型。
-//   'table-cell-mousedown'    { elementId, r, c, cellId, event }  必须接线：双击判定（print-designer 的 isDoubleTap 命中后内部再派 'table-cell-dblclick'）
-//   'table-cell-dblclick'     { elementId, r, c, cellId }   内部动作：打开该单元格的表达式编辑器（对照 Vue 3 轨 onDblClickCell；画布侧由双击判定触发，属性台输入框仍挂原生 onDblclick）
+//   'table-cell-mousedown'    { elementId, r, c, cellId, event }  必须接线：双击判定（print-designer 的 isDoubleTap 命中后：普通单元格打开表达式编辑器，含嵌套子元素的单元格进入该格作用域）
+//   'table-cell-dblclick'     { elementId, r, c, cellId }   内部动作：打开该单元格的表达式编辑器（属性台输入框原生 onDblclick；画布普通单元格双击同走 dblEditCell）
 //   'table-selection-change'  { elementId, selection: TableSelection | null }  通知：单元格选区变化（已写入 store.tableSelection）
 //   'table-cell-contextmenu'  { elementId, r, c, clientX, clientY }  通知：表格右键菜单已打开（传入的 menu 对象已被置 visible）
 //   'table-menu-close'        { elementId }                 通知：表格右键菜单关闭
@@ -37,20 +38,24 @@ import { PX_PER_MM } from '@worm-print-platform/core/designer'
 import type {
   ElementOptions, TableCell, TableRow, TableRowType, TableSelection, RuntimeElement, TextFit,
 } from '@worm-print-platform/core/designer'
+import type { ElementPath } from '@worm-print-platform/core'
 import {
   BARCODE_MARGIN_BOTTOM_MODULES,
   BARCODE_TEXT_FONT_SIZE_MODULES, DEFAULT_DEMO_DATA, barcodeAvailableBoxMm, barcodeQuietZoneModules, barcodeUnitsPerModule,
   canMergeReason, cellFitCapMm, cellFitWidthMm, cellImageBoxMm, clampResizedColumnWidth, cropStyleDeclarations, deleteCol, deleteRow,
+  gridEditError, gridReplacesContent, previewGridRows, syncGridRows,
   evaluateTemplate, findMainCell, insertCol, insertRow, layoutBarcodeSize, mergeCells, normalizeSelection,
-  resolveBarcodeDesignValue, resolveCellBorderCss, resolveCellTextFit,
-  resolveShrinkMinFontSize, setRowType, splitCells, syncTableElementSize,
+  resolveBarcodeDesignValue, resolveCellBorderCss, resolveCellTextFit, resolveDataSource,
+  resolveShrinkMinFontSize, setRowTypeRange, splitCells, syncTableElementSize,
 } from '@worm-print-platform/core/designer'
-import {
-  CELL_DYNAMIC_KEYS, ROW_DYNAMIC_KEYS, evaluateScopedDynamicPatches, resolveCanvasFontFamily,
-} from '@worm-print-platform/core'
+import { CELL_DYNAMIC_KEYS, ROW_DYNAMIC_KEYS, evaluateScopedDynamicPatches, elementPathKey, isElementPathPrefix, resolveCanvasFontFamily } from '@worm-print-platform/core'
+import type { PrintFontDeclaration } from '@worm-print-platform/core'
 import type { DesignerStore } from '../core/store'
+import { resolveInheritedNestedBox, resolveTableCellPadding } from '../core/nested-box'
 import { SVG_NS_CONST, h } from '../core/h'
 import type { El } from '../core/h'
+import { cellLayoutRejectionReason } from './scope-reasons'
+import { nextMenuFocusIndex } from './menu-nav'
 
 export interface TableFire { (action: string, arg?: unknown): void }
 
@@ -58,7 +63,7 @@ export interface TableFire { (action: string, arg?: unknown): void }
 export interface TableMenuState { visible: boolean; x: number; y: number }
 
 const ROW_TYPE_BADGE_KEYS: Record<TableRowType, string> = {
-  header: 'table.k450', data: 'table.k451', subtotal: 'table.k452', summary: 'table.k453', footer: 'table.k478',
+  grid: 'grid.badge', header: 'table.k450', data: 'table.k451', subtotal: 'table.k452', summary: 'table.k453', footer: 'table.k478',
 }
 
 const ROW_TYPES: { value: TableRowType; labelKey: string }[] = [
@@ -67,6 +72,7 @@ const ROW_TYPES: { value: TableRowType; labelKey: string }[] = [
   { value: 'subtotal', labelKey: 'table.k456' },
   { value: 'summary', labelKey: 'table.k457' },
   { value: 'footer', labelKey: 'table.k479' },
+  { value: 'grid', labelKey: 'grid.row' },
 ]
 
 /** 实测高度与模型高度差小于该值（mm）时不回写，避免无意义抖动 */
@@ -109,13 +115,40 @@ interface TableCtx {
   rows: TableRow[]
   colWidths: number[]
   isSelected: boolean
+  /** 表格级选中外观（行徽标、列宽手柄）；单元格级选中时不展示父表格外观 */
+  showSelectionChrome: boolean
   selection: TableSelection | null
   /** 页面打印范围宽度（mm）= 纸宽 - 左右边距，表格总列宽不得超过 */
   maxTableWidth: number
   /** 宿主注入的设计态示例数据；图片等单元格表达式据此求值 */
   designData?: readonly Record<string, unknown>[]
+  /** 当前生效字体声明：用于将单元格别名归一化到主 family */
+  fonts?: readonly PrintFontDeclaration[]
   /** 当前 locale 的翻译函数（缺省走全局 t） */
   t?: import('@worm-print-platform/core/i18n').Translate
+  /** 表格元素自身的嵌套路径；用于回推单元格路径 */
+  path?: ElementPath
+  /** 当前画布下钻作用域；用于把非作用域单元格渲染成静态内容 */
+  drillPath?: ElementPath | null
+  /** 舞台静态预览：整表只出图，不绑定任何单元格/行列交互 */
+  staticPreview: boolean
+}
+
+/** 表格元素路径 + 单元格坐标 → 单元格路径；无路径（独立渲染）时返回 undefined */
+function cellPathOf(path: ElementPath | undefined, row: number, column: number): ElementPath | undefined {
+  return path ? { rootId: path.rootId, steps: [...path.steps, { relation: 'cell', row, column }] } : undefined
+}
+
+/**
+ * 单元格是否位于当前下钻作用域内。
+ * 作用域在表格之外或正好是表格本身时，整张表都属于当前层；作用域进入某个单元格/格内元素后，
+ * 只有该格所在的路径分支可交互，其余单元格只出图。
+ */
+function cellInDrillScope(ctx: TableCtx, cellPath: ElementPath | undefined): boolean {
+  const drill = ctx.drillPath
+  if (!drill || !ctx.path || !cellPath) return true
+  if (!isElementPathPrefix(ctx.path, drill) || drill.steps.length <= ctx.path.steps.length) return true
+  return isElementPathPrefix(drill, cellPath) || isElementPathPrefix(cellPath, drill)
 }
 
 function findRealElement(store: DesignerStore, id: string): RuntimeElement | null {
@@ -130,22 +163,42 @@ function findRealElement(store: DesignerStore, id: string): RuntimeElement | nul
 function effectiveSelection(store: DesignerStore, el: RuntimeElement): TableSelection | null {
   const s = store.tableSelection
   if (!s || s.elementId !== el.id) return null
+  if (store.selectedTableCell?.tableId === el.id) return s
   if (store.selectedElement?.id !== el.id) { store.tableSelection = null; return null }
   return s
 }
 
-function makeCtx(store: DesignerStore, fire: TableFire, el: RuntimeElement, designData?: readonly Record<string, unknown>[]): TableCtx | null {
+function makeCtx(
+  store: DesignerStore,
+  fire: TableFire,
+  el: RuntimeElement,
+  designData?: readonly Record<string, unknown>[],
+  fonts?: readonly PrintFontDeclaration[],
+  path?: ElementPath,
+  drillPath?: ElementPath | null,
+  staticPreview = false,
+): TableCtx | null {
   const real = findRealElement(store, el.id)
   if (!real) return null
   const options = el.options
+  const selected = store.selectedIds.has(el.id)
+  // 单元格本身或单元格内更深层子元素被选中时，表格根只作为上下文，不展示整表选中控件
+  const nestedInTable = store.nestedSelection !== null
+    && store.nestedSelection.rootId === el.id && store.nestedSelection.steps.length > 0
+  const cellOnly = store.selectedTableCell?.tableId === el.id || nestedInTable
   return {
     store, fire, el, real, options,
     rows: options.tableRows ?? [],
     colWidths: options.tableColWidths ?? [],
-    isSelected: store.selectedIds.has(el.id),
+    isSelected: selected,
+    showSelectionChrome: !staticPreview && selected && !cellOnly,
     selection: effectiveSelection(store, el),
     maxTableWidth: maxTableWidthOf(store),
     designData,
+    fonts,
+    path,
+    drillPath,
+    staticPreview,
   }
 }
 
@@ -184,7 +237,10 @@ function badgeHeightMm(ctx: TableCtx, ri: number): number {
  */
 function demoList(ctx: TableCtx): Record<string, any>[] | undefined {
   const ds = ctx.options.dataSource
-  if (ds) return Array.isArray(DEFAULT_DEMO_DATA[ds]) ? DEFAULT_DEMO_DATA[ds] as Record<string, any>[] : undefined
+  if (ds) {
+    const resolved = resolveDataSource(ds, DEFAULT_DEMO_DATA)
+    return Array.isArray(resolved.value) ? resolved.value as Record<string, any>[] : undefined
+  }
   for (const v of Object.values(DEFAULT_DEMO_DATA)) {
     if (Array.isArray(v)) return v as Record<string, any>[]
   }
@@ -200,28 +256,12 @@ function cellDisplay(ctx: TableCtx, cell: TableCell): string {
   return cell.formatter || ''
 }
 
-function resolveDesignTableRowContext(ctx: TableCtx, ri: number): Record<string, any> {
-  const root = (ctx.designData?.[0] as Record<string, any> | undefined) ?? DEFAULT_DEMO_DATA
-  const dsKey = ctx.options.dataSource
-  const list = dsKey && Array.isArray(root?.[dsKey]) ? root[dsKey] : demoList(ctx)
-  const item = Array.isArray(list) && list[0] && typeof list[0] === 'object' ? list[0] : {}
-  return {
-    ...root,
-    ...item,
-    ...(dsKey ? { [dsKey]: item } : {}),
-    $rowIndex: ri,
-    $rowCount: ctx.rows.length,
-    $isFirst: ri === 0,
-    $isLast: ri === ctx.rows.length - 1,
-  }
-}
-
 function resolveDynamicDesignCell(ctx: TableCtx, row: TableRow, ri: number, cell: TableCell): { cell: TableCell; hidden: boolean } {
   const hasRowDyn = Boolean(row.dynamic || (Array.isArray(row.rules) && row.rules.length > 0))
   const hasCellDyn = Boolean(cell.dynamic || (Array.isArray(cell.rules) && cell.rules.length > 0))
   if (!hasRowDyn && !hasCellDyn) return { cell, hidden: false }
 
-  const dataCtx = resolveDesignTableRowContext(ctx, ri)
+  const dataCtx = designRowContext(ctx.el, ri, ctx.designData?.[0] ?? DEFAULT_DEMO_DATA)
   const rowPatch = hasRowDyn
     ? evaluateScopedDynamicPatches(row.dynamic, row.rules, ROW_DYNAMIC_KEYS, false, dataCtx)
     : {}
@@ -229,8 +269,8 @@ function resolveDynamicDesignCell(ctx: TableCtx, row: TableRow, ri: number, cell
     ? evaluateScopedDynamicPatches(cell.dynamic, cell.rules, CELL_DYNAMIC_KEYS, true, dataCtx)
     : {}
   const hidden = rowPatch.visible === false || cellPatch.visible === false
-  const merged: Record<string, any> = { ...cell }
-  for (const patch of [rowPatch, cellPatch]) {
+  const merged: Record<string, any> = { ...rowPatch, ...cell }
+  for (const patch of [cellPatch]) {
     for (const [k, v] of Object.entries(patch)) {
       if (k === 'visible') continue
       if (k === 'borders' && v && typeof v === 'object') {
@@ -243,12 +283,11 @@ function resolveDynamicDesignCell(ctx: TableCtx, row: TableRow, ri: number, cell
   return { cell: merged as TableCell, hidden }
 }
 
-function cellStyle(ctx: TableCtx, rawCell: TableCell, row?: TableRow, ri = 0): Record<string, string> {
-  const { cell, hidden } = row ? resolveDynamicDesignCell(ctx, row, ri, rawCell) : { cell: rawCell, hidden: false }
+function cellStyle(ctx: TableCtx, cell: TableCell, hidden = false): Record<string, string> {
   // 设计态下无边框边补虚拟虚线（仅设计稿展示，预览/打印输出不受影响）
   const borderOpts = { designMode: true, showGhostBorder: ctx.store.showTableGhostBorder }
   return {
-    fontFamily: resolveCanvasFontFamily(cell.fontFamily ?? ctx.options.tableDefaultFontFamily),
+    fontFamily: resolveCanvasFontFamily(cell.fontFamily ?? ctx.options.tableDefaultFontFamily, ctx.fonts),
     textAlign: cell.align ?? 'left',
     // justify 不拉伸段落末行，单行单元格需显式声明才撑满列宽（与画布/出纸同策）
     ...(cell.align === 'justify' ? { textAlignLast: 'justify' } : {}),
@@ -416,6 +455,7 @@ function cellCodeNode(ctx: TableCtx, ri: number, ci: number, cell: TableCell): H
     const img = document.createElement('img')
     img.setAttribute('src', `data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg)}`)
     img.setAttribute('alt', 'qrcode')
+    img.setAttribute('draggable', 'false')
     // 铺满单元格（与出图端 codeImgHtml 同口径）：只给 max-* 时 img 停在内在像素尺寸
     img.style.width = '100%'
     img.style.height = '100%'
@@ -459,6 +499,8 @@ function cellImageNode(ctx: TableCtx, ri: number, cell: TableCell): HTMLElement 
   }
   const img = document.createElement('img')
   img.setAttribute('src', src)
+  // 图片默认可原生拖拽，HTML5 拖放期间不派发 mousemove/mouseup，松手后拖拽会话会卡住
+  img.setAttribute('draggable', 'false')
   if (boxMm !== undefined) {
     img.style.width = '100%'
     img.style.height = '100%'
@@ -480,6 +522,7 @@ function cellImageNode(ctx: TableCtx, ri: number, cell: TableCell): HTMLElement 
 
 /** td 内容分支（顺序与 TableElement.vue 模板一致：码 → 图 → 定高容器 → 纯文本） */
 function cellContent(ctx: TableCtx, row: TableRow, ri: number, ci: number, cell: TableCell): unknown {
+  if (row.type === 'grid' && !cell.formatter) return ''
   if (isCodeCell(cell)) return cellCodeNode(ctx, ri, ci, cell)
   if (cell.cellType === 'image') return cellImageNode(ctx, ri, cell)
   const text = cellDisplay(ctx, cell)
@@ -504,12 +547,57 @@ function applySelection(ctx: TableCtx, a: { r: number; c: number }, b: { r: numb
   ctx.fire('table-selection-change', { elementId: ctx.el.id, selection })
 }
 
+/** 单元格内嵌套子元素：坐标相对单元格内容盒，路径 = 表格路径 + cell[r,c] + children[id] */
+function cellNestedChildren(
+  ctx: TableCtx,
+  row: TableRow,
+  ri: number,
+  ci: number,
+  cell: TableCell,
+  path?: ElementPath,
+  renderNested?: (element: RuntimeElement, path: ElementPath, slot?: { left: number; top: number; width: number; height: number }) => unknown,
+  interactive = true,
+): unknown[] {
+  if (!path || !renderNested || row.type === 'grid' || !Array.isArray(cell.children)) return []
+  const defaultPadding = ctx.options.tableDefaultPadding ?? 1
+  const cellPadding = resolveTableCellPadding(cell as unknown as Record<string, unknown>, defaultPadding)
+  const nodes = cell.children.flatMap((child) => {
+    if (!child.id) return []
+    const runtimeChild = child as RuntimeElement
+    // 第一级布局容器：宽/高 0 时继承单元格内容盒，避免设计态显示成 0×0 不可见
+    const slot = String(runtimeChild.printElementType?.type ?? '') === 'div'
+      ? resolveInheritedNestedBox(runtimeChild.options, {
+        contentWidth: cellBoxWidthMm(ctx, ci, cell),
+        contentHeight: cellCapMm(ctx, ri, cell),
+        padding: cellPadding,
+      })
+      : undefined
+    const node = renderNested(runtimeChild, {
+      rootId: path.rootId,
+      steps: [...path.steps, { relation: 'cell', row: ri, column: ci }, { relation: 'children', id: child.id }],
+    }, slot)
+    return [h('div', { style: { pointerEvents: interactive ? 'auto' : 'none' } }, [node])]
+  })
+  if (nodes.length === 0) return []
+  return [h('div', {
+    class: 'cell-nested-children',
+    style: { position: 'absolute', inset: '0', pointerEvents: 'none' },
+  }, nodes)]
+}
+
 function onCellMouseDown(ctx: TableCtx, r: number, c: number, cellId: string, ev: MouseEvent) {
   if (ev.button !== 0) return // Vue 3 轨用 @mousedown.left，右键交给 contextmenu
   // 双击判定不依赖节点同一性：即便本次 mousedown 后画布整体重建，下一击仍能在同一 key 上凑成双击
   ctx.fire('table-cell-mousedown', { elementId: ctx.el.id, r, c, cellId, event: ev })
   if (!ctx.isSelected) return
   ev.stopPropagation() // 阻止画布拖拽元素
+  // 画布双击刚进入/切换单元格作用域时，print-designer 已把选区设到该格；本次按下不得再冲成整格选区
+  const nested = ctx.store.nestedSelection
+  const nestedLast = nested?.steps[nested.steps.length - 1]
+  if (nested && nested.rootId === ctx.el.id && nestedLast?.relation === 'cell') return
+  // 已进入某个格的深层作用域时，其余单元格只作为静态内容，不改变选区与作用域
+  const cellPath = cellPathOf(ctx.path, r, c)
+  if (cellPath && !cellInDrillScope(ctx, cellPath)) return
   const st = tableState(ctx.store)
   if (ev.shiftKey && ctx.selection) {
     applySelection(ctx, { r: ctx.selection.r1, c: ctx.selection.c1 }, { r, c })
@@ -542,7 +630,7 @@ function openCellMenu(ctx: TableCtx, r: number, c: number, ev: MouseEvent) {
   // 未选中时先单选本表格（与单元格双击同口径）：右键单元格不应静默无反应，
   // 且此处已 stopPropagation，元素右键菜单也不会代答
   if (!ctx.isSelected) ctx.store.selectOne(ctx.el.id)
-  const s = ctx.selection
+  const s = ctx.store.tableSelection
   const inSel = !!s && r >= s.r1 && r <= s.r2 && c >= s.c1 && c <= s.c2
   if (!inSel) applySelection(ctx, { r, c }, { r, c })
   const st = tableState(ctx.store)
@@ -581,14 +669,19 @@ function executeMatrix(
 ): boolean {
   const rows = ctx.real.options.tableRows ?? []
   const cols = ctx.real.options.tableColWidths ?? []
-  const err = run(clone(rows), clone(cols))
+  const draft = clone(rows)
+  const widths = clone(cols)
+  const err = run(draft, widths) ?? gridEditError({ ...ctx.real.options, tableRows: draft, tableColWidths: widths })
   if (err) {
     window.alert(err)
     return false
   }
+  if (gridReplacesContent({ ...ctx.real.options, tableRows: draft, tableColWidths: widths })
+    && !window.confirm(tr(ctx, 'grid.replace'))) return false
   ctx.store.recordHistory()
   run(rows, cols)
-  ctx.store.setTableSelection(null) // 结构变化后选区坐标失效，清空
+  syncGridRows(ctx.real.options, ctx.selection ?? undefined)
+  ctx.store.resetSelection() // 结构变化后旧 ElementPath / 单元格坐标都会失效，清空
   syncTableElementSize(ctx.real.options)
   ctx.store.emit()
   return true
@@ -623,7 +716,7 @@ function onMenuAction(ctx: TableCtx, name: MatrixAction, type?: TableRowType) {
     case 'merge': run = rs => { mergeCells(rs, s); return null }; break
     case 'split': run = rs => { splitCells(rs, s); return null }; break
     case 'set-row-type':
-      run = rs => (type ? setRowType(rs, s.r1, type) : tr(ctx, 'table.k461'))
+      run = rs => (type ? setRowTypeRange(rs, s.r1, s.r2, type) : tr(ctx, 'table.k461'))
       break
   }
   if (run && executeMatrix(ctx, run)) {
@@ -648,6 +741,7 @@ function toggleMergeSameValue(ctx: TableCtx): void {
   const s = ctx.selection
   if (!s) return
   const main = findMainCell(ctx.rows, s.r1, s.c1)
+  ctx.store.recordHistory()
   const next = !ctx.rows[main.r]?.cells[main.c]?.mergeSameValue
   for (let r = s.r1; r <= s.r2; r++) {
     for (let c = s.c1; c <= s.c2; c++) {
@@ -655,7 +749,7 @@ function toggleMergeSameValue(ctx: TableCtx): void {
       if (cell && !cell.merged) { cell.mergeSameValue = next }
     }
   }
-  ctx.store.updateElement(ctx.el.id, { tableRows: ctx.rows })
+  ctx.store.updateElement(ctx.el.id, { tableRows: ctx.rows }, false)
   closeMenu(ctx.store, ctx.fire)
 }
 
@@ -664,28 +758,44 @@ function mergeSameValueDisabledReason(ctx: TableCtx): string | null {
   const s = ctx.selection
   if (!s) return tr(ctx, 'table.k462')
   for (let r = s.r1; r <= s.r2; r++) {
+    if (ctx.rows[r]?.type === 'grid' && s.c2 < (ctx.options.tableGridPrefixColumns ?? 0)) continue
     if (ctx.rows[r]?.type !== 'data') return tr(ctx, 'table.k463')
   }
   return null
 }
 
-/** 行类型禁用原因：在深拷贝上试算（Vue 3 轨 同口径，避免污染真实数据） */
+/** 行类型禁用原因：单行与多行都在深拷贝上试算（多行按批量原子规则，避免污染真实数据） */
 function rowTypeReason(ctx: TableCtx, t: TableRowType): string | null {
   const s = ctx.selection
   if (!s) return tr(ctx, 'table.k464')
-  if (s.r1 !== s.r2) return tr(ctx, 'table.k465')
-  return setRowType(clone(ctx.rows), s.r1, t)
+  return setRowTypeRange(clone(ctx.rows), s.r1, s.r2, t)
 }
 
 function menuItem(label: string, onClick: () => void, opts: {
   disabled?: boolean; title?: string; active?: boolean
+  badge?: string; reason?: string; reasonId?: string; dataset?: Record<string, string>
+  onDisabledClick?: () => void
 } = {}) {
+  const reasonId = opts.reason ? (opts.reasonId ?? `menu-reason-${label.replace(/\s+/g, '-')}`) : undefined
   return h('div', {
     class: `menu-item${opts.disabled ? ' disabled' : ''}${opts.active ? ' active' : ''}`,
     title: opts.title || '',
-    text: label,
-    onClick: () => { if (!opts.disabled) onClick() },
-  })
+    role: 'menuitem',
+    tabindex: '-1',
+    'aria-disabled': opts.disabled ? 'true' : 'false',
+    ...(reasonId ? { 'aria-describedby': reasonId } : {}),
+    dataset: opts.dataset,
+    onClick: () => {
+      if (opts.disabled) { opts.onDisabledClick?.(); return }
+      onClick()
+    },
+  }, [
+    h('span', { class: 'menu-item-main' }, [
+      h('span', { class: 'menu-item-label', text: label }),
+      opts.badge ? h('span', { class: 'menu-item-badge', text: opts.badge }) : '',
+    ].filter(Boolean)),
+    opts.reason ? h('span', { class: 'menu-item-reason', id: reasonId, text: opts.reason }) : '',
+  ].filter(Boolean))
 }
 
 const MENU_DIVIDER = () => h('div', { class: 'menu-divider' })
@@ -701,13 +811,94 @@ export function renderTableContextMenu(
   if (!el || el.printElementType.type !== 'table') return ''
   const ctx = makeCtx(store, fire, el)
   if (!ctx) return ''
-  const mergeReason = ctx.selection ? canMergeReason(ctx.rows, ctx.selection) : tr(ctx, 'table.k466')
-  const currentRowType = ctx.selection ? ctx.rows[ctx.selection.r1]?.type ?? null : null
-  return h('div', {
+  const mergeReason = ctx.selection ? canMergeReason(ctx.rows, ctx.selection, ctx.options.tableGridPrefixColumns) : tr(ctx, 'table.k466')
+  const selectedRows = ctx.selection ? ctx.rows.slice(ctx.selection.r1, ctx.selection.r2 + 1) : []
+  // 多行 active 以「选中各行类型一致」为准；混合类型不点亮任何项
+  const currentRowType = selectedRows.length && selectedRows.every(r => r.type === selectedRows[0]!.type)
+    ? selectedRows[0]!.type
+    : null
+  const cellPath = store.selectedTableCellPath()
+  const multi = !!store.tableSelection
+    && (store.tableSelection.r1 !== store.tableSelection.r2 || store.tableSelection.c1 !== store.tableSelection.c2)
+  const addRejection = cellPath ? store.cellLayoutAddRejection(cellPath) : null
+  const addReasonMsg = multi
+    ? { key: 'canvas.scopeMultiCell' }
+    : !cellPath
+      ? { key: 'canvas.scopeInvalidTarget' }
+      : addRejection
+        ? cellLayoutRejectionReason(addRejection)
+        : null
+  const enterReasonMsg = multi
+    ? { key: 'canvas.scopeMultiCell' }
+    : !cellPath
+      ? { key: 'canvas.scopeInvalidTarget' }
+      : addRejection === 'locked' || addRejection === 'merged'
+        ? cellLayoutRejectionReason(addRejection)
+        : !store.canEnterScope(cellPath)
+          ? { key: 'canvas.scopeInvalidTarget' }
+          : null
+  const addReason = addReasonMsg ? tr(ctx, addReasonMsg.key, addReasonMsg.params) : ''
+  const enterReason = enterReasonMsg ? tr(ctx, enterReasonMsg.key, enterReasonMsg.params) : ''
+  // 菜单靠近视口底部时向上收，并允许内部滚动，保证所有菜单项可达
+  const margin = 8
+  const menuWidth = 280
+  const menuTop = Math.max(margin, Math.min(menu.y, window.innerHeight - 120))
+  const menuLeft = Math.max(margin, Math.min(menu.x, window.innerWidth - menuWidth - margin))
+  const menuMaxHeight = Math.max(120, window.innerHeight - menuTop - margin)
+  const menuEl = h('div', {
     class: 'table-ctx-menu',
-    style: { left: menu.x + 'px', top: menu.y + 'px' },
+    style: {
+      left: `${menuLeft}px`,
+      top: `${menuTop}px`,
+      maxHeight: `${menuMaxHeight}px`,
+      overflowY: 'auto',
+    },
+    role: 'menu',
     onMousedown: (ev: Event) => ev.stopPropagation(),
+    onKeydown: (ev: Event) => {
+      const e = ev as KeyboardEvent
+      const items = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      if (!items.length) return
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+        e.preventDefault()
+        const rootNode = (e.currentTarget as HTMLElement).getRootNode()
+        const active = rootNode instanceof ShadowRoot ? rootNode.activeElement : document.activeElement
+        const current = items.indexOf(active as HTMLElement)
+        items[nextMenuFocusIndex(items.length, current, e.key)]?.focus()
+        return
+      }
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        const rootNode = (e.currentTarget as HTMLElement).getRootNode()
+        const active = rootNode instanceof ShadowRoot ? rootNode.activeElement : document.activeElement
+        ;(active as HTMLElement | null)?.click()
+        return
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        closeMenu(store, fire)
+      }
+    },
   }, [
+    menuItem(tr(ctx, 'propertyPanel.addFirstLayoutContainer'), () => { if (cellPath) fire('cell-add-layout-container', cellPath) }, {
+      disabled: !!addReason,
+      title: addReason,
+      badge: tr(ctx, 'propertyPanel.menuPrimaryTag'),
+      reason: addReason,
+      reasonId: 'cell-menu-add-reason',
+      dataset: { cellMenu: 'add-layout' },
+      onDisabledClick: () => fire('scope-notice', addReasonMsg ?? { key: 'canvas.scopeInvalidTarget' }),
+    }),
+    menuItem(tr(ctx, 'propertyPanel.scopeEnterCell'), () => { if (cellPath) fire('cell-enter-layout', cellPath) }, {
+      disabled: !!enterReason,
+      title: enterReason,
+      badge: tr(ctx, 'propertyPanel.menuSecondaryTag'),
+      reason: enterReason,
+      reasonId: 'cell-menu-enter-reason',
+      dataset: { cellMenu: 'enter-layout' },
+      onDisabledClick: () => fire('scope-notice', enterReasonMsg ?? { key: 'canvas.scopeInvalidTarget' }),
+    }),
+    MENU_DIVIDER(),
     menuItem(tr(ctx, 'table.k467'), () => onMenuAction(ctx, 'insert-row-above')),
     menuItem(tr(ctx, 'table.k468'), () => onMenuAction(ctx, 'insert-row-below')),
     menuItem(tr(ctx, 'table.k469'), () => onMenuAction(ctx, 'delete-row'), { disabled: ctx.rows.length <= 1 }),
@@ -735,7 +926,8 @@ export function renderTableContextMenu(
       title: rowTypeReason(ctx, t.value) || '',
       active: currentRowType === t.value,
     })),
-  ])
+  ]) as El
+  return menuEl
 }
 
 // ─── 列宽拖拽 ───
@@ -897,7 +1089,7 @@ function measureProbe(store: DesignerStore, elId: string): Node {
 // ─── 渲染 ───
 
 function colResizeEnabled(ctx: TableCtx): boolean {
-  return ctx.isSelected && !ctx.real.options.locked && ctx.colWidths.length >= 1
+  return !ctx.staticPreview && ctx.showSelectionChrome && !ctx.real.options.locked && ctx.colWidths.length >= 1
 }
 
 /** 列边界索引（1..n），n 为最后一列右边界 */
@@ -910,23 +1102,50 @@ function colBoundaryLeftMm(ctx: TableCtx, i: number): number {
   return ctx.colWidths.slice(0, i).reduce((s, w) => s + w, 0)
 }
 
-export function renderTable(el: RuntimeElement, store: DesignerStore, fire: TableFire, designData?: readonly Record<string, unknown>[]): El {
-  const ctx = makeCtx(store, fire, el, designData)
+export function renderTable(
+  el: RuntimeElement,
+  store: DesignerStore,
+  fire: TableFire,
+  designData?: readonly Record<string, unknown>[],
+  fonts?: readonly PrintFontDeclaration[],
+  path?: ElementPath,
+  renderNested?: (element: RuntimeElement, path: ElementPath, slot?: { left: number; top: number; width: number; height: number }) => unknown,
+  drillPath?: ElementPath | null,
+  staticPreview = false,
+): El {
+  const ctx = makeCtx(store, fire, el, designData, fonts, path, drillPath, staticPreview)
   if (!ctx) return h('div', { class: 'print-table' })
+  const grid = previewGridRows(ctx.options, designData?.[0] ?? DEFAULT_DEMO_DATA)
+  const start = ctx.rows.findIndex(r => r.type === 'grid')
+  const displayCells = (row: TableRow, ri: number) => {
+    const cells = grid?.[ri - start] ?? row.cells
+    if (!grid || !ctx.options.tableDefaultBorders) return cells
+    return cells.map(cell => ({ ...cell, borders: { ...ctx.options.tableDefaultBorders, ...cell.borders } }))
+  }
   const children: unknown[] = [
     h('table', { style: { fontSize: `${defaultFontSize(ctx)}pt`, color: defaultColor(ctx) } }, [
       h('colgroup', {}, ctx.colWidths.map(w => h('col', { style: { width: w + 'mm' } }))),
       h('tbody', {}, ctx.rows.map((row, ri) => h('tr', { style: { height: row.height + 'mm' } },
-        row.cells
-          .map((cell, ci) => cell.merged ? '' : h('td', {
-            rowspan: cell.rowspan || 1,
-            colspan: cell.colspan || 1,
-            class: cellClass(ctx, ri, ci),
-            style: cellStyle(ctx, cell, row, ri),
-            onMousedown: (ev: Event) => onCellMouseDown(ctx, ri, ci, cell.id, ev as MouseEvent),
-            onMouseenter: () => onCellMouseEnter(ctx, ri, ci),
-            onContextmenu: (ev: Event) => openCellMenu(ctx, ri, ci, ev as MouseEvent),
-          }, [cellContent(ctx, row, ri, ci, cell)]))
+        displayCells(row, ri)
+          .map((cell, ci) => {
+            if (cell.merged) return ''
+            const preview = resolveDynamicDesignCell(ctx, row, ri, cell)
+            const cellPath = cellPathOf(path, ri, ci)
+            const interactive = !ctx.staticPreview && cellInDrillScope(ctx, cellPath)
+            return h('td', {
+              rowspan: cell.rowspan || 1,
+              colspan: cell.colspan || 1,
+              class: cellClass(ctx, ri, ci),
+              style: { ...cellStyle(ctx, preview.cell, preview.hidden), position: 'relative' },
+              dataset: !ctx.staticPreview && cellPath ? { CELL_DYNAMIC_KEYS, ROW_DYNAMIC_KEYS, evaluateScopedDynamicPatches, elementPathKey: elementPathKey(cellPath) } : {},
+              onMousedown: ctx.staticPreview ? undefined : (ev: Event) => onCellMouseDown(ctx, ri, ci, cell.id, ev as MouseEvent),
+              onMouseenter: ctx.staticPreview ? undefined : () => onCellMouseEnter(ctx, ri, ci),
+              onContextmenu: ctx.staticPreview ? undefined : (ev: Event) => openCellMenu(ctx, ri, ci, ev as MouseEvent),
+            }, [
+              cellContent(ctx, row, ri, ci, preview.cell),
+              ...cellNestedChildren(ctx, row, ri, ci, cell, path, renderNested, interactive),
+            ])
+          })
           .filter(Boolean)))),
     ]),
   ]
@@ -943,18 +1162,18 @@ export function renderTable(el: RuntimeElement, store: DesignerStore, fire: Tabl
       },
     }))))
   }
-  if (ctx.isSelected) {
+  if (ctx.showSelectionChrome) {
     children.push(h('div', { class: 'row-badges' }, ctx.rows.map((row, ri) => h('span', {
       class: 'row-badge',
       style: { top: badgeTopMm(ctx, ri) + 'mm', height: badgeHeightMm(ctx, ri) + 'mm' },
       text: trG(ROW_TYPE_BADGE_KEYS[row.type]),
     }))))
   }
-  children.push(measureProbe(store, el.id))
+  if (!ctx.staticPreview) children.push(measureProbe(store, el.id))
   // design-mode：本壳层只用于设计器画布（预览/出纸走 core 的同构渲染管线）
   return h('div', {
     class: 'print-table design-mode',
     dataset: { tableId: el.id },
-    onContextmenu: (ev: Event) => ev.preventDefault(),
+    onContextmenu: ctx.staticPreview ? undefined : (ev: Event) => ev.preventDefault(),
   }, children)
 }

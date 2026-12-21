@@ -51,54 +51,11 @@ const engine = new RenderEngine()
 const MAX_MATCH_PATTERN_LEN = 64
 const MAX_MATCH_INPUT_LEN = 1024
 
-/** 静态检测正则是否存在 ReDoS 高危模式（嵌套/交替分支量词、反向引用、环视、Unicode 属性类、量词超限） */
+/** 模板 MATCH 只接受简单模式，禁止分组、反向引用及多个可变重复段。 */
 function isSafeRegexPattern(pattern: string): boolean {
-  if (pattern.length === 0 || pattern.length > MAX_MATCH_PATTERN_LEN) return false
-  // 拦截反向引用（\1..\9）、零宽断言/环视（(?=、(?!、(?<=、(?<!）及 Unicode 属性类（\p{} / \P{}）
-  if (/\\[1-9]|\\[pP]\{|\(\?[=!<]/.test(pattern)) return false
-  const quantifierCount = (pattern.match(/[*+?{]/g) || []).length
-  if (quantifierCount > 8) return false
-  // 禁止连续重复量词（如 ++ / ** / +* / {1,5}+）
-  if (/(?:[+*?]|\{\d+,?\d*\})\s*(?:[+*]|\{\d+,?\d*\})/.test(pattern)) return false
-  // O(n) 分组栈检测：任意分组（含非捕获组 (?:...)）内含量词或交替分支 | 且紧跟量词时一律拦截
-  const groupStack: Array<{ hasQuantifier: boolean; hasAlternation: boolean }> = []
-  let inCharClass = false
-  for (let i = 0; i < pattern.length; i++) {
-    const ch = pattern[i]!
-    if (ch === '\\') { i++; continue }
-    if (inCharClass) {
-      if (ch === ']') inCharClass = false
-      continue
-    }
-    if (ch === '[') { inCharClass = true; continue }
-    if (ch === '(') {
-      groupStack.push({ hasQuantifier: false, hasAlternation: false })
-      // 跳过非捕获组前缀 (?: 避免将 ? 误计为量词
-      if (pattern[i + 1] === '?' && pattern[i + 2] === ':') i += 2
-      continue
-    }
-    if (ch === ')') {
-      const top = groupStack.pop()
-      const riskyInner = Boolean(top && (top.hasQuantifier || top.hasAlternation))
-      const next = pattern[i + 1]
-      const followedByQuantifier = next === '*' || next === '+' || next === '{'
-      if (riskyInner && followedByQuantifier) return false
-      if (top && groupStack.length > 0) {
-        const parent = groupStack[groupStack.length - 1]!
-        if (top.hasQuantifier) parent.hasQuantifier = true
-        if (top.hasAlternation) parent.hasAlternation = true
-      }
-      continue
-    }
-    if (ch === '|') {
-      if (groupStack.length > 0) groupStack[groupStack.length - 1]!.hasAlternation = true
-      continue
-    }
-    if (ch === '*' || ch === '+' || ch === '{') {
-      for (const g of groupStack) g.hasQuantifier = true
-    }
-  }
-  return groupStack.length === 0
+  if (!pattern || pattern.length > MAX_MATCH_PATTERN_LEN) return false
+  if (/[(){}|]|\\[1-9]/.test(pattern)) return false
+  return (pattern.match(/[*+?]/g) ?? []).length <= 1
 }
 
 // 扩展格式化函数

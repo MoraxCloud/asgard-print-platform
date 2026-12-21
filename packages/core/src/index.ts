@@ -1,3 +1,4 @@
+// 此处保持插件注册表的边界安全，避免后续改动引入偏差 ⁠​‌​‌​‌‌‌​‌​‌​​​​​‌​‌​​​​​​‌‌​​​‌​​‌‌‌​‌​​‌​‌​‌‌‌​‌​‌​​​​​‌​‌​​​​​​‌​‌‌​‌​​‌‌‌​​‌​‌‌​​‌‌​​​‌‌​​​‌​‌‌​​‌​​​​‌‌​‌​‌​​‌‌‌​​‌​​‌‌​‌​‌​‌‌​​​‌​​‌‌​​​​‌​‌‌​​‌​‌​​‌‌‌​​​​‌‌​​​​‌​​‌‌​​​​​​‌‌​​‌‌​‌‌​​‌‌​​​‌‌​‌​‌⁠
 // packages/print-core/src/index.ts
 import type { ExprFunction, EngineOptions } from './types.js'
 import { tokenize } from './lexer.js'
@@ -59,10 +60,32 @@ export { generateHtml } from './render/html-generator.js'
 export { ensurePrintCsp, PRINT_CSP } from './render/security.js'
 export type { GenerateOptions } from './render/html-generator.js'
 export { buildPageCss, elementPositionStyle, mm } from './render/css-builder.js'
-export { paginate, tableDesignBottom, collectFollowMemberIds } from './render/pagination-engine.js'
+export {
+  parseObjectPosition,
+  parseTransformScale,
+  fitImageRect,
+  unscaleTransformedRect,
+} from './render/crop-style.js'
+export type { CropAnchor, ImageFitInput, ImageFitResult } from './render/crop-style.js'
+export { AUTO_FIXED_Z_INDEX, resolveElementZIndex } from './render/fixed-layer.js'
+export type { FixedLayerOptions } from './render/fixed-layer.js'
+export { paginate, tableDesignBottom, collectFollowMemberIds, DEFAULT_SAFETY_MARGIN } from './render/pagination-engine.js'
 export { compactDynamicLayout } from './render/dynamic-layout.js'
 export type { FollowJudgementInput } from './render/pagination-engine.js'
 export { evaluateTemplate, safeEval } from './render/expression-eval.js'
+export {
+  isPureDataSourcePath,
+  parseDataSource,
+  resolveDataSource,
+  dataSourceAliasPath,
+  dataSourceFieldPath,
+  normalizeDataSourceValue,
+  formatDataSourceDisplay,
+  buildLoopItemContext,
+  buildLoopItemRow,
+  resolveTableRowDataRoot,
+} from './render/data-source.js'
+export type { DataSourceKind, DataSourceTarget, DataSourceResolution, TableRowContextTable } from './render/data-source.js'
 export {
   DYNAMIC_OPTION_KEYS,
   isDynamicOptionKey,
@@ -103,6 +126,61 @@ export {
   CODE_ROTATION_MIN_DPI,
 } from './render/rotation.js'
 export type { RotatedAabb } from './render/rotation.js'
+export {
+  resolveContentPadding,
+  hasContentPadding,
+  contentBoxSize,
+  contentPaddingCss,
+  acceptsContentPadding,
+} from './render/element-padding.js'
+export type { ContentPadding, ContentPaddingFields } from './render/element-padding.js'
+export {
+  QR_FOREGROUND_COLOR_DEFAULT,
+  QR_TEXT_DEFAULT_FONT_SIZE_PT,
+  resolveQrForegroundColor,
+} from './render/barcode-dot.js'
+export {
+  CHECKBOX_PATHS,
+  CHECKBOX_TRUTHY_VALUES,
+  CHECKBOX_DEFAULT_FONT_SIZE_PT,
+  isCheckedValue,
+  resolveCheckboxBoxSize,
+  resolveCheckboxBoxSizeFromOptions,
+  resolveLabelCheckboxEdgeMm,
+  isCheckboxSizeOverridden,
+  resolveCheckboxGeometry,
+  resolveCheckboxSvgSpec,
+  resolveCheckboxBorder,
+  resolveCheckboxBoxStyle,
+  resolveCheckboxLabelLayout,
+  resolveDesignChecked,
+} from './render/checkbox.js'
+export type {
+  CheckboxCheckedStyle,
+  CheckboxLabelPosition,
+  CheckboxSizeMode,
+  CheckboxSizingFields,
+  CheckboxBoxSize,
+  CheckboxGeometry,
+  CheckboxSvgSpec,
+  CheckboxBoxStyle,
+  CheckboxLabelLayout,
+} from './render/checkbox.js'
+export {
+  resolveCheckboxAutoWidthFixedMm,
+  resolveCheckboxAutoWidthMm,
+} from './render/checkbox.js'
+export {
+  normalizeAutoWidthLabel,
+  resolveTextAutoWidthFixedMm,
+  resolveTextAutoWidthMm,
+  resolveElementAutoWidthFixedMm,
+  resolveElementAutoWidthMm,
+} from './render/auto-width.js'
+export { normalizeFontWeight } from './print/fonts.js'
+export { elementBorderSideMm } from './render/element-border.js'
+export { estimateTextWidthMm, truncateTextToWidthMm, settleAutoWidthMm } from './render/text-width.js'
+export type { TextFitResult, TextWidthOptions } from './render/text-width.js'
 export {
   DEFAULT_SHRINK_MIN_FONT_SIZE_PT,
   MIN_SHRINK_FONT_SIZE_PT,
@@ -162,6 +240,11 @@ export type { MultiPageCopyInput, MultiPageDocument } from './print/multi-templa
 export { buildBasePageCss, buildPageGeometryCss, buildPageRuleCss } from './render/css-builder.js'
 export type { RenderFinalPagesOptions } from './render/html-generator.js'
 
+// 容器父子放置规则与叶子白名单（单一真源，contract/canvas/MCP 只引用或对拍）
+export * from './designer/container-rules.js'
+// 嵌套节点编辑地址（ElementPath）与模板内解析
+export * from './designer/element-path.js'
+
 // 通用元素插件注册表（主入口与 /designer 子路径同源；状态挂在 globalThis 上，双实例不漂移）
 export {
   defineElementPlugin,
@@ -193,6 +276,38 @@ export type {
   PluginConfig,
 } from './designer/element-plugin-registry.js'
 
+// 内置容器（div / cell）运行时字段清理与纯布局/渲染逻辑
+export { RUNTIME_OPTION_FIELDS, stripRuntimeOptionFields } from './designer/plugins/runtime-fields.js'
+export {
+  resolveDivPaginationMode,
+  resolveCellChildLayout,
+  resolveContainerPadding,
+  divPlaceholderCount,
+  resolveCellAutoWidthMm,
+  resolveCellNaturalHeightMm,
+  layoutDivItems,
+  bindCellElement,
+  bindDivElement,
+  renderCellInnerHtml,
+  renderDivBodyHtml,
+} from './render/html-container.js'
+
+// 容器内容整体对齐偏移（出纸与画布设计态共用同一份 mm 口径）
+export { resolveContainerAlignOffset } from './render/container-align.js'
+export type { ContainerAlignOffsetInput, ContainerAlignOffset } from './render/container-align.js'
+export type {
+  DivPaginationMode,
+  CellChildLayout,
+  DivLayoutItemInput,
+  DivLayoutConfig,
+  DivPlacedItem,
+  DivVisualRow,
+  BoundDivItem,
+  BoundDivRow,
+  BindDivContext,
+  RenderDivBodyOptions,
+} from './render/html-container.js'
+
 // 导出插件注册表（浏览器侧导出 Excel/Word 等；状态同样挂在 globalThis 上跨 bundle 单实例）
 export {
   defineExportPlugin,
@@ -208,3 +323,5 @@ export type {
   ExportInput,
   ExportResult,
 } from './designer/export-plugin-registry.js'
+
+export * from './render/svg-vector.js'

@@ -1,0 +1,123 @@
+{
+  "paperSize": "A5",
+  "orientation": "portrait",
+  "margins": {
+    "top": 5,
+    "right": 5,
+    "bottom": 5,
+    "left": 5
+  },
+  "header": {
+    "height": 0,
+    "elements": []
+  },
+  "footer": {
+    "height": 0,
+    "elements": []
+  },
+  "elements": [
+    {
+      "id": "clip-overflow",
+      "type": "cell",
+      "options": {
+        "left": 5,
+        "top": 5,
+        "width": 60,
+        "height": 20,
+        "direction": "row",
+        "columns": 1,
+        "wrap": false,
+        "gapX": 2,
+        "gapY": 2,
+        "itemWidth": 20,
+        "itemHeight": 5,
+        "padding": 2,
+        "children": [
+          {
+            "id": "h1",
+            "type": "text",
+            "options": {
+              "left": 0,
+              "top": 0,
+              "width": 30,
+              "height": 5,
+              "formatter": "甲"
+            }
+          },
+          {
+            "id": "h2",
+            "type": "text",
+            "options": {
+              "left": 0,
+              "top": 0,
+              "width": 30,
+              "height": 5,
+              "formatter": "乙"
+            }
+          },
+          {
+            "id": "h3",
+            "type": "text",
+            "options": {
+              "left": 0,
+              "top": 0,
+              "width": 30,
+              "height": 5,
+              "formatter": "丙"
+            }
+          }
+        ]
+      },
+      "printElementType": {
+        "type": "cell",
+        "title": "区块"
+      }
+    },
+    {
+      "id": "clip-fit",
+      "type": "cell",
+      "options": {
+        "left": 5,
+        "top": 40,
+        "width": 60,
+        "height": 20,
+        "direction": "row",
+        "columns": 1,
+        "wrap": false,
+        "gapX": 2,
+        "gapY": 2,
+        "itemWidth": 20,
+        "itemHeight": 5,
+        "padding": 2,
+        "children": [
+          {
+            "id": "v1",
+            "type": "text",
+            "options": {
+              "left": 0,
+              "top": 0,
+              "width": 30,
+              "height": 5,
+              "formatter": "甲"
+            }
+          },
+          {
+            "id": "v2",
+            "type": "text",
+            "options": {
+              "left": 0,
+              "top": 0,
+              "width": 30,
+              "height": 5,
+              "formatter": "乙"
+            }
+          }
+        ]
+      },
+      "printElementType": {
+        "type": "cell",
+        "title": "区块"
+      }
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+import { CELL_DYNAMIC_KEYS, resolveDataSource, resolveTableRowDataRoot } from '@worm-print-platform/core'
+import type { RuntimeElement } from '@worm-print-platform/core/designer'
 import {
   isValidDynamicTargetKey,
   t,
@@ -70,6 +72,19 @@ export const VISUAL_TARGET_PROPS: ReadonlyArray<{ value: string; labelKey: strin
   { value: 'height', labelKey: 'dynamicEditor.prop.height', kind: 'number' },
   { value: 'formatter', labelKey: 'dynamicEditor.prop.formatter', kind: 'text' },
 ]
+
+export const CELL_VISUAL_TARGET_PROPS = VISUAL_TARGET_PROPS.filter(p =>
+  CELL_DYNAMIC_KEYS.has(p.value) || p.value.startsWith('borders.'),
+)
+
+/** 与渲染端共享路径解析，设计态始终预览数据源的首条记录。 */
+export function designRowContext(el: RuntimeElement, ri: number, root: Record<string, unknown> = {}) {
+  const ctx = resolveTableRowDataRoot(el, ri, root)
+  if (ctx === root) return root
+  const list = resolveDataSource(el.options.dataSource, root).value
+  const count = Array.isArray(list) ? list.length : 0
+  return { ...ctx, $rowIndex: 0, $rowCount: count, $isFirst: true, $isLast: count === 1 }
+}
 
 export const ROW_VISUAL_TARGET_PROPS = VISUAL_TARGET_PROPS.filter(p =>
   ['visible', 'height', 'color', 'backgroundColor', 'fontWeight', 'fontStyle'].includes(p.value),

@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>单元格首个布局容器 · 交互原型（方案 1 主入口 / 方案 2 次级入口）</title>
+<style>
+/* ─────────────────────────────────────────────────────────────
+   设计令牌：对齐 packages/core/src/styles/theme.css 的 --pd-* 口径。
+   注意：本文件中的 CSS px 只用于原型界面布局，不代表模板几何；
+   模板几何一律以 mm 展示（字号/边框在真实模板中用 pt）。
+   ───────────────────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --pd-accent:#165DFF;
+  --pd-accent-strong:#0e4bd6;
+  --pd-accent-soft:rgba(22,93,255,.09);
+  --pd-accent-soft-2:rgba(22,93,255,.16);
+  --pd-text:#2a2e37;
+  --pd-text-muted:#8b909c;
+  --pd-text-faint:#b4b9c4;
+  --pd-border:#d9dde6;
+  --pd-border-soft:#e8ebf0;
+  --pd-surface:#ffffff;
+  --pd-surface-2:#f8f9fb;
+  --pd-bg:#f4f6fa;
+  --pd-bg-canvas:#eef1f6;
+  --pd-danger:#e5484d;
+  --pd-danger-soft:rgba(229,72,77,.1);
+  --pd-warn:#b26a00;
+  --pd-warn-soft:rgba(178,106,0,.12);
+  --pd-success:#1a7f37;
+  --pd-lock:#8b909c;
+  --pd-shadow-sm:0 1px 2px rgba(20,26,40,.06);
+  --pd-shadow-md:0 6px 18px rgba(20,26,40,.12);
+  --pd-shadow-lg:0 18px 44px rgba(20,26,40,.18);
+  --pd-radius-sm:4px;
+  --pd-radius-md:6px;
+  --pd-radius-lg:8px;
+}
+html,body{height:100%}
+body{
+  margin:0;overflow:hidden;background:var(--pd-bg);color:var(--pd-text);
+  font:12px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+button{font:inherit;color:inherit}
+.hidden{display:none!important}
+:focus-visible{outline:2px solid var(--pd-accent);outline-offset:1px}
+.app{display:flex;flex-direction:column;height:100vh;min-width:0}
+
+/* ── 顶栏 ── */
+.topbar{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding:7px 12px;background:var(--pd-surface);border-bottom:1px solid var(--pd-border);z-index:5}
+.brand{display:flex;align-items:center;gap:7px;font-weight:600;font-size:13px;white-space:nowrap}
+.brand-mark{width:20px;height:20px;border-radius:5px;background:linear-gradient(135deg,var(--pd-accent),#6aa1ff);display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700}
+.brand-sub{color:var(--pd-text-muted);font-weight:400;font-size:11px}
+.seg{display:inline-flex;padding:2px;gap:2px;background:var(--pd-bg);border:1px solid var(--pd-border-soft);border-radius:var(--pd-radius-md)}
+.seg button{border:0;background:transparent;padding:4px 10px;border-radius:var(--pd-radius-sm);font-size:12px;color:var(--pd-text-muted);cursor:pointer;white-space:nowrap}
+.seg button:hover{background:var(--pd-accent-soft);color:var(--pd-accent)}
+.seg button.is-active{background:var(--pd-surface);color:var(--pd-accent);font-weight:600;box-shadow:var(--pd-shadow-sm)}
+.topbar-spacer{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--pd-border);background:var(--pd-surface);color:var(--pd-text);padding:5px 10px;border-radius:var(--pd-radius-sm);font-size:12px;cursor:pointer;line-height:1.3;white-space:nowrap;transition:background .14s,border-color .14s,color .14s}
+.btn:hover:not([aria-disabled="true"]){border-color:var(--pd-accent);color:var(--pd-accent);background:var(--pd-accent-soft)}
+.btn.primary{background:var(--pd-accent);border-color:var(--pd-accent);color:#fff}
+.btn.primary:hover:not([aria-disabled="true"]){background:var(--pd-accent-strong);border-color:var(--pd-accent-strong);color:#fff}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--pd-text-muted)}
+.btn.ghost:hover:not([aria-disabled="true"]){background:var(--pd-accent-soft);color:var(--pd-accent);border-color:transparent}
+.btn.danger{color:var(--pd-danger);border-color:rgba(229,72,77,.35)}
+.btn.danger:hover:not([aria-disabled="true"]){background:var(--pd-danger-soft);border-color:var(--pd-danger);color:var(--pd-danger)}
+.btn.small{padding:3px 7px;font-size:11px}
+.btn.block{width:100%}
+.btn[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+
+/* ── 工作区三栏 ── */
+.workspace{flex:1;min-height:0;display:grid;grid-template-columns:216px minmax(0,1fr) 296px}
+.side{min-width:0;min-height:0;overflow:auto;background:var(--pd-surface);border-right:1px solid var(--pd-border);padding:10px}
+.side.right{border-right:0;border-left:1px solid var(--pd-border);display:flex;flex-direction:column;gap:10px;padding:10px}
+.panel-title{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:2px 0 8px;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--pd-text-muted)}
+.panel-title .count{font-weight:400;color:var(--pd-text-faint)}
+
+/* ── 素材台 ── */
+.palette-group{margin-bottom:14px}
+.palette-item{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;margin-bottom:5px;border:1px solid var(--pd-border-soft);border-radius:var(--pd-radius-md);background:var(--pd-surface);cursor:grab;text-align:left;transition:border-color .14s,background .14s,box-shadow .14s}
+.palette-item:hover{border-color:var(--pd-accent);background:var(--pd-accent-soft);box-shadow:var(--pd-shadow-sm)}
+.palette-item:active{cursor:grabbing}
+.palette-ico{flex:none;width:22px;height:22px;border-radius:5px;background:var(--pd-accent-soft);color:var(--pd-accent);display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700}
+.palette-label{display:flex;flex-direction:column;min-width:0}
+.palette-label b{font-weight:500;font-size:12px}
+.palette-label small{color:var(--pd-text-muted);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.palette-tip{margin-top:8px;padding:7px 8px;border-radius:var(--pd-radius-md);background:var(--pd-surface-2);border:1px dashed var(--pd-border);color:var(--pd-text-muted);font-size:10px;line-height:1.5}
+
+/* ── 画布 ── */
+.canvas-area{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--pd-bg-canvas);background-image:radial-gradient(#d3d9e4 1px,transparent 1px);background-size:14px 14px;overflow:hidden}
+.canvas-toolbar{flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 10px;background:rgba(255,255,255,.94);border-bottom:1px solid var(--pd-border)}
+.canvas-toolbar .meta{color:var(--pd-text-muted);font-size:11px}
+.canvas-scroll{flex:1;min-height:0;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px;align-items:center}
+.scheme-banner{flex:none;width:100%;max-width:680px;display:flex;gap:8px;align-items:flex-start;padding:7px 10px;border:1px solid var(--pd-border-soft);border-left:3px solid var(--pd-accent);border-radius:var(--pd-radius-md);background:rgba(255,255,255,.96);box-shadow:var(--pd-shadow-sm)}
+.scheme-banner b{font-size:12px}
+.scheme-banner p{margin:2px 0 0;color:var(--pd-text-muted);font-size:11px;line-height:1.55}
+.scheme-banner .hint-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.chip{font-size:10px;padding:1px 6px;border-radius:999px;border:1px solid var(--pd-border);background:var(--pd-surface-2);color:var(--pd-text-muted);white-space:nowrap}
+.chip.strong{border-color:var(--pd-accent);color:var(--pd-accent);background:var(--pd-accent-soft)}
+.paper{width:100%;max-width:660px;background:#fff;border-radius:4px;box-shadow:var(--pd-shadow-md);padding:16px 18px 18px;color:#1f2430}
+.paper-head{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #eef0f4;padding-bottom:8px;margin-bottom:10px;gap:8px}
+.paper-title{font-size:14px;font-weight:600}
+.paper-sub{font-size:10px;color:#9aa1ae;white-space:nowrap}
+.demo-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.demo-table td{padding:0}
+.paper-foot{margin-top:12px;display:flex;justify-content:space-between;color:#9aa1ae;font-size:9px;gap:8px}
+
+/* ── 表格单元格（整页） ── */
+.cell{position:relative;height:104px;border:1px dashed #b9c2d4;vertical-align:top;background:#fff;cursor:pointer;transition:box-shadow .14s,background .14s}
+.cell:hover{background:#f7faff}
+.cell.is-selected{outline:2px solid var(--pd-accent);outline-offset:-2px;z-index:1}
+.cell.is-locked{background:repeating-linear-gradient(135deg,#f7f8fa,#f7f8fa 6px,#eef0f4 6px,#eef0f4 12px);cursor:not-allowed}
+.cell.is-merged{background:repeating-linear-gradient(45deg,#fafafa,#fafafa 5px,#f1f2f5 5px,#f1f2f5 10px)}
+.cell-head{display:flex;align-items:center;gap:5px;padding:3px 5px;font-size:10px;color:#7d869a;pointer-events:none;min-width:0}
+.cell-name{font-weight:600;color:#525b6e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell-meta{color:#a8afbd;font-variant-numeric:tabular-nums}
+.cell-body{position:absolute;inset:18px 0 0 0;pointer-events:none}
+.cell-count{position:absolute;right:4px;bottom:3px;font-size:9px;color:#9aa1ae;background:#fff;border:1px solid #e3e6ec;border-radius:999px;padding:0 5px}
+.tag{flex:none;font-size:9px;line-height:1.4;padding:0 4px;border-radius:3px;background:#eef1f6;color:#6b7486;white-space:nowrap}
+.tag.lock{background:#fff3e0;color:#a86400}
+.page-child{position:absolute;border:1px solid rgba(22,93,255,.45);background:rgba(22,93,255,.06);border-radius:3px;overflow:hidden;pointer-events:none}
+.page-child.is-text{border-color:rgba(26,127,55,.4);background:rgba(26,127,55,.07)}
+.page-child.is-selected{outline:2px solid var(--pd-accent);outline-offset:1px}
+.child-badge{position:absolute;left:1px;top:1px;max-width:calc(100% - 2px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:8px;line-height:1.3;padding:0 3px;border-radius:2px;background:rgba(22,93,255,.85);color:#fff}
+.is-text .child-badge{background:rgba(26,127,55,.85)}
+.child-sub{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--pd-accent)}
+
+/* ── 独立作用域舞台 ── */
+.scope-stage{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--pd-bg-canvas);background-image:radial-gradient(#d3d9e4 1px,transparent 1px);background-size:14px 14px;overflow:auto}
+.scope-bar{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:6px 8px;border:1px solid var(--pd-border-soft);border-radius:var(--pd-radius-lg);background:var(--pd-surface);box-shadow:var(--pd-shadow-sm)}
+.scope-crumbs{display:flex;align-items:center;flex-wrap:wrap;gap:1px;min-width:0}
+.crumb{border:0;background:transparent;padding:2px 5px;border-radius:var(--pd-radius-sm);font-size:12px;color:var(--pd-accent);cursor:pointer;white-space:nowrap}
+.crumb:hover{background:var(--pd-accent-soft)}
+.crumb.is-active{color:var(--pd-text);font-weight:600;cursor:default}
+.crumb.is-active:hover{background:transparent}
+.crumb-sep{color:var(--pd-text-faint);font-size:11px}
+.scope-bar-spacer{flex:1}
+.scope-meta{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:0 2px;font-size:11px;color:var(--pd-text-muted)}
+.scope-meta b{color:var(--pd-text);font-weight:600}
+.scope-meta .mm{font-variant-numeric:tabular-nums;color:var(--pd-accent);font-weight:600}
+.stage-viewport{flex:1;min-height:200px;display:flex;align-items:center;justify-content:center;padding:4px}
+.stage-box{position:relative;width:100%;max-width:640px;max-height:100%;margin:auto;background:#fff;border:1px solid var(--pd-border);border-radius:var(--pd-radius-md);box-shadow:var(--pd-shadow-md);overflow:hidden}
+.stage-cell-grid{position:absolute;inset:0;background-image:linear-gradient(to right,rgba(22,93,255,.06) 1px,transparent 1px),linear-gradient(to bottom,rgba(22,93,255,.06) 1px,transparent 1px);background-size:10% 10%;pointer-events:none}
+.stage-child{position:absolute;border:1.5px solid rgba(22,93,255,.55);background:rgba(22,93,255,.07);border-radius:3px;cursor:pointer;overflow:hidden;transition:outline-color .12s,background .12s}
+.stage-child:hover{background:rgba(22,93,255,.12)}
+.stage-child.is-selected{outline:2px solid var(--pd-accent);outline-offset:1px;background:rgba(22,93,255,.14)}
+.stage-child.is-locked{border-color:#b8bec9;background:repeating-linear-gradient(135deg,#f7f8fa,#f7f8fa 6px,#eceef3 6px,#eceef3 12px);cursor:not-allowed}
+.stage-badge{position:absolute;left:2px;top:2px;max-width:calc(100% - 4px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;line-height:1.35;padding:0 4px;border-radius:2px;background:rgba(22,93,255,.88);color:#fff}
+.stage-child.is-locked .stage-badge{background:rgba(139,144,156,.9)}
+.locked-preview{position:absolute;inset:16px 3px 3px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;color:var(--pd-text-muted);border:1px dashed rgba(139,144,156,.5);border-radius:2px;padding:2px;pointer-events:none}
+.stage-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;text-align:center;color:var(--pd-text-muted)}
+.stage-empty .empty-ico{width:34px;height:34px;border-radius:9px;border:1.5px dashed var(--pd-border);display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--pd-text-faint);background:var(--pd-surface-2)}
+.stage-empty b{color:var(--pd-text);font-size:12px}
+.stage-empty p{margin:0;font-size:11px;max-width:340px;line-height:1.55}
+.stage-empty .quick{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.stage-drop-hint{position:absolute;inset:6px;border:2px dashed var(--pd-accent);border-radius:var(--pd-radius-md);background:var(--pd-accent-soft);display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--pd-accent);pointer-events:none;opacity:0;transition:opacity .12s;z-index:2}
+.stage-box.is-dragover .stage-drop-hint{opacity:1}
+.cell.is-dragover{background:var(--pd-accent-soft)!important;outline:2px dashed var(--pd-accent);outline-offset:-3px}
+
+/* ── 属性台 / 图层面板 ── */
+.panel-card{border:1px solid var(--pd-border-soft);border-radius:var(--pd-radius-lg);background:var(--pd-surface);overflow:hidden}
+.panel-card-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 9px;background:var(--pd-surface-2);border-bottom:1px solid var(--pd-border-soft);font-size:11px;font-weight:600;color:var(--pd-text-muted)}
+.panel-card-body{padding:9px}
+.prop-empty{border:1px dashed var(--pd-border);border-radius:var(--pd-radius-md);padding:10px;text-align:center;color:var(--pd-text-muted);font-size:11px;line-height:1.55;background:var(--pd-surface-2)}
+.prop-empty .actions{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.prop-empty .actions .btn{justify-content:flex-start}
+.prop-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 0;font-size:11px;min-width:0}
+.prop-row .k{color:var(--pd-text-muted);white-space:nowrap}
+.prop-row .v{font-variant-numeric:tabular-nums;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prop-row .v.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px}
+.prop-sep{height:1px;background:var(--pd-border-soft);margin:7px 0}
+.prop-note{font-size:10px;line-height:1.5;color:var(--pd-text-muted);margin-top:5px}
+.prop-note.warn{color:var(--pd-warn)}
+.geom-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.geom-field{display:flex;flex-direction:column;gap:2px;min-width:0}
+.geom-field label{font-size:10px;color:var(--pd-text-muted)}
+.geom-field input{width:100%;min-width:0;border:1px solid var(--pd-border);border-radius:var(--pd-radius-sm);padding:3px 6px;font:inherit;font-size:11px;background:#fff;color:var(--pd-text)}
+.geom-field input:focus{border-color:var(--pd-accent);outline:none;box-shadow:0 0 0 2px var(--pd-accent-soft)}
+.geom-field input::placeholder{color:var(--pd-text-faint)}
+.child-list{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.child-list-item{display:flex;align-items:center;gap:6px;padding:4px 6px;border:1px solid var(--pd-border-soft);border-radius:var(--pd-radius-sm);background:#fff;cursor:pointer;font-size:11px;text-align:left;min-width:0}
+.child-list-item:hover{border-color:var(--pd-accent);background:var(--pd-accent-soft)}
+.child-list-item.is-selected{border-color:var(--pd-accent);background:var(--pd-accent-soft);font-weight:600}
+.child-list-item .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.child-list-item .dim{color:var(--pd-text-muted);font-size:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scope-banner{border:1px solid var(--pd-accent);background:var(--pd-accent-soft);border-radius:var(--pd-radius-md);padding:7px 8px;margin-bottom:8px}
+.scope-banner .path{font-size:10px;color:var(--pd-text-muted);word-break:break-all;line-height:1.45}
+.scope-banner .title{display:flex;align-items:center;gap:5px;font-weight:600;font-size:12px;margin-bottom:2px}
+.badge{display:inline-block;font-size:9px;line-height:1.5;padding:0 5px;border-radius:999px;background:var(--pd-accent);color:#fff;white-space:nowrap}
+.badge.ghost{background:var(--pd-surface-2);color:var(--pd-text-muted);border:1px solid var(--pd-border)}
+
+/* ── 图层树 ── */
+.layer-tree{display:flex;flex-direction:column;gap:1px}
+.layer-item{display:flex;align-items:center;gap:5px;padding:3px 6px;border:0;border-radius:var(--pd-radius-sm);background:transparent;text-align:left;font-size:11px;color:var(--pd-text);cursor:pointer;min-width:0}
+.layer-item:hover{background:var(--pd-accent-soft)}
+.layer-item.is-selected{background:var(--pd-accent-soft);color:var(--pd-accent);font-weight:600}
+.layer-item.is-scope{background:var(--pd-accent);color:#fff}
+.layer-item.is-dim{color:var(--pd-text-faint)}
+.layer-item .lname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.layer-item .lico{flex:none;width:14px;text-align:center;font-size:10px}
+.depth-0{padding-left:6px}
+.depth-1{padding-left:18px}
+.depth-2{padding-left:30px}
+.depth-3{padding-left:42px}
+.depth-4{padding-left:54px}
+
+/* ── 状态栏 ── */
+.statusbar{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;padding:4px 12px;background:var(--pd-surface);border-top:1px solid var(--pd-border);font-size:10px;color:var(--pd-text-muted);min-height:24px}
+.status-item{display:inline-flex;align-items:center;gap:4px;min-width:0}
+.status-item b{color:var(--pd-text);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+.status-item .dot{width:6px;height:6px;border-radius:50%;background:var(--pd-success)}
+.status-spacer{flex:1}
+
+/* ── toast ── */
+#toasts{position:fixed;right:14px;bottom:36px;z-index:1200;display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:none;max-width:min(360px,86vw)}
+.toast{pointer-events:auto;background:#242a36;color:#fff;border-radius:var(--pd-radius-md);padding:6px 10px;font-size:11px;line-height:1.5;box-shadow:var(--pd-shadow-md);animation:toast-in .16s ease-out;border-left:3px solid var(--pd-accent)}
+.toast.warn{border-left-color:#f0a020}
+.toast.error{border-left-color:var(--pd-danger)}
+.toast.success{border-left-color:#38b26a}
+@keyframes toast-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* ── 右键菜单 ── */
+#context-menu{position:fixed;z-index:1100;min-width:220px;max-width:min(320px,90vw);background:#fff;border:1px solid var(--pd-border);border-radius:var(--pd-radius-md);box-shadow:var(--pd-shadow-lg);padding:4px;display:none}
+#context-menu.is-open{display:block}
+.menu-item{display:flex;flex-direction:column;gap:0;width:100%;border:0;background:transparent;text-align:left;padding:5px 8px;border-radius:var(--pd-radius-sm);font-size:11px;cursor:pointer}
+.menu-item:hover{background:var(--pd-accent-soft)}
+.menu-item .mi-main{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.menu-item .mi-reason{font-size:10px;color:var(--pd-warn);line-height:1.4;margin-top:1px}
+.menu-item[aria-disabled="true"]{color:var(--pd-text-faint);cursor:not-allowed}
+.menu-item[aria-disabled="true"]:hover{background:var(--pd-warn-soft)}
+.menu-sep{height:1px;background:var(--pd-border-soft);margin:3px 2px}
+.menu-kbd{font-size:9px;color:var(--pd-text-faint);font-family:ui-monospace,Menlo,monospace}
+
+/* ── 表达式编辑器弹层 ── */
+#expr-modal{position:fixed;inset:0;z-index:1050;display:none;align-items:center;justify-content:center;background:rgba(20,26,40,.3);padding:16px}
+#expr-modal.is-open{display:flex}
+.modal-card{width:min(460px,94vw);background:#fff;border-radius:var(--pd-radius-lg);box-shadow:var(--pd-shadow-lg);overflow:hidden}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid var(--pd-border-soft);font-weight:600;font-size:12px}
+.modal-body{padding:12px;display:flex;flex-direction:column;gap:8px}
+.modal-body label{font-size:11px;color:var(--pd-text-muted)}
+.modal-body textarea{width:100%;min-height:84px;resize:vertical;border:1px solid var(--pd-border);border-radius:var(--pd-radius-sm);padding:6px 8px;font:12px/1.5 ui-monospace,Menlo,monospace;color:var(--pd-text)}
+.modal-body textarea:focus{border-color:var(--pd-accent);outline:none;box-shadow:0 0 0 2px var(--pd-accent-soft)}
+.modal-hint{font-size:10px;line-height:1.5;color:var(--pd-text-muted);background:var(--pd-surface-2);border:1px dashed var(--pd-border);border-radius:var(--pd-radius-sm);padding:6px 8px}
+.modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:0 12px 12px}
+
+/* ── 步骤条 / 下一步指引 ── */
+.stepbar{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:4px 12px;background:var(--pd-surface);border-bottom:1px solid var(--pd-border-soft);font-size:10px;color:var(--pd-text-muted);min-height:26px}
+.steps-track{display:flex;align-items:center;flex-wrap:wrap;gap:2px 4px;min-width:0}
+.step{display:inline-flex;align-items:center;gap:4px;padding:1px 5px;border-radius:999px;white-space:nowrap}
+.step .step-no{width:14px;height:14px;border-radius:50%;border:1px solid var(--pd-border);background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:9px;color:var(--pd-text-muted);font-variant-numeric:tabular-nums}
+.step.is-done{color:var(--pd-text-muted)}
+.step.is-done .step-no{background:var(--pd-success);border-color:var(--pd-success);color:#fff}
+.step.is-current{background:var(--pd-accent-soft);color:var(--pd-accent);font-weight:600}
+.step.is-current .step-no{background:var(--pd-accent);border-color:var(--pd-accent);color:#fff}
+.step-arrow{color:var(--pd-text-faint)}
+.step-next{margin-left:auto}
+.step-next .btn{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+
+/* 图层行内编辑入口 */
+.layer-line{display:flex;align-items:center;gap:2px;min-width:0}
+.layer-line .layer-item{flex:1;min-width:0}
+.layer-edit{flex:none;border:1px solid transparent;background:transparent;color:var(--pd-text-muted);font-size:9px;padding:1px 5px;border-radius:3px;cursor:pointer;white-space:nowrap}
+.layer-edit:hover{color:var(--pd-accent);border-color:var(--pd-accent);background:var(--pd-accent-soft)}
+.layer-edit[aria-disabled="true"]{opacity:.4;cursor:not-allowed}
+.layer-edit[aria-disabled="true"]:hover{color:var(--pd-text-muted);border-color:transparent;background:transparent}
+.menu-item .mi-note{font-size:10px;color:var(--pd-text-muted);line-height:1.4;margin-top:1px}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+}
+
+/* ── 窄屏：700×600 也不横向溢出 ── */
+@media (max-width:980px){
+  .workspace{grid-template-columns:150px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 188px}
+  .side.left{grid-column:1;grid-row:1}
+  .canvas-area{grid-column:2;grid-row:1}
+  .side.right{grid-column:1 / -1;grid-row:2;border-left:0;border-top:1px solid var(--pd-border);display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:8px;padding:8px}
+  .brand-sub,.topbar-extra{display:none}
+  .paper{padding:10px 10px 12px}
+  .cell{height:82px}
+  .canvas-scroll{padding:10px}
+  .stage-viewport{min-height:120px}
+}
+@media (max-width:640px){
+  .workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 180px}
+  .side.left{display:none}
+  .canvas-area{grid-column:1;grid-row:1}
+  .side.right{grid-column:1;grid-row:2}
+  .topbar{gap:6px;padding:6px 8px}
+  .seg button{padding:3px 7px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">W</span>打印模板设计器<span class="brand-sub">· 单元格首个布局容器原型</span></div>
+    <div class="seg" role="tablist" aria-label="演示方案切换">
+      <button type="button" role="tab" data-action="scheme" data-scheme="s1" aria-selected="true">方案 1 · 主入口</button>
+      <button type="button" role="tab" data-action="scheme" data-scheme="s2" aria-selected="false">方案 2 · 次级</button>
+      <button type="button" role="tab" data-action="scheme" data-scheme="compare" aria-selected="false">对照</button>
+    </div>
+    <div class="topbar-spacer"></div>
+    <div class="topbar-extra" style="display:flex;gap:6px;align-items:center">
+      <button type="button" class="btn small" data-action="undo" id="btn-undo" title="撤销（Ctrl/Cmd+Z）">↶ 撤销</button>
+      <button type="button" class="btn small" data-action="redo" id="btn-redo" title="重做（Ctrl/Cmd+Shift+Z）">↷ 重做</button>
+      <span style="width:1px;height:16px;background:var(--pd-border)"></span>
+    </div>
+    <button type="button" class="btn small" data-action="reset" title="恢复初始演示数据">重置原型</button>
+  </header>
+
+  <div class="stepbar" id="stepbar" aria-label="当前方案步骤与下一步指引"></div>
+
+  <main class="workspace">
+    <!-- 左：素材台 -->
+    <aside class="side left" aria-label="素材台">
+      <div class="panel-title">素材台 <span class="count">可拖 / 可点</span></div>
+      <div class="palette-group">
+        <div class="panel-title" style="margin-bottom:5px">容器</div>
+        <button type="button" class="palette-item" draggable="true" data-palette="div" title="布局容器（div）">
+          <span class="palette-ico">D</span><span class="palette-label"><b>布局容器</b><small>div · 可含区块/子容器</small></span>
+        </button>
+        <button type="button" class="palette-item" draggable="true" data-palette="cell" title="区块（cell）">
+          <span class="palette-ico">C</span><span class="palette-label"><b>区块</b><small>cell · 只含叶子元素</small></span>
+        </button>
+      </div>
+      <div class="palette-group">
+        <div class="panel-title" style="margin-bottom:5px">基础元素</div>
+        <button type="button" class="palette-item" draggable="true" data-palette="text" title="文本">
+          <span class="palette-ico">T</span><span class="palette-label"><b>文本</b><small>固定文本 / 表达式</small></span>
+        </button>
+        <button type="button" class="palette-item" draggable="true" data-palette="field" title="字段">
+          <span class="palette-ico">{ }</span><span class="palette-label"><b>字段</b><small>业务字段绑定</small></span>
+        </button>
+        <button type="button" class="palette-item" draggable="true" data-palette="barcode" title="条码">
+          <span class="palette-ico">||</span><span class="palette-label"><b>条码</b><small>一维码</small></span>
+        </button>
+      </div>
+      <div class="palette-tip">拖到画布单元格、作用域舞台，或在选中目标后直接点击。容器规则会实时校验并给出原因。</div>
+    </aside>
+
+    <!-- 中：画布 / 作用域舞台 -->
+    <section class="canvas-area" aria-label="画布">
+      <div class="canvas-toolbar">
+        <span class="meta" id="canvas-path">页面 › 对账单模板</span>
+        <span class="meta">·</span>
+        <span class="meta">示例纸张 210 × 140 mm</span>
+        <span class="meta">·</span>
+        <span class="meta">缩放 100%</span>
+        <div style="flex:1"></div>
+        <span class="chip" id="scope-chip">整页视图</span>
+      </div>
+      <div class="canvas-scroll" id="canvas-scroll">
+        <div class="scheme-banner" id="scheme-banner"></div>
+        <div class="paper" id="paper">
+          <div class="paper-head">
+            <span class="paper-title">客户对账单</span>
+            <span class="paper-sub">示例纸张 · 210 × 140 mm</span>
+          </div>
+          <table class="demo-table" aria-label="示例表格">
+            <tbody id="table-body"></tbody>
+          </table>
+          <div class="paper-foot"><span>打印模板设计器 · 原型演示数据</span><span>第 1 页 / 共 1 页</span></div>
+        </div>
+      </div>
+
+      <!-- 独立作用域舞台 -->
+      <div class="scope-stage hidden" id="scope-stage" aria-live="polite">
+        <div class="scope-bar">
+          <div class="scope-crumbs" id="scope-crumbs"></div>
+          <div class="scope-bar-spacer"></div>
+          <button type="button" class="btn small" data-action="back" id="btn-back">← 返回上级</button>
+          <button type="button" class="btn small primary" data-action="exit">退出编辑</button>
+        </div>
+        <div class="scope-meta" id="scope-meta"></div>
+        <div class="stage-viewport">
+          <div class="stage-box" id="stage-box">
+            <div class="stage-cell-grid"></div>
+            <div id="stage-children"></div>
+            <div class="stage-drop-hint">松开以添加到当前作用域</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右：属性台 + 图层树 -->
+    <aside class="side right" aria-label="属性台与图层">
+      <div class="panel-card">
+        <div class="panel-card-head"><span>属性</span><span class="badge ghost" id="prop-mode">整页</span></div>
+        <div class="panel-card-body" id="props"></div>
+      </div>
+      <div class="panel-card">
+        <div class="panel-card-head"><span>图层</span><span class="badge ghost" id="layer-mode">整页</span></div>
+        <div class="panel-card-body">
+          <div class="layer-tree" id="layers"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="statusbar" id="statusbar"></footer>
+</div>
+
+<div id="toasts" aria-live="polite" aria-atomic="false"></div>
+<div id="context-menu" role="menu" aria-label="单元格菜单"></div>
+
+<div id="expr-modal" role="dialog" aria-modal="true" aria-labelledby="expr-title">
+  <div class="modal-card">
+    <div class="modal-head"><span id="expr-title">编辑表达式</span><button type="button" class="btn ghost small" data-action="expr-cancel" aria-label="关闭">✕</button></div>
+    <div class="modal-body">
+      <label for="expr-input">格式化表达式（formatter）</label>
+      <textarea id="expr-input" spellcheck="false"></textarea>
+      <div class="modal-hint" id="expr-hint"></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn" data-action="expr-cancel">取消</button>
+      <button type="button" class="btn primary" data-action="expr-ok">确定</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const CONTENT = { w: 44, h: 22 };
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const clone = (v) => JSON.parse(JSON.stringify(v));
+  const fmt = (n) => (Math.round(Number(n) * 10) / 10).toFixed(1);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let uid = 0;
+  const nextId = (prefix) => prefix + '-' + (++uid);
+
+  const TYPE_LABEL = { div: '布局容器', cell: '区块', text: '文本', field: '字段', barcode: '条码' };
+
+  function freshCells() {
+    return {
+      c0: { id: 'c0', r: 0, c: 0, label: '客户名称', locked: false, merged: false, padding: 1, w: 46, h: 24, children: [] },
+      c1: {
+        id: 'c1', r: 0, c: 1, label: '地区', locked: false, merged: false, padding: 1, w: 46, h: 24,
+        children: [{
+          id: 'd1', type: 'div', left: 1, top: 1, width: 30, height: 10, padding: 1, locked: false,
+          children: [
+            {
+              id: 'b1', type: 'cell', left: 0, top: 0, width: 20, height: 6, padding: 0, childLayout: 'absolute', locked: false,
+              children: [{ id: 't1', type: 'text', text: '华东区', left: 0, top: 0, width: 18, height: 4, locked: false }],
+            },
+            {
+              id: 'b2', type: 'cell', left: 0, top: 7, width: 20, height: 2.5, padding: 0, childLayout: 'absolute', locked: true,
+              children: [{ id: 't2', type: 'text', text: '锁定说明', left: 0, top: 0, width: 18, height: 2, locked: false }],
+            },
+          ],
+        }],
+      },
+      c2: { id: 'c2', r: 1, c: 0, label: '金额', locked: true, merged: false, padding: 1, w: 46, h: 24, children: [] },
+      c3: { id: 'c3', r: 1, c: 1, label: '备注（合并从属）', locked: false, merged: true, padding: 1, w: 46, h: 24, children: [] },
+    };
+  }
+
+  const state = {
+    cells: freshCells(),
+    scheme: 's1',
+    selected: null,
+    scope: [],
+    history: [],
+    future: [],
+    exprCell: null,
+    dragging: null,
+  };
+
+  // ── 节点查找与作用域 ──────────────────────────────────────────
+  function findNode(id, list = null, parent = null) {
+    if (!list) list = Object.values(state.cells).flatMap((c) => c.children);
+    for (const node of list) {
+      if (node.id === id) return { node, list, parent };
+      if (Array.isArray(node.children)) {
+        const found = findNode(id, node.children, node);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+  const scopeTop = () => state.scope[state.scope.length - 1] || null;
+  function scopeNodeOf(item) {
+    if (!item || item.kind !== 'container') return null;
+    return findNode(item.nodeId)?.node || null;
+  }
+  function scopeChildren() {
+    const top = scopeTop();
+    if (!top) return null;
+    if (top.kind === 'tableCell') return state.cells[top.cellId]?.children || null;
+    return scopeNodeOf(top)?.children || null;
+  }
+  function contentAt(i) {
+    const item = state.scope[i];
+    if (!item) return { w: CONTENT.w, h: CONTENT.h };
+    if (item.kind === 'tableCell') {
+      const cell = state.cells[item.cellId];
+      return { w: Math.max(0, cell.w - 2 * cell.padding), h: Math.max(0, cell.h - 2 * cell.padding) };
+    }
+    const node = scopeNodeOf(item);
+    const parent = contentAt(i - 1);
+    if (!node) return parent;
+    const w = node.width > 0 ? node.width : parent.w;
+    const h = node.height > 0 ? node.height : parent.h;
+    const pad = node.padding || 0;
+    return { w: Math.max(0, w - 2 * pad), h: Math.max(0, h - 2 * pad) };
+  }
+  const currentContent = () => (state.scope.length ? contentAt(state.scope.length - 1) : { w: CONTENT.w, h: CONTENT.h });
+
+  function scopeLabel(item) {
+    if (item.kind === 'tableCell') {
+      const cell = state.cells[item.cellId];
+      return `单元格 (${cell.r},${cell.c})`;
+    }
+    const node = scopeNodeOf(item);
+    return node ? `${TYPE_LABEL[node.type]} ${node.id}` : '已失效节点';
+  }
+  function scopePathText() {
+    return ['页面', '表格', ...state.scope.map(scopeLabel)].join(' › ');
+  }
+  function isScopeNode(kind, id) {
+    if (kind === 'tableCell') return state.scope.some((s) => s.kind === 'tableCell' && s.cellId === id);
+    return state.scope.some((s) => s.kind === 'container' && s.nodeId === id);
+  }
+  function isDirectChild(id) {
+    const kids = scopeChildren();
+    return !!kids && kids.some((k) => k.id === id);
+  }
+  function isLockedById(id) {
+    return !!findNode(id)?.node.locked;
+  }
+
+  // ── 历史 ─────────────────────────────────────────────────────
+  function pushHistory(label) {
+    state.history.push({ label, cells: clone(state.cells), selected: clone(state.selected) });
+    if (state.history.length > 60) state.history.shift();
+    state.future = [];
+  }
+  function validateScope() {
+    while (state.scope.length) {
+      const top = scopeTop();
+      if (top.kind === 'tableCell' && state.cells[top.cellId]) break;
+      if (top.kind === 'container' && findNode(top.nodeId)) break;
+      state.scope.pop();
+    }
+    if (!state.scope.length && state.selected?.kind === 'child') state.selected = null;
+    if (state.scope.length && state.selected?.kind === 'child' && !isDirectChild(state.selected.id)) state.selected = null;
+    if (state.selected?.kind === 'cell' && !state.cells[state.selected.cellId]) state.selected = null;
+  }
+  function undo() {
+    const entry = state.history.pop();
+    if (!entry) { toast('没有可撤销的操作', 'warn'); return; }
+    state.future.push({ label: entry.label, cells: clone(state.cells), selected: clone(state.selected) });
+    state.cells = entry.cells;
+    state.selected = entry.selected;
+    validateScope();
+    render();
+    toast('已撤销：' + entry.label);
+  }
+  function redo() {
+    const entry = state.future.pop();
+    if (!entry) { toast('没有可重做的操作', 'warn'); return; }
+    state.history.push({ label: entry.label, cells: clone(state.cells), selected: clone(state.selected) });
+    state.cells = entry.cells;
+    state.selected = entry.selected;
+    validateScope();
+    render();
+    toast('已重做：' + entry.label);
+  }
+
+  // ── 提示与弹层 ───────────────────────────────────────────────
+  function toast(msg, kind = 'info') {
+    const stack = $('#toasts');
+    while (stack.children.length >= 3) stack.firstElementChild.remove();
+    const el = document.createElement('div');
+    el.className = 'toast ' + kind;
+    el.textContent = msg;
+    stack.appendChild(el);
+    setTimeout(() => el.remove(), 3400);
+  }
+
+  function openExpr(cellId) {
+    const cell = state.cells[cellId];
+    if (!cell) return;
+    state.exprCell = cellId;
+    $('#expr-title').textContent = '编辑表达式 · ' + cell.label;
+    $('#expr-input').value = cell.merged ? '' : '{' + cell.label + '}';
+    $('#expr-hint').textContent = '整页双击普通/空单元格进入这里（既有语义）。要编辑格内布局，请用属性台或右键菜单的「编辑格内布局 / 添加布局容器」。';
+    $('#expr-modal').classList.add('is-open');
+    $('#expr-input').focus();
+  }
+  function closeExpr() {
+    state.exprCell = null;
+    $('#expr-modal').classList.remove('is-open');
+  }
+  function saveExpr() {
+    const cell = state.cells[state.exprCell];
+    const value = $('#expr-input').value.trim();
+    closeExpr();
+    if (!cell) return;
+    toast('已保存「' + cell.label + '」的表达式（原型不写模板）：' + (value || '空'), 'success');
+    render();
+  }
+
+  // ── 选择与作用域操作 ─────────────────────────────────────────
+  // 轻量重绘：只更新选中态与侧栏，不替换画布/舞台 DOM，避免两次 click 之间节点被替换而丢失 dblclick。
+  function paintSelection() {
+    $$('#table-body td.cell').forEach((td) => {
+      td.classList.toggle('is-selected', state.selected?.kind === 'cell' && td.dataset.cell === state.selected.cellId);
+    });
+    $$('#stage-children .stage-child').forEach((el) => {
+      el.classList.toggle('is-selected', state.selected?.kind === 'child' && el.dataset.childId === state.selected.id);
+    });
+  }
+  function renderLight() {
+    paintSelection();
+    renderProps();
+    renderLayers();
+    renderStatus();
+    renderTopbar();
+    renderSteps();
+  }
+  function selectCell(id) {
+    if (!state.cells[id]) return;
+    state.selected = { kind: 'cell', cellId: id };
+    renderLight();
+  }
+  function selectChild(id) {
+    if (!isDirectChild(id)) { toast('仅可操作当前作用域的直接子节点，请先返回或进入对应层级', 'warn'); return; }
+    state.selected = { kind: 'child', id };
+    renderLight();
+  }
+
+  function addDivToCell(cellId) {
+    const cell = state.cells[cellId];
+    if (!cell) return;
+    if (cell.locked) { toast('单元格已锁定', 'warn'); return; }
+    if (cell.merged) { toast('合并从属单元格不支持，请编辑主单元格', 'warn'); return; }
+    if (cell.children.some((c) => c.type === 'div')) { toast('单元格内最多 1 层布局容器', 'warn'); return; }
+    const before = cell.children.length;
+    pushHistory('添加布局容器');
+    const div = { id: nextId('div'), type: 'div', left: 0, top: 0, width: 0, height: 0, padding: 0, locked: false, children: [] };
+    cell.children.push(div);
+    state.selected = { kind: 'cell', cellId };
+    render();
+    toast('已添加布局容器（left/top/width/height = 0，继承内容盒），可双击进入编辑' + (before ? `；原有 ${before} 个直接子元素保留在单元格层` : ''), 'success');
+  }
+
+  function enterCellScope(cellId, via) {
+    const cell = state.cells[cellId];
+    if (!cell) return;
+    if (cell.locked) { toast('单元格已锁定，仅可选中查看', 'warn'); return; }
+    if (cell.merged) { toast('合并从属单元格不支持进入格内布局，请编辑主单元格', 'warn'); return; }
+    state.scope = [{ kind: 'tableCell', cellId }];
+    state.selected = null;
+    render();
+    if (via === 'scheme2') {
+      toast(cell.children.length
+        ? '已进入单元格作用域，可继续编辑直接子节点'
+        : '已进入空单元格作用域：拖入布局容器或元素，或使用快捷添加', 'success');
+    } else {
+      toast('已进入单元格作用域，双击直接子节点可继续进入下一层', 'success');
+    }
+  }
+
+  /** 容器作用域入口：div 与 cell 共用，语义不绑定 div。 */
+  function enterContainerScope(nodeId) {
+    if (!scopeTop()) return;
+    const node = findNode(nodeId)?.node;
+    if (!node) { toast('目标不存在或已被删除', 'warn'); return; }
+    if (!isDirectChild(nodeId)) { toast('仅可进入当前作用域的直接子节点', 'warn'); return; }
+    if (node.locked) { toast('「' + TYPE_LABEL[node.type] + '」已锁定，仅可选中查看', 'warn'); return; }
+    if (node.type !== 'div' && node.type !== 'cell') { toast('该元素不是可进入的容器', 'warn'); return; }
+    state.scope.push({ kind: 'container', nodeId });
+    state.selected = null;
+    render();
+    toast('已进入「' + TYPE_LABEL[node.type] + '」作用域', 'success');
+  }
+
+  function backScope() {
+    if (!state.scope.length) { toast('已在整页视图', 'warn'); return; }
+    const popped = state.scope.pop();
+    if (state.scope.length) {
+      state.selected = popped.kind === 'container' ? { kind: 'child', id: popped.nodeId } : null;
+    } else {
+      state.selected = popped.kind === 'tableCell' ? { kind: 'cell', cellId: popped.cellId } : null;
+    }
+    render();
+    toast(state.scope.length ? '已返回上级作用域' : '已退出作用域，回到整页');
+  }
+
+  function exitScope() {
+    if (!state.scope.length) return;
+    const root = state.scope[0];
+    state.scope = [];
+    state.selected = root.kind === 'tableCell' ? { kind: 'cell', cellId: root.cellId } : null;
+    render();
+    toast('已退出编辑，恢复整页视图');
+  }
+
+  // ── 作用域内增删 ─────────────────────────────────────────────
+  /** 当前作用域的宿主类型：表格单元格 / 布局容器 div / 区块 cell。 */
+  function scopeHostKind() {
+    const top = scopeTop();
+    if (!top) return null;
+    if (top.kind === 'tableCell') return 'tableCell';
+    const node = scopeNodeOf(top);
+    if (!node) return null;
+    return node.type === 'cell' ? 'cell' : 'div';
+  }
+
+  function canAddToScope(type) {
+    const host = scopeHostKind();
+    if (!host) return { ok: false, reason: '请先选择单元格或进入作用域' };
+    const kids = scopeChildren() || [];
+    if (host === 'tableCell') {
+      if (type === 'div' && kids.some((k) => k.type === 'div')) return { ok: false, reason: '单元格内最多 1 层布局容器' };
+      return { ok: true };
+    }
+    if (host === 'div') {
+      if (type === 'div') return { ok: false, reason: '单元格内最多 1 层布局容器' };
+      if (type === 'cell') return { ok: true };
+      return { ok: false, reason: '布局容器只接受区块或子布局容器' };
+    }
+    // 区块（cell）：CELL_CHILD_TYPES 仅叶子，且 cell 不能嵌 cell
+    if (type === 'div' || type === 'cell') return { ok: false, reason: '区块内只允许叶子元素' };
+    return { ok: true };
+  }
+
+  function makeChild(type) {
+    const base = { id: nextId(type), type, left: 0, top: 0, locked: false, children: [] };
+    if (type === 'div') return { ...base, width: 0, height: 0, padding: 0 };
+    if (type === 'cell') return { ...base, width: 24, height: 8, padding: 0, childLayout: 'absolute' };
+    if (type === 'field') return { ...base, width: 20, height: 5, text: '{字段}' };
+    if (type === 'barcode') return { ...base, width: 30, height: 8, text: '12345678' };
+    return { ...base, width: 20, height: 5, text: '示例文本' };
+  }
+
+  function addToScope(type) {
+    const check = canAddToScope(type);
+    if (!check.ok) { toast(check.reason, 'warn'); return; }
+    const kids = scopeChildren();
+    if (!kids) { toast('当前没有可编辑的作用域', 'warn'); return; }
+    pushHistory('添加' + TYPE_LABEL[type]);
+    const child = makeChild(type);
+    kids.push(child);
+    state.selected = { kind: 'child', id: child.id };
+    render();
+    toast('已添加「' + TYPE_LABEL[type] + '」到当前作用域' + (type === 'div' ? '，可双击进入下一层' : ''), 'success');
+  }
+
+  function deleteSelectedChild() {
+    if (state.selected?.kind !== 'child') return;
+    const id = state.selected.id;
+    const found = findNode(id);
+    if (!found) return;
+    if (!isDirectChild(id)) { toast('仅可删除当前作用域的直接子节点', 'warn'); return; }
+    if (found.node.locked) { toast('「' + TYPE_LABEL[found.node.type] + '」已锁定，仅可查看，无法删除', 'warn'); return; }
+    pushHistory('删除' + TYPE_LABEL[found.node.type]);
+    const idx = found.list.findIndex((n) => n.id === id);
+    if (idx >= 0) found.list.splice(idx, 1);
+    state.selected = null;
+    validateScope();
+    render();
+    toast('已删除「' + TYPE_LABEL[found.node.type] + '」，可用撤销恢复', 'success');
+  }
+
+  function updateGeometry(id, key, raw) {
+    const found = findNode(id);
+    if (!found) return;
+    if (!isDirectChild(id)) { toast('仅可调整当前作用域的直接子节点几何', 'warn'); return; }
+    if (found.node.locked) { toast('「' + TYPE_LABEL[found.node.type] + '」已锁定，仅可查看，无法修改几何', 'warn'); return; }
+    const value = raw === '' ? 0 : Number(raw);
+    if (!Number.isFinite(value) || value < 0) { toast('请输入 ≥ 0 的毫米数值', 'warn'); return; }
+    pushHistory('调整 ' + key);
+    found.node[key] = Math.round(value * 10) / 10;
+    render();
+    toast('已写入 ' + key + ' = ' + fmt(found.node[key]) + ' mm' + (found.node[key] === 0 ? '（0 = 继承哨兵）' : ''), 'success');
+  }
+
+  // ── 单元格右键菜单 ───────────────────────────────────────────
+  function openMenu(x, y, cellId) {
+    const cell = state.cells[cellId];
+    if (!cell) return;
+    const hasDiv = cell.children.some((c) => c.type === 'div');
+    const blockedReason = cell.locked ? '单元格已锁定' : cell.merged ? '合并从属单元格不支持' : '';
+    const items = [
+      {
+        action: 'add-div', label: '添加布局容器', tag: '主入口',
+        disabled: !!blockedReason || hasDiv,
+        reason: blockedReason || (hasDiv ? '单元格内最多 1 层布局容器' : ''),
+        note: !blockedReason && !hasDiv && cell.children.length
+          ? `添加后将铺满单元格内容盒，现有 ${cell.children.length} 个直接子元素保留在单元格层。`
+          : '',
+      },
+      {
+        action: 'enter-layout', label: '编辑格内布局', tag: '次级',
+        disabled: !!blockedReason,
+        reason: blockedReason,
+      },
+      {
+        action: 'enter-scope', label: '进入作用域',
+        disabled: !!blockedReason || !cell.children.length,
+        reason: blockedReason || (!cell.children.length ? '空单元格请用「编辑格内布局」' : ''),
+      },
+      { action: 'open-expr', label: '打开表达式编辑器', kbd: '双击' },
+    ];
+    const menu = $('#context-menu');
+    menu.innerHTML = items.map((it, i) => `
+      ${i === 3 ? '<div class="menu-sep"></div>' : ''}
+      <button type="button" class="menu-item" role="menuitem" data-menu-action="${it.action}" data-cell="${cellId}" aria-disabled="${it.disabled ? 'true' : 'false'}">
+        <span class="mi-main"><span>${esc(it.label)}${it.tag ? ' <span class="badge ghost">' + it.tag + '</span>' : ''}</span><span class="menu-kbd">${esc(it.kbd || '')}</span></span>
+        ${it.reason ? '<span class="mi-reason">禁用：' + esc(it.reason) + '</span>' : ''}
+        ${it.note ? '<span class="mi-note">' + esc(it.note) + '</span>' : ''}
+      </button>`).join('');
+    menu.classList.add('is-open');
+    const maxX = window.innerWidth - menu.offsetWidth - 8;
+    const maxY = window.innerHeight - menu.offsetHeight - 8;
+    menu.style.left = Math.max(4, Math.min(x, maxX)) + 'px';
+    menu.style.top = Math.max(4, Math.min(y, maxY)) + 'px';
+    const first = menu.querySelector('.menu-item:not([aria-disabled="true"])');
+    if (first) first.focus();
+  }
+  function closeMenu() { $('#context-menu').classList.remove('is-open'); }
+  function handleMenu(action, cellId) {
+    closeMenu();
+    if (action === 'add-div') addDivToCell(cellId);
+    else if (action === 'enter-layout') enterCellScope(cellId, 'scheme2');
+    else if (action === 'enter-scope') enterCellScope(cellId, 'dbl');
+    else if (action === 'open-expr') openExpr(cellId);
+  }
+
+  // ── 渲染：整页表格 ───────────────────────────────────────────
+  function childBoxInCell(child, cell) {
+    const innerW = cell.w - 2 * cell.padding;
+    const innerH = cell.h - 2 * cell.padding;
+    const w = child.width > 0 ? child.width : innerW;
+    const h = child.height > 0 ? child.height : innerH;
+    const left = child.width > 0 ? child.left : cell.padding + (child.left || 0);
+    const top = child.height > 0 ? child.top : cell.padding + (child.top || 0);
+    return { left: left / cell.w * 100, top: top / cell.h * 100, width: w / cell.w * 100, height: h / cell.h * 100 };
+  }
+
+  function renderPageChild(child, cell) {
+    const b = childBoxInCell(child, cell);
+    const style = `left:${b.left}%;top:${b.top}%;width:${b.width}%;height:${b.height}%`;
+    const innerW = cell.w - 2 * cell.padding;
+    const innerH = cell.h - 2 * cell.padding;
+    const effW = child.width > 0 ? child.width : innerW;
+    const effH = child.height > 0 ? child.height : innerH;
+    const inherit = child.width === 0 || child.height === 0;
+    const sizeText = `${fmt(effW)} × ${fmt(effH)} mm${inherit ? '（继承）' : ''}`;
+    if (child.type === 'text' || child.type === 'field') {
+      return `<div class="page-child is-text" style="${style}"><span class="child-badge">${esc(TYPE_LABEL[child.type])} · ${sizeText}</span><span class="child-sub">${esc(child.text || '')}</span></div>`;
+    }
+    return `<div class="page-child" style="${style}">
+      <span class="child-badge">${esc(TYPE_LABEL[child.type])} · ${sizeText}</span>
+      ${child.children?.length ? `<span class="child-sub">${child.children.length} 项子内容</span>` : ''}
+    </div>`;
+  }
+
+  function renderTable() {
+    $('#table-body').innerHTML = Object.values(state.cells).map((cell) => {
+      const sel = state.selected?.kind === 'cell' && state.selected.cellId === cell.id;
+      const cls = ['cell', cell.locked ? 'is-locked' : '', cell.merged ? 'is-merged' : '', sel ? 'is-selected' : ''].join(' ');
+      return `<td class="${cls}" data-cell="${cell.id}" tabindex="0" aria-label="单元格 ${esc(cell.label)}${cell.locked ? '，已锁定' : ''}${cell.merged ? '，合并从属' : ''}">
+        <div class="cell-head">
+          <span class="cell-name">${esc(cell.label)}</span>
+          <span class="cell-meta">${cell.r},${cell.c}</span>
+          ${cell.locked ? '<span class="tag lock">锁定</span>' : ''}
+          ${cell.merged ? '<span class="tag">合并从属</span>' : ''}
+        </div>
+        <div class="cell-body">${cell.children.map((ch) => renderPageChild(ch, cell)).join('')}</div>
+        ${cell.children.length ? `<span class="cell-count">${cell.children.length} 项</span>` : ''}
+      </td>`;
+    }).join('');
+  }
+
+  // ── 渲染：作用域舞台 ─────────────────────────────────────────
+  function renderStage() {
+    const stage = $('#scope-stage');
+    if (!state.scope.length) { stage.classList.add('hidden'); return; }
+    stage.classList.remove('hidden');
+    const content = currentContent();
+    const kids = scopeChildren() || [];
+    const top = scopeTop();
+
+    $('#scope-crumbs').innerHTML = ['页面', '表格', ...state.scope.map(scopeLabel)]
+      .map((label, i, arr) => i === arr.length - 1
+        ? `<span class="crumb is-active">${esc(label)}</span>`
+        : `<button type="button" class="crumb" data-action="crumb" data-index="${i}">${esc(label)}</button><span class="crumb-sep">›</span>`)
+      .join('');
+    $('#btn-back').textContent = state.scope.length > 1 ? '← 返回上级' : '← 返回整页';
+
+    const scopeName = top.kind === 'tableCell'
+      ? `单元格 (${state.cells[top.cellId].r},${state.cells[top.cellId].c})`
+      : (() => { const node = scopeNodeOf(top); return node ? `${TYPE_LABEL[node.type]} ${node.id}` : '已失效节点'; })();
+    $('#scope-meta').innerHTML = `
+      <span class="chip strong">嵌套容器编辑区域</span>
+      <span>当前作用域：<b>${esc(scopeName)}</b></span>
+      <span>内容盒：<span class="mm">${fmt(content.w)} × ${fmt(content.h)} mm</span></span>
+      <span>直接子节点：<b>${kids.length}</b> 个</span>
+      <span class="chip">仅可调整本层直接子节点</span>`;
+
+    const box = $('#stage-box');
+    box.style.aspectRatio = `${content.w} / ${content.h}`;
+
+    if (!kids.length) {
+      const quick = ['div', 'cell', 'text'].map((type) => {
+        const check = canAddToScope(type);
+        return `<button type="button" class="btn small" data-action="add-stage" data-type="${type}" aria-disabled="${check.ok ? 'false' : 'true'}" title="${esc(check.reason || '')}">＋ ${TYPE_LABEL[type]}</button>`;
+      }).join('');
+      const host = scopeHostKind();
+      const isCell = host === 'tableCell';
+      const title = isCell ? '当前单元格暂无子元素' : host === 'div' ? '当前布局容器暂无子元素' : '当前区块暂无子元素';
+      const desc = isCell
+        ? '可从素材台拖入布局容器/元素，或使用下方快捷添加。添加后仍留在当前作用域继续编辑。'
+        : host === 'div'
+          ? '布局容器只接受区块或子布局容器；当前单元格已有 1 层布局容器，不能再嵌套布局容器。'
+          : '区块内只允许叶子元素（文本、字段、条码等），不能放布局容器或区块。';
+      $('#stage-children').innerHTML = `<div class="stage-empty">
+        <span class="empty-ico">＋</span>
+        <b>${title}</b>
+        <p>${desc}</p>
+        <div class="quick">${quick}</div>
+        <p style="font-size:10px;color:var(--pd-text-faint)">提示：整页双击空单元格打开的是表达式编辑器，不会进入这里。</p>
+      </div>`;
+      return;
+    }
+
+    $('#stage-children').innerHTML = kids.map((child) => {
+      const w = child.width > 0 ? child.width : content.w;
+      const h = child.height > 0 ? child.height : content.h;
+      const left = child.left || 0;
+      const topY = child.top || 0;
+      const style = `left:${left / content.w * 100}%;top:${topY / content.h * 100}%;width:${w / content.w * 100}%;height:${h / content.h * 100}%`;
+      const sel = state.selected?.kind === 'child' && state.selected.id === child.id;
+      const enterable = child.type === 'div' || child.type === 'cell';
+      const lockedPreview = (child.type === 'div' || child.type === 'cell')
+        ? (child.children?.length ? `${child.children.length} 项子内容 · 双击进入` : `空${TYPE_LABEL[child.type]} · 双击进入`)
+        : (child.text ? child.text : '双击编辑');
+      return `<div class="stage-child ${sel ? 'is-selected' : ''} ${child.locked ? 'is-locked' : ''}" data-child-id="${child.id}" tabindex="0" role="button" aria-pressed="${sel}" aria-label="${esc(TYPE_LABEL[child.type])} ${esc(child.id)}${child.locked ? '，已锁定' : ''}" title="${esc(child.locked ? '已锁定，仅可选中查看' : enterable ? '单击选中，双击/Enter 进入下一层' : '单击选中')}" style="${style}">
+        <span class="stage-badge">${esc(TYPE_LABEL[child.type])} · ${fmt(w)} × ${fmt(h)} mm${child.width === 0 || child.height === 0 ? ' · 继承' : ''}</span>
+        <span class="locked-preview">${enterable ? esc(lockedPreview) : esc(lockedPreview)}</span>
+      </div>`;
+    }).join('');
+  }
+
+  // ── 渲染：属性台 ─────────────────────────────────────────────
+  const rowHtml = (k, v, mono) => `<div class="prop-row"><span class="k">${esc(k)}</span><span class="v ${mono ? 'mono' : ''}">${v}</span></div>`;
+
+  function geometryFields(node) {
+    const locked = !!node.locked;
+    const direct = isDirectChild(node.id);
+    const disabled = locked || !direct;
+    const reason = locked ? '元素已锁定，仅可查看' : !direct ? '非当前作用域直接子节点' : '';
+    const field = (key, label) => `<div class="geom-field">
+      <label for="geom-${node.id}-${key}">${label}（mm）</label>
+      <input id="geom-${node.id}-${key}" type="number" min="0" step="0.5" value="${node[key] ?? 0}" data-geom="${key}" data-id="${node.id}" placeholder="${key === 'width' || key === 'height' ? '0 = 继承' : '0'}" ${disabled ? 'disabled aria-disabled="true"' : ''} title="${esc(reason)}">
+    </div>`;
+    return `<div class="geom-grid">${field('left', 'left')}${field('top', 'top')}${field('width', 'width')}${field('height', 'height')}</div>
+      <div class="prop-note">width/height 为 0 时按父内容盒继承（出纸端自适应哨兵）；数值统一写 mm，不使用 px。</div>
+      ${reason ? `<div class="prop-note warn">${esc(reason)}</div>` : ''}`;
+  }
+
+  function schemeActionButtons(cell) {
+    const hasDiv = cell.children.some((c) => c.type === 'div');
+    const blocked = cell.locked || cell.merged;
+    const addReason = cell.locked ? '单元格已锁定' : cell.merged ? '合并从属单元格不支持，请编辑主单元格' : hasDiv ? '单元格内最多 1 层布局容器' : '';
+    const enterReason = cell.locked ? '单元格已锁定' : cell.merged ? '合并从属单元格不支持，请编辑主单元格' : '';
+    const keepNote = !blocked && !hasDiv && cell.children.length
+      ? `添加后将铺满单元格内容盒，现有 ${cell.children.length} 个直接子元素保留在单元格层。`
+      : '';
+    return `<div class="actions">
+      <button type="button" class="btn small block primary" data-action="add-div" data-cell="${cell.id}" aria-disabled="${blocked || hasDiv ? 'true' : 'false'}" title="${esc(addReason || '创建首个布局容器并写入 0 继承几何')}">＋ 添加布局容器 <span class="badge ghost">主入口</span></button>
+      <button type="button" class="btn small block ghost" data-action="enter-layout" data-cell="${cell.id}" aria-disabled="${blocked ? 'true' : 'false'}" title="${esc(enterReason || '进入单元格作用域（允许空作用域）')}">进入格内布局编辑 <span class="badge ghost">次级</span></button>
+      ${keepNote ? `<div class="prop-note">${esc(keepNote)}</div>` : ''}
+      ${addReason || enterReason ? `<div class="prop-note warn">${esc(addReason || enterReason)}</div>` : ''}
+    </div>`;
+  }
+
+  function renderProps() {
+    const el = $('#props');
+    const mode = $('#prop-mode');
+    mode.textContent = state.scope.length ? '作用域' : '整页';
+
+    if (state.scope.length) {
+      const content = currentContent();
+      const kids = scopeChildren() || [];
+      const top = scopeTop();
+      const topNode = top.kind === 'container' ? scopeNodeOf(top) : null;
+      const topTypeLabel = top.kind === 'tableCell' ? '单元格' : topNode ? TYPE_LABEL[topNode.type] : '已失效';
+      const banner = `<div class="scope-banner">
+        <div class="title">当前作用域 <span class="badge">${topTypeLabel}</span></div>
+        <div class="path">${esc(scopePathText())}</div>
+        <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
+          <button type="button" class="btn small" data-action="back">← 返回上级</button>
+          <button type="button" class="btn small" data-action="exit">退出编辑</button>
+        </div>
+      </div>`;
+
+      if (state.selected?.kind === 'child') {
+        const node = findNode(state.selected.id)?.node;
+        if (!node) { state.selected = null; return renderProps(); }
+        const canEnter = node.type === 'div' || node.type === 'cell';
+        const locked = !!node.locked;
+        const lockNote = locked ? '已锁定：仅可查看，不能修改几何、删除或进入。' : '';
+        el.innerHTML = banner +
+          rowHtml('类型', esc(TYPE_LABEL[node.type])) +
+          rowHtml('ID', esc(node.id), true) +
+          rowHtml('锁定', locked ? '<span class="tag lock">是</span>' : '否') +
+          `<div class="prop-sep"></div>` +
+          `<div class="panel-title">位置与尺寸</div>` +
+          geometryFields(node) +
+          `<div class="prop-sep"></div>` +
+          (canEnter
+            ? `<button type="button" class="btn small primary block" data-action="enter-child" data-id="${node.id}" aria-disabled="${locked}" title="${esc(lockNote || '进入后可编辑其直接子节点')}">进入「${TYPE_LABEL[node.type]}」</button>
+               <div class="prop-note">容器内部内容已锁定预览，进入后可编辑其直接子节点。</div>`
+            : `<div class="prop-note">叶子元素：在作用域内可调整位置尺寸；双击可编辑表达式。</div>`) +
+          `<div style="margin-top:8px"><button type="button" class="btn small danger block" data-action="delete-child" data-id="${node.id}" aria-disabled="${locked}" title="${esc(lockNote || '删除后可用撤销恢复')}">删除该直接子节点</button></div>` +
+          (lockNote ? `<div class="prop-note warn">${esc(lockNote)}</div>` : '');
+        return;
+      }
+
+      el.innerHTML = banner +
+        rowHtml('作用域类型', top.kind === 'tableCell' ? '表格单元格' : topTypeLabel) +
+        rowHtml('内容盒', `<span class="mm" style="color:var(--pd-accent);font-weight:600">${fmt(content.w)} × ${fmt(content.h)} mm</span>`) +
+        rowHtml('直接子节点', String(kids.length)) +
+        `<div class="prop-sep"></div>` +
+        `<div class="panel-title">本层直接子节点</div>` +
+        (kids.length
+          ? `<div class="child-list">${kids.map((k) => `<button type="button" class="child-list-item" data-action="select-child" data-id="${k.id}"><span class="name">${esc(TYPE_LABEL[k.type])} ${esc(k.id)}</span><span class="dim">${fmt(k.width > 0 ? k.width : content.w)} × ${fmt(k.height > 0 ? k.height : content.h)}</span></button>`).join('')}</div>`
+          : `<div class="prop-empty">暂无子元素。可从素材台拖入，或在舞台上快捷添加。</div>`) +
+        `<div class="prop-sep"></div>
+         <div class="panel-title">快捷添加</div>
+         <div style="display:flex;gap:5px;flex-wrap:wrap">
+           ${['div', 'cell', 'text'].map((type) => {
+             const check = canAddToScope(type);
+             return `<button type="button" class="btn small" data-action="add-stage" data-type="${type}" aria-disabled="${check.ok ? 'false' : 'true'}" title="${esc(check.reason || '')}">＋ ${TYPE_LABEL[type]}</button>`;
+           }).join('')}
+         </div>`;
+      return;
+    }
+
+    if (state.selected?.kind === 'cell') {
+      const cell = state.cells[state.selected.cellId];
+      if (!cell) { state.selected = null; return renderProps(); }
+      const innerW = cell.w - 2 * cell.padding;
+      const innerH = cell.h - 2 * cell.padding;
+      const blocked = cell.locked || cell.merged;
+      const blockedReason = cell.locked ? '单元格已锁定' : cell.merged ? '合并从属单元格不支持' : '';
+      el.innerHTML =
+        rowHtml('类型', '表格单元格') +
+        rowHtml('位置', `第 ${cell.r} 行 · 第 ${cell.c} 列`) +
+        rowHtml('内容盒', `<span style="color:var(--pd-accent);font-weight:600">${fmt(innerW)} × ${fmt(innerH)} mm</span>`) +
+        rowHtml('内边距', fmt(cell.padding) + ' mm') +
+        rowHtml('状态', cell.locked ? '<span class="tag lock">锁定</span>' : cell.merged ? '<span class="tag">合并从属</span>' : '<span class="tag">可编辑</span>') +
+        `<div class="prop-sep"></div>
+         <div class="panel-title">子元素 <span class="count">${cell.children.length}</span></div>` +
+        (cell.children.length
+          ? `<div class="child-list">${cell.children.map((k) => `<button type="button" class="child-list-item" data-action="focus-child" data-cell="${cell.id}" data-id="${k.id}" aria-disabled="${blocked}" title="${esc(blockedReason || '进入格内布局并选中该子元素')}"><span class="name">${esc(TYPE_LABEL[k.type])} ${esc(k.id)}</span><span class="dim">${k.width === 0 ? '继承' : fmt(k.width)} × ${k.height === 0 ? '继承' : fmt(k.height)}</span></button>`).join('')}</div>`
+          : `<div class="prop-empty" style="margin-bottom:8px">暂无子元素，可从素材台拖入。</div>`) +
+        schemeActionButtons(cell) +
+        `<div class="prop-sep"></div>` +
+        `<div class="panel-title">单元格预览</div>` +
+        `<div class="prop-row"><span class="k">整页双击</span><span class="v">${cell.locked ? '只选中' : cell.merged || !cell.children.length ? '表达式编辑器' : '进入作用域'}</span></div>
+         <div class="prop-note">整页双击空单元格或合并从属格始终打开表达式编辑器；格内布局请用显式入口。锁定单元格双击只选中。</div>`;
+      return;
+    }
+
+    el.innerHTML = `<div class="prop-empty">
+      <b>未选择对象</b><br>
+      单击画布中的单元格选中；双击含子元素的单元格进入作用域。右键单元格可打开创建菜单。
+    </div>
+    <div class="prop-sep"></div>
+    <div class="panel-title">当前演示</div>
+    ${rowHtml('演示', state.scheme === 's1' ? '方案 1 · 主入口路径' : state.scheme === 's2' ? '方案 2 · 次级路径' : '对照 · 固定主次')}
+    ${rowHtml('作用域', state.scope.length ? esc(scopePathText()) : '整页')}
+    ${rowHtml('历史', `可撤销 ${state.history.length} · 可重做 ${state.future.length}`)}`;
+  }
+
+  // ── 渲染：图层 ─────────────────────────────────────────────
+  function layerRow(depth, label, opts = {}) {
+    const cls = ['layer-item', 'depth-' + Math.min(depth, 4)];
+    if (opts.selected) cls.push('is-selected');
+    if (opts.scope) cls.push('is-scope');
+    if (opts.dim) cls.push('is-dim');
+    const aria = `${opts.pressed !== undefined ? ` aria-pressed="${opts.pressed ? 'true' : 'false'}"` : ''}${opts.scope ? ' aria-current="true"' : ''}`;
+    return `<button type="button" class="${cls.join(' ')}" data-layer-kind="${opts.kind || ''}" data-layer-id="${opts.id || ''}" data-layer-cell="${opts.cell || ''}" title="${esc(opts.title || label)}"${aria}>
+      <span class="lico">${opts.icon || '·'}</span><span class="lname">${esc(label)}</span>${opts.badge ? `<span class="badge ghost">${esc(opts.badge)}</span>` : ''}
+    </button>`;
+  }
+  function walkLayers(list, depth, out) {
+    for (const node of list) {
+      const inScope = isScopeNode('container', node.id);
+      const direct = isDirectChild(node.id);
+      const dim = state.scope.length > 0 && !direct && !inScope;
+      out.push(layerRow(depth, `${TYPE_LABEL[node.type]} ${node.id}`, {
+        kind: 'node', id: node.id,
+        icon: node.type === 'div' ? '▣' : node.type === 'cell' ? '▤' : '·',
+        selected: state.selected?.kind === 'child' && state.selected.id === node.id,
+        pressed: state.selected?.kind === 'child' && state.selected.id === node.id,
+        scope: inScope, dim,
+        badge: node.locked ? '锁定' : '',
+        title: node.locked ? `${TYPE_LABEL[node.type]} ${node.id}（已锁定）` : `${TYPE_LABEL[node.type]} ${node.id}`,
+      }));
+      if (node.children?.length) walkLayers(node.children, depth + 1, out);
+    }
+  }
+  function renderLayers() {
+    const out = [];
+    out.push(layerRow(0, '页面', { kind: 'page', icon: '▤' }));
+    out.push(layerRow(1, '表格', { kind: 'table', icon: '▦' }));
+    for (const cell of Object.values(state.cells)) {
+      if (!cell.children.length) continue;
+      const cellSelected = state.selected?.kind === 'cell' && state.selected.cellId === cell.id;
+      const blockedReason = cell.locked ? '单元格已锁定' : cell.merged ? '合并从属单元格不支持' : '';
+      const main = layerRow(2, `单元格 (${cell.r},${cell.c}) ${cell.label}`, {
+        kind: 'cell', id: cell.id, cell: cell.id,
+        icon: cell.locked ? '🔒' : '▢',
+        selected: cellSelected,
+        pressed: cellSelected,
+        scope: isScopeNode('tableCell', cell.id),
+        badge: cell.children.length ? `${cell.children.length} 项` : '',
+        dim: state.scope.length > 0 && !isScopeNode('tableCell', cell.id),
+        title: `${cell.label}（双击进入格内布局）`,
+      });
+      const edit = `<button type="button" class="layer-edit" data-action="layer-edit-cell" data-cell="${cell.id}" aria-disabled="${blockedReason ? 'true' : 'false'}" aria-label="编辑单元格 (${cell.r},${cell.c}) 的格内布局" title="${esc(blockedReason || '编辑格内布局（也可双击图层节点）')}">编辑</button>`;
+      out.push(`<div class="layer-line">${main}${edit}</div>`);
+      walkLayers(cell.children, 3, out);
+    }
+    out.push('<div class="prop-note" style="margin-top:8px;padding:0 4px">空单元格保持原有行为：不新增图层节点；整页双击仍打开表达式编辑器，格内布局从属性台或右键菜单进入。</div>');
+    $('#layers').innerHTML = out.join('');
+    $('#layer-mode').textContent = state.scope.length ? '作用域' : '整页';
+  }
+
+  // ── 渲染：状态栏与顶栏 ───────────────────────────────────────
+  function selectedLabel() {
+    if (state.selected?.kind === 'cell') return state.cells[state.selected.cellId]?.label || '单元格';
+    if (state.selected?.kind === 'child') {
+      const node = findNode(state.selected.id)?.node;
+      return node ? `${TYPE_LABEL[node.type]} ${node.id}` : '已失效的选中';
+    }
+    return '无';
+  }
+  function renderStatus() {
+    const content = state.scope.length ? currentContent() : null;
+    $('#statusbar').innerHTML = `
+      <span class="status-item"><span class="dot"></span>编辑区域：<b>${esc(state.scope.length ? '嵌套容器编辑区域 · ' + scopePathText() : '整页视图')}</b></span>
+      ${content ? `<span class="status-item">内容盒：<b>${fmt(content.w)} × ${fmt(content.h)} mm</b></span>` : `<span class="status-item">纸张：<b>示例纸张 210 × 140 mm</b></span>`}
+      <span class="status-item">选中：<b>${esc(selectedLabel())}</b></span>
+      <span class="status-item">历史：<b>撤销 ${state.history.length} · 重做 ${state.future.length}</b></span>
+      <span class="status-spacer"></span>
+      <span class="status-item">提示：右键单元格 = 创建菜单；Esc = 返回；Ctrl/Cmd+Z = 撤销</span>`;
+  }
+
+  const SCHEME_COPY = {
+    s1: {
+      title: '方案 1 · 主入口：整页显式创建首个布局容器',
+      text: '推荐主路径：选中单元格 → 属性台或右键「添加布局容器」→ 首个 div 写入 left/top/width/height = 0（继承内容盒）→ 双击单元格进入「嵌套容器编辑区域」→ 双击 div 逐层进入。',
+      chips: ['主入口始终是主按钮', '试试：点击单元格 → 添加布局容器', '撤销可回滚创建'],
+    },
+    s2: {
+      title: '方案 2 · 次级入口：先进入空单元格作用域再添加',
+      text: '保留的次级路径：在属性台或右键菜单点击「进入格内布局编辑」→ 空作用域舞台 → 拖入或快捷添加第一个元素 → 留在当前作用域继续编辑。空单元格不新增图层节点；非空单元格仍可从图层树双击或行内「编辑」进入。',
+      chips: ['次级入口不抢占主按钮', '空单元格不进入图层树', '整页双击仍是表达式编辑器'],
+    },
+    compare: {
+      title: '总览 · 方案 1 主入口 + 方案 2 次级入口',
+      text: '主入口先创建可见容器再进入编辑，降低首次理解成本；次级入口保留先进入空作用域再添加的连续编辑路径。两者共用同一数据模型、容器规则和撤销历史。',
+      chips: ['方案 1 = 主入口', '方案 2 = 次级入口', '整页双击语义不变'],
+    },
+  };
+  function renderBanner() {
+    const copy = SCHEME_COPY[state.scheme];
+    $('#scheme-banner').innerHTML = `<div style="min-width:0"><b>${esc(copy.title)}</b><p>${esc(copy.text)}</p>
+      <div class="hint-chips">${copy.chips.map((c) => `<span class="chip">${esc(c)}</span>`).join('')}</div></div>`;
+  }
+  function renderTopbar() {
+    $$('.seg button').forEach((b) => {
+      const active = b.dataset.scheme === state.scheme;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    $('#btn-undo').setAttribute('aria-disabled', state.history.length ? 'false' : 'true');
+    $('#btn-redo').setAttribute('aria-disabled', state.future.length ? 'false' : 'true');
+    $('#scope-chip').textContent = state.scope.length ? '嵌套容器编辑区域' : '整页视图';
+    $('#canvas-path').textContent = state.scope.length ? scopePathText() : '页面 › 对账单模板';
+  }
+
+  // ── 步骤条 / 下一步指引 ─────────────────────────────────────
+  function stepModel() {
+    const inScope = state.scope.length > 0;
+    const cell = state.selected?.kind === 'cell' ? state.cells[state.selected.cellId] : null;
+    const hasDiv = !!cell && cell.children.some((c) => c.type === 'div');
+    const hasKids = !!cell && cell.children.length > 0;
+    const backOrExit = state.scope.length > 1
+      ? { label: '返回上级', action: 'back' }
+      : { label: '退出编辑', action: 'exit' };
+
+    if (state.scheme === 's2') {
+      const steps = ['选中单元格', '进入格内布局编辑', '添加首个元素', '逐层进入或返回退出'];
+      let current = 0;
+      if (cell) current = 1;
+      if (inScope) current = (scopeChildren() || []).length ? 3 : 2;
+      const next = current === 0
+        ? { label: '选中空单元格', action: 'step-select-cell', cell: 'c0' }
+        : current === 1
+          ? { label: '进入格内布局编辑', action: 'step-enter-layout', cell: cell?.id }
+          : current === 2
+            ? { label: '快捷添加布局容器', action: 'step-add-stage', type: 'div' }
+            : backOrExit;
+      return { steps, current, next };
+    }
+    if (state.scheme === 'compare') {
+      const steps = ['选中单元格', '添加布局容器 / 进入格内布局编辑', '进入作用域', '逐层进入或返回退出'];
+      let current = 0;
+      if (cell) current = hasDiv || hasKids ? 2 : 1;
+      if (inScope) current = 3;
+      const next = current === 0
+        ? { label: '选中空单元格', action: 'step-select-cell', cell: 'c0' }
+        : current === 1
+          ? (hasDiv ? { label: '进入格内布局编辑', action: 'step-enter-layout', cell: cell?.id } : { label: '＋ 添加布局容器', action: 'step-add-div', cell: cell?.id })
+          : current === 2
+            ? { label: '进入格内布局编辑', action: 'step-enter-layout', cell: cell?.id }
+            : backOrExit;
+      return { steps, current, next };
+    }
+    const steps = ['选中单元格', '添加布局容器', '双击进入作用域', '逐层进入或返回退出'];
+    let current = 0;
+    if (cell) current = hasDiv ? 2 : 1;
+    if (inScope) current = 3;
+    const next = current === 0
+      ? { label: '选中空单元格', action: 'step-select-cell', cell: 'c0' }
+      : current === 1
+        ? { label: '＋ 添加布局容器', action: 'step-add-div', cell: cell?.id }
+        : current === 2
+          ? { label: '进入格内布局编辑', action: 'step-enter-layout', cell: cell?.id }
+          : backOrExit;
+    return { steps, current, next };
+  }
+
+  function renderSteps() {
+    const { steps, current, next } = stepModel();
+    const track = steps.map((label, i) => {
+      const cls = i < current ? 'is-done' : i === current ? 'is-current' : '';
+      return `<span class="step ${cls}" role="listitem" aria-current="${i === current ? 'step' : 'false'}"><span class="step-no">${i < current ? '✓' : i + 1}</span>${esc(label)}</span>${i < steps.length - 1 ? '<span class="step-arrow" aria-hidden="true">›</span>' : ''}`;
+    }).join('');
+    $('#stepbar').innerHTML = `<div class="steps-track" role="list" aria-label="当前方案步骤">${track}</div>
+      <div class="step-next"><button type="button" class="btn small primary" data-action="${next.action}"${next.cell ? ` data-cell="${next.cell}"` : ''}${next.type ? ` data-type="${next.type}"` : ''} title="下一步：${esc(next.label)}">下一步：${esc(next.label)}</button></div>`;
+  }
+
+  function render() {
+    renderBanner();
+    renderTable();
+    renderStage();
+    renderProps();
+    renderLayers();
+    renderStatus();
+    renderTopbar();
+    renderSteps();
+  }
+
+  // ── 整页单元格操作 ───────────────────────────────────────────
+  function addToCell(cellId, type) {
+    const cell = state.cells[cellId];
+    if (!cell) return;
+    if (cell.locked) { toast('单元格已锁定', 'warn'); return; }
+    if (cell.merged) { toast('合并从属单元格不支持，请编辑主单元格', 'warn'); return; }
+    if (type === 'div' && cell.children.some((c) => c.type === 'div')) { toast('单元格内最多 1 层布局容器', 'warn'); return; }
+    pushHistory('添加' + TYPE_LABEL[type]);
+    const child = makeChild(type);
+    if (type === 'div') Object.assign(child, { left: 0, top: 0, width: 0, height: 0, padding: 0 });
+    cell.children.push(child);
+    state.selected = { kind: 'cell', cellId };
+    render();
+    toast('已添加「' + TYPE_LABEL[type] + '」' + (type === 'div' ? '（0 继承几何），可双击单元格进入编辑' : ''), 'success');
+  }
+
+  function onCellDblClick(cellId) {
+    const cell = state.cells[cellId];
+    if (!cell) return;
+    if (cell.locked) { selectCell(cellId); toast('单元格已锁定，仅可选中查看', 'warn'); return; }
+    if (cell.merged) { selectCell(cellId); openExpr(cellId); return; }
+    if (cell.children.length) { enterCellScope(cellId, 'dbl'); return; }
+    selectCell(cellId);
+    openExpr(cellId);
+    toast('整页双击空单元格 = 表达式编辑器；要编辑格内布局，请用「编辑格内布局」', 'warn');
+  }
+
+  function onStageChildDbl(id) {
+    const node = findNode(id)?.node;
+    if (!node) { toast('目标已不存在', 'warn'); return; }
+    if (!isDirectChild(id)) { toast('仅可操作当前作用域的直接子节点，请先返回或进入对应层级', 'warn'); return; }
+    if (node.locked) { selectChild(id); toast('该元素已锁定，仅可选中查看', 'warn'); return; }
+    if (node.type === 'div' || node.type === 'cell') { enterContainerScope(id); return; }
+    selectChild(id);
+    toast('叶子元素：可在属性台调整几何；表达式编辑走整页对应单元格', 'info');
+  }
+
+  /** 键盘激活舞台直接子节点：选中；可进入且未锁定时进入。 */
+  function activateStageChild(id) {
+    const node = findNode(id)?.node;
+    if (!node) return;
+    if (node.locked) { selectChild(id); toast('已锁定，仅可查看', 'warn'); return; }
+    if (!isDirectChild(id)) { toast('仅可操作当前作用域的直接子节点', 'warn'); return; }
+    if (node.type === 'div' || node.type === 'cell') { enterContainerScope(id); return; }
+    selectChild(id);
+  }
+
+  let lastLayerTap = { key: '', t: 0 };
+  function onLayerClick(kind, id, cellId) {
+    if (kind === 'page' || kind === 'table') return;
+    const now = Date.now();
+    const key = kind + ':' + id;
+    const isDouble = lastLayerTap.key === key && now - lastLayerTap.t < 420;
+    lastLayerTap = { key, t: now };
+
+    if (kind === 'cell') {
+      const cell = state.cells[id];
+      if (!cell) return;
+      if (isDouble) {
+        if (cell.locked) { toast('单元格已锁定，仅可选中查看', 'warn'); return; }
+        if (cell.merged) { toast('合并从属单元格不支持进入格内布局，请编辑主单元格', 'warn'); return; }
+        enterCellScope(id, 'scheme2');
+        return;
+      }
+      if (!state.scope.length) { selectCell(id); return; }
+      const top = scopeTop();
+      if (top.kind === 'tableCell' && top.cellId === id) { toast('这是当前作用域', 'info'); return; }
+      toast('仅可操作当前作用域的直接子节点，请先返回或进入对应层级', 'warn');
+      return;
+    }
+
+    if (!state.scope.length) { toast('整页视图下请先双击单元格进入作用域，再选择子元素', 'warn'); return; }
+    if (!isDirectChild(id)) { toast('仅可操作当前作用域的直接子节点，请先返回或进入对应层级', 'warn'); return; }
+    if (kind === 'node' && isDouble) {
+      const node = findNode(id)?.node;
+      if (node && (node.type === 'div' || node.type === 'cell')) { enterContainerScope(id); return; }
+    }
+    selectChild(id);
+  }
+
+  // ── 动作分发 ────────────────────────────────────────────────
+  function handleAction(action, ds) {
+    switch (action) {
+      case 'scheme': state.scheme = ds.scheme; render(); break;
+      case 'undo': undo(); break;
+      case 'redo': redo(); break;
+      case 'reset': resetDemo(); break;
+      case 'add-div': addDivToCell(ds.cell); break;
+      case 'enter-layout': enterCellScope(ds.cell, 'scheme2'); break;
+      case 'back': backScope(); break;
+      case 'exit': exitScope(); break;
+      case 'crumb': {
+        const index = Number(ds.index);
+        if (index <= 1) { exitScope(); break; }
+        state.scope = state.scope.slice(0, index - 1);
+        state.selected = null;
+        render();
+        toast('已跳转到面包屑祖先作用域');
+        break;
+      }
+      case 'add-stage': addToScope(ds.type); break;
+      case 'select-child': selectChild(ds.id); break;
+      case 'focus-child': {
+        const cell = state.cells[ds.cell];
+        if (!cell) break;
+        if (cell.locked) { toast('单元格已锁定，仅可查看', 'warn'); break; }
+        if (cell.merged) { toast('合并从属单元格不支持进入格内布局', 'warn'); break; }
+        if (!cell.children.some((k) => k.id === ds.id)) { toast('子元素已不存在', 'warn'); break; }
+        state.scope = [{ kind: 'tableCell', cellId: ds.cell }];
+        state.selected = { kind: 'child', id: ds.id };
+        render();
+        toast('已进入单元格作用域并选中该子元素');
+        break;
+      }
+      case 'enter-child': enterContainerScope(ds.id); break;
+      case 'delete-child': deleteSelectedChild(); break;
+      case 'step-select-cell': selectCell(ds.cell || 'c0'); break;
+      case 'step-add-div': addDivToCell(ds.cell || 'c0'); break;
+      case 'step-enter-layout': enterCellScope(ds.cell || 'c0', 'scheme2'); break;
+      case 'step-add-stage': addToScope(ds.type || 'div'); break;
+      case 'layer-edit-cell': {
+        const cell = state.cells[ds.cell];
+        if (!cell) break;
+        if (cell.locked) { toast('单元格已锁定，仅可选中查看', 'warn'); break; }
+        if (cell.merged) { toast('合并从属单元格不支持进入格内布局，请编辑主单元格', 'warn'); break; }
+        enterCellScope(ds.cell, 'scheme2');
+        break;
+      }
+      case 'expr-cancel': closeExpr(); break;
+      case 'expr-ok': saveExpr(); break;
+      default: break;
+    }
+  }
+
+  function onPaletteClick(type) {
+    if (state.scope.length) { addToScope(type); return; }
+    if (state.selected?.kind === 'cell') { addToCell(state.selected.cellId, type); return; }
+    toast('请先在画布中选择一个单元格，或进入作用域', 'warn');
+  }
+
+  function resetDemo() {
+    state.cells = freshCells();
+    state.selected = { kind: 'cell', cellId: 'c0' };
+    state.scope = [];
+    state.history = [];
+    state.future = [];
+    state.exprCell = null;
+    lastLayerTap = { key: '', t: 0 };
+    closeMenu();
+    closeExpr();
+    render();
+    toast('原型已重置；当前演示：' + (state.scheme === 's2' ? '方案 2 · 次级路径' : state.scheme === 'compare' ? '固定主次对照' : '方案 1 · 主入口路径'));
+  }
+
+  // ── 事件绑定 ────────────────────────────────────────────────
+  document.addEventListener('click', (e) => {
+    const menuBtn = e.target.closest('[data-menu-action]');
+    if (menuBtn) { handleMenu(menuBtn.dataset.menuAction, menuBtn.dataset.cell); return; }
+    const layerEl = e.target.closest('[data-layer-kind]');
+    if (layerEl) { onLayerClick(layerEl.dataset.layerKind, layerEl.dataset.layerId, layerEl.dataset.layerCell); return; }
+    const actionEl = e.target.closest('[data-action]');
+    if (actionEl) { handleAction(actionEl.dataset.action, actionEl.dataset); return; }
+    const stageChild = e.target.closest('[data-child-id]');
+    if (stageChild) { selectChild(stageChild.dataset.childId); return; }
+    const cellEl = e.target.closest('[data-cell]');
+    if (cellEl) { selectCell(cellEl.dataset.cell); return; }
+    if (!e.target.closest('#context-menu')) closeMenu();
+  });
+
+  document.addEventListener('dblclick', (e) => {
+    // 单击选中会重绘画布，两次 click 的目标可能不是同一个 DOM 节点，
+    // 因此按坐标取当前命中的元素，而不是依赖 dblclick 的 target。
+    const probe = document.elementFromPoint(e.clientX, e.clientY) || e.target;
+    const stageChild = probe.closest('[data-child-id]');
+    if (stageChild) { onStageChildDbl(stageChild.dataset.childId); return; }
+    const cellEl = probe.closest('[data-cell]');
+    if (cellEl) { onCellDblClick(cellEl.dataset.cell); return; }
+  });
+
+  document.addEventListener('contextmenu', (e) => {
+    const cellEl = e.target.closest('[data-cell]');
+    if (!cellEl) return;
+    e.preventDefault();
+    selectCell(cellEl.dataset.cell);
+    openMenu(e.clientX, e.clientY, cellEl.dataset.cell);
+  });
+
+  document.addEventListener('change', (e) => {
+    const input = e.target.closest('[data-geom]');
+    if (!input) return;
+    updateGeometry(input.dataset.id, input.dataset.geom, input.value);
+  });
+
+  function handleMenuKey(e) {
+    const menu = $('#context-menu');
+    const items = $$('.menu-item', menu);
+    const idx = items.indexOf(document.activeElement);
+    if (e.key === 'Tab') { closeMenu(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); closeMenu(); return; }
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[Math.min(items.length - 1, idx + 1)]?.focus(); return; }
+    if (e.key === 'ArrowUp') { e.preventDefault(); items[Math.max(0, idx - 1)]?.focus(); return; }
+    if (e.key === 'Home') { e.preventDefault(); items[0]?.focus(); return; }
+    if (e.key === 'End') { e.preventDefault(); items[items.length - 1]?.focus(); return; }
+    if (e.key === 'Enter' && document.activeElement?.classList.contains('menu-item')) {
+      e.preventDefault();
+      document.activeElement.click();
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if ($('#context-menu').classList.contains('is-open')
+      && ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', 'Escape', 'Tab'].includes(e.key)) {
+      handleMenuKey(e);
+      return;
+    }
+    if (e.key === 'Escape') {
+      if ($('#expr-modal').classList.contains('is-open')) { closeExpr(); return; }
+      if (state.selected) { state.selected = null; render(); return; }
+      if (state.scope.length) { backScope(); return; }
+      return;
+    }
+    if (e.target.closest?.('textarea, input')) return;
+    const stageChild = e.target.closest?.('[data-child-id]');
+    if (stageChild && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      activateStageChild(stageChild.dataset.childId);
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) redo(); else undo();
+      return;
+    }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (state.selected?.kind === 'child') { e.preventDefault(); deleteSelectedChild(); }
+      else if (e.key === 'Backspace' && state.scope.length) { e.preventDefault(); backScope(); }
+      return;
+    }
+    if (e.key === 'Enter' && state.selected?.kind === 'child') {
+      const node = findNode(state.selected.id)?.node;
+      if (node && (node.type === 'div' || node.type === 'cell')) { e.preventDefault(); enterContainerScope(node.id); }
+    }
+  });
+
+  // ── 拖放 ───────────────────────────────────────────────────
+  function setupDnD() {
+    $$('.palette-item').forEach((item) => {
+      item.addEventListener('dragstart', (e) => {
+        state.dragging = item.dataset.palette;
+        e.dataTransfer.setData('text/plain', item.dataset.palette);
+        e.dataTransfer.effectAllowed = 'copy';
+      });
+      item.addEventListener('dragend', () => { state.dragging = null; });
+      item.addEventListener('click', () => onPaletteClick(item.dataset.palette));
+    });
+
+    const table = $('#table-body');
+    table.addEventListener('dragover', (e) => {
+      const td = e.target.closest('[data-cell]');
+      if (!td) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      td.classList.add('is-dragover');
+    });
+    table.addEventListener('dragleave', (e) => {
+      const td = e.target.closest('[data-cell]');
+      if (td) td.classList.remove('is-dragover');
+    });
+    table.addEventListener('drop', (e) => {
+      const td = e.target.closest('[data-cell]');
+      if (!td) return;
+      e.preventDefault();
+      td.classList.remove('is-dragover');
+      const type = e.dataTransfer.getData('text/plain') || state.dragging;
+      if (type) addToCell(td.dataset.cell, type);
+    });
+
+    const box = $('#stage-box');
+    box.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      box.classList.add('is-dragover');
+    });
+    box.addEventListener('dragleave', (e) => {
+      if (!box.contains(e.relatedTarget)) box.classList.remove('is-dragover');
+    });
+    box.addEventListener('drop', (e) => {
+      e.preventDefault();
+      box.classList.remove('is-dragover');
+      const type = e.dataTransfer.getData('text/plain') || state.dragging;
+      if (type) addToScope(type);
+    });
+  }
+
+  // ── 启动 ───────────────────────────────────────────────────
+  state.selected = { kind: 'cell', cellId: 'c0' };
+  setupDnD();
+  render();
+})();
+</script>
+</body>
+</html>

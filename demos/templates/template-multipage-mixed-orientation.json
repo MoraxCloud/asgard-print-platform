@@ -455,7 +455,6 @@
             "top": 10,
             "width": 277,
             "height": 40,
-            "tableMode": "dynamic",
             "dataSource": "items",
             "tableColWidths": [
               14,

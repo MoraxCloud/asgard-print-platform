@@ -86,3 +86,24 @@ describe('codeSpecKey 条高', () => {
       .not.toBe(codeSpecKey('123', 'barcode', { barHeightMm: 10 }))
   })
 })
+
+describe('codeSpecKey 前景色', () => {
+  it('前景色不同 → 键不同（同码值两种颜色不能复用同一份 SVG）', () => {
+    expect(codeSpecKey('123', 'qrcode', { qrForegroundColor: '#fff' }))
+      .not.toBe(codeSpecKey('123', 'qrcode', { qrForegroundColor: '#000' }))
+    expect(codeSpecKey('123', 'qrcode', {}))
+      .not.toBe(codeSpecKey('123', 'qrcode', { qrForegroundColor: '#fff' }))
+  })
+
+  it('前景色相同 → 键稳定（可跨进程传输后比对）', () => {
+    expect(codeSpecKey('123', 'qrcode', { qrForegroundColor: '#fff' }))
+      .toBe(codeSpecKey('123', 'qrcode', { qrForegroundColor: '#fff' }))
+  })
+
+  it('同码值不同前景色收集为两条规格（两趟收集不会合并成一份 SVG）', () => {
+    const collector = createCollectingCodeRenderer()
+    expect(() => collector.renderer.render('123', 'qrcode', { qrForegroundColor: '#fff' })).toThrow()
+    expect(() => collector.renderer.render('123', 'qrcode', { qrForegroundColor: '#000' })).toThrow()
+    expect(collector.takeSpecs()).toHaveLength(2)
+  })
+})

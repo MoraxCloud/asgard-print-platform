@@ -21,17 +21,18 @@ export interface ToolbarUnitDef {
   labelKey: string
 }
 
-/** 收纳优先级链：与 Vue 3 轨的 DesignerToolbar / FormatToolbar 声明逐条对应 */
+/** 收纳优先级链：与 Vue 3 轨同链，但画布缩放刻意置于链尾（最后收纳、空间足够时优先显示） */
 export const TOOLBAR_UNITS: ToolbarUnitDef[] = [
   { id: 'clipboard', order: 1, labelKey: 'toolbarOverflow.k478' },
   { id: 'painter', order: 2, labelKey: 'toolbarOverflow.k479' },
-  { id: 'zoom', order: 3, labelKey: 'toolbarOverflow.k480' },
-  { id: 'arrange-view', order: 4, labelKey: 'toolbarOverflow.k481' },
-  { id: 'border', order: 5, labelKey: 'toolbarOverflow.k482' },
-  { id: 'color', order: 6, labelKey: 'toolbarOverflow.k483' },
-  { id: 'align', order: 7, labelKey: 'toolbarOverflow.k484' },
-  { id: 'style', order: 8, labelKey: 'toolbarOverflow.k485' },
-  { id: 'font', order: 9, labelKey: 'toolbarOverflow.k486' },
+  { id: 'arrange-view', order: 3, labelKey: 'toolbarOverflow.k481' },
+  { id: 'border', order: 4, labelKey: 'toolbarOverflow.k482' },
+  { id: 'color', order: 5, labelKey: 'toolbarOverflow.k483' },
+  { id: 'align', order: 6, labelKey: 'toolbarOverflow.k484' },
+  { id: 'style', order: 7, labelKey: 'toolbarOverflow.k485' },
+  { id: 'font', order: 8, labelKey: 'toolbarOverflow.k486' },
+  // 画布缩放（放大/缩小/百分比/缩放跟随）最后才收纳，空间允许时优先留在行内
+  { id: 'zoom', order: 9, labelKey: 'toolbarOverflow.k480' },
 ]
 
 /**

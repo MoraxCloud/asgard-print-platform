@@ -1,0 +1,10 @@
+{
+  "vitals": [
+    { "item": "身高", "result": "175", "unit": "cm" },
+    { "item": "体重", "result": "72", "unit": "kg" },
+    { "item": "BMI", "result": "23.5", "unit": "" },
+    { "item": "收缩压", "result": "138", "unit": "mmHg" },
+    { "item": "舒张压", "result": "86", "unit": "mmHg" },
+    { "item": "心率", "result": "72", "unit": "次/分" }
+  ]
+}

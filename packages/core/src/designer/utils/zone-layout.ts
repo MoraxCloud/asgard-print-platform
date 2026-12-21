@@ -3,6 +3,7 @@
 import type { RuntimeElement, TemplateData, ElementZone } from '../types.js'
 import { getElementCapabilities, getElementCapabilityTypes } from '../element-capabilities.js'
 import { getPaperDimensions } from './default-config.js'
+import { scaleTableMatrix } from './table-matrix.js'
 
 /**
  * 允许放入页眉/页脚的元素类型。
@@ -58,13 +59,27 @@ export function zoneFromPaperPoint(t: TemplateData, _x: number, y: number): Elem
   return 'content'
 }
 
-/** 将元素局部坐标 clamp 到区域矩形内（原地修改） */
+/** 将元素局部坐标 clamp 到区域矩形内（原地修改）；表格元素同步回写矩阵避免钳制/自愈振荡 */
 export function clampToZone(el: RuntimeElement, zone: ZoneRectPt): void {
   const o = el.options
-  o.width = Math.min(o.width, zone.width)
-  o.height = Math.min(o.height, zone.height)
-  o.left = Math.min(Math.max(0, o.left), zone.width - o.width)
-  o.top = Math.min(Math.max(0, o.top), zone.height - o.height)
+  const clampedW = Math.min(o.width, zone.width)
+  const clampedH = Math.min(o.height, zone.height)
+  if (
+    el.printElementType.type === 'table'
+    && ((o.tableColWidths?.length ?? 0) > 0 || (o.tableRows?.length ?? 0) > 0)
+  ) {
+    // 表格尺寸真源在矩阵：先按钳后目标缩放矩阵；若钳后目标小于下限和，保留下限和并接受溢出（与加载自愈同口径）
+    const scaled = scaleTableMatrix(o, clampedW, clampedH, zone.width)
+    o.tableColWidths = scaled.tableColWidths
+    o.tableRows = scaled.tableRows
+    o.width = scaled.width
+    o.height = scaled.height
+  } else {
+    o.width = clampedW
+    o.height = clampedH
+  }
+  o.left = Math.min(Math.max(0, o.left), Math.max(0, zone.width - o.width))
+  o.top = Math.min(Math.max(0, o.top), Math.max(0, zone.height - o.height))
 }
 
 /**

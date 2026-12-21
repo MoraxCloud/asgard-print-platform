@@ -104,6 +104,9 @@ const server = createServer(async (req, res) => {
   }
 
   // /vendor/*、/images/*、/fonts/* 映射到 public/ 下同名目录（vendor 为包产物，images/fonts 为示例静态资源），其余按工程根目录取文件
+  // 静态资源允许跨源：示例模板的在线字体/图片以绝对 URL 指回本宿主，
+  // render 微服务用 Playwright setContent 装载模板 HTML（文档 origin 为 null），缺 ACAO 会被 Chromium 按 CORS 拦掉。
+  res.setHeader('access-control-allow-origin', '*')
   const fromPublic = /^\/(vendor|images|fonts)\//.test(path)
   const target = fromPublic ? `public${path}` : path
   const rel = normalize(target.replace(/^\/+/, '') || 'index.html')

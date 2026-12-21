@@ -1,5 +1,11 @@
 import type { BindingDescriptor } from '../types.js'
 import { BUILTIN_ELEMENT_CAPABILITIES, getElementCapabilities } from '../element-capabilities.js'
+import { dataSourceFieldPath } from '../../render/data-source.js'
+
+function normalizeListField(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  return dataSourceFieldPath(raw) ?? raw
+}
 
 /**
  * 元素绑定声明注册表：内置部分由能力位基线派生，唯一真源在 element-capabilities.ts。
@@ -16,14 +22,15 @@ export function getTableCellBindings(
   rowIndex: number,
   cellIndex: number,
   listField?: string,
+  prefix = 0,
 ): BindingDescriptor[] {
-  if (rowType === 'data') {
+  if (rowType === 'data' || (rowType === 'grid' && cellIndex >= prefix)) {
     return [{
       targetPath: `options.tableRows[${rowIndex}].cells[${cellIndex}].formatter`,
       label: '内容',
       labelKey: 'constants.label.content',
       dataSource: 'list',
-      listField,
+      listField: normalizeListField(listField),
       placeholder: '{name}',
     }]
   }
@@ -63,11 +70,18 @@ export function getElementBindings(element: any): BindingDescriptor[] {
   const dynamicBindings: BindingDescriptor[] = []
 
   if (type === 'table') {
-    const listField = element.options.dataSource
+    const listField = normalizeListField(element.options.dataSource)
+    let seenGrid = false
     for (const [ri, row] of (element.options.tableRows ?? []).entries()) {
+      const prefix = element.options.tableGridPrefixColumns ?? 0
+      if (row.type === 'grid') {
+        if (seenGrid) continue
+        seenGrid = true
+      }
       for (const [ci, cell] of row.cells.entries()) {
         if (cell.merged) continue
-        dynamicBindings.push(...getTableCellBindings(row.type, ri, ci, listField))
+        if (row.type === 'grid' && ci >= prefix + (element.options.tableGridCellsPerRecord ?? 1)) continue
+        dynamicBindings.push(...getTableCellBindings(row.type, ri, ci, listField, prefix))
       }
     }
   }

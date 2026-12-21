@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""模板脚本回归：在 skills/worm-print 下运行 python3 -m unittest discover -s tests/template -v"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = HERE
+while not os.path.isdir(os.path.join(ROOT, 'scripts', 'template')):
+    parent = os.path.dirname(ROOT)
+    if parent == ROOT:
+        raise RuntimeError('找不到技能根目录（scripts/template）')
+    ROOT = parent
+SCRIPTS = os.path.join(ROOT, 'scripts', 'template')
+ASSETS = os.path.join(ROOT, 'assets', 'templates')
+FIXTURES = os.path.join(HERE, 'fixtures')
+
+
+def run(script, *args):
+    return subprocess.run(
+        [sys.executable, os.path.join(SCRIPTS, script), *args],
+        capture_output=True, text=True,
+    )
+
+
+def problems_of(stdout):
+    return [line for line in stdout.splitlines() if line.startswith('   - ')]
+
+
+class DetectOverlapTest(unittest.TestCase):
+    def test_qr_line_text_overlap_detected(self):
+        """二维码盒压住分割线与文本：两处都要报（快递面单真实案例）"""
+        r = run('detect_overlap.py', os.path.join(FIXTURES, 'overlap-qr-line-text.template.json'))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        problems = problems_of(r.stdout)
+        self.assertEqual(len(problems), 2, r.stdout)
+        self.assertTrue(any('ew-10(qrcode)' in p and 'ew-15(hline)' in p for p in problems), r.stdout)
+        self.assertTrue(any('ew-10(qrcode)' in p and 'ew-16(text)' in p for p in problems), r.stdout)
+
+    def test_pageable_image_is_pushed_but_non_pageable_is_reported(self):
+        """可分页标题随表格下推不计问题；pageable=false 的图片停在原地要报；fixed 元素跳过"""
+        r = run('detect_overlap.py', os.path.join(FIXTURES, 'pageable-image.template.json'))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        problems = problems_of(r.stdout)
+        self.assertEqual(len(problems), 2, r.stdout)
+        self.assertTrue(any('vitals(table)' in p and 'chart(image)' in p for p in problems), r.stdout)
+        self.assertTrue(any('title(text)' in p and 'chart(image)' in p for p in problems), r.stdout)
+        self.assertFalse(any('vitals(table)' in p and 'title(text)' in p for p in problems), r.stdout)
+        self.assertFalse(any('stamp' in p for p in problems), r.stdout)
+        self.assertIn('stamp fixed=true', r.stdout)
+        self.assertIn('chart pagination.pageable=false', r.stdout)
+        self.assertIn('title 被上方表格展开下推', r.stdout)
+
+    def test_data_file_auto_discovery(self):
+        """X.template.json 应能自动找到 X.data.json（不传 --data）"""
+        r = run('detect_overlap.py', os.path.join(FIXTURES, 'pageable-image.template.json'))
+        self.assertIn('数据行按 6 条展开', r.stdout)
+
+    def test_all_assets_validate_and_overlap_clean(self):
+        """示例库是交付面：每份模板 0 ERROR，叠压检测 0 项"""
+        for name in sorted(os.listdir(ASSETS)):
+            if not name.endswith('.template.json'):
+                continue
+            r = run('validate_template.py', os.path.join(ASSETS, name))
+            self.assertEqual(r.returncode, 0, name + '\n' + r.stdout)
+        r = run('detect_overlap.py', ASSETS)
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+
+class ValidateTemplateTest(unittest.TestCase):
+    def test_grid_rows_accepted(self):
+        r = run('validate_template.py', os.path.join(ASSETS, 'table-grid-sampling.template.json'))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn('ERROR 0', r.stdout)
+
+    def test_pageable_false_warned(self):
+        r = run('validate_template.py', os.path.join(FIXTURES, 'pageable-image.template.json'))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn('pagination.pageable=false', r.stdout)
+
+
+class BuildTemplateTest(unittest.TestCase):
+    def test_new_shorthand_options(self):
+        scene = {
+            'paper': 'A4', 'margins': 10,
+            'elements': [
+                {'type': 'image', 'box': [0, 10, 190, 47], 'src': '{chart}', 'pageable': False},
+                {'type': 'text', 'box': [0, 60, 190, 7], 'text': '固定', 'fixed': True,
+                 'padding': [1, 2, 1, 2]},
+                {'type': 'table', 'box': [0, 70, 190, 40], 'cols': [50, 70, 70], 'source': 'x',
+                 'gridMode': 'fixed', 'prefixColumns': 1, 'cellsPerRecord': 2,
+                 'rows': [
+                     {'type': 'header', 'height': 8, 'cells': [{'text': 'a'}, {'text': 'b'}, {'text': 'c'}]},
+                     {'type': 'grid', 'height': 8, 'cells': [{'text': 'x'}, {'text': 'y'}, {'text': 'z'}]},
+                 ]},
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            src = os.path.join(tmp, 'scene.json')
+            out = os.path.join(tmp, 'out.template.json')
+            with open(src, 'w', encoding='utf-8') as f:
+                json.dump(scene, f, ensure_ascii=False)
+            r = run('build_template.py', src, '-o', out)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            with open(out, encoding='utf-8') as f:
+                tpl = json.load(f)
+        image, text, table = tpl['elements']
+        self.assertEqual(image['options']['pagination'], {'pageable': False})
+        self.assertTrue(text['options']['fixed'])
+        self.assertEqual(text['options']['contentPaddingLeft'], 2)
+        self.assertEqual(table['options']['tableGridMode'], 'fixed')
+        self.assertEqual(table['options']['tableGridPrefixColumns'], 1)
+        self.assertEqual(table['options']['tableGridCellsPerRecord'], 2)
+
+
+class NestedClipTest(unittest.TestCase):
+    def test_nested_child_outside_cell_reported(self):
+        """区块里子项超出内高要报；放得下的区块不误报"""
+        r = run('validate_template.py', os.path.join(FIXTURES, 'nested-clip.template.json'))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        lines = [l for l in r.stdout.splitlines() if '嵌套子元素超出区块可视区' in l]
+        self.assertEqual(len(lines), 1, r.stdout)
+        self.assertTrue(all('元素#1' in l for l in lines), r.stdout)
+
+
+if __name__ == '__main__':
+    unittest.main()

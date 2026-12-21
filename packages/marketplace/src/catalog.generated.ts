@@ -65,7 +65,7 @@ export const BUNDLED_CATALOG: MarketIndex = {
         "zh-CN": "基于 ECharts 的十类打印图表元素，浏览器与服务端同构出图。本插件通过插件市场 CLI 分发，不再单独发布 npm；兼容库 @worm-print-platform/echarts 继续独立发布。",
         "en": "Ten print chart elements based on ECharts, rendered isomorphically in browser and server. Distributed via the plugin marketplace CLI."
       },
-      "version": "1.6.7",
+      "version": "1.6.11",
       "npmName": "@worm-print-platform/plugin-echarts",
       "path": "plugins/echarts",
       "entry": "dist/marketplace.js",
@@ -100,7 +100,7 @@ export const BUNDLED_CATALOG: MarketIndex = {
       },
       "versions": [
         {
-          "version": "1.6.7",
+          "version": "1.6.11",
           "publishTimestamp": 1795530080,
           "engines": {
             "core": ">=1.5.2 <2"
@@ -121,7 +121,7 @@ export const BUNDLED_CATALOG: MarketIndex = {
         "zh-CN": "把 designData 按 JSON 形态解析为多 tab 表单/表格预览，由宿主按需挂载入口。",
         "en": "Parses designData as JSON into multi-tab form/table previews; the host mounts the entry point."
       },
-      "version": "0.1.0",
+      "version": "0.1.1",
       "npmName": "@worm-print-platform/plugin-data-preview",
       "path": "plugins/data-preview",
       "entry": "dist/index.js",
@@ -153,6 +153,183 @@ export const BUNDLED_CATALOG: MarketIndex = {
           },
           "engines": {
             "core": ">=1.5.3 <2"
+          }
+        }
+      ]
+    },
+    {
+      "id": "export-pdf",
+      "uniqueId": "allyn0303-export-pdf",
+      "type": "export",
+      "name": "PDF 导出插件",
+      "title": {
+        "zh-CN": "PDF 导出插件",
+        "en": "PDF Export Plugin"
+      },
+      "description": {
+        "zh-CN": "纯前端矢量 PDF 导出插件：基于 pdf-lib 与 fontkit，支持字体子集嵌入、矢量条码/二维码/表格、按模板裁切与 A4 拼版模式及时间片防阻塞。",
+        "en": "Pure frontend vector PDF export plugin using pdf-lib & fontkit: font subsetting, vector barcodes/QR/tables, crop & A4 tiling modes, non-blocking chunked rendering."
+      },
+      "version": "0.1.2",
+      "npmName": "@worm-print-platform/plugin-export-pdf",
+      "author": {
+        "name": "allyn0303",
+        "url": "https://gitee.com/allyn0303"
+      },
+      "collaborators": [
+        {
+          "name": "liulong_oschina",
+          "url": "https://gitee.com/liulong_oschina"
+        }
+      ],
+      "path": "plugins/export-pdf",
+      "entry": "dist/index.js",
+      "kinds": [
+        "export"
+      ],
+      "exportFormats": [
+        "pdf"
+      ],
+      "homepage": "https://github.com/worm-longliu/worm-print-platform/tree/master/marketplace/plugins/export-pdf",
+      "license": "MIT",
+      "minCoreVersion": "1.6.11",
+      "engines": {
+        "core": ">=1.6.11 <2"
+      },
+      "publishTimestamp": 1796722800,
+      "metadata": {
+        "category": "export",
+        "labels": [
+          "official"
+        ],
+        "sortKeys": {
+          "publishedAt": 1796722800
+        }
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1796722800,
+          "engines": {
+            "core": ">=1.6.11 <2"
+          }
+        }
+      ]
+    },
+    {
+      "id": "export-ofd",
+      "uniqueId": "allyn0303-export-ofd",
+      "type": "export",
+      "name": "OFD 版式文档导出插件",
+      "title": {
+        "zh-CN": "OFD 版式文档导出插件",
+        "en": "OFD Document Export Plugin"
+      },
+      "description": {
+        "zh-CN": "符合 GB/T 33190 的 OFD 版式文档导出插件：复用同构分页，优先矢量文字与路径对象，支持整页位图回退、字体嵌入与缺字告警。",
+        "en": "GB/T 33190 OFD document export plugin: vector text & paths with optional bitmap fallback, font embedding, and missing glyph warnings."
+      },
+      "version": "0.1.2",
+      "npmName": "@worm-print-platform/plugin-export-ofd",
+      "author": {
+        "name": "allyn0303",
+        "url": "https://gitee.com/allyn0303"
+      },
+      "collaborators": [
+        {
+          "name": "liulong_oschina",
+          "url": "https://gitee.com/liulong_oschina"
+        }
+      ],
+      "path": "plugins/export-ofd",
+      "entry": "dist/index.js",
+      "kinds": [
+        "export"
+      ],
+      "exportFormats": [
+        "ofd"
+      ],
+      "homepage": "https://github.com/worm-longliu/worm-print-platform/tree/master/marketplace/plugins/export-ofd",
+      "license": "MIT",
+      "minCoreVersion": "1.6.11",
+      "engines": {
+        "core": ">=1.6.11 <2"
+      },
+      "publishTimestamp": 1796722800,
+      "metadata": {
+        "category": "export",
+        "labels": [
+          "official"
+        ],
+        "sortKeys": {
+          "publishedAt": 1796722800
+        }
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1796722800,
+          "engines": {
+            "core": ">=1.6.11 <2"
+          }
+        }
+      ]
+    },
+    {
+      "id": "export-xlsx",
+      "uniqueId": "allyn0303-export-xlsx",
+      "type": "export",
+      "name": "Excel 数据导出插件",
+      "title": {
+        "zh-CN": "Excel 数据导出插件",
+        "en": "Excel Data Export Plugin"
+      },
+      "description": {
+        "zh-CN": "纯数据同源 Excel（.xlsx）导出插件：复用 core.bindData 跳过分页，保留完整业务数据、数值类型与条码编码值，零多余合并与 DOM 依赖。",
+        "en": "Data-first Excel (.xlsx) export plugin reusing core.bindData without pagination: clean tables, numeric values, barcode text values, zero DOM dependency."
+      },
+      "version": "0.1.0",
+      "npmName": "@worm-print-platform/plugin-export-xlsx",
+      "author": {
+        "name": "allyn0303",
+        "url": "https://gitee.com/allyn0303"
+      },
+      "collaborators": [
+        {
+          "name": "liulong_oschina",
+          "url": "https://gitee.com/liulong_oschina"
+        }
+      ],
+      "path": "plugins/export-xlsx",
+      "entry": "dist/index.js",
+      "kinds": [
+        "export"
+      ],
+      "exportFormats": [
+        "xlsx"
+      ],
+      "homepage": "https://github.com/worm-longliu/worm-print-platform/tree/master/marketplace/plugins/export-xlsx",
+      "license": "MIT",
+      "minCoreVersion": "1.6.11",
+      "engines": {
+        "core": ">=1.6.11 <2"
+      },
+      "publishTimestamp": 1797411600,
+      "metadata": {
+        "category": "export",
+        "labels": [
+          "official"
+        ],
+        "sortKeys": {
+          "publishedAt": 1797411600
+        }
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1797411600,
+          "engines": {
+            "core": ">=1.6.11 <2"
           }
         }
       ]

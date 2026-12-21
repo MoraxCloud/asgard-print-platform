@@ -6,7 +6,7 @@ import type { Translate } from '@worm-print-platform/core/i18n'
 import { h } from '../core/h'
 import { iconSvg } from '../core/icons'
 import { colorPicker } from './color-picker'
-import type { PrintFontDeclaration } from '@worm-print-platform/core'
+import type { ElementPath, PrintFontDeclaration } from '@worm-print-platform/core'
 import type { PrintBusinessField } from '@worm-print-platform/core/designer'
 import type { FieldDisplayMode } from '@worm-print-platform/plugin-kit/expression-editor'
 import type { DesignerStore } from '../core/store'
@@ -31,8 +31,12 @@ export interface ShellState {
   fieldDisplay?: FieldDisplayMode
   /** 折叠的字段分组 key */
   collapsedGroups: Set<string>
+  /** 图层面板中展开的嵌套节点 key（elementPathKey）；缺省视为全部折叠 */
+  expandedLayerPaths?: Set<string>
   /** 最近一次复制成功的字段 key：素材台行内「已复制」提示，1.2s 后清空重绘（对齐 canvas） */
   copiedFieldKey?: string
+  /** 最近一次复制 AI 提示词的图层路径 key：图层面板行内「已复制」提示，1.2s 后清空重绘 */
+  copiedLayerKey?: string
   /** 正在行内重命名的页面下标 */
   renamingPage: number | null
   renameText?: string
@@ -42,7 +46,23 @@ export interface ShellState {
   fontOpen?: { id: string; query: string; highlighted: number } | null
   /** 当前展开的 fx 表达式快捷绑定属性键（外置到 ShellState 避免 repaint 丢失展开态） */
   openFxKey?: string | null
+  /** 容器循环预览下标（元素 id → 记录下标）；缺省 0，属性台与画布共用 */
+  containerPreviewIndex?: Map<string, number>
+  /** 作用域编辑态的短暂操作提示（约 2s 自动清除） */
+  scopeNotice?: string | null
+  /** 提示条内联动作（如非首次添加内容后的「编辑内容」） */
+  scopeNoticeAction?: ScopeNoticeAction | null
 }
+
+/** 作用域提示条的内联动作按钮。 */
+export interface ScopeNoticeAction {
+  action: string
+  labelKey: string
+  path?: ElementPath
+}
+
+/** 循环预览的「模板（不预览）」标记：与未设置（默认第 1 条）区分，画布据此回退占位文本。 */
+export const CONTAINER_PREVIEW_TEMPLATE = -1
 
 /** 外壳渲染上下文：工具栏动作以 fire(name, arg) 上报，由自定义元素分发 */
 export interface ShellCtx {
@@ -62,6 +82,18 @@ export interface ShellCtx {
   t?: import('@worm-print-platform/core/i18n').Translate
   /** 当前实例 locale BCP47（模块级常量 label 翻译用） */
   lang?: string
+  /** `.canvas-area` 的当前视口矩形（用于子布局浮层铺满画布区域与舞台自适应） */
+  canvasAreaRect?: () => { left: number; top: number; width: number; height: number } | null
+  /** 子布局浮层的当前作用域路径：未打开时为 null（属性台横幅只读感知） */
+  scopePath?: ElementPath | null
+  /** 本次进入编辑的根作用域路径：用于判断根作用域是否隐藏「返回上级」 */
+  scopeRootPath?: ElementPath | null
+  /** 就地层级下钻的当前作用域；null = 页面层级（元素渲染据此高亮/淡化） */
+  drillPath?: ElementPath | null
+  /** 作用域编辑态的短暂操作提示 */
+  scopeNotice?: string | null
+  /** 当前作用域是否有可重置的改动（舞台工具条「重置当前层布局」按钮禁用态） */
+  scopeCanReset?: boolean
   /** 宿主注入能力（图片上传、设计背景上传、字体清单），未注入时相关入口置灰 */
   host: {
     uploadImage?: (file: File) => Promise<string>
@@ -146,6 +178,9 @@ export function dropdown(ctx: ShellCtx, id: string, opts: {
 /** 步进数字输入（对应 Vue 3 轨 的 property/StepperInput） */
 export function stepper(opts: {
   value?: number; min?: number; max?: number; step?: number; placeholder?: string; disabled?: boolean
+  /** 显示与提交精度（小数位）；缺省由 step 推导，只读计算值用它保留一位小数。 */
+  decimals?: number
+  warnOnOverflow?: string
   onCommit: (v: number) => void
 }) {
   // Vue 3 轨的精度口径：小数位数由 step 推导（0.5→1 位、0.25→2 位、1→0 位）。
@@ -154,7 +189,7 @@ export function stepper(opts: {
   const step = opts.step ?? 1
   const stepStr = String(step)
   const dot = stepStr.indexOf('.')
-  const precision = dot === -1 ? 0 : stepStr.length - dot - 1
+  const precision = opts.decimals ?? (dot === -1 ? 0 : stepStr.length - dot - 1)
   const roundTo = (v: number) => (Number.isFinite(v) ? Number(v.toFixed(precision)) : 0)
   const clamp = (v: number) => {
     let next = roundTo(v)
@@ -168,10 +203,12 @@ export function stepper(opts: {
     : roundTo(opts.value)
   const base = current ?? opts.min ?? 0
   const commit = (next: number) => { if (next !== current) opts.onCommit(next) }
+  /** 显示文本：显式 decimals 时固定小数位（5 → 「5.0」），否则沿用紧凑写法。 */
+  const display = (v: number) => opts.decimals === undefined ? String(v) : v.toFixed(opts.decimals)
   const input = h('input', {
     class: 'pd-input pd-step-input',
     type: 'number',
-    value: current === undefined ? '' : String(current),
+    value: current === undefined ? '' : display(current),
     min: opts.min, max: opts.max, step,
     placeholder: opts.placeholder,
     disabled: !!opts.disabled,
@@ -181,16 +218,38 @@ export function stepper(opts: {
       // canvas commit()：空值/非法值都把输入框规范化回当前值，超界值回写夹取结果，
       // 否则「夹取后值没变」时不重绘，框里会留着用户刚打的越界数字
       if (raw === '') {
-        if (current !== undefined) el.value = String(current)
+        if (current !== undefined) el.value = display(current)
         return
       }
       const num = Number(raw)
       if (!Number.isFinite(num)) {
-        el.value = current === undefined ? '' : String(current)
+        el.value = current === undefined ? '' : display(current)
         return
       }
+      const overflow = opts.warnOnOverflow !== undefined
+        && ((opts.min !== undefined && num < opts.min) || (opts.max !== undefined && num > opts.max))
+      if (overflow) {
+        // R6：越界几何值不写回模板，标红并给出 aria-live warning（渲染按裁切处理）。
+        el.classList.add('is-overflow')
+        const wrap = el.parentElement
+        wrap?.classList.add('is-overflow')
+        let warn = wrap?.querySelector('.pd-step-warn')
+        if (!warn && wrap) {
+          warn = document.createElement('span')
+          warn.className = 'pd-step-warn'
+          warn.setAttribute('aria-live', 'polite')
+          warn.textContent = opts.warnOnOverflow!
+          wrap.appendChild(warn)
+        }
+        el.value = current === undefined ? '' : display(current)
+        return
+      }
+      // 合法值：清除可能的越界标记
+      el.classList.remove('is-overflow')
+      el.parentElement?.classList.remove('is-overflow')
+      el.parentElement?.querySelector('.pd-step-warn')?.remove()
       const next = clamp(num)
-      el.value = String(next)
+      el.value = display(next)
       commit(next)
     },
   })
@@ -291,14 +350,14 @@ export function colorTrigger(value: string | undefined, onPick: (v: string) => v
   return colorPicker({ value, title, triggerClass, translator: renderT ?? globalT, onChange: v => onPick(v as string) })
 }
 
-/** 单选组（对应 Vue 3 轨 的 .pd-radio-group） */
-export function radioGroup(name: string, options: { value: string; label: string }[], current: string, onChange: (v: string) => void, twoCol = false) {
+/** 单选组（对应 Vue 3 轨 的 .pd-radio-group）；disabled 时整组不可编辑（如单元格有布局容器且无直接文本） */
+export function radioGroup(name: string, options: { value: string; label: string }[], current: string, onChange: (v: string) => void, twoCol = false, disabled = false) {
   return h('div', {
     class: `pd-radio-group${twoCol ? ' pd-radio-group--2col' : ''}`,
     role: 'radiogroup',
   }, options.map(o => h('label', { class: 'pd-radio' }, [
     h('input', {
-      type: 'radio', name, value: o.value, checked: current === o.value,
+      type: 'radio', name, value: o.value, checked: current === o.value, disabled,
       onChange: () => onChange(o.value),
     }),
     h('span', { text: o.label }),
