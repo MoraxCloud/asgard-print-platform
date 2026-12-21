@@ -3,6 +3,7 @@
 // 表格只展开 children 非空的单元格；点选嵌套节点只 setting nestedSelection，不弹下钻浮层。
 import { beforeEach, describe, expect, it } from 'vitest'
 import { elementPathKey } from '@worm-print-platform/core'
+import type { ElementPath } from '@worm-print-platform/core'
 import type { ElementType, RuntimeElement } from '@worm-print-platform/core/designer'
 import { DesignerStore } from '../../core/store'
 import { FormatToolbar } from '../../core/format'
@@ -135,5 +136,41 @@ describe('图层面板嵌套树', () => {
     expect(Array.from(after.querySelectorAll<HTMLElement>('.layer-child'))
       .filter((row) => row.dataset.layerType !== 'table-cell')
       .every((row) => !row.classList.contains('active'))).toBe(true)
+  })
+
+  it('非空单元格图层行提供行内“编辑”按钮并派发进入事件', () => {
+    const store = makeStore()
+    const fired: Array<{ type: string; detail: unknown }> = []
+    const ctx = makeCtx(store, [elementPathKey({ rootId: 'table1', steps: [] })])
+    ctx.fire = (type, detail) => fired.push({ type, detail })
+    const host = paint(ctx)
+    const button = host.querySelector<HTMLButtonElement>('[data-layer-edit-cell]')!
+    expect(button).not.toBeNull()
+    expect(button.getAttribute('aria-disabled')).toBe('false')
+    button.click()
+    expect(fired[0]!.type).toBe('cell-enter-layout')
+    expect(elementPathKey(fired[0]!.detail as ElementPath)).toBe('table1/cell:0:1')
+  })
+
+  it('锁定表格与合并单元格的行内“编辑”按钮 aria-disabled、可聚焦并派发原因', () => {
+    const store = makeStore()
+    const table = store.elements.find(el => el.id === 'table1')!
+    table.options.locked = true
+    const fired: Array<{ type: string; detail: unknown }> = []
+    const ctx = makeCtx(store, [elementPathKey({ rootId: 'table1', steps: [] })])
+    ctx.fire = (type, detail) => fired.push({ type, detail })
+    let button = paint(ctx).querySelector<HTMLButtonElement>('[data-layer-edit-cell]')!
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(button.hasAttribute('disabled')).toBe(false)
+    button.click()
+    expect(fired.at(-1)).toEqual({ type: 'scope-notice', detail: { key: 'canvas.scopeLockedCell' } })
+
+    table.options.locked = false
+    const cell = table.options.tableRows![0]!.cells[1] as unknown as Record<string, unknown>
+    cell.merged = true
+    button = paint(ctx).querySelector<HTMLButtonElement>('[data-layer-edit-cell]')!
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    button.click()
+    expect(fired.at(-1)).toEqual({ type: 'scope-notice', detail: { key: 'canvas.scopeMergedCell' } })
   })
 })

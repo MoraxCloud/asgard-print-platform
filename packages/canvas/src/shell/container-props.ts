@@ -160,11 +160,11 @@ export function lockedContainerChildrenPlaceholder(
       type: 'button',
       class: 'pd-button small scope-enter-btn',
       dataset: { scopeEnter: elementPathKey(input.path) },
-      disabled: locked,
       'aria-disabled': locked ? 'true' : 'false',
-      title: locked ? tr(ctx, 'canvas.scopeNoticeLocked') : tr(ctx, 'propertyPanel.scopeEnter', { name: layerLabel(input.element, ctx) }),
+      title: locked ? tr(ctx, 'canvas.scopeLockedChild') : tr(ctx, 'propertyPanel.scopeEnter', { name: layerLabel(input.element, ctx) }),
       onClick: () => {
-        if (locked || !isScopeDirectChild(ctx, input.path)) return
+        if (locked) { ctx.fire('scope-notice', { key: 'canvas.scopeLockedChild' }); return }
+        if (!isScopeDirectChild(ctx, input.path)) return
         ctx.fire('drill-open', { path: input.path, pathKey: elementPathKey(input.path) })
       },
     }, [tr(ctx, 'propertyPanel.scopeEnter', { name: layerLabel(input.element, ctx) })]),

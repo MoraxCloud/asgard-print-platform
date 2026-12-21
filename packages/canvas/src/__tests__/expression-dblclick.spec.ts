@@ -255,8 +255,9 @@ describe('画布双击表格单元格 → 表达式编辑器 / 单元格作用�
     await frame()
     expect(overlay(root)).toBe(null)
     expect(root.querySelector('.canvas-drill-bar')).toBeNull()
+    expect(root.querySelector('.scope-stage')).toBeNull()
     expect(store.selectedIds.has(el.id)).toBe(true)
-    expect(events.map(e => e.type)).toEqual(['dblclick-cell'])
+    expect(events).toEqual([])
   })
 
   it('未选中表格直接双击普通单元格：第一击选中表格、第二击打开表达式编辑器，且只派发 dblclick-cell', async () => {
@@ -291,5 +292,16 @@ describe('画布双击表格单元格 → 表达式编辑器 / 单元格作用�
     expect(overlay(root)).toBe(null)
     const saved = (store.elements.find(e => e.id === el.id)!.options.tableRows ?? [])[0]?.cells[0]
     expect(saved?.formatter).toBe('{qty}')
+  })
+
+  it('合并从属单元格双击：仍打开表达式编辑器', async () => {
+    const { root, store } = await mountDesigner()
+    const el = store.addElement('table', { left: 5, top: 5 })
+    const cell0 = (el.options.tableRows ?? [])[0]?.cells[0]
+    if (cell0) cell0.merged = true
+    await frame()
+    await dblClick(root, `[data-el-id="${el.id}"] td`)
+    await frame()
+    expect(overlay(root)).not.toBe(null)
   })
 })

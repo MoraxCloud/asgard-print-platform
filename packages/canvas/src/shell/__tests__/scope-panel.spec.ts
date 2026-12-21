@@ -65,8 +65,8 @@ function scopeStore() {
 
 function ctxOf(
   store: DesignerStore,
-  scopePath: ElementPath,
-  scopeRootPath: ElementPath,
+  scopePath: ElementPath | null,
+  scopeRootPath: ElementPath | null,
   fired: Array<{ type: string; detail: unknown }> = [],
   repainted: { count: number } = { count: 0 },
 ): ShellCtx {
@@ -205,7 +205,7 @@ describe('属性台作用域', () => {
     store.setNestedSelection(deepPath)
     const host = paint(ctxOf(store, boxPath, boxPath))
     const enter = host.querySelector<HTMLButtonElement>('[data-scope-enter]')!
-    expect(enter.disabled).toBe(true)
+    expect(enter.disabled).toBe(false)
     expect(enter.getAttribute('aria-disabled')).toBe('true')
     expect(enter.title).toContain('锁定')
   })
@@ -352,5 +352,67 @@ describe('属性台作用域', () => {
     expect(groupByTitle(host, '分页')).toBeNull()
     // 表格自身仍可编辑位置尺寸
     expect(host.querySelector('.position-grid')).not.toBeNull()
+  })
+})
+
+describe('属性台：单元格首个布局容器入口', () => {
+  function tableCase() {
+    const store = new DesignerStore()
+    const table = store.addElement('table', { left: 5, top: 5 })
+    store.selectOne(table.id)
+    store.setTableSelection({ elementId: table.id, r1: 0, c1: 0, r2: 0, c2: 0 })
+    return { store, table, cell: (table.options.tableRows ?? [])[0]!.cells[0]! as unknown as Record<string, unknown> }
+  }
+
+  it('空单元格：主/次按钮都可执行并派发同一套动作', () => {
+    const { store } = tableCase()
+    const fired: Array<{ type: string; detail: unknown }> = []
+    const host = paint(ctxOf(store, null, null, fired))
+    const add = host.querySelector<HTMLButtonElement>('[data-add-cell-layout]')!
+    const enter = host.querySelector<HTMLButtonElement>('[data-scope-enter-cell]')!
+    expect(add.getAttribute('aria-disabled')).toBe('false')
+    expect(enter.getAttribute('aria-disabled')).toBe('false')
+    expect(add.hasAttribute('disabled')).toBe(false)
+    const cellPath = store.selectedTableCellPath()!
+    add.click()
+    enter.click()
+    expect(fired).toEqual([
+      { type: 'cell-add-layout-container', detail: cellPath },
+      { type: 'cell-enter-layout', detail: cellPath },
+    ])
+  })
+
+  it('已有 div：主按钮 aria-disabled 并带原因，次按钮仍可执行', () => {
+    const { store, table } = tableCase()
+    store.addLayoutContainerToCell(store.selectedTableCellPath()!)
+    store.setTableSelection({ elementId: table.id, r1: 0, c1: 0, r2: 0, c2: 0 })
+    const host = paint(ctxOf(store, null, null))
+    const add = host.querySelector<HTMLButtonElement>('[data-add-cell-layout]')!
+    const enter = host.querySelector<HTMLButtonElement>('[data-scope-enter-cell]')!
+    expect(add.getAttribute('aria-disabled')).toBe('true')
+    expect(add.title).toBe('单元格内只允许 1 个铺满内容盒的布局容器，请在布局容器内添加子布局容器。')
+    expect(enter.getAttribute('aria-disabled')).toBe('false')
+  })
+
+  it('多选、锁定表格与合并从属格：按钮禁用并说明原因', () => {
+    {
+      const { store, table } = tableCase()
+      store.setTableSelection({ elementId: table.id, r1: 0, c1: 0, r2: 0, c2: 1 })
+      const host = paint(ctxOf(store, null, null))
+      expect(host.querySelector<HTMLButtonElement>('[data-add-cell-layout]')!.title).toBe('请只选择一个单元格。')
+    }
+    {
+      const { store, table } = tableCase()
+      table.options.locked = true
+      const host = paint(ctxOf(store, null, null))
+      expect(host.querySelector<HTMLButtonElement>('[data-add-cell-layout]')!.title).toBe('单元格已锁定，仅可选中查看。')
+      expect(host.querySelector<HTMLButtonElement>('[data-scope-enter-cell]')!.title).toBe('单元格已锁定，仅可选中查看。')
+    }
+    {
+      const { store, cell } = tableCase()
+      cell.merged = true
+      const host = paint(ctxOf(store, null, null))
+      expect(host.querySelector<HTMLButtonElement>('[data-add-cell-layout]')!.title).toBe('合并从属单元格不支持，请编辑主单元格。')
+    }
   })
 })

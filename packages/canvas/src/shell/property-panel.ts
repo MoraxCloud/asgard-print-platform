@@ -24,6 +24,7 @@ import {
   normalizeAutoWidthLabel,
   resolveTextAutoWidthFixedMm,
   resolveCheckboxAutoWidthFixedMm,
+  CONTAINER_LEAF_TYPES,
 } from '@worm-print-platform/core'
 import type { BorderPreset, ElementBorderFieldKey, ElementBorderSide, ElementOptions, RuntimeElement } from '@worm-print-platform/core/designer'
 import type { ElementPath } from '@worm-print-platform/core'
@@ -32,7 +33,7 @@ import type { El } from '../core/h'
 import { iconSvg } from '../core/icons'
 import { getPluginPropertyTab } from '../core/plugin'
 import type { PluginPropertyTab } from '../core/plugin'
-import { getElementPropertyGroup } from '../core/element-definitions'
+import { getElementPropertyGroup, getElementDblEditableField } from '../core/element-definitions'
 import { mountElementUIResult } from './plugin-ui'
 import { colorTrigger, divider, field, fieldHelp, plainSelect, radioGroup, resetButton, stepper } from './controls'
 import { createDefaultOptions, propertyDefault, DEFAULT_DEMO_DATA } from '@worm-print-platform/core/designer'
@@ -45,6 +46,7 @@ import { cropAnchorField } from './crop-anchor'
 import { group } from './prop-group'
 import { paginationGroup, tableCellGroup, tableRowGroup, tableSettingsGroup } from './table-props'
 import { containerChildrenGroup, containerDataGroup, lockedContainerChildrenPlaceholder, tableCellContainerGroups } from './container-props'
+import { renderScopeActions } from './scope-actions'
 import { watermarkSection } from './watermark'
 import { parseDynamicRules, stringifyDynamicRules } from './dynamic-editor'
 import type { ShellCtx } from './controls'
@@ -137,14 +139,69 @@ export function selectField(_ctx: ShellCtx, label: string, value: string, option
   return tip ? fieldHelp(label, select, tip, reset) : field(label, select, undefined, reset)
 }
 
-function switchField(_ctx: ShellCtx, label: string, checked: boolean, onCommit: (v: boolean) => void, reset?: El, tip?: string) {
+function switchField(_ctx: ShellCtx, label: string, checked: boolean, onCommit: (v: boolean) => void, reset?: El, tip?: string, disabled = false, dataset?: Record<string, string>) {
   // 派生样式把 .pd-switch 定义在 input 本体上（appearance:none + ::after 滑块），
   // 用 label 包一层会让开关样式失效，故与 Vue 3 轨一致直接给 input 挂类
   const control = h('input', {
     type: 'checkbox', class: 'pd-switch', checked,
-    onChange: (ev: Event) => onCommit((ev.target as HTMLInputElement).checked),
+    dataset,
+    'aria-disabled': disabled ? 'true' : 'false',
+    title: disabled ? tr(_ctx, 'canvas.scopeLockedChild') : '',
+    onChange: (ev: Event) => {
+      if (disabled) {
+        ;(ev.target as HTMLInputElement).checked = checked
+        return
+      }
+      onCommit((ev.target as HTMLInputElement).checked)
+    },
   })
   return tip ? fieldHelp(label, control, tip, reset) : field(label, control, undefined, reset)
+}
+
+/**
+ * 锁定目标的属性台：除「锁定」开关外，输入原生禁用、按钮 aria-disabled 可聚焦并给出原因。
+ * 在 El 描述树上改 props（渲染前），store 层仍会拒绝写入。
+ */
+function applyLockedControls(node: El, ctx: ShellCtx): void {
+  const reason = tr(ctx, 'canvas.scopeLockedChild')
+  const lockControl = (control: Element): void => {
+    if (control.matches('[data-locked-toggle]')) return
+    if (control instanceof HTMLButtonElement) {
+      control.setAttribute('aria-disabled', 'true')
+      control.title = reason
+      control.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopImmediatePropagation() }, true)
+    } else if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement) {
+      control.disabled = true
+      control.title = reason
+    }
+  }
+  // selectField 等控件直接返回原生 DOM 节点（不是 El 描述），必须单独遍历
+  const walkDom = (root: Node): void => {
+    if (!(root instanceof Element)) return
+    lockControl(root)
+    for (const control of root.querySelectorAll('input,select,textarea,button')) lockControl(control)
+  }
+  const isEl = (value: unknown): value is El =>
+    !!value && typeof value === 'object' && 'tag' in value && 'props' in value && 'children' in value
+  const walk = (current: El): void => {
+    if (current.tag === 'input' || current.tag === 'select' || current.tag === 'textarea') {
+      const dataset = current.props.dataset as Record<string, string> | undefined
+      if (!(current.tag === 'input' && dataset?.lockedToggle !== undefined)) {
+        current.props.disabled = true
+        current.props.title = reason
+      }
+    } else if (current.tag === 'button') {
+      current.props['aria-disabled'] = 'true'
+      current.props.title = reason
+      current.props.onClick = () => ctx.fire('scope-notice', { key: 'canvas.scopeLockedChild' })
+    }
+    for (const child of current.children) {
+      if (Array.isArray(child)) child.forEach(item => { if (isEl(item)) walk(item); else if (item instanceof Node) walkDom(item) })
+      else if (isEl(child)) walk(child)
+      else if (child instanceof Node) walkDom(child)
+    }
+  }
+  walk(node)
 }
 
 /** 元素边框入口：档位、边位与文案与 Vue 3 轨的 BorderBgGroup.vue 逐项一致 */
@@ -159,6 +216,13 @@ const ELEMENT_BORDER_EDGES: { value: ElementBorderSide; labelKey: string }[] = [
 ]
 
 /** div / cell 共用的数据组与子元素组（div 的数据源绑定已在「内容」组里）。 */
+function subtreeElementCount(el: RuntimeElement): number {
+  const list = (el.options as unknown as Record<string, unknown>).children
+  let count = 0
+  if (Array.isArray(list)) for (const child of list) count += 1 + subtreeElementCount(child as RuntimeElement)
+  return count
+}
+
 function containerGroups(ctx: ShellCtx, el: RuntimeElement, kind: 'div' | 'cell'): [El, El] {
   const s = ctx.store
   const scope = ctx.scopePath ?? null
@@ -171,10 +235,31 @@ function containerGroups(ctx: ShellCtx, el: RuntimeElement, kind: 'div' | 'cell'
     if (scope && !isDirectChildElementPath(scope, childPath)) return
     run()
   }
+  // 单叶子「编辑内容」捷径：区块恰好 1 个叶子且未锁定时才出现
+  const singleLeafTarget = (() => {
+    if (kind !== 'cell' || el.options.locked === true) return null
+    if (children.length !== 1) return null
+    const only = children[0]!
+    const onlyType = String(only.printElementType?.type ?? '')
+    if (!(CONTAINER_LEAF_TYPES as readonly string[]).includes(onlyType)) return null
+    // 无表达式字段的叶子不提供「编辑内容」捷径（hline/vline/rect/oval）
+    if (!getElementDblEditableField(onlyType)) return null
+    return { rootId: path.rootId, steps: [...path.steps, { relation: 'children' as const, id: only.id }] }
+  })()
   return [
     containerDataGroup(ctx, { kind, path, element: el }),
     scope
-      ? lockedContainerChildrenPlaceholder(ctx, { element: el, path })
+      ? h('div', { class: 'scope-container-actions' }, [
+          singleLeafTarget
+            ? h('button', {
+                type: 'button',
+                class: 'pd-button small',
+                dataset: { scopeEditContent: elementPathKey(path) },
+                onClick: () => ctx.fire('scope-edit-content', path),
+              }, [tr(ctx, 'canvas.scopeEditContent')])
+            : '',
+          lockedContainerChildrenPlaceholder(ctx, { element: el, path }),
+        ])
       : containerChildrenGroup(ctx, {
           children,
           childPath: child => ({ rootId: path.rootId, steps: [...path.steps, { relation: 'children', id: child.id }] }),
@@ -199,6 +284,19 @@ export function renderScopeOverview(ctx: ShellCtx): El {
   const paths = s.scopeDirectChildPaths(scope)
   const canGoUp = !ctx.scopeRootPath || !(elementPathKey(ctx.scopeRootPath) === elementPathKey(scope))
   const childItems = paths.map(path => ({ path, el: s.resolvePath(path)?.element })).filter((item): item is { path: ElementPath; el: RuntimeElement } => !!item.el)
+  // 未选中直接子节点时，概览里放与本层工具条同一组按钮；选中后只显示该节点属性。
+  const selectedDirect = s.nestedSelection && isDirectChildElementPath(scope, s.nestedSelection)
+    ? s.nestedSelection
+    : null
+  const selectedEl = selectedDirect ? s.resolvePath(selectedDirect)?.element : null
+  const selectedLocked = selectedEl?.options.locked === true
+  const singleLeaf = (() => {
+    if (!selectedDirect || !selectedEl) return false
+    if (String(selectedEl.printElementType?.type ?? '') !== 'cell') return false
+    const kids = s.scopeDirectChildren(selectedDirect)
+    return kids.length === 1
+      && (CONTAINER_LEAF_TYPES as readonly string[]).includes(String(kids[0]!.printElementType?.type ?? ''))
+  })()
   return h('div', { class: 'property-content scope-overview', dataset: { scopeOverview: '' } }, [
     group(ctx, 'scope-overview', tr(ctx, 'propertyPanel.scopeOverview'), 'Document', [
       h('div', { class: 'pd-form' }, [
@@ -211,6 +309,18 @@ export function renderScopeOverview(ctx: ShellCtx): El {
           h('span', { class: 'scope-size-value', text: `${box.width.toFixed(1)} × ${box.height.toFixed(1)} mm` }),
         ]) : '',
         h('p', { class: 'pd-hint', text: tr(ctx, 'propertyPanel.scopeChildrenCount', { count: paths.length }) }),
+        selectedDirect
+          ? (singleLeaf && !selectedLocked
+              ? h('div', { class: 'scope-overview-actions', dataset: { scopeOverviewActions: '' } }, [
+                  h('button', {
+                    type: 'button',
+                    class: 'pd-button small',
+                    dataset: { scopeEditContent: elementPathKey(selectedDirect) },
+                    onClick: () => ctx.fire('scope-edit-content', selectedDirect),
+                  }, [tr(ctx, 'canvas.scopeEditContent')]),
+                ])
+              : '')
+          : h('div', { class: 'scope-overview-actions', dataset: { scopeOverviewActions: '' } }, [renderScopeActions(ctx, scope)]),
         paths.length === 0
           ? h('p', { class: 'pd-empty scope-empty-hint', text: tr(ctx, 'propertyPanel.scopeEmpty') })
           : h('div', { class: 'scope-child-list' }, childItems.map(({ path, el }) => {
@@ -377,6 +487,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
   const scopeLayout = scopePath ? s.scopeLayoutInfo(scopePath) : null
   /** 作用域内当前选中的直接子节点：位置尺寸一律回显 resolveNestedDisplayBox 的有效几何 */
   const scopeChild = !!(scopePath && directPath && s.resolvePath(directPath)?.element === el)
+  const scopeChildLocked = !!(scopeChild && directPath && s.scopeActionRejection(directPath))
   const displayBox = scopeChild && directPath ? s.resolveNestedDisplayBox(directPath) : null
   const flowChild = !!(scopeChild && scopeLayout?.mode === 'flow')
   const flowCanWidth = flowChild && scopeLayout?.canResizeWidth === true
@@ -1012,7 +1123,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
   rows.push(group(ctx, 'advanced', tr(ctx, 'propertyPanel.k289'), 'Setting', [
     h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
       h('div', { class: 'advanced-row' }, [
-        gateItem(ctx, 'ad-locked', switchField(ctx, tr(ctx, 'propertyPanel.k290'), !!o.locked, v => patch({ locked: v }), reset('locked', 'ad-locked'))),
+        gateItem(ctx, 'ad-locked', switchField(ctx, tr(ctx, 'propertyPanel.k290'), !!o.locked, v => patch({ locked: v }), reset('locked', 'ad-locked'), undefined, false, { lockedToggle: '' })),
         gateItem(ctx, 'ad-fixed', switchField(ctx, tr(ctx, 'propertyPanel.k291'), !!o.repeatOnEveryPage, v => patch({ repeatOnEveryPage: v }), reset('repeatOnEveryPage', 'ad-fixed'))),
         gateItem(ctx, 'ad-fixed-position', switchField(ctx, tr(ctx, 'propertyPanel.k292'), !!o.fixed, v => patch({ fixed: v }), reset('fixed', 'ad-fixed-position'), tr(ctx, 'propertyTips.ad-fixed-position'))),
       ]),
@@ -1040,8 +1151,15 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
       ]),
       gateItem(ctx, 'ad-delete', h('div', { class: 'pd-field' }, [
         h('button', {
-          type: 'button', class: 'pd-button danger', text: tr(ctx, 'propertyPanel.k294'),
-          onClick: () => s.deleteSelected(),
+          type: 'button', class: 'pd-button danger',
+          text: (() => {
+            if (!scopeChild || !directPath) return tr(ctx, 'propertyPanel.k294')
+            const count = subtreeElementCount(el)
+            return count > 0
+              ? tr(ctx, 'canvas.scopeDeleteWithCount', { type: layerTypeLabel(el, ctx), count })
+              : tr(ctx, 'canvas.scopeDelete')
+          })(),
+          onClick: () => ctx.fire('delete'),
         }),
       ])),
     ]),
@@ -1055,7 +1173,15 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     }),
   ]))
 
-  return h('div', { class: 'property-content' }, rows)
+  const content = h('div', {
+    class: `property-content${scopeChildLocked ? ' scope-child-locked' : ''}`,
+    'aria-disabled': scopeChildLocked ? 'true' : 'false',
+  }, [
+    scopeChildLocked ? h('p', { class: 'pd-hint scope-locked-hint', text: tr(ctx, 'canvas.scopeLockedChild') }) : '',
+    ...rows,
+  ] as never)
+  if (scopeChildLocked) applyLockedControls(content, ctx)
+  return content
 }
 
 function pagePane(ctx: ShellCtx) {

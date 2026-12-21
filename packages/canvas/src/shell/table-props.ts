@@ -28,6 +28,7 @@ import { renderFontSelect } from './font-select'
 import { gateItem } from './property-search'
 import { cropAnchorField } from './crop-anchor'
 import { group, pdForm } from './prop-group'
+import { cellLayoutRejectionReason } from './scope-reasons'
 
 /** Common 的 stepper 没有「清空」通道：未设置以 0 呈现，提交时 0 回落 undefined（= 继承表格/全局默认） */
 const optNum = (v: number | undefined): number => Number(v ?? 0)
@@ -493,21 +494,45 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
       if (cell && !cell.merged && ((cell.rowspan ?? 1) > 1 || (cell.colspan ?? 1) > 1)) canSplit = true
     }
   }
-  // 未进入作用域、单选含嵌套子元素的单元格：属性台提供进入格内布局的入口
-  const nestedPath = s.nestedSelection
-  const nestedLast = nestedPath?.steps[nestedPath.steps.length - 1]
-  const canEnterNestedCell = !ctx.scopePath && !isMulti && hasNestedChildren
-    && nestedPath?.rootId === el.id && nestedLast?.relation === 'cell'
-  const nestedCellEnter = canEnterNestedCell && nestedPath
-    ? h('div', { class: 'pd-field' }, [
-      h('button', {
-        type: 'button', class: 'pd-button small scope-enter-btn',
-        dataset: { scopeEnterCell: '' },
-        text: tr(ctx, 'propertyPanel.scopeEnterCell'),
-        onClick: () => ctx.fire('drill-open', { path: nestedPath }),
-      }),
-    ])
-    : ''
+  // 方案 1 主入口 / 方案 2 次级入口：单元格路径从选区推导，空单元格同样可用
+  const cellPath = s.selectedTableCellPath()
+  const addRejection = cellPath ? s.cellLayoutAddRejection(cellPath) : null
+  const addReason = isMulti
+    ? { key: 'canvas.scopeMultiCell' }
+    : addRejection
+      ? cellLayoutRejectionReason(addRejection)
+      : !cellPath
+        ? { key: 'canvas.scopeInvalidTarget' }
+        : null
+  const enterReason = isMulti
+    ? { key: 'canvas.scopeMultiCell' }
+    : !cellPath
+      ? { key: 'canvas.scopeInvalidTarget' }
+      : addRejection === 'locked' || addRejection === 'merged'
+        ? cellLayoutRejectionReason(addRejection)
+        : !s.canEnterScope(cellPath)
+          ? { key: 'canvas.scopeInvalidTarget' }
+          : null
+  const fireOrReason = (reason: { key: string; params?: Record<string, string | number> } | null, action: string): void => {
+    if (reason) { ctx.fire('scope-notice', reason); return }
+    if (cellPath) ctx.fire(action, cellPath)
+  }
+  const cellLayoutActions = h('div', { class: 'cell-layout-actions' }, [
+    h('button', {
+      type: 'button', class: 'pd-button small primary',
+      dataset: { addCellLayout: '' },
+      'aria-disabled': addReason ? 'true' : 'false',
+      title: addReason ? tr(ctx, addReason.key, addReason.params) : '',
+      onClick: () => fireOrReason(addReason, 'cell-add-layout-container'),
+    }, [tr(ctx, 'propertyPanel.addFirstLayoutContainer')]),
+    h('button', {
+      type: 'button', class: 'pd-button small scope-enter-btn',
+      dataset: { scopeEnterCell: '' },
+      'aria-disabled': enterReason ? 'true' : 'false',
+      title: enterReason ? tr(ctx, enterReason.key, enterReason.params) : '',
+      onClick: () => fireOrReason(enterReason, 'cell-enter-layout'),
+    }, [tr(ctx, 'propertyPanel.scopeEnterCell')]),
+  ])
 
   const numField = (label: string, value: number | undefined, key: keyof TableCell,
     opts: { min?: number; max?: number; step?: number; placeholder?: string } = {}, reset?: El): El => h('div', { class: 'pd-field' }, [
@@ -535,7 +560,7 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
 
   return group(ctx, 'table-cell', tr(ctx, 'tableProps.k375'), 'Menu', [
     pdForm([
-      nestedCellEnter,
+      cellLayoutActions,
       isMulti ? hint(tr(ctx, 'tableProps.k376', { v0: cellCount })) : '',
       h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label', text: tr(ctx, 'tableProps.k377') }),

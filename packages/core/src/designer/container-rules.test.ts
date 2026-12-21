@@ -9,6 +9,7 @@ import {
   MAX_SCHEMA_DEPTH,
   MAX_TABLE_CELL_DIV_DEPTH,
   canPlaceContainerChild,
+  containerChildRejection,
   divDepthExceeded,
   tableCellDivDepthExceeded,
   cellDepthExceeded,
@@ -46,17 +47,22 @@ describe('container rules', () => {
     expect(canPlaceContainerChild('div', 'text', ['div'])).toBe(false)
   })
 
-  it('表格单元格内新建 div 只允许 1 层（存量 2 层由 contract 报 warning）', () => {
-    expect(MAX_TABLE_CELL_DIV_DEPTH).toBe(1)
+  it('表格单元格内最多 2 层 div（与 div 通用上限一致）', () => {
+    expect(MAX_TABLE_CELL_DIV_DEPTH).toBe(2)
     expect(tableCellDivDepthExceeded(0)).toBe(false)
-    expect(tableCellDivDepthExceeded(1)).toBe(true)
+    expect(tableCellDivDepthExceeded(1)).toBe(false)
+    expect(tableCellDivDepthExceeded(2)).toBe(true)
 
     // 第一个 div：允许
     expect(canPlaceContainerChild('tableCell', 'div', ['table'])).toBe(true)
-    // 第二个 div（嵌在第一个 div 里）：设计器侧拒绝
-    expect(canPlaceContainerChild('div', 'div', ['table', 'div'])).toBe(false)
+    // 第二个 div（嵌在第一个 div 里）：允许
+    expect(canPlaceContainerChild('div', 'div', ['table', 'div'])).toBe(true)
+    // 第三个 div：拒绝
+    expect(canPlaceContainerChild('div', 'div', ['table', 'div', 'div'])).toBe(false)
     // div 内放 cell 不受影响
     expect(canPlaceContainerChild('div', 'cell', ['table', 'div'])).toBe(true)
+    // 最深合法路径：表格单元格 → div(1) → div(2) → cell → 叶子
+    expect(canPlaceContainerChild('cell', 'checkboxLabel', ['table', 'div', 'div', 'cell'])).toBe(true)
     // 页面级 div 仍是 2 层上限，不被表格规则误伤
     expect(canPlaceContainerChild('div', 'div', ['div'])).toBe(true)
   })
@@ -71,5 +77,32 @@ describe('container rules', () => {
     expect(canPlaceContainerChild('cell', 'div', ['cell'])).toBe(false)
     expect(canPlaceContainerChild('cell', 'html', ['cell'])).toBe(false)
     expect(canPlaceContainerChild('cell', 'table', ['cell'])).toBe(false)
+  })
+
+  it('拒绝原因区分类型、表格单元格上限、div 上限与 cell 上限', () => {
+    expect(containerChildRejection('tableCell', 'div', ['table'])).toBeNull()
+    expect(containerChildRejection('div', 'div', ['table', 'div'])).toBeNull()
+    expect(containerChildRejection('div', 'div', ['table', 'div', 'div'])).toBe('table-cell-div-limit')
+    expect(containerChildRejection('div', 'div', ['div'])).toBeNull()
+    expect(containerChildRejection('div', 'div', ['div', 'div'])).toBe('div-depth-limit')
+    expect(containerChildRejection('div', 'text', ['div'])).toBe('type-not-allowed')
+    expect(containerChildRejection('cell', 'div', ['cell'])).toBe('type-not-allowed')
+    expect(containerChildRejection('cell', 'cell', ['cell'])).toBe('type-not-allowed')
+    // canPlaceContainerChild 与原因查询保持同一判据
+    const cases: Array<[Parameters<typeof canPlaceContainerChild>[0], string, string[]]> = [
+      ['tableCell', 'div', ['table']],
+      ['div', 'div', ['table', 'div']],
+      ['div', 'div', ['table', 'div', 'div']],
+      ['div', 'div', ['div']],
+      ['div', 'div', ['div', 'div']],
+      ['div', 'cell', ['div', 'div']],
+      ['div', 'text', ['div']],
+      ['cell', 'text', ['cell']],
+      ['cell', 'div', ['cell']],
+    ]
+    for (const [host, childType, ancestors] of cases) {
+      expect(canPlaceContainerChild(host, childType, ancestors))
+        .toBe(containerChildRejection(host, childType, ancestors) === null)
+    }
   })
 })

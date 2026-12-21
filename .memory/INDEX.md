@@ -9,6 +9,17 @@
 
 ## 最近 7 天
 
+### 2026-12-21 11:50 (opencode) 单元格首个布局容器实施与验收
+- 通过 Orca/OpenCode 完成计划 `docs/superpowers/plans/2026-12-21-cell-first-layout-container.md` 的 Task 1–11 实施，主入口/次级入口、首层 `div` 0 继承几何、步骤条、右键菜单、图层行内编辑、空单元格原行为、i18n 与样式令牌均已落地；未提交 Git。
+- 验收报告：`docs/superpowers/verification/2026-12-21-cell-first-layout/REPORT.md`；worker 报告 core 2053、canvas 915、typecheck、table-compat A1–A7、tokens、根 build、verify:i18n、git diff --check 与真实 Chromium 21/21 全绿；修复后截图见同目录 `*-fixed.png`。
+- 收敛时未独立重跑全量命令；剩余边界：嵌套表格普通单元格分支仅保留代码未加浏览器用例；临时验收脚本已删除。
+
+### 2026-12-21 09:34 (codex) 单元格首个布局容器原型与进入态命名
+- 双击有布局容器的单元格后，用户可见的整体编辑态统一称「嵌套容器编辑区域」；需求与代码中的「独立作用域舞台」「当前作用域」继续作为实现术语和层级名称。
+- 完成第 3 轮交互原型与需求文档：`docs/superpowers/prototypes/2026-12-21-cell-first-layout-container.html`、`docs/superpowers/specs/2026-12-21-cell-first-layout-container-requirements.md`。修正表格单元格/布局容器允许多个同级区块（`cell`），仅禁止 `cell` 内部再嵌 `div`/`cell`；真实 Chromium 回归 33/33，700×600 作用域视图无横向溢出，未改业务代码。
+- 第 4 轮固化入口主次：方案 1「添加布局容器」为唯一主入口，方案 2「进入格内布局编辑」为次级入口，演示标签不反转按钮样式；取消「添加并进入」快捷项。真实 Chromium 回归 15/15，三种标签下主次与右键菜单标记稳定。
+- 第 5 轮明确空单元格保持原有行为：`collectLayerTree` 继续跳过空单元格，整页双击仍打开表达式编辑器；空单元格的格内布局从属性台/右键菜单进入，非空单元格保留图层树双击与行内编辑入口。真实 Chromium 回归 16/16。
+
 ### 2026-12-20 15:34 (opencode)
 - 属性台字段说明（`.pd-help[data-tip]`）的 JS 固定浮层最大宽度改为不超过属性台宽度，并与属性台水平区间取交集（贴视口右缘时回退到视口边界），长提示不再横向铺满画布；其他区域提示仍按视口宽度。
 - 证据：`packages/canvas/src/print-designer.ts`、`packages/canvas/src/shell/__tests__/fixed-layer.spec.ts`；canvas 全量 797/797、canvas typecheck/build 全绿；真实 Chromium 在 1440 与 1024 视口测得提示宽 305px（属性台宽 305px），未超视口。

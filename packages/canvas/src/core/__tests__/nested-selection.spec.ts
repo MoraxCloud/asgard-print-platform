@@ -118,4 +118,49 @@ describe('嵌套选择', () => {
     expect(store.nestedLiveOptions('l1/children:l2/children:t1')).toBeUndefined()
     expect(store.resolvePath(path)!.element.options.left).toBe(0)
   })
+
+  it('selectedTableCellPath：单格返回单元格，多选返回 null', () => {
+    const store = new DesignerStore()
+    store.loadTemplate({
+      paperSize: 'A4', orientation: 'portrait', unit: 'mm',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      elements: [{
+        id: 'tb', type: 'table', printElementType: { type: 'table' },
+        options: {
+          left: 10, top: 10, width: 100, height: 20, tableColWidths: [50, 50],
+          tableRows: [{ id: 'r0', type: 'data', height: 20, cells: [{ id: 'c0' }, { id: 'c1' }] }],
+        },
+      }],
+    } as unknown as TemplateData)
+    store.setTableSelection({ elementId: 'tb', r1: 0, c1: 0, r2: 0, c2: 0 })
+    expect(elementPathKey(store.selectedTableCellPath()!)).toBe('tb/cell:0:0')
+    store.setTableSelection({ elementId: 'tb', r1: 0, c1: 0, r2: 0, c2: 1 })
+    expect(store.selectedTableCellPath()).toBeNull()
+  })
+
+  it('selectedTableCellPath 回退嵌套路径，nearestTableCellPath 取最近单元格前缀', () => {
+    const store = new DesignerStore()
+    store.loadTemplate({
+      paperSize: 'A4', orientation: 'portrait', unit: 'mm',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      elements: [{
+        id: 'tb', type: 'table', printElementType: { type: 'table' },
+        options: {
+          left: 10, top: 10, width: 100, height: 20, tableColWidths: [50, 50],
+          tableRows: [{ id: 'r0', type: 'data', height: 20, cells: [{
+            id: 'c0',
+            children: [{ id: 't1', type: 'text', options: { left: 0, top: 0, width: 10, height: 5 } }],
+          }] }],
+        },
+      }],
+    } as unknown as TemplateData)
+    const textPath = parsePath('tb/cell:0:0/children:t1')
+    expect(elementPathKey(store.nearestTableCellPath(textPath)!)).toBe('tb/cell:0:0')
+    store.setNestedSelection(textPath)
+    expect(store.tableSelection).toBeNull()
+    expect(elementPathKey(store.selectedTableCellPath()!)).toBe('tb/cell:0:0')
+    store.setNestedSelection(null)
+    expect(store.selectedTableCellPath()).toBeNull()
+    expect(store.nearestTableCellPath({ rootId: 'tb', steps: [] })).toBeNull()
+  })
 })

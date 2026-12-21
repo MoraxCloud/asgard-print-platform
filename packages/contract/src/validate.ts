@@ -339,10 +339,10 @@ function validateContainerSemantics(template: TemplateInput, issues: OptionIssue
     } else if (!canPlaceContainerChild(host, type, ancestors)) {
       const code = type === 'div' ? 'div.depth-exceeded' : 'cell.depth-exceeded'
       const ancestorDivCount = ancestors.filter(t => t === 'div').length
-      // 表格单元格内的第 2 层 div 是存量结构：继续可用，只提示收敛，不阻断加载与出纸
+      // 表格单元格内的第 3 层及更深 div 是存量结构：继续可用，只提示收敛，不阻断加载与出纸
       const legacyTableCellDiv = type === 'div'
         && ancestors.includes('table')
-        && ancestorDivCount === MAX_TABLE_CELL_DIV_DEPTH
+        && ancestorDivCount >= MAX_TABLE_CELL_DIV_DEPTH
       issues.push({
         path: label,
         message: legacyTableCellDiv

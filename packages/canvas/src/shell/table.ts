@@ -53,6 +53,8 @@ import type { DesignerStore } from '../core/store'
 import { resolveInheritedNestedBox, resolveTableCellPadding } from '../core/nested-box'
 import { SVG_NS_CONST, h } from '../core/h'
 import type { El } from '../core/h'
+import { cellLayoutRejectionReason } from './scope-reasons'
+import { nextMenuFocusIndex } from './menu-nav'
 
 export interface TableFire { (action: string, arg?: unknown): void }
 
@@ -597,7 +599,7 @@ function openCellMenu(ctx: TableCtx, r: number, c: number, ev: MouseEvent) {
   // 未选中时先单选本表格（与单元格双击同口径）：右键单元格不应静默无反应，
   // 且此处已 stopPropagation，元素右键菜单也不会代答
   if (!ctx.isSelected) ctx.store.selectOne(ctx.el.id)
-  const s = ctx.selection
+  const s = ctx.store.tableSelection
   const inSel = !!s && r >= s.r1 && r <= s.r2 && c >= s.c1 && c <= s.c2
   if (!inSel) applySelection(ctx, { r, c }, { r, c })
   const st = tableState(ctx.store)
@@ -740,13 +742,29 @@ function rowTypeReason(ctx: TableCtx, t: TableRowType): string | null {
 
 function menuItem(label: string, onClick: () => void, opts: {
   disabled?: boolean; title?: string; active?: boolean
+  badge?: string; reason?: string; reasonId?: string; dataset?: Record<string, string>
+  onDisabledClick?: () => void
 } = {}) {
+  const reasonId = opts.reason ? (opts.reasonId ?? `menu-reason-${label.replace(/\s+/g, '-')}`) : undefined
   return h('div', {
     class: `menu-item${opts.disabled ? ' disabled' : ''}${opts.active ? ' active' : ''}`,
     title: opts.title || '',
-    text: label,
-    onClick: () => { if (!opts.disabled) onClick() },
-  })
+    role: 'menuitem',
+    tabindex: '-1',
+    'aria-disabled': opts.disabled ? 'true' : 'false',
+    ...(reasonId ? { 'aria-describedby': reasonId } : {}),
+    dataset: opts.dataset,
+    onClick: () => {
+      if (opts.disabled) { opts.onDisabledClick?.(); return }
+      onClick()
+    },
+  }, [
+    h('span', { class: 'menu-item-main' }, [
+      h('span', { class: 'menu-item-label', text: label }),
+      opts.badge ? h('span', { class: 'menu-item-badge', text: opts.badge }) : '',
+    ].filter(Boolean)),
+    opts.reason ? h('span', { class: 'menu-item-reason', id: reasonId, text: opts.reason }) : '',
+  ].filter(Boolean))
 }
 
 const MENU_DIVIDER = () => h('div', { class: 'menu-divider' })
@@ -768,11 +786,88 @@ export function renderTableContextMenu(
   const currentRowType = selectedRows.length && selectedRows.every(r => r.type === selectedRows[0]!.type)
     ? selectedRows[0]!.type
     : null
-  return h('div', {
+  const cellPath = store.selectedTableCellPath()
+  const multi = !!store.tableSelection
+    && (store.tableSelection.r1 !== store.tableSelection.r2 || store.tableSelection.c1 !== store.tableSelection.c2)
+  const addRejection = cellPath ? store.cellLayoutAddRejection(cellPath) : null
+  const addReasonMsg = multi
+    ? { key: 'canvas.scopeMultiCell' }
+    : !cellPath
+      ? { key: 'canvas.scopeInvalidTarget' }
+      : addRejection
+        ? cellLayoutRejectionReason(addRejection)
+        : null
+  const enterReasonMsg = multi
+    ? { key: 'canvas.scopeMultiCell' }
+    : !cellPath
+      ? { key: 'canvas.scopeInvalidTarget' }
+      : addRejection === 'locked' || addRejection === 'merged'
+        ? cellLayoutRejectionReason(addRejection)
+        : !store.canEnterScope(cellPath)
+          ? { key: 'canvas.scopeInvalidTarget' }
+          : null
+  const addReason = addReasonMsg ? tr(ctx, addReasonMsg.key, addReasonMsg.params) : ''
+  const enterReason = enterReasonMsg ? tr(ctx, enterReasonMsg.key, enterReasonMsg.params) : ''
+  // 菜单靠近视口底部时向上收，并允许内部滚动，保证所有菜单项可达
+  const margin = 8
+  const menuWidth = 280
+  const menuTop = Math.max(margin, Math.min(menu.y, window.innerHeight - 120))
+  const menuLeft = Math.max(margin, Math.min(menu.x, window.innerWidth - menuWidth - margin))
+  const menuMaxHeight = Math.max(120, window.innerHeight - menuTop - margin)
+  const menuEl = h('div', {
     class: 'table-ctx-menu',
-    style: { left: menu.x + 'px', top: menu.y + 'px' },
+    style: {
+      left: `${menuLeft}px`,
+      top: `${menuTop}px`,
+      maxHeight: `${menuMaxHeight}px`,
+      overflowY: 'auto',
+    },
+    role: 'menu',
     onMousedown: (ev: Event) => ev.stopPropagation(),
+    onKeydown: (ev: Event) => {
+      const e = ev as KeyboardEvent
+      const items = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      if (!items.length) return
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+        e.preventDefault()
+        const rootNode = (e.currentTarget as HTMLElement).getRootNode()
+        const active = rootNode instanceof ShadowRoot ? rootNode.activeElement : document.activeElement
+        const current = items.indexOf(active as HTMLElement)
+        items[nextMenuFocusIndex(items.length, current, e.key)]?.focus()
+        return
+      }
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        const rootNode = (e.currentTarget as HTMLElement).getRootNode()
+        const active = rootNode instanceof ShadowRoot ? rootNode.activeElement : document.activeElement
+        ;(active as HTMLElement | null)?.click()
+        return
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        closeMenu(store, fire)
+      }
+    },
   }, [
+    menuItem(tr(ctx, 'propertyPanel.addFirstLayoutContainer'), () => { if (cellPath) fire('cell-add-layout-container', cellPath) }, {
+      disabled: !!addReason,
+      title: addReason,
+      badge: tr(ctx, 'propertyPanel.menuPrimaryTag'),
+      reason: addReason,
+      reasonId: 'cell-menu-add-reason',
+      dataset: { cellMenu: 'add-layout' },
+      onDisabledClick: () => fire('scope-notice', addReasonMsg ?? { key: 'canvas.scopeInvalidTarget' }),
+    }),
+    menuItem(tr(ctx, 'propertyPanel.scopeEnterCell'), () => { if (cellPath) fire('cell-enter-layout', cellPath) }, {
+      disabled: !!enterReason,
+      title: enterReason,
+      badge: tr(ctx, 'propertyPanel.menuSecondaryTag'),
+      reason: enterReason,
+      reasonId: 'cell-menu-enter-reason',
+      dataset: { cellMenu: 'enter-layout' },
+      onDisabledClick: () => fire('scope-notice', enterReasonMsg ?? { key: 'canvas.scopeInvalidTarget' }),
+    }),
+    MENU_DIVIDER(),
     menuItem(tr(ctx, 'table.k467'), () => onMenuAction(ctx, 'insert-row-above')),
     menuItem(tr(ctx, 'table.k468'), () => onMenuAction(ctx, 'insert-row-below')),
     menuItem(tr(ctx, 'table.k469'), () => onMenuAction(ctx, 'delete-row'), { disabled: ctx.rows.length <= 1 }),
@@ -800,7 +895,8 @@ export function renderTableContextMenu(
       title: rowTypeReason(ctx, t.value) || '',
       active: currentRowType === t.value,
     })),
-  ])
+  ]) as El
+  return menuEl
 }
 
 // ─── 列宽拖拽 ───

@@ -48,6 +48,15 @@ export interface ShellState {
   containerPreviewIndex?: Map<string, number>
   /** 作用域编辑态的短暂操作提示（约 2s 自动清除） */
   scopeNotice?: string | null
+  /** 提示条内联动作（如非首次添加内容后的「编辑内容」） */
+  scopeNoticeAction?: ScopeNoticeAction | null
+}
+
+/** 作用域提示条的内联动作按钮。 */
+export interface ScopeNoticeAction {
+  action: string
+  labelKey: string
+  path?: ElementPath
 }
 
 /** 循环预览的「模板（不预览）」标记：与未设置（默认第 1 条）区分，画布据此回退占位文本。 */

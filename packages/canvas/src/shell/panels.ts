@@ -100,17 +100,28 @@ const MATERIAL_GROUP_BY_TYPE: Record<string, string> = {
   cell: 'containers.group',
 }
 
-function materialCard(type: string, label: string, icon: string, translatedLabel?: string) {
+function materialCard(ctx: ShellCtx, type: string, label: string, icon: string, translatedLabel?: string) {
+  const activate = (): void => { ctx.fire('material-activate', { type }) }
   return h('div', {
     // 与 Vue 3 轨 LeftPanel 同构：标签文本较长的素材在两列栅格下独占整行
     class: `material-card${isWideMaterialLabel(translatedLabel ?? label) ? ' material-card--wide' : ''}`,
     draggable: true,
+    role: 'button',
+    tabindex: '0',
+    'aria-label': translatedLabel ?? label,
     dataset: { test: `material-${type}` },
     onDragstart: (ev: Event) => {
       const dt = (ev as DragEvent).dataTransfer
       dt?.setData('elementType', type)
       // 宽效果集，理由同 canvas LeftPanel：收窄会让 macOS 的 ⌘ 重算落到允许集外被会话拒绝
       if (dt) dt.effectAllowed = 'all'
+    },
+    onClick: activate,
+    onKeydown: (ev: Event) => {
+      const e = ev as KeyboardEvent
+      if (e.key !== 'Enter' && e.key !== ' ') return
+      e.preventDefault()
+      activate()
     },
   }, [
     h('span', { class: 'material-icon', 'data-icon': icon, html: iconMarkup(icon, 14) }),
@@ -135,7 +146,7 @@ function elementsPane(ctx: ShellCtx): unknown[] {
     const labelKey = ELEMENT_LABEL_KEYS[item.type]
     const candidate = labelKey ? tr(ctx, labelKey) : undefined
     const translated = candidate && candidate !== labelKey ? candidate : undefined
-    cards.push(materialCard(item.type, item.label, item.icon, translated))
+    cards.push(materialCard(ctx, item.type, item.label, item.icon, translated))
   }
   return [h('div', { class: 'panel-title', text: tr(ctx, 'panels.k146') }), ...cards]
 }
@@ -214,9 +225,13 @@ function fieldsPane(ctx: ShellCtx) {
 }
 
 /** 元素类型名：按当前实例语言取译文，不混入图层自定义 title。 */
+export function elementTypeLabel(ctx: ShellCtx, type: string): string {
+  const key = ELEMENT_LABEL_KEYS[type]
+  return key ? tr(ctx, key) : type
+}
+
 export function layerTypeLabel(layer: RuntimeElement, ctx: ShellCtx): string {
-  const key = ELEMENT_LABEL_KEYS[layer.printElementType.type]
-  return key ? tr(ctx, key) : (layer.printElementType.title || layer.printElementType.type)
+  return elementTypeLabel(ctx, layer.printElementType.type)
 }
 
 /** 图层名：自定义 title 优先；否则回落到类型名。 */
@@ -378,6 +393,33 @@ export function layersPane(ctx: ShellCtx) {
       }
       ctx.fire('scope-open-path', node.path)
     }
+    const editCell = (() => {
+      if (!isCellNode || scope) return null
+      const hit = resolveTableCellPath({ elements: s.templateData.elements as RuntimeElement[] }, node.path)
+      const reasonKey = hit?.table.options.locked
+        ? 'canvas.scopeLockedCell'
+        : hit?.cell.merged
+          ? 'canvas.scopeMergedCell'
+          : ''
+      const reason = reasonKey ? tr(ctx, reasonKey) : ''
+      const actionTitle = reason || tr(ctx, 'panels.editCellLayoutAria', {
+        row: cellPos ? cellPos.row + 1 : 1,
+        col: cellPos ? cellPos.column + 1 : 1,
+      })
+      return h('button', {
+        type: 'button',
+        class: 'layer-edit-cell',
+        dataset: { layerEditCell: '' },
+        'aria-disabled': reasonKey ? 'true' : 'false',
+        'aria-label': actionTitle,
+        title: actionTitle,
+        onClick: (ev: Event) => {
+          ev.stopPropagation()
+          if (reasonKey) { ctx.fire('scope-notice', { key: reasonKey }); return }
+          ctx.fire('cell-enter-layout', node.path)
+        },
+      }, [tr(ctx, 'panels.editCellLayout')])
+    })()
     const row = h('div', {
       class: `layer-item${depth > 0 ? ' layer-child' : ''}${isActive ? ' active' : ''}${isCellNode ? ' layer-cell-node' : ''}${isScopeNode ? ' layer-scope-node' : ''}${isScopeLocked ? ' layer-locked' : ''}`,
       style: depth > 0 ? { paddingLeft: `${8 + depth * 14}px` } : {},
@@ -396,8 +438,7 @@ export function layersPane(ctx: ShellCtx) {
         else s.setNestedSelection(node.path)
       },
       onDblclick: scope ? scopeDblclick : undefined,
-    }, [
-      expandable
+    }, [      expandable
         ? h('button', {
           type: 'button', class: 'layer-expand-btn',
           title: isExpanded ? tr(ctx, 'panels.collapseLayer') : tr(ctx, 'panels.expandLayer'),
@@ -436,6 +477,7 @@ export function layersPane(ctx: ShellCtx) {
         },
       }) : '',
       isActive && st.copiedLayerKey === key ? h('span', { class: 'copy-hint', text: tr(ctx, 'panels.k151') }) : '',
+      editCell,
     ].filter(Boolean))
     return isExpanded
       ? [row, ...node.children.flatMap(child => renderNode(child, depth + 1))]
@@ -557,5 +599,20 @@ export function renderStatusBar(ctx: ShellCtx) {
     }),
     h('span', { class: 'status-item status-version', text: `v${CANVAS_VERSION}` }),
     h('span', { class: 'status-item status-paper', text: paper }),
+    ctx.scopePath
+      ? h('span', {
+          class: 'status-item status-scope',
+          dataset: { statusScope: '' },
+          text: tr(ctx, 'canvas.scopeStatus', { path: scopePathLabel(ctx, ctx.scopePath) }),
+        })
+      : '',
+    ctx.scopeNotice
+      ? h('span', {
+          class: 'status-item status-scope-notice',
+          dataset: { statusScopeNotice: '' },
+          role: 'status',
+          text: ctx.scopeNotice,
+        })
+      : '',
   ])
 }

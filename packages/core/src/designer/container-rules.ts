@@ -16,10 +16,10 @@ export type ContainerHost = 'tableCell' | 'div' | 'cell'
 /** div 祖先链上限：最多 2 层 div */
 export const MAX_DIV_DEPTH = 2
 /**
- * 表格单元格内 div 的层数上限：新建/拖入只允许 1 层。
- * 存量模板可能已有 2 层，contract 校验对此只报 warning，不阻断加载与出纸。
+ * 表格单元格内 div 的层数上限：与 MAX_DIV_DEPTH 对齐，允许 2 层（单元格 → div(1) → div(2)）。
+ * 更深的结构视为存量模板，contract 校验只报 warning，不阻断加载与出纸。
  */
-export const MAX_TABLE_CELL_DIV_DEPTH = 1
+export const MAX_TABLE_CELL_DIV_DEPTH = 2
 /** cell 祖先链上限：cell 内不允许再嵌 cell（链上最多 1 个 cell） */
 export const MAX_CELL_DEPTH = 1
 /** Schema 静态递归深度上限：精确覆盖最深合法路径 tableCell → div(1) → div(2) → cell(3) → leaf(4) */
@@ -42,7 +42,7 @@ export function divDepthExceeded(ancestorDivCount: number): boolean {
   return ancestorDivCount >= MAX_DIV_DEPTH
 }
 
-/** 表格单元格内 div 嵌套深度判定：已有 1 个 div 时不再允许新建子 div。 */
+/** 表格单元格内 div 嵌套深度判定：已有 2 个 div 时不再允许新建子 div（与 divDepthExceeded 等价）。 */
 export function tableCellDivDepthExceeded(ancestorDivCount: number): boolean {
   return ancestorDivCount >= MAX_TABLE_CELL_DIV_DEPTH
 }
@@ -52,21 +52,40 @@ export function cellDepthExceeded(ancestorCellCount: number): boolean {
   return ancestorCellCount >= MAX_CELL_DEPTH
 }
 
+export type ContainerChildRejection =
+  | 'type-not-allowed'
+  | 'table-cell-div-limit'
+  | 'div-depth-limit'
+  | 'cell-depth-limit'
+
+/**
+ * 容器子级拒绝原因：类型白名单 → 表格单元格内 div 上限 → div 通用上限 → cell 上限。
+ * `canPlaceContainerChild` 只判断是否为 null，UI 用具体原因给出可读提示。
+ */
+export function containerChildRejection(
+  host: ContainerHost,
+  childType: string,
+  ancestorContainerTypes: readonly string[],
+): ContainerChildRejection | null {
+  if (!getAllowedChildTypes(host).includes(childType)) return 'type-not-allowed'
+  if (childType === 'div') {
+    const ancestorDivCount = ancestorContainerTypes.filter((t) => t === 'div').length
+    if (ancestorContainerTypes.includes('table') && tableCellDivDepthExceeded(ancestorDivCount)) {
+      return 'table-cell-div-limit'
+    }
+    if (divDepthExceeded(ancestorDivCount)) return 'div-depth-limit'
+  }
+  if (childType === 'cell') {
+    const ancestorCellCount = ancestorContainerTypes.filter((t) => t === 'cell').length
+    if (cellDepthExceeded(ancestorCellCount)) return 'cell-depth-limit'
+  }
+  return null
+}
+
 export function canPlaceContainerChild(
   host: ContainerHost,
   childType: string,
   ancestorContainerTypes: readonly string[],
 ): boolean {
-  if (!getAllowedChildTypes(host).includes(childType)) return false
-  if (childType === 'div') {
-    const ancestorDivCount = ancestorContainerTypes.filter((t) => t === 'div').length
-    // 表格单元格内更严：新建只允许 1 层 div（存量 2 层由 contract 降级为 warning）
-    if (ancestorContainerTypes.includes('table') && tableCellDivDepthExceeded(ancestorDivCount)) return false
-    return !divDepthExceeded(ancestorDivCount)
-  }
-  if (childType === 'cell') {
-    const ancestorCellCount = ancestorContainerTypes.filter((t) => t === 'cell').length
-    return !cellDepthExceeded(ancestorCellCount)
-  }
-  return true
+  return containerChildRejection(host, childType, ancestorContainerTypes) === null
 }

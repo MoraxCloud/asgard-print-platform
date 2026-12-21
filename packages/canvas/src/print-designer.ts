@@ -36,7 +36,7 @@ import {
   t as globalT, subscribe as subscribeI18n,
 } from '@worm-print-platform/core/i18n'
 import type { CustomLocaleMessages } from '@worm-print-platform/core/i18n'
-import type { AlignLine, ElementOptions, ElementType, MultiPageTemplateData, ResizePoint, RuntimeElement, TableRow, TemplateData, UploadDesignBackgroundFn, UploadImageFn, ZoneRectPt } from '@worm-print-platform/core/designer'
+import type { AlignLine, ElementOptions, ElementType, MultiPageTemplateData, PrintBusinessField, ResizePoint, RuntimeElement, TableRow, TemplateData, UploadDesignBackgroundFn, UploadImageFn, ZoneRectPt } from '@worm-print-platform/core/designer'
 import type { ElementPath, FontIssue, PrintFontDeclaration } from '@worm-print-platform/core'
 import { clear, h, render } from './core/h'
 import { captureFocus, restoreFocus } from './core/focus-restore'
@@ -58,8 +58,9 @@ import { positionLabel } from './shell/elements'
 import type { CanvasUI } from './shell/canvas'
 import { renderFormatBar } from './shell/format-bar'
 import { syncScopeCompactFlags } from './shell/scope-stage'
+import { scopeAddRejectionReason, cellLayoutRejectionReason, scopeActionRejectionReason } from './shell/scope-reasons'
 import { hydrateCodes } from './shell/code'
-import { renderLeftPanel, renderPageTabs, renderStatusBar } from './shell/panels'
+import { renderLeftPanel, renderPageTabs, renderStatusBar, elementTypeLabel } from './shell/panels'
 import { renderPropertyPanel } from './shell/property-panel'
 import { disposeAllElementUI } from './shell/plugin-ui'
 import { abortTableColResize, renderTableContextMenu } from './shell/table'
@@ -73,7 +74,7 @@ import { writeBindingValue } from './shell/binding'
 import { renderToolbar } from './shell/toolbar'
 import { applyToolbarOverflow } from './shell/toolbar-overflow'
 import { withRenderTranslator } from './shell/controls'
-import type { ShellCtx, ShellState } from './shell/controls'
+import type { ScopeNoticeAction, ShellCtx, ShellState } from './shell/controls'
 import { drawRuler } from './shell/ruler'
 import type { RulerGeom } from './shell/ruler'
 import designerCss from './styles/designer.css?inline'
@@ -288,6 +289,8 @@ export class PrintDesignerElement extends HTMLElement {
   private paneScroll = new Map<string, number>()
   private marquee = { visible: false, x: 0, y: 0, w: 0, h: 0 }
   private menu = { visible: false, x: 0, y: 0, flipX: 0, flipY: 0, targetId: null as string | null }
+  /** 作用域本层右键菜单：与整页通用菜单分离，只含当前层直接子节点动作 */
+  private scopeMenu = { visible: false, x: 0, y: 0, flipX: 0, flipY: 0, path: null as ElementPath | null }
   private guidePreview: { type: 'vertical' | 'horizontal'; position: number } | null = null
   private zoneResizing: 'header' | 'footer' | null = null
   /** 表格右键菜单状态：由 shell/table.ts 读写，每帧随 renderTableContextMenu 一起出图 */
@@ -857,7 +860,7 @@ export class PrintDesignerElement extends HTMLElement {
   // ─── 表达式编辑器 ───
   // Vue 3 轨用 v-model 控制弹窗显隐；这里按 target 对象身份挂载/卸载：
   // 外壳重绘不清空 root 上的遮罩节点，避免打字过程中被 repaint 打断而丢光标。
-  private openExpression(target: ExpressionEditorTarget, onApply?: ExpressionEditorOptions['onApply']) {
+  private openExpression(target: ExpressionEditorTarget & { writePath?: ElementPath }, onApply?: ExpressionEditorOptions['onApply']) {
     this.exprTarget = target
     this.exprApply = onApply
     this.syncExpression()
@@ -926,10 +929,10 @@ export class PrintDesignerElement extends HTMLElement {
   }
 
   /** 回写：targetPath 为 options.<字段>（含 tableRows[r].cells[c] 下标形）/ watermark.content */
-  private applyExpression(target: ExpressionEditorTarget, next: { formatter?: string; binding?: string; title?: string }) {
+  private applyExpression(target: ExpressionEditorTarget & { writePath?: ElementPath }, next: { formatter?: string; binding?: string; title?: string }) {
     const path = target.targetPath
-    // 嵌套选中元素按路径写回；否则顶层 updateElement 按 id 找不到目标
-    const nestedPath = this.store.nestedSelection
+    // 嵌套选中元素按路径写回；单叶子捷径用显式 writePath，不依赖当前选中/作用域。
+    const nestedPath = target.writePath ?? this.store.nestedSelection
     const nestedEl = nestedPath ? this.store.resolvePath(nestedPath)?.element : undefined
     const targetEl = nestedPath && nestedEl?.id === target.elementId
       ? nestedEl
@@ -1011,6 +1014,47 @@ export class PrintDesignerElement extends HTMLElement {
     })
   }
 
+  /** 打开指定叶子的表达式：显式 writePath 写回，不切换作用域与当前选中。 */
+  private openLeafExpression(path: ElementPath): void {
+    const s = this.store
+    const leaf = s.resolvePath(path)?.element
+    if (!leaf) {
+      this.showScopeNotice(this.scopeMessage('canvas.scopeInvalidTarget'))
+      return
+    }
+    // 自身或任一祖先锁定都拒绝（区块锁定后其叶子也不得经捷径打开）
+    let cursor: ElementPath = path
+    let rejection = s.scopeActionRejection(path)
+    while (!rejection && cursor.steps.length > 0) {
+      cursor = { rootId: cursor.rootId, steps: cursor.steps.slice(0, -1) }
+      const ancestor = s.resolvePath(cursor)?.element
+      if (ancestor?.options.locked === true) rejection = 'locked'
+    }
+    if (rejection) {
+      const msg = scopeActionRejectionReason(rejection)
+      this.showScopeNotice(this.scopeMessage(msg.key, msg.params))
+      return
+    }
+    const field = getElementDblEditableField(String(leaf.printElementType?.type ?? ''))
+    if (!field) {
+      this.showScopeNotice(this.scopeMessage('canvas.scopeNoExpression'))
+      return
+    }
+    this.openExpression({
+      elementId: leaf.id,
+      targetPath: `options.${field}`,
+      value: String((leaf.options as unknown as Record<string, unknown>)[field] ?? ''),
+      writePath: path,
+    })
+  }
+
+  /** 单叶子「编辑内容」捷径：区块恰好只有 1 个叶子时打开它的表达式，舞台不换层。 */
+  private openSingleLeafExpression(blockPath: ElementPath): void {
+    const kids = this.store.scopeDirectChildPaths(blockPath)
+    if (kids.length !== 1) return
+    this.openLeafExpression(kids[0]!)
+  }
+
   /**
    * 画布双击单元格：含嵌套子元素时进入该格的就地编辑作用域（格内子元素可选择、拖动、缩放、下钻）；
    * 普通单元格（无嵌套子元素）没有可就地编辑的对象，顶层表格保持「双击编辑该格表达式」的旧语义。
@@ -1020,8 +1064,8 @@ export class PrintDesignerElement extends HTMLElement {
       .find(item => item.element.id === arg.elementId)
     if (!hit) return
     if (hit.element.options.locked) {
-      this.dispatchCellDblclick(arg)
       this.store.selectOne(hit.element.id)
+      this.showScopeNotice(this.scopeMessage('canvas.scopeLockedCell'))
       return
     }
     const rows = hit.element.options.tableRows ?? []
@@ -1133,6 +1177,7 @@ export class PrintDesignerElement extends HTMLElement {
       geom: this.geom,
       marquee: this.marquee,
       contextMenu: this.menu,
+      scopeMenu: this.scopeMenu,
       guidePreview: this.guidePreview,
       zoneResizing: this.zoneResizing,
       scrollX: this.scrollPos.x,
@@ -1142,6 +1187,7 @@ export class PrintDesignerElement extends HTMLElement {
       drillPath: this.drillPath,
       scopeScale: Math.round(this.scopeFitScale * 100),
       scopeNotice: this.state.scopeNotice ?? null,
+      scopeNoticeAction: this.state.scopeNoticeAction ?? null,
     }
   }
 
@@ -1213,6 +1259,15 @@ export class PrintDesignerElement extends HTMLElement {
     // 表格右键菜单每帧出图（不可见时返回 ''，但会登记状态引用供 table.ts 改写）
     const tableMenuNode = renderTableContextMenu(this.store, (a, b) => this.fire(a, b), this.tableMenu)
     if (tableMenuNode) render(tableMenuNode, shell)
+    // 菜单打开后把焦点放到首项：菜单每帧重建，只有焦点不在菜单内时才重新聚焦
+    const focusMenu = (selector: string): void => {
+      const menuNode = shell.querySelector<HTMLElement>(selector)
+      if (!menuNode || menuNode.contains(this.root.activeElement)) return
+      menuNode.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+    }
+    if (this.menu.visible) focusMenu('.context-menu')
+    if (this.scopeMenu.visible) focusMenu('.scope-context-menu')
+    if (this.tableMenu.visible) focusMenu('.table-ctx-menu')
     hydrateCodes(this.root, this.store.elements, this.designData)
     // 属性台搜索：门控在分组构建时已生效，这里再重放一次，覆盖重绘与输入两条路径
     applyPropertySearch(this.root, this.state.propSearch)
@@ -1450,8 +1505,15 @@ export class PrintDesignerElement extends HTMLElement {
       case 'paste-at': if (inScope ? scopeChild : true) s.paste(); break
       case 'duplicate': if (!inScope || scopeChild) s.duplicateSelected(); break
       case 'delete':
-        if (inScope) { if (scopeChild) s.deleteSelected() }
-        else s.deleteSelected()
+        if (inScope) {
+          if (scopeChild) {
+            const result = s.deleteDirectChild(scopeChild)
+            if (!result.ok) {
+              const msg = scopeActionRejectionReason(result.reason ?? 'invalid-path')
+              this.showScopeNotice(this.scopeMessage(msg.key, msg.params))
+            } else this.focusScopeToolbar()
+          }
+        } else s.deleteSelected()
         break
       case 'delete-page':
         if (inScope) this.showScopeNotice(this.scopeMessage('canvas.scopeNoticePageBlocked'))
@@ -1637,8 +1699,9 @@ export class PrintDesignerElement extends HTMLElement {
         const a = arg as { event: MouseEvent; id: string; path: ElementPath; pathKey?: string; locked?: boolean }
         const scope = this.drillPath
         if (!scope || !isDirectChildElementPath(scope, a.path)) break
+        // 右键先选中该直接子节点（锁定的也选中以便查看），再打开只含本层动作的菜单
         this.store.setNestedSelection(a.path)
-        this.openMenu(a.event, null)
+        this.openScopeMenu(a.event, a.path)
         break
       }
       case 'table-cell-mousedown': {
@@ -1701,9 +1764,16 @@ export class PrintDesignerElement extends HTMLElement {
         // 嵌套图层行：单击只选中当前行，双击可进入的容器/单元格才进入作用域
         const last = a.path.steps[a.path.steps.length - 1]
         const container = last?.relation === 'cell' || a.elementType === 'div' || a.elementType === 'cell'
-        if (container && s.canEnterScope(a.path)
-          && this.isDoubleTap(`layer-path:${elementPathKey(a.path)}`, ev)) {
-          this.openDrillPath(a.path)
+        if (container && this.isDoubleTap(`layer-path:${elementPathKey(a.path)}`, ev)) {
+          if (s.canEnterScope(a.path)) {
+            this.openDrillPath(a.path)
+            break
+          }
+          const cellReject = last?.relation === 'cell' ? s.cellLayoutAddRejection(a.path) : null
+          const reason = cellReject
+            ? cellLayoutRejectionReason(cellReject)
+            : { key: 'canvas.scopeInvalidTarget' }
+          this.showScopeNotice(this.scopeMessage(reason.key, reason.params))
           break
         }
         s.setNestedSelection(a.path)
@@ -1754,9 +1824,105 @@ export class PrintDesignerElement extends HTMLElement {
         }
         break
       }
-      case 'scope-notice':
-        this.showScopeNotice(this.scopeMessage(String(arg ?? 'canvas.scopeNoticeCrossLayer')))
+      case 'cell-add-layout-container': {
+        const path = arg as ElementPath
+        const before = s.scopeDirectChildren(path).length
+        const rejection = s.cellLayoutAddRejection(path)
+        if (rejection) {
+          const msg = cellLayoutRejectionReason(rejection)
+          this.showScopeNotice(this.scopeMessage(msg.key, msg.params))
+          break
+        }
+        const added = s.addLayoutContainerToCell(path)
+        if (!added) {
+          this.showScopeNotice(this.scopeMessage('canvas.scopeInvalidTarget'))
+          break
+        }
+        let text = this.scopeMessage('canvas.scopeAddedLayout')
+        if (before > 0) text += ` ${this.scopeMessage('canvas.scopeKeepSiblings', { count: before })}`
+        this.showScopeNotice(text)
         break
+      }
+      case 'cell-enter-layout': {
+        const path = arg as ElementPath
+        if (!s.canEnterScope(path)) {
+          const rejection = s.cellLayoutAddRejection(path)
+          const msg = rejection === 'locked' || rejection === 'merged'
+            ? cellLayoutRejectionReason(rejection)
+            : { key: 'canvas.scopeInvalidTarget' }
+          this.showScopeNotice(this.scopeMessage(msg.key, msg.params))
+          break
+        }
+        this.openDrillPath(path)
+        break
+      }
+      case 'material-activate': {
+        const type = (arg as { type?: string } | undefined)?.type
+        if (!type) break
+        if (this.drillPath) { this.fire('scope-quick-add', { type }); break }
+        const cellPath = this.store.selectedTableCellPath()
+        if (!cellPath) { this.fire('scope-notice', { key: 'canvas.stepsSelectFirst' }); break }
+        if (type === 'div') this.fire('cell-add-layout-container', cellPath)
+        break
+      }
+      case 'scope-notice': {
+        const raw = arg
+        const msg = typeof raw === 'string'
+          ? { key: raw }
+          : raw && typeof raw === 'object' && 'key' in raw
+            ? raw as { key: string; params?: Record<string, string | number> }
+            : { key: 'canvas.scopeNoticeCrossLayer' }
+        this.showScopeNotice(this.scopeMessage(msg.key, msg.params))
+        break
+      }
+      case 'scope-quick-add': {
+        const type = (arg as { type?: string } | undefined)?.type
+        const scope = this.drillPath
+        if (!scope || !type) break
+        this.applyScopeAdd(scope, type)
+        break
+      }
+      case 'scope-add-in-container': {
+        const a = arg as { path?: ElementPath; type?: string }
+        if (!a.path || !a.type) break
+        const result = s.addContentToScope(a.path, a.type, { select: false })
+        if (!result.ok) {
+          const msg = scopeAddRejectionReason(result.rejection, s.scopeHostType(a.path))
+          this.showScopeNotice(this.scopeMessage(msg.key, msg.params))
+          break
+        }
+        s.setNestedSelection(a.path)
+        this.repaint()
+        break
+      }
+      case 'scope-edit-content': this.openSingleLeafExpression(arg as ElementPath); break
+      case 'scope-edit-expression': this.openLeafExpression(arg as ElementPath); break
+      case 'scope-move-child': {
+        const a = arg as { path?: ElementPath; direction?: 1 | -1 }
+        if (!a.path || (a.direction !== 1 && a.direction !== -1)) break
+        if (!s.moveElementAtPath(a.path, a.direction)) {
+          const rejection = s.scopeActionRejection(a.path)
+          const msg = rejection ? scopeActionRejectionReason(rejection) : { key: 'canvas.scopeInvalidTarget' }
+          this.showScopeNotice(this.scopeMessage(msg.key, msg.params))
+        }
+        break
+      }
+      case 'scope-copy-child': {
+        const result = s.duplicateSubtreeAtPath(arg as ElementPath)
+        if (!result.ok) {
+          const msg = scopeActionRejectionReason(result.reason ?? 'invalid-path')
+          this.showScopeNotice(this.scopeMessage(msg.key, msg.params))
+        }
+        break
+      }
+      case 'scope-delete-child': {
+        const result = s.deleteDirectChild(arg as ElementPath)
+        if (!result.ok) {
+          const msg = scopeActionRejectionReason(result.reason ?? 'invalid-path')
+          this.showScopeNotice(this.scopeMessage(msg.key, msg.params))
+        } else this.focusScopeToolbar()
+        break
+      }
       case 'drill-open': {
         const raw = arg as ElementPath | { path: ElementPath | null } | null | undefined
         const path = raw && typeof raw === 'object' && 'path' in raw
@@ -1781,9 +1947,8 @@ export class PrintDesignerElement extends HTMLElement {
     const type = dt?.getData('elementType') as ElementType | ''
     const fieldKey = dt?.getData('fieldKey')
     const pos = this.pointToPaperMm(ev)
-    if (!pos) return
     // 尺寸一律走 core 的分类型默认值（Vue 3 轨 的 addElement 也只传落点），落点归区由 store 负责
-    const point = { x: pos.left, y: pos.top }
+    const point = pos ? { x: pos.left, y: pos.top } : { x: 0, y: 0 }
     // 落点命中最内层带路径的元素：容器/单元格/容器内子元素都可作为嵌套落点；
     // 规则拒绝或不可嵌套时返回 null，回落到页面顶层添加。
     // dragover 已算出流式容器的插入位置时，以它为准（高亮容器 + 插入线所见即所得）。
@@ -1811,7 +1976,39 @@ export class PrintDesignerElement extends HTMLElement {
         }
       }
     }
+    if (this.drillPath) {
+      const scope = this.drillPath
+      // 当前作用域前缀内的命中（自身/直接子节点/更深预览）都视为当前层；只有前缀外或祖先才跨层
+      if (nestedPath && !isElementPathPrefix(scope, nestedPath)) {
+        this.showScopeNotice(this.scopeMessage('canvas.scopeNoticeCrossLayer'))
+        return
+      }
+      if (type) {
+        this.applyScopeAdd(scope, type, { insertIndex, localDropPoint })
+        return
+      }
+      if (fieldKey) {
+        const field = this.store.fields.find(f => f.fieldKey === fieldKey)
+        const asLabel = ev.ctrlKey || ev.metaKey || (ev as DragEvent & { labelIntent?: boolean }).labelIntent === true
+        if (field) this.applyScopeAdd(scope, 'text', { insertIndex, localDropPoint, field, asLabel })
+      }
+      return
+    }
+    if (!pos) return
     if (nestedPath) {
+      if (type === 'div') {
+        const cellPath = this.store.nearestTableCellPath(nestedPath)
+        if (cellPath) {
+          const rejection = this.store.cellLayoutAddRejection(cellPath)
+          if (rejection) {
+            const msg = cellLayoutRejectionReason(rejection)
+            this.showScopeNotice(this.scopeMessage(msg.key, msg.params))
+          } else if (!this.store.addLayoutContainerToCell(cellPath)) {
+            this.showScopeNotice(this.scopeMessage('canvas.scopeInvalidTarget'))
+          }
+          return
+        }
+      }
       if (type) {
         if (this.store.addNestedElement(nestedPath, { type, dropPoint: point, localDropPoint, insertIndex })) return
       } else if (fieldKey) {
@@ -1983,15 +2180,74 @@ export class PrintDesignerElement extends HTMLElement {
     return createTranslator(this.lang, this._messages)(key, params)
   }
 
-  private showScopeNotice(text: string): void {
+  private showScopeNotice(text: string, action?: ScopeNoticeAction): void {
     this.state.scopeNotice = text
+    this.state.scopeNoticeAction = action ?? null
     if (this.scopeNoticeTimer) clearTimeout(this.scopeNoticeTimer)
     this.scopeNoticeTimer = setTimeout(() => {
       this.scopeNoticeTimer = null
       this.state.scopeNotice = null
+      this.state.scopeNoticeAction = null
       this.repaint()
     }, 2000)
     this.repaint()
+  }
+
+  /** 删除后把焦点放回本层工具条首项，避免焦点落进不可交互区域。 */
+  private focusScopeToolbar(): void {
+    requestAnimationFrame(() => {
+      const node = this.root.querySelector<HTMLElement>('.scope-toolbar button, .scope-toolbar summary')
+      node?.focus()
+    })
+  }
+
+  /**
+   * 作用域添加的统一入口：目标解析 + 组合写入 + 首次/后续后处理。
+   * 工具条菜单、属性台、素材点击与素材拖入（type / field）都走这里，保证结果一致。
+   */
+  private applyScopeAdd(
+    scope: ElementPath,
+    type: string,
+    opts: { insertIndex?: number; localDropPoint?: { x: number; y: number }; field?: PrintBusinessField; asLabel?: boolean } = {},
+  ): boolean {
+    const s = this.store
+    const result = s.addContentToScope(scope, type, opts)
+    if (!result.ok) {
+      const msg = scopeAddRejectionReason(result.rejection, s.scopeHostType(scope))
+      this.showScopeNotice(this.scopeMessage(msg.key, msg.params))
+      return false
+    }
+    const typeLabel = elementTypeLabel(this.ctx, type)
+    if (result.mode === 'wrap-block' && result.blockPath) {
+      if (result.first) {
+        // 空容器首次添加：进入新区块，并把叶子设为当前选中（有无表达式都设置）
+        this.openDrillPath(result.blockPath)
+        s.setNestedSelection(result.path)
+        const leaf = s.resolvePath(result.path)?.element
+        const field = leaf ? getElementDblEditableField(String(leaf.printElementType?.type ?? '')) : null
+        if (leaf && field) {
+          this.openExpression({
+            elementId: leaf.id,
+            targetPath: `options.${field}`,
+            value: String((leaf.options as unknown as Record<string, unknown>)[field] ?? ''),
+            writePath: result.path,
+          })
+        }
+      } else {
+        // 非首次：留在本层并选中新区块；唯一叶子支持表达式时提示带内联「编辑内容」
+        const only = s.scopeDirectChildren(result.blockPath)[0]
+        const canEdit = !!only && !!getElementDblEditableField(String(only.printElementType?.type ?? ''))
+        this.showScopeNotice(
+          this.scopeMessage('canvas.scopeAddedContentInNewBlock', { type: typeLabel }),
+          canEdit
+            ? { action: 'scope-edit-content', labelKey: 'canvas.scopeEditContent', path: result.blockPath }
+            : undefined,
+        )
+      }
+    } else {
+      this.showScopeNotice(this.scopeMessage('canvas.scopeAddedChild', { type: typeLabel }))
+    }
+    return true
   }
 
   private clearDragState(): void {
@@ -2000,6 +2256,7 @@ export class PrintDesignerElement extends HTMLElement {
     this.flowDrag = null
     this.marquee = { visible: false, x: 0, y: 0, w: 0, h: 0 }
     this.menu.visible = false
+    this.scopeMenu.visible = false
     this.tableMenu = { visible: false, x: 0, y: 0 }
   }
 
@@ -2051,6 +2308,7 @@ export class PrintDesignerElement extends HTMLElement {
     this.clearDragState()
     if (this.scopeNoticeTimer) { clearTimeout(this.scopeNoticeTimer); this.scopeNoticeTimer = null }
     this.state.scopeNotice = null
+    this.state.scopeNoticeAction = null
     this.store.setNestedSelection(null)
     if (entry) {
       this.scrollPos = { ...entry.scroll }
@@ -2373,6 +2631,21 @@ export class PrintDesignerElement extends HTMLElement {
       const r = node.getBoundingClientRect()
       this.menu.flipX = r.right > window.innerWidth ? window.innerWidth - r.right - 8 : 0
       this.menu.flipY = r.bottom > window.innerHeight ? window.innerHeight - r.bottom - 8 : 0
+      this.paint()
+    })
+  }
+
+  /** 本层右键菜单：定位与翻转同通用菜单，但只作用于当前层直接子节点。 */
+  private openScopeMenu(ev: MouseEvent, path: ElementPath) {
+    this.menu.visible = false
+    this.scopeMenu = { visible: true, x: ev.clientX, y: ev.clientY, flipX: 0, flipY: 0, path }
+    this.repaint()
+    requestAnimationFrame(() => {
+      const node = this.root.querySelector<HTMLElement>('.scope-context-menu')
+      if (!node) return
+      const r = node.getBoundingClientRect()
+      this.scopeMenu.flipX = r.right > window.innerWidth ? window.innerWidth - r.right - 8 : 0
+      this.scopeMenu.flipY = r.bottom > window.innerHeight ? window.innerHeight - r.bottom - 8 : 0
       this.paint()
     })
   }
@@ -3389,6 +3662,11 @@ export class PrintDesignerElement extends HTMLElement {
     if (e.key.startsWith('Arrow')) {
       e.preventDefault()
       if (!nested) return
+      const target = s.resolvePath(nested)?.element
+      if (target?.options.locked) {
+        this.showScopeNotice(this.scopeMessage('canvas.scopeLockedChild'))
+        return
+      }
       if (e.altKey || (e.ctrlKey && e.shiftKey)) {
         const step = e.altKey && e.shiftKey ? 10 : e.ctrlKey && e.shiftKey ? 0.5 : 1
         const dw = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
@@ -3408,7 +3686,11 @@ export class PrintDesignerElement extends HTMLElement {
         if (e.key === 'Backspace') this.goUpDrill()
         return
       }
-      s.deleteSelected()
+      const result = s.deleteDirectChild(nested)
+      if (!result.ok) {
+        const msg = scopeActionRejectionReason(result.reason ?? 'invalid-path')
+        this.showScopeNotice(this.scopeMessage(msg.key, msg.params))
+      } else this.focusScopeToolbar()
       return
     }
     if (!(e.ctrlKey || e.metaKey)) return

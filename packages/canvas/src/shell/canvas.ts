@@ -12,6 +12,7 @@ import { positionLabel, renderDesignElement } from './elements'
 import type { ShellCtx } from './controls'
 import type { RulerGeom } from './ruler'
 import { renderScopeStage } from './scope-stage'
+import { nextMenuFocusIndex } from './menu-nav'
 
 export interface CanvasUI {
   geom: RulerGeom
@@ -30,6 +31,10 @@ export interface CanvasUI {
   scopeScale?: number
   /** 作用域编辑态的短暂操作提示 */
   scopeNotice?: string | null
+  /** 提示条内联动作（非首次添加内容后的「编辑内容」） */
+  scopeNoticeAction?: import('./controls').ScopeNoticeAction | null
+  /** 作用域本层右键菜单（点选直接子节点后打开） */
+  scopeMenu?: { visible: boolean; x: number; y: number; flipX: number; flipY: number; path: ElementPath | null } | null
 }
 
 /** 三区矩形（mm，纸面坐标系）：上边距→页眉→内容→页脚→下边距（同 CanvasPaper.zoneRectsMM） */
@@ -265,7 +270,20 @@ function syncDropIndicator(e: DragEvent, ctx: ShellCtx): void {
 export function renderCanvasArea(ctx: ShellCtx, ui: CanvasUI) {
   const stage = renderScopeStage(ctx, ui)
   if (stage) {
-    return h('div', { class: 'canvas-area is-scope-stage', dataset: { test: 'canvas-area' } }, [stage as never])
+    return h('div', {
+      class: 'canvas-area is-scope-stage',
+      dataset: { test: 'canvas-area' },
+      onDragover: (ev: Event) => {
+        const e = ev as DragEvent
+        e.preventDefault()
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
+      },
+      onDrop: (ev: Event) => {
+        const e = ev as DragEvent
+        e.preventDefault()
+        ctx.fire('drop', e)
+      },
+    }, [stage as never])
   }
   const s = ctx.store
   const t = s.templateData
@@ -385,9 +403,35 @@ export function renderCanvasArea(ctx: ShellCtx, ui: CanvasUI) {
 
   if (ui.contextMenu.visible) {
     const menu = ui.contextMenu
-    nodes.push(h('div', {
+    const menuNode = h('div', {
       class: 'context-menu',
+      role: 'menu',
       style: { left: `${ui.contextMenu.x + ui.contextMenu.flipX}px`, top: `${ui.contextMenu.y + ui.contextMenu.flipY}px` },
+      onKeydown: (ev: Event) => {
+        const e = ev as KeyboardEvent
+        const items = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="menuitem"]')]
+        if (!items.length) return
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+          e.preventDefault()
+          const rootNode = (e.currentTarget as HTMLElement).getRootNode()
+          const active = rootNode instanceof ShadowRoot ? rootNode.activeElement : document.activeElement
+          const current = items.indexOf(active as HTMLElement)
+          items[nextMenuFocusIndex(items.length, current, e.key)]?.focus()
+          return
+        }
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          const rootNode = (e.currentTarget as HTMLElement).getRootNode()
+          const active = rootNode instanceof ShadowRoot ? rootNode.activeElement : document.activeElement
+          ;(active as HTMLElement | null)?.click()
+          return
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          menu.visible = false
+          ctx.repaint()
+        }
+      },
     }, ui.contextMenu.targetId
       ? [
         menuItem(ctx, menu, tr(ctx, 'canvas.k16'), 'copy'),
@@ -404,13 +448,13 @@ export function renderCanvasArea(ctx: ShellCtx, ui: CanvasUI) {
         menuItem(ctx, menu, tr(ctx, 'canvas.k24'), 'paste-at', !s.hasClipboard),
         menuItem(ctx, menu, tr(ctx, 'canvas.k25'), 'select-all'),
         menuItem(ctx, menu, tr(ctx, 'canvas.k26'), 'clear-selection'),
-      ]))
+      ])
+    nodes.push(menuNode)
   }
 
   return h('div', {
     class: 'canvas-area',
-    dataset: { test: 'canvas-area' },
-    onDragover: (ev: Event) => {
+    dataset: { test: 'canvas-area' },    onDragover: (ev: Event) => {
       const e = ev as DragEvent
       e.preventDefault()
       // 显式钉死 copy：不写时 Windows Chromium 会按原生修饰键重算效果，按住 Ctrl 拖动
@@ -456,6 +500,9 @@ function menuItem(ctx: ShellCtx, menu: CanvasUI['contextMenu'], label: string, a
   return h('div', {
     class: `context-menu-item${disabled ? ' disabled' : ''}`,
     text: label,
+    role: 'menuitem',
+    tabindex: '-1',
+    'aria-disabled': disabled ? 'true' : 'false',
     // 与 Vue 3 轨的 emitAction 同口径：点击一律先收起菜单，再按守卫决定是否派发
     // （Vue 3 轨 的置灰「粘贴」也收起，只是 handlePaste 里 if (hasClipboard) 拦住派发）
     onClick: () => {

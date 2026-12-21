@@ -19,7 +19,7 @@ import {
 } from './nested-box'
 
 import { t } from '@worm-print-platform/core/i18n'
-import { resolveElementAutoWidthMm, resolveElementPath, resolveTableCellPath, resolveContainerPadding, stripRuntimeOptionFields, canPlaceContainerChild, elementPathKey, getAncestorContainerTypes, isElementPathPrefix, isStructureOptionField, resolveScopeDirectChildren, resolveScopeTarget, mmToPixels, type ContainerHost, type ElementPath } from '@worm-print-platform/core'
+import { resolveElementAutoWidthMm, resolveElementPath, resolveTableCellPath, resolveContainerPadding, stripRuntimeOptionFields, canPlaceContainerChild, containerChildRejection, elementPathKey, getAncestorContainerTypes, isElementPathPrefix, isStructureOptionField, resolveScopeDirectChildren, resolveScopeTarget, mmToPixels, appendChildElementPath, CONTAINER_LEAF_TYPES, type ContainerChildRejection, type ContainerHost, type ElementPath } from '@worm-print-platform/core'
 
 /** 自动宽度投影（§5.3）：autoWidth 且内容非空时按 Core 结算写回 options.width；空内容/非自动跳过。 */
 function projectAutoWidth(el: RuntimeElement): void {
@@ -84,6 +84,31 @@ export interface ScopeLayoutInfo {
   canResizeWidth: boolean
   canResizeHeight: boolean
 }
+
+/** 单元格首层布局容器创建被拒绝的原因。 */
+export type CellLayoutRejection = 'invalid-path' | 'locked' | 'merged' | 'has-div'
+
+/** 当前作用域新增子元素被拒绝的原因。 */
+export type ScopeAddRejection = 'invalid-scope' | 'locked' | 'merged' | 'has-div' | ContainerChildRejection
+
+/** 作用域动作（删除/移动/复制/属性写入）被拒绝的原因。 */
+export type ScopeActionRejection = 'invalid-path' | 'locked' | 'merged'
+
+/** 目标解析结果：实际写入层与模式（直接写入 / 自动补区块）。 */
+export interface ScopeAddTarget {
+  path: ElementPath
+  mode: 'direct' | 'wrap-block'
+}
+
+export interface ScopeAddResolution {
+  target?: ScopeAddTarget
+  rejection?: ScopeAddRejection
+}
+
+/** 组合添加结果：wrap-block 时同时返回新区块与叶子路径，first 表示添加前容器为空。 */
+export type ScopeAddResult =
+  | { ok: true; mode: 'direct' | 'wrap-block'; path: ElementPath; blockPath?: ElementPath; first?: boolean }
+  | { ok: false; rejection: ScopeAddRejection }
 
 interface HistorySnapshot {
   pages: TemplateData[]
@@ -402,6 +427,13 @@ export class DesignerStore {
   updateElementAtPath(path: ElementPath, patch: Partial<RuntimeElement['options']>, record = true): boolean {
     const resolved = this.resolvePath(path)
     if (!resolved) return false
+    // 锁定/合并目标在 store 层统一拒绝，UI 只负责展示原因；仅放行唯一的解锁写入
+    const lock = this.pathLockRejection(path)
+    if (lock) {
+      const keys = Object.keys(patch)
+      const unlockOnly = keys.length === 1 && keys[0] === 'locked' && patch.locked === false
+      if (!unlockOnly || lock === 'invalid-path' || lock === 'merged') return false
+    }
     // R9 结构字段守卫：children / tableRows 只能走结构编辑入口，禁止属性写入整块覆盖
     if (Object.keys(patch).some(isStructureOptionField)) return false
     if (record) this.recordHistory()
@@ -428,6 +460,7 @@ export class DesignerStore {
     if (!cellScope && !resolved) return null
     let host: ContainerHost = cellScope ? 'tableCell' : 'cell'
     let containerType: 'div' | 'cell' | null = null
+    let flowHost = false
     let list: unknown[] | null = null
     let listOwner: { children?: unknown[] } | Record<string, unknown> | null = null
     let cellRect: { width: number; height: number } | null = null
@@ -460,10 +493,16 @@ export class DesignerStore {
       const opts = container.options as unknown as Record<string, unknown>
       listOwner = opts
       list = Array.isArray(opts.children) ? opts.children as unknown[] : null
+      // 有效内容盒：首层布局容器 width/height 为 0 继承时必须按父内容盒计算，不能拿模型 0 当盒子
+      const containerPath: ElementPath = isTargetContainer
+        ? path
+        : { rootId: path.rootId, steps: path.steps.slice(0, -1) }
+      const contentBox = this.scopeContentBox(containerPath)
       containerBox = {
-        width: typeof opts.width === 'number' && Number.isFinite(opts.width) ? opts.width : 0,
-        height: typeof opts.height === 'number' && Number.isFinite(opts.height) ? opts.height : 0,
+        width: contentBox?.width ?? 0,
+        height: contentBox?.height ?? 0,
       }
+      flowHost = cType === 'div' || opts.childLayout === 'flow'
       if (target !== container) {
         dropOffset = {
           left: typeof target.options.left === 'number' ? target.options.left : 0,
@@ -490,27 +529,30 @@ export class DesignerStore {
       if (cellRect.width > 0) el.options.width = Math.min(el.options.width ?? 0, cellRect.width)
       if (cellRect.height > 0) el.options.height = Math.min(el.options.height ?? 0, cellRect.height)
     }
-    const local = input.localDropPoint
-    if (local) {
-      const elWidth = typeof el.options.width === 'number' && Number.isFinite(el.options.width) ? el.options.width : 0
-      const elHeight = typeof el.options.height === 'number' && Number.isFinite(el.options.height) ? el.options.height : 0
-      const rawLeft = local.x + dropOffset.left
-      const rawTop = local.y + dropOffset.top
-      const width = containerBox?.width ?? 0
-      const height = containerBox?.height ?? 0
-      el.options.left = Math.max(0, width > 0 ? Math.min(rawLeft, Math.max(0, width - elWidth)) : rawLeft)
-      el.options.top = Math.max(0, height > 0 ? Math.min(rawTop, Math.max(0, height - elHeight)) : rawTop)
-    } else {
-      // 无落点：按已有子元素最大底边向下错开，避免全部叠在原点
-      let bottom = 0
-      for (const item of list ?? []) {
-        const child = item as RuntimeElement
-        const top = typeof child?.options?.top === 'number' ? child.options.top : 0
-        const childHeight = typeof child?.options?.height === 'number' ? child.options.height : 0
-        bottom = Math.max(bottom, top + childHeight)
+    // 流式容器不写坐标：排布由插入线与槽位算法决定
+    if (!flowHost) {
+      const local = input.localDropPoint
+      if (local) {
+        const elWidth = typeof el.options.width === 'number' && Number.isFinite(el.options.width) ? el.options.width : 0
+        const elHeight = typeof el.options.height === 'number' && Number.isFinite(el.options.height) ? el.options.height : 0
+        const rawLeft = local.x + dropOffset.left
+        const rawTop = local.y + dropOffset.top
+        const width = containerBox?.width ?? 0
+        const height = containerBox?.height ?? 0
+        el.options.left = Math.max(0, width > 0 ? Math.min(rawLeft, Math.max(0, width - elWidth)) : rawLeft)
+        el.options.top = Math.max(0, height > 0 ? Math.min(rawTop, Math.max(0, height - elHeight)) : rawTop)
+      } else {
+        // 无落点：按已有子元素最大底边向下错开，避免全部叠在原点
+        let bottom = 0
+        for (const item of list ?? []) {
+          const child = item as RuntimeElement
+          const top = typeof child?.options?.top === 'number' ? child.options.top : 0
+          const childHeight = typeof child?.options?.height === 'number' ? child.options.height : 0
+          bottom = Math.max(bottom, top + childHeight)
+        }
+        el.options.left = 0
+        el.options.top = list && list.length ? bottom + 1 : 0
       }
-      el.options.left = 0
-      el.options.top = list && list.length ? bottom + 1 : 0
     }
 
     if (!list) {
@@ -529,7 +571,272 @@ export class DesignerStore {
     return el
   }
 
+  /**
+   * 单元格首个布局容器（div）的创建守卫。
+   * 产品只有表格级锁定（TableCell 无 locked 字段），合并从属格不可写。
+   */
+  cellLayoutAddRejection(cellPath: ElementPath): CellLayoutRejection | null {
+    const hit = resolveTableCellPath({ elements: this.templateData.elements as RuntimeElement[] }, cellPath)
+    if (!hit) return 'invalid-path'
+    if (hit.table.options.locked === true) return 'locked'
+    if (hit.cell.merged === true) return 'merged'
+    const children = Array.isArray(hit.cell.children) ? hit.cell.children as RuntimeElement[] : []
+    if (children.some(child => String(child?.printElementType?.type ?? '') === 'div')) return 'has-div'
+    return null
+  }
+
+  /**
+   * 在表格单元格内创建首个布局容器：left/top/width/height 写 0 继承哨兵，
+   * 其余 options 保持 createRuntimeElement('div') 出厂值；只记一条历史。
+   */
+  addLayoutContainerToCell(cellPath: ElementPath): { element: RuntimeElement; path: ElementPath } | null {
+    if (this.cellLayoutAddRejection(cellPath)) return null
+    const hit = resolveTableCellPath({ elements: this.templateData.elements as RuntimeElement[] }, cellPath)
+    if (!hit) return null
+    const el = createRuntimeElement('div')
+    el.options.left = 0
+    el.options.top = 0
+    el.options.width = 0
+    el.options.height = 0
+    if (!Array.isArray(hit.cell.children)) hit.cell.children = []
+    this.recordHistory()
+    ;(hit.cell.children as RuntimeElement[]).push(el)
+    const path = appendChildElementPath(cellPath, el.id)
+    this.setNestedSelection(path)
+    this.emit()
+    return { element: el, path }
+  }
+
   setPreview(ids: Set<string>) { this.previewIds = ids; this.emit(false) }
+
+  /** 作用域宿主自身的锁定/合并拒绝（不包含类型与深度规则）。 */
+  private scopeTargetLockRejection(scope: ElementPath): ScopeActionRejection | null {
+    const last = scope.steps[scope.steps.length - 1]
+    if (last?.relation === 'cell') {
+      const hit = resolveTableCellPath({ elements: this.templateData.elements as RuntimeElement[] }, scope)
+      if (!hit) return 'invalid-path'
+      if (hit.table.options.locked === true) return 'locked'
+      if (hit.cell.merged === true) return 'merged'
+      return null
+    }
+    const el = this.resolvePath(scope)?.element
+    if (!el) return 'invalid-path'
+    if (el.options.locked === true) return 'locked'
+    const cellPath = this.nearestTableCellPath(scope)
+    if (!cellPath) return null
+    const hit = resolveTableCellPath({ elements: this.templateData.elements as RuntimeElement[] }, cellPath)
+    if (!hit) return 'invalid-path'
+    if (hit.table.options.locked === true) return 'locked'
+    if (hit.cell.merged === true) return 'merged'
+    return null
+  }
+
+  /**
+   * 目标解析：决定当前层添加某类型的实际写入层与模式。
+   * `scopeAddRejection` 仍只回答“当前层直接放该类型是否允许”，这里负责重定向（单元格已有首层容器）
+   * 与自动补区块（布局容器加叶子），不改变前者语义。
+   */
+  resolveScopeAddTarget(scope: ElementPath, type: string): ScopeAddResolution {
+    const host = this.scopeHostType(scope)
+    if (!host) return { rejection: 'invalid-scope' }
+    const hostLock = this.scopeTargetLockRejection(scope)
+    if (hostLock) return { rejection: hostLock === 'merged' ? 'merged' : 'locked' }
+    const direct = this.scopeAddRejection(scope, type)
+    const isLeaf = (CONTAINER_LEAF_TYPES as readonly string[]).includes(type)
+
+    if (host === 'tableCell') {
+      const hasDiv = this.cellLayoutAddRejection(scope) === 'has-div'
+      if (type === 'div') {
+        if (hasDiv) return { rejection: 'has-div' }
+        if (direct) return { rejection: direct }
+        return { target: { path: scope, mode: 'direct' } }
+      }
+      if (hasDiv) {
+        const div = this.scopeDirectChildren(scope)
+          .find(child => String(child.printElementType?.type ?? '') === 'div')
+        if (!div) return { rejection: 'invalid-scope' }
+        const divPath: ElementPath = {
+          rootId: scope.rootId,
+          steps: [...scope.steps, { relation: 'children', id: div.id }],
+        }
+        if (div.options.locked === true) return { rejection: 'locked' }
+        if (isLeaf) return { target: { path: divPath, mode: 'wrap-block' } }
+        if (type === 'cell') return { target: { path: divPath, mode: 'direct' } }
+        return { rejection: direct ?? 'type-not-allowed' }
+      }
+      if (direct) return { rejection: direct }
+      return { target: { path: scope, mode: 'direct' } }
+    }
+
+    if (host === 'div') {
+      if (isLeaf) return { target: { path: scope, mode: 'wrap-block' } }
+      if (direct) return { rejection: direct }
+      return { target: { path: scope, mode: 'direct' } }
+    }
+
+    // 区块：只接受叶子
+    if (direct) return { rejection: direct }
+    return { target: { path: scope, mode: 'direct' } }
+  }
+
+  /**
+   * 组合添加：先按 `resolveScopeAddTarget` 解析目标，再执行一次写入。
+   * 布局容器加叶子时新建区块并放入叶子，区块与叶子共用一条历史记录。
+   * `select: false` 供右键菜单在子容器内添加时保持当前层选中。
+   */
+  addContentToScope(
+    scope: ElementPath,
+    type: string,
+    opts: { insertIndex?: number; localDropPoint?: PaperPoint; select?: boolean; field?: PrintBusinessField; asLabel?: boolean } = {},
+  ): ScopeAddResult {
+    const resolution = this.resolveScopeAddTarget(scope, type)
+    if (!resolution.target) return { ok: false, rejection: resolution.rejection ?? 'invalid-scope' }
+    const { path: targetPath, mode } = resolution.target
+
+    if (mode === 'direct') {
+      const last = targetPath.steps[targetPath.steps.length - 1]
+      if (type === 'div' && last?.relation === 'cell') {
+        const added = this.addLayoutContainerToCell(targetPath)
+        return added
+          ? { ok: true, mode, path: added.path }
+          : { ok: false, rejection: 'invalid-scope' }
+      }
+      const el = this.addNestedElement(targetPath, {
+        type: type as Parameters<typeof createRuntimeElement>[0],
+        insertIndex: opts.insertIndex,
+        localDropPoint: opts.localDropPoint,
+        field: opts.field,
+        asLabel: opts.asLabel,
+      })
+      return el && this.nestedSelection
+        ? { ok: true, mode, path: this.nestedSelection }
+        : { ok: false, rejection: 'invalid-scope' }
+    }
+
+    const list = this.containerChildrenAt(targetPath)
+    if (!list) return { ok: false, rejection: 'invalid-scope' }
+    const first = list.length === 0
+    const block = createRuntimeElement('cell')
+    const leaf = opts.field
+      ? (opts.asLabel ? createFieldLabelElement(opts.field) : createFieldElement(opts.field))
+      : createRuntimeElement(type as Parameters<typeof createRuntimeElement>[0])
+    const layout = this.scopeLayoutInfo(targetPath)
+    if (layout?.mode !== 'flow') {
+      const box = this.scopeContentBox(targetPath)
+      const width = box?.width ?? 0
+      const height = box?.height ?? 0
+      const blockW = typeof block.options.width === 'number' ? block.options.width : 0
+      const blockH = typeof block.options.height === 'number' ? block.options.height : 0
+      let bottom = 0
+      for (const item of list) {
+        const child = item as RuntimeElement
+        const top = typeof child.options.top === 'number' ? child.options.top : 0
+        const childH = typeof child.options.height === 'number' ? child.options.height : 0
+        bottom = Math.max(bottom, top + childH)
+      }
+      block.options.left = 0
+      block.options.top = list.length ? bottom + 1 : 0
+      if (width > 0) block.options.left = Math.max(0, Math.min(block.options.left, Math.max(0, width - blockW)))
+      if (height > 0) block.options.top = Math.max(0, Math.min(block.options.top, Math.max(0, height - blockH)))
+    }
+    leaf.options.left = 0
+    leaf.options.top = 0
+    block.options.children = [leaf] as never
+    this.recordHistory()
+    list.push(block)
+    const blockPath = appendChildElementPath(targetPath, block.id)
+    const leafPath = appendChildElementPath(blockPath, leaf.id)
+    if (opts.select !== false) this.setNestedSelection(first ? leafPath : blockPath)
+    this.emit()
+    return { ok: true, mode, path: first ? leafPath : blockPath, blockPath, first }
+  }
+
+  /** 当前层动作（删除/移动/复制/进入/写入）拒绝原因；null 表示可执行。 */
+  scopeActionRejection(path: ElementPath): ScopeActionRejection | null {
+    return this.pathLockRejection(path)
+  }
+
+  /** 路径目标及其最近表格单元格的锁定/合并拒绝；null 表示可写。 */
+  private pathLockRejection(path: ElementPath): ScopeActionRejection | null {
+    const last = path.steps[path.steps.length - 1]
+    if (last?.relation === 'cell') {
+      const hit = resolveTableCellPath({ elements: this.templateData.elements as RuntimeElement[] }, path)
+      if (!hit) return 'invalid-path'
+      if (hit.table.options.locked === true) return 'locked'
+      if (hit.cell.merged === true) return 'merged'
+      return null
+    }
+    const resolved = this.resolvePath(path)
+    if (!resolved) return 'invalid-path'
+    if (resolved.element.options.locked === true) return 'locked'
+    const cellPath = this.nearestTableCellPath(path)
+    if (!cellPath) return null
+    const hit = resolveTableCellPath({ elements: this.templateData.elements as RuntimeElement[] }, cellPath)
+    if (!hit) return 'invalid-path'
+    if (hit.table.options.locked === true) return 'locked'
+    if (hit.cell.merged === true) return 'merged'
+    return null
+  }
+
+  /**
+   * 删除当前层直接子节点：校验路径与锁定，删除整个节点（含后代），一步撤销恢复。
+   * 返回结果与拒绝原因，供键盘/右键/属性台统一提示。
+   */
+  deleteDirectChild(path: ElementPath): { ok: boolean; reason?: ScopeActionRejection } {
+    const entry = this.listEntryOf(path)
+    if (!entry) return { ok: false, reason: 'invalid-path' }
+    const lock = this.pathLockRejection(path)
+    if (lock) return { ok: false, reason: lock }
+    this.recordHistory()
+    entry.list.splice(entry.index, 1)
+    this.nestedSelection = null
+    this.selectedIds = new Set([path.rootId])
+    this.emit()
+    return { ok: true }
+  }
+
+  /**
+   * 当前层同级复制：克隆整棵子树、重生成 id、按粘贴规则重映射组 id，
+   * 流式插在原节点之后，自由布局偏移 (+1mm, +1mm) 并夹紧在父有效内容盒内。
+   */
+  duplicateSubtreeAtPath(path: ElementPath): { ok: boolean; path?: ElementPath; reason?: ScopeActionRejection } {
+    const entry = this.listEntryOf(path)
+    if (!entry) return { ok: false, reason: 'invalid-path' }
+    const lock = this.pathLockRejection(path)
+    if (lock) return { ok: false, reason: lock }
+    const src = entry.list[entry.index] as RuntimeElement
+    if (!src) return { ok: false, reason: 'invalid-path' }
+    const copy = clone(src)
+    regenerateSubtreeIds(copy)
+    const counts = new Map<string, number>()
+    collectSubtreeGroupCounts(copy, counts)
+    const groupIdMap = new Map<string, string | undefined>()
+    for (const [gid, count] of counts) groupIdMap.set(gid, count >= 2 ? generateGroupId() : undefined)
+    remapSubtreeGroupIds(copy, groupIdMap)
+    const parentPath: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, -1) }
+    if (this.scopeLayoutInfo(parentPath)?.mode !== 'flow') {
+      const box = this.scopeContentBox(parentPath)
+      const width = box?.width ?? 0
+      const height = box?.height ?? 0
+      const w = typeof copy.options.width === 'number' ? copy.options.width : 0
+      const h = typeof copy.options.height === 'number' ? copy.options.height : 0
+      const srcLeft = typeof src.options.left === 'number' ? src.options.left : 0
+      const srcTop = typeof src.options.top === 'number' ? src.options.top : 0
+      copy.options.left = width > 0 ? Math.max(0, Math.min(srcLeft + 1, Math.max(0, width - w))) : srcLeft + 1
+      copy.options.top = height > 0 ? Math.max(0, Math.min(srcTop + 1, Math.max(0, height - h))) : srcTop + 1
+    }
+    this.recordHistory()
+    entry.list.splice(entry.index + 1, 0, copy)
+    const nextPath: ElementPath = {
+      rootId: path.rootId,
+      steps: [...parentPath.steps, { relation: 'children', id: copy.id }],
+    }
+    this.setNestedSelection(nextPath)
+    this.emit()
+    return { ok: true, path: nextPath }
+  }
+
+
   commitPreview() { this.previewIds = new Set(); this.emit(false) }
 
   // ─── 参考线（常驻，存于当前页 templateData.guides）───
@@ -646,13 +953,7 @@ export class DesignerStore {
       const path = this.nestedSelection
       const last = path.steps[path.steps.length - 1]
       if (!last || last.relation === 'cell') { this.resetSelection(); this.emit(); return }
-      const list = this.containerListOf(path)
-      const index = list ? list.findIndex(item => (item as RuntimeElement).id === last.id) : -1
-      if (!list || index < 0) { this.resetSelection(); this.emit(); return }
-      this.recordHistory()
-      list.splice(index, 1)
-      this.resetSelection()
-      this.emit()
+      this.deleteDirectChild(path)
       return
     }
     if (!this.selectedIds.size) return
@@ -677,6 +978,7 @@ export class DesignerStore {
   removeElementAtPath(path: ElementPath): boolean {
     const entry = this.listEntryOf(path)
     if (!entry) return false
+    if (this.pathLockRejection(path)) return false
     this.recordHistory()
     entry.list.splice(entry.index, 1)
     const parent: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, -1) }
@@ -691,6 +993,7 @@ export class DesignerStore {
   moveElementAtPath(path: ElementPath, direction: 1 | -1): boolean {
     const entry = this.listEntryOf(path)
     if (!entry) return false
+    if (this.pathLockRejection(path)) return false
     const next = entry.index + direction
     if (next < 0 || next >= entry.list.length) return false
     this.recordHistory()
@@ -747,6 +1050,9 @@ export class DesignerStore {
     const targetHost = this.containerHostOf(toContainerPath)
     const targetList = this.containerChildrenAt(toContainerPath)
     if (!source || !targetHost || !targetList) return null
+    // 锁定源或锁定目标容器一律拒绝，不能只在按钮上禁用
+    if (this.pathLockRejection(fromPath)) return null
+    if (this.scopeTargetLockRejection(toContainerPath)) return null
     const moved = source.list[source.index] as RuntimeElement
     const childType = String(moved.printElementType?.type ?? '')
     const sameList = source.list === targetList
@@ -802,6 +1108,7 @@ export class DesignerStore {
   moveElementToPage(path: ElementPath): ElementPath | null {
     const source = this.listEntryOf(path)
     if (!source) return null
+    if (this.pathLockRejection(path)) return null
     const moved = source.list[source.index] as RuntimeElement
     if (!moved) return null
     const parentPath: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, -1) }
@@ -921,6 +1228,62 @@ export class DesignerStore {
     return resolveScopeDirectChildren<RuntimeElement>(template, scope).map(entry => entry.element)
   }
 
+  /** 路径上最近的表格单元格前缀（含自身），没有返回 null。 */
+  nearestTableCellPath(path: ElementPath): ElementPath | null {
+    for (let i = path.steps.length - 1; i >= 0; i--) {
+      if (path.steps[i]!.relation !== 'cell') continue
+      return { rootId: path.rootId, steps: path.steps.slice(0, i + 1) }
+    }
+    return null
+  }
+
+  /** 当前选中的单个表格单元格路径：多选或没有单元格返回 null。 */
+  selectedTableCellPath(): ElementPath | null {
+    const sel = this.tableSelection
+    if (sel) {
+      if (sel.r1 !== sel.r2 || sel.c1 !== sel.c2) return null
+      return { rootId: sel.elementId, steps: [{ relation: 'cell', row: sel.r1, column: sel.c1 }] }
+    }
+    return this.nestedSelection ? this.nearestTableCellPath(this.nestedSelection) : null
+  }
+
+  /** 当前作用域的宿主类型：表格单元格 / div / cell。 */
+  scopeHostType(scope: ElementPath): ContainerHost | null {
+    const template = { elements: this.templateData.elements as RuntimeElement[] }
+    const target = resolveScopeTarget<RuntimeElement>(template, scope)
+    if (!target) return null
+    if (target.kind === 'cell') return 'tableCell'
+    const type = String(target.element?.printElementType?.type ?? '')
+    return type === 'div' || type === 'cell' ? type : null
+  }
+
+  /** 当前作用域新增指定类型子元素被拒绝的原因；null 表示允许。 */
+  scopeAddRejection(scope: ElementPath, type: string): ScopeAddRejection | null {
+    const template = { elements: this.templateData.elements as RuntimeElement[] }
+    const target = resolveScopeTarget<RuntimeElement>(template, scope)
+    if (!target) return 'invalid-scope'
+    let host: ContainerHost
+    if (target.kind === 'cell') {
+      const hit = resolveTableCellPath(template, scope)
+      if (!hit) return 'invalid-scope'
+      if (hit.table.options.locked === true) return 'locked'
+      if (hit.cell.merged === true) return 'merged'
+      // 同级已有 div 时 containerChildRejection 看不到，必须单独查
+      if (type === 'div' && this.cellLayoutAddRejection(scope) === 'has-div') return 'has-div'
+      host = 'tableCell'
+    } else {
+      const el = target.element
+      if (!el) return 'invalid-scope'
+      if (el.options.locked === true) return 'locked'
+      const type2 = String(el.printElementType?.type ?? '')
+      if (type2 !== 'div' && type2 !== 'cell') return 'invalid-scope'
+      host = type2
+    }
+    const ancestors = getAncestorContainerTypes(template, scope)
+    if (target.kind === 'element' && String(target.element?.printElementType?.type ?? '') === host) ancestors.push(host)
+    return containerChildRejection(host, type, ancestors)
+  }
+
   /** 当前节点按既有模型允许的布局能力：自由定位或流式重排。 */
   scopeLayoutInfo(scope: ElementPath): ScopeLayoutInfo | null {
     const template = { elements: this.templateData.elements as RuntimeElement[] }
@@ -1018,8 +1381,11 @@ export class DesignerStore {
 
     if (type === 'div') {
       const natural = measureDesignItemSize(el, this.parentContentWidthFor(scope))
-      const outerWidth = modelWidth > 0 ? modelWidth : natural.width
-      const outerHeight = modelHeight > 0 ? modelHeight : natural.height
+      // 首层布局容器 width/height 为 0 是继承哨兵：不能把模型 0 当容器尺寸，
+      // 回落到显示层有效盒（表格单元格内容盒 / 父容器槽位）。
+      const inherited = this.resolveNestedDisplayBox(scope)
+      const outerWidth = modelWidth > 0 ? modelWidth : Math.max(natural.width, inherited.width)
+      const outerHeight = modelHeight > 0 ? modelHeight : Math.max(natural.height, inherited.height)
       return {
         width: Math.max(0, outerWidth - pad.left - pad.right),
         height: Math.max(0, outerHeight - pad.top - pad.bottom),

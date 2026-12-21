@@ -1,13 +1,18 @@
 // 作用域舞台：容器/单元格就地编辑的独立舞台视图。
 // 只渲染当前作用域的直接子节点；坐标来自真实内容盒与子节点几何（mm），按舞台区域等比适配。
 import type { ElementPath } from '@worm-print-platform/core'
-import { elementPathKey, mmToPixels } from '@worm-print-platform/core'
+import { CONTAINER_LEAF_TYPES, elementPathKey, mmToPixels } from '@worm-print-platform/core'
+import type { RuntimeElement } from '@worm-print-platform/core/designer'
 import { RESIZE_POINTS } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
+import type { El } from '../core/h'
 import { tr } from './controls'
 import type { ShellCtx } from './controls'
 import { renderDesignElement } from './elements'
-import { layerLabel, layerTypeLabel } from './panels'
+import { layerLabel, layerTypeLabel, elementTypeLabel } from './panels'
+import { nextMenuFocusIndex } from './menu-nav'
+import { renderScopeActions } from './scope-actions'
+import { getElementDblEditableField } from '../core/element-definitions'
 import type { CanvasUI } from './canvas'
 
 const MAX_STAGE_WIDTH = 1040
@@ -83,6 +88,111 @@ export function syncScopeCompactFlags(stage: ParentNode, scale: number): void {
   }
 }
 
+/** 节点内部后代总数（递归 children，不含自身）：删除菜单文案用。 */
+function descendantCount(el: RuntimeElement): number {
+  const list = (el.options as unknown as Record<string, unknown>).children
+  let count = 0
+  if (Array.isArray(list)) {
+    for (const child of list) count += 1 + descendantCount(child as RuntimeElement)
+  }
+  return count
+}
+
+/** 本层右键菜单：只含当前层直接子节点的动作，锁定项仅保留「查看」。 */
+function renderScopeMenu(ctx: ShellCtx, menu: NonNullable<CanvasUI['scopeMenu']>): El | '' {
+  if (!menu.visible || !menu.path) return ''
+  const s = ctx.store
+  const path = menu.path
+  const node = s.resolvePath(path)?.element
+  if (!node) return ''
+  const type = String(node.printElementType?.type ?? '')
+  const isDiv = type === 'div'
+  const isCell = type === 'cell'
+  const parentPath: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, -1) }
+  const siblings = s.containerChildrenAt(parentPath) ?? []
+  const ownStep = path.steps[path.steps.length - 1]
+  const ownId = ownStep && ownStep.relation !== 'cell' ? ownStep.id : undefined
+  const index = siblings.findIndex(item => (item as RuntimeElement).id === ownId)
+  const rejection = s.scopeActionRejection(path)
+  const locked = rejection !== null
+  const reason = locked
+    ? tr(ctx, rejection === 'merged' ? 'canvas.scopeMergedCell' : 'canvas.scopeLockedChild')
+    : ''
+  const kids = isCell ? s.scopeDirectChildren(path) : []
+  const singleLeaf = isCell && kids.length === 1
+    && (CONTAINER_LEAF_TYPES as readonly string[]).includes(String(kids[0]!.printElementType?.type ?? ''))
+    && !!getElementDblEditableField(String(kids[0]!.printElementType?.type ?? ''))
+  const count = descendantCount(node)
+  const kind = elementTypeLabel(ctx, type)
+  const deleteLabel = count > 0
+    ? tr(ctx, 'canvas.scopeDeleteWithCount', { type: kind, count })
+    : tr(ctx, 'canvas.scopeDelete')
+  const item = (label: string, action: string, arg: unknown, disabled = locked): El => h('div', {
+    class: `context-menu-item${disabled ? ' disabled' : ''}`,
+    role: 'menuitem',
+    tabindex: '-1',
+    'aria-disabled': disabled ? 'true' : 'false',
+    title: disabled ? reason : '',
+    onClick: () => {
+      menu.visible = false
+      if (!disabled) ctx.fire(action, arg)
+      ctx.repaint()
+    },
+  }, [label])
+
+  const items: unknown[] = []
+  if (locked) items.push(item(tr(ctx, 'canvas.scopeViewOnly'), 'noop', undefined, false))
+  if (isCell) {
+    if (singleLeaf) items.push(item(tr(ctx, 'canvas.scopeEditContent'), 'scope-edit-content', path))
+    items.push(item(tr(ctx, 'canvas.scopeEnterNode'), 'drill-open', { path, pathKey: elementPathKey(path) }))
+  } else if (isDiv) {
+    items.push(item(tr(ctx, 'canvas.scopeEnterNode'), 'drill-open', { path, pathKey: elementPathKey(path) }))
+    items.push(item(tr(ctx, 'canvas.scopeToolbarAddBlock'), 'scope-add-in-container', { path, type: 'cell' }))
+    if (s.resolveScopeAddTarget(path, 'div').target) {
+      items.push(item(tr(ctx, 'canvas.scopeToolbarAddLayout'), 'scope-add-in-container', { path, type: 'div' }))
+    }
+  } else {
+    if (getElementDblEditableField(type)) items.push(item(tr(ctx, 'canvas.scopeEditExpression'), 'scope-edit-expression', path))
+  }
+  items.push(h('div', { class: 'context-menu-sep' }))
+  items.push(item(tr(ctx, 'canvas.scopeMoveUp'), 'scope-move-child', { path, direction: -1 }, locked || index <= 0))
+  items.push(item(tr(ctx, 'canvas.scopeMoveDown'), 'scope-move-child', { path, direction: 1 }, locked || index < 0 || index >= siblings.length - 1))
+  items.push(item(tr(ctx, 'canvas.scopeCopyNode'), 'scope-copy-child', path))
+  items.push(item(deleteLabel, 'scope-delete-child', path))
+
+  return h('div', {
+    class: 'context-menu scope-context-menu',
+    role: 'menu',
+    dataset: { scopeMenu: '' },
+    style: { left: `${menu.x + menu.flipX}px`, top: `${menu.y + menu.flipY}px` },
+    onKeydown: (ev: Event) => {
+      const e = ev as KeyboardEvent
+      const list = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      if (!list.length) return
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+        e.preventDefault()
+        const rootNode = (e.currentTarget as HTMLElement).getRootNode()
+        const active = rootNode instanceof ShadowRoot ? rootNode.activeElement : document.activeElement
+        const current = list.indexOf(active as HTMLElement)
+        list[nextMenuFocusIndex(list.length, current, e.key)]?.focus()
+        return
+      }
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        const rootNode = (e.currentTarget as HTMLElement).getRootNode()
+        const active = rootNode instanceof ShadowRoot ? rootNode.activeElement : document.activeElement
+        ;(active as HTMLElement | null)?.click()
+        return
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        menu.visible = false
+        ctx.repaint()
+      }
+    },
+  }, items as never)
+}
+
 /** 就地作用域舞台；未进入作用域或作用域无效时返回 null。 */
 export function renderScopeStage(ctx: ShellCtx, ui: CanvasUI): unknown {
   const scope = ui.scopePath ?? ui.drillPath ?? null
@@ -143,6 +253,11 @@ export function renderScopeStage(ctx: ShellCtx, ui: CanvasUI): unknown {
       return [...sep, node]
     })),
     h('span', { class: 'scope-edit-current', text: activeCrumb.label }),
+    h('span', {
+      class: 'scope-region-label',
+      dataset: { scopeRegion: '' },
+      text: tr(ctx, 'canvas.scopeEditingRegion'),
+    }),
     h('button', {
       type: 'button',
       class: 'pd-button small scope-exit',
@@ -220,6 +335,10 @@ export function renderScopeStage(ctx: ShellCtx, ui: CanvasUI): unknown {
     }
     return h('div', {
       class: `scope-child-box${selected ? ' is-selected' : ''}`,
+      role: 'button',
+      tabindex: '0',
+      'aria-pressed': selected ? 'true' : 'false',
+      'aria-label': `${kindLabel} ${childName}`,
       dataset: {
         scopeChild: 'true',
         elementPathKey: key,
@@ -287,8 +406,47 @@ export function renderScopeStage(ctx: ShellCtx, ui: CanvasUI): unknown {
           hasChildren: hasPreviewLock,
         })
       },
+      onKeydown: (ev: Event) => {
+        const e = ev as KeyboardEvent
+        if (e.key !== 'Enter' && e.key !== ' ') return
+        e.preventDefault()
+        if (nodeLocked) {
+          ctx.fire('scope-child-dblclick', {
+            event: e, id: child.id, path, pathKey: key, locked: true, hasChildren: hasPreviewLock,
+          })
+          return
+        }
+        if (hasPreviewLock) {
+          ctx.fire('drill-open', { path, pathKey: key })
+          return
+        }
+        ctx.fire('scope-child-dblclick', {
+          event: e, id: child.id, path, pathKey: key, locked: false, hasChildren: false,
+        })
+      },
     }, nodes as never)
   })
+
+  const emptyState = children.length === 0
+    ? (() => {
+        const host = ctx.store.scopeHostType(scope)
+        const titleKey = host === 'div'
+          ? 'canvas.scopeEmptyDivTitle'
+          : host === 'cell'
+            ? 'canvas.scopeEmptyBlockTitle'
+            : 'canvas.scopeEmptyCellTitle'
+        const hintKey = host === 'div'
+          ? 'canvas.scopeEmptyDivHint'
+          : host === 'cell'
+            ? 'canvas.scopeEmptyBlockHint'
+            : 'canvas.scopeEmptyCellHint'
+        return h('div', { class: 'scope-empty', dataset: { scopeEmpty: '' } }, [
+          h('span', { class: 'scope-empty-ico', text: '＋' }),
+          h('b', { class: 'scope-empty-title', text: tr(ctx, titleKey) }),
+          h('p', { class: 'scope-empty-hint', text: tr(ctx, hintKey) }),
+        ])
+      })()
+    : ''
 
   const paper = h('div', {
     class: 'scope-stage-paper',
@@ -322,7 +480,7 @@ export function renderScopeStage(ctx: ShellCtx, ui: CanvasUI): unknown {
       if ((ev as MouseEvent).button !== 0) return
       ctx.fire('scope-blank-mousedown', ev)
     },
-  }, [frame])
+  }, [frame, emptyState].filter(Boolean))
   const note = h('div', {
     class: 'scope-stage-note',
     dataset: { scopeNote: '' },
@@ -333,14 +491,33 @@ export function renderScopeStage(ctx: ShellCtx, ui: CanvasUI): unknown {
     })}${layoutInfo?.mode === 'flow' ? ` · ${tr(ctx, 'canvas.scopeFlowBadge')}` : ''}`,
   })
 
-  const nodes: unknown[] = [editBar, viewport, note]
+  const nodes: unknown[] = [
+    editBar,
+    h('div', { class: 'scope-toolbar', dataset: { scopeToolbar: '' } }, [renderScopeActions(ctx, scope)]),
+    viewport,
+    note,
+  ]
   if (ui.scopeNotice) {
+    const action = ui.scopeNoticeAction ?? null
     nodes.push(h('div', {
       class: 'scope-stage-notice',
       dataset: { scopeNotice: '' },
       role: 'status',
-      text: ui.scopeNotice,
-    }))
+    }, [
+      h('span', { class: 'scope-stage-notice-text', text: ui.scopeNotice }),
+      action
+        ? h('button', {
+            type: 'button',
+            class: 'pd-button small',
+            dataset: { scopeNoticeAction: action.action },
+            onClick: () => ctx.fire(action.action, action.path),
+          }, [tr(ctx, action.labelKey)])
+        : '',
+    ]))
+  }
+  if (ui.scopeMenu?.visible) {
+    const menuNode = renderScopeMenu(ctx, ui.scopeMenu)
+    if (menuNode) nodes.push(menuNode)
   }
   const invScale = scale > 0 ? Number((1 / scale).toFixed(4)) : 1
   return h('div', {

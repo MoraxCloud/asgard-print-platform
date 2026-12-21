@@ -8,6 +8,8 @@ import type { RuntimeElement } from '@worm-print-platform/core/designer'
 import { DesignerStore } from '../../core/store'
 import { render } from '../../core/h'
 import { renderScopeStage } from '../scope-stage'
+import { renderStatusBar } from '../panels'
+import { scopeAddRejectionReason } from '../scope-reasons'
 import { PrintDesignerElement, definePrintDesigner } from '../../print-designer'
 
 function stubStorage() {
@@ -340,5 +342,81 @@ describe('作用域舞台', () => {
     // 固定列数：宽度由父内容宽度分配，只剩上下手柄
     ;(group.options as unknown as Record<string, unknown>).columns = 2
     expect(points()).toEqual(['n', 's'])
+  })
+
+  it('空单元格作用域：空态标题、说明与工具条动作；点击派发同一事件', () => {
+    const store = new DesignerStore()
+    const table = store.addElement('table', { left: 5, top: 5 })
+    const cellPath: ElementPath = { rootId: table.id, steps: [{ relation: 'cell', row: 0, column: 0 }] }
+    const fired: Array<{ type: string; detail: unknown }> = []
+    const stage = renderStage(store, cellPath, fired)!
+
+    const empty = stage.querySelector<HTMLElement>('[data-scope-empty]')!
+    expect(empty).not.toBeNull()
+    expect(empty.querySelector('.scope-empty-title')?.textContent).toBe('当前单元格暂无子元素')
+    expect(empty.querySelector('.scope-empty-hint')?.textContent).toContain('可使用工具条')
+    // 旧空态三按钮已删除，统一由本层工具条承担
+    expect(empty.querySelector('[data-scope-quick-add]')).toBeNull()
+    expect(stage.querySelector('.scope-empty-actions')).toBeNull()
+
+    const toolbar = stage.querySelector<HTMLElement>('[data-scope-toolbar]')!
+    expect(toolbar).not.toBeNull()
+    const actions = Array.from(toolbar.querySelectorAll<HTMLElement>('[data-scope-action]'))
+    expect(actions.map(button => button.dataset.scopeAction)).toEqual(['div', 'cell'])
+    expect(actions.every(button => button.getAttribute('aria-disabled') === 'false')).toBe(true)
+    expect(toolbar.querySelector('[data-scope-content-toggle]')).not.toBeNull()
+
+    actions[0]!.click()
+    expect(fired.at(-1)).toEqual({ type: 'scope-quick-add', detail: { type: 'div' } })
+  })
+
+  it('单元格已有 div：不再显示空态，工具条不再提供「添加布局容器」', () => {
+    const store = new DesignerStore()
+    const table = store.addElement('table', { left: 5, top: 5 })
+    const cellPath: ElementPath = { rootId: table.id, steps: [{ relation: 'cell', row: 0, column: 0 }] }
+    store.addLayoutContainerToCell(cellPath)
+    const fired: Array<{ type: string; detail: unknown }> = []
+    const stage = renderStage(store, cellPath, fired)!
+    expect(stage.querySelector('[data-scope-empty]')).toBeNull()
+    expect(stage.querySelectorAll('[data-scope-child]')).toHaveLength(1)
+    expect(store.scopeAddRejection(cellPath, 'div')).toBe('has-div')
+    expect(scopeAddRejectionReason('has-div', 'tableCell').key).toBe('canvas.scopeMaxTableCellDiv')
+    const toolbar = stage.querySelector<HTMLElement>('[data-scope-toolbar]')!
+    expect(toolbar.querySelector('[data-scope-action="div"]')).toBeNull()
+    expect(toolbar.querySelector('[data-scope-action="cell"]')).not.toBeNull()
+  })
+
+  it('div 与区块宿主：工具条动作按容器规则露出', () => {
+    const store = new DesignerStore()
+    const emptyBox = makeElement('emptyBox', 'div', { width: 200, height: 100, padding: 0, children: [] })
+    const emptyBlock = makeElement('emptyBlock', 'cell', { width: 100, height: 50, padding: 0, children: [] })
+    store.templateData = { ...store.templateData, elements: [emptyBox, emptyBlock] }
+    const divStage = renderStage(store, { rootId: 'emptyBox', steps: [] }, [])!
+    // 布局容器加叶子由「添加内容」自动补区块，不再直接拒绝
+    expect(divStage.querySelector<HTMLElement>('[data-scope-content-type="text"]')!.getAttribute('aria-disabled')).toBe('false')
+    expect(divStage.querySelector<HTMLElement>('[data-scope-action="cell"]')!.getAttribute('aria-disabled')).toBe('false')
+    // 第一层布局容器可再加第二层
+    expect(divStage.querySelector<HTMLElement>('[data-scope-action="div"]')).not.toBeNull()
+
+    const cellStage = renderStage(store, { rootId: 'emptyBlock', steps: [] }, [])!
+    expect(cellStage.querySelector<HTMLElement>('[data-scope-content-type="text"]')!.getAttribute('aria-disabled')).toBe('false')
+    expect(cellStage.querySelector('[data-scope-action="div"]')).toBeNull()
+    expect(cellStage.querySelector('[data-scope-action="cell"]')).toBeNull()
+  })
+
+  it('编辑栏显示“嵌套容器编辑区域”，状态栏显示作用域路径', () => {
+    const { store, boxPath } = stageStore()
+    const stage = renderStage(store, boxPath, [])!
+    expect(stage.querySelector<HTMLElement>('[data-scope-region]')?.textContent).toBe('嵌套容器编辑区域')
+
+    const container = document.createElement('div')
+    render(renderStatusBar({
+      store,
+      scopePath: boxPath,
+      state: {},
+      host: {},
+      fire: () => undefined,
+    } as never), container)
+    expect(container.querySelector<HTMLElement>('[data-status-scope]')?.textContent).toContain('嵌套容器编辑区域')
   })
 })
