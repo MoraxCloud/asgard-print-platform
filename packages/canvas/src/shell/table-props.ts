@@ -487,13 +487,21 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
   const mergeSameValueReason = mergeSameValueEnabled ? '' : tr(ctx, 'tableProps.k373')
   let canSplit = false
   let hasNestedChildren = false
+  let hasLayoutContainer = false
   for (let r = sel.r1; r <= sel.r2; r++) {
     for (let c = sel.c1; c <= sel.c2; c++) {
       const cell = rows[r]?.cells[c]
       if (cell?.children?.length) hasNestedChildren = true
+      if ((cell?.children ?? []).some(ch => String((ch as RuntimeElement)?.printElementType?.type ?? '') === 'div')) hasLayoutContainer = true
       if (cell && !cell.merged && ((cell.rowspan ?? 1) > 1 || (cell.colspan ?? 1) > 1)) canSplit = true
     }
   }
+  // 单元格有布局容器时，容器内整体对齐在容器属性台；无直接文本时单元格对齐控件没有作用对象，置灰。
+  const cellHasDirectText = String(isMulti ? (val('formatter') ?? '') : (cell0.formatter ?? '')).trim() !== ''
+  const cellAlignDisabled = hasLayoutContainer && !cellHasDirectText
+  const cellAlignHint = hasLayoutContainer
+    ? tr(ctx, 'tableProps.cellAlignUseContainer') + (cellHasDirectText ? '' : ` ${tr(ctx, 'tableProps.cellAlignNoText')}`)
+    : ''
   // 方案 1 主入口 / 方案 2 次级入口：单元格路径从选区推导，空单元格同样可用
   const cellPath = s.selectedTableCellPath()
   const addRejection = cellPath ? s.cellLayoutAddRejection(cellPath) : null
@@ -657,19 +665,20 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
         }),
       ]),
 
+      cellAlignHint ? h('p', { class: 'pd-hint', dataset: { cellAlignHint: '' }, text: cellAlignHint }) : '',
       h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: tr(ctx, 'tableProps.k412') }), cellReset('align')]),
         radioGroup('cell-align', [
           { value: 'left', label: tr(ctx, 'tableProps.k413') }, { value: 'center', label: tr(ctx, 'tableProps.k414') }, { value: 'right', label: tr(ctx, 'tableProps.k415') }, { value: 'justify', label: tr(ctx, 'tableProps.k416') },
         ], isMulti ? (groupDraft.values.align ?? '') : (cell0.align || 'left'),
-        v => writeField('align', v as TextAlign)),
+        v => writeField('align', v as TextAlign), false, cellAlignDisabled),
       ]),
       h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: tr(ctx, 'tableProps.k417') }), cellReset('valign')]),
         radioGroup('cell-valign', [
           { value: 'top', label: tr(ctx, 'tableProps.k418') }, { value: 'middle', label: tr(ctx, 'tableProps.k419') }, { value: 'bottom', label: tr(ctx, 'tableProps.k420') },
         ], isMulti ? (groupDraft.values.valign ?? '') : (cell0.valign || 'top'),
-        v => writeField('valign', v as TableCell['valign'])),
+        v => writeField('valign', v as TableCell['valign']), false, cellAlignDisabled),
       ]),
       h('div', { class: 'cell-style-grid' }, [
         h('div', { class: 'pd-field cell-font-field' }, [

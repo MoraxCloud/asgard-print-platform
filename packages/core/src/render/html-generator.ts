@@ -86,6 +86,8 @@ import {
 } from './auto-width.js'
 import { truncateTextToWidthMm } from './text-width.js'
 import {
+  measureLogicalItemNaturalSize,
+  relayoutDivRows,
   renderCellInnerHtml,
   renderDivBodyHtml,
   resolveContainerPadding,
@@ -918,9 +920,49 @@ export function renderNestedElement(el: TemplateElement, options: { isMeasure?: 
   return `<div class="print-element print-nested-element" style="${style}">${body}</div>`
 }
 
+/** 表格单元格首层布局容器的继承框：宽 / 高为 0 时按单元格内容区解析（不写回模板）。 */
+export interface NestedInheritBox {
+  width: number
+  height: number
+  /** td 内边距：0 维度继承时原点要加内边距，盒子才落在内容区（td 绝对定位包含块是 padding box）。 */
+  padding: { top: number; left: number }
+  /** 行高确定时才允许解析 height = 0；自适应行高保持 auto，避免「行高 ← 内容高 ← 行高」循环。 */
+  allowVertical: boolean
+}
+
 /** 按顺序渲染单元格/容器子树；未绑定时返回空串，调用方保持原输出逐字不变。 */
-export function renderNestedChildren(children: TemplateElement[] | undefined, options: { isMeasure?: boolean; ctx?: RenderCtx } = {}): string {
-  return (children ?? []).map((child) => renderNestedElement(child, options)).join('')
+export function renderNestedChildren(
+  children: TemplateElement[] | undefined,
+  options: { isMeasure?: boolean; ctx?: RenderCtx; inheritBox?: NestedInheritBox } = {},
+): string {
+  const inherit = options.inheritBox
+  return (children ?? []).map((child) => {
+    if (!inherit) return renderNestedElement(child, options)
+    const type = child.type || child.printElementType?.type
+    if (type !== 'div') return renderNestedElement(child, options)
+    const o = child.options ?? {}
+    const authoredW = typeof o.width === 'number' && Number.isFinite(o.width) && o.width > 0 ? o.width : 0
+    const authoredH = typeof o.height === 'number' && Number.isFinite(o.height) && o.height > 0 ? o.height : 0
+    const authoredLeft = typeof o.left === 'number' && Number.isFinite(o.left) ? o.left : 0
+    const authoredTop = typeof o.top === 'number' && Number.isFinite(o.top) ? o.top : 0
+    const next: Record<string, unknown> = { ...o }
+    if (authoredW === 0) {
+      next.width = inherit.width
+      next.left = inherit.padding.left + authoredLeft
+      // 绑定阶段不知道继承宽：按真实可用宽重新分行，避免流式换行退化成单行被裁剪。
+      relayoutDivRows(next, inherit.width)
+    }
+    // 动态分页顶层容器每片高度由内容撑开，不参与本次继承（§4.1）。
+    if (authoredH === 0 && inherit.allowVertical && resolveDivPaginationMode(o.paginationMode) !== 'dynamic') {
+      // 内容放不进继承高度时不继承：继续 auto 让 td 随内容撑开，避免 overflow:hidden 裁掉存量内容。
+      const natural = measureLogicalItemNaturalSize([child])
+      if (natural.height <= inherit.height + 1e-6) {
+        next.height = inherit.height
+        next.top = inherit.padding.top + authoredTop
+      }
+    }
+    return renderNestedElement({ ...child, options: next as typeof child.options }, options)
+  }).join('')
 }
 
 /** mm 数值落纸：钳 3 位小数，避免浮点噪声进入内联样式 */
@@ -1189,6 +1231,17 @@ function matrixCellStyle(
   return parts.join(';')
 }
 
+/**
+ * 表格行高是否确定：表级固定行高模式，或模板行高全部为有限正数。
+ * 任一行高缺失（由内容测量撑开）时保守退回 auto，避免首层容器高度与行高互相依赖。
+ */
+function tableRowHeightIsFixed(opts: Record<string, any>): boolean {
+  if (opts.tableMode === 'static') return true
+  const rows: any[] = Array.isArray(opts.tableRows) ? opts.tableRows : []
+  if (!rows.length) return false
+  return rows.every(r => typeof r?.height === 'number' && Number.isFinite(r.height) && r.height > 0)
+}
+
 /** 渲染指定行区间为 <tr> 序列；merged 占位格不输出 td */
 function renderMatrixRows(
   renderRows: RenderRow[],
@@ -1265,7 +1318,21 @@ function renderMatrixRows(
         if (grid && cell.cellType && cell.cellType !== 'text' && inner) {
           inner = `<div style="height:${cellFitCapMm(renderRows, r, ec, defaultPadding)}mm;overflow:hidden">${inner}</div>`
         }
-        const nested = cell.children?.length ? renderNestedChildren(cell.children, { ctx }) : ''
+        const nested = cell.children?.length
+          ? renderNestedChildren(cell.children, {
+              ctx,
+              inheritBox: cell.children.some(c => (c.type || c.printElementType?.type) === 'div')
+                ? {
+                    width: cellFitWidthMm(opts.tableColWidths ?? [], ci, cell, defaultPadding),
+                    height: cellFitCapMm(renderRows, r, ec, defaultPadding),
+                    // 嵌套子元素渲染在 td 内容区内的 position:relative 包装层里，包含块原点已是内容区原点；
+                    // 再叠加 td 内边距会整体右下偏移（画布的 padding 偏移对应的是 td padding box，视觉位置一致）。
+                    padding: { top: 0, left: 0 },
+                    allowVertical: tableRowHeightIsFixed(opts),
+                  }
+                : undefined,
+            })
+          : ''
         if (!nested) return `<td${span} style="${matrixCellStyle(cell, opts, ctx?.fonts)}">${inner}</td>`
         return `<td${span} style="${matrixCellStyle(cell, opts, ctx?.fonts)};position:relative;vertical-align:top;"><div style="position:relative;width:100%;height:100%;">${inner}${nested}</div></td>`
       })

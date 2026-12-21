@@ -348,14 +348,14 @@ export function colorTrigger(value: string | undefined, onPick: (v: string) => v
   return colorPicker({ value, title, triggerClass, translator: renderT ?? globalT, onChange: v => onPick(v as string) })
 }
 
-/** 单选组（对应 Vue 3 轨 的 .pd-radio-group） */
-export function radioGroup(name: string, options: { value: string; label: string }[], current: string, onChange: (v: string) => void, twoCol = false) {
+/** 单选组（对应 Vue 3 轨 的 .pd-radio-group）；disabled 时整组不可编辑（如单元格有布局容器且无直接文本） */
+export function radioGroup(name: string, options: { value: string; label: string }[], current: string, onChange: (v: string) => void, twoCol = false, disabled = false) {
   return h('div', {
     class: `pd-radio-group${twoCol ? ' pd-radio-group--2col' : ''}`,
     role: 'radiogroup',
   }, options.map(o => h('label', { class: 'pd-radio' }, [
     h('input', {
-      type: 'radio', name, value: o.value, checked: current === o.value,
+      type: 'radio', name, value: o.value, checked: current === o.value, disabled,
       onChange: () => onChange(o.value),
     }),
     h('span', { text: o.label }),

@@ -3116,6 +3116,10 @@ export class PrintDesignerElement extends HTMLElement {
         if (this.drag.path) {
           const o = this.drag.origin.get(this.drag.primary)
           if (o) {
+            // origin 是显示盒（含容器对齐偏移），拖动量换算出的 next 也是视觉坐标；
+            // 写回模型前扣除容器当前对齐偏移，松手位置与视觉位置才一致。
+            const parentPath: ElementPath = { rootId: this.drag.path.rootId, steps: this.drag.path.steps.slice(0, -1) }
+            const align = s.containerAlignOffsetAtPath(parentPath)
             let next = { left: o.left + dx, top: o.top + dy }
             if (this.drillPath) {
               const display = s.resolveNestedDisplayBox(this.drag.path)
@@ -3131,8 +3135,12 @@ export class PrintDesignerElement extends HTMLElement {
                 }
               }
             }
-            this.drag.movedPositions.set(this.drag.primary, next)
-            s.livePatchAtPath(this.drag.path, next)
+            const model = {
+              left: Math.max(0, next.left - align.x),
+              top: Math.max(0, next.top - align.y),
+            }
+            this.drag.movedPositions.set(this.drag.primary, model)
+            s.livePatchAtPath(this.drag.path, model)
           }
           this.patchElementDom()
           return
@@ -3347,7 +3355,14 @@ export class PrintDesignerElement extends HTMLElement {
             rect.height = Math.max(3.5, Math.min(rect.height, Math.max(3.5, box.height - rect.top)))
           }
         }
-        s.livePatchAtPath(nr.path, rect)
+        // 缩放起点同样是显示盒（含对齐偏移）：left/top 写回前扣除，尺寸轴不受影响。
+        const parentPath: ElementPath = { rootId: nr.path.rootId, steps: nr.path.steps.slice(0, -1) }
+        const align = s.containerAlignOffsetAtPath(parentPath)
+        s.livePatchAtPath(nr.path, {
+          ...rect,
+          left: Math.max(0, rect.left - align.x),
+          top: Math.max(0, rect.top - align.y),
+        })
         this.patchElementDom()
       }
     }

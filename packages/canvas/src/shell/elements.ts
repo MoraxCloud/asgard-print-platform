@@ -643,7 +643,10 @@ export function renderDesignElement(
       const rendered = previewLoopChildren(ctx, previewEl, path, list)
       const containerType = String(previewEl.printElementType?.type ?? '')
       const isStream = containerType === 'div' || (containerType === 'cell' && previewEl.options?.childLayout === 'flow')
-      const slots = isStream ? computeDesignSlotsFor(previewEl, rendered) : []
+      const containerBox = isStream && path ? s.resolveNestedDisplayBox(path) : null
+      const slots = isStream
+        ? computeDesignSlotsFor(previewEl, rendered, containerBox?.width ?? 0, containerBox?.height ?? 0)
+        : []
       const slotMap = new Map(slots.map(s => [s.element, s]))
       for (const child of rendered) {
         children.push(renderNested(child, {

@@ -1,6 +1,12 @@
 // 嵌套子元素的设计态几何：表格单元格继承、流式容器自然高度与子节点槽位。
 // 出纸端的 0 是自适应哨兵（宽填满父内容宽、高随内容），画布不能把 0 当成真实尺寸渲染。
-import { layoutDivItems, resolveCellNaturalHeightMm, resolveContainerPadding } from '@worm-print-platform/core'
+import {
+  elementBorderSideMm,
+  layoutDivItems,
+  resolveCellNaturalHeightMm,
+  resolveContainerAlignOffset,
+  resolveContainerPadding,
+} from '@worm-print-platform/core'
 import type { RuntimeElement } from '@worm-print-platform/core/designer'
 
 /** 画布上的矩形几何（mm），与出纸端坐标口径一致 */
@@ -76,13 +82,17 @@ const designNonNeg = (v: unknown, fallback: number): number => {
  * 递归测量设计态子元素自然尺寸（mm）：嵌套 div 以自身 children 的排布包围盒为准，
  * 区块取 resolveCellNaturalHeightMm，叶子取作者宽高。与出纸端 measureLogicalItemSize 同一口径，
  * 仅补上「嵌套 div 自身 height=0 时需下钻测量」这一设计态必需的部分。
+ * 自然测量不带对齐偏移：剥掉对齐配置再排布，避免「高度 ← 偏移 ← 高度」循环。
  */
 export function measureDesignItemSize(el: RuntimeElement, parentInnerWidth = 0): { width: number; height: number } {
   const type = String(el.printElementType?.type ?? '')
   const o = el.options ?? {}
   if (type === 'div') {
     const kids = Array.isArray(o.children) ? o.children as RuntimeElement[] : []
-    const slots = computeDesignSlotsFor(el, kids, parentInnerWidth)
+    const measureOptions = { ...o }
+    delete (measureOptions as Record<string, unknown>).verticalAlign
+    delete (measureOptions as Record<string, unknown>).textAlign
+    const slots = computeDesignSlotsFor({ ...el, options: measureOptions }, kids, parentInnerWidth)
     const authorW = designNonNeg(o.width, 0)
     const authorH = designNonNeg(o.height, 0)
     if (!slots.length) return { width: authorW, height: authorH }
@@ -108,32 +118,53 @@ export function measureDesignItemSize(el: RuntimeElement, parentInnerWidth = 0):
   return { width: designNonNeg(o.width, 0), height: designNonNeg(o.height, 0) }
 }
 
-/**
- * 按 core 同一份 layoutDivItems 算法算出容器直接子元素的本地槽位（mm）。
- * 设计态不绑数据，故只对模板 children 排布一次；div 复用 core 排布，cell(flow) 与
- * renderCellInnerHtml 的游标累加同口径，cell(absolute) 保留作者坐标。
- */
-export function computeDesignSlotsFor(
+/** 未对齐的槽位与容器内容盒：对齐偏移与最终槽位都基于这份结果。 */
+interface DesignSlotLayout {
+  slots: DesignSlot[]
+  contentBoxWidth: number
+  contentBoxHeight: number
+  columns: number
+  /** cell 的 absolute 模式或其它不参与对齐的排布 */
+  alignDisabled: boolean
+  /** div 动态分页：每片高度由内容撑开，没有垂直余量 */
+  dynamic: boolean
+}
+
+function layoutDesignSlots(
   container: RuntimeElement,
   children: RuntimeElement[],
-  parentInnerWidth = 0,
-): DesignSlot[] {
-  if (!children.length) return []
+  parentInnerWidth: number,
+  parentInnerHeight: number,
+): DesignSlotLayout {
   const type = String(container.printElementType?.type ?? '')
   const o = container.options ?? {}
   const pad = resolveContainerPadding(o)
+  const borderW = elementBorderSideMm(o, 'left') + elementBorderSideMm(o, 'right')
+  const borderH = elementBorderSideMm(o, 'top') + elementBorderSideMm(o, 'bottom')
   const rawW = designNonNeg(o.width, 0)
+  const rawH = designNonNeg(o.height, 0)
   const outerW = rawW > 0 ? rawW : parentInnerWidth
-  const innerWidth = Math.max(0, outerW - pad.left - pad.right)
+  const outerH = rawH > 0 ? rawH : parentInnerHeight
+  const contentBoxWidth = Math.max(0, outerW - pad.left - pad.right - borderW)
+  const contentBoxHeight = Math.max(0, outerH - pad.top - pad.bottom - borderH)
+  const columns = type === 'div' ? Math.max(0, Math.floor(designNum(o.columns, 0))) : 0
+  const dynamic = type === 'div' && o.paginationMode === 'dynamic'
 
   if (type === 'cell' && o.childLayout !== 'flow') {
-    return children.map(c => ({
-      element: c,
-      left: designNonNeg(c.options?.left, 0),
-      top: designNonNeg(c.options?.top, 0),
-      width: designNonNeg(c.options?.width, 0),
-      height: measureDesignItemSize(c, innerWidth).height,
-    }))
+    return {
+      slots: children.map(c => ({
+        element: c,
+        left: designNonNeg(c.options?.left, 0),
+        top: designNonNeg(c.options?.top, 0),
+        width: designNonNeg(c.options?.width, 0),
+        height: measureDesignItemSize(c, contentBoxWidth).height,
+      })),
+      contentBoxWidth,
+      contentBoxHeight,
+      columns,
+      alignDisabled: true,
+      dynamic,
+    }
   }
 
   if (type === 'cell') {
@@ -142,36 +173,96 @@ export function computeDesignSlotsFor(
     const gapY = designNonNeg(o.gapY, 0)
     let cursorX = 0
     let cursorY = 0
-    return children.map(c => {
-      const size = measureDesignItemSize(c, innerWidth)
+    const slots = children.map(c => {
+      const size = measureDesignItemSize(c, contentBoxWidth)
       const slot: DesignSlot = { element: c, left: cursorX, top: cursorY, width: size.width, height: size.height }
       if (direction === 'column') cursorY += size.height + gapY
       else cursorX += size.width + gapX
       return slot
     })
+    return { slots, contentBoxWidth, contentBoxHeight, columns, alignDisabled: false, dynamic }
   }
 
   const direction = o.direction === 'column' ? 'column' : 'row'
-  const columns = Math.max(0, Math.floor(designNum(o.columns, 0)))
   const gapX = designNonNeg(o.gapX, 1)
   const gapY = designNonNeg(o.gapY, 0)
   const rows = layoutDivItems(
     children.map(c => {
-      const size = measureDesignItemSize(c, innerWidth)
+      const size = measureDesignItemSize(c, contentBoxWidth)
       return { width: size.width, height: size.height, contentWidth: size.width }
     }),
     {
-      innerWidth, direction, columns, gapX, gapY,
+      innerWidth: contentBoxWidth, direction, columns, gapX, gapY,
       wrap: o.wrap !== false,
       autoSpan: o.autoSpan === true,
       maxSpan: Math.max(1, Math.floor(designNum(o.maxSpan, 2))),
     },
   )
-  return rows.flatMap(row => row.items.map(p => ({
+  const slots = rows.flatMap(row => row.items.map(p => ({
     element: children[p.itemIndex]!,
     left: p.left,
     top: row.top,
     width: p.width,
     height: p.height,
   })))
+  return { slots, contentBoxWidth, contentBoxHeight, columns, alignDisabled: false, dynamic }
+}
+
+function alignOffsetOf(container: RuntimeElement, layout: DesignSlotLayout): { x: number; y: number } {
+  if (layout.alignDisabled) return { x: 0, y: 0 }
+  const o = container.options ?? {}
+  let contentWidth = 0
+  let contentHeight = 0
+  for (const slot of layout.slots) {
+    contentWidth = Math.max(contentWidth, slot.left + slot.width)
+    contentHeight = Math.max(contentHeight, slot.top + slot.height)
+  }
+  const offset = resolveContainerAlignOffset({
+    contentBoxWidth: layout.contentBoxWidth,
+    contentBoxHeight: layout.contentBoxHeight,
+    contentWidth,
+    contentHeight,
+    alignX: o.textAlign,
+    alignY: o.verticalAlign,
+  })
+  return {
+    // 固定列位网格的列宽均分占满内容宽，不产生水平偏移；动态分页每片没有垂直余量。
+    x: layout.columns > 0 ? 0 : offset.x,
+    y: layout.dynamic ? 0 : offset.y,
+  }
+}
+
+/** 容器内容整体对齐偏移（mm）：与槽位共用同一份计算，供拖拽/落点写回时扣除。 */
+export function resolveDesignContainerAlignOffset(
+  container: RuntimeElement,
+  children: RuntimeElement[],
+  parentInnerWidth = 0,
+  parentInnerHeight = 0,
+): { x: number; y: number } {
+  if (!children.length) return { x: 0, y: 0 }
+  return alignOffsetOf(container, layoutDesignSlots(container, children, parentInnerWidth, parentInnerHeight))
+}
+
+/**
+ * 按 core 同一份 layoutDivItems 算法算出容器直接子元素的本地槽位（mm）。
+ * 设计态不绑数据，故只对模板 children 排布一次；div 复用 core 排布，cell(flow) 与
+ * renderCellInnerHtml 的游标累加同口径，cell(absolute) 保留作者坐标。
+ * 槽位叠加与出纸同一份 resolveContainerAlignOffset 的整块平移；
+ * parentInnerHeight 供未设自身高度的容器确定内容盒高（自然高度测量不传，避免循环）。
+ */
+export function computeDesignSlotsFor(
+  container: RuntimeElement,
+  children: RuntimeElement[],
+  parentInnerWidth = 0,
+  parentInnerHeight = 0,
+): DesignSlot[] {
+  if (!children.length) return []
+  const layout = layoutDesignSlots(container, children, parentInnerWidth, parentInnerHeight)
+  const offset = alignOffsetOf(container, layout)
+  if (offset.x === 0 && offset.y === 0) return layout.slots
+  return layout.slots.map(slot => ({
+    ...slot,
+    left: slot.left + offset.x,
+    top: slot.top + offset.y,
+  }))
 }

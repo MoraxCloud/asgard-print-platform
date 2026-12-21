@@ -14,6 +14,7 @@ import { createDefaultTemplate } from './default-template'
 import {
   computeDesignSlotsFor,
   measureDesignItemSize,
+  resolveDesignContainerAlignOffset,
   resolveInheritedNestedBox,
   resolveTableCellPadding,
 } from './nested-box'
@@ -466,6 +467,7 @@ export class DesignerStore {
     let cellRect: { width: number; height: number } | null = null
     let containerBox: { width: number; height: number } | null = null
     let dropOffset = { left: 0, top: 0 }
+    let containerEl: RuntimeElement | null = null
     const relation = 'children'
     const childPath: ElementPath = { rootId: path.rootId, steps: [...path.steps] }
 
@@ -490,6 +492,7 @@ export class DesignerStore {
       if (!container || (cType !== 'div' && cType !== 'cell')) return null
       containerType = cType
       host = cType
+      containerEl = container ?? null
       const opts = container.options as unknown as Record<string, unknown>
       listOwner = opts
       list = Array.isArray(opts.children) ? opts.children as unknown[] : null
@@ -535,8 +538,17 @@ export class DesignerStore {
       if (local) {
         const elWidth = typeof el.options.width === 'number' && Number.isFinite(el.options.width) ? el.options.width : 0
         const elHeight = typeof el.options.height === 'number' && Number.isFinite(el.options.height) ? el.options.height : 0
-        const rawLeft = local.x + dropOffset.left
-        const rawTop = local.y + dropOffset.top
+        // 落点是视觉坐标：容器内容整体对齐后，子项视觉位置 = 模型坐标 + 对齐偏移，写回时扣除。
+        const align = containerEl
+          ? resolveDesignContainerAlignOffset(
+              containerEl,
+              (list ?? []) as RuntimeElement[],
+              containerBox?.width ?? 0,
+              containerBox?.height ?? 0,
+            )
+          : { x: 0, y: 0 }
+        const rawLeft = local.x + dropOffset.left - align.x
+        const rawTop = local.y + dropOffset.top - align.y
         const width = containerBox?.width ?? 0
         const height = containerBox?.height ?? 0
         el.options.left = Math.max(0, width > 0 ? Math.min(rawLeft, Math.max(0, width - elWidth)) : rawLeft)
@@ -1075,10 +1087,13 @@ export class DesignerStore {
     const sourceParent: ElementPath = { rootId: fromPath.rootId, steps: fromPath.steps.slice(0, -1) }
     const fromOffset = this.absoluteOffsetOf(sourceParent)
     const toOffset = this.absoluteOffsetOf(toContainerPath)
+    // 两个容器的内容整体对齐偏移不同：视觉位置 = 模型坐标 + 容器偏移，迁移后要扣掉差值才不跳。
+    const fromAlign = this.containerAlignOffsetAtPath(sourceParent)
+    const toAlign = this.containerAlignOffsetAtPath(toContainerPath)
     this.recordHistory()
     source.list.splice(source.index, 1)
-    moved.options.left += fromOffset.x - toOffset.x
-    moved.options.top += fromOffset.y - toOffset.y
+    moved.options.left += fromOffset.x - toOffset.x + fromAlign.x - toAlign.x
+    moved.options.top += fromOffset.y - toOffset.y + fromAlign.y - toAlign.y
     targetList.splice(at, 0, moved)
     const nextPath: ElementPath = {
       rootId: toContainerPath.rootId,
@@ -1113,10 +1128,11 @@ export class DesignerStore {
     if (!moved) return null
     const parentPath: ElementPath = { rootId: path.rootId, steps: path.steps.slice(0, -1) }
     const fromOffset = this.absoluteOffsetOf(parentPath)
+    const fromAlign = this.containerAlignOffsetAtPath(parentPath)
     this.recordHistory()
     source.list.splice(source.index, 1)
-    moved.options.left += fromOffset.x
-    moved.options.top += fromOffset.y
+    moved.options.left += fromOffset.x + fromAlign.x
+    moved.options.top += fromOffset.y + fromAlign.y
     ;(this.templateData.elements as RuntimeElement[]).push(moved)
     this.nestedSelection = null
     this.selectedIds = new Set([moved.id])
@@ -1188,17 +1204,32 @@ export class DesignerStore {
       const authoredWidth = typeof parent.options.width === 'number' && Number.isFinite(parent.options.width)
         ? parent.options.width
         : 0
+      // 父容器显示盒（含 0 维度继承）：宽用作列宽/换行参照，高用作对齐的内容盒高。
+      const parentDisplay = path.steps.length > 1 ? this.resolveNestedDisplayBox(parentPath) : null
       const parentOuterWidth = authoredWidth > 0
         ? authoredWidth
-        : path.steps.length > 1
-          ? this.resolveNestedDisplayBox(parentPath).width
-          : 0
-      const slot = computeDesignSlotsFor(parent, children, parentOuterWidth).find(item => item.element.id === el.id)
+        : parentDisplay?.width ?? 0
+      const slot = computeDesignSlotsFor(parent, children, parentOuterWidth, parentDisplay?.height ?? 0)
+        .find(item => item.element.id === el.id)
       if (slot) {
         return { left: slot.left, top: slot.top, width: slot.width, height: slot.height }
       }
     }
     return authored
+  }
+
+  /**
+   * 容器内容整体对齐偏移（mm）：与画布槽位同一份计算，供拖拽 / 落点写回时扣除。
+   * 表格单元格本身没有容器对齐语义（单元格 align/valign 只作用于直接文本），返回 0。
+   */
+  containerAlignOffsetAtPath(containerPath: ElementPath): { x: number; y: number } {
+    const container = this.resolvePath(containerPath)?.element
+    if (!container) return { x: 0, y: 0 }
+    const type = String(container.printElementType?.type ?? '')
+    if (type !== 'div' && type !== 'cell') return { x: 0, y: 0 }
+    const children = this.scopeDirectChildren(containerPath)
+    const box = this.resolveNestedDisplayBox(containerPath)
+    return resolveDesignContainerAlignOffset(container, children, box.width, box.height)
   }
 
   /** 路径能否作为作用域编辑目标：div/cell 或可进入的表格单元格（含空单元格），且未锁定 */

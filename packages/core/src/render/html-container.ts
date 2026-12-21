@@ -20,6 +20,7 @@ function borderCssString(borders: ElementBordersCss | null | undefined): string 
 import { contentPaddingCss, type ContentPadding } from './element-padding.js'
 import { flowColumnWidthMm, flowSpanWidthMm } from './flow-list.js'
 import { settleAutoWidthMm } from './text-width.js'
+import { resolveContainerAlignOffset } from './container-align.js'
 
 const num = (value: unknown, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback
@@ -290,8 +291,9 @@ export interface BoundDivItem {
 
 export interface BoundDivRow {
   rowIndex: number
+  top: number
   height: number
-  items: Array<BoundDivItem & { span: number; placedWidth: number }>
+  items: Array<BoundDivItem & { span: number; placedWidth: number; left: number }>
 }
 
 function divItemContext(key: string | undefined, data: Record<string, any>, item: any): Record<string, any> {
@@ -320,7 +322,88 @@ function measureLogicalItemSize(elements: TemplateElement[]): { width: number; h
   return { width, height }
 }
 
+/**
+ * 对齐包围盒用的自然尺寸（mm）：与 measureLogicalItemSize 同口径，但对 height = 0 的嵌套
+ * div 继续下钻其视觉行，与画布 measureDesignItemSize 一致。只服务对齐偏移计算，
+ * 不改变既有排布行结果（动物类别行这类「行高由内容撑开」的容器才不会被算成 0 高）。
+ */
+export function measureLogicalItemNaturalSize(elements: TemplateElement[]): { width: number; height: number } {
+  if (!elements.length) return { width: 0, height: 0 }
+  let width = 0
+  let height = 0
+  for (const el of elements) {
+    const type = el.type || el.printElementType?.type
+    const opts = el.options ?? {}
+    let w = nonNeg(opts.width, 0)
+    let h = nonNeg(opts.height, 0)
+    if (type === 'div') {
+      const pad = resolveContainerPadding(opts)
+      const authorW = nonNeg(opts.width, 0)
+      const authorH = nonNeg(opts.height, 0)
+      const rows: BoundDivRow[] = Array.isArray((opts as any)._divRows) ? (opts as any)._divRows : []
+      const gapY = nonNeg(opts.gapY, 0)
+      let innerW = 0
+      let innerH = 0
+      if (rows.length) {
+        rows.forEach((row, index) => {
+          const sizes = row.items.map(item => measureLogicalItemNaturalSize(item.elements))
+          const rowH = Math.max(row.height, ...sizes.map(size => size.height), 0)
+          innerH += rowH + (index > 0 ? gapY : 0)
+          row.items.forEach((item, i) => {
+            innerW = Math.max(innerW, item.left + Math.max(item.width, sizes[i]!.width))
+          })
+        })
+      } else {
+        const children = Array.isArray(opts.children) ? opts.children as TemplateElement[] : []
+        const size = measureLogicalItemNaturalSize(children)
+        innerW = size.width
+        innerH = size.height
+      }
+      w = authorW > 0 ? authorW : innerW + pad.left + pad.right
+      h = authorH > 0 ? authorH : innerH + pad.top + pad.bottom
+    } else if (type === 'cell') {
+      h = resolveCellNaturalHeightMm(opts, (opts as any)._cellChildren ?? opts.children ?? [])
+    }
+    width += w
+    if (h > height) height = h
+  }
+  return { width, height }
+}
+
 export type ChildBinder = (el: TemplateElement, data: Record<string, any>, baseUrl?: string) => TemplateElement
+
+/**
+ * 按已知外盒宽重新排布已绑定的视觉行（mm）：仅用于把 0 宽继承为单元格内容宽时，
+ * 让流式换行按真实可用宽重新分行。未绑定行时不做任何事。
+ */
+export function relayoutDivRows(opts: Record<string, any>, outerWidth: number): void {
+  const rows: BoundDivRow[] = Array.isArray(opts._divRows) ? opts._divRows : []
+  if (!rows.length || !(outerWidth > 0)) return
+  const items = rows.flatMap(row => row.items)
+  if (!items.length) return
+  const pad = resolveContainerPadding(opts)
+  const borderW = elementBorderSideMm(opts, 'left') + elementBorderSideMm(opts, 'right')
+  const innerWidth = Math.max(0, outerWidth - pad.left - pad.right - borderW)
+  const direction = opts.direction === 'column' ? 'column' : 'row'
+  const columns = Math.max(0, Math.floor(num(opts.columns, 0)))
+  const gapX = nonNeg(opts.gapX, 1)
+  const gapY = nonNeg(opts.gapY, 0)
+  const visual = layoutDivItems(
+    items.map(it => ({ width: it.width, height: it.height, contentWidth: it.width })),
+    {
+      innerWidth, direction, columns, gapX, gapY,
+      wrap: opts.wrap !== false,
+      autoSpan: opts.autoSpan === true,
+      maxSpan: Math.max(1, Math.floor(num(opts.maxSpan, 2))),
+    },
+  )
+  opts._divRows = visual.map(vr => ({
+    rowIndex: vr.rowIndex,
+    top: vr.top,
+    height: vr.height,
+    items: vr.items.map(p => ({ ...items[p.itemIndex]!, span: p.span, placedWidth: p.width, left: p.left })),
+  }))
+}
 
 /** 绑定区块（cell）：当前对象上下文绑定 children，再执行自底向上 autoWidth 结算 */
 export function bindCellElement(
@@ -428,11 +511,13 @@ export function bindDivElement(
   )
   const boundRows: BoundDivRow[] = visualRows.map(vr => ({
     rowIndex: vr.rowIndex,
+    top: vr.top,
     height: vr.height,
     items: vr.items.map(p => ({
       ...items[p.itemIndex]!,
       span: p.span,
       placedWidth: p.width,
+      left: p.left,
     })),
   }))
 
@@ -461,17 +546,42 @@ export function renderCellInnerHtml(
     const gapY = nonNeg(opts.gapY, 0)
     let cursorX = 0
     let cursorY = 0
-    const placed = children.map(child => {
+    // 先按游标累加出每个子项的位置（与出纸同口径），再对整块外接矩形做统一平移。
+    const slots = children.map(child => {
       const w = nonNeg(child.options?.width, 0)
       const h = nonNeg(child.options?.height, 0)
-      const cloned: TemplateElement = {
-        ...child,
-        options: { ...child.options, left: cursorX, top: cursorY },
-      }
+      const slot = { child, left: cursorX, top: cursorY, width: w, height: h }
       if (direction === 'column') cursorY += h + gapY
       else cursorX += w + gapX
-      return renderNested(cloned)
-    }).join('')
+      return slot
+    })
+    // 内容盒 = 外盒扣内边距与四边边框；宽高为 0 时该轴没有剩余空间，偏移自然为 0。
+    const borderW = elementBorderSideMm(opts, 'left') + elementBorderSideMm(opts, 'right')
+    const borderH = elementBorderSideMm(opts, 'top') + elementBorderSideMm(opts, 'bottom')
+    const contentBoxWidth = Math.max(0, nonNeg(opts.width, 0) - pad.left - pad.right - borderW)
+    const contentBoxHeight = Math.max(0, nonNeg(opts.height, 0) - pad.top - pad.bottom - borderH)
+    let contentWidth = 0
+    let contentHeight = 0
+    for (const slot of slots) {
+      contentWidth = Math.max(contentWidth, slot.left + slot.width)
+      contentHeight = Math.max(contentHeight, slot.top + slot.height)
+    }
+    const offset = resolveContainerAlignOffset({
+      contentBoxWidth,
+      contentBoxHeight,
+      contentWidth,
+      contentHeight,
+      alignX: opts.textAlign,
+      alignY: opts.verticalAlign,
+    })
+    const placed = slots.map(slot => renderNested({
+      ...slot.child,
+      options: {
+        ...slot.child.options,
+        left: slot.left + offset.x,
+        top: slot.top + offset.y,
+      },
+    })).join('')
     return `<div class="print-cell-layer print-cell-flow" style="position:relative;width:100%;height:100%;box-sizing:border-box;padding:${contentPaddingCss(pad)};overflow:hidden;"><div style="position:relative;width:100%;height:100%;">${placed}</div></div>`
   }
 
@@ -552,8 +662,9 @@ export function renderDivBodyHtml(
     )
     rows = visual.map(vr => ({
       rowIndex: vr.rowIndex,
+      top: vr.top,
       height: vr.height,
-      items: vr.items.map(p => ({ ...fallbackItems[p.itemIndex]!, span: p.span, placedWidth: p.width })),
+      items: vr.items.map(p => ({ ...fallbackItems[p.itemIndex]!, span: p.span, placedWidth: p.width, left: p.left })),
     }))
   }
 
@@ -561,6 +672,41 @@ export function renderDivBodyHtml(
   const end = renderOpts.endRow ?? rows.length
   const sliced = rows.slice(start, end)
   if (!sliced.length) return ''
+
+  // 容器内容整体对齐：包围盒来自本片视觉行（不含内边距与边框），内容盒由外盒扣除内边距与边框。
+  // 宽高未确定时该轴内容盒为 0，偏移自然为 0；内容超出内容盒时偏移为 0（保持既有溢出规则）。
+  const pad = resolveContainerPadding(opts)
+  const borderW = elementBorderSideMm(opts, 'left') + elementBorderSideMm(opts, 'right')
+  const borderH = elementBorderSideMm(opts, 'top') + elementBorderSideMm(opts, 'bottom')
+  const contentBoxWidth = Math.max(0, nonNeg(opts.width, 0) - pad.left - pad.right - borderW)
+  const contentBoxHeight = Math.max(0, nonNeg(opts.height, 0) - pad.top - pad.bottom - borderH)
+  let contentWidth = 0
+  let contentHeight = 0
+  // 行在文档流中依次堆叠：高按各行自然高累加（含 gapY），嵌套 div 的 0 高下钻测量，
+  // 否则「行高由内容撑开」的容器会被算成 0 高，垂直居中反而把内容推出容器。
+  sliced.forEach((row, index) => {
+    const sizes = row.items.map(item => measureLogicalItemNaturalSize(item.elements))
+    const rowHeight = Math.max(row.height, ...sizes.map(size => size.height), 0)
+    contentHeight += rowHeight + (index > 0 ? gapY : 0)
+    row.items.forEach((item, i) => {
+      contentWidth = Math.max(contentWidth, item.left + Math.max(item.width, sizes[i]!.width))
+    })
+  })
+  const alignOffset = resolveContainerAlignOffset({
+    contentBoxWidth,
+    contentBoxHeight,
+    contentWidth,
+    contentHeight,
+    alignX: opts.textAlign,
+    alignY: opts.verticalAlign,
+  })
+  // 固定列位网格的列宽均分占满内容宽，没有水平余量；动态分页每片高度由内容撑开，没有垂直余量。
+  const offsetX = columns > 0 ? 0 : alignOffset.x
+  const offsetY = topLevelDynamic ? 0 : alignOffset.y
+  const shiftParts: string[] = []
+  if (offsetX !== 0) shiftParts.push(`left:${mmStr(offsetX)}`)
+  if (offsetY !== 0) shiftParts.push(`top:${mmStr(offsetY)}`)
+  const shiftStyle = shiftParts.length ? `position:relative;${shiftParts.join(';')};` : ''
 
   // 非顶层动态且 columns=0 + row + width=0（例如表格单元格内自适应换行的分组 div）：
   // 使用 CSS flex wrap 保证自适应宽度的子 cell 按实际容器宽自然换行不截断。
@@ -574,7 +720,7 @@ export function renderDivBodyHtml(
       const content = item.elements.map(c => renderDivItemElement(c, renderNested)).join('')
       return `<div class="print-div-item" data-div-index="${item.index}" style="position:relative;flex-shrink:0;">${content}</div>`
     }).join('')
-    return `<div class="print-div-flow" style="display:flex;flex-wrap:${wrap ? 'wrap' : 'nowrap'};align-items:flex-start;column-gap:${mmStr(gapX)};row-gap:${mmStr(gapY)};width:100%;">${body}</div>`
+    return `<div class="print-div-flow" style="display:flex;flex-wrap:${wrap ? 'wrap' : 'nowrap'};align-items:flex-start;column-gap:${mmStr(gapX)};row-gap:${mmStr(gapY)};width:100%;${shiftStyle}">${body}</div>`
   }
 
   const rowHtmlList = sliced.map((row, localIdx) => {
@@ -589,7 +735,7 @@ export function renderDivBodyHtml(
       const inner = item.isPlaceholder
         ? `<div class="print-div-item print-div-placeholder" style="box-sizing:border-box;width:100%;height:${mmStr(item.height)};"></div>`
         : `<div class="print-div-item" data-div-index="${item.index}" style="position:relative;width:100%;box-sizing:border-box;">${item.elements.map(c => renderDivItemElement(c, renderNested)).join('')}</div>`
-      return `<div class="${rowClass}"${rowAttr} style="display:block;width:100%;box-sizing:border-box;${marginTop}">${inner}</div>`
+      return `<div class="${rowClass}"${rowAttr} style="display:block;width:100%;box-sizing:border-box;${marginTop}${shiftStyle}">${inner}</div>`
     }
 
     if (columns > 0) {
@@ -601,7 +747,7 @@ export function renderDivBodyHtml(
         const content = item.elements.map(c => renderDivItemElement(c, renderNested, item.placedWidth > 0 ? item.placedWidth : undefined)).join('')
         return `<div class="print-div-item" data-div-index="${item.index}" style="position:relative;box-sizing:border-box;${spanStyle}">${content}</div>`
       }).join('')
-      return `<div class="${rowClass}"${rowAttr} style="display:grid;grid-template-columns:repeat(${columns},minmax(0,1fr));column-gap:${mmStr(gapX)};align-items:start;width:100%;box-sizing:border-box;${marginTop}">${cells}</div>`
+      return `<div class="${rowClass}"${rowAttr} style="display:grid;grid-template-columns:repeat(${columns},minmax(0,1fr));column-gap:${mmStr(gapX)};align-items:start;width:100%;box-sizing:border-box;${marginTop}${shiftStyle}">${cells}</div>`
     }
 
     // 流式模式（columns === 0，且宽度已知或顶层动态按行切片）
@@ -612,7 +758,7 @@ export function renderDivBodyHtml(
       const content = item.elements.map(c => renderDivItemElement(c, renderNested)).join('')
       return `<div class="print-div-item" data-div-index="${item.index}" style="position:relative;flex-shrink:0;">${content}</div>`
     }).join('')
-    return `<div class="${rowClass}"${rowAttr} style="display:flex;flex-wrap:nowrap;align-items:flex-start;column-gap:${mmStr(gapX)};width:100%;box-sizing:border-box;${marginTop}">${cells}</div>`
+    return `<div class="${rowClass}"${rowAttr} style="display:flex;flex-wrap:nowrap;align-items:flex-start;column-gap:${mmStr(gapX)};width:100%;box-sizing:border-box;${marginTop}${shiftStyle}">${cells}</div>`
   })
 
   return rowHtmlList.join('')

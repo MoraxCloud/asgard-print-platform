@@ -169,3 +169,29 @@ describe('本包 表格级默认「恢复默认值」', () => {
     }
   })
 })
+
+describe('单元格对齐控件与布局容器协作', () => {
+  const divChild = () => ({ id: 'layout', printElementType: { type: 'div' }, options: { children: [] } }) as never
+
+  it('有布局容器且无直接文本：提示容器内对齐并置灰控件', () => {
+    const { ctx, el } = makeCtx([{ formatter: '', children: [divChild()] }])
+    const host = paint(tableCellGroup(ctx, el))
+    expect(host.querySelector('[data-cell-align-hint]')?.textContent ?? '').toContain('布局容器')
+    expect(host.querySelector<HTMLInputElement>('input[name="cell-align"]')!.disabled).toBe(true)
+    expect(host.querySelector<HTMLInputElement>('input[name="cell-valign"]')!.disabled).toBe(true)
+  })
+
+  it('有布局容器但有直接文本：保留提示且控件可用', () => {
+    const { ctx, el } = makeCtx([{ formatter: '文本', children: [divChild()] }])
+    const host = paint(tableCellGroup(ctx, el))
+    expect(host.querySelector('[data-cell-align-hint]')).not.toBeNull()
+    expect(host.querySelector<HTMLInputElement>('input[name="cell-align"]')!.disabled).toBe(false)
+  })
+
+  it('无布局容器：无提示，即使没有文本控件也可用', () => {
+    const { ctx, el } = makeCtx([{ formatter: '' }])
+    const host = paint(tableCellGroup(ctx, el))
+    expect(host.querySelector('[data-cell-align-hint]')).toBeNull()
+    expect(host.querySelector<HTMLInputElement>('input[name="cell-align"]')!.disabled).toBe(false)
+  })
+})

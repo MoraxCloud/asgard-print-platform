@@ -59,3 +59,9 @@
 - 方案（owner 选 2+3）：getTemplate 用响应 templateName 回写会话；`TemplateSessionBridge` 增加可选 `refreshSessions?()`；`print_list_open_templates` 增加 `refresh?: boolean`（默认 true）；注册表并行刷新，单会话 2s 上限，超时/失败保留旧值并回退 `listSessions`。协议不变。
 - 证据：提交 e126e52（mcp）、e27f955（client）、8a2505a（端到端用例）；mcp 109/109、client 271/271、client typecheck 通过；独立评审唯一 Important（测试栈未接线 refreshSessions）已用 RED→GREEN 用例修复。
 - 遗留：默认刷新会整份拉取 templateJson（单次上限 4 MiB）；超时后底层 get 仍占用串行链；实机需重建重启桌面客户端后验证。
+
+### 2026-12-21 18:41 (grilling) 容器内容整体对齐收敛为复用字段 + 整块平移 + 单元格 0 高同口径继承
+- 复用现有 `verticalAlign`（top/middle/bottom）与 `textAlign`（left/center/right）到 `div` 与 `cell`，不新增字段；对齐语义为排布包围盒整块平移，子项相对位置与间距不变；`textAlign` 不继承、不改变子元素文字对齐（文字仍遵循元素自身设置），不提供 `justify`。
+- 生效范围：`div` 各排布模式吃 `verticalAlign`（固定列位不吃水平），`cell` 仅 `flow` 生效；`cell absolute` 两轴均不参与。单元格内首层 `div` 的 0 宽高在出纸端解析为单元格内容区尺寸（固定行高才解析高，自适应行高退回 auto），与画布 `resolveInheritedNestedBox` 同口径；画布槽位同步偏移、拖拽写回扣偏移。
+- 属性台：容器布局分组与作用域布局编辑器新增两轴对齐控件；单元格自带对齐区在单元格有布局容器且无直接文本时置灰并提示转去容器属性台；采样登记表 `animal-groups` 配 `verticalAlign: middle` 并补真实 Chromium 几何断言。
+- 证据：`docs/superpowers/specs/2026-12-21-container-content-alignment-requirements.md`、`docs/superpowers/plans/2026-12-21-container-content-alignment.md`；Orca 委托 OpenCode 实施 dispatch `ctx_84be406cb431`（model `opencode/subq-savant-1.4-free`）。

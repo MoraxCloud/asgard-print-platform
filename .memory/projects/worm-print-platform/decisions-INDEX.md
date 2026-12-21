@@ -1,7 +1,8 @@
 # decisions 行偏移表
 
-> 正文约 55 行（2026-12-20 实测）。本文件由 `node scripts/memory.mjs entries .memory/projects/worm-print-platform/decisions.md` 生成后用 `align --write` 校正，禁手写 L 区间。
+> 正文约 67 行（2026-12-21 实测）。本文件由 `node scripts/memory.mjs entries .memory/projects/worm-print-platform/decisions.md` 生成后用 `align --write` 校正，禁手写 L 区间。
 
+- 2026-12-21 18:41 (grilling)：容器内容整体对齐收敛为复用字段 + 整块平移 + 单元格 0 高同口径继承（L63-67）——verticalAlign/textAlign 复用到 div/cell，absolute 不参与，画布同步偏移
 - 2026-12-20 10:24 (opencode)：采样登记表 animal-groups 子树按单元格口径定义宽高（L52-55）——容器 75.47、行 73.87、区块与复选框 14.37×5，去 autoWidth
 - 2026-12-20 08:15 (subq)：表格内子元素选中不再绘制整表选中态（L48-50）——根抑制与 cellOnly 从单元格扩展到表格内任意嵌套选中
 - 2026-12-19 22:20 (subq)：复制按钮提示直接展示提示词全文（L43-46）——owner 澄清「抽屉」实为 Tip，不做抽屉

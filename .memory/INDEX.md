@@ -9,6 +9,12 @@
 
 ## 最近 7 天
 
+### 2026-12-21 19:28 (grilling) 容器内容整体对齐经 OpenCode 实施与独立复核
+- grilling 收敛 Q1–Q9：复用 `verticalAlign` / `textAlign`、整块平移、画布同步偏移、单元格首层容器 0 高同口径继承、属性台控件与单元格提示、采样表 `animal-groups` 配 `"verticalAlign": "middle"`；规格与计划落盘 `docs/superpowers/specs/2026-12-21-container-content-alignment-requirements.md`、`docs/superpowers/plans/2026-12-21-container-content-alignment.md`。
+- 经 Orca 委托 OpenCode（`opencode/subq-savant-1.4-free`，dispatch `ctx_84be406cb431`）实施 Task 1–8；偏离计划：出纸嵌套在 td 内容区包装层内故不加 td padding 原点、高度继承增加“内容放得下”前置条件、宽度继承后 `relayoutDivRows` 重排、固定行高判据保守近似（全部行高为正或 static）、流式拖拽走重排仅防御性扣偏移。
+- 独立复核全绿：core 2077、canvas 937、根 build、`test:pagination` 18、`test:table-compat` A1–A7 无 SKIP、render 93、`verify:i18n` 14、`git diff --check`；真实 Chromium 出纸动物类别内容块中心与单元格内容区中心偏差 0.120mm（容差 0.5mm）。
+- 修复 worker 遗留：`table-cell-reset.spec.ts` 合并成行的格式损坏已恢复原多行写法。
+
 ### 2026-12-21 11:50 (opencode) 单元格首个布局容器实施与验收
 - 通过 Orca/OpenCode 完成计划 `docs/superpowers/plans/2026-12-21-cell-first-layout-container.md` 的 Task 1–11 实施，主入口/次级入口、首层 `div` 0 继承几何、步骤条、右键菜单、图层行内编辑、空单元格原行为、i18n 与样式令牌均已落地；未提交 Git。
 - 验收报告：`docs/superpowers/verification/2026-12-21-cell-first-layout/REPORT.md`；worker 报告 core 2053、canvas 915、typecheck、table-compat A1–A7、tokens、根 build、verify:i18n、git diff --check 与真实 Chromium 21/21 全绿；修复后截图见同目录 `*-fixed.png`。

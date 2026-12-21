@@ -120,4 +120,70 @@ describe('统一容器属性组', () => {
     expect(noField).not.toBeNull()
     expect(departmentsField).not.toBeNull()
   })
+
+  it('div 布局分组：对齐控件读写 verticalAlign / textAlign，并支持清回缺省', () => {
+    const store = new DesignerStore()
+    const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 100, height: 40 })
+    store.selectOne(div.id)
+    const host = paint(ctxOf(store))
+
+    const middle = host.querySelector<HTMLInputElement>('input[name="div-align-y"][value="middle"]')!
+    expect(middle).not.toBeNull()
+    middle.checked = true
+    middle.dispatchEvent(new Event('change'))
+    expect(div.options.verticalAlign).toBe('middle')
+
+    const center = host.querySelector<HTMLInputElement>('input[name="div-align-x"][value="center"]')!
+    center.checked = true
+    center.dispatchEvent(new Event('change'))
+    expect(div.options.textAlign).toBe('center')
+
+    const top = host.querySelector<HTMLInputElement>('input[name="div-align-y"][value="top"]')!
+    top.checked = true
+    top.dispatchEvent(new Event('change'))
+    expect(div.options.verticalAlign).toBeUndefined()
+
+    const left = host.querySelector<HTMLInputElement>('input[name="div-align-x"][value="left"]')!
+    left.checked = true
+    left.dispatchEvent(new Event('change'))
+    expect(div.options.textAlign).toBeUndefined()
+  })
+
+  it('justify 数据在容器水平对齐控件中显示为「左」', () => {
+    const store = new DesignerStore()
+    const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 100, height: 40 })
+    div.options.textAlign = 'justify'
+    store.selectOne(div.id)
+    const host = paint(ctxOf(store))
+    const left = host.querySelector<HTMLInputElement>('input[name="div-align-x"][value="left"]')!
+    expect(left.checked).toBe(true)
+  })
+
+  it('作用域布局编辑器同样提供对齐控件并可写回当前容器', () => {
+    const store = new DesignerStore()
+    const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 100, height: 40 })
+    const ctx = ctxOf(store)
+    ctx.scopePath = { rootId: div.id, steps: [] }
+    const host = paint(ctx)
+    const middle = host.querySelector<HTMLInputElement>('input[name="scope-align-y"][value="middle"]')!
+    expect(middle).not.toBeNull()
+    middle.checked = true
+    middle.dispatchEvent(new Event('change'))
+    expect(div.options.verticalAlign).toBe('middle')
+    const right = host.querySelector<HTMLInputElement>('input[name="scope-align-x"][value="right"]')!
+    right.checked = true
+    right.dispatchEvent(new Event('change'))
+    expect(div.options.textAlign).toBe('right')
+  })
+
+  it('cell 只有 flow 排布显示对齐控件，absolute 不显示', () => {
+    const store = new DesignerStore()
+    const cell = store.addElement('cell' as ElementType, {
+      left: 10, top: 10, width: 80, height: 30, childLayout: 'absolute',
+    })
+    store.selectOne(cell.id)
+    expect(paint(ctxOf(store)).querySelector('input[name="cell-align-y"]')).toBeNull()
+    cell.options.childLayout = 'flow'
+    expect(paint(ctxOf(store)).querySelector('input[name="cell-align-y"]')).not.toBeNull()
+  })
 })

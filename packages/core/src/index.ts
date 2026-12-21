@@ -270,6 +270,10 @@ export {
   renderCellInnerHtml,
   renderDivBodyHtml,
 } from './render/html-container.js'
+
+// 容器内容整体对齐偏移（出纸与画布设计态共用同一份 mm 口径）
+export { resolveContainerAlignOffset } from './render/container-align.js'
+export type { ContainerAlignOffsetInput, ContainerAlignOffset } from './render/container-align.js'
 export type {
   DivPaginationMode,
   CellChildLayout,

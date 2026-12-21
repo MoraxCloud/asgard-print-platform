@@ -413,6 +413,18 @@ function scopeLayoutEditor(ctx: ShellCtx, scope: ElementPath): El | string {
     min: 0, max: 50, step: 0.5,
     onCommit: v => patch({ padding: Math.max(0, v) }),
   }))
+  const alignY = row('align-y', tr(ctx, 'containerProps.alignY'), radioGroup('scope-align-y', [
+    { value: 'top', label: tr(ctx, 'containerProps.alignTop') },
+    { value: 'middle', label: tr(ctx, 'containerProps.alignMiddle') },
+    { value: 'bottom', label: tr(ctx, 'containerProps.alignBottom') },
+  ], o.verticalAlign === 'middle' ? 'middle' : o.verticalAlign === 'bottom' ? 'bottom' : 'top',
+  v => patch({ verticalAlign: v === 'top' ? undefined : v })))
+  const alignX = row('align-x', tr(ctx, 'containerProps.alignX'), radioGroup('scope-align-x', [
+    { value: 'left', label: tr(ctx, 'containerProps.alignLeft') },
+    { value: 'center', label: tr(ctx, 'containerProps.alignCenter') },
+    { value: 'right', label: tr(ctx, 'containerProps.alignRight') },
+  ], o.textAlign === 'center' || o.textAlign === 'right' ? o.textAlign : 'left',
+  v => patch({ textAlign: v === 'left' ? undefined : v })))
 
   if (type === 'div') {
     const columns = typeof o.columns === 'number' && Number.isFinite(o.columns) ? Math.max(0, Math.floor(o.columns)) : 0
@@ -427,6 +439,8 @@ function scopeLayoutEditor(ctx: ShellCtx, scope: ElementPath): El | string {
       ] : []),
       gapX,
       gapY,
+      alignY,
+      alignX,
       ...(direction === 'row' && columns === 0 ? [
         row('wrap', tr(ctx, 'containerProps.wrap'), h('input', {
           class: 'pd-switch', type: 'checkbox', checked: o.wrap !== false,
@@ -446,7 +460,7 @@ function scopeLayoutEditor(ctx: ShellCtx, scope: ElementPath): El | string {
       { value: 'absolute', label: tr(ctx, 'containerProps.layoutAbsolute') },
       { value: 'flow', label: tr(ctx, 'containerProps.layoutFlow') },
     ], v => patch({ childLayout: v === 'flow' ? 'flow' : 'absolute' }), { className: 'pd-select' })),
-    ...(childLayout === 'flow' ? [directionRow, gapX, gapY] : []),
+    ...(childLayout === 'flow' ? [directionRow, gapX, gapY, alignY, alignX] : []),
     padding,
   ]
   return group(ctx, 'cell-layout', tr(ctx, 'containerProps.cellGroup'), 'Square', [
@@ -982,6 +996,18 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
             value: typeof o.gapY === 'number' ? o.gapY : 0, min: 0, max: 50, step: 0.5,
             onCommit: v => patch({ gapY: Math.max(0, v) }),
           }), tr(ctx, 'propertyTips.dc-gap-y')),
+          fieldHelp(tr(ctx, 'containerProps.alignY'), radioGroup('div-align-y', [
+            { value: 'top', label: tr(ctx, 'containerProps.alignTop') },
+            { value: 'middle', label: tr(ctx, 'containerProps.alignMiddle') },
+            { value: 'bottom', label: tr(ctx, 'containerProps.alignBottom') },
+          ], o.verticalAlign === 'middle' ? 'middle' : o.verticalAlign === 'bottom' ? 'bottom' : 'top',
+          v => patch({ verticalAlign: v === 'top' ? undefined : v })), tr(ctx, 'propertyTips.dc-align-y')),
+          fieldHelp(tr(ctx, 'containerProps.alignX'), radioGroup('div-align-x', [
+            { value: 'left', label: tr(ctx, 'containerProps.alignLeft') },
+            { value: 'center', label: tr(ctx, 'containerProps.alignCenter') },
+            { value: 'right', label: tr(ctx, 'containerProps.alignRight') },
+          ], o.textAlign === 'center' || o.textAlign === 'right' ? o.textAlign : 'left',
+          v => patch({ textAlign: v === 'left' ? undefined : v })), tr(ctx, 'propertyTips.dc-align-x')),
           dir === 'row' && cols === 0 ? switchField(ctx, tr(ctx, 'containerProps.wrap'), o.wrap !== false, v => patch({ wrap: v }), undefined, tr(ctx, 'propertyTips.dc-wrap')) : '',
           dir === 'row' && cols > 0 ? switchField(ctx, tr(ctx, 'containerProps.autoSpan'), o.autoSpan === true, v => patch({ autoSpan: v }), undefined, tr(ctx, 'propertyTips.dc-auto-span')) : '',
           dir === 'row' && cols > 0 && o.autoSpan === true ? fieldHelp(tr(ctx, 'containerProps.maxSpan'), stepper({
@@ -1038,6 +1064,18 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
             value: typeof o.gapY === 'number' ? o.gapY : 0, min: 0, max: 50, step: 0.5,
             onCommit: v => patch({ gapY: Math.max(0, v) }),
           })) : '',
+          childLayout === 'flow' ? fieldHelp(tr(ctx, 'containerProps.alignY'), radioGroup('cell-align-y', [
+            { value: 'top', label: tr(ctx, 'containerProps.alignTop') },
+            { value: 'middle', label: tr(ctx, 'containerProps.alignMiddle') },
+            { value: 'bottom', label: tr(ctx, 'containerProps.alignBottom') },
+          ], o.verticalAlign === 'middle' ? 'middle' : o.verticalAlign === 'bottom' ? 'bottom' : 'top',
+          v => patch({ verticalAlign: v === 'top' ? undefined : v })), tr(ctx, 'propertyTips.dc-align-y')) : '',
+          childLayout === 'flow' ? fieldHelp(tr(ctx, 'containerProps.alignX'), radioGroup('cell-align-x', [
+            { value: 'left', label: tr(ctx, 'containerProps.alignLeft') },
+            { value: 'center', label: tr(ctx, 'containerProps.alignCenter') },
+            { value: 'right', label: tr(ctx, 'containerProps.alignRight') },
+          ], o.textAlign === 'center' || o.textAlign === 'right' ? o.textAlign : 'left',
+          v => patch({ textAlign: v === 'left' ? undefined : v })), tr(ctx, 'propertyTips.dc-align-x')) : '',
         ]),
         switchField(ctx, tr(ctx, 'containerProps.autoWidth'), o.autoWidth === true, v => patch({ autoWidth: v })),
         o.autoWidth === true ? field(tr(ctx, 'containerProps.maxWidth'), stepper({
