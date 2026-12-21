@@ -17,6 +17,8 @@ marketplace/plugins/echarts/dist/*
 !marketplace/plugins/export-pdf/dist/**
 !marketplace/plugins/export-ofd/dist/
 !marketplace/plugins/export-ofd/dist/**
+!marketplace/plugins/export-xlsx/dist/
+!marketplace/plugins/export-xlsx/dist/**
 
 # macOS 目录元数据
 .DS_Store
