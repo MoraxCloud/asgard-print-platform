@@ -9,6 +9,12 @@
 
 ## 最近 7 天
 
+### 2026-12-22 13:15 (opencode)
+- 同步 GitHub 上游：`git fetch upstream` 后将 `upstream/master`(eb505ca) 合并进 `asgard-master`，合并提交 `9d2a970`「合并 upstream/master 同步上游 2026-12-22 更新」；上游新增 52 个提交（254 文件 +23690/-2609，v1.6.11），含 div/cell 内置统一布局（!15）、数据源表达式化与嵌套作用域、单元格首个布局容器与容器内容对齐、采样登记表选项数组化、容器作用域编辑重构、模板会话实时名称刷新（client/mcp）、export-xlsx 发布产物与 ffprobe 修正。
+- 合并冲突解决：`.memory/INDEX.md` 保留双方条目并下沉 2026-12-15 六条至 `sessions/2026-12-15-初始化与嵌套布局修复.md`；`packages/marketplace/src/index-data.test.ts` 取上游用例标题「三款官方导出插件」。
+- 补修上游遗漏：`demos/apps/vue3/.worm-print/plugins/echarts/dist/marketplace.js` 仍为 v1.6.10 导致 `verify:i18n` 失败，同步至 v1.6.11，提交 `f4a7f78`。
+- 验证：`npm run build`、`npm test` 全量（core 2077、canvas 931 等全部 workspace + tokens/chain/memory）、`npm run test:pagination`（core 257 / render 18）、`npm run test:table-compat`（A1–A7 全过）、`npm run export:lab`（22/22）、`npm run verify:i18n` 全绿；尚未推送 origin。
+
 ### 2026-12-21 19:28 (grilling) 容器内容整体对齐经 OpenCode 实施与独立复核
 - grilling 收敛 Q1–Q9：复用 `verticalAlign` / `textAlign`、整块平移、画布同步偏移、单元格首层容器 0 高同口径继承、属性台控件与单元格提示、采样表 `animal-groups` 配 `"verticalAlign": "middle"`；规格与计划落盘 `docs/superpowers/specs/2026-12-21-container-content-alignment-requirements.md`、`docs/superpowers/plans/2026-12-21-container-content-alignment.md`。
 - 经 Orca 委托 OpenCode（`opencode/subq-savant-1.4-free`，dispatch `ctx_84be406cb431`）实施 Task 1–8；偏离计划：出纸嵌套在 td 内容区包装层内故不加 td padding 原点、高度继承增加“内容放得下”前置条件、宽度继承后 `relayoutDivRows` 重排、固定行高判据保守近似（全部行高为正或 static）、流式拖拽走重排仅防御性扣偏移。
