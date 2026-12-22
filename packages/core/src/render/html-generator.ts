@@ -52,7 +52,6 @@ import {
 import { cropStyleDeclarations } from './crop-style.js'
 import { injectSystemVariables } from './data-binder.js'
 import { ensurePrintCsp } from './security.js'
-import { ensureBuiltinContainerPlugins } from '../designer/plugins/builtin-containers.js'
 import { evaluateTemplate } from './expression-eval.js'
 import { renderWatermarkLayerHtml } from './watermark.js'
 import { splittableDesignBottom } from './pagination-engine.js'
@@ -86,6 +85,14 @@ import {
   resolveElementAutoWidthMm,
 } from './auto-width.js'
 import { truncateTextToWidthMm } from './text-width.js'
+import {
+  measureLogicalItemNaturalSize,
+  relayoutDivRows,
+  renderCellInnerHtml,
+  renderDivBodyHtml,
+  resolveContainerPadding,
+  resolveDivPaginationMode,
+} from './html-container.js'
 import { normalizeFontWeight } from '../print/fonts.js'
 import { resolveElementType } from '../designer/utils/element-type.js'
 
@@ -152,8 +159,6 @@ export function generateHtml(
   printData?: Record<string, any>,
   options?: GenerateOptions,
 ): string {
-  // 内置容器插件在首次渲染前幂等登记：素材台与渲染共用同一份 kind 声明
-  ensureBuiltinContainerPlugins()
   // 模板声明的字体与页面 CSS 同批注入：测量趟与最终趟必须一致，否则分页会按兜底字体算
   const css = buildFontFaceCss(template.fonts) + buildPageCss(template, options?.pageHeightMm)
   const isMeasure = options?.isMeasurementPass === true
@@ -588,12 +593,21 @@ function renderElementBody(el: TemplateElement, input: ElementBodyInput): Elemen
   const rawFit = resolveElementTextFit(type, opts)
   // 嵌套模式：不声明 data-fit，shrink/autoHeight 一律按固定盒裁切换算
   const fit = suppressIdentifiers && (rawFit === 'shrink' || rawFit === 'autoHeight') ? 'clip' : rawFit
-  // 动态流式列表：容器高度由内容撑开，设计高度仅作画布初始尺寸，不写入落纸样式
+  // 动态流式列表或顶层动态 div：容器高度由内容撑开，设计高度仅作画布初始尺寸，不写入落纸样式
   const dynamicFlow = type === 'flowList' && resolveFlowLayoutMode(opts.flowLayoutMode) === 'dynamic'
+  const dynamicDiv = !suppressIdentifiers && type === 'div' && resolveDivPaginationMode(opts.paginationMode) === 'dynamic'
+  const autoHeightDiv = type === 'div' && !(typeof height === 'number' && Number.isFinite(height) && height > 0)
   // 自适应行高：不写死高度（两趟一致），盒子由内容撑开——
   // 实测高度即内容高度，分页与连续纸探针才能拿到真实占位；设计高度仍作为分页下限保留
-  const fitHeight = fit === 'autoHeight' || dynamicFlow ? undefined : height
-  const baseStyle = containerStyle ?? elementPositionStyle(left, top, width, fitHeight, resolveElementZIndex(opts), opts)
+  const fitHeight = fit === 'autoHeight' || dynamicFlow || dynamicDiv || autoHeightDiv ? undefined : height
+  const effectiveWidth = type === 'div' && !(typeof opts.width === 'number' && Number.isFinite(opts.width) && opts.width > 0)
+    ? undefined
+    : width
+  const baseStyle = containerStyle ?? (
+    effectiveWidth === undefined
+      ? `position:relative;width:100%;${fitHeight !== undefined ? `height:${mm(fitHeight)};` : 'height:auto;'}box-sizing:border-box;`
+      : elementPositionStyle(left, top, effectiveWidth, fitHeight, resolveElementZIndex(opts), opts)
+  )
   // 元素级边框统一追加（rect/oval/hline/vline/table 由 resolveElementBorder 排除，不双重边框）；
   // 先整圈后逐边，CSS 后者覆盖前者
   const elBorders = resolveElementBorder(type, opts)
@@ -804,6 +818,28 @@ function renderElementBody(el: TemplateElement, input: ElementBodyInput): Elemen
   ${cells}
 ` }
     }
+    case 'div': {
+      const pad = resolveContainerPadding(opts)
+      const bg = opts.backgroundColor ? `background-color:${opts.backgroundColor};` : ''
+      const overflow = dynamicDiv ? 'visible' : (opts.overflow === 'visible' ? 'visible' : 'hidden')
+      const body = renderDivBodyHtml(
+        el,
+        (child: TemplateElement) => renderNestedElement(child, { ctx }),
+        { topLevelDynamic: dynamicDiv },
+      )
+      return {
+        style: `${style}${bg}display:block;box-sizing:border-box;${dynamicDiv || autoHeightDiv ? 'height:auto;' : ''}padding:${contentPaddingCss(pad)};overflow:${overflow};`,
+        body,
+      }
+    }
+    case 'cell': {
+      const bg = opts.backgroundColor ? `background-color:${opts.backgroundColor};` : ''
+      const body = renderCellInnerHtml(el, (child: TemplateElement) => renderNestedElement(child, { ctx }))
+      return {
+        style: `${style}${bg}box-sizing:border-box;overflow:hidden;`,
+        body,
+      }
+    }
     case 'html':
       return { style, body: opts.testData ?? opts.title ?? '' }
     default: {
@@ -884,9 +920,49 @@ export function renderNestedElement(el: TemplateElement, options: { isMeasure?: 
   return `<div class="print-element print-nested-element" style="${style}">${body}</div>`
 }
 
+/** 表格单元格首层布局容器的继承框：宽 / 高为 0 时按单元格内容区解析（不写回模板）。 */
+export interface NestedInheritBox {
+  width: number
+  height: number
+  /** td 内边距：0 维度继承时原点要加内边距，盒子才落在内容区（td 绝对定位包含块是 padding box）。 */
+  padding: { top: number; left: number }
+  /** 行高确定时才允许解析 height = 0；自适应行高保持 auto，避免「行高 ← 内容高 ← 行高」循环。 */
+  allowVertical: boolean
+}
+
 /** 按顺序渲染单元格/容器子树；未绑定时返回空串，调用方保持原输出逐字不变。 */
-export function renderNestedChildren(children: TemplateElement[] | undefined, options: { isMeasure?: boolean; ctx?: RenderCtx } = {}): string {
-  return (children ?? []).map((child) => renderNestedElement(child, options)).join('')
+export function renderNestedChildren(
+  children: TemplateElement[] | undefined,
+  options: { isMeasure?: boolean; ctx?: RenderCtx; inheritBox?: NestedInheritBox } = {},
+): string {
+  const inherit = options.inheritBox
+  return (children ?? []).map((child) => {
+    if (!inherit) return renderNestedElement(child, options)
+    const type = child.type || child.printElementType?.type
+    if (type !== 'div') return renderNestedElement(child, options)
+    const o = child.options ?? {}
+    const authoredW = typeof o.width === 'number' && Number.isFinite(o.width) && o.width > 0 ? o.width : 0
+    const authoredH = typeof o.height === 'number' && Number.isFinite(o.height) && o.height > 0 ? o.height : 0
+    const authoredLeft = typeof o.left === 'number' && Number.isFinite(o.left) ? o.left : 0
+    const authoredTop = typeof o.top === 'number' && Number.isFinite(o.top) ? o.top : 0
+    const next: Record<string, unknown> = { ...o }
+    if (authoredW === 0) {
+      next.width = inherit.width
+      next.left = inherit.padding.left + authoredLeft
+      // 绑定阶段不知道继承宽：按真实可用宽重新分行，避免流式换行退化成单行被裁剪。
+      relayoutDivRows(next, inherit.width)
+    }
+    // 动态分页顶层容器每片高度由内容撑开，不参与本次继承（§4.1）。
+    if (authoredH === 0 && inherit.allowVertical && resolveDivPaginationMode(o.paginationMode) !== 'dynamic') {
+      // 内容放不进继承高度时不继承：继续 auto 让 td 随内容撑开，避免 overflow:hidden 裁掉存量内容。
+      const natural = measureLogicalItemNaturalSize([child])
+      if (natural.height <= inherit.height + 1e-6) {
+        next.height = inherit.height
+        next.top = inherit.padding.top + authoredTop
+      }
+    }
+    return renderNestedElement({ ...child, options: next as typeof child.options }, options)
+  }).join('')
 }
 
 /** mm 数值落纸：钳 3 位小数，避免浮点噪声进入内联样式 */
@@ -961,12 +1037,43 @@ function flowSliceChromeStyle(
  */
 function renderFlowListSlice(el: TemplateElement, section: PageSection, ctx?: RenderCtx): string {
   const opts = el.options ?? {}
+  const type = el.type || el.printElementType?.type || 'flowList'
+  if (type === 'div') {
+    const divRows: unknown[] = Array.isArray(opts._divRows) ? opts._divRows : []
+    const startRow = section.startFlowRow ?? 0
+    const endRow = section.endFlowRow ?? divRows.length
+    if (startRow >= endRow) return ''
+    const pad = resolveContainerPadding(opts)
+    const elBorders = resolveElementBorder('div', opts)
+    let chrome = ''
+    if (elBorders?.all) chrome += `border:${elBorders.all.borderWidth} ${elBorders.all.borderStyle} ${elBorders.all.borderColor};`
+    if (elBorders) {
+      for (const side of ELEMENT_BORDER_SIDES) {
+        const e = elBorders.edges[side]
+        if (e) chrome += `border-${side}:${e.borderWidth} ${e.borderStyle} ${e.borderColor};`
+      }
+    }
+    const bg = opts.backgroundColor ? `background-color:${opts.backgroundColor};` : ''
+    const style = elementPositionStyle(
+      opts.left ?? 0,
+      section.renderTop ?? opts.top ?? 0,
+      opts.width ?? 100,
+      undefined,
+      resolveElementZIndex(opts),
+      opts,
+    )
+    const body = renderDivBodyHtml(
+      el,
+      (child: TemplateElement) => renderNestedElement(child, { ctx }),
+      { topLevelDynamic: true, startRow, endRow },
+    )
+    return `<div class="print-div-slice" style="${style}${chrome}${bg}display:block;box-sizing:border-box;height:auto;overflow:visible;padding:${contentPaddingCss(pad)};">${body}</div>`
+  }
   const rows: FlowRow[] = Array.isArray(opts._flowRows) ? opts._flowRows : []
   const startFlowRow = section.startFlowRow ?? 0
   const endFlowRow = section.endFlowRow ?? rows.length
   // 空行区间：不输出空切片（容器不带只有边框的页）
   if (startFlowRow >= endFlowRow) return ''
-  const type = el.type || el.printElementType?.type || 'flowList'
   // 续片在本页内容区从页顶(0)开始，首片用设计 top / 切片 renderTop
   const style = elementPositionStyle(
     opts.left ?? 0,
@@ -1124,6 +1231,17 @@ function matrixCellStyle(
   return parts.join(';')
 }
 
+/**
+ * 表格行高是否确定：表级固定行高模式，或模板行高全部为有限正数。
+ * 任一行高缺失（由内容测量撑开）时保守退回 auto，避免首层容器高度与行高互相依赖。
+ */
+function tableRowHeightIsFixed(opts: Record<string, any>): boolean {
+  if (opts.tableMode === 'static') return true
+  const rows: any[] = Array.isArray(opts.tableRows) ? opts.tableRows : []
+  if (!rows.length) return false
+  return rows.every(r => typeof r?.height === 'number' && Number.isFinite(r.height) && r.height > 0)
+}
+
 /** 渲染指定行区间为 <tr> 序列；merged 占位格不输出 td */
 function renderMatrixRows(
   renderRows: RenderRow[],
@@ -1200,7 +1318,21 @@ function renderMatrixRows(
         if (grid && cell.cellType && cell.cellType !== 'text' && inner) {
           inner = `<div style="height:${cellFitCapMm(renderRows, r, ec, defaultPadding)}mm;overflow:hidden">${inner}</div>`
         }
-        const nested = cell.children?.length ? renderNestedChildren(cell.children, { ctx }) : ''
+        const nested = cell.children?.length
+          ? renderNestedChildren(cell.children, {
+              ctx,
+              inheritBox: cell.children.some(c => (c.type || c.printElementType?.type) === 'div')
+                ? {
+                    width: cellFitWidthMm(opts.tableColWidths ?? [], ci, cell, defaultPadding),
+                    height: cellFitCapMm(renderRows, r, ec, defaultPadding),
+                    // 嵌套子元素渲染在 td 内容区内的 position:relative 包装层里，包含块原点已是内容区原点；
+                    // 再叠加 td 内边距会整体右下偏移（画布的 padding 偏移对应的是 td padding box，视觉位置一致）。
+                    padding: { top: 0, left: 0 },
+                    allowVertical: tableRowHeightIsFixed(opts),
+                  }
+                : undefined,
+            })
+          : ''
         if (!nested) return `<td${span} style="${matrixCellStyle(cell, opts, ctx?.fonts)}">${inner}</td>`
         return `<td${span} style="${matrixCellStyle(cell, opts, ctx?.fonts)};position:relative;vertical-align:top;"><div style="position:relative;width:100%;height:100%;">${inner}${nested}</div></td>`
       })

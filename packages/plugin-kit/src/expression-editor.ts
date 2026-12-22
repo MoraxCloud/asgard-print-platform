@@ -348,6 +348,20 @@ export function renderExpressionEditor(opts: ExpressionEditorOptions, target: Ex
     el.style.display = state.keyHint ? '' : 'none'
   }
 
+  /** 整体替换表达式并同步文本域/预览/提示（fieldOnly 选择字段与父节点使用） */
+  const replaceExpression = (root: ParentNode, expression: string, keyHint = '') => {
+    state.expression = expression
+    const textarea = query<HTMLTextAreaElement>(root, '.ee-textarea')
+    if (textarea) {
+      textarea.value = expression
+      textarea.focus()
+      textarea.selectionStart = textarea.selectionEnd = expression.length
+    }
+    state.keyHint = keyHint
+    updatePreview(root)
+    updateKeyHint(root)
+  }
+
   const listItems = (): unknown[] => {
     if (state.activeTab === 'variable') {
       return matchKeyword(getSystemVariables(), state.searchText).map(sv => h('div', {
@@ -376,7 +390,21 @@ export function renderExpressionEditor(opts: ExpressionEditorOptions, target: Ex
     const nodes: unknown[] = []
     for (const group of groups) {
       if (group.key) {
-        nodes.push(h('div', { class: `ee-field-group${group.isList ? ' is-list' : ''}` }, [
+        const parentKey = group.key
+        nodes.push(h('div', {
+          class: `ee-field-group${group.isList ? ' is-list' : ''}`,
+          onDblclick: (ev: Event) => {
+            ev.stopPropagation()
+            const root = scope(ev)
+            const hint = hasChineseKey(parentKey) ? chineseKeyHint(parentKey) : ''
+            const { insideParens } = region(ev)
+            if (target.fieldOnly && !insideParens) {
+              replaceExpression(root, `{${parentKey}}`, hint)
+              return
+            }
+            insert(root, insideParens ? parentKey : `{${parentKey}}`, undefined, hint)
+          },
+        }, [
           h('span', { class: 'ee-field-group-icon', text: group.isList ? '📋' : '📁' }),
           h('span', { text: group.label }),
         ]))
@@ -387,17 +415,11 @@ export function renderExpressionEditor(opts: ExpressionEditorOptions, target: Ex
           style: { paddingLeft: group.key ? '22px' : '10px' },
           onClick: (ev: MouseEvent) => {
             if (!target.fieldOnly) return
-            state.expression = `{${field.fieldKey}}`
-            const root = scope(ev)
-            const textarea = query<HTMLTextAreaElement>(root, '.ee-textarea')
-            if (textarea) {
-              textarea.value = state.expression
-              textarea.focus()
-              textarea.selectionStart = textarea.selectionEnd = state.expression.length
-            }
-            state.keyHint = hasChineseKey(field.fieldKey) ? chineseKeyHint(field.fieldKey) : ''
-            updatePreview(root)
-            updateKeyHint(root)
+            replaceExpression(
+              scope(ev),
+              `{${field.fieldKey}}`,
+              hasChineseKey(field.fieldKey) ? chineseKeyHint(field.fieldKey) : '',
+            )
           },
           onDblclick: (ev: Event) => {
             if (target.fieldOnly) return

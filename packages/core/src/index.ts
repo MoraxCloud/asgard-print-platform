@@ -74,6 +74,19 @@ export { compactDynamicLayout } from './render/dynamic-layout.js'
 export type { FollowJudgementInput } from './render/pagination-engine.js'
 export { evaluateTemplate, safeEval } from './render/expression-eval.js'
 export {
+  isPureDataSourcePath,
+  parseDataSource,
+  resolveDataSource,
+  dataSourceAliasPath,
+  dataSourceFieldPath,
+  normalizeDataSourceValue,
+  formatDataSourceDisplay,
+  buildLoopItemContext,
+  buildLoopItemRow,
+  resolveTableRowDataRoot,
+} from './render/data-source.js'
+export type { DataSourceKind, DataSourceTarget, DataSourceResolution, TableRowContextTable } from './render/data-source.js'
+export {
   DYNAMIC_OPTION_KEYS,
   isDynamicOptionKey,
 } from './render/dynamic-rules.js'
@@ -242,20 +255,37 @@ export type {
   PluginConfig,
 } from './designer/element-plugin-registry.js'
 
-// 内置容器插件与流式排布：宿主初始化/渲染前幂等登记
-export { ensureBuiltinContainerPlugins } from './designer/plugins/builtin-containers.js'
+// 内置容器（div / cell）运行时字段清理与纯布局/渲染逻辑
 export { RUNTIME_OPTION_FIELDS, stripRuntimeOptionFields } from './designer/plugins/runtime-fields.js'
 export {
-  CELL_PLUGIN,
-  MAX_CELL_DEPTH,
-  layoutCellChildren,
-  computeCellCapacity,
-  cellPlaceholderCount,
+  resolveDivPaginationMode,
+  resolveCellChildLayout,
+  resolveContainerPadding,
+  divPlaceholderCount,
   resolveCellAutoWidthMm,
-} from './designer/plugins/cell.js'
-export type { CellSize, CellPlacement, CellFlowConfig, CellCapacityInput } from './designer/plugins/cell.js'
-export { HTML_DIV_PLUGIN, htmlDivBoxStyle } from './designer/plugins/html-div.js'
-export type { HtmlDivOptions } from './designer/plugins/html-div.js'
+  resolveCellNaturalHeightMm,
+  layoutDivItems,
+  bindCellElement,
+  bindDivElement,
+  renderCellInnerHtml,
+  renderDivBodyHtml,
+} from './render/html-container.js'
+
+// 容器内容整体对齐偏移（出纸与画布设计态共用同一份 mm 口径）
+export { resolveContainerAlignOffset } from './render/container-align.js'
+export type { ContainerAlignOffsetInput, ContainerAlignOffset } from './render/container-align.js'
+export type {
+  DivPaginationMode,
+  CellChildLayout,
+  DivLayoutItemInput,
+  DivLayoutConfig,
+  DivPlacedItem,
+  DivVisualRow,
+  BoundDivItem,
+  BoundDivRow,
+  BindDivContext,
+  RenderDivBodyOptions,
+} from './render/html-container.js'
 
 // 导出插件注册表（浏览器侧导出 Excel/Word 等；状态同样挂在 globalThis 上跨 bundle 单实例）
 export {

@@ -29,6 +29,10 @@ export interface ElementContentHost {
   fonts?: readonly PrintFontDeclaration[]
   /** 当前元素的嵌套路径：嵌套容器 / 表格单元格子树渲染时传入 */
   path?: ElementPath
+  /** 当前画布的下钻作用域；表格用它区分当前编辑格的子树与其他静态格 */
+  drillPath?: ElementPath | null
+  /** 作用域舞台静态预览：表格等内部交互整体关闭，只出图 */
+  staticPreview?: boolean
   /** 渲染嵌套子元素（由画布外壳注入，避免 table.ts 反向依赖 elements.ts） */
   renderNested?: (element: RuntimeElement, path: ElementPath) => unknown
 }
@@ -80,6 +84,8 @@ export const BUILTIN_ELEMENT_DEFINITIONS: readonly ElementDefinition[] = Object.
   { type: 'rect', label: trG( 'elementDefinitions.k562'), icon: 'Square', material: true, propertyGroup: 'general', origin: 'builtin' },
   { type: 'oval', label: trG( 'elementDefinitions.k563'), icon: 'Circle', material: true, propertyGroup: 'general', origin: 'builtin' },
   { type: 'checkboxLabel', label: trG( 'elementDefinitions.k568'), icon: 'SquareCheckBig', material: true, propertyGroup: 'text', dblEditableField: 'formatter', origin: 'builtin' },
+  { type: 'div', label: trG('elementDefinitions.k569'), icon: 'Layers', group: trG('containers.group'), material: true, propertyGroup: 'general', origin: 'builtin' },
+  { type: 'cell', label: trG('elementDefinitions.k570'), icon: 'Square', group: trG('containers.group'), material: true, propertyGroup: 'general', origin: 'builtin' },
   // 无素材入口但可加载：html 属 core 屏蔽类型，pageNumber 由页眉/页脚自动放置
   { type: 'html', label: 'HTML', icon: 'Code', material: false, propertyGroup: 'general', origin: 'builtin' },
   // 图标用 Shapes 以对齐历史口径（旧静态表未收录 pageNumber → 回落 Shapes）

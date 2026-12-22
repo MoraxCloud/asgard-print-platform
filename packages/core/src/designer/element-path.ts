@@ -90,6 +90,31 @@ export function resolveElementPath<E extends NestedElementLike>(template: Templa
   }
   return node.kind === 'element' ? node.element : undefined
 }
+
+export interface TableCellPathTarget<E extends NestedElementLike = NestedElementLike> {
+  table: E
+  row: number
+  column: number
+  cell: Record<string, unknown>
+}
+
+/** 解析以 relation='cell' 结尾的路径：返回所属表格、行列与单元格本体（单元格不是 RuntimeElement）。 */
+export function resolveTableCellPath<E extends NestedElementLike>(
+  template: TemplateInput<E>,
+  path: ElementPath,
+): TableCellPathTarget<E> | undefined {
+  const last = path.steps[path.steps.length - 1]
+  if (!last || last.relation !== 'cell') return undefined
+  const table = resolveElementPath(template, { rootId: path.rootId, steps: path.steps.slice(0, -1) })
+  if (!table || elementType(table) !== 'table') return undefined
+  const options = isRecord(table.options) ? table.options : {}
+  const rows = options.tableRows
+  const row = Array.isArray(rows) ? rows[last.row] : undefined
+  const cell = isRecord(row) && Array.isArray(row.cells) ? row.cells[last.column] : undefined
+  if (!isRecord(cell)) return undefined
+  return { table, row: last.row, column: last.column, cell }
+}
+
 export function resolveElementPathAddress<E extends NestedElementLike>(template: TemplateInput<E>, path: ElementPath): ElementPathAddress<E> | undefined {
   const last = path.steps[path.steps.length - 1]
   if (!last || last.relation === 'cell') return undefined
@@ -105,6 +130,70 @@ export function resolveElementPathAddress<E extends NestedElementLike>(template:
   if (!Array.isArray(siblings)) return undefined
   const index = siblings.findIndex((el: E) => el.id === last.id)
   return index < 0 ? undefined : { siblings, index }
+}
+
+export function parentElementPath(path: ElementPath): ElementPath | null {
+  if (path.steps.length === 0) return null
+  return { rootId: path.rootId, steps: path.steps.slice(0, -1) }
+}
+
+export function isDirectChildElementPath(scope: ElementPath, candidate: ElementPath): boolean {
+  if (scope.rootId !== candidate.rootId) return false
+  if (candidate.steps.length !== scope.steps.length + 1) return false
+  if (!isElementPathPrefix(scope, candidate)) return false
+  return candidate.steps[candidate.steps.length - 1]?.relation === 'children'
+}
+
+export function appendChildElementPath(scope: ElementPath, childId: string): ElementPath {
+  return { rootId: scope.rootId, steps: [...scope.steps, { relation: 'children', id: childId }] }
+}
+
+export function resolveScopeDirectChildren<E extends NestedElementLike>(
+  template: TemplateInput<E>,
+  scope: ElementPath,
+): Array<{ element: E; path: ElementPath }> {
+  const last = scope.steps[scope.steps.length - 1]
+  let list: unknown
+  if (last?.relation === 'cell') {
+    const hit = resolveTableCellPath(template, scope)
+    list = hit?.cell.children
+  } else {
+    const el = resolveElementPath(template, scope)
+    list = el && isRecord(el.options) ? el.options.children : undefined
+  }
+  if (!Array.isArray(list)) return []
+  const out: Array<{ element: E; path: ElementPath }> = []
+  for (const item of list) {
+    if (!isRecord(item) || typeof item.id !== 'string' || item.id.length === 0) continue
+    out.push({ element: item as unknown as E, path: appendChildElementPath(scope, item.id) })
+  }
+  return out
+}
+
+export function resolveScopeTarget<E extends NestedElementLike>(
+  template: TemplateInput<E>,
+  scope: ElementPath,
+): { kind: 'element' | 'cell'; element?: E; cell?: Record<string, unknown> } | undefined {
+  const last = scope.steps[scope.steps.length - 1]
+  if (last?.relation === 'cell') {
+    const hit = resolveTableCellPath(template, scope)
+    return hit ? { kind: 'cell', cell: hit.cell } : undefined
+  }
+  const element = resolveElementPath(template, scope)
+  if (!element || elementType(element) === 'table') return undefined
+  return { kind: 'element', element }
+}
+
+export function resolveValidScopePath<E extends NestedElementLike>(
+  template: TemplateInput<E>,
+  scope: ElementPath,
+): ElementPath | null {
+  let current: ElementPath | null = scope
+  while (current) {
+    if (resolveScopeTarget(template, current)) return current
+    current = parentElementPath(current)
+  }
+  return null
 }
 
 export const STRUCTURE_OPTION_FIELDS = ['tableRows', 'children'] as const
@@ -167,4 +256,72 @@ export function getAncestorContainerTypes<E extends NestedElementLike>(template:
   // 末节点是路径目标元素本身，不是它的祖先。
   if (node.kind === 'element') types.pop()
   return types.filter(Boolean)
+}
+
+/** 图层树节点：字段顺序即图层面板的展示顺序（根层由调用方另按 zIndex 排序）。 */
+export interface LayerTreeNode<E extends NestedElementLike = NestedElementLike> {
+  id: string
+  /** 选中与定位的唯一凭据；中间单元格节点也有合法路径。 */
+  path: ElementPath
+  /** 'element' | 'table-cell'，渲染层据此区分中间节点。 */
+  type: 'element' | 'table-cell'
+  /** 元素节点携带本体，单元格中间节点为 undefined。 */
+  element?: E
+  /** 数组顺序即布局/视觉顺序；单元格节点按 row,column 排列。 */
+  children: LayerTreeNode<E>[]
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * 汇总图层面板的可展开树：div/cell 的 children 逐层展开；表格只展开 children 非空的单元格，
+ * 并以「单元格(row,column)」中间节点承接。遍历结构与 ElementPath 完全一致，供面板选中复用。
+ */
+export function collectLayerTree<E extends NestedElementLike>(template: TemplateInput<E>): LayerTreeNode<E>[] {
+  const build = (el: E, rootId: string, steps: ElementPathStep[]): LayerTreeNode<E> => {
+    const node: LayerTreeNode<E> = {
+      id: el.id,
+      path: { rootId, steps },
+      type: 'element',
+      element: el,
+      children: [],
+    }
+    const opts = isRecord(el.options) ? el.options : {}
+    if (elementType(el) === 'table') {
+      const rows = opts.tableRows
+      if (Array.isArray(rows)) {
+        rows.forEach((row: unknown, rowIndex: number) => {
+          if (!isRecord(row) || !Array.isArray(row.cells)) return
+          row.cells.forEach((cell: unknown, columnIndex: number) => {
+            if (!isRecord(cell) || !Array.isArray(cell.children) || cell.children.length === 0) return
+            const cellStep: ElementPathStep = { relation: 'cell', row: rowIndex, column: columnIndex }
+            const cellSteps = [...steps, cellStep]
+            node.children.push({
+              id: `cell:${rowIndex}:${columnIndex}`,
+              path: { rootId, steps: cellSteps },
+              type: 'table-cell',
+              children: (cell.children as E[]).map(child =>
+                build(child, rootId, [...cellSteps, { relation: 'children', id: child.id }])),
+            })
+          })
+        })
+      }
+    }
+    const children = opts.children
+    if (Array.isArray(children)) {
+      for (const child of children as E[]) {
+        node.children.push(build(child, rootId, [...steps, { relation: 'children', id: child.id }]))
+      }
+    }
+    return node
+  }
+  const roots: LayerTreeNode<E>[] = []
+  for (const page of getTemplatePages(template)) {
+    for (const list of [page.elements, page.header?.elements ?? [], page.footer?.elements ?? []]) {
+      for (const el of list) roots.push(build(el, el.id, []))
+    }
+  }
+  return roots
 }

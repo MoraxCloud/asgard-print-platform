@@ -8,6 +8,7 @@
   --pd-primitive-blue-50: #ecf5ff;
   --pd-primitive-blue-500: #3D7BFF;
   --pd-primitive-blue-600: #165DFF;
+  --pd-primitive-blue-a06: rgba(22, 93, 255, .06);
   --pd-primitive-blue-a09: rgba(22, 93, 255, .09);
   --pd-primitive-red-50: #fef2f2;
   --pd-primitive-red-200: #fecaca;
@@ -39,6 +40,7 @@
   --pd-primitive-ink-a06: rgba(23, 32, 60, .06);
   --pd-primitive-ink-a07: rgba(23, 32, 60, .07);
   --pd-primitive-ink-a08: rgba(23, 32, 60, .08);
+  --pd-primitive-ink-a12: rgba(23, 32, 60, .12);
   --pd-primitive-ink-a15: rgba(23, 32, 60, .15);
   --pd-primitive-ink-a16: rgba(23, 32, 60, .16);
   --pd-primitive-ink-a18: rgba(23, 32, 60, .18);
@@ -55,21 +57,28 @@
   --pd-primitive-pink-50: #fdf2f8;
   --pd-primitive-pink-200: #fbcfe8;
   --pd-primitive-pink-700: #9d174d;
+  --pd-primitive-orange-500: #f97316;
 
   /* ===== 内部刻度：间距（4px 基准，允许 2px 半步；像素档位命名） ===== */
   /* 注意：--pd-space-2 语义已由旧索引（8px）变更为 2px，外部如有使用请改到 --pd-space-8。 */
   --pd-space-0: 0;
+  --pd-space-hairline: 1px;
   --pd-space-2: 2px;
   --pd-space-4: 4px;
+  --pd-space-5: 5px;
   --pd-space-6: 6px;
+  --pd-space-7: 7px;
   --pd-space-8: 8px;
   --pd-space-10: 10px;
   --pd-space-12: 12px;
+  --pd-space-14: 14px;
   --pd-space-16: 16px;
+  --pd-space-18: 18px;
   --pd-space-20: 20px;
   --pd-space-24: 24px;
 
   /* ===== 内部刻度：字号 / 行高 / 字重（角色命名） ===== */
+  --pd-font-size-micro: 9px;
   --pd-font-size-caption: 10px;
   --pd-font-size-hint: 11px;
   --pd-font-size-body: 12px;
@@ -79,6 +88,10 @@
   --pd-font-size-headline: 18px;
   --pd-font-size-display: 20px;
   --pd-line-height-none: 1;
+  /* 像素行高：与字号刻度一一对应（caption 14 / hint 16 / body 18） */
+  --pd-line-height-caption: 14px;
+  --pd-line-height-hint: 16px;
+  --pd-line-height-body: 18px;
   --pd-line-height-tight: 1.3;
   --pd-line-height-snug: 1.4;
   --pd-line-height-normal: 1.5;
@@ -89,11 +102,17 @@
   --pd-font-weight-bold: 700;
 
   /* ===== 内部刻度：圆角 ===== */
+  --pd-radius-xs: 2px;
   --pd-radius-sm: 4px;
   --pd-radius-md: 6px;
   --pd-radius-lg: 8px;
   --pd-radius-pill: 999px;
   --pd-radius-inset: calc(var(--pd-radius-lg) - 1px);
+
+  /* ===== 内部刻度：描边宽度 ===== */
+  --pd-border-width: 1px;
+  --pd-border-width-strong: 1.5px;
+  --pd-ring-width: 2px;
 
   /* ===== 内部刻度：动效 ===== */
   --pd-duration-fast: 100ms;
@@ -104,6 +123,9 @@
 
   /* ===== 内部刻度：层级 ===== */
   --pd-z-base: 0;
+  /* 作用域舞台内部层级：标签/锁提示低于缩放手柄 */
+  --pd-z-scope-label: 6;
+  --pd-z-scope-handles: 7;
   --pd-z-sticky: 10;
   --pd-z-dropdown: 100;
   --pd-z-popover: 200;
@@ -158,6 +180,14 @@
   --pd-help-conditional-line: var(--pd-primitive-pink-200);
   --pd-help-conditional-ink: var(--pd-primitive-pink-700);
   --pd-handle: var(--pd-primitive-blue-600);
+  /* 内部控件：作用域舞台缩放手柄的屏幕尺寸（designer.css 只消费令牌） */
+  --pd-scope-handle-size: 7px;
+  --pd-flow-line: var(--pd-primitive-orange-500);
+  /* 内部控件：流式插入线的白晕、橙光与端点尺寸；designer.css 只消费令牌，不留裸色 */
+  --pd-flow-line-halo: rgba(255, 255, 255, .9);
+  --pd-flow-line-glow: rgba(249, 115, 22, .45);
+  --pd-flow-line-shadow: 0 0 0 1px var(--pd-flow-line-halo), 0 0 6px var(--pd-flow-line-glow);
+  --pd-flow-line-dot: 7px;
   --pd-ruler: var(--pd-primitive-neutral-500);
   --pd-ruler-bg: var(--pd-primitive-neutral-20);
   --pd-ruler-cursor: var(--pd-primitive-blue-600);

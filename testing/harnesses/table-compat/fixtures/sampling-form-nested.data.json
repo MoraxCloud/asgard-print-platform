@@ -199,6 +199,18 @@
       "checked": false
     }
   ],
+  "siteTypes": [
+    { "name": "种畜/禽场", "checked": false },
+    { "name": "商品代饲养场户", "checked": false },
+    { "name": "散养户", "checked": false },
+    { "name": "屠宰场", "checked": false },
+    { "name": "市场", "checked": false },
+    { "name": "其他", "checked": false }
+  ],
+  "animalSources": [
+    { "name": "健康动物", "checked": false },
+    { "name": "发病动物", "checked": false }
+  ],
   "animalTypesRow1": [
     { "name": "种", "checked": false },
     { "name": "蛋", "checked": false },

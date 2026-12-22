@@ -73,13 +73,16 @@ export function buildCases() {
   const cellTemplate = base([
     {
       id: 'cell',
-      type: 'cell',
-      printElementType: { type: 'cell' },
+      type: 'div',
+      printElementType: { type: 'div' },
       options: {
         left: 10, top: 10, width: 60, height: 30,
-        dataSource: 'list', itemWidth: 20, itemHeight: 10,
-        gapX: 2, gapY: 2, padding: 2, wrap: true,
-        children: [text('cell-item', 'ITEM-{name}')],
+        dataSource: 'list', direction: 'row', columns: 2,
+        gapX: 2, gapY: 2, padding: 2, wrap: true, paginationMode: 'fixed',
+        children: [{
+          id: 'cell-box', type: 'cell', printElementType: { type: 'cell' },
+          options: { left: 0, top: 0, width: 20, height: 10, childLayout: 'absolute', children: [text('cell-item', 'ITEM-{name}')] },
+        }],
       },
     },
   ])

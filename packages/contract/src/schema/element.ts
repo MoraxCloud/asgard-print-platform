@@ -9,19 +9,16 @@ export const elementTypeSchema = z.enum([
   'text', 'image', 'longText', 'table', 'flowList', 'hline', 'vline', 'rect', 'oval',
   'checkboxLabel',
   'barcode', 'qrcode', 'html', 'pageNumber',
-  // 容器类型：cell（区块）统一容器 + htmlDiv（HTML 盒子），固定深度上限由 MAX_NESTED_DEPTH 统一约束
-  'cell', 'htmlDiv',
+  'cell', 'div',
 ])
 
 /**
- * 双向漂移闸门改盯 BuiltinElementType 而非 ElementType：
- * 后者已含 `keyof PluginElementTypeMap`（插件声明合并注入的类型），
- * 由运行时注册表动态校验，静态 enum 不该也不可能覆盖它们（设计文档 §3.5）。
+ * 双向漂移闸门：elementTypeSchema 与 core BuiltinElementType 逐字对齐。
  */
-// 容器类型是插件类型、不在 BuiltinElementType 联合里：闸门只保证内置类型无遗漏，允许 enum 多出容器项
 const _elementTypeValues = elementTypeSchema.options
 type _ElementTypeMissing = Exclude<BuiltinElementType, (typeof elementTypeSchema.options)[number]>
-const _elementTypeFull: _ElementTypeMissing extends never ? true : never = true
+type _ElementTypeExtra = Exclude<(typeof elementTypeSchema.options)[number], BuiltinElementType>
+const _elementTypeFull: _ElementTypeMissing extends never ? (_ElementTypeExtra extends never ? true : never) : never = true
 void _elementTypeValues
 void _elementTypeFull
 
@@ -44,8 +41,8 @@ function optionValueSchema(meta: OptionMeta): z.ZodTypeAny {
   }
 }
 
-/** 嵌套深度上限：根为 0，超过即拒绝（结构递归与表格单元格共用同一口径） */
-export const MAX_NESTED_DEPTH = 2
+/** Schema 静态递归深度上限：防深层 JSON 栈溢出，精确覆盖 tableCell → div(1) → div(2) → cell(3) → leaf(4) */
+export const MAX_NESTED_DEPTH = 4
 
 /** 嵌套子树 schema：达到固定深度后只允许缺省 */
 function nestedChildrenSchema(depth: number): z.ZodTypeAny {

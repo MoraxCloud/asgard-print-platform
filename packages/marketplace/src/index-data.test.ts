@@ -29,7 +29,7 @@ describe('marketplace.json 权威索引数据', () => {
     }
   })
 
-  it('存量 id 保持不变且包含官方导出插件', () => {
+  it('存量 id 保持不变且包含三款官方导出插件', () => {
     expect(index.plugins.map(p => p.id)).toEqual([
       'echarts',
       'data-preview',

@@ -27,6 +27,9 @@ export * from '../render/text-fit.js'
 export * from '../render/checkbox.js'
 // 流式列表的排布纯逻辑：三端出纸与两套设计器外壳共用同一份列数/跨列/估算口径
 export * from '../render/flow-list.js'
+// 布局容器（div）与区块（cell）的排布纯逻辑与容器嵌套规则
+export * from '../render/html-container.js'
+export * from './container-rules.js'
 
 // ─── 条码打印点对齐（与渲染端共用同一份，设计态条宽必须等于出纸条宽） ───
 export * from '../render/barcode-dot.js'
@@ -61,6 +64,19 @@ export * from './utils/default-config.js'
 export * from './utils/table-matrix.js'
 export * from './utils/table-grid.js'
 export { previewGridRows } from '../render/data-binder.js'
+export {
+  isPureDataSourcePath,
+  parseDataSource,
+  resolveDataSource,
+  dataSourceAliasPath,
+  dataSourceFieldPath,
+  normalizeDataSourceValue,
+  formatDataSourceDisplay,
+  buildLoopItemContext,
+  buildLoopItemRow,
+  resolveTableRowDataRoot,
+} from '../render/data-source.js'
+export type { DataSourceKind, DataSourceTarget, DataSourceResolution, TableRowContextTable } from '../render/data-source.js'
 export * from './utils/element-border-edit.js'
 // 预览查看缩放的纯逻辑：canvas 的预览组件、无框架外壳的 UMD 命名空间与四个宿主复刻预览层同源
 export * from './utils/preview-zoom.js'
@@ -77,6 +93,7 @@ export * from './utils/field-groups.js'
 // 复制文本到系统剪贴板：素材台字段单击复制、表达式弹窗字段复制按钮共用（浏览器环境专用）
 export * from './utils/clipboard.js'
 export * from './utils/binding-registry.js'
+export * from './utils/container-scope.js'
 export * from './utils/demo-data.js'
 export * from './utils/engine.js'
 export * from './utils/expression-eval.js'

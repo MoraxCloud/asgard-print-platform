@@ -227,6 +227,38 @@ export const BUILTIN_ELEMENT_CAPABILITIES: Readonly<Record<string, ElementCapabi
   pageNumber: {
     title: '页码',
   },
+  div: {
+    zoneAllowed: true,
+    rotationExcluded: true,
+    acceptsElementBorder: true,
+    // 数据绑定统一走绑定注册表：属性台不再有绕过注册表的私有「数据源」裸输入
+    bindings: [{
+      targetPath: 'options.dataSource',
+      label: '数据源',
+      labelKey: 'containerProps.dataSource',
+      dataSource: 'main',
+      placeholder: '{animalTypesRow1}',
+      clearable: true,
+      dataSourcePath: true,
+    }],
+    defaultOptions: (): Partial<ElementOptions> => ({
+      width: 80, height: 30,
+      direction: 'row', columns: 0, gapX: 1, gapY: 0, wrap: true,
+      autoSpan: false, maxSpan: 2, fixedColumns: 0, fixedRows: 0,
+      paginationMode: 'fixed', padding: 0, overflow: 'hidden', children: [],
+    }),
+    title: '布局容器',
+  },
+  cell: {
+    zoneAllowed: true,
+    acceptsElementBorder: true,
+    defaultOptions: (): Partial<ElementOptions> => ({
+      width: 40, height: 15,
+      childLayout: 'absolute', direction: 'row', gapX: 1, gapY: 0,
+      autoWidth: false, padding: 0, children: [],
+    }),
+    title: '区块',
+  },
 })
 
 function bootstrap(s: RegistryState): void {

@@ -3,13 +3,16 @@
 //   > .design-background? / .grid-bg? / .watermark-layer? / .zone-layer×3 / .adsorb-guide×n / .manual-guide×n
 // 缩放口径：wrapper 用缩放后像素尺寸占位，纸张本体 width/height 用 mm + transform: scale(s)。
 import { tr, trG } from './controls.js'
-import { getPaperDimensions, mmToPx, resolveWatermarkLayout } from '@worm-print-platform/core'
+import { getPaperDimensions, mmToPx, parseElementPathKey, resolveWatermarkLayout } from '@worm-print-platform/core'
+import type { ElementPath } from '@worm-print-platform/core'
 import { computeUnionRect, RESIZE_POINTS } from '@worm-print-platform/core/designer'
 import type { AlignLine, RuntimeElement, TemplateData } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
 import { positionLabel, renderDesignElement } from './elements'
 import type { ShellCtx } from './controls'
 import type { RulerGeom } from './ruler'
+import { renderScopeStage } from './scope-stage'
+import { nextMenuFocusIndex } from './menu-nav'
 
 export interface CanvasUI {
   geom: RulerGeom
@@ -21,6 +24,17 @@ export interface CanvasUI {
   scrollY: number
   /** 小画布浮层打开时隐藏主画布选中态（选中项只在浮层内高亮） */
   hideSelection?: boolean
+  /** 就地层级下钻的当前作用域；null = 页面层级 */
+  scopePath?: ElementPath | null
+  drillPath?: ElementPath | null
+  /** 作用域舞台当前自适应比例（百分比） */
+  scopeScale?: number
+  /** 作用域编辑态的短暂操作提示 */
+  scopeNotice?: string | null
+  /** 提示条内联动作（非首次添加内容后的「编辑内容」） */
+  scopeNoticeAction?: import('./controls').ScopeNoticeAction | null
+  /** 作用域本层右键菜单（点选直接子节点后打开） */
+  scopeMenu?: { visible: boolean; x: number; y: number; flipX: number; flipY: number; path: ElementPath | null } | null
 }
 
 /** 三区矩形（mm，纸面坐标系）：上边距→页眉→内容→页脚→下边距（同 CanvasPaper.zoneRectsMM） */
@@ -192,7 +206,85 @@ export function clearDropDrag(area: HTMLElement | null | undefined) {
   delete area.dataset.dropLabelIntent
 }
 
+/** 清掉容器落点高亮与插入线 */
+function clearDropIndicator(area: HTMLElement | null | undefined): void {
+  if (!area) return
+  for (const node of area.querySelectorAll<HTMLElement>('.drop-target')) {
+    node.classList.remove('drop-target')
+    delete node.dataset.dropIndex
+    node.querySelectorAll(':scope > .drop-insert-line').forEach(line => line.remove())
+  }
+}
+
+/**
+ * 流式容器落点指示：高亮目标容器并在主轴插入位置画线。
+ * 只对 div 与 flow 模式的 cell 生效；容器节点上的 dropIndex 供 drop 读取。
+ */
+function syncDropIndicator(e: DragEvent, ctx: ShellCtx): void {
+  const area = e.currentTarget as HTMLElement
+  clearDropIndicator(area)
+  const types = e.dataTransfer?.types ?? []
+  if (!types.includes('elementtype') && !types.includes('fieldkey')) return
+  const hit = (e.target as HTMLElement | null)?.closest?.('[data-element-path-key]') as HTMLElement | null
+  const pathKey = hit?.dataset.elementPathKey
+  const path = pathKey ? parseElementPathKey(pathKey) : undefined
+  const el = path ? ctx.store.resolvePath(path)?.element : undefined
+  const type = String(el?.printElementType?.type ?? '')
+  const isFlow = type === 'div' || (type === 'cell' && el?.options.childLayout === 'flow')
+  if (!hit || !el || !isFlow) return
+  const children = [...hit.querySelectorAll<HTMLElement>(':scope > [data-element-path-key]')]
+  const vertical = el.options.direction === 'column'
+  const pointer = vertical ? e.clientY : e.clientX
+  let index = 0
+  for (const child of children) {
+    const rect = child.getBoundingClientRect()
+    const center = vertical ? rect.top + rect.height / 2 : rect.left + rect.width / 2
+    if (pointer > center) index++
+  }
+  hit.classList.add('drop-target')
+  hit.dataset.dropIndex = String(index)
+  const nodeRect = hit.getBoundingClientRect()
+  const ref = children[index] ?? children[children.length - 1]
+  const line = document.createElement('div')
+  line.className = `drop-insert-line${vertical ? ' is-vertical' : ''}`
+  if (vertical) {
+    const y = ref
+      ? (index < children.length ? ref.getBoundingClientRect().top : ref.getBoundingClientRect().bottom) - nodeRect.top
+      : 0
+    line.style.top = `${y}px`
+    line.style.left = '0'
+    line.style.right = '0'
+    line.style.height = '2px'
+  } else {
+    const x = ref
+      ? (index < children.length ? ref.getBoundingClientRect().left : ref.getBoundingClientRect().right) - nodeRect.left
+      : 0
+    line.style.left = `${x}px`
+    line.style.top = '0'
+    line.style.bottom = '0'
+    line.style.width = '2px'
+  }
+  hit.appendChild(line)
+}
+
 export function renderCanvasArea(ctx: ShellCtx, ui: CanvasUI) {
+  const stage = renderScopeStage(ctx, ui)
+  if (stage) {
+    return h('div', {
+      class: 'canvas-area is-scope-stage',
+      dataset: { test: 'canvas-area' },
+      onDragover: (ev: Event) => {
+        const e = ev as DragEvent
+        e.preventDefault()
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
+      },
+      onDrop: (ev: Event) => {
+        const e = ev as DragEvent
+        e.preventDefault()
+        ctx.fire('drop', e)
+      },
+    }, [stage as never])
+  }
   const s = ctx.store
   const t = s.templateData
   const paper = getPaperDimensions(t)
@@ -258,7 +350,7 @@ export function renderCanvasArea(ctx: ShellCtx, ui: CanvasUI) {
         top: '0',
         transform: t.designBackground.rotation ? `rotate(${t.designBackground.rotation}deg)` : '',
       },
-    }, [h('img', { src: t.designBackground.src, draggable: false, alt: '' })])] : []),
+    }, [h('img', { src: t.designBackground.src, draggable: 'false', alt: '' })])] : []),
     content,
   ])
 
@@ -311,9 +403,35 @@ export function renderCanvasArea(ctx: ShellCtx, ui: CanvasUI) {
 
   if (ui.contextMenu.visible) {
     const menu = ui.contextMenu
-    nodes.push(h('div', {
+    const menuNode = h('div', {
       class: 'context-menu',
+      role: 'menu',
       style: { left: `${ui.contextMenu.x + ui.contextMenu.flipX}px`, top: `${ui.contextMenu.y + ui.contextMenu.flipY}px` },
+      onKeydown: (ev: Event) => {
+        const e = ev as KeyboardEvent
+        const items = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="menuitem"]')]
+        if (!items.length) return
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+          e.preventDefault()
+          const rootNode = (e.currentTarget as HTMLElement).getRootNode()
+          const active = rootNode instanceof ShadowRoot ? rootNode.activeElement : document.activeElement
+          const current = items.indexOf(active as HTMLElement)
+          items[nextMenuFocusIndex(items.length, current, e.key)]?.focus()
+          return
+        }
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          const rootNode = (e.currentTarget as HTMLElement).getRootNode()
+          const active = rootNode instanceof ShadowRoot ? rootNode.activeElement : document.activeElement
+          ;(active as HTMLElement | null)?.click()
+          return
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          menu.visible = false
+          ctx.repaint()
+        }
+      },
     }, ui.contextMenu.targetId
       ? [
         menuItem(ctx, menu, tr(ctx, 'canvas.k16'), 'copy'),
@@ -330,30 +448,41 @@ export function renderCanvasArea(ctx: ShellCtx, ui: CanvasUI) {
         menuItem(ctx, menu, tr(ctx, 'canvas.k24'), 'paste-at', !s.hasClipboard),
         menuItem(ctx, menu, tr(ctx, 'canvas.k25'), 'select-all'),
         menuItem(ctx, menu, tr(ctx, 'canvas.k26'), 'clear-selection'),
-      ]))
+      ])
+    nodes.push(menuNode)
   }
 
   return h('div', {
     class: 'canvas-area',
-    dataset: { test: 'canvas-area' },
-    onDragover: (ev: Event) => {
+    dataset: { test: 'canvas-area' },    onDragover: (ev: Event) => {
       const e = ev as DragEvent
       e.preventDefault()
       // 显式钉死 copy：不写时 Windows Chromium 会按原生修饰键重算效果，按住 Ctrl 拖动
       // 会被当作「请求另一种默认动作」而落到不允许的档位，复制徽标消失甚至拒收 drop
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
       syncDropHint(e)
+      syncDropIndicator(e, ctx)
     },
     onDragleave: (ev: Event) => {
       const area = ev.currentTarget as HTMLElement
       const next = (ev as DragEvent).relatedTarget as Node | null
-      if (!next || !area.contains(next)) area.querySelector('.drop-hint')?.remove()
+      if (!next || !area.contains(next)) {
+        area.querySelector('.drop-hint')?.remove()
+        clearDropIndicator(area)
+      }
     },
     onDrop: (ev: Event) => {
-      const e = ev as DragEvent & { labelIntent?: boolean }
+      const e = ev as DragEvent & { labelIntent?: boolean; dropIndex?: number; dropPathKey?: string }
       const area = ev.currentTarget as HTMLElement
       const intent = area.dataset.dropLabelIntent === '1'
+      // 插入线与目标容器只在本次 dragover 期间存在，先读后清
+      const indicator = area.querySelector<HTMLElement>('.drop-target[data-drop-index]')
+      if (indicator?.dataset.dropIndex !== undefined) {
+        e.dropIndex = Number(indicator.dataset.dropIndex)
+        if (indicator.dataset.elementPathKey) e.dropPathKey = indicator.dataset.elementPathKey
+      }
       clearDropDrag(area)
+      clearDropIndicator(area)
       // 锁存意图随事件透传给 print-designer.drop（drop 事件修饰键在 macOS 松键场景不可靠）
       if (intent) e.labelIntent = true
       ctx.fire('drop', e)
@@ -371,6 +500,9 @@ function menuItem(ctx: ShellCtx, menu: CanvasUI['contextMenu'], label: string, a
   return h('div', {
     class: `context-menu-item${disabled ? ' disabled' : ''}`,
     text: label,
+    role: 'menuitem',
+    tabindex: '-1',
+    'aria-disabled': disabled ? 'true' : 'false',
     // 与 Vue 3 轨的 emitAction 同口径：点击一律先收起菜单，再按守卫决定是否派发
     // （Vue 3 轨 的置灰「粘贴」也收起，只是 handlePaste 里 if (hasClipboard) 拦住派发）
     onClick: () => {

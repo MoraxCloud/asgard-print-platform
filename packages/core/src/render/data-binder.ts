@@ -7,6 +7,7 @@ import { gridColumn, gridError, gridSettings, type GridOptions } from '../design
 import { buildMergeOverlay } from './row-merge.js'
 import { layoutGrid, type GridBody } from './grid-layout.js'
 import { evaluateTemplate, safeEval } from './expression-eval.js'
+import { buildLoopItemContext, dataSourceAliasPath, resolveDataSource } from './data-source.js'
 import { expressionReferencesPageNumbers, isDynamicOptionKey, assertDynamicOptionValue } from './dynamic-rules.js'
 import { getDefaultExampleValue } from '../designer/element-capabilities.js'
 import { resolveAssetUrl } from './asset-url.js'
@@ -23,6 +24,7 @@ import {
 import { getElementPlugin } from '../designer/element-plugin-registry.js'
 import { migrateCheckboxLegacyOptions } from './checkbox.js'
 import { resolveElementAutoWidthMm } from './auto-width.js'
+import { bindCellElement, bindDivElement, type BindDivContext } from './html-container.js'
 import { resolveElementType } from '../designer/utils/element-type.js'
 
 /**
@@ -169,6 +171,7 @@ function bindElement(
   el: TemplateElement,
   data: Record<string, any>,
   baseUrl?: string,
+  divCtx?: BindDivContext,
 ): TemplateElement {
   const cloned = { ...el, options: { ...el.options } }
   // 复选框存量边框语义迁移（borderWidth → boxBorderWidth）：出纸与 OFD 都经 bindData，
@@ -223,9 +226,15 @@ function bindElement(
   if (cloned.type === 'flowList' || cloned.printElementType?.type === 'flowList') {
     bindFlowListData(cloned, data)
   }
+  // 布局容器（div）与区块（cell）原生绑定：先绑定子级（含叶子 autoWidth），再结算容器自身
+  const elementType = cloned.type || cloned.printElementType?.type || 'text'
+  if (elementType === 'cell') {
+    bindCellElement(cloned, data, (child, childData, url) => bindElement(child, childData, url), baseUrl)
+  } else if (elementType === 'div') {
+    bindDivElement(cloned, data, (child, childData, url) => bindElement(child, childData, url), baseUrl, divCtx)
+  }
   // 通用扩展元素绑定（P2/P4）：插件自带 binding.bind 时由插件解释 options 与业务数据。
   // 主体不认识任何具体扩展类型；未注册插件的元素维持既有内置分支语义。
-  const elementType = cloned.type || cloned.printElementType?.type || 'text'
   const pluginBinding = getElementPlugin(elementType)?.binding?.bind
   if (pluginBinding) {
     const patched = pluginBinding(
@@ -255,10 +264,14 @@ function bindElement(
 function bindFlowListData(el: TemplateElement, data: Record<string, any>): void {
   const template = typeof el.options.formatter === 'string' ? el.options.formatter : ''
   // 列表源从表达式里检出（如 {drugs.name}），没有显式声明就不要求作者再填一遍
-  const source = { ...el.options, dataSource: el.options.dataSource ?? detectFlowListKey(template, data) }
-  const { list, key } = resolveListSource(source, data)
+  const explicit = typeof el.options.dataSource === 'string' && el.options.dataSource.trim()
+    ? el.options.dataSource.trim()
+    : undefined
+  const detected = explicit ?? detectFlowListKey(template, data)
+  const { list, key } = resolveListSource({ ...el.options, dataSource: detected }, data)
+  const rawForCtx = detected ?? key
   const itemCtx = (item: Record<string, any>): Record<string, any> =>
-    key ? { ...data, ...item, [key]: item } : { ...data, ...item }
+    rawForCtx ? buildLoopItemContext(data, rawForCtx, item) : { ...data, ...item }
   // 设计器里没绑定表达式时按测试数据兜底，保证画布与预览都有可见内容
   const items = list.map(item => {
     if (!template) return String(item ?? '')
@@ -289,30 +302,60 @@ function bindFlowListData(el: TemplateElement, data: Record<string, any>): void 
 // 扩展元素的数据绑定实现归插件所有（binding.bind）；主体只保留上表的通用分派与
 // 内置类型（表格 / 流式列表）的绑定。P4 起此处无任何具体扩展类型知识。
 
-export function resolveListSource(opts: any, data: Record<string, any>): { list: Record<string, any>[]; key: string | undefined } {
+export interface ListSourceResult {
+  list: Record<string, any>[]
+  key: string | undefined
+  /** 实际参与解析的 dataSource 原始值（含表达式），供循环上下文构造。 */
+  rawSource?: string
+}
+
+function explicitDataSourceOf(opts: any): string | undefined {
+  const candidates = [opts?.dataSource, opts?.fields?.[0]?.dataSource, opts?.fields?.[0]?.field]
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim()
+    if (candidate !== undefined && candidate !== null && typeof candidate !== 'string') return String(candidate)
+  }
+  return undefined
+}
+
+export function resolveListSource(opts: any, data: Record<string, any>): ListSourceResult {
   // 优先显式 dataSource（属性面板配置）→ fields 配置 → printData 顶层第一个数组
-  const explicitKey: string | undefined = opts.dataSource ?? opts.fields?.[0]?.dataSource ?? opts.fields?.[0]?.field
-  if (explicitKey) {
+  const explicitRaw = explicitDataSourceOf(opts)
+  if (explicitRaw !== undefined) {
     // 已显式声明数据源时绝不再扫顶层数组兜底：{ items:'x', logs:[...] } 这类数据下
     // 会把 logs 当成 items 渲染，既静默出错又无法从模板上察觉。
-    return { list: Array.isArray(data[explicitKey]) ? data[explicitKey] : [], key: explicitKey }
+    const resolved = resolveDataSource(explicitRaw, data)
+    const list = Array.isArray(resolved.value) ? resolved.value as Record<string, any>[] : []
+    return { list, key: dataSourceAliasPath(explicitRaw), rawSource: explicitRaw }
   }
   for (const [k, v] of Object.entries(data)) {
-    if (Array.isArray(v)) return { list: v as Record<string, any>[], key: k }
+    if (Array.isArray(v)) return { list: v as Record<string, any>[], key: k, rawSource: k }
   }
-  return { list: [], key: explicitKey }
+  return { list: [], key: undefined }
+}
+
+function gridItemContext(
+  data: Record<string, unknown>,
+  rawSource: string | undefined,
+  key: string | undefined,
+  item: unknown,
+): Record<string, any> {
+  if (rawSource) return buildLoopItemContext(data, rawSource, item)
+  if (key) return { ...data, ...(item as Record<string, any>), [key]: item }
+  return { ...data, ...(item as Record<string, any>) }
 }
 
 export function bindGridRows(
   opts: GridOptions & { dataSource?: string },
   data: Record<string, unknown>,
-  source = resolveListSource(opts, data),
+  source: ListSourceResult = resolveListSource(opts, data),
 ): GridBody {
   const error = gridError(opts)
   if (error) throw new Error(tr(error))
   const { rows: [row], prefix } = gridSettings(opts)
   if (!row) throw new Error(tr('grid.template-count'))
   const { key, list } = source
+  const rawSource = source.rawSource ?? explicitDataSourceOf(opts) ?? key
   // 记录网格 v1 不允许单元格子树：绑定前剥离，避免透传到渲染行
   const gridRow = { ...row, type: 'data', cells: row.cells.map(cell => { const copy = { ...cell }; delete copy.children; return copy }) }
   const template = makeRenderRow(gridRow, () => '')
@@ -322,7 +365,7 @@ export function bindGridRows(
     if (cell.rawFormatter) cell.gridContext = data
   }
   return layoutGrid(opts, template, list, (item, cells) => {
-    const ctx = key ? { ...data, ...item, [key]: item } : { ...data, ...item }
+    const ctx = gridItemContext(data, rawSource, key, item)
     return cells.map(cell => ({
       content: resolveCellText(cell, ctx),
       ...(referencesPageNumbers(cell.formatter) ? { rawFormatter: cell.formatter, gridContext: ctx } : {}),
@@ -349,16 +392,24 @@ export function previewGridRows(opts: GridOptions & { dataSource?: string }, dat
   }))
 }
 
-export function bindNestedChildren(children: TemplateElement[] | undefined, data: Record<string, any>, baseUrl?: string): TemplateElement[] | undefined {
+export function bindNestedChildren(
+  children: TemplateElement[] | undefined,
+  data: Record<string, any>,
+  baseUrl?: string,
+  divCtx?: BindDivContext,
+): TemplateElement[] | undefined {
   if (!Array.isArray(children)) return undefined
-  return structuredClone(children).map((child) => bindElement(child, data, baseUrl))
+  return structuredClone(children).map((child) => bindElement(child, data, baseUrl, divCtx))
 }
 
 /** 行级子树绑定：先克隆子树，再按该行上下文绑定，最后随行进入渲染白名单。 */
 function bindRowChildren(row: any, ctx: Record<string, any>, baseUrl?: string): any {
   return {
     ...row,
-    cells: row.cells.map((cell: any) => ({ ...cell, children: bindNestedChildren(cell.children, ctx, baseUrl) })),
+    cells: row.cells.map((cell: any) => ({
+      ...cell,
+      children: bindNestedChildren(cell.children, ctx, baseUrl, { inTableCell: true }),
+    })),
   }
 }
 
@@ -370,11 +421,17 @@ function bindTableData(el: TemplateElement, data: Record<string, any>, baseUrl?:
   delete opts._gridBlank
   const grid = rows.find(r => r.type === 'grid')
   const mode: string = grid ? 'dynamic' : opts.tableMode ?? 'dynamic'
-  const { list, key } = mode === 'dynamic' ? resolveListSource(opts, data) : { list: [], key: undefined }
-  // 行上下文：同时暴露列表前缀（{goods.name}）与行内字段（{name}）
+  const source: ListSourceResult = mode === 'dynamic'
+    ? resolveListSource(opts, data)
+    : { list: [], key: undefined }
+  const { list, key, rawSource } = source
+  const ctxSource = rawSource ?? explicitDataSourceOf(opts) ?? key
+  // 行上下文：同时暴露列表前缀（{goods.name}）、全路径（{departments.orders.no}）与行内字段（{name}）
   const itemCtx = (item: Record<string, any>): Record<string, any> =>
-    key ? { ...data, ...item, [key]: item } : { ...data, ...item }
-  const summaryRows = key ? list.map(item => ({ ...item, [key]: item })) : list
+    ctxSource ? buildLoopItemContext(data, ctxSource, item) : { ...data, ...item }
+  const summaryRows = ctxSource
+    ? list.map(item => buildLoopItemContext({}, ctxSource, item))
+    : list
 
   const renderRows: RenderRow[] = []
   const dataRowCtx: Record<string, any>[] = []
@@ -387,7 +444,7 @@ function bindTableData(el: TemplateElement, data: Record<string, any>, baseUrl?:
   for (const row of rows) {
     if (row.type === 'grid') {
       if (row !== grid) continue
-      const body = bindGridRows(opts, data, { key, list })
+      const body = bindGridRows(opts, data, source)
       opts._gridBlank = body.blank
       for (const physical of body.rows) renderRows.push(physical)
       // 固定模式的空表也要能参与测量。末页补齐由分页器按本页剩余高度决定。

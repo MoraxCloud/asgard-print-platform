@@ -28,6 +28,7 @@ import { renderFontSelect } from './font-select'
 import { gateItem } from './property-search'
 import { cropAnchorField } from './crop-anchor'
 import { group, pdForm } from './prop-group'
+import { cellLayoutRejectionReason } from './scope-reasons'
 
 /** Common 的 stepper 没有「清空」通道：未设置以 0 呈现，提交时 0 回落 undefined（= 继承表格/全局默认） */
 const optNum = (v: number | undefined): number => Number(v ?? 0)
@@ -243,7 +244,7 @@ export function tableSettingsGroup(ctx: ShellCtx, el: RuntimeElement): El {
   const maxTableWidth = s.paperSize.width - s.templateData.margins.left - s.templateData.margins.right
   const listFields = s.fields
     .filter(f => f.fieldType === 'list')
-    .map(f => ({ value: f.fieldKey, label: f.fieldLabel }))
+    .map(f => ({ value: `{${f.fieldKey}}`, label: f.fieldLabel }))
 
   /** 表格级默认的出厂值就是新建表格时被写上的那组字面值：删键会让 matrixCellStyle 的判空跳过整条声明、
    *  落进 CSS 继承从而改变出纸，所以这三项必须写回字面值而非删键——与元素级同一条派生规则自动覆盖。 */
@@ -486,13 +487,60 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
   const mergeSameValueReason = mergeSameValueEnabled ? '' : tr(ctx, 'tableProps.k373')
   let canSplit = false
   let hasNestedChildren = false
+  let hasLayoutContainer = false
   for (let r = sel.r1; r <= sel.r2; r++) {
     for (let c = sel.c1; c <= sel.c2; c++) {
       const cell = rows[r]?.cells[c]
       if (cell?.children?.length) hasNestedChildren = true
+      if ((cell?.children ?? []).some(ch => String((ch as RuntimeElement)?.printElementType?.type ?? '') === 'div')) hasLayoutContainer = true
       if (cell && !cell.merged && ((cell.rowspan ?? 1) > 1 || (cell.colspan ?? 1) > 1)) canSplit = true
     }
   }
+  // 单元格有布局容器时，容器内整体对齐在容器属性台；无直接文本时单元格对齐控件没有作用对象，置灰。
+  const cellHasDirectText = String(isMulti ? (val('formatter') ?? '') : (cell0.formatter ?? '')).trim() !== ''
+  const cellAlignDisabled = hasLayoutContainer && !cellHasDirectText
+  const cellAlignHint = hasLayoutContainer
+    ? tr(ctx, 'tableProps.cellAlignUseContainer') + (cellHasDirectText ? '' : ` ${tr(ctx, 'tableProps.cellAlignNoText')}`)
+    : ''
+  // 方案 1 主入口 / 方案 2 次级入口：单元格路径从选区推导，空单元格同样可用
+  const cellPath = s.selectedTableCellPath()
+  const addRejection = cellPath ? s.cellLayoutAddRejection(cellPath) : null
+  const addReason = isMulti
+    ? { key: 'canvas.scopeMultiCell' }
+    : addRejection
+      ? cellLayoutRejectionReason(addRejection)
+      : !cellPath
+        ? { key: 'canvas.scopeInvalidTarget' }
+        : null
+  const enterReason = isMulti
+    ? { key: 'canvas.scopeMultiCell' }
+    : !cellPath
+      ? { key: 'canvas.scopeInvalidTarget' }
+      : addRejection === 'locked' || addRejection === 'merged'
+        ? cellLayoutRejectionReason(addRejection)
+        : !s.canEnterScope(cellPath)
+          ? { key: 'canvas.scopeInvalidTarget' }
+          : null
+  const fireOrReason = (reason: { key: string; params?: Record<string, string | number> } | null, action: string): void => {
+    if (reason) { ctx.fire('scope-notice', reason); return }
+    if (cellPath) ctx.fire(action, cellPath)
+  }
+  const cellLayoutActions = h('div', { class: 'cell-layout-actions' }, [
+    h('button', {
+      type: 'button', class: 'pd-button small primary',
+      dataset: { addCellLayout: '' },
+      'aria-disabled': addReason ? 'true' : 'false',
+      title: addReason ? tr(ctx, addReason.key, addReason.params) : '',
+      onClick: () => fireOrReason(addReason, 'cell-add-layout-container'),
+    }, [tr(ctx, 'propertyPanel.addFirstLayoutContainer')]),
+    h('button', {
+      type: 'button', class: 'pd-button small scope-enter-btn',
+      dataset: { scopeEnterCell: '' },
+      'aria-disabled': enterReason ? 'true' : 'false',
+      title: enterReason ? tr(ctx, enterReason.key, enterReason.params) : '',
+      onClick: () => fireOrReason(enterReason, 'cell-enter-layout'),
+    }, [tr(ctx, 'propertyPanel.scopeEnterCell')]),
+  ])
 
   const numField = (label: string, value: number | undefined, key: keyof TableCell,
     opts: { min?: number; max?: number; step?: number; placeholder?: string } = {}, reset?: El): El => h('div', { class: 'pd-field' }, [
@@ -520,6 +568,7 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
 
   return group(ctx, 'table-cell', tr(ctx, 'tableProps.k375'), 'Menu', [
     pdForm([
+      cellLayoutActions,
       isMulti ? hint(tr(ctx, 'tableProps.k376', { v0: cellCount })) : '',
       h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label', text: tr(ctx, 'tableProps.k377') }),
@@ -616,19 +665,20 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
         }),
       ]),
 
+      cellAlignHint ? h('p', { class: 'pd-hint', dataset: { cellAlignHint: '' }, text: cellAlignHint }) : '',
       h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: tr(ctx, 'tableProps.k412') }), cellReset('align')]),
         radioGroup('cell-align', [
           { value: 'left', label: tr(ctx, 'tableProps.k413') }, { value: 'center', label: tr(ctx, 'tableProps.k414') }, { value: 'right', label: tr(ctx, 'tableProps.k415') }, { value: 'justify', label: tr(ctx, 'tableProps.k416') },
         ], isMulti ? (groupDraft.values.align ?? '') : (cell0.align || 'left'),
-        v => writeField('align', v as TextAlign)),
+        v => writeField('align', v as TextAlign), false, cellAlignDisabled),
       ]),
       h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: tr(ctx, 'tableProps.k417') }), cellReset('valign')]),
         radioGroup('cell-valign', [
           { value: 'top', label: tr(ctx, 'tableProps.k418') }, { value: 'middle', label: tr(ctx, 'tableProps.k419') }, { value: 'bottom', label: tr(ctx, 'tableProps.k420') },
         ], isMulti ? (groupDraft.values.valign ?? '') : (cell0.valign || 'top'),
-        v => writeField('valign', v as TableCell['valign'])),
+        v => writeField('valign', v as TableCell['valign']), false, cellAlignDisabled),
       ]),
       h('div', { class: 'cell-style-grid' }, [
         h('div', { class: 'pd-field cell-font-field' }, [

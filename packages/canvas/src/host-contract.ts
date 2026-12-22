@@ -99,7 +99,7 @@ export interface PrintDesignerEventMap {
   help: undefined
   /** 元素双击；detail 就是元素 id 字符串，不要 JSON.parse */
   'dblclick-element': string
-  /** 表格单元格双击 */
+  /** 表格单元格双击（普通单元格打开表达式；含嵌套子元素的单元格进入该格作用域；宿主旁路通知） */
   'dblclick-cell': {
     elementId: string
     r: number

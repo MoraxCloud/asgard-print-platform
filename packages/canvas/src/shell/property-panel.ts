@@ -5,6 +5,8 @@
 //  .pd-form / .position-grid / .margin-grid / .pd-field>.pd-label / .pd-divider / .pd-empty）。
 // 搜索门控（filteredGroups / matchedKeys / searching）见 shell/property-search.ts，口径同 canvas。
 import { tr, trG } from './controls.js'
+import { layerTypeLabel, scopePathLabel } from './panels.js'
+import { isDirectChildElementPath, elementPathKey } from '@worm-print-platform/core'
 import {
   PAPER_PRESETS, isContinuousPaperSize, resolveElementTextFit, imageFitOptions,
   resolveDesignImageSrc, barcodeBarWidthRecommendText, normalizeRotationAngle,
@@ -22,16 +24,18 @@ import {
   normalizeAutoWidthLabel,
   resolveTextAutoWidthFixedMm,
   resolveCheckboxAutoWidthFixedMm,
+  CONTAINER_LEAF_TYPES,
 } from '@worm-print-platform/core'
 import type { BorderPreset, ElementBorderFieldKey, ElementBorderSide, ElementOptions, RuntimeElement } from '@worm-print-platform/core/designer'
+import type { ElementPath } from '@worm-print-platform/core'
 import { h } from '../core/h'
 import type { El } from '../core/h'
 import { iconSvg } from '../core/icons'
 import { getPluginPropertyTab } from '../core/plugin'
 import type { PluginPropertyTab } from '../core/plugin'
-import { getElementPropertyGroup } from '../core/element-definitions'
+import { getElementPropertyGroup, getElementDblEditableField } from '../core/element-definitions'
 import { mountElementUIResult } from './plugin-ui'
-import { colorTrigger, divider, field, fieldHelp, radioGroup, resetButton, stepper } from './controls'
+import { colorTrigger, divider, field, fieldHelp, plainSelect, radioGroup, resetButton, stepper } from './controls'
 import { createDefaultOptions, propertyDefault, DEFAULT_DEMO_DATA } from '@worm-print-platform/core/designer'
 import { isRotationExcludedType, isFreeAngleEditable, codeObliqueNote } from '@worm-print-platform/core/designer'
 import { designBackgroundSection, safetyMarginSection, tilingSection } from './page-extras'
@@ -41,13 +45,14 @@ import { gateItem, renderPropertySearch } from './property-search'
 import { cropAnchorField } from './crop-anchor'
 import { group } from './prop-group'
 import { paginationGroup, tableCellGroup, tableRowGroup, tableSettingsGroup } from './table-props'
+import { containerChildrenGroup, lockedContainerChildrenPlaceholder, tableCellContainerGroups } from './container-props'
 import { watermarkSection } from './watermark'
 import { parseDynamicRules, stringifyDynamicRules } from './dynamic-editor'
 import type { ShellCtx } from './controls'
 
 /** 数字属性行：label + 步进框（undefined 透传给 stepper → 留空显示占位，与 Vue 3 轨的 v-model 未设置态一致） */
 function numField(_ctx: ShellCtx, label: string, value: number | undefined, onCommit: (v: number) => void,
-  opts: { min?: number; max?: number; step?: number; placeholder?: string } = {}, reset?: El) {
+  opts: { min?: number; max?: number; step?: number; decimals?: number; placeholder?: string; disabled?: boolean; warnOnOverflow?: string } = {}, reset?: El) {
   return field(label, stepper({ value, ...opts, onCommit }), undefined, reset)
 }
 
@@ -133,14 +138,69 @@ export function selectField(_ctx: ShellCtx, label: string, value: string, option
   return tip ? fieldHelp(label, select, tip, reset) : field(label, select, undefined, reset)
 }
 
-function switchField(_ctx: ShellCtx, label: string, checked: boolean, onCommit: (v: boolean) => void, reset?: El, tip?: string) {
+function switchField(_ctx: ShellCtx, label: string, checked: boolean, onCommit: (v: boolean) => void, reset?: El, tip?: string, disabled = false, dataset?: Record<string, string>) {
   // 派生样式把 .pd-switch 定义在 input 本体上（appearance:none + ::after 滑块），
   // 用 label 包一层会让开关样式失效，故与 Vue 3 轨一致直接给 input 挂类
   const control = h('input', {
     type: 'checkbox', class: 'pd-switch', checked,
-    onChange: (ev: Event) => onCommit((ev.target as HTMLInputElement).checked),
+    dataset,
+    'aria-disabled': disabled ? 'true' : 'false',
+    title: disabled ? tr(_ctx, 'canvas.scopeLockedChild') : '',
+    onChange: (ev: Event) => {
+      if (disabled) {
+        ;(ev.target as HTMLInputElement).checked = checked
+        return
+      }
+      onCommit((ev.target as HTMLInputElement).checked)
+    },
   })
   return tip ? fieldHelp(label, control, tip, reset) : field(label, control, undefined, reset)
+}
+
+/**
+ * 锁定目标的属性台：除「锁定」开关外，输入原生禁用、按钮 aria-disabled 可聚焦并给出原因。
+ * 在 El 描述树上改 props（渲染前），store 层仍会拒绝写入。
+ */
+function applyLockedControls(node: El, ctx: ShellCtx): void {
+  const reason = tr(ctx, 'canvas.scopeLockedChild')
+  const lockControl = (control: Element): void => {
+    if (control.matches('[data-locked-toggle]')) return
+    if (control instanceof HTMLButtonElement) {
+      control.setAttribute('aria-disabled', 'true')
+      control.title = reason
+      control.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopImmediatePropagation() }, true)
+    } else if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement) {
+      control.disabled = true
+      control.title = reason
+    }
+  }
+  // selectField 等控件直接返回原生 DOM 节点（不是 El 描述），必须单独遍历
+  const walkDom = (root: Node): void => {
+    if (!(root instanceof Element)) return
+    lockControl(root)
+    for (const control of root.querySelectorAll('input,select,textarea,button')) lockControl(control)
+  }
+  const isEl = (value: unknown): value is El =>
+    !!value && typeof value === 'object' && 'tag' in value && 'props' in value && 'children' in value
+  const walk = (current: El): void => {
+    if (current.tag === 'input' || current.tag === 'select' || current.tag === 'textarea') {
+      const dataset = current.props.dataset as Record<string, string> | undefined
+      if (!(current.tag === 'input' && dataset?.lockedToggle !== undefined)) {
+        current.props.disabled = true
+        current.props.title = reason
+      }
+    } else if (current.tag === 'button') {
+      current.props['aria-disabled'] = 'true'
+      current.props.title = reason
+      current.props.onClick = () => ctx.fire('scope-notice', { key: 'canvas.scopeLockedChild' })
+    }
+    for (const child of current.children) {
+      if (Array.isArray(child)) child.forEach(item => { if (isEl(item)) walk(item); else if (item instanceof Node) walkDom(item) })
+      else if (isEl(child)) walk(child)
+      else if (child instanceof Node) walkDom(child)
+    }
+  }
+  walk(node)
 }
 
 /** 元素边框入口：档位、边位与文案与 Vue 3 轨的 BorderBgGroup.vue 逐项一致 */
@@ -154,11 +214,176 @@ const ELEMENT_BORDER_EDGES: { value: ElementBorderSide; labelKey: string }[] = [
   { value: 'bottom', labelKey: 'propertyPanel.k183' }, { value: 'left', labelKey: 'propertyPanel.k184' },
 ]
 
+/** div / cell 共用的数据组与子元素组（div 的数据源绑定已在「内容」组里）。 */
+function subtreeElementCount(el: RuntimeElement): number {
+  const list = (el.options as unknown as Record<string, unknown>).children
+  let count = 0
+  if (Array.isArray(list)) for (const child of list) count += 1 + subtreeElementCount(child as RuntimeElement)
+  return count
+}
+
+function containerGroups(ctx: ShellCtx, el: RuntimeElement, kind: 'div' | 'cell'): El {
+  const s = ctx.store
+  const scope = ctx.scopePath ?? null
+  const nested = s.nestedSelection && (!scope || isDirectChildElementPath(scope, s.nestedSelection))
+    ? s.nestedSelection
+    : null
+  const path = nested && s.resolvePath(nested)?.element === el ? nested : { rootId: el.id, steps: [] }
+  const children = Array.isArray(el.options.children) ? el.options.children as RuntimeElement[] : []
+  const guard = (childPath: ElementPath, run: () => void) => {
+    if (scope && !isDirectChildElementPath(scope, childPath)) return
+    run()
+  }
+  // 单叶子「编辑内容」捷径：区块恰好 1 个叶子且未锁定时才出现
+  const singleLeafTarget = (() => {
+    if (kind !== 'cell' || el.options.locked === true) return null
+    if (children.length !== 1) return null
+    const only = children[0]!
+    const onlyType = String(only.printElementType?.type ?? '')
+    if (!(CONTAINER_LEAF_TYPES as readonly string[]).includes(onlyType)) return null
+    // 无表达式字段的叶子不提供「编辑内容」捷径（hline/vline/rect/oval）
+    if (!getElementDblEditableField(onlyType)) return null
+    return { rootId: path.rootId, steps: [...path.steps, { relation: 'children' as const, id: only.id }] }
+  })()
+  return scope
+    ? h('div', { class: 'scope-container-actions' }, [
+        singleLeafTarget
+          ? h('button', {
+              type: 'button',
+              class: 'pd-button small',
+              dataset: { scopeEditContent: elementPathKey(path) },
+              onClick: () => ctx.fire('scope-edit-content', path),
+            }, [tr(ctx, 'canvas.scopeEditContent')])
+          : '',
+        lockedContainerChildrenPlaceholder(ctx, { element: el, path }),
+      ])
+    : containerChildrenGroup(ctx, {
+        children,
+        childPath: child => ({ rootId: path.rootId, steps: [...path.steps, { relation: 'children', id: child.id }] }),
+        onSelect: (_child, childPath) => guard(childPath, () => s.setNestedSelection(childPath)),
+        onMove: (child, direction) => {
+          const childPath: ElementPath = { rootId: path.rootId, steps: [...path.steps, { relation: 'children', id: child.id }] }
+          guard(childPath, () => s.moveElementAtPath(childPath, direction))
+        },
+        onRemove: (_child, childPath) => guard(childPath, () => s.moveElementToParent(childPath)),
+        onToggleVisible: (child, childPath) => guard(childPath, () => s.updateElementAtPath(
+          childPath, { visible: child.options.visible === false ? undefined : false })),
+      })
+}
+
+/** 作用域未选中直接子节点时的属性台：只渲染当前层布局设置；无布局设置或选区失效时显示空态，不渲染可写子元素控件。 */
+export function renderScopePane(ctx: ShellCtx): El {
+  const scope = ctx.scopePath
+  if (!scope) return h('div', { class: 'property-content' })
+  const layout = scopeLayoutEditor(ctx, scope)
+  return h('div', { class: 'property-content', dataset: { scopePane: '' } }, [
+    layout || h('p', { class: 'pd-empty', text: tr(ctx, 'propertyPanel.k327') }),
+  ])
+}
+
+function scopeLayoutEditor(ctx: ShellCtx, scope: ElementPath): El | string {
+  const el = ctx.store.resolvePath(scope)?.element
+  if (!el) return ''
+  const type = el.printElementType.type
+  if (type !== 'div' && type !== 'cell') return ''
+  const o = el.options as unknown as Record<string, unknown>
+  const patch = (p: Record<string, unknown>) => ctx.store.updateElementAtPath(scope, p as never)
+  const row = (name: string, label: string, control: unknown): El => h('div', {
+    class: 'pd-field',
+    dataset: { scopeLayoutControl: name },
+  }, [
+    h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: label })]),
+    control,
+  ])
+  const direction = o.direction === 'column' ? 'column' : 'row'
+  const directionRow = row('direction', tr(ctx, 'containerProps.direction'), plainSelect(direction, [
+    { value: 'row', label: tr(ctx, 'containerProps.dirRow') },
+    { value: 'column', label: tr(ctx, 'containerProps.dirColumn') },
+  ], v => patch({ direction: v === 'column' ? 'column' : 'row' }), { className: 'pd-select' }))
+  const gapX = row('gap-x', tr(ctx, 'containerProps.gapX'), stepper({
+    value: typeof o.gapX === 'number' ? o.gapX : 1,
+    min: 0, max: 50, step: 0.5,
+    onCommit: v => patch({ gapX: Math.max(0, v) }),
+  }))
+  const gapY = row('gap-y', tr(ctx, 'containerProps.gapY'), stepper({
+    value: typeof o.gapY === 'number' ? o.gapY : 0,
+    min: 0, max: 50, step: 0.5,
+    onCommit: v => patch({ gapY: Math.max(0, v) }),
+  }))
+  const padding = row('padding', tr(ctx, 'containerProps.padding'), stepper({
+    value: typeof o.padding === 'number' ? o.padding : 0,
+    min: 0, max: 50, step: 0.5,
+    onCommit: v => patch({ padding: Math.max(0, v) }),
+  }))
+  const alignY = row('align-y', tr(ctx, 'containerProps.alignY'), radioGroup('scope-align-y', [
+    { value: 'top', label: tr(ctx, 'containerProps.alignTop') },
+    { value: 'middle', label: tr(ctx, 'containerProps.alignMiddle') },
+    { value: 'bottom', label: tr(ctx, 'containerProps.alignBottom') },
+  ], o.verticalAlign === 'middle' ? 'middle' : o.verticalAlign === 'bottom' ? 'bottom' : 'top',
+  v => patch({ verticalAlign: v === 'top' ? undefined : v })))
+  const alignX = row('align-x', tr(ctx, 'containerProps.alignX'), radioGroup('scope-align-x', [
+    { value: 'left', label: tr(ctx, 'containerProps.alignLeft') },
+    { value: 'center', label: tr(ctx, 'containerProps.alignCenter') },
+    { value: 'right', label: tr(ctx, 'containerProps.alignRight') },
+  ], o.textAlign === 'center' || o.textAlign === 'right' ? o.textAlign : 'left',
+  v => patch({ textAlign: v === 'left' ? undefined : v })))
+
+  if (type === 'div') {
+    const columns = typeof o.columns === 'number' && Number.isFinite(o.columns) ? Math.max(0, Math.floor(o.columns)) : 0
+    const rows: El[] = [
+      directionRow,
+      ...(direction === 'row' ? [
+        row('columns', tr(ctx, 'containerProps.columns'), stepper({
+          value: columns,
+          min: 0, max: 12, step: 1,
+          onCommit: v => patch({ columns: Math.max(0, Math.floor(v)) }),
+        })),
+      ] : []),
+      gapX,
+      gapY,
+      alignY,
+      alignX,
+      ...(direction === 'row' && columns === 0 ? [
+        row('wrap', tr(ctx, 'containerProps.wrap'), h('input', {
+          class: 'pd-switch', type: 'checkbox', checked: o.wrap !== false,
+          onChange: (ev: Event) => patch({ wrap: (ev.target as HTMLInputElement).checked }),
+        })),
+      ] : []),
+      padding,
+    ]
+    return group(ctx, 'div-layout', tr(ctx, 'containerProps.divGroup'), 'Layers', [
+      h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, rows),
+    ])
+  }
+
+  const childLayout = o.childLayout === 'flow' ? 'flow' : 'absolute'
+  const rows: El[] = [
+    row('child-layout', tr(ctx, 'containerProps.childLayout'), plainSelect(childLayout, [
+      { value: 'absolute', label: tr(ctx, 'containerProps.layoutAbsolute') },
+      { value: 'flow', label: tr(ctx, 'containerProps.layoutFlow') },
+    ], v => patch({ childLayout: v === 'flow' ? 'flow' : 'absolute' }), { className: 'pd-select' })),
+    ...(childLayout === 'flow' ? [directionRow, gapX, gapY, alignY, alignX] : []),
+    padding,
+  ]
+  return group(ctx, 'cell-layout', tr(ctx, 'containerProps.cellGroup'), 'Square', [
+    h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, rows),
+  ])
+}
+
 function elementPane(ctx: ShellCtx, el: RuntimeElement) {
   const s = ctx.store
   const o = el.options
   const type = el.printElementType.type
+  const scopePath = ctx.scopePath ?? null
+  const directPath = scopePath && s.nestedSelection && isDirectChildElementPath(scopePath, s.nestedSelection)
+    ? s.nestedSelection
+    : null
   const patch = (p: Record<string, unknown>) => {
+    if (scopePath) {
+      if (!directPath) return
+      s.updateElementAtPath(directPath, p as never)
+      return
+    }
     // 嵌套选中（区块/表格单元格子元素）按路径原位写回，否则顶层 updateElement 找不到目标
     const path = s.resolveSelection() ? s.nestedSelection : null
     if (path) s.updateElementAtPath(path, p as never)
@@ -175,8 +400,44 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
   /** 多选单元格：只做批量设置，不回显单格配置——「内容」绑定组按 r1,c1 单格读写，整组让位给单元格台 */
   const multiCellSelected = cellSelected
     && resolveCellGroupMode(el.options.tableRows ?? [], s.tableSelection!).mode === 'multi'
+  const scopeLayout = scopePath ? s.scopeLayoutInfo(scopePath) : null
+  /** 作用域内当前选中的直接子节点：位置尺寸一律回显 resolveNestedDisplayBox 的有效几何 */
+  const scopeChild = !!(scopePath && directPath && s.resolvePath(directPath)?.element === el)
+  const scopeChildLocked = !!(scopeChild && directPath && s.scopeActionRejection(directPath))
+  const displayBox = scopeChild && directPath ? s.resolveNestedDisplayBox(directPath) : null
+  const flowChild = !!(scopeChild && scopeLayout?.mode === 'flow')
+  const flowCanWidth = flowChild && scopeLayout?.canResizeWidth === true
+  const flowCanHeight = flowChild && scopeLayout?.canResizeHeight === true
+  /** 模型里该轴是否为作者显式值（0/未设置为自动或继承） */
+  const authoredNum = (key: 'left' | 'top' | 'width' | 'height'): number => {
+    const v = (o as unknown as Record<string, unknown>)[key]
+    return typeof v === 'number' && Number.isFinite(v) ? v : 0
+  }
+  /** 该轴当前显示的是自动/继承值：流式 X/Y 恒自动；宽高在模型为 0 时自动 */
+  const autoAxis = (key: 'left' | 'top' | 'width' | 'height'): boolean => {
+    if (!scopeChild) return false
+    if (flowChild && (key === 'left' || key === 'top')) return true
+    return (key === 'width' || key === 'height') && authoredNum(key) <= 0
+  }
+  /** 作用域内取有效几何，作用域外取模型值 */
+  const boxValue = (key: 'left' | 'top' | 'width' | 'height'): number | undefined =>
+    scopeChild ? displayBox?.[key] : (o as unknown as Record<string, unknown>)[key] as number | undefined
+  /** 显式宽高可一键恢复自动（写 0，走 patch 记历史，可撤销） */
+  const autoReset = (key: 'width' | 'height'): El | undefined =>
+    scopeChild && authoredNum(key) > 0
+      ? resetButton({
+          target: o as Record<string, any>, base: {}, propKey: key,
+          tipOverride: tr(ctx, 'propertyPanel.scopeAutoRestore'),
+          write: () => patch({ [key]: 0 }),
+        })
+      : undefined
+  const autoAxes = (['left', 'top', 'width', 'height'] as const)
+    .filter(autoAxis)
+    .map(key => ({ left: 'X', top: 'Y', width: 'W', height: 'H' })[key])
 
   const rows: unknown[] = []
+  /** 统一容器组的子元素区：按「数据 → 排布 → 盒模型/边框 → 子元素」顺序延后到边框组之后 */
+  let pendingContainerChildren: El | null = null
   // 内容绑定组置顶：作者最常改的一栏，先于位置/外观（与 Vue 3 轨 PropertyPanel 同序）
   if (!multiCellSelected) rows.push(bindingGroup(ctx, el))
   /** 落点派生自该元素类型的出厂值：未预置的键 ⇒ undefined ⇒ 写回即删键；预置了字面值的键
@@ -199,14 +460,68 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     rows.push(group(ctx, 'position-size', tr(ctx, 'propertyPanel.k185'), 'Location', [
       h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
         h('div', { class: 'position-grid' }, [
-          gateItem(ctx, 'ps-left', numField(ctx, `X${tr(ctx, 'propertyPanel.k329')}`, o.left, v => patch({ left: v }), { min: 0 })),
-          gateItem(ctx, 'ps-top', numField(ctx, `Y${tr(ctx, 'propertyPanel.k329')}`, o.top, v => patch({ top: v }), { min: 0 })),
+          gateItem(ctx, 'ps-left', numField(
+            ctx,
+            `X${tr(ctx, 'propertyPanel.k329')}`,
+            boxValue('left'),
+            v => patch({ left: v }),
+            {
+              // 作用域内的有效几何是计算值：至少保留一位小数，不得被默认 1mm 步进取整成整数
+              min: 0, disabled: flowChild,
+              ...(scopeChild ? { step: 0.1, decimals: 1 } : {}),
+              warnOnOverflow: tr(ctx, 'propertyPanel.k368'),
+            },
+          )),
+          gateItem(ctx, 'ps-top', numField(
+            ctx,
+            `Y${tr(ctx, 'propertyPanel.k329')}`,
+            boxValue('top'),
+            v => patch({ top: v }),
+            {
+              min: 0, disabled: flowChild,
+              ...(scopeChild ? { step: 0.1, decimals: 1 } : {}),
+              warnOnOverflow: tr(ctx, 'propertyPanel.k368'),
+            },
+          )),
           gateItem(ctx, 'ps-width',
             (type === 'text' || type === 'checkboxLabel') && o.autoWidth === true
               ? autoWidthWField(ctx, o, type, patch, FACTORY)
-              : numField(ctx, `W${tr(ctx, 'propertyPanel.k329')}`, o.width, v => patch({ width: v }), { min: 4 })),
-          gateItem(ctx, 'ps-height', numField(ctx, `H${tr(ctx, 'propertyPanel.k329')}`, o.height, v => patch({ height: v }), { min: 4 })),
+              : numField(
+                ctx,
+                `W${tr(ctx, 'propertyPanel.k329')}`,
+                boxValue('width'),
+                v => patch({ width: v }),
+                {
+                  min: type === 'div' ? 0 : 4,
+                  disabled: flowChild && !flowCanWidth,
+                  ...(scopeChild ? { step: 0.5, decimals: 1 } : {}),
+                  warnOnOverflow: tr(ctx, 'propertyPanel.k368'),
+                },
+                autoReset('width'),
+              )),
+          gateItem(ctx, 'ps-height', numField(
+            ctx,
+            `H${tr(ctx, 'propertyPanel.k329')}`,
+            boxValue('height'),
+            v => patch({ height: v }),
+            {
+              min: type === 'div' ? 0 : 4,
+              disabled: flowChild && !flowCanHeight,
+              ...(scopeChild ? { step: 0.5, decimals: 1 } : {}),
+              warnOnOverflow: tr(ctx, 'propertyPanel.k368'),
+            },
+            autoReset('height'),
+          )),
         ]),
+        flowChild
+          ? h('p', { class: 'pd-hint', text: tr(ctx, 'propertyPanel.scopeFlowHint') })
+          : scopeChild
+            ? (autoAxes.length
+                ? h('p', { class: 'pd-hint', text: tr(ctx, 'propertyPanel.scopeAutoHint', { axes: autoAxes.join('/') }) })
+                : '')
+            : type === 'div'
+              ? h('p', { class: 'pd-hint', text: tr(ctx, 'containerProps.autoSizeHint') })
+              : '',
         h('h3', { class: 'pd-divider', text: tr(ctx, 'propertyPanel.k186') }),
         h('div', { class: 'margin-grid' }, [
           gateItem(ctx, 'ps-margin-top', numField(ctx, tr(ctx, 'propertyPanel.k187'), o.marginTop, v => patch({ marginTop: v === 0 ? undefined : v }), {}, reset('marginTop', 'ps-margin-top'))),
@@ -468,11 +783,13 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     ]))
   }
 
-  if (cellSelected) {
+  if (cellSelected && !scopePath) {
     rows.push(tableRowGroup(ctx, el))
     rows.push(tableCellGroup(ctx, el))
+    const cellChildren = tableCellContainerGroups(ctx, el, s.tableSelection!)
+    if (cellChildren) rows.push(cellChildren)
   }
-  if (isTable) {
+  if (isTable && !scopePath) {
     rows.push(tableSettingsGroup(ctx, el))
   }
   // 流式列表：列数与行高必须指定、跨列默认关、放不下只提示不写值（与 Vue 3 轨 FlowListGroup 逐项一致）
@@ -548,6 +865,131 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     ]))
   }
 
+  // 布局容器（div）：内置布局/循环/固定占位/分页属性组
+  if (type === 'div') {
+    const dir = o.direction === 'column' ? 'column' : 'row'
+    const cols = typeof o.columns === 'number' && Number.isFinite(o.columns) ? Math.max(0, Math.floor(o.columns)) : 0
+    const pagMode = o.paginationMode === 'dynamic' ? 'dynamic' : 'fixed'
+    const overflowVal = o.overflow === 'visible' ? 'visible' : 'hidden'
+    // 统一容器组顺序：排布 → 子元素（盒模型/边框由下方公共分组承接）
+    const childrenGroup = containerGroups(ctx, el, 'div')
+    rows.push(group(ctx, 'div-layout', tr(ctx, 'containerProps.divGroup'), 'Layers', [
+      h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
+        ...(scopePath ? [] : [
+          selectField(ctx, tr(ctx, 'containerProps.paginationMode'), pagMode, [
+            { value: 'fixed', label: tr(ctx, 'containerProps.fixedBox') },
+            { value: 'dynamic', label: tr(ctx, 'containerProps.dynamicPage') },
+          ], v => patch({ paginationMode: v === 'dynamic' ? 'dynamic' : 'fixed' }), tr(ctx, 'propertyTips.dc-pagination-mode')),
+          selectField(ctx, tr(ctx, 'containerProps.direction'), dir, [
+            { value: 'row', label: tr(ctx, 'containerProps.dirRow') },
+            { value: 'column', label: tr(ctx, 'containerProps.dirColumn') },
+          ], v => patch({ direction: v === 'column' ? 'column' : 'row' }), tr(ctx, 'propertyTips.dc-direction')),
+          dir === 'row' ? fieldHelp(tr(ctx, 'containerProps.columns'), stepper({
+            value: cols, min: 0, max: 12,
+            onCommit: v => patch({ columns: Math.max(0, Math.floor(v)) }),
+          }), tr(ctx, 'propertyTips.dc-columns')) : '',
+          fieldHelp(tr(ctx, 'containerProps.gapX'), stepper({
+            value: typeof o.gapX === 'number' ? o.gapX : 1, min: 0, max: 50, step: 0.5,
+            onCommit: v => patch({ gapX: Math.max(0, v) }),
+          }), tr(ctx, 'propertyTips.dc-gap-x')),
+          fieldHelp(tr(ctx, 'containerProps.gapY'), stepper({
+            value: typeof o.gapY === 'number' ? o.gapY : 0, min: 0, max: 50, step: 0.5,
+            onCommit: v => patch({ gapY: Math.max(0, v) }),
+          }), tr(ctx, 'propertyTips.dc-gap-y')),
+          fieldHelp(tr(ctx, 'containerProps.alignY'), radioGroup('div-align-y', [
+            { value: 'top', label: tr(ctx, 'containerProps.alignTop') },
+            { value: 'middle', label: tr(ctx, 'containerProps.alignMiddle') },
+            { value: 'bottom', label: tr(ctx, 'containerProps.alignBottom') },
+          ], o.verticalAlign === 'middle' ? 'middle' : o.verticalAlign === 'bottom' ? 'bottom' : 'top',
+          v => patch({ verticalAlign: v === 'top' ? undefined : v })), tr(ctx, 'propertyTips.dc-align-y')),
+          fieldHelp(tr(ctx, 'containerProps.alignX'), radioGroup('div-align-x', [
+            { value: 'left', label: tr(ctx, 'containerProps.alignLeft') },
+            { value: 'center', label: tr(ctx, 'containerProps.alignCenter') },
+            { value: 'right', label: tr(ctx, 'containerProps.alignRight') },
+          ], o.textAlign === 'center' || o.textAlign === 'right' ? o.textAlign : 'left',
+          v => patch({ textAlign: v === 'left' ? undefined : v })), tr(ctx, 'propertyTips.dc-align-x')),
+          dir === 'row' && cols === 0 ? switchField(ctx, tr(ctx, 'containerProps.wrap'), o.wrap !== false, v => patch({ wrap: v }), undefined, tr(ctx, 'propertyTips.dc-wrap')) : '',
+          dir === 'row' && cols > 0 ? switchField(ctx, tr(ctx, 'containerProps.autoSpan'), o.autoSpan === true, v => patch({ autoSpan: v }), undefined, tr(ctx, 'propertyTips.dc-auto-span')) : '',
+          dir === 'row' && cols > 0 && o.autoSpan === true ? fieldHelp(tr(ctx, 'containerProps.maxSpan'), stepper({
+            value: typeof o.maxSpan === 'number' ? o.maxSpan : 2, min: 1, max: cols,
+            onCommit: v => patch({ maxSpan: Math.min(cols, Math.max(1, Math.floor(v))) }),
+          }), tr(ctx, 'propertyTips.dc-max-span')) : '',
+          // 数据源不在此处：统一由绑定注册表驱动「内容」分组（div.bindings → options.dataSource）
+          pagMode === 'fixed' ? fieldHelp(tr(ctx, 'containerProps.fixedColumns'), stepper({
+            value: typeof o.fixedColumns === 'number' ? o.fixedColumns : 0, min: 0, max: 20,
+            onCommit: v => patch({ fixedColumns: Math.max(0, Math.floor(v)) }),
+          }), tr(ctx, 'propertyTips.dc-fixed-columns')) : '',
+          pagMode === 'fixed' ? fieldHelp(tr(ctx, 'containerProps.fixedRows'), stepper({
+            value: typeof o.fixedRows === 'number' ? o.fixedRows : 0, min: 0, max: 50,
+            onCommit: v => patch({ fixedRows: Math.max(0, Math.floor(v)) }),
+          }), tr(ctx, 'propertyTips.dc-fixed-rows')) : '',
+        ]),
+        fieldHelp(tr(ctx, 'containerProps.padding'), stepper({
+          value: typeof o.padding === 'number' ? o.padding : 0, min: 0, max: 50, step: 0.5,
+          onCommit: v => patch({ padding: Math.max(0, v) }),
+        }), tr(ctx, 'propertyTips.dc-padding')),
+        ...(scopePath ? [] : [
+          selectField(ctx, tr(ctx, 'containerProps.overflow'), overflowVal, [
+            { value: 'hidden', label: tr(ctx, 'containerProps.overflowHidden') },
+            { value: 'visible', label: tr(ctx, 'containerProps.overflowVisible') },
+          ], v => patch({ overflow: v === 'visible' ? 'visible' : 'hidden' }), tr(ctx, 'propertyTips.dc-overflow')),
+        ]),
+      ].filter(Boolean)),
+    ]))
+    pendingContainerChildren = childrenGroup
+  }
+
+  // 区块（cell）：内置最小布局块属性组
+  if (type === 'cell') {
+    const childLayout = o.childLayout === 'flow' ? 'flow' : 'absolute'
+    const dir = o.direction === 'column' ? 'column' : 'row'
+    const childrenGroup = containerGroups(ctx, el, 'cell')
+    rows.push(group(ctx, 'cell-layout', tr(ctx, 'containerProps.cellGroup'), 'Square', [
+      h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
+        ...(scopePath ? [] : [
+          selectField(ctx, tr(ctx, 'containerProps.childLayout'), childLayout, [
+            { value: 'absolute', label: tr(ctx, 'containerProps.layoutAbsolute') },
+            { value: 'flow', label: tr(ctx, 'containerProps.layoutFlow') },
+          ], v => patch({ childLayout: v === 'flow' ? 'flow' : 'absolute' })),
+          childLayout === 'flow' ? selectField(ctx, tr(ctx, 'containerProps.direction'), dir, [
+            { value: 'row', label: tr(ctx, 'containerProps.dirRow') },
+            { value: 'column', label: tr(ctx, 'containerProps.dirColumn') },
+          ], v => patch({ direction: v === 'column' ? 'column' : 'row' })) : '',
+          childLayout === 'flow' ? field(tr(ctx, 'containerProps.gapX'), stepper({
+            value: typeof o.gapX === 'number' ? o.gapX : 1, min: 0, max: 50, step: 0.5,
+            onCommit: v => patch({ gapX: Math.max(0, v) }),
+          })) : '',
+          childLayout === 'flow' ? field(tr(ctx, 'containerProps.gapY'), stepper({
+            value: typeof o.gapY === 'number' ? o.gapY : 0, min: 0, max: 50, step: 0.5,
+            onCommit: v => patch({ gapY: Math.max(0, v) }),
+          })) : '',
+          childLayout === 'flow' ? fieldHelp(tr(ctx, 'containerProps.alignY'), radioGroup('cell-align-y', [
+            { value: 'top', label: tr(ctx, 'containerProps.alignTop') },
+            { value: 'middle', label: tr(ctx, 'containerProps.alignMiddle') },
+            { value: 'bottom', label: tr(ctx, 'containerProps.alignBottom') },
+          ], o.verticalAlign === 'middle' ? 'middle' : o.verticalAlign === 'bottom' ? 'bottom' : 'top',
+          v => patch({ verticalAlign: v === 'top' ? undefined : v })), tr(ctx, 'propertyTips.dc-align-y')) : '',
+          childLayout === 'flow' ? fieldHelp(tr(ctx, 'containerProps.alignX'), radioGroup('cell-align-x', [
+            { value: 'left', label: tr(ctx, 'containerProps.alignLeft') },
+            { value: 'center', label: tr(ctx, 'containerProps.alignCenter') },
+            { value: 'right', label: tr(ctx, 'containerProps.alignRight') },
+          ], o.textAlign === 'center' || o.textAlign === 'right' ? o.textAlign : 'left',
+          v => patch({ textAlign: v === 'left' ? undefined : v })), tr(ctx, 'propertyTips.dc-align-x')) : '',
+        ]),
+        switchField(ctx, tr(ctx, 'containerProps.autoWidth'), o.autoWidth === true, v => patch({ autoWidth: v })),
+        o.autoWidth === true ? field(tr(ctx, 'containerProps.maxWidth'), stepper({
+          value: typeof o.maxWidth === 'number' ? o.maxWidth : 0, min: 0, max: 500, step: 1,
+          onCommit: v => patch({ maxWidth: v > 0 ? v : undefined }),
+        })) : '',
+        field(tr(ctx, 'containerProps.padding'), stepper({
+          value: typeof o.padding === 'number' ? o.padding : 0, min: 0, max: 50, step: 0.5,
+          onCommit: v => patch({ padding: Math.max(0, v) }),
+        })),
+      ].filter(Boolean)),
+    ]))
+    pendingContainerChildren = childrenGroup
+  }
+
   /** 整圈四字段副本：预设与单边都在副本上改，再经 updateElement 收口（历史与重绘同一条路） */
   const borderFields = (): Pick<ElementOptions, 'borderWidth' | 'borderStyle' | 'borderColor' | 'borders'> => ({
     borderWidth: o.borderWidth, borderStyle: o.borderStyle, borderColor: o.borderColor, borders: o.borders,
@@ -609,13 +1051,16 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
       gateItem(ctx, 'bb-bg-color', field(tr(ctx, 'propertyPanel.k287'), colorTrigger(o.backgroundColor, v => patch({ backgroundColor: v }), tr(ctx, 'propertyPanel.k288')), undefined, reset('backgroundColor', 'bb-bg-color'))),
     ]),
   ]))
+  if (pendingContainerChildren) rows.push(pendingContainerChildren)
 
-  if (!isTable || !o.tableRows?.some(row => row.type === 'grid')) rows.push(paginationGroup(ctx, el))
+  if (!isTable || !o.tableRows?.some(row => row.type === 'grid')) {
+    if (!scopePath) rows.push(paginationGroup(ctx, el))
+  }
 
   rows.push(group(ctx, 'advanced', tr(ctx, 'propertyPanel.k289'), 'Setting', [
     h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
       h('div', { class: 'advanced-row' }, [
-        gateItem(ctx, 'ad-locked', switchField(ctx, tr(ctx, 'propertyPanel.k290'), !!o.locked, v => patch({ locked: v }), reset('locked', 'ad-locked'))),
+        gateItem(ctx, 'ad-locked', switchField(ctx, tr(ctx, 'propertyPanel.k290'), !!o.locked, v => patch({ locked: v }), reset('locked', 'ad-locked'), undefined, false, { lockedToggle: '' })),
         gateItem(ctx, 'ad-fixed', switchField(ctx, tr(ctx, 'propertyPanel.k291'), !!o.repeatOnEveryPage, v => patch({ repeatOnEveryPage: v }), reset('repeatOnEveryPage', 'ad-fixed'))),
         gateItem(ctx, 'ad-fixed-position', switchField(ctx, tr(ctx, 'propertyPanel.k292'), !!o.fixed, v => patch({ fixed: v }), reset('fixed', 'ad-fixed-position'), tr(ctx, 'propertyTips.ad-fixed-position'))),
       ]),
@@ -643,8 +1088,15 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
       ]),
       gateItem(ctx, 'ad-delete', h('div', { class: 'pd-field' }, [
         h('button', {
-          type: 'button', class: 'pd-button danger', text: tr(ctx, 'propertyPanel.k294'),
-          onClick: () => s.deleteSelected(),
+          type: 'button', class: 'pd-button danger',
+          text: (() => {
+            if (!scopeChild || !directPath) return tr(ctx, 'propertyPanel.k294')
+            const count = subtreeElementCount(el)
+            return count > 0
+              ? tr(ctx, 'canvas.scopeDeleteWithCount', { type: layerTypeLabel(el, ctx), count })
+              : tr(ctx, 'canvas.scopeDelete')
+          })(),
+          onClick: () => ctx.fire('delete'),
         }),
       ])),
     ]),
@@ -658,7 +1110,15 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     }),
   ]))
 
-  return h('div', { class: 'property-content' }, rows)
+  const content = h('div', {
+    class: `property-content${scopeChildLocked ? ' scope-child-locked' : ''}`,
+    'aria-disabled': scopeChildLocked ? 'true' : 'false',
+  }, [
+    scopeChildLocked ? h('p', { class: 'pd-hint scope-locked-hint', text: tr(ctx, 'canvas.scopeLockedChild') }) : '',
+    ...rows,
+  ] as never)
+  if (scopeChildLocked) applyLockedControls(content, ctx)
+  return content
 }
 
 function pagePane(ctx: ShellCtx) {
@@ -754,6 +1214,13 @@ function customPane(ctx: ShellCtx, el: RuntimeElement, custom: PluginPropertyTab
         fields: ctx.host.fields ?? [],
         update: partial => {
           // 嵌套元素不在顶层：按选中路径原位写入，否则回落到顶层更新。
+          const scope = ctx.scopePath ?? null
+          if (scope) {
+            const path = ctx.store.nestedSelection
+            if (!path || !isDirectChildElementPath(scope, path)) return
+            ctx.store.updateElementAtPath(path, partial)
+            return
+          }
           const path = ctx.store.nestedSelection
           if (path) ctx.store.updateElementAtPath(path, partial)
           else ctx.store.updateElement(el.id, partial)
@@ -820,13 +1287,25 @@ function multiElementPane(ctx: ShellCtx, els: readonly RuntimeElement[]) {
 export function renderPropertyPanel(ctx: ShellCtx) {
   const s = ctx.store
   const st = ctx.state
+  const scope = ctx.scopePath ?? null
   const selectedEls = s.selectedElements
-  const isMulti = selectedEls.length > 1
-  // 嵌套选中时 selectedElement（顶层）不是属性台的作用域，以路径解析出的实际元素为准。
-  const el = isMulti ? null : (s.resolveSelection()?.element ?? s.selectedElement)
+  const isMulti = !scope && selectedEls.length > 1
+  const scopeDirect = scope && s.nestedSelection && isDirectChildElementPath(scope, s.nestedSelection)
+    ? s.nestedSelection
+    : null
+  // 作用域内只认当前层直接子节点选区；非法 nestedSelection 不渲染可写控件，回落概览。
+  const el = scope
+    ? (scopeDirect ? (s.resolvePath(scopeDirect)?.element ?? null) : null)
+    : (isMulti ? null : (s.resolveSelection()?.element ?? s.selectedElement))
   // 有插件 UI 且 hasProperties 通过时，页签表第一项为「自定义属性」（Vue 3 轨 同口径）
   const customTab = el ? getPluginPropertyTab(el) : undefined
+  const resolvedTab: 'element' | 'page' | 'custom' = scope
+    ? (st.propTab === 'custom' && customTab ? 'custom' : 'element')
+    : (isMulti || el ? (st.propTab === 'custom' && !customTab ? 'element' : st.propTab) : 'page')
   if (st.propCollapsed) {
+    const collapsedTabs: ['element' | 'page', string, string][] = scope
+      ? [['element', tr(ctx, 'propertyPanel.k321'), '▦']]
+      : [['element', tr(ctx, 'propertyPanel.k321'), '▦'], ['page', tr(ctx, 'propertyPanel.k322'), '▤']]
     return h('div', { class: 'property-panel collapsed' }, [
       h('div', { class: 'prop-collapsed' }, [
         h('button', {
@@ -840,17 +1319,37 @@ export function renderPropertyPanel(ctx: ShellCtx) {
               onClick: () => { st.propTab = 'custom'; st.propCollapsed = false; ctx.repaint() },
             })]
           : []),
-        ...([['element', tr(ctx, 'propertyPanel.k321'), '▦'], ['page', tr(ctx, 'propertyPanel.k322'), '▤']] as const).map(([tab, title, glyph]) =>
+        ...collapsedTabs.map(([tab, title, glyph]) =>
           h('button', {
-            type: 'button', class: `pc-btn${st.propTab === tab ? ' on' : ''}`, title, text: glyph,
+            type: 'button', class: `pc-btn${resolvedTab === tab ? ' on' : ''}`, title, text: glyph,
             onClick: () => { st.propTab = tab; st.propCollapsed = false; ctx.repaint() },
           })),
       ]),
     ])
   }
-  // 无选中恒回「页面属性」；插件 UI 消失（如 hasProperties 变 false）时回退「元素属性」
-  const hasSelection = isMulti || !!el
-  const tab = !hasSelection ? 'page' : st.propTab === 'custom' && !customTab ? 'element' : st.propTab
+  const tab = resolvedTab
+  const hasSelection = !!scope || isMulti || !!el
+  const bannerPath = scope ?? (hasSelection ? (s.nestedSelection ?? null) : null)
+  const scopeBanner = (() => {
+    if (!bannerPath) return ''
+    const scopeLabel = scopePathLabel(ctx, bannerPath)
+    const canGoUp = scope
+      ? !ctx.scopeRootPath || elementPathKey(ctx.scopeRootPath) !== elementPathKey(scope)
+      : false
+    return h('div', {
+      class: 'prop-scope', dataset: { propScope: '' }, 'aria-live': 'polite',
+    }, [
+      h('span', { class: 'prop-scope-tag', text: tr(ctx, 'propertyPanel.k366') }),
+      h('span', { class: 'prop-scope-path', title: scopeLabel, text: scopeLabel }),
+      scope && canGoUp
+        ? h('button', {
+            type: 'button', class: 'prop-scope-up',
+            title: tr(ctx, 'propertyPanel.k367'), 'aria-label': tr(ctx, 'propertyPanel.k367'),
+            text: '↑', onClick: () => ctx.fire('drill-up'),
+          })
+        : '',
+    ].filter(Boolean))
+  })()
   return h('div', { class: 'property-panel' }, [
     h('div', { class: 'prop-head' }, [
       h('span', { class: 'prop-title', text: tr(ctx, 'propertyPanel.k323') }),
@@ -859,6 +1358,7 @@ export function renderPropertyPanel(ctx: ShellCtx) {
         onClick: () => { st.propCollapsed = true; ctx.repaint() },
       }),
     ]),
+    scopeBanner,
     h('div', { class: 'pd-tabs prop-tabs' }, [
       h('div', { class: 'pd-tab-bar', role: 'tablist' }, [
         ...(customTab
@@ -871,10 +1371,10 @@ export function renderPropertyPanel(ctx: ShellCtx) {
           type: 'button', class: `pd-tab${tab === 'element' ? ' active' : ''}`,
           text: tr(ctx, 'propertyPanel.k325'), onClick: () => { st.propTab = 'element'; ctx.repaint() },
         }),
-        h('button', {
+        ...(scope ? [] : [h('button', {
           type: 'button', class: `pd-tab${tab === 'page' ? ' active' : ''}`,
           text: tr(ctx, 'propertyPanel.k326'), onClick: () => { st.propTab = 'page'; ctx.repaint() },
-        }),
+        })]),
       ]),
       // 页签同 Vue 3 轨的 v-show：节点常驻，切换只切 display
       customTab && el ? customPane(ctx, el, customTab) : '',
@@ -882,17 +1382,21 @@ export function renderPropertyPanel(ctx: ShellCtx) {
         class: 'pd-tab-pane', role: 'tabpanel',
         dataset: { pane: 'prop:element' },
         style: tab === 'element' ? '' : { display: 'none' },
-      }, isMulti
-        ? [renderPropertySearch(ctx), multiElementPane(ctx, selectedEls)]
-        : el
-          // canvas：元素页签内先渲染 PropertySearch，再是 .property-content 分组们
-          ? [renderPropertySearch(ctx), elementPane(ctx, el)]
-          : [h('p', { class: 'pd-empty', text: tr(ctx, 'propertyPanel.k327') })]),
-      h('div', {
+      }, scope
+        ? (el
+            ? [renderPropertySearch(ctx), elementPane(ctx, el)]
+            : [renderScopePane(ctx)])
+        : isMulti
+          ? [renderPropertySearch(ctx), multiElementPane(ctx, selectedEls)]
+          : el
+            // canvas：元素页签内先渲染 PropertySearch，再是 .property-content 分组们
+            ? [renderPropertySearch(ctx), elementPane(ctx, el)]
+            : [h('p', { class: 'pd-empty', text: tr(ctx, 'propertyPanel.k327') })]),
+      ...(scope ? [] : [h('div', {
         class: 'pd-tab-pane', role: 'tabpanel',
         dataset: { pane: 'prop:page' },
         style: tab === 'page' ? '' : { display: 'none' },
-      }, [pagePane(ctx)]),
+      }, [pagePane(ctx)])]),
     ].filter(Boolean)),
   ])
 }

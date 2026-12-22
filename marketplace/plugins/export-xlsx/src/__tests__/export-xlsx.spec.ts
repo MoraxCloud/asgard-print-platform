@@ -295,4 +295,29 @@ describe('plugin-export-xlsx（纯数据同源导出）', () => {
     expect(idxGoods).toBeGreaterThan(idxSupplier)
     expect(idxSign).toBeGreaterThan(idxGoods)
   })
+
+  it('递归提取 div → div → cell → checkboxLabel 容器内绑定数据（采样登记表结构）', async () => {
+    const raw = readFileSync(resolve(REPO_ROOT, 'demos/templates/template-sampling-form-nested.json'), 'utf8')
+    const template = JSON.parse(raw) as PrintTemplateData
+    const res = await exportToXlsx({
+      pages: [],
+      template,
+      printData: {
+        animalTypesRow1: [{ name: '种', checked: true }, { name: '蛋', checked: false }],
+        animalTypesRow2: [{ name: '猪', checked: true }, { name: '育肥猪', checked: false }],
+        animalTypesRow3: [{ name: '鸡', checked: false }],
+        animalTypesRow4: [{ name: '羊', checked: true }],
+        sampleTypes: [{ name: '血清', checked: true }, { name: '拭子', checked: false }],
+      },
+    })
+    const files = await unzipXlsx(res.blob)
+    const sheet1 = files['xl/worksheets/sheet1.xml']!
+    expect(sheet1).toContain('☑ 种')
+    expect(sheet1).toContain('☐ 蛋')
+    expect(sheet1).toContain('☑ 猪')
+    expect(sheet1).toContain('☐ 育肥猪')
+    expect(sheet1).toContain('☑ 羊')
+    expect(sheet1).toContain('☑ 血清')
+    expect(sheet1).toContain('表号：ZYMK-D1046')
+  })
 })

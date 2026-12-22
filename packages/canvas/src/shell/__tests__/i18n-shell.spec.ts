@@ -172,6 +172,22 @@ describe('设计器 shell 文案国际化', () => {
     expect(tips.some(t => t.includes('元素绕自身中心旋转的角度'))).toBe(false)
   })
 
+  it('英文与泰语界面：布局容器帮助文案走当前语言', async () => {
+    const en = await mountWithSelected('en-US', 'div')
+    const enTips = [...en.querySelectorAll<HTMLElement>('.property-group')]
+      .find(group => group.querySelector('.group-title')?.textContent?.trim() === 'Container settings')
+      ?.querySelectorAll<HTMLElement>('.pd-help[data-tip]')
+    expect([...(enTips ?? [])].some(el => el.dataset.tip?.startsWith('Controls container height and pagination'))).toBe(true)
+    expect([...(enTips ?? [])].every(el => !/[\u3400-\u9fff]/.test(el.dataset.tip ?? ''))).toBe(true)
+
+    const th = await mountWithSelected('th-TH', 'div')
+    const thTips = [...th.querySelectorAll<HTMLElement>('.property-group')]
+      .find(group => group.querySelector('.group-title')?.textContent?.trim() === 'ตั้งค่าคอนเทนเนอร์')
+      ?.querySelectorAll<HTMLElement>('.pd-help[data-tip]')
+    expect([...(thTips ?? [])].some(el => el.dataset.tip?.startsWith('กำหนดความสูง'))).toBe(true)
+    expect([...(thTips ?? [])].every(el => !/[\u3400-\u9fff]/.test(el.dataset.tip ?? ''))).toBe(true)
+  })
+
   it('英文界面：表格行类型角标按实例语言取词', async () => {
     const root = await mountWithSelected('en-US', 'table')
     const badges = [...root.querySelectorAll('.row-badge')].map(e => e.textContent?.trim())
@@ -198,5 +214,17 @@ describe('设计器 shell 文案国际化', () => {
       'packages/canvas/src/shell',
       'packages/canvas/src/core/element-definitions.ts',
     ], { cwd: ROOT })
+  })
+
+  it('图层树文案三语言齐全且非占位', () => {
+    const keys = ['panels.layerCell', 'panels.expandLayer', 'panels.collapseLayer']
+    for (const lang of ['zh', 'en', 'th']) {
+      const src = readFileSync(resolve(ROOT, `packages/core/src/i18n/messages/shell-${lang}.ts`), 'utf8')
+      for (const key of keys) {
+        expect(src, `${lang} 缺少 ${key}`).toContain(`'${key}'`)
+      }
+    }
+    const zh = readFileSync(resolve(ROOT, 'packages/core/src/i18n/messages/shell-zh.ts'), 'utf8')
+    expect(zh).toContain('"单元格 ({row},{col})"')
   })
 })

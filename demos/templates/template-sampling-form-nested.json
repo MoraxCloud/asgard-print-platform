@@ -262,199 +262,296 @@
                 "align": "left",
                 "children": [
                   {
-                    "id": "animal-row-1",
-                    "type": "cell",
+                    "id": "animal-groups",
+                    "type": "div",
                     "options": {
-                      "left": 0.8,
-                      "top": 0.8,
-                      "width": 75.33,
-                      "height": 5,
-                      "dataSource": "animalTypesRow1",
-                      "wrap": false,
-                      "itemWidth": 14.5,
-                      "padding": 0,
+                      "left": 0,
+                      "top": 0,
+                      "width": 75.47,
+                      "height": 0,
+                      "direction": "column",
+                      "columns": 0,
+                      "gapX": 0,
+                      "gapY": 0.5,
+                      "wrap": true,
+                      "paginationMode": "fixed",
+                      "padding": 0.8,
+                      "overflow": "hidden",
+                      "verticalAlign": "middle",
                       "children": [
                         {
-                          "id": "animal-item-1",
-                          "type": "checkboxLabel",
+                          "id": "animal-row-1",
+                          "type": "div",
                           "options": {
                             "left": 0,
                             "top": 0,
-                            "width": 14.5,
-                            "height": 5,
-                            "formatter": "{name}",
-                            "fontSize": 9,
-                            "labelGap": 1,
-                            "checkboxSizeMode": "fontSize",
-                            "checked": "{checked}"
+                            "width": 73.87,
+                            "height": 0,
+                            "dataSource": "animalTypesRow1",
+                            "direction": "row",
+                            "columns": 0,
+                            "gapX": 0.5,
+                            "gapY": 0,
+                            "wrap": true,
+                            "paginationMode": "fixed",
+                            "padding": 0,
+                            "overflow": "hidden",
+                            "children": [
+                              {
+                                "id": "animal-cell-1",
+                                "type": "cell",
+                                "options": {
+                                  "left": 0,
+                                  "top": 0,
+                                  "width": 14.37,
+                                  "height": 5,
+                                  "childLayout": "flow",
+                                  "direction": "row",
+                                  "gapX": 0.5,
+                                  "gapY": 0,
+                                  "autoWidth": true,
+                                  "padding": 0,
+                                  "children": [
+                                    {
+                                      "id": "animal-item-1",
+                                      "type": "checkboxLabel",
+                                      "options": {
+                                        "left": 0,
+                                        "top": 0,
+                                        "width": 14.37,
+                                        "height": 5,
+                                        "formatter": "{name}",
+                                        "fontSize": 9,
+                                        "labelGap": 1,
+                                        "checkboxSizeMode": "fontSize",
+                                        "checked": "{checked}",
+                                        "autoWidth": true
+                                      },
+                                      "printElementType": {
+                                        "type": "checkboxLabel",
+                                        "title": "复选框"
+                                      }
+                                    }
+                                  ]
+                                },
+                                "printElementType": {
+                                  "type": "cell",
+                                  "title": "区块"
+                                }
+                              }
+                            ]
                           },
                           "printElementType": {
-                            "type": "checkboxLabel",
-                            "title": "复选框"
+                            "type": "div",
+                            "title": "布局容器"
                           }
-                        }
-                      ],
-                      "direction": "row",
-                      "columns": 4,
-                      "gapX": 0.5,
-                      "gapY": 0,
-                      "itemHeight": 5,
-                      "autoSpan": false,
-                      "maxSpan": 2,
-                      "fixedColumns": 0,
-                      "fixedRows": 0,
-                      "layoutMode": "fixed",
-                      "autoWidth": false
-                    },
-                    "printElementType": {
-                      "type": "cell"
-                    }
-                  },
-                  {
-                    "id": "animal-row-2",
-                    "type": "cell",
-                    "options": {
-                      "left": 0.8,
-                      "top": 6.3,
-                      "width": 75.33,
-                      "height": 5,
-                      "dataSource": "animalTypesRow2",
-                      "wrap": false,
-                      "itemWidth": 14.5,
-                      "padding": 0,
-                      "children": [
+                        },
                         {
-                          "id": "animal-item-2",
-                          "type": "checkboxLabel",
+                          "id": "animal-row-2",
+                          "type": "div",
                           "options": {
                             "left": 0,
                             "top": 0,
-                            "width": 14.5,
-                            "height": 5,
-                            "formatter": "{name}",
-                            "fontSize": 9,
-                            "labelGap": 1,
-                            "checkboxSizeMode": "fontSize",
-                            "checked": "{checked}"
+                            "width": 73.87,
+                            "height": 0,
+                            "dataSource": "animalTypesRow2",
+                            "direction": "row",
+                            "columns": 0,
+                            "gapX": 0.5,
+                            "gapY": 0,
+                            "wrap": true,
+                            "paginationMode": "fixed",
+                            "padding": 0,
+                            "overflow": "hidden",
+                            "children": [
+                              {
+                                "id": "animal-cell-2",
+                                "type": "cell",
+                                "options": {
+                                  "left": 0,
+                                  "top": 0,
+                                  "width": 14.37,
+                                  "height": 5,
+                                  "childLayout": "flow",
+                                  "direction": "row",
+                                  "gapX": 0.5,
+                                  "gapY": 0,
+                                  "autoWidth": true,
+                                  "padding": 0,
+                                  "children": [
+                                    {
+                                      "id": "animal-item-2",
+                                      "type": "checkboxLabel",
+                                      "options": {
+                                        "left": 0,
+                                        "top": 0,
+                                        "width": 14.37,
+                                        "height": 5,
+                                        "formatter": "{name}",
+                                        "fontSize": 9,
+                                        "labelGap": 1,
+                                        "checkboxSizeMode": "fontSize",
+                                        "checked": "{checked}",
+                                        "autoWidth": true
+                                      },
+                                      "printElementType": {
+                                        "type": "checkboxLabel",
+                                        "title": "复选框"
+                                      }
+                                    }
+                                  ]
+                                },
+                                "printElementType": {
+                                  "type": "cell",
+                                  "title": "区块"
+                                }
+                              }
+                            ]
                           },
                           "printElementType": {
-                            "type": "checkboxLabel",
-                            "title": "复选框"
+                            "type": "div",
+                            "title": "布局容器"
                           }
-                        }
-                      ],
-                      "direction": "row",
-                      "columns": 4,
-                      "gapX": 0.5,
-                      "gapY": 0,
-                      "itemHeight": 5,
-                      "autoSpan": false,
-                      "maxSpan": 2,
-                      "fixedColumns": 0,
-                      "fixedRows": 0,
-                      "layoutMode": "fixed",
-                      "autoWidth": false
-                    },
-                    "printElementType": {
-                      "type": "cell"
-                    }
-                  },
-                  {
-                    "id": "animal-row-3",
-                    "type": "cell",
-                    "options": {
-                      "left": 0.8,
-                      "top": 11.8,
-                      "width": 75.33,
-                      "height": 5,
-                      "dataSource": "animalTypesRow3",
-                      "wrap": false,
-                      "itemWidth": 14.5,
-                      "padding": 0,
-                      "children": [
+                        },
                         {
-                          "id": "animal-item-3",
-                          "type": "checkboxLabel",
+                          "id": "animal-row-3",
+                          "type": "div",
                           "options": {
                             "left": 0,
                             "top": 0,
-                            "width": 14.5,
-                            "height": 5,
-                            "formatter": "{name}",
-                            "fontSize": 9,
-                            "labelGap": 1,
-                            "checkboxSizeMode": "fontSize",
-                            "checked": "{checked}"
+                            "width": 73.87,
+                            "height": 0,
+                            "dataSource": "animalTypesRow3",
+                            "direction": "row",
+                            "columns": 0,
+                            "gapX": 0.5,
+                            "gapY": 0,
+                            "wrap": true,
+                            "paginationMode": "fixed",
+                            "padding": 0,
+                            "overflow": "hidden",
+                            "children": [
+                              {
+                                "id": "animal-cell-3",
+                                "type": "cell",
+                                "options": {
+                                  "left": 0,
+                                  "top": 0,
+                                  "width": 14.37,
+                                  "height": 5,
+                                  "childLayout": "flow",
+                                  "direction": "row",
+                                  "gapX": 0.5,
+                                  "gapY": 0,
+                                  "autoWidth": true,
+                                  "padding": 0,
+                                  "children": [
+                                    {
+                                      "id": "animal-item-3",
+                                      "type": "checkboxLabel",
+                                      "options": {
+                                        "left": 0,
+                                        "top": 0,
+                                        "width": 14.37,
+                                        "height": 5,
+                                        "formatter": "{name}",
+                                        "fontSize": 9,
+                                        "labelGap": 1,
+                                        "checkboxSizeMode": "fontSize",
+                                        "checked": "{checked}",
+                                        "autoWidth": true
+                                      },
+                                      "printElementType": {
+                                        "type": "checkboxLabel",
+                                        "title": "复选框"
+                                      }
+                                    }
+                                  ]
+                                },
+                                "printElementType": {
+                                  "type": "cell",
+                                  "title": "区块"
+                                }
+                              }
+                            ]
                           },
                           "printElementType": {
-                            "type": "checkboxLabel",
-                            "title": "复选框"
+                            "type": "div",
+                            "title": "布局容器"
                           }
-                        }
-                      ],
-                      "direction": "row",
-                      "columns": 4,
-                      "gapX": 0.5,
-                      "gapY": 0,
-                      "itemHeight": 5,
-                      "autoSpan": false,
-                      "maxSpan": 2,
-                      "fixedColumns": 0,
-                      "fixedRows": 0,
-                      "layoutMode": "fixed",
-                      "autoWidth": false
-                    },
-                    "printElementType": {
-                      "type": "cell"
-                    }
-                  },
-                  {
-                    "id": "animal-row-4",
-                    "type": "cell",
-                    "options": {
-                      "left": 0.8,
-                      "top": 17.3,
-                      "width": 75.33,
-                      "height": 5,
-                      "dataSource": "animalTypesRow4",
-                      "wrap": false,
-                      "itemWidth": 14.5,
-                      "padding": 0,
-                      "children": [
+                        },
                         {
-                          "id": "animal-item-4",
-                          "type": "checkboxLabel",
+                          "id": "animal-row-4",
+                          "type": "div",
                           "options": {
                             "left": 0,
                             "top": 0,
-                            "width": 14.5,
-                            "height": 5,
-                            "formatter": "{name}",
-                            "fontSize": 9,
-                            "labelGap": 1,
-                            "checkboxSizeMode": "fontSize",
-                            "checked": "{checked}"
+                            "width": 73.87,
+                            "height": 0,
+                            "dataSource": "animalTypesRow4",
+                            "direction": "row",
+                            "columns": 0,
+                            "gapX": 0.5,
+                            "gapY": 0,
+                            "wrap": true,
+                            "paginationMode": "fixed",
+                            "padding": 0,
+                            "overflow": "hidden",
+                            "children": [
+                              {
+                                "id": "animal-cell-4",
+                                "type": "cell",
+                                "options": {
+                                  "left": 0,
+                                  "top": 0,
+                                  "width": 14.37,
+                                  "height": 5,
+                                  "childLayout": "flow",
+                                  "direction": "row",
+                                  "gapX": 0.5,
+                                  "gapY": 0,
+                                  "autoWidth": true,
+                                  "padding": 0,
+                                  "children": [
+                                    {
+                                      "id": "animal-item-4",
+                                      "type": "checkboxLabel",
+                                      "options": {
+                                        "left": 0,
+                                        "top": 0,
+                                        "width": 14.37,
+                                        "height": 5,
+                                        "formatter": "{name}",
+                                        "fontSize": 9,
+                                        "labelGap": 1,
+                                        "checkboxSizeMode": "fontSize",
+                                        "checked": "{checked}",
+                                        "autoWidth": true
+                                      },
+                                      "printElementType": {
+                                        "type": "checkboxLabel",
+                                        "title": "复选框"
+                                      }
+                                    }
+                                  ]
+                                },
+                                "printElementType": {
+                                  "type": "cell",
+                                  "title": "区块"
+                                }
+                              }
+                            ]
                           },
                           "printElementType": {
-                            "type": "checkboxLabel",
-                            "title": "复选框"
+                            "type": "div",
+                            "title": "布局容器"
                           }
                         }
-                      ],
-                      "direction": "row",
-                      "columns": 4,
-                      "gapX": 0.5,
-                      "gapY": 0,
-                      "itemHeight": 5,
-                      "autoSpan": false,
-                      "maxSpan": 2,
-                      "fixedColumns": 0,
-                      "fixedRows": 0,
-                      "layoutMode": "fixed",
-                      "autoWidth": false
+                      ]
                     },
                     "printElementType": {
-                      "type": "cell"
+                      "type": "div",
+                      "title": "布局容器"
                     }
                   }
                 ]
@@ -471,51 +568,70 @@
                 "children": [
                   {
                     "id": "ct-c4-loop",
-                    "type": "cell",
+                    "type": "div",
                     "options": {
                       "left": 0,
                       "top": 0,
+                      "width": 0,
+                      "height": 0,
                       "dataSource": "sampleTypes",
+                      "direction": "row",
+                      "columns": 3,
+                      "gapX": 0.5,
+                      "gapY": 0.5,
                       "wrap": true,
-                      "itemWidth": 19.5,
-                      "itemHeight": 5,
+                      "paginationMode": "fixed",
                       "padding": 0.5,
-                      "width": 61.54,
-                      "height": 26.7,
+                      "overflow": "hidden",
+                      "verticalAlign": "middle",
                       "children": [
                         {
-                          "id": "ct-c4-item",
-                          "type": "checkboxLabel",
+                          "id": "ct-c4-cell",
+                          "type": "cell",
                           "options": {
                             "left": 0,
                             "top": 0,
                             "width": 19,
                             "height": 5,
-                            "formatter": "{name}",
-                            "fontSize": 9,
-                            "labelGap": 1,
-                            "checkboxSizeMode": "fontSize",
-                            "checked": "{checked}"
+                            "childLayout": "flow",
+                            "direction": "row",
+                            "gapX": 0.5,
+                            "gapY": 0,
+                            "autoWidth": true,
+                            "padding": 0,
+                            "children": [
+                              {
+                                "id": "ct-c4-item",
+                                "type": "checkboxLabel",
+                                "options": {
+                                  "left": 0,
+                                  "top": 0,
+                                  "width": 19,
+                                  "height": 5,
+                                  "formatter": "{name}",
+                                  "fontSize": 9,
+                                  "labelGap": 1,
+                                  "checkboxSizeMode": "fontSize",
+                                  "checked": "{checked}",
+                                  "autoWidth": true
+                                },
+                                "printElementType": {
+                                  "type": "checkboxLabel",
+                                  "title": "复选框"
+                                }
+                              }
+                            ]
                           },
                           "printElementType": {
-                            "type": "checkboxLabel",
-                            "title": "复选框"
+                            "type": "cell",
+                            "title": "区块"
                           }
                         }
-                      ],
-                      "direction": "row",
-                      "columns": 4,
-                      "gapX": 0.5,
-                      "gapY": 0.5,
-                      "autoSpan": false,
-                      "maxSpan": 2,
-                      "fixedColumns": 0,
-                      "fixedRows": 0,
-                      "layoutMode": "fixed",
-                      "autoWidth": false
+                      ]
                     },
                     "printElementType": {
-                      "type": "cell"
+                      "type": "div",
+                      "title": "布局容器"
                     }
                   }
                 ]
@@ -593,117 +709,71 @@
                 "align": "left",
                 "children": [
                   {
-                    "id": "cb-c2-chk1",
-                    "type": "checkboxLabel",
+                    "id": "site-types",
+                    "type": "div",
                     "options": {
-                      "left": 0.8,
-                      "top": 0.8,
-                      "width": 37,
-                      "height": 5,
-                      "formatter": "种畜/禽场",
-                      "fontSize": 9,
-                      "labelGap": 1,
-                      "checkboxSizeMode": "fontSize",
-                      "checked": false
+                      "left": 0,
+                      "top": 0,
+                      "width": 0,
+                      "height": 0,
+                      "dataSource": "siteTypes",
+                      "direction": "row",
+                      "columns": 2,
+                      "gapX": 0.5,
+                      "gapY": 0.5,
+                      "wrap": true,
+                      "paginationMode": "fixed",
+                      "padding": 0.8,
+                      "overflow": "hidden",
+                      "verticalAlign": "middle",
+                      "children": [
+                        {
+                          "id": "site-types-cell",
+                          "type": "cell",
+                          "options": {
+                            "left": 0,
+                            "top": 0,
+                            "width": 37,
+                            "height": 5,
+                            "childLayout": "flow",
+                            "direction": "row",
+                            "gapX": 0.5,
+                            "gapY": 0,
+                            "autoWidth": true,
+                            "padding": 0,
+                            "children": [
+                              {
+                                "id": "site-types-item",
+                                "type": "checkboxLabel",
+                                "options": {
+                                  "left": 0,
+                                  "top": 0,
+                                  "width": 37,
+                                  "height": 5,
+                                  "formatter": "{name}",
+                                  "fontSize": 9,
+                                  "labelGap": 1,
+                                  "checkboxSizeMode": "fontSize",
+                                  "checked": "{checked}",
+                                  "autoWidth": true
+                                },
+                                "printElementType": {
+                                  "type": "checkboxLabel",
+                                  "title": "复选框"
+                                }
+                              }
+                            ]
+                          },
+                          "printElementType": {
+                            "type": "cell",
+                            "title": "区块"
+                          }
+                        }
+                      ]
                     },
                     "printElementType": {
-                      "type": "checkboxLabel",
-                      "title": "复选框"
-                    }
-                  },
-                  {
-                    "id": "cb-c2-chk2",
-                    "type": "checkboxLabel",
-                    "options": {
-                      "left": 38.3,
-                      "top": 0.8,
-                      "width": 37,
-                      "height": 5,
-                      "formatter": "商品代饲养场户",
-                      "fontSize": 9,
-                      "labelGap": 1,
-                      "checkboxSizeMode": "fontSize",
-                      "checked": false
-                    },
-                    "printElementType": {
-                      "type": "checkboxLabel",
-                      "title": "复选框"
-                    }
-                  },
-                  {
-                    "id": "cb-c2-chk3",
-                    "type": "checkboxLabel",
-                    "options": {
-                      "left": 0.8,
-                      "top": 6.3,
-                      "width": 37,
-                      "height": 5,
-                      "formatter": "散养户",
-                      "fontSize": 9,
-                      "labelGap": 1,
-                      "checkboxSizeMode": "fontSize",
-                      "checked": false
-                    },
-                    "printElementType": {
-                      "type": "checkboxLabel",
-                      "title": "复选框"
-                    }
-                  },
-                  {
-                    "id": "cb-c2-chk4",
-                    "type": "checkboxLabel",
-                    "options": {
-                      "left": 38.3,
-                      "top": 6.3,
-                      "width": 37,
-                      "height": 5,
-                      "formatter": "屠宰场",
-                      "fontSize": 9,
-                      "labelGap": 1,
-                      "checkboxSizeMode": "fontSize",
-                      "checked": false
-                    },
-                    "printElementType": {
-                      "type": "checkboxLabel",
-                      "title": "复选框"
-                    }
-                  },
-                  {
-                    "id": "cb-c2-chk5",
-                    "type": "checkboxLabel",
-                    "options": {
-                      "left": 0.8,
-                      "top": 11.8,
-                      "width": 37,
-                      "height": 5,
-                      "formatter": "市场",
-                      "fontSize": 9,
-                      "labelGap": 1,
-                      "checkboxSizeMode": "fontSize",
-                      "checked": false
-                    },
-                    "printElementType": {
-                      "type": "checkboxLabel",
-                      "title": "复选框"
-                    }
-                  },
-                  {
-                    "id": "cb-c2-chk6",
-                    "type": "checkboxLabel",
-                    "options": {
-                      "left": 38.3,
-                      "top": 11.8,
-                      "width": 37,
-                      "height": 5,
-                      "formatter": "其他",
-                      "fontSize": 9,
-                      "labelGap": 1,
-                      "checkboxSizeMode": "fontSize",
-                      "checked": false
-                    },
-                    "printElementType": {
-                      "type": "checkboxLabel",
-                      "title": "复选框"
+                      "type": "div",
+                      "title": "布局容器"
                     }
                   }
                 ]
@@ -721,41 +791,71 @@
                 "align": "left",
                 "children": [
                   {
-                    "id": "cb-c4-chk1",
-                    "type": "checkboxLabel",
+                    "id": "animal-sources",
+                    "type": "div",
                     "options": {
-                      "left": 0.8,
-                      "top": 0.8,
-                      "width": 21.8,
-                      "height": 5,
-                      "formatter": "健康动物",
-                      "fontSize": 9,
-                      "labelGap": 1,
-                      "checkboxSizeMode": "fontSize",
-                      "checked": false
+                      "left": 0,
+                      "top": 0,
+                      "width": 0,
+                      "height": 0,
+                      "dataSource": "animalSources",
+                      "direction": "row",
+                      "columns": 1,
+                      "gapX": 0.5,
+                      "gapY": 0.5,
+                      "wrap": true,
+                      "paginationMode": "fixed",
+                      "padding": 0.8,
+                      "overflow": "hidden",
+                      "verticalAlign": "middle",
+                      "children": [
+                        {
+                          "id": "animal-sources-cell",
+                          "type": "cell",
+                          "options": {
+                            "left": 0,
+                            "top": 0,
+                            "width": 21.8,
+                            "height": 5,
+                            "childLayout": "flow",
+                            "direction": "row",
+                            "gapX": 0.5,
+                            "gapY": 0,
+                            "autoWidth": true,
+                            "padding": 0,
+                            "children": [
+                              {
+                                "id": "animal-sources-item",
+                                "type": "checkboxLabel",
+                                "options": {
+                                  "left": 0,
+                                  "top": 0,
+                                  "width": 21.8,
+                                  "height": 5,
+                                  "formatter": "{name}",
+                                  "fontSize": 9,
+                                  "labelGap": 1,
+                                  "checkboxSizeMode": "fontSize",
+                                  "checked": "{checked}",
+                                  "autoWidth": true
+                                },
+                                "printElementType": {
+                                  "type": "checkboxLabel",
+                                  "title": "复选框"
+                                }
+                              }
+                            ]
+                          },
+                          "printElementType": {
+                            "type": "cell",
+                            "title": "区块"
+                          }
+                        }
+                      ]
                     },
                     "printElementType": {
-                      "type": "checkboxLabel",
-                      "title": "复选框"
-                    }
-                  },
-                  {
-                    "id": "cb-c4-chk2",
-                    "type": "checkboxLabel",
-                    "options": {
-                      "left": 0.8,
-                      "top": 6.3,
-                      "width": 21.8,
-                      "height": 5,
-                      "formatter": "发病动物",
-                      "fontSize": 9,
-                      "labelGap": 1,
-                      "checkboxSizeMode": "fontSize",
-                      "checked": false
-                    },
-                    "printElementType": {
-                      "type": "checkboxLabel",
-                      "title": "复选框"
+                      "type": "div",
+                      "title": "布局容器"
                     }
                   }
                 ]
@@ -2008,9 +2108,14 @@
       "options": {
         "left": 15.86,
         "top": 281.9,
+        "width": 176.01,
+        "height": 4,
+        "childLayout": "absolute",
         "direction": "row",
-        "wrap": false,
+        "gapX": 0.5,
+        "gapY": 0.5,
         "padding": 0,
+        "autoWidth": false,
         "children": [
           {
             "id": "table-no",
@@ -2031,23 +2136,11 @@
               "title": "文本"
             }
           }
-        ],
-        "width": 176.01,
-        "height": 4,
-        "gapX": 0.5,
-        "gapY": 0.5,
-        "columns": 1,
-        "autoSpan": false,
-        "maxSpan": 2,
-        "fixedColumns": 0,
-        "fixedRows": 0,
-        "itemWidth": 20,
-        "itemHeight": 4,
-        "layoutMode": "fixed",
-        "autoWidth": false
+        ]
       },
       "printElementType": {
-        "type": "cell"
+        "type": "cell",
+        "title": "区块"
       }
     }
   ],

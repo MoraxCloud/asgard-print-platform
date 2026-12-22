@@ -1,6 +1,6 @@
 {
   "name": "@worm-print-platform/demo-vue3",
-  "version": "1.6.10",
+  "version": "1.6.11",
   "private": true,
   "type": "module",
   "description": "Vue 3 宿主集成 @worm-print-platform/canvas 的独立示例：设计器挂载、事件、浏览器预览打印、服务端 PDF、客户端静默打印",
@@ -32,7 +32,7 @@
     "@ffmpeg-installer/darwin-arm64": "^4.1.0",
     "@ffmpeg-installer/darwin-x64": "^4.1.0",
     "@ffmpeg-installer/linux-x64": "^4.1.0",
-    "@ffprobe-installer/darwin-arm64": "^5.1.0",
+    "@ffprobe-installer/darwin-arm64": "^5.0.1",
     "@ffprobe-installer/darwin-x64": "^5.1.0",
     "@ffprobe-installer/linux-x64": "^5.1.0"
   },

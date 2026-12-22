@@ -68,17 +68,23 @@ describe('多页面模板渲染（真实 Chromium）', () => {
 
   it('容器嵌套 cell > cell > text 正常出纸：页尺寸不变、子元素文本出现', async () => {
     const nested: PrintTemplateElement = {
-      id: 'layout-1', type: 'cell',
+      id: 'layout-1', type: 'div',
       options: {
         left: 10, top: 10, width: 180, height: 60, direction: 'row', wrap: true, gapX: 2, gapY: 2, padding: 2,
         children: [{
-          id: 'loop-1', type: 'cell',
+          id: 'loop-1', type: 'div',
           options: {
             left: 0, top: 0, width: 120, height: 40, dataSource: 'list',
-            itemWidth: 50, itemHeight: 10, itemGapX: 2, itemGapY: 2, padding: 0, wrap: false,
+            direction: 'row', columns: 0, gapX: 2, gapY: 2, padding: 0, wrap: false,
             children: [{
-              id: 'loop-text', type: 'text',
-              options: { left: 0, top: 0, width: 50, height: 10, formatter: '{name}' },
+              id: 'item-cell', type: 'cell',
+              options: {
+                left: 0, top: 0, width: 50, height: 10, childLayout: 'absolute',
+                children: [{
+                  id: 'loop-text', type: 'text',
+                  options: { left: 0, top: 0, width: 50, height: 10, formatter: '{name}' },
+                }],
+              },
             }],
           },
         }],

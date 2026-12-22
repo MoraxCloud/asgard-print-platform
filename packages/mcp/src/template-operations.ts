@@ -1,10 +1,13 @@
 import {
-  forEachNestedElement, isStructureOptionField, type ElementPathStep, type TemplateInput,
+  forEachNestedElement, isStructureOptionField, parseElementPathKey, resolveElementPath,
+  type ElementPathStep, type TemplateInput,
 } from '@worm-print-platform/core'
 
 export type TemplateOperation =
   | { op: 'updateElement'; elementId: string; changes: Record<string, unknown> }
   | { op: 'moveElement'; elementId: string; x: number; y: number }
+  | { op: 'updateElementAtPath'; path: string; changes: Record<string, unknown> }
+  | { op: 'moveElementAtPath'; path: string; x: number; y: number }
 
 export interface TemplatePatchResult {
   templateJson: unknown
@@ -110,6 +113,30 @@ export function applyTemplateOperations(template: unknown, operations: TemplateO
   const entries = collectElements(cloned)
   const changedPaths: string[] = []
   for (const operation of operations) {
+    // 按路径寻址：多单元格同 ID 场景下全局 ID 定位不可靠，路径精确指向规范节点（R10）
+    if (operation.op === 'updateElementAtPath' || operation.op === 'moveElementAtPath') {
+      const path = parseElementPathKey(operation.path)
+      if (!path) throw new Error(`非法的元素路径：${operation.path}`)
+      const found = resolveElementPath(cloned as TemplateInput, path)
+      if (!found) throw new Error(`路径 ${operation.path} 指向的元素不存在，整批 Patch 已取消`)
+      const options = objectOf(found.options)
+      if (!options) throw new Error(`路径 ${operation.path} 的元素缺少 options，整批 Patch 已取消`)
+      if (operation.op === 'updateElementAtPath') {
+        assertSafeChanges(operation.changes)
+        for (const [key, value] of Object.entries(operation.changes)) {
+          options[key] = structuredClone(value)
+          changedPaths.push(`${operation.path}.options.${key}`)
+        }
+      } else {
+        if (!Number.isFinite(operation.x) || !Number.isFinite(operation.y)) {
+          throw new Error(`路径 ${operation.path} 的 x/y 必须是有限数字`)
+        }
+        options.left = operation.x
+        options.top = operation.y
+        changedPaths.push(`${operation.path}.options.left`, `${operation.path}.options.top`)
+      }
+      continue
+    }
     const entry = findUnique(entries, operation.elementId)
     const options = objectOf(entry.element.options)
     if (!options) throw new Error(`元素 ${operation.elementId} 缺少 options，整批 Patch 已取消`)

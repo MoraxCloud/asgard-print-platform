@@ -68,7 +68,8 @@ describe('嵌套拖放', () => {
     const { store, l1Path } = storeWithCell()
     store.addNestedElement(l1Path, { type: 'table' })
     const layout = store.resolvePath(l1Path)!.element
-    expect((layout.options as unknown as Record<string, unknown>).children).toBeUndefined()
+    const children = (layout.options as unknown as Record<string, unknown>).children as unknown[] | undefined
+    expect(children ?? []).toHaveLength(0)
   })
 
   it('表格单元格接受区块', () => {
@@ -94,5 +95,42 @@ describe('嵌套拖放', () => {
     const cell = table.options.tableRows![0]!.cells[0]!
     expect(cell.children).toBeUndefined()
     expect(store.nestedSelection).toBeNull()
+  })
+})
+
+describe('嵌套落点扣除容器对齐偏移', () => {
+  it('跨容器移动后视觉位置不跳（扣两个容器的偏移差）', () => {
+    const store = new DesignerStore()
+    const a = store.addElement('div' as ElementType, {
+      left: 0, top: 0, width: 100, height: 40, textAlign: 'center', verticalAlign: 'middle',
+    })
+    const b = store.addElement('div' as ElementType, {
+      left: 50, top: 0, width: 100, height: 40, textAlign: 'center', verticalAlign: 'middle',
+    })
+    const aPath: ElementPath = { rootId: a.id, steps: [] }
+    const bPath: ElementPath = { rootId: b.id, steps: [] }
+    const aChild = store.addNestedElement(aPath, { type: 'cell' as ElementType })!
+    Object.assign(aChild.options, { left: 10, top: 5, width: 40, height: 8 })
+    const bChild = store.addNestedElement(bPath, { type: 'cell' as ElementType })!
+    Object.assign(bChild.options, { left: 0, top: 0, width: 60, height: 10 })
+    const aAlign = store.containerAlignOffsetAtPath(aPath)
+    const bAlign = store.containerAlignOffsetAtPath(bPath)
+    expect(aAlign).not.toEqual(bAlign)
+    const visualBefore = a.options.left + aAlign.x + aChild.options.left
+    const aChildPath: ElementPath = { rootId: a.id, steps: [{ relation: 'children', id: aChild.id }] }
+    expect(store.moveElementTo(aChildPath, bPath)).not.toBeNull()
+    const moved = (b.options.children as RuntimeElement[]).find(c => c.id === aChild.id)!
+    expect(b.options.left + bAlign.x + moved.options.left).toBeCloseTo(visualBefore, 5)
+  })
+
+  it('表格单元格（absolute）不参与容器对齐，偏移为 0', () => {
+    const store = new DesignerStore()
+    const table = store.addElement('table' as ElementType, {
+      left: 0, top: 0, width: 100, height: 20,
+      tableColWidths: [100],
+      tableRows: [{ id: 'r', type: 'data', height: 20, cells: [{ id: 'c0', children: [] }] }],
+    } as never)
+    const cellPath: ElementPath = { rootId: table.id, steps: [{ relation: 'cell', row: 0, column: 0 }] }
+    expect(store.containerAlignOffsetAtPath(cellPath)).toEqual({ x: 0, y: 0 })
   })
 })

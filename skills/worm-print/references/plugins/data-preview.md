@@ -3,7 +3,7 @@
 ## 1. 身份与元数据
 - **插件 ID**：`data-preview`（`uniqueId`: `worm-data-preview`）
 - **类别**：`functional`（功能插件，不注册模板元素 `kind`）
-- **最低 Core 版本**：`>=1.5.3 <2`（`plugin.json` 声明 `peerDeps`: `@worm-print-platform/core@^1.6.10`）
+- **最低 Core 版本**：`>=1.5.3 <2`（`plugin.json` 声明 `peerDeps`: `@worm-print-platform/core@^1.6.11`）
 - **源码唯一真源**：`marketplace/plugins/data-preview/`
 
 ## 2. 安装方式与源优先级（`npm → Gitee → GitHub`）

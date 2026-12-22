@@ -1,17 +1,15 @@
 // @vitest-environment happy-dom
-// 容器嵌套的属性台作用域与容器插件 UI：
+// 容器嵌套的属性台作用域与内置 div/cell 属性组：
 // ① 嵌套选中时属性台按 resolveSelection 的元素出组，而不是恒显示根元素；
-// ② 区块 / HTML 盒子的插件自定义属性行（data-plugin-prop）可用。
-import { beforeEach, describe, expect, it } from 'vitest'
+// ② 布局容器（div）与区块（cell）内置属性组齐全。
+import { describe, expect, it } from 'vitest'
 import type { ElementPath } from '@worm-print-platform/core'
 import type { ElementType } from '@worm-print-platform/core/designer'
-import { clearElementUIs } from '@worm-print-platform/plugin-kit'
 import { DesignerStore } from '../../core/store'
 import { FormatToolbar } from '../../core/format'
 import { render } from '../../core/h'
 import type { ShellCtx, ShellState } from '../controls'
 import { renderPropertyPanel } from '../property-panel'
-import { installContainerUIs } from '../../plugins/containers/ui'
 
 function ctxOf(store: DesignerStore): ShellCtx {
   const state: ShellState = {
@@ -30,6 +28,25 @@ function paint(ctx: ShellCtx): HTMLElement {
   return host
 }
 
+function paintDiv(options: Record<string, unknown> = {}): HTMLElement {
+  const store = new DesignerStore()
+  const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 100, height: 40, ...options })
+  store.selectOne(div.id)
+  return paint(ctxOf(store))
+}
+
+function layoutFields(host: HTMLElement): Map<string, HTMLElement> {
+  const group = [...host.querySelectorAll<HTMLElement>('.property-group')]
+    .find(el => el.querySelector('.group-title')?.textContent?.trim() === '布局容器设置')
+  if (!group) throw new Error('未找到布局容器设置分组')
+  const fields = new Map<string, HTMLElement>()
+  for (const field of group.querySelectorAll<HTMLElement>('.pd-field')) {
+    const label = field.querySelector('.pd-label-t')?.textContent?.trim() ?? ''
+    if (label) fields.set(label, field)
+  }
+  return fields
+}
+
 function addCellWithText(store: DesignerStore) {
   const layout = store.addElement('cell' as ElementType, { left: 10, top: 10, width: 100, height: 40 })
   const rootPath: ElementPath = { rootId: layout.id, steps: [] }
@@ -40,12 +57,7 @@ function addCellWithText(store: DesignerStore) {
   return { layout, text, childPath }
 }
 
-describe('容器嵌套属性台', () => {
-  beforeEach(() => {
-    clearElementUIs()
-    installContainerUIs()
-  })
-
+describe('容器嵌套属性台（内置 div / cell）', () => {
   it('嵌套选中：属性台按嵌套元素解析内容绑定', () => {
     const store = new DesignerStore()
     addCellWithText(store)
@@ -55,31 +67,91 @@ describe('容器嵌套属性台', () => {
     expect(input!.value).toBe('NESTED')
   })
 
-  it('区块：插件自定义属性行齐全', () => {
+  it('布局容器（div）：内置属性组渲染分页模式、排列方向、数据源、固定占位与溢出', () => {
     const store = new DesignerStore()
-    const cell = store.addElement('cell' as ElementType, { left: 10, top: 10, width: 100, height: 40 })
-    store.selectOne(cell.id)
-    const ctx = ctxOf(store)
-    ctx.state.propTab = 'custom'
-    const host = paint(ctx)
-    for (const key of [
-      'direction', 'columns', 'gapX', 'gapY', 'wrap', 'autoSpan', 'maxSpan',
-      'dataSource', 'itemWidth', 'itemHeight', 'fixedColumns', 'fixedRows',
-      'autoWidth', 'maxWidth', 'padding',
-    ]) {
-      expect(host.querySelector(`[data-plugin-prop="${key}"]`), `缺少 ${key} 行`).not.toBeNull()
+    const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 100, height: 40 })
+    store.selectOne(div.id)
+    const host = paint(ctxOf(store))
+    const text = host.textContent ?? ''
+    for (const label of ['布局容器设置', '分页模式', '排列方向', '数据源', '固定占位列数', '固定占位行数', '溢出处理']) {
+      expect(text, `缺少 ${label}`).toContain(label)
     }
   })
 
-  it('HTML 盒子：HTML 片段、尺寸与溢出属性行齐全', () => {
+  it('区块（cell）：内置属性组渲染块内排布、自适应宽度与内边距', () => {
     const store = new DesignerStore()
-    const html = store.addElement('htmlDiv' as ElementType, { left: 10, top: 10, width: 100, height: 40 })
-    store.selectOne(html.id)
-    const ctx = ctxOf(store)
-    ctx.state.propTab = 'custom'
-    const host = paint(ctx)
-    for (const key of ['formatter', 'width', 'height', 'padding', 'overflow']) {
-      expect(host.querySelector(`[data-plugin-prop="${key}"]`), `缺少 ${key} 行`).not.toBeNull()
+    const cell = store.addElement('cell' as ElementType, { left: 10, top: 10, width: 60, height: 20 })
+    store.selectOne(cell.id)
+    const host = paint(ctxOf(store))
+    const text = host.textContent ?? ''
+    for (const label of ['区块设置', '块内排布', '自适应宽度', '内边距 (mm)']) {
+      expect(text, `缺少 ${label}`).toContain(label)
     }
+  })
+
+  it('布局容器设置：每种条件组合下的每个字段都带帮助图标与文案', () => {
+    const cases: Array<{ name: string; options: Record<string, unknown>; labels: string[] }> = [
+      {
+        name: '固定外框、横向流式',
+        options: {},
+        labels: [
+          '分页模式', '排列方向', '列数（0=流式）', '横向间距 (mm)', '纵向间距 (mm)', '垂直对齐', '水平对齐',
+          '自动换行', '固定占位列数', '固定占位行数', '内边距 (mm)', '溢出处理',
+        ],
+      },
+      {
+        name: '固定列位、未开启跨列',
+        options: { columns: 3 },
+        labels: [
+          '分页模式', '排列方向', '列数（0=流式）', '横向间距 (mm)', '纵向间距 (mm)', '垂直对齐', '水平对齐',
+          '内容超宽跨列', '固定占位列数', '固定占位行数', '内边距 (mm)', '溢出处理',
+        ],
+      },
+      {
+        name: '固定列位、开启跨列',
+        options: { columns: 3, autoSpan: true, maxSpan: 3 },
+        labels: [
+          '分页模式', '排列方向', '列数（0=流式）', '横向间距 (mm)', '纵向间距 (mm)', '垂直对齐', '水平对齐',
+          '内容超宽跨列', '最大跨列', '固定占位列数', '固定占位行数', '内边距 (mm)', '溢出处理',
+        ],
+      },
+      {
+        name: '动态分页、横向流式',
+        options: { paginationMode: 'dynamic' },
+        labels: [
+          '分页模式', '排列方向', '列数（0=流式）', '横向间距 (mm)', '纵向间距 (mm)', '垂直对齐', '水平对齐',
+          '自动换行', '内边距 (mm)', '溢出处理',
+        ],
+      },
+      {
+        name: '固定外框、纵向',
+        options: { direction: 'column' },
+        labels: [
+          '分页模式', '排列方向', '横向间距 (mm)', '纵向间距 (mm)', '垂直对齐', '水平对齐',
+          '固定占位列数', '固定占位行数', '内边距 (mm)', '溢出处理',
+        ],
+      },
+    ]
+    const allLabels = new Set<string>()
+    for (const testCase of cases) {
+      const fields = layoutFields(paintDiv(testCase.options))
+      expect([...fields.keys()], testCase.name).toEqual(testCase.labels)
+      for (const [label, field] of fields) {
+        const helps = field.querySelectorAll<HTMLElement>('.pd-help[data-tip]')
+        expect(helps.length, `${testCase.name}：${label} 应只有一个帮助图标`).toBe(1)
+        expect(helps[0]!.dataset.tip?.trim(), `${testCase.name}：${label} 缺少说明`).toBeTruthy()
+        allLabels.add(label)
+      }
+    }
+    expect(allLabels.size).toBe(14)
+    const tips = new Map<string, string>([...layoutFields(paintDiv({ columns: 3, autoSpan: true, maxSpan: 3 }))]
+      .map(([label, field]): [string, string] => [
+        label,
+        field.querySelector<HTMLElement>('.pd-help[data-tip]')?.dataset.tip ?? '',
+      ]))
+    expect(tips.get('分页模式')).toContain('只在页面顶层生效')
+    expect(tips.get('横向间距 (mm)')).toContain('相邻子项之间的水平留白')
+    expect(tips.get('固定占位列数')).toContain('不会改变实际排布列数')
+    expect(tips.get('溢出处理')).toContain('裁剪')
   })
 })

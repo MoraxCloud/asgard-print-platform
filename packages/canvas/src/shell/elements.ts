@@ -1,7 +1,7 @@
 // 元素渲染：与 print-Vue 3 轨的 elements/*.vue 同名结构、同口径样式。
 // 元素层样式（.print-element / .print-text / .print-line / .print-shape / .print-image …）
 // 来自派生 CSS，因此这里的类名与内联样式必须与 Vue 版一致才能出同样的纸面效果。
-import { trG } from './controls.js'
+import { CONTAINER_PREVIEW_TEMPLATE, trG } from './controls.js'
 import DOMPurify from 'dompurify'
 import {
   cropStyleDeclarations,
@@ -23,6 +23,8 @@ import {
   resolveCheckboxGeometry,
   resolveCheckboxLabelLayout,
   resolveCheckboxSvgSpec,
+  resolveContainerScope,
+  resolveTableRowDataRoot,
   resolveDesignChecked,
   CHECKBOX_LABEL_DEFAULT_VERTICAL_ALIGN,
 } from '@worm-print-platform/core/designer'
@@ -42,9 +44,11 @@ import {
   resolveTextAutoWidthFixedMm,
   resolveElementAutoWidthMm,
   elementPathKey,
+  isElementPathPrefix,
 } from '@worm-print-platform/core'
 import type { ElementPath, ElementPathStep, PrintFontDeclaration } from '@worm-print-platform/core'
 import { h } from '../core/h'
+import { computeDesignSlotsFor, type DesignBox } from '../core/nested-box'
 import { getCanvasElementUI } from '../core/plugin'
 import {
   getElementDefinition, registerElementRenderers,
@@ -410,7 +414,7 @@ const BUILTIN_CONTENT_RENDERERS: Readonly<Record<string, ElementContentRenderer>
     const src = raw.includes('{') ? evaluateTemplate(raw, demoData) : raw
     return h('div', { class: 'print-image' }, [
       src
-        ? h('img', { src, style: imageStyle(el) })
+        ? h('img', { src, style: imageStyle(el), draggable: 'false' })
         : h('div', { class: 'image-placeholder', text: trG( 'elements.k43') }),
     ])
   },
@@ -442,9 +446,11 @@ const BUILTIN_CONTENT_RENDERERS: Readonly<Record<string, ElementContentRenderer>
   },
   table: (el, _designMode, host) =>
     host
-      ? renderTable(el, host.store, host.fire, host.designData, host.fonts, host.path, host.renderNested)
+      ? renderTable(el, host.store, host.fire, host.designData, host.fonts, host.path, host.renderNested, host.drillPath, host.staticPreview === true)
       : h('div', { class: 'print-table' }),
   flowList: (el, _designMode, host) => renderFlowListElement(el, undefined, host?.store, host?.fonts),
+  div: () => h('div', { class: 'pd-container-canvas', dataset: { containerType: 'div' } }),
+  cell: () => h('div', { class: 'pd-container-canvas', dataset: { containerType: 'cell' } }),
 }
 
 // 模块加载即注入内置渲染器；重复加载（多打包副本）按 type 幂等覆盖，结果一致。
@@ -510,6 +516,58 @@ function nestedChildGroups(el: RuntimeElement): Array<{ relation: 'children'; li
   return Array.isArray(list) ? [{ relation: 'children', list: list as RuntimeElement[] }] : []
 }
 
+/** 动态预览实例的内部标记字段：仅存在于渲染用克隆，不写回 store。 */
+const PREVIEW_INSTANCE_FLAG = '__previewInstance' as const
+
+function isPreviewInstance(el: RuntimeElement): boolean {
+  return (el as unknown as Record<string, unknown>)[PREVIEW_INSTANCE_FLAG] === true
+}
+
+/** 循环预览的浅绑定：只求值展示类字段，克隆渲染，不写回 store。 */
+function bindPreviewSubtree(el: RuntimeElement, data: Record<string, unknown>): RuntimeElement {
+  const clone = JSON.parse(JSON.stringify(el)) as RuntimeElement
+  const walk = (node: RuntimeElement) => {
+    // 标记整棵预览子树：渲染时据此去掉交互路径键，避免命中落到动态实例（R7）
+    ;(node as unknown as Record<string, unknown>)[PREVIEW_INSTANCE_FLAG] = true
+    const o = node.options as unknown as Record<string, unknown>
+    for (const key of ['formatter', 'src'] as const) {
+      const raw = o[key]
+      if (typeof raw === 'string' && raw.includes('{')) o[key] = evaluateTemplate(raw, data)
+    }
+    if (typeof o.checked === 'string') {
+      try { o.checked = Boolean(safeEval(o.checked, data)) } catch { /* 预览求值失败保留原文 */ }
+    }
+    const children = o.children
+    if (Array.isArray(children)) for (const child of children) if (child && typeof child === 'object') walk(child as RuntimeElement)
+    const rows = o.tableRows as Array<{ cells?: Array<{ children?: RuntimeElement[] }> }> | undefined
+    for (const row of rows ?? []) for (const cell of row.cells ?? []) for (const child of cell.children ?? []) walk(child)
+  }
+  walk(clone)
+  return clone
+}
+
+/** 当前 div 的循环预览子元素：显式模板模式返回模板，否则按预览项绑定（缺省第 1 条）。 */
+function previewLoopChildren(ctx: ShellCtx, el: RuntimeElement, path: ElementPath, list: RuntimeElement[]): RuntimeElement[] {
+  if (String(el.printElementType?.type ?? '') !== 'div') return list
+  if (ctx.state.containerPreviewIndex?.get(el.id) === CONTAINER_PREVIEW_TEMPLATE) return list
+  const designRoot = ctx.host.designData?.[0] ?? DEFAULT_DEMO_DATA
+  const rootEl = (ctx.store.templateData.elements as RuntimeElement[]).find(e => e.id === path.rootId)
+  const firstStep = path.steps[0]
+  const rootData = rootEl && firstStep?.relation === 'cell'
+    && String(rootEl.printElementType?.type ?? '') === 'table'
+    ? resolveTableRowDataRoot(rootEl, firstStep.row, designRoot)
+    : designRoot
+  const resolution = resolveContainerScope(
+    { elements: ctx.store.templateData.elements as RuntimeElement[] },
+    path,
+    rootData,
+    id => ctx.state.containerPreviewIndex?.get(id) ?? 0,
+  )
+  const array = resolution.ownSource?.value
+  if (!Array.isArray(array) || array.length === 0) return list
+  return list.map(child => bindPreviewSubtree(child, resolution.scope))
+}
+
 export function renderDesignElement(
   ctx: ShellCtx,
   el: RuntimeElement,
@@ -517,9 +575,15 @@ export function renderDesignElement(
   path?: ElementPath,
   display?: string,
   hideSelection = false,
+  slot?: DesignBox,
+  staticPreview = false,
 ) {
   const s = ctx.store
-  const selected = !hideSelection && s.selectedIds.has(el.id)
+  // 单元格或单元格内更深层子元素被选中时根元素仍在 selectedIds 里维持上下文，但画布不展示父级表格的选中外观。
+  const nestedInRoot = s.nestedSelection !== null && s.nestedSelection.rootId === el.id && s.nestedSelection.steps.length > 0
+  const rootSuppressed = path?.steps.length === 0 && nestedInRoot
+    && (!!s.selectedTableCell || el.printElementType?.type === 'table')
+  const selected = !staticPreview && !hideSelection && s.selectedIds.has(el.id) && !rootSuppressed
   const previewed = s.previewIds.has(el.id)
   const designData = ctx.host.designData?.[0] ?? DEFAULT_DEMO_DATA
   const resolved = resolveDynamicDesignElement(el, designData)
@@ -539,13 +603,28 @@ export function renderDesignElement(
   const o = previewEl.options
   const zone = el.zone || 'content'
   const pathKey = path ? elementPathKey(path) : undefined
-  const pathSelected = !hideSelection && pathKey !== undefined && s.nestedSelection !== null
+  const pathSelected = !staticPreview && !hideSelection && pathKey !== undefined && s.nestedSelection !== null
     && elementPathKey(s.nestedSelection) === pathKey
+  // 就地下钻：作用域容器描边、当前层子元素正常、更深层淡化（仍可点击，由选择规则钳到当前层）
+  const drill = ctx.drillPath ?? null
+  const drillKey = drill ? elementPathKey(drill) : null
+  const isDrillScope = drillKey !== null && pathKey === drillKey
+  const inDrillScope = drill !== null && path !== undefined && drillKey !== null
+    && isElementPathPrefix(drill, path)
+  const isDrillDimmed = inDrillScope && path !== undefined && path.steps.length - drill!.steps.length > 1
+  // R2/R7：作用域边界与更深层只做静态预览，不接交互（mousedown 不带 pathKey），
+  // 但保留 data 路径键供 DOM 落点定位（拖拽/跨容器判定遍历此属性）。
+  // 动态循环实例例外：它是规范节点的克隆，保留路径键会误命中，故完全去掉。
+  // 浮层场景没有 drillPath，浮层内编辑能力保持不变。
+  const isDynamicPreview = isPreviewInstance(el)
+  const isStaticPreview = staticPreview || isDrillScope || isDrillDimmed || isDynamicPreview
+  const interactivePathKey = isStaticPreview ? undefined : pathKey
+  const domPathKey = isDynamicPreview || staticPreview ? undefined : pathKey
   const renderNested = path && display !== undefined
-    ? (element: RuntimeElement, childPath: ElementPath) => {
+    ? (element: RuntimeElement, childPath: ElementPath, childSlot?: DesignBox) => {
       const steps = childPath.steps.slice(path.steps.length)
       const childDisplay = steps.reduce(appendDisplayStep, display)
-      return renderDesignElement(ctx, element, true, childPath, childDisplay, hideSelection)
+      return renderDesignElement(ctx, element, true, childPath, childDisplay, hideSelection, childSlot, staticPreview)
     }
     : undefined
   const children: unknown[] = [content(previewEl, true, {
@@ -554,16 +633,26 @@ export function renderDesignElement(
     designData: ctx.host.designData,
     fonts: ctx.host.fonts,
     path,
+    drillPath: ctx.drillPath ?? null,
+    staticPreview,
     renderNested,
   })]
-  // 嵌套容器子元素：仅区块 children 递归渲染，坐标相对容器自身
+  // 嵌套容器子元素：div / cell(flow) 用 core 排布算法算本地槽位，cell(absolute) 保留作者坐标
   if (renderNested && path) {
     for (const { relation, list } of nestedChildGroups(previewEl)) {
-      for (const child of list) {
+      const rendered = previewLoopChildren(ctx, previewEl, path, list)
+      const containerType = String(previewEl.printElementType?.type ?? '')
+      const isStream = containerType === 'div' || (containerType === 'cell' && previewEl.options?.childLayout === 'flow')
+      const containerBox = isStream && path ? s.resolveNestedDisplayBox(path) : null
+      const slots = isStream
+        ? computeDesignSlotsFor(previewEl, rendered, containerBox?.width ?? 0, containerBox?.height ?? 0)
+        : []
+      const slotMap = new Map(slots.map(s => [s.element, s]))
+      for (const child of rendered) {
         children.push(renderNested(child, {
           rootId: path.rootId,
           steps: [...path.steps, { relation, id: child.id }],
-        }))
+        }, slotMap.get(child)))
       }
     }
   }
@@ -571,7 +660,7 @@ export function renderDesignElement(
   if (s.draggingIds.has(el.id)) children.push(h('div', { class: 'drag-preview' }))
   // 嵌套选中的子元素同样出缩放手柄（小画布/主画布按路径拖拽缩放）
   const nestedSelected = pathSelected && !!path && path.steps.length > 0
-  if ((selected && !hideHandles) || nestedSelected) {
+  if (!staticPreview && ((selected && !hideHandles) || nestedSelected)) {
     children.push(h('div', { class: 'resize-handles' }, RESIZE_POINTS.map((p: string) => h('div', {
       class: `resize-handle handle-${p}`,
       dataset: { point: p, elId: el.id },
@@ -591,6 +680,9 @@ export function renderDesignElement(
       `type-${el.printElementType.type}`,
       `zone-${zone}`,
       selected || pathSelected ? 'selected' : '',
+      isDrillScope ? 'is-drill-scope' : '',
+      isDrillDimmed ? 'is-drill-dimmed' : '',
+      isStaticPreview && path !== undefined ? 'is-static-preview' : '',
       previewed ? 'previewed' : '',
       s.draggingIds.has(el.id) ? 'drag-ghost' : '',
       'design-mode',
@@ -598,23 +690,38 @@ export function renderDesignElement(
       o.visible === false ? 'hidden' : '',
       resolved.hidden ? 'dynamic-hidden' : '',
     ].filter(Boolean).join(' '),
-    style: elementStyle(previewEl),
+    style: slot
+      ? {
+        ...elementStyle(previewEl),
+        left: `${slot.left}mm`,
+        top: `${slot.top}mm`,
+        width: `${slot.width}mm`,
+        height: `${slot.height}mm`,
+      }
+      : elementStyle(previewEl),
     dataset: {
       elId: el.id,
       ...(path && display !== undefined ? { elementPath: display } : {}),
-      ...(pathKey !== undefined ? { elementPathKey: pathKey } : {}),
+      ...(domPathKey !== undefined ? { elementPathKey: domPathKey } : {}),
+      ...(isStaticPreview && path !== undefined ? { staticPreview: '' } : {}),
+      ...(staticPreview ? { scopePreview: 'true' } : {}),
     },
-    onMousedown: (ev: Event) => ctx.fire('element-mousedown', {
-      event: ev as MouseEvent,
-      id: el.id,
-      ...(pathKey !== undefined ? { pathKey } : {}),
-    }),
+    // 静态预览节点不接交互：点击冒泡到最近的可交互祖先，由 clampToDrillLevel 钳到当前层（R2/R7）
+    onMousedown: staticPreview || (isStaticPreview && path !== undefined)
+      ? undefined
+      : (ev: Event) => ctx.fire('element-mousedown', {
+        event: ev as MouseEvent,
+        id: el.id,
+        ...(interactivePathKey !== undefined ? { pathKey: interactivePathKey } : {}),
+      }),
     // 双击判定在 print-designer 的 element-mousedown 分支（paint 全量重建会断掉原生 dblclick）
-    onContextmenu: (ev: Event) => {
-      ev.preventDefault()
-      ev.stopPropagation()
-      ctx.fire('contextmenu', { event: ev as MouseEvent, id: el.id })
-    },
+    onContextmenu: staticPreview
+      ? undefined
+      : (ev: Event) => {
+        ev.preventDefault()
+        ev.stopPropagation()
+        ctx.fire('contextmenu', { event: ev as MouseEvent, id: el.id })
+      },
   }, children as never)
 }
 

@@ -131,6 +131,7 @@ export type BuiltinElementType =
   | 'checkboxLabel'
   | 'barcode' | 'qrcode' | 'html'
   | 'pageNumber'
+  | 'cell' | 'div'
 
 /** 元素类型：内置项 ∪ 声明合并注入的插件类型 */
 export type ElementType = BuiltinElementType | keyof PluginElementTypeMap
@@ -553,6 +554,36 @@ export interface ElementOptions {
   flowPaddingRight?: number
   flowPaddingBottom?: number
   flowPaddingLeft?: number
+
+  // ─── 布局容器（div）与区块（cell）选项 ───
+  /** 子元素列表（div 仅允许 cell/div；cell 仅允许叶子元素） */
+  children?: TemplateElement[]
+  /** 主轴方向：row 横向排布 / column 纵向一项一行（div 与 cell flow 模式共用） */
+  direction?: 'row' | 'column'
+  /** 列数（仅 div）：0 = 流式自动换行；> 0 = 固定列位模式 */
+  columns?: number
+  /** 横向项间距（mm） */
+  gapX?: number
+  /** 纵向项/行间距（mm） */
+  gapY?: number
+  /** 流式模式下是否自动换行（仅 div，缺省 true） */
+  wrap?: boolean
+  /** 固定列位模式下内容超宽时是否跨列（仅 div，缺省 false） */
+  autoSpan?: boolean
+  /** 跨列上限（仅 div，缺省 2，钳到 columns） */
+  maxSpan?: number
+  /** 固定占位列数（仅 div fixed 模式，与 fixedRows 共同补满空槽） */
+  fixedColumns?: number
+  /** 固定占位行数（仅 div fixed 模式） */
+  fixedRows?: number
+  /** 布局容器分页/高度模式（仅 div）：fixed 固定外框 / dynamic 顶层按行续页 */
+  paginationMode?: 'fixed' | 'dynamic'
+  /** 区块内部排布模式（仅 cell）：absolute 绝对坐标 / flow 单轴流式 */
+  childLayout?: 'absolute' | 'flow'
+  /** 单值内边距简写（mm，div / cell 共用；四边 contentPadding* 优先覆盖） */
+  padding?: number
+  /** 固定外框内的溢出策略（仅 div，缺省 hidden） */
+  overflow?: 'hidden' | 'visible'
   // 扩展元素专属属性不写在主体里：插件包经 `declare module` 对本接口声明合并注入，
   // 运行时由插件 optionMeta / binding.bind 解释（设计文档 §3.5 / §3.2）。
 }
@@ -642,6 +673,8 @@ export interface BindingDescriptor {
   placeholder?: string
   /** 是否允许清空 */
   clearable?: boolean
+  /** dataSource 路径语义：展示为 {path}，写回时规范化为 {expr} */
+  dataSourcePath?: boolean
 }
 // ─── 宿主能力注入：开源核心不直接发起网络请求，以下能力由宿主实现后注入 ───
 
