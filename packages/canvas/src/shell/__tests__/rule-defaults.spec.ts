@@ -1,0 +1,159 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from 'vitest'
+import { evaluateRuleCondition, type DynamicRule } from '@worm-print-platform/core/designer'
+import { render } from '../../core/h'
+import { DesignerStore } from '../../core/store'
+import { tableCellGroup, tableRowGroup } from '../table-props'
+import { resolveDynamicDesignElement } from '../elements'
+import { renderVisualRulesEditor } from '../dynamic-editor'
+import type { ShellCtx } from '../controls'
+import {
+  defaultAction, parseComparison, ruleFields, rulePresets, targetsFor, type RuleContext,
+} from '../rule-defaults'
+
+const data = { order: { code: '001', amount: -30 }, approved: true, status: 'PAID' }
+
+function editor(context: RuleContext, initial: DynamicRule[] = []) {
+  const panel = document.createElement('div')
+  const ctx = { host: {}, state: {} } as ShellCtx
+  let rules = initial
+  function redraw() {
+    panel.replaceChildren()
+    render(renderVisualRulesEditor(ctx, {
+      ...context, rules, onUpdateRules: next => { rules = next ?? []; redraw() },
+    }), panel)
+  }
+  redraw()
+  const get = (selector: string) => panel.querySelector<HTMLInputElement>(selector)!
+  return {
+    panel, get, rules: () => rules,
+    change(selector: string, value: string) {
+      const input = get(selector)
+      input.value = value
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    },
+  }
+}
+
+describe('逻辑引擎场景与默认值', () => {
+  it('优先绑定字段，补充宿主声明并过滤原型链路径和明细数组', () => {
+    const fields = ruleFields({ scope: 'text', binding: '{order.amount}', designData: { ...data, items: [] } }, [
+      { fieldKey: 'weight', fieldType: 'number', fieldLabel: '重量', sortOrder: 1 },
+      { fieldKey: 'a.constructor', fieldType: 'string', fieldLabel: '错误', sortOrder: 2 },
+    ])
+    expect(fields[0]).toEqual({ key: 'order.amount', kind: 'number', sample: -30 })
+    expect(fields.map(f => f.key)).toEqual(['order.amount', 'order.code', 'approved', 'status', 'weight'])
+    expect(fields.at(-1)?.kind).toBe('number')
+  })
+
+  it('明细行、单元格、图片和固定元素只给出适用的选项', () => {
+    const names = (opts: RuleContext) => rulePresets(opts, ruleFields(opts)).map(p => p.key)
+    expect(names({ scope: 'row', dataRow: true })).toContain('stripe')
+    expect(names({ scope: 'row' })).not.toContain('stripe')
+    expect(names({ scope: 'image', designData: data })).not.toContain('negative')
+    expect(names({ scope: 'text', nonFlow: true })).toContain('lastPage')
+    expect(names({ scope: 'text' })).not.toContain('lastPage')
+    expect(targetsFor('cell').map(t => t.value)).not.toContain('height')
+    expect(targetsFor('row').map(t => t.value)).not.toContain('width')
+    expect(targetsFor('image').map(t => t.value)).not.toContain('color')
+  })
+
+  it('集合写回强类型数组，保留编号，拒绝无效数字', () => {
+    expect(parseComparison('001，002,001', { key: 'code', kind: 'string' }, 'in')).toEqual(['001', '002'])
+    expect(parseComparison('1, -2.5', { key: 'amount', kind: 'number' }, 'notIn')).toEqual([1, -2.5])
+    expect(parseComparison('2, x', { key: 'amount', kind: 'number' }, 'in')).toBeUndefined()
+    expect(parseComparison('false', { key: 'active', kind: 'boolean' }, 'eq')).toBe(false)
+    expect(defaultAction('width', { width: 0 })).toBe(0)
+  })
+
+  it('切换动作使用属性自身默认值，允许零值并避免覆盖已有动作', () => {
+    const ui = editor({ scope: 'text', binding: '{order.amount}', designData: data, values: { fontSize: 16 } })
+    ui.change('.pd-rule-preset', 'negative')
+    expect(ui.get('.pd-rule-state').classList.contains('matched')).toBe(true)
+    expect(ui.rules()[0].set).toEqual({ color: '#dc2626' })
+    ui.change('.pd-rule-target', 'fontSize')
+    expect(ui.rules()[0].set).toEqual({ fontSize: 16 })
+    ui.change('.pd-rule-target', 'opacity')
+    expect(ui.get('.pd-rule-target-val').value).toBe('0.5')
+    ui.change('.pd-rule-target-val', '0')
+    ui.get('.pd-rule-add-action').click()
+    expect(ui.rules()[0].set).toEqual({ opacity: 0, color: '#dc2626' })
+    expect(ui.get('.pd-rule-target option[value="color"]').disabled).toBe(true)
+    ui.change('.pd-rule-target', 'fontWeight')
+    expect(ui.get('.pd-rule-target-val').tagName).toBe('SELECT')
+    expect(ui.rules()[0].set.fontWeight).toBe('bold')
+  })
+
+  it('支持布尔条件、显隐开关、空值和列表之间切换', () => {
+    const ui = editor({ scope: 'checkbox', designData: data })
+    ui.change('.pd-rule-preset', 'check')
+    expect(ui.get('.pd-rule-val').tagName).toBe('SELECT')
+    ui.change('.pd-rule-val', 'false')
+    expect(ui.get('.pd-rule-state').classList.contains('missed')).toBe(true)
+    ui.change('.pd-rule-target', 'visible')
+    expect(ui.rules()[0].set.visible).toBe(false)
+    ui.change('.pd-rule-field', 'order.code')
+    ui.change('.pd-rule-op', 'in')
+    ui.change('.pd-rule-val', '001，002')
+    expect(evaluateRuleCondition(ui.rules()[0].when, data)).toBe(true)
+    ui.change('.pd-rule-op', 'empty')
+    expect(ui.get('.pd-rule-val')).toBeNull()
+    expect(ui.rules()[0].when).toEqual({ field: 'order.code', op: 'empty' })
+  })
+
+  it('表达式和条件子组原位保留，排序、停用和移除互不影响', () => {
+    const expr = '$rowIndex % 2 === 1'
+    const nested = { logic: 'or' as const, conditions: ['approved', 'urgent'] }
+    const ui = editor({ scope: 'row', dataRow: true, designData: { ...data, $rowIndex: 1 } }, [
+      { when: { logic: 'and', conditions: [expr, nested] }, set: { color: '#dc2626' } },
+    ])
+    ui.get('.pd-rule-add-cond').click()
+    expect(ui.rules()[0].when).toMatchObject({ conditions: [expr, nested, expect.any(Object)] })
+    ui.change('.pd-rule-preset', 'stripe')
+    ui.get('.pd-rule-enable').checked = false
+    ui.get('.pd-rule-enable').dispatchEvent(new Event('change'))
+    ui.get('.pd-rule-down').click()
+    expect(ui.rules()[0].when).toBe(expr)
+    expect(ui.rules()[1].enabled).toBe(false)
+    ui.get('.pd-rule-del').click()
+    expect(ui.rules()).toHaveLength(1)
+    expect(ui.get('.pd-rule-state').classList.contains('disabled')).toBe(true)
+  })
+
+  it('没有数据时占位字段不隐藏内容，固定元素的页码条件不误报错误', () => {
+    const ui = editor({ scope: 'text', nonFlow: true })
+    ui.change('.pd-rule-preset', 'empty')
+    expect(ui.rules()[0].enabled).toBe(false)
+    ui.change('.pd-rule-preset', 'lastPage')
+    const store = new DesignerStore()
+    store.addElement('text', { fixed: true, rules: ui.rules() })
+    expect(resolveDynamicDesignElement(store.elements[0], {}).errors).toEqual([])
+    expect(ui.get('.afterPage')).not.toBeNull()
+  })
+
+  it('多格选区不覆盖不同规则，行规则可一步撤销', () => {
+    const store = new DesignerStore()
+    store.addElement('table', {
+      tableColWidths: [40, 40],
+      tableRows: [{ type: 'data', id: 'r', height: 10, cells: [
+        { id: 'a', rules: [{ when: 'urgent', set: { color: '#dc2626' } }] },
+        { id: 'b', rules: [{ when: 'late', set: { fontWeight: 'bold' } }] },
+      ] }],
+    })
+    const el = store.elements[0]
+    store.selectOne(el.id)
+    store.tableSelection = { elementId: el.id, r1: 0, c1: 0, r2: 0, c2: 1 }
+    const ctx = { store, host: {}, state: {} } as ShellCtx
+    const host = document.createElement('div')
+    render(tableCellGroup(ctx, el), host)
+    expect(host.querySelector('.pd-rule-add')).toBeNull()
+    render(tableRowGroup(ctx, el), host)
+    const select = host.querySelector<HTMLSelectElement>('.pd-rule-preset')!
+    select.value = 'stripe'
+    select.dispatchEvent(new Event('change'))
+    expect(el.options.tableRows?.[0].rules?.[0].when).toBe('$rowIndex % 2 === 1')
+    expect(el.options.tableRows?.[0].cells.map(c => c.rules?.[0].when)).toEqual(['urgent', 'late'])
+    store.undo()
+    expect(store.elements[0].options.tableRows?.[0].rules).toBeUndefined()
+  })
+})

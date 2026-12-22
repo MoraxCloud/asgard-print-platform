@@ -4,6 +4,7 @@
 import { CONTAINER_PREVIEW_TEMPLATE, trG } from './controls.js'
 import DOMPurify from 'dompurify'
 import {
+  resolveElementLogic,
   cropStyleDeclarations,
   DEFAULT_DEMO_DATA,
   ELEMENT_BORDER_SIDES,
@@ -100,6 +101,10 @@ export function elementStyle(el: RuntimeElement): Record<string, string> {
     ...(margin.left !== 0 ? { marginLeft: `${margin.left}mm` } : {}),
     // 每页固定且未设层级时用 core 同一高位常量浮于正文之上；显式值（含 0）保持既有口径
     zIndex: String(o.fixed === true && o.zIndex === undefined ? AUTO_FIXED_Z_INDEX : (o.zIndex || 'auto')),
+    ...(typeof o.opacity === 'number' && Number.isFinite(o.opacity) ? { opacity: String(o.opacity) } : {}),
+    ...(typeof o.borderRadius === 'number' && o.borderRadius > 0 && el.printElementType.type !== 'oval'
+      ? { borderRadius: `${o.borderRadius}mm` }
+      : {}),
     ...borderStyles,
     // 内边距统一落外层框：内容层 100% 填充内容盒，与出纸端逐字同口径
     ...(contentPadding && hasContentPadding(contentPadding)
@@ -131,6 +136,7 @@ export function textLikeStyle(el: RuntimeElement, fonts?: readonly PrintFontDecl
   const style: Record<string, string> = {
     fontSize: `${base}pt`,
     fontWeight: o.fontWeight || 'normal',
+    ...(o.fontStyle ? { fontStyle: o.fontStyle } : {}),
     fontFamily: resolveCanvasFontFamily(o.fontFamily, fonts),
     color: o.color || '#333',
     backgroundColor: o.backgroundColor || 'transparent',
@@ -485,22 +491,10 @@ export function positionLabel(o: { left: number; top: number; width: number; hei
   return `x:${Math.round(o.left)} y:${Math.round(o.top)} ${Math.round(o.width)}×${Math.round(o.height)}mm`
 }
 
-function resolveDynamicDesignElement(el: RuntimeElement, data: Record<string, any>) {
-  const dynamic = el.options.dynamic
-  if (!dynamic || typeof dynamic !== 'object') return { el, hidden: false }
-  const options = { ...el.options }
-  let hidden = false
-  for (const [key, expression] of Object.entries(dynamic)) {
-    if (typeof expression !== 'string') continue
-    try {
-      const value = safeEval(expression, data)
-      if (key === 'visible') hidden = !Boolean(value)
-      else (options as Record<string, unknown>)[key] = value
-    } catch {
-      // 设计态与出纸态一致：非法规则保留原值并显示。
-    }
-  }
-  return { el: hidden ? el : { ...el, options }, hidden }
+export function resolveDynamicDesignElement(el: RuntimeElement, data: Record<string, any>) {
+  const nonFlow = el.zone === 'header' || el.zone === 'footer' || !!el.options.fixed || !!el.options.repeatOnEveryPage
+  const { options, hidden, errors } = resolveElementLogic(el.options, el.printElementType?.type || 'text', data, nonFlow)
+  return { el: hidden || options === el.options ? el : { ...el, options }, hidden, errors }
 }
 
 /** 显示路径追加一步：与 elementPathKey 的机器格式分离，保持 elements[i].children[id] 可读形态 */
@@ -637,6 +631,18 @@ export function renderDesignElement(
     staticPreview,
     renderNested,
   })]
+  if (resolved.errors.length > 0) {
+    children.push(h('div', {
+      class: 'dynamic-error-badge',
+      title: resolved.errors.join('\n'),
+      style: {
+        position: 'absolute', top: '-7px', right: '-7px', width: '14px', height: '14px',
+        borderRadius: '50%', background: '#dc2626', color: '#fff', fontSize: '10px',
+        lineHeight: '14px', textAlign: 'center', fontWeight: '700', pointerEvents: 'auto', zIndex: '5',
+      },
+      text: '!',
+    }))
+  }
   // 嵌套容器子元素：div / cell(flow) 用 core 排布算法算本地槽位，cell(absolute) 保留作者坐标
   if (renderNested && path) {
     for (const { relation, list } of nestedChildGroups(previewEl)) {
@@ -674,6 +680,11 @@ export function renderDesignElement(
       ]))
     }
   }
+  const elStyle = elementStyle(previewEl)
+  if (resolved.hidden) {
+    elStyle.opacity = '0.35'
+    elStyle.outline = '1px dashed #64748b'
+  }
   return h('div', {
     class: [
       'print-element',
@@ -692,13 +703,13 @@ export function renderDesignElement(
     ].filter(Boolean).join(' '),
     style: slot
       ? {
-        ...elementStyle(previewEl),
+        ...elStyle,
         left: `${slot.left}mm`,
         top: `${slot.top}mm`,
         width: `${slot.width}mm`,
         height: `${slot.height}mm`,
       }
-      : elementStyle(previewEl),
+      : elStyle,
     dataset: {
       elId: el.id,
       ...(path && display !== undefined ? { elementPath: display } : {}),

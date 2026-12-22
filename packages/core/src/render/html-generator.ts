@@ -1,3 +1,4 @@
+import { mmToPoints } from '../unit-system.js'
 // print-core/src/render/html-generator.ts
 // 将 PageLayout[] 转为完整 HTML 字符串（同构：Node 与浏览器共用，条码经 CodeRenderer 注入）
 
@@ -52,7 +53,16 @@ import {
 import { cropStyleDeclarations } from './crop-style.js'
 import { injectSystemVariables } from './data-binder.js'
 import { ensurePrintCsp } from './security.js'
-import { evaluateTemplate } from './expression-eval.js'
+import { evaluateTemplate, safeEval } from './expression-eval.js'
+import {
+  applyDynamicPatchValue,
+  assertDynamicOptionValue,
+  evaluateDynamicRules,
+  isPostLayoutSafeKey,
+  resolvePrintOnVisibility,
+  type DynamicRule,
+  type PrintOnMode,
+} from './dynamic-rules.js'
 import { renderWatermarkLayerHtml } from './watermark.js'
 import { splittableDesignBottom } from './pagination-engine.js'
 import { buildMergeOverlay } from './row-merge.js'
@@ -371,11 +381,63 @@ function renderPage(
 function withPageNumbers(template: TemplateData, vars: PageVars): TemplateData {
   if (!templateReferencesPageNumbers(template)) return template
   const context = pageVarsContext(vars)
-  const mapEl = (el: TemplateElement): TemplateElement => {
+  const mapEl = (el: TemplateElement, isNonFlowArea: boolean): TemplateElement => {
     const raw = el.options?.rawFormatter
-    if (typeof raw !== 'string') return el
-    const formatter = evaluateTemplate(raw, context)
-    const next: TemplateElement = { ...el, options: { ...el.options, formatter } }
+    const printOn = el.options?.printOn as PrintOnMode | undefined
+    const postDyn = el.options?._postLayoutDynamic as Record<string, string> | undefined
+    const postRules = el.options?._postLayoutRules as DynamicRule[] | undefined
+    const hasPost = Boolean(
+      typeof raw === 'string'
+      || (printOn && printOn !== 'all')
+      || postDyn
+      || (postRules && postRules.length > 0),
+    )
+    if (!hasPost) return el
+
+    const opts = { ...el.options }
+    if (typeof raw === 'string') {
+      opts.formatter = evaluateTemplate(raw, context)
+    }
+
+    const canHideOnPage = isNonFlowArea || opts.fixed === true || opts.repeatOnEveryPage === true
+    if (postDyn) {
+      for (const [key, expr] of Object.entries(postDyn)) {
+        if (!isPostLayoutSafeKey(key, canHideOnPage)) continue
+        try {
+          const val = safeEval(expr, context)
+          assertDynamicOptionValue(key, val)
+          if (key === 'visible') {
+            opts._hiddenOnPage = !val
+          } else {
+            applyDynamicPatchValue(opts, key, val)
+          }
+        } catch (err) {
+          console.warn(`[post-layout] el=${el.id} key=${key}: ${err instanceof Error ? err.message : String(err)}`)
+        }
+      }
+    }
+
+    if (postRules && postRules.length > 0) {
+      const { patches } = evaluateDynamicRules(postRules, context)
+      for (const p of patches) {
+        if (!isPostLayoutSafeKey(p.key, canHideOnPage)) continue
+        try {
+          assertDynamicOptionValue(p.key, p.value)
+          if (p.key === 'visible') {
+            opts._hiddenOnPage = !p.value
+          } else {
+            applyDynamicPatchValue(opts, p.key, p.value)
+          }
+        } catch (err) {
+          console.warn(`[post-layout] el=${el.id} key=${p.key}: ${err instanceof Error ? err.message : String(err)}`)
+        }
+      }
+    }
+
+    if (canHideOnPage && !resolvePrintOnVisibility(opts.printOn, vars.pageIndex, vars.totalPages)) {
+      opts._hiddenOnPage = true
+    }
+    const next: TemplateElement = { ...el, options: opts }
     // 自动宽度（§5.2）：页码标签按本页求值内容重算实际宽度；空内容保留原宽。
     const type = resolveElementType(next)
     if (next.options.autoWidth === true && (type === 'checkboxLabel' || type === 'text')) {
@@ -386,10 +448,10 @@ function withPageNumbers(template: TemplateData, vars: PageVars): TemplateData {
     return next
   }
   const mapArea = (area: TemplateData['header']) =>
-    area ? { ...area, elements: (area.elements ?? []).map(mapEl) } : area
+    area ? { ...area, elements: (area.elements ?? []).map(el => mapEl(el, true)) } : area
   return {
     ...template,
-    elements: template.elements.map(mapEl),
+    elements: template.elements.map(el => mapEl(el, false)),
     header: mapArea(template.header),
     footer: mapArea(template.footer),
   }
@@ -401,7 +463,12 @@ function templateReferencesPageNumbers(template: TemplateData): boolean {
     template.header?.elements,
     template.footer?.elements,
   ]
-  return areas.some(list => (list ?? []).some(el => typeof el.options?.rawFormatter === 'string'))
+  return areas.some(list => (list ?? []).some(el => (
+    typeof el.options?.rawFormatter === 'string'
+    || (el.options?.printOn && el.options.printOn !== 'all')
+    || Boolean(el.options?._postLayoutDynamic)
+    || (Array.isArray(el.options?._postLayoutRules) && el.options._postLayoutRules.length > 0)
+  )))
 }
 
 /** 单元格文本：引用了页码的单元格按本页页码重算，其余用绑定阶段已求值的文本 */
@@ -422,6 +489,9 @@ function renderSection(section: PageSection, template: TemplateData, ctx: Render
   const el = findElement(template, section.elementId)
   if (!el) {
     return `<!-- element not found: ${section.elementId} -->`
+  }
+  if (el.options?._hiddenOnPage === true) {
+    return ''
   }
 
   if (section.type === 'table-slice') {
@@ -455,6 +525,7 @@ function textStyle(
     parts.push(`font-family:${escapeInlineStyleValue(toFontFamilyStack(canonicalFamily))}`)
   }
   if (opts.fontWeight) parts.push(`font-weight:${opts.fontWeight}`)
+  if (opts.fontStyle) parts.push(`font-style:${escapeInlineStyleValue(opts.fontStyle)}`)
   // 字段元素的下划线/删除线（格式工具栏写入 textDecoration）：设计态由 textLikeStyle 输出，
   // 出纸必须同步落声明，否则预览/打印丢失装饰线。
   if (opts.textDecoration) parts.push(`text-decoration:${escapeInlineStyleValue(opts.textDecoration)}`)
@@ -620,6 +691,13 @@ function renderElementBody(el: TemplateElement, input: ElementBodyInput): Elemen
       const e = elBorders.edges[side]
       if (e) style += `border-${side}:${e.borderWidth} ${e.borderStyle} ${e.borderColor};`
     }
+  }
+  if (typeof opts.opacity === 'number' && Number.isFinite(opts.opacity)) {
+    style += `opacity:${opts.opacity};`
+  }
+  if (typeof opts.borderRadius === 'number' && opts.borderRadius > 0 && type !== 'oval') {
+    const radiusPt = Math.round(mmToPoints(opts.borderRadius) * 100) / 100
+    style += `border-radius:${radiusPt}pt;`
   }
   // 内容内边距只服务「框内有内容」的文本类与复选框；二维码用它缩小码面、露出元素背景色，
   // 形状/条码/图片等不消费（quietZone 或 fit 自行留白）；白名单单点在 core element-padding
@@ -1025,6 +1103,13 @@ function flowSliceChromeStyle(
       if (e) style += `border-${side}:${e.borderWidth} ${e.borderStyle} ${e.borderColor};`
     }
   }
+  if (typeof opts.opacity === 'number' && Number.isFinite(opts.opacity)) {
+    style += `opacity:${opts.opacity};`
+  }
+  if (typeof opts.borderRadius === 'number' && opts.borderRadius > 0 && type !== 'oval') {
+    const radiusPt = Math.round(mmToPoints(opts.borderRadius) * 100) / 100
+    style += `border-radius:${radiusPt}pt;`
+  }
   const padding = resolveFlowPadding(opts)
   style += `${textStyle(opts, undefined, fonts)}display:block;box-sizing:border-box;height:auto;overflow:visible;padding:${flowMm(padding.top)} ${flowMm(padding.right)} ${flowMm(padding.bottom)} ${flowMm(padding.left)};`
   return style
@@ -1207,6 +1292,9 @@ function matrixCellStyle(
     parts.push(`font-family:${escapeInlineStyleValue(toFontFamilyStack(canonicalFamily))}`)
   }
   if (cell.fontWeight) parts.push(`font-weight:${cell.fontWeight}`)
+  if (cell.fontStyle) parts.push(`font-style:${escapeInlineStyleValue(cell.fontStyle)}`)
+  if (cell.textDecoration) parts.push(`text-decoration:${escapeInlineStyleValue(cell.textDecoration)}`)
+  if (typeof cell.opacity === 'number' && Number.isFinite(cell.opacity)) parts.push(`opacity:${cell.opacity}`)
   if (color) parts.push(`color:${color}`)
   if (cell.backgroundColor) parts.push(`background-color:${cell.backgroundColor}`)
   parts.push(`text-align:${cell.align ?? 'left'}`)
@@ -1491,6 +1579,7 @@ function renderAreaElements(
   ctx?: RenderCtx,
 ): string {
   return elements
+    .filter(el => el.options?._hiddenOnPage !== true)
     .map(el => {
       let html = renderAreaElement(el, ctx)
       // 页码变量替换（仅页眉/页脚区域）

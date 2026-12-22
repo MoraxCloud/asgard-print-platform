@@ -1,8 +1,25 @@
 import { z } from 'zod'
 import type { BuiltinElementType } from '@worm-print-platform/core/designer'
-import { DYNAMIC_OPTION_KEYS, gridError, type GridOptions } from '@worm-print-platform/core/designer'
+import { gridError, type GridOptions } from '@worm-print-platform/core/designer'
 import { OPTION_META, OPTION_KEYS } from '../option-meta.js'
 import type { OptionMeta } from '../units.js'
+
+const MAX_RULES_PER_ELEMENT = 50
+const MAX_CONDITION_DEPTH = 5
+const DYNAMIC_STRUCTURAL_BLACKLIST = new Set([
+  'id', 'type', 'printElementType', 'locked', 'dynamic', 'rules', 'script',
+  'tableRows', 'tableColWidths', 'dataSource', 'fields', 'rowStyler', 'styler',
+])
+const FORBIDDEN_PATH_SEGMENTS = new Set(['__proto__', 'prototype', 'constructor'])
+const SAFE_PATH_SEGMENT_RE = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/
+
+/** 契约层静态键安全检查：仅拦截结构黑名单与非法/原型链路径，不依赖运行时插件注册表 */
+function isSafeStaticDynamicKey(key: string): boolean {
+  if (!key || DYNAMIC_STRUCTURAL_BLACKLIST.has(key)) return false
+  const parts = key.split('.')
+  if (parts.length > 3) return false
+  return parts.every(part => SAFE_PATH_SEGMENT_RE.test(part) && !FORBIDDEN_PATH_SEGMENTS.has(part))
+}
 
 /** 主体内置元素类型：与 core `BuiltinElementType` 逐字对齐（文件末尾有双向漂移闸门） */
 export const elementTypeSchema = z.enum([
@@ -41,6 +58,60 @@ function optionValueSchema(meta: OptionMeta): z.ZodTypeAny {
   }
 }
 
+const ruleOperatorSchema = z.enum([
+  'eq', 'neq', 'gt', 'gte', 'lt', 'lte',
+  'in', 'notIn', 'contains', 'startsWith', 'endsWith',
+  'empty', 'notEmpty',
+])
+
+const ruleConditionLeafSchema = z.object({
+  field: z.string().min(1).refine(
+    field => !field.split('.').some(seg => !seg || FORBIDDEN_PATH_SEGMENTS.has(seg)),
+    { message: '条件字段禁止引用原型链路径' },
+  ),
+  op: ruleOperatorSchema,
+  value: z.unknown().optional(),
+})
+
+function buildConditionSchema(depth: number): z.ZodTypeAny {
+  if (depth >= MAX_CONDITION_DEPTH) {
+    return z.union([z.string().min(1), ruleConditionLeafSchema])
+  }
+  return z.union([
+    z.string().min(1),
+    ruleConditionLeafSchema,
+    z.object({
+      logic: z.enum(['and', 'or']),
+      not: z.boolean().optional(),
+      conditions: z.array(z.lazy(() => buildConditionSchema(depth + 1))).min(1),
+    }),
+  ])
+}
+
+const ruleConditionSchema = buildConditionSchema(1)
+
+const safeDynamicSetSchema = z.record(z.string(), z.unknown()).superRefine((record, ctx) => {
+  for (const key of Object.keys(record)) {
+    if (!isSafeStaticDynamicKey(key)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [key],
+        message: `不支持的动态目标属性：${key}`,
+      })
+    }
+  }
+})
+
+/** 元素级与表格行/单元格级共用的声明式规则契约 */
+const dynamicRuleSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().optional(),
+  enabled: z.boolean().optional(),
+  when: ruleConditionSchema,
+  set: safeDynamicSetSchema,
+  stopOnMatch: z.boolean().optional(),
+})
+
 /** Schema 静态递归深度上限：防深层 JSON 栈溢出，精确覆盖 tableCell → div(1) → div(2) → cell(3) → leaf(4) */
 export const MAX_NESTED_DEPTH = 4
 
@@ -54,6 +125,8 @@ function nestedChildrenSchema(depth: number): z.ZodTypeAny {
 export function createTableCellSchema(depth: number): z.ZodTypeAny {
   const children = nestedChildrenSchema(depth)
   return z.object({
+    dynamic: z.record(z.string(), z.string()).optional(),
+    rules: z.array(dynamicRuleSchema).max(MAX_RULES_PER_ELEMENT).optional(),
     id: z.string().optional(),
     formatter: z.string().optional(),
     cellType: z.enum(['text', 'barcode', 'qrcode', 'image']).optional(),
@@ -69,6 +142,8 @@ export function createTableCellSchema(depth: number): z.ZodTypeAny {
 
 export function createTableRowSchema(depth: number): z.ZodTypeAny {
   return z.object({
+    dynamic: z.record(z.string(), z.string()).optional(),
+    rules: z.array(dynamicRuleSchema).max(MAX_RULES_PER_ELEMENT).optional(),
     id: z.string().optional(),
     type: z.enum(['header', 'data', 'grid', 'subtotal', 'footer', 'summary']).optional(),
     height: z.number().finite().nonnegative(),
@@ -103,9 +178,18 @@ const bordersSchema = z.object({
 const STRUCTURED_OVERRIDES: Record<string, z.ZodTypeAny> = {
   // checked 同时接受布尔字面值与表达式字符串；OPTION_META 只有 text 一档，单档放不下
   checked: z.union([z.boolean(), z.string()]),
-  dynamic: z.object(Object.fromEntries(
-    DYNAMIC_OPTION_KEYS.map(key => [key, z.string().optional()]),
-  )).strict(),
+  dynamic: z.record(z.string(), z.string()).superRefine((record, ctx) => {
+    for (const key of Object.keys(record)) {
+      if (!isSafeStaticDynamicKey(key)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: `dynamic 不支持写入属性：${key}`,
+        })
+      }
+    }
+  }),
+  rules: z.array(dynamicRuleSchema).max(MAX_RULES_PER_ELEMENT),
   borders: bordersSchema,
   // 表格级默认边框：与单元格 borders 同结构，逐边兜底
   tableDefaultBorders: bordersSchema,

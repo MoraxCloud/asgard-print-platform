@@ -46,6 +46,23 @@ export * from '../render/rotation.js'
 // ─── 元素四向外边距的声明与几何口径 ───
 export * from '../render/element-margin.js'
 
+// ─── 动态规则引擎（与渲染端共用同一份求值与安全校验） ───
+export {
+  isDynamicOptionKey,
+  isValidDynamicTargetKey,
+  assertDynamicOptionValue,
+  assertSafeExpressionDepth,
+  applyDynamicPatchValue,
+  evaluateRuleCondition,
+  resolveElementLogic,
+  evaluateDynamicRules,
+  resolvePrintOnVisibility,
+  isPostLayoutSafeKey,
+  ruleReferencesPageNumbers,
+  MAX_AST_DEPTH,
+  MAX_RULES_PER_ELEMENT,
+  MAX_CONDITION_DEPTH,
+} from '../render/dynamic-rules.js'
 // ─── 元素内容内边距的解析与内容盒口径（画布属性台与出纸同源） ───
 export * from '../render/element-padding.js'
 

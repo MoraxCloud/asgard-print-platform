@@ -48,6 +48,16 @@ class RenderEngine {
 
 const engine = new RenderEngine()
 
+const MAX_MATCH_PATTERN_LEN = 64
+const MAX_MATCH_INPUT_LEN = 1024
+
+/** 模板 MATCH 只接受简单模式，禁止分组、反向引用及多个可变重复段。 */
+function isSafeRegexPattern(pattern: string): boolean {
+  if (!pattern || pattern.length > MAX_MATCH_PATTERN_LEN) return false
+  if (/[(){}|]|\\[1-9]/.test(pattern)) return false
+  return (pattern.match(/[*+?]/g) ?? []).length <= 1
+}
+
 // 扩展格式化函数
 const FORMAT_FUNCTIONS: Record<string, (...args: any[]) => any> = {
   MONEY: formatMoney,
@@ -69,6 +79,32 @@ const FORMAT_FUNCTIONS: Record<string, (...args: any[]) => any> = {
   ROUNDDOWN: roundDown,
   FLOOR: roundDown,
   ROUNDBANK: roundHalfEven,
+  // 多分支与集合/匹配纯函数（零 JS eval，ReDoS 防护）
+  CASE: (target: any, ...pairs: any[]) => {
+    for (let i = 0; i + 1 < pairs.length; i += 2) {
+      if (target === pairs[i]) return pairs[i + 1]
+    }
+    return pairs.length % 2 === 1 ? pairs[pairs.length - 1] : ''
+  },
+  IN: (target: any, ...items: any[]) => {
+    const list = items.length === 1 && Array.isArray(items[0]) ? items[0] : items
+    return list.includes(target)
+  },
+  CONTAINS: (source: any, search: any) => {
+    if (Array.isArray(source)) return source.includes(search)
+    if (source == null || search == null) return false
+    return String(source).includes(String(search))
+  },
+  MATCH: (source: any, pattern: any) => {
+    if (source == null || typeof pattern !== 'string' || !isSafeRegexPattern(pattern)) return false
+    const input = String(source)
+    if (input.length > MAX_MATCH_INPUT_LEN) return false
+    try {
+      return new RegExp(pattern).test(input)
+    } catch {
+      return false
+    }
+  },
 }
 
 for (const [name, fn] of Object.entries(FORMAT_FUNCTIONS)) {

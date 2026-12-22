@@ -44,6 +44,10 @@ export interface ShellState {
   propSearch?: string
   /** 展开中的字体下拉：整体重绘模型下必须外置，否则 repaint() 会让候选列表闪断 */
   fontOpen?: { id: string; query: string; highlighted: number } | null
+  /** 当前展开的 fx 表达式快捷绑定属性键（外置到 ShellState 避免 repaint 丢失展开态） */
+  openFxKey?: string | null
+  /** 仅在新增或移动规则后的下一次绘制定位卡片。 */
+  revealRule?: { scope: string; index: number }
   /** 容器循环预览下标（元素 id → 记录下标）；缺省 0，属性台与画布共用 */
   containerPreviewIndex?: Map<string, number>
   /** 作用域编辑态的短暂操作提示（约 2s 自动清除） */

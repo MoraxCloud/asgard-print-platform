@@ -370,7 +370,7 @@ export function measureLogicalItemNaturalSize(elements: TemplateElement[]): { wi
   return { width, height }
 }
 
-export type ChildBinder = (el: TemplateElement, data: Record<string, any>, baseUrl?: string) => TemplateElement
+export type ChildBinder = (el: TemplateElement, data: Record<string, any>, baseUrl?: string) => TemplateElement | undefined
 
 /**
  * 按已知外盒宽重新排布已绑定的视觉行（mm）：仅用于把 0 宽继承为单元格内容宽时，
@@ -413,7 +413,7 @@ export function bindCellElement(
   baseUrl?: string,
 ): void {
   const rawChildren = Array.isArray(el.options?.children) ? el.options.children as TemplateElement[] : []
-  const bound = rawChildren.map(child => bindChild(child, data, baseUrl))
+  const bound = rawChildren.flatMap(child => bindChild(child, data, baseUrl) ?? [])
   ;(el.options as any)._cellChildren = bound
 
   if (el.options?.autoWidth === true) {
@@ -454,7 +454,8 @@ export function bindDivElement(
     } else {
       resolved.value.forEach((entry, index) => {
         const itemCtx = divItemContext(key, data, entry)
-        const elements = template.map(child => bindChild(child, itemCtx, baseUrl))
+        const elements = template.flatMap(child => bindChild(child, itemCtx, baseUrl) ?? [])
+        if (template.length && !elements.length) return
         const size = measureLogicalItemSize(elements)
         items.push({ index, elements, isPlaceholder: false, width: size.width, height: size.height })
       })
@@ -462,6 +463,7 @@ export function bindDivElement(
   } else {
     template.forEach((child, index) => {
       const bound = bindChild(child, data, baseUrl)
+      if (!bound) return
       const size = measureLogicalItemSize([bound])
       items.push({ index, elements: [bound], isPlaceholder: false, width: size.width, height: size.height })
     })

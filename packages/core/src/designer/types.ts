@@ -251,11 +251,16 @@ export interface TableCell {
    * 表达式的列不参与）。与静态合并不同，归并产生的占位格不写入模板 JSON。
    */
   mergeSameValue?: boolean
+  /** 内部标记：单元格被动态规则隐藏内容但保留格框 */
+  _hiddenContent?: boolean
   align?: TextAlign
   valign?: 'top' | 'middle' | 'bottom'
   fontFamily?: string         // 字体
   fontSize?: number           // pt
   fontWeight?: string
+  fontStyle?: 'normal' | 'italic'
+  textDecoration?: string
+  opacity?: number
   color?: string
   backgroundColor?: string
   borders?: TableCellBorders
@@ -273,6 +278,10 @@ export interface TableCell {
   fitScale?: number         // 剪裁放大比例（%，100~400），仅 cellType='image' 且 fit='cover' 生效；100 与缺省同形
   maxWidth?: number     // 最大宽度（mm）
   maxHeight?: number    // 最大高度（mm）
+  /** 单元格级动态属性表达式 */
+  dynamic?: Record<string, string>
+  /** 单元格级条件规则组 */
+  rules?: DynamicRule[]
 }
 
 /** 表格行 */
@@ -282,6 +291,10 @@ export interface TableRow {
   height: number              // mm，min-height 语义
   repeatOnPage?: boolean      // header / footer 行有效；footer 整块原子，不参与行切片
   cells: TableCell[]          // 长度恒等于列数
+  /** 行级动态属性表达式（visible / height / color / backgroundColor / fontWeight / fontStyle / textDecoration） */
+  dynamic?: Record<string, string>
+  /** 行级条件规则组 */
+  rules?: DynamicRule[]
 }
 
 /** 单元格选区（r/c 均为 0 基，闭区间） */
@@ -309,16 +322,54 @@ export interface ElementBorderEdge {
   color?: string
 }
 
+/** 页码快捷显隐策略（对标 FastReport PrintOn，仅用于页眉/页脚/固定/每页重复元素） */
+export type PrintOnMode = 'all' | 'firstPage' | 'lastPage' | 'notFirstPage' | 'oddPages' | 'evenPages'
+
+/** 规则引擎条件运算符 */
+export type RuleConditionOperator =
+  | 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte'
+  | 'in' | 'notIn' | 'contains' | 'startsWith' | 'endsWith'
+  | 'empty' | 'notEmpty'
+
+/** 条件叶子节点 */
+export interface RuleConditionLeaf {
+  field: string
+  op: RuleConditionOperator
+  value?: unknown
+}
+
+/** 条件组合节点（支持嵌套且/或/取反） */
+export interface RuleConditionGroup {
+  logic: 'and' | 'or'
+  not?: boolean
+  conditions: readonly RuleCondition[]
+}
+
+/** 规则条件：支持结构化条件树或纯 AST 表达式字符串 */
+export type RuleCondition = RuleConditionLeaf | RuleConditionGroup | string
+
+/** 声明式条件规则（零 JS 脚本，纯 JSON + AST 解释执行） */
+export interface DynamicRule {
+  id?: string
+  name?: string
+  enabled?: boolean
+  when: RuleCondition
+  /** 命中后批量写入的属性补丁（支持点号路径如 borders.bottom.color；以 '=' 开头的字符串按纯 AST 表达式求值） */
+  set: Record<string, unknown>
+  /** 命中后是否停止执行后续规则 */
+  stopOnMatch?: boolean
+}
+
 export const DYNAMIC_OPTION_KEYS = [
   'left', 'top', 'width', 'height',
   'marginTop', 'marginRight', 'marginBottom', 'marginLeft',
-  'visible', 'fontSize', 'fontWeight', 'fontFamily', 'color',
-  'backgroundColor', 'textAlign', 'verticalAlign', 'lineHeight',
+  'visible', 'fontSize', 'fontWeight', 'fontStyle', 'fontFamily', 'color',
+  'backgroundColor', 'opacity', 'borderRadius', 'textAlign', 'verticalAlign', 'lineHeight',
   'letterSpacing', 'textFit', 'shrinkMinFontSize', 'wordWrap',
   'keepLineBreaks', 'repeatOnEveryPage', 'fixed', 'zIndex',
   'borderWidth', 'borderStyle', 'borderColor', 'borders',
   'contentPaddingLeft', 'contentPaddingTop', 'contentPaddingRight', 'contentPaddingBottom',
-  'textDecoration', 'src', 'formatter', 'checked', 'rotate',
+  'textDecoration', 'src', 'formatter', 'checked', 'rotate', 'printOn',
   'textType', 'barcodeType', 'barWidth', 'barQuietZone', 'barHeight', 'barAutoWidth',
   'showBarcodeText', 'printerDpi', 'qrCodeLevel', 'qrQuietZone',
   'qrForegroundColor', 'qrShowText', 'qrTextPosition',
@@ -522,8 +573,18 @@ export interface ElementOptions {
   boxBackgroundColor?: string
   styler?: string
   rowStyler?: string
-  /** 属性动态规则：键为允许的渲染属性，值为不带花括号的纯表达式 */
-  dynamic?: Partial<Record<DynamicOptionKey, string>>
+  /** 属性动态规则：键为允许的渲染属性（支持点号路径），值为不带花括号的纯表达式 */
+  dynamic?: Partial<Record<DynamicOptionKey, string>> & Record<string, string | undefined>
+  /** 声明式多条件规则组（纯 JSON + AST，零 JS 脚本） */
+  rules?: DynamicRule[]
+  /** 页码快捷显隐策略（对标 FastReport PrintOn） */
+  printOn?: PrintOnMode
+  /** 元素整体不透明度（0 ~ 1） */
+  opacity?: number
+  /** 边框圆角半径（mm，>= 0） */
+  borderRadius?: number
+  /** 字体风格：常规或斜体 */
+  fontStyle?: 'normal' | 'italic'
   // 长文本特有：首行缩进，单位 em（随字号，textFit='shrink' 缩小后缩进同步变窄）
   longTextIndent?: number
   // ─── 流式列表（flowList）特有 ───

@@ -7,8 +7,18 @@ import { gridColumn, gridError, gridSettings, type GridOptions } from '../design
 import { buildMergeOverlay } from './row-merge.js'
 import { layoutGrid, type GridBody } from './grid-layout.js'
 import { evaluateTemplate, safeEval } from './expression-eval.js'
+import {
+  resolveElementLogic,
+  assertSafeCssColor,
+  assertSafeExpressionDepth,
+  CELL_DYNAMIC_KEYS,
+  evaluateDynamicRules,
+  evaluateScopedDynamicPatches,
+  expressionReferencesPageNumbers,
+  ROW_DYNAMIC_KEYS,
+  type DynamicRule,
+} from './dynamic-rules.js'
 import { buildLoopItemContext, dataSourceAliasPath, resolveDataSource } from './data-source.js'
-import { expressionReferencesPageNumbers, isDynamicOptionKey, assertDynamicOptionValue } from './dynamic-rules.js'
 import { getDefaultExampleValue } from '../designer/element-capabilities.js'
 import { resolveAssetUrl } from './asset-url.js'
 import {
@@ -56,12 +66,17 @@ export function bindData(
   const bindList = (list: TemplateElement[] | undefined, trackLayout: boolean): TemplateElement[] => {
     if (!Array.isArray(list)) return []
     const result: TemplateElement[] = []
-    for (const el of list) {
+    for (const rawEl of list) {
+      // 入口浅拷贝元素及 options，确保复用同一 template 多次 bindData 不污染入参
+      const el: TemplateElement = { ...rawEl, options: { ...rawEl.options } }
       const dynamic = el.options?.dynamic
-      if (!dynamic) {
-        result.push(bindElement(el, data, baseUrl))
+      const rules = Array.isArray(el.options?.rules) ? (el.options.rules as DynamicRule[]) : undefined
+      const hasDynamicRules = Boolean(dynamic || (rules && rules.length > 0))
+      if (!hasDynamicRules) {
+        result.push(bindElement(el, data, baseUrl, undefined, diagnostics))
         continue
       }
+      const elType = el.type || el.printElementType?.type || 'text'
       if (trackLayout) {
         dynamicTouched = true
         const rowHeight = Array.isArray(el.options?.tableRows)
@@ -75,50 +90,17 @@ export function bindData(
           fixed: el.options?.fixed === true,
           repeat: el.options?.repeatOnEveryPage === true,
         }
-        if (el.type === 'table' || el.printElementType?.type === 'table') {
+        if (elType === 'table') {
           el.options._dynamicRowAnchors = true
         }
       }
-      let hiddenByDynamic = false
-      if (dynamic && typeof dynamic === 'object' && !Array.isArray(dynamic)) {
-        if (typeof dynamic.visible === 'string') {
-          try {
-            if (expressionReferencesPageNumbers(dynamic.visible)) {
-              throw new Error('dynamic.visible 禁止引用 pageIndex/totalPages')
-            }
-            hiddenByDynamic = !Boolean(safeEval(dynamic.visible, data))
-            el.options.visible = !hiddenByDynamic
-          } catch (error) {
-            diagnostics.push({
-              code: 'DYNAMIC_EVAL_FAILED', elementId: el.id,
-              message: error instanceof Error ? error.message : String(error),
-            })
-          }
-        }
-        for (const [key, expression] of Object.entries(dynamic)) {
-          if (key === 'visible') continue
-          if (!isDynamicOptionKey(key) || typeof expression !== 'string') {
-            diagnostics.push({
-              code: 'DYNAMIC_EVAL_FAILED', elementId: el.id,
-              message: `非法动态属性：${key}`,
-            })
-            continue
-          }
-          try {
-            if (expressionReferencesPageNumbers(expression)) {
-              throw new Error(`dynamic.${key} 禁止引用 pageIndex/totalPages`)
-            }
-            const value = safeEval(expression, data)
-            assertDynamicOptionValue(key, value)
-            el.options[key] = value
-          } catch (error) {
-            diagnostics.push({
-              code: 'DYNAMIC_EVAL_FAILED', elementId: el.id,
-              message: error instanceof Error ? error.message : String(error),
-            })
-          }
-        }
+      const isNonFlowArea = !trackLayout || el.options?.fixed === true || el.options?.repeatOnEveryPage === true
+      const logic = resolveElementLogic(el.options, elType, data, isNonFlowArea)
+      el.options = logic.options
+      for (const message of logic.errors) {
+        diagnostics.push({ code: 'DYNAMIC_EVAL_FAILED', elementId: el.id, message })
       }
+
       if (trackLayout) {
         const snapshot = layout.originals[el.id]!
         snapshot.left = el.options.left ?? 0
@@ -126,7 +108,7 @@ export function bindData(
         snapshot.width = el.options.width ?? 0
         snapshot.fixed = el.options.fixed === true
         snapshot.repeat = el.options.repeatOnEveryPage === true
-        snapshot.type = el.type || el.printElementType?.type || 'text'
+        snapshot.type = elType
         snapshot.rotate = el.options.rotate
         snapshot.printerDpi = el.options.printerDpi
         snapshot.marginTop = el.options.marginTop ?? 0
@@ -134,11 +116,11 @@ export function bindData(
         snapshot.marginBottom = el.options.marginBottom ?? 0
         snapshot.marginLeft = el.options.marginLeft ?? 0
       }
-      if (hiddenByDynamic) {
+      if (logic.hidden) {
         if (trackLayout) layout.hiddenIds.push(el.id)
         continue
       }
-      result.push(bindElement(el, data, baseUrl))
+      result.push(bindElement(el, data, baseUrl, undefined, diagnostics))
     }
     return result
   }
@@ -146,6 +128,62 @@ export function bindData(
   if (bound.header?.elements) bound.header.elements = bindList(bound.header.elements, false)
   if (bound.footer?.elements) bound.footer.elements = bindList(bound.footer.elements, false)
   bound.elements = bindList(bound.elements, true)
+
+  // 页级动态属性（pageBackground / watermark.color / watermark.text / watermark.visible / watermark.opacity）
+  const applyPagePatch = (key: string, val: unknown): void => {
+    if (key === 'pageBackground') {
+      if (typeof val !== 'string') throw new Error('pageBackground 需要 string')
+      assertSafeCssColor('pageBackground', val)
+      bound.pageBackground = val
+      return
+    }
+    if (key.startsWith('watermark.')) {
+      const prop = key.slice('watermark.'.length)
+      const wm: Record<string, any> = { ...(bound.watermark ?? {}) }
+      if (prop === 'color') {
+        if (typeof val !== 'string') throw new Error('watermark.color 需要 string')
+        assertSafeCssColor('watermark.color', val)
+        wm.color = val
+      } else if (prop === 'text') {
+        if (typeof val !== 'string') throw new Error('watermark.text 需要 string')
+        wm.text = val
+      } else if (prop === 'visible' || prop === 'enabled') {
+        wm.enabled = Boolean(val)
+      } else if (prop === 'opacity') {
+        if (typeof val !== 'number' || !Number.isFinite(val) || val < 0 || val > 1) {
+          throw new Error('watermark.opacity 需要在 0~1 之间')
+        }
+        wm.opacity = val
+      } else {
+        return
+      }
+      bound.watermark = wm as TemplateData['watermark']
+    }
+  }
+  if (bound.dynamic && typeof bound.dynamic === 'object') {
+    for (const [k, expr] of Object.entries(bound.dynamic)) {
+      if (k === 'visible' || typeof expr !== 'string') continue
+      try {
+        assertSafeExpressionDepth(expr)
+        applyPagePatch(k, safeEval(expr, data))
+      } catch (err) {
+        diagnostics.push({ code: 'DYNAMIC_EVAL_FAILED', message: err instanceof Error ? err.message : String(err) })
+      }
+    }
+  }
+  if (Array.isArray(bound.rules) && bound.rules.length > 0) {
+    const { patches, errors } = evaluateDynamicRules(bound.rules, data)
+    for (const msg of errors) diagnostics.push({ code: 'DYNAMIC_EVAL_FAILED', message: msg })
+    for (const p of patches) {
+      if (p.key === 'visible') continue
+      try {
+        applyPagePatch(p.key, p.value)
+      } catch (err) {
+        diagnostics.push({ code: 'DYNAMIC_EVAL_FAILED', message: err instanceof Error ? err.message : String(err) })
+      }
+    }
+  }
+
   if (dynamicTouched) bound._dynamicLayout = layout
   if (diagnostics.length > 0) bound._dynamicDiagnostics = diagnostics
 
@@ -172,6 +210,7 @@ function bindElement(
   data: Record<string, any>,
   baseUrl?: string,
   divCtx?: BindDivContext,
+  diagnostics?: DynamicDiagnostic[],
 ): TemplateElement {
   const cloned = { ...el, options: { ...el.options } }
   // 复选框存量边框语义迁移（borderWidth → boxBorderWidth）：出纸与 OFD 都经 bindData，
@@ -220,7 +259,7 @@ function bindElement(
   }
   // 表格数据绑定
   if (cloned.type === 'table' || cloned.printElementType?.type === 'table') {
-    bindTableData(cloned, data, baseUrl)
+    bindTableData(cloned, data, baseUrl, diagnostics)
   }
   // 流式列表数据绑定：单元模板对数组逐项求值
   if (cloned.type === 'flowList' || cloned.printElementType?.type === 'flowList') {
@@ -229,9 +268,9 @@ function bindElement(
   // 布局容器（div）与区块（cell）原生绑定：先绑定子级（含叶子 autoWidth），再结算容器自身
   const elementType = cloned.type || cloned.printElementType?.type || 'text'
   if (elementType === 'cell') {
-    bindCellElement(cloned, data, (child, childData, url) => bindElement(child, childData, url), baseUrl)
+    bindCellElement(cloned, data, (child, childData, url) => bindChildLogic(child, childData, url, undefined, diagnostics), baseUrl)
   } else if (elementType === 'div') {
-    bindDivElement(cloned, data, (child, childData, url) => bindElement(child, childData, url), baseUrl, divCtx)
+    bindDivElement(cloned, data, (child, childData, url) => bindChildLogic(child, childData, url, undefined, diagnostics), baseUrl, divCtx)
   }
   // 通用扩展元素绑定（P2/P4）：插件自带 binding.bind 时由插件解释 options 与业务数据。
   // 主体不认识任何具体扩展类型；未注册插件的元素维持既有内置分支语义。
@@ -307,6 +346,80 @@ export interface ListSourceResult {
   key: string | undefined
   /** 实际参与解析的 dataSource 原始值（含表达式），供循环上下文构造。 */
   rawSource?: string
+}
+
+function applyScopedDynamic(
+  rawDynamic: Record<string, string> | undefined,
+  rawRules: DynamicRule[] | undefined,
+  allowedKeys: ReadonlySet<string>,
+  allowBorderPaths: boolean,
+  ctx: Record<string, any>,
+  elementId: string,
+  diagnostics?: DynamicDiagnostic[],
+): Record<string, any> {
+  return evaluateScopedDynamicPatches(
+    rawDynamic,
+    rawRules,
+    allowedKeys,
+    allowBorderPaths,
+    ctx,
+    diagnostics
+      ? (message) => diagnostics.push({ code: 'DYNAMIC_EVAL_FAILED', elementId, message })
+      : undefined,
+  )
+}
+
+function resolveRowWithDynamic(
+  row: any,
+  ctx: Record<string, any>,
+  elementId: string,
+  diagnostics?: DynamicDiagnostic[],
+): { visible: boolean; resolvedRow: any } {
+  const hasRowDyn = Boolean(row.dynamic || (Array.isArray(row.rules) && row.rules.length > 0))
+  const rowPatch = hasRowDyn
+    ? applyScopedDynamic(row.dynamic, row.rules, ROW_DYNAMIC_KEYS, false, ctx, elementId, diagnostics)
+    : {}
+  if (rowPatch.visible === false) {
+    return { visible: false, resolvedRow: row }
+  }
+  const hasCellDyn = Array.isArray(row.cells) && row.cells.some(
+    (c: any) => c && (c.dynamic || (Array.isArray(c.rules) && c.rules.length > 0)),
+  )
+  if (!hasRowDyn && !hasCellDyn) {
+    return { visible: true, resolvedRow: row }
+  }
+  const rowStyleDefaults: Record<string, any> = {}
+  for (const k of ['color', 'backgroundColor', 'fontWeight', 'fontStyle', 'textDecoration']) {
+    if (rowPatch[k] !== undefined) rowStyleDefaults[k] = rowPatch[k]
+  }
+  const resolvedCells = row.cells.map((cell: any) => {
+    if (!cell) return cell
+    const cellPatch = (cell.dynamic || (Array.isArray(cell.rules) && cell.rules.length > 0))
+      ? applyScopedDynamic(cell.dynamic, cell.rules, CELL_DYNAMIC_KEYS, true, ctx, elementId, diagnostics)
+      : {}
+    const mergedCell = { ...rowStyleDefaults, ...cell }
+    for (const [k, v] of Object.entries(cellPatch)) {
+      if (k === 'borders' && v && typeof v === 'object') {
+        mergedCell.borders = { ...(mergedCell.borders ?? {}), ...(v as Record<string, any>) }
+      } else {
+        mergedCell[k] = v
+      }
+    }
+    if (cellPatch.visible === false) {
+      mergedCell._hiddenContent = true
+      delete mergedCell.children
+      delete mergedCell.formatter
+    }
+    return mergedCell
+  })
+  return {
+    visible: true,
+    resolvedRow: {
+      ...row,
+      height: typeof rowPatch.height === 'number' ? rowPatch.height : row.height,
+      cells: resolvedCells,
+    },
+  }
 }
 
 function explicitDataSourceOf(opts: any): string | undefined {
@@ -392,6 +505,17 @@ export function previewGridRows(opts: GridOptions & { dataSource?: string }, dat
   }))
 }
 
+function bindChildLogic(
+  child: TemplateElement, data: Record<string, unknown>, baseUrl?: string,
+  divCtx?: BindDivContext, diagnostics?: DynamicDiagnostic[],
+): TemplateElement | undefined {
+  const logic = resolveElementLogic(child.options, resolveElementType(child), data)
+  for (const message of logic.errors) {
+    diagnostics?.push({ code: 'DYNAMIC_EVAL_FAILED', elementId: child.id, message })
+  }
+  return logic.hidden ? undefined : bindElement({ ...child, options: logic.options }, data, baseUrl, divCtx, diagnostics)
+}
+
 export function bindNestedChildren(
   children: TemplateElement[] | undefined,
   data: Record<string, any>,
@@ -399,7 +523,7 @@ export function bindNestedChildren(
   divCtx?: BindDivContext,
 ): TemplateElement[] | undefined {
   if (!Array.isArray(children)) return undefined
-  return structuredClone(children).map((child) => bindElement(child, data, baseUrl, divCtx))
+  return structuredClone(children).flatMap(child => bindChildLogic(child, data, baseUrl, divCtx) ?? [])
 }
 
 /** 行级子树绑定：先克隆子树，再按该行上下文绑定，最后随行进入渲染白名单。 */
@@ -413,7 +537,7 @@ function bindRowChildren(row: any, ctx: Record<string, any>, baseUrl?: string): 
   }
 }
 
-function bindTableData(el: TemplateElement, data: Record<string, any>, baseUrl?: string): void {
+function bindTableData(el: TemplateElement, data: Record<string, any>, baseUrl?: string, diagnostics?: DynamicDiagnostic[]): void {
   const opts = el.options
   const rows: any[] | undefined = opts.tableRows
   if (!Array.isArray(rows) || rows.length === 0) return
@@ -427,12 +551,14 @@ function bindTableData(el: TemplateElement, data: Record<string, any>, baseUrl?:
   const { list, key, rawSource } = source
   const ctxSource = rawSource ?? explicitDataSourceOf(opts) ?? key
   // 行上下文：同时暴露列表前缀（{goods.name}）、全路径（{departments.orders.no}）与行内字段（{name}）
-  const itemCtx = (item: Record<string, any>): Record<string, any> =>
-    ctxSource ? buildLoopItemContext(data, ctxSource, item) : { ...data, ...item }
-  const summaryRows = ctxSource
+  const fallbackSummaryRows = ctxSource
     ? list.map(item => buildLoopItemContext({}, ctxSource, item))
     : list
 
+  // 先展开 data 行并执行行级/单元格级动态规则；被 row.visible=false 过滤的行同步排除出 summaryRows，
+  // 保证「纸面可见行之和 === 底部小计/总计」（财务对账防错）。
+  const visibleSummaryRows: Record<string, any>[] = []
+  const seenSummaryItems = new Set<number>()
   const renderRows: RenderRow[] = []
   const dataRowCtx: Record<string, any>[] = []
   const subtotalTemplates: RenderRow[] = []
@@ -440,6 +566,7 @@ function bindTableData(el: TemplateElement, data: Record<string, any>, baseUrl?:
   const summaryRenderRows: RenderRow[] = []
   // bodyRows 中 data 展开行的起始索引（= header 行数），分页按页切片后据此截取当页数据行上下文
   let dataStartIdx = -1
+  let hasDataTemplate = false
 
   for (const row of rows) {
     if (row.type === 'grid') {
@@ -452,41 +579,59 @@ function bindTableData(el: TemplateElement, data: Record<string, any>, baseUrl?:
       continue
     }
     if (mode === 'dynamic' && row.type === 'data') {
-      // 归一化：dynamic 数据行按列表逐项复制，模板上的静态纵向 span 会随每行复制导致错位，一律重置。
-      // 只清「被上方行跨行覆盖」的占位格；横向合并（colspan 主格 + 同行占位格）必须保留，
-      // 否则占位格会渲染成空 td，整行多出一列。
+      hasDataTemplate = true
       resetDataRowSpan(row.cells)
       for (let index = 0; index < list.length; index++) {
         const item = list[index]!
+        const ctx = {
+          ...(ctxSource ? buildLoopItemContext(data, ctxSource, item) : { ...data, ...item }),
+          $rowIndex: index, $rowCount: list.length, $isFirst: index === 0, $isLast: index === list.length - 1,
+        }
+        const { visible, resolvedRow } = resolveRowWithDynamic(row, ctx, el.id, diagnostics)
+        if (!visible) continue
         if (dataStartIdx < 0) dataStartIdx = renderRows.length
-        const ctx = itemCtx(item)
-        renderRows.push(makeRenderRow(bindRowChildren(row, ctx, baseUrl), cell => resolveCellText(cell, ctx)))
+        renderRows.push(makeRenderRow(bindRowChildren(resolvedRow, ctx, baseUrl), cell => (cell._hiddenContent ? '' : resolveCellText(cell, ctx))))
         dataRowCtx.push(ctx)
+        if (!seenSummaryItems.has(index)) {
+          seenSummaryItems.add(index)
+          visibleSummaryRows.push(fallbackSummaryRows[index]!)
+        }
       }
+      // 全部数据行被 row.visible=false 隐藏时仍需锁定 dataStartIdx（= header 行数），避免下游切片错位
+      if (dataStartIdx < 0) dataStartIdx = renderRows.length
       continue
     }
+    const summaryRows = hasDataTemplate ? visibleSummaryRows : fallbackSummaryRows
     if (mode === 'dynamic' && row.type === 'subtotal') {
-      // 小计行：不按普通行展开。占位行以整表聚合求值（保证测量高度准确），
-      // 同时保留 rawFormatter，渲染阶段按「当前页数据行」重新求值。
-      const tpl = makeRenderRow(bindRowChildren(row, { rows: summaryRows, ...data }, baseUrl), cell => resolveCellText(cell, { rows: summaryRows, ...data }), true)
+      const subCtx = { ...data, rows: summaryRows }
+      const { visible, resolvedRow } = resolveRowWithDynamic(row, subCtx, el.id, diagnostics)
+      if (!visible) continue
+      const tpl = makeRenderRow(bindRowChildren(resolvedRow, subCtx, baseUrl), cell => (cell._hiddenContent ? '' : resolveCellText(cell, subCtx)), true)
       subtotalTemplates.push(tpl)
       renderRows.push(tpl)
       continue
     }
     if (mode === 'dynamic' && row.type === 'summary') {
-      const summaryRow = makeRenderRow(bindRowChildren(row, { rows: summaryRows, ...data }, baseUrl), cell => resolveCellText(cell, { rows: summaryRows, ...data }))
+      const sumCtx = { ...data, rows: summaryRows }
+      const { visible, resolvedRow } = resolveRowWithDynamic(row, sumCtx, el.id, diagnostics)
+      if (!visible) continue
+      const summaryRow = makeRenderRow(bindRowChildren(resolvedRow, sumCtx, baseUrl), cell => (cell._hiddenContent ? '' : resolveCellText(cell, sumCtx)))
       summaryRenderRows.push(summaryRow)
       renderRows.push(summaryRow)
       continue
     }
     if (mode === 'dynamic' && row.type === 'footer') {
-      // 表脚是整块原子：按整表上下文求值（重复时每片内容一致），保留在 _renderRows 里供测量趟量高
-      const footerRow = makeRenderRow(bindRowChildren(row, { rows: summaryRows, ...data }, baseUrl), cell => resolveCellText(cell, { rows: summaryRows, ...data }))
+      const ftrCtx = { ...data, rows: summaryRows }
+      const { visible, resolvedRow } = resolveRowWithDynamic(row, ftrCtx, el.id, diagnostics)
+      if (!visible) continue
+      const footerRow = makeRenderRow(bindRowChildren(resolvedRow, ftrCtx, baseUrl), cell => (cell._hiddenContent ? '' : resolveCellText(cell, ftrCtx)))
       footerTemplates.push(footerRow)
       renderRows.push(footerRow)
       continue
     }
-    renderRows.push(makeRenderRow(bindRowChildren(row, data, baseUrl), cell => resolveCellText(cell, data)))
+    const { visible, resolvedRow } = resolveRowWithDynamic(row, data, el.id, diagnostics)
+    if (!visible) continue
+    renderRows.push(makeRenderRow(bindRowChildren(resolvedRow, data, baseUrl), cell => (cell._hiddenContent ? '' : resolveCellText(cell, data))))
   }
 
   opts._renderRows = renderRows
@@ -572,6 +717,9 @@ function makeRenderRow(
       fontSize: cell.fontSize,
       fontFamily: cell.fontFamily,
       fontWeight: cell.fontWeight,
+      fontStyle: cell.fontStyle,
+      textDecoration: cell.textDecoration,
+      opacity: cell.opacity,
       color: cell.color,
       backgroundColor: cell.backgroundColor,
       borders: cell.borders,
