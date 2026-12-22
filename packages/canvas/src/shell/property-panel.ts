@@ -1137,13 +1137,17 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
             { value: 'evenPages', label: tr(ctx, 'propertyPanel.printOnEven') },
           ], v => patch({ printOn: v === 'all' ? undefined : (v as PrintOnMode) }), undefined, reset('printOn', 'ad-print-on')))
         : '',
-      renderVisualRulesEditor(ctx, {
+      gateItem(ctx, 'ad-logic', renderVisualRulesEditor(ctx, {
+        scope: type === 'checkboxLabel' ? 'checkbox' : type === 'image' ? 'image' : propertyGroup,
+        values: o,
+        binding: type === 'image' ? o.src : o.formatter,
+        nonFlow: !scopeChild && (el.zone === 'header' || el.zone === 'footer' || !!o.fixed || !!o.repeatOnEveryPage),
         rules: o.rules,
         designData: ctx.host.designData?.[0],
         onUpdateRules: next => patch({ rules: next }),
-      }),
-      h('div', { class: 'pd-field' }, [
-        h('label', { class: 'pd-label', text: tr(ctx, 'propertyPanel.dynamicRules') }),
+      })),
+      gateItem(ctx, 'ad-bindings', h('div', { class: 'pd-field' }, [
+        h('label', { class: 'pd-label', text: tr(ctx, 'dynamicEditor.bindings') }),
         h('textarea', {
           class: 'pd-input', rows: 4, spellcheck: false,
           text: stringifyDynamicRules(o.dynamic),
@@ -1162,7 +1166,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
           },
         }),
         h('p', { class: 'pd-hint dynamic-editor-error', text: tr(ctx, 'dynamicEditor.hint') }),
-      ]),
+      ])),
       gateItem(ctx, 'ad-delete', h('div', { class: 'pd-field' }, [
         h('button', {
           type: 'button', class: 'pd-button danger',

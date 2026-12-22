@@ -9,6 +9,8 @@
 
 ## 最近 7 天
 
+### 2026-12-22 10:26 (Codex) 逻辑引擎场景预设与属性台交互
+- 规则编辑器按绑定、示例和作用域推荐预设，缺少字段时停用占位规则。行与单元格独立编辑，禁止多格互相覆盖。详见 `docs/guide/12-logic-engine.md`。全仓构建、core 2088 项、canvas 940 项与 Chromium 三语交互通过。
 ### 2026-12-21 19:28 (grilling) 容器内容整体对齐经 OpenCode 实施与独立复核
 - grilling 收敛 Q1–Q9：复用 `verticalAlign` / `textAlign`、整块平移、画布同步偏移、单元格首层容器 0 高同口径继承、属性台控件与单元格提示、采样表 `animal-groups` 配 `"verticalAlign": "middle"`；规格与计划落盘 `docs/superpowers/specs/2026-12-21-container-content-alignment-requirements.md`、`docs/superpowers/plans/2026-12-21-container-content-alignment.md`。
 - 经 Orca 委托 OpenCode（`opencode/subq-savant-1.4-free`，dispatch `ctx_84be406cb431`）实施 Task 1–8；偏离计划：出纸嵌套在 td 内容区包装层内故不加 td padding 原点、高度继承增加“内容放得下”前置条件、宽度继承后 `relayoutDivRows` 重排、固定行高判据保守近似（全部行高为正或 static）、流式拖拽走重排仅防御性扣偏移。

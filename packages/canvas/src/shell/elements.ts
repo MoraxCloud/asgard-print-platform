@@ -492,7 +492,8 @@ export function positionLabel(o: { left: number; top: number; width: number; hei
 }
 
 export function resolveDynamicDesignElement(el: RuntimeElement, data: Record<string, any>) {
-  const { options, hidden, errors } = resolveElementLogic(el.options, el.printElementType?.type || 'text', data)
+  const nonFlow = el.zone === 'header' || el.zone === 'footer' || !!el.options.fixed || !!el.options.repeatOnEveryPage
+  const { options, hidden, errors } = resolveElementLogic(el.options, el.printElementType?.type || 'text', data, nonFlow)
   return { el: hidden || options === el.options ? el : { ...el, options }, hidden, errors }
 }
 

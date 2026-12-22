@@ -1,4 +1,4 @@
-import { CELL_DYNAMIC_KEYS, resolveDataSource, resolveTableRowDataRoot } from '@worm-print-platform/core'
+import { resolveDataSource, resolveTableRowDataRoot, safeEval } from '@worm-print-platform/core'
 import type { RuntimeElement } from '@worm-print-platform/core/designer'
 import {
   isValidDynamicTargetKey,
@@ -6,13 +6,17 @@ import {
   type DynamicOptionKey,
   type DynamicRule,
   type RuleCondition,
-  type RuleConditionGroup,
+  assertDynamicOptionValue, assertSafeExpressionDepth, evaluateRuleCondition,
+  MAX_RULES_PER_ELEMENT, ruleReferencesPageNumbers, isPostLayoutSafeKey,
   type RuleConditionLeaf,
   type RuleConditionOperator,
 } from '@worm-print-platform/core/designer'
-import { safeEval } from '@worm-print-platform/core'
-import { h } from '../core/h'
-import { tr, type ShellCtx } from './controls'
+import {
+  comparisonKind, conditionFor, defaultAction, isList, noValue, parseComparison, ruleFields, rulePresets,
+  targetsFor, validField, type RuleContext, type RuleField, type RulePreset,
+} from './rule-defaults.js'
+import { h, type El } from '../core/h.js'
+import { colorTrigger, tr, type ShellCtx } from './controls.js'
 
 export type DynamicRules = Partial<Record<DynamicOptionKey, string>> & Record<string, string | undefined>
 
@@ -58,25 +62,6 @@ const RULE_OPERATORS: ReadonlyArray<{ value: RuleConditionOperator; labelKey: st
   { value: 'notEmpty', labelKey: 'dynamicEditor.op.notEmpty' },
 ]
 
-export const VISUAL_TARGET_PROPS: ReadonlyArray<{ value: string; labelKey: string; kind: 'bool' | 'color' | 'number' | 'text' }> = [
-  { value: 'visible', labelKey: 'dynamicEditor.prop.visible', kind: 'bool' },
-  { value: 'color', labelKey: 'dynamicEditor.prop.color', kind: 'color' },
-  { value: 'backgroundColor', labelKey: 'dynamicEditor.prop.backgroundColor', kind: 'color' },
-  { value: 'fontWeight', labelKey: 'dynamicEditor.prop.fontWeight', kind: 'text' },
-  { value: 'fontStyle', labelKey: 'dynamicEditor.prop.fontStyle', kind: 'text' },
-  { value: 'fontSize', labelKey: 'dynamicEditor.prop.fontSize', kind: 'number' },
-  { value: 'opacity', labelKey: 'dynamicEditor.prop.opacity', kind: 'number' },
-  { value: 'borderRadius', labelKey: 'dynamicEditor.prop.borderRadius', kind: 'number' },
-  { value: 'borders.bottom.color', labelKey: 'dynamicEditor.prop.borderBottomColor', kind: 'color' },
-  { value: 'width', labelKey: 'dynamicEditor.prop.width', kind: 'number' },
-  { value: 'height', labelKey: 'dynamicEditor.prop.height', kind: 'number' },
-  { value: 'formatter', labelKey: 'dynamicEditor.prop.formatter', kind: 'text' },
-]
-
-export const CELL_VISUAL_TARGET_PROPS = VISUAL_TARGET_PROPS.filter(p =>
-  CELL_DYNAMIC_KEYS.has(p.value) || p.value.startsWith('borders.'),
-)
-
 /** 与渲染端共享路径解析，设计态始终预览数据源的首条记录。 */
 export function designRowContext(el: RuntimeElement, ri: number, root: Record<string, unknown> = {}) {
   const ctx = resolveTableRowDataRoot(el, ri, root)
@@ -86,82 +71,16 @@ export function designRowContext(el: RuntimeElement, ri: number, root: Record<st
   return { ...ctx, $rowIndex: 0, $rowCount: count, $isFirst: true, $isLast: count === 1 }
 }
 
-export const ROW_VISUAL_TARGET_PROPS = VISUAL_TARGET_PROPS.filter(p =>
-  ['visible', 'height', 'color', 'backgroundColor', 'fontWeight', 'fontStyle'].includes(p.value),
-)
-
-function coerceTargetValue(propKey: string, raw: string): unknown {
-  if (raw.startsWith('=')) return raw
-  const meta = VISUAL_TARGET_PROPS.find(p => p.value === propKey)
-  if (meta?.kind === 'bool') {
-    return raw === 'true' || raw === '1'
-  }
-  if (meta?.kind === 'number') {
-    const n = Number(raw)
-    return Number.isFinite(n) ? n : 0
-  }
-  return raw
-}
-
-function coerceCompareValue(raw: string): unknown {
-  if (raw === 'true') return true
-  if (raw === 'false') return false
-  const trimmed = raw.trim()
-  if (trimmed !== '' && /^-?\d+(?:\.\d+)?$/.test(trimmed)) {
-    return Number(trimmed)
-  }
-  return raw
-}
-
-function previewEvalText(ctx: ShellCtx, expr: string, data: Record<string, any> | undefined): string {
+function previewEvalText(ctx: ShellCtx, expr: string, data: Record<string, unknown> | undefined): string {
   if (!expr.trim()) return ''
   try {
+    assertSafeExpressionDepth(expr)
     const val = safeEval(expr, data ?? {})
     const text = typeof val === 'object' ? JSON.stringify(val) : String(val)
     return tr(ctx, 'dynamicEditor.currentVal', { val: text })
   } catch (err) {
     return tr(ctx, 'dynamicEditor.evalError', { msg: err instanceof Error ? err.message : String(err) })
   }
-}
-
-/** 将 RuleCondition 归一化为可编辑的条件列表与逻辑组合，保留嵌套子组/表达式节点避免编辑回写时数据丢失 */
-function unpackWhen(
-  when: RuleCondition,
-  defaultField: string,
-): { logic: 'and' | 'or'; leaves: RuleConditionLeaf[]; preserved: RuleCondition[]; not?: boolean } {
-  if (typeof when === 'object' && when && 'logic' in when) {
-    const group = when as RuleConditionGroup
-    const leaves: RuleConditionLeaf[] = []
-    const preserved: RuleCondition[] = []
-    for (const c of group.conditions) {
-      if (typeof c === 'object' && c !== null && 'field' in c) leaves.push(c)
-      else preserved.push(c)
-    }
-    return {
-      logic: group.logic,
-      leaves: leaves.length > 0 ? leaves : [{ field: defaultField, op: 'eq', value: '' }],
-      preserved,
-      not: group.not,
-    }
-  }
-  if (typeof when === 'object' && when && 'field' in when) {
-    return { logic: 'and', leaves: [when], preserved: [] }
-  }
-  if (typeof when === 'string') {
-    return { logic: 'and', leaves: [{ field: defaultField, op: 'eq', value: '' }], preserved: [when] }
-  }
-  return { logic: 'and', leaves: [{ field: defaultField, op: 'eq', value: '' }], preserved: [] }
-}
-
-function packWhen(
-  logic: 'and' | 'or',
-  leaves: RuleConditionLeaf[],
-  preserved: RuleCondition[] = [],
-  not?: boolean,
-): RuleCondition {
-  const merged: RuleCondition[] = [...leaves, ...preserved]
-  if (merged.length === 1 && !not) return merged[0]!
-  return { logic, ...(not ? { not: true } : {}), conditions: merged }
 }
 
 let datalistSeq = 0
@@ -172,12 +91,12 @@ let datalistSeq = 0
 export function renderFxBindingButton(ctx: ShellCtx, opts: {
   propKey: string
   dynamic?: DynamicRules
-  designData?: Record<string, any>
+  designData?: Record<string, unknown>
   onUpdateDynamic: (next: DynamicRules | undefined) => void
 }) {
   const currentExpr = opts.dynamic?.[opts.propKey] ?? ''
   const active = Boolean(currentExpr)
-  const isOpen = active || ctx.state.openFxKey === opts.propKey
+  const isOpen = ctx.state.openFxKey === opts.propKey
 
   const commit = (raw: string): void => {
     const trimmed = raw.trim()
@@ -190,287 +109,366 @@ export function renderFxBindingButton(ctx: ShellCtx, opts: {
     opts.onUpdateDynamic(Object.keys(next).length > 0 ? (next as DynamicRules) : undefined)
   }
 
-  return h('div', { class: 'pd-fx-wrap', style: { display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: '4px' } }, [
+  return h('div', { class: 'pd-fx-wrap' }, [
     h('button', {
-      type: 'button',
-      class: `pd-fx-btn${active ? ' active' : ''}`,
-      dataset: { fxProp: opts.propKey },
+      type: 'button', text: 'fx', class: 'pd-button small pd-fx-btn' + (active ? ' active' : ''),
+      dataset: { fxProp: opts.propKey }, 'aria-expanded': String(isOpen),
       title: active
-        ? `${tr(ctx, 'dynamicEditor.fxBound', { expr: currentExpr })}\n${previewEvalText(ctx, currentExpr, opts.designData)}`
-        : tr(ctx, 'dynamicEditor.fxBind', { prop: opts.propKey }),
-      style: {
-        fontSize: '11px',
-        fontWeight: '600',
-        padding: '1px 5px',
-        borderRadius: '3px',
-        border: active ? '1px solid #2563eb' : '1px solid #cbd5e1',
-        background: active ? '#eff6ff' : 'transparent',
-        color: active ? '#2563eb' : '#64748b',
-        cursor: 'pointer',
-      },
-      text: 'fx',
+        ? tr(ctx, 'dynamicEditor.fxBound', { expr: currentExpr }) + '\n' + previewEvalText(ctx, currentExpr, opts.designData)
+        : tr(ctx, 'dynamicEditor.fxBind', { prop: targetLabel(ctx, opts.propKey) }),
       onClick: () => {
-        ctx.state.openFxKey = ctx.state.openFxKey === opts.propKey ? null : opts.propKey
+        ctx.state.openFxKey = isOpen ? null : opts.propKey
         ctx.repaint()
       },
     }),
-    h('div', {
-      class: 'pd-fx-popover',
-      style: {
-        display: isOpen ? 'flex' : 'none',
-        alignItems: 'center',
-        gap: '4px',
-      },
-    }, [
+    h('div', { class: 'pd-fx-popover', hidden: !isOpen }, [
       h('input', {
-        type: 'text',
-        class: 'pd-input pd-fx-input',
-        dataset: { fxInput: opts.propKey },
-        value: currentExpr,
-        placeholder: opts.propKey === 'color' ? "amount < 0 ? '#dc2626' : '#333'" : tr(ctx, 'dynamicEditor.exprPlaceholder'),
-        style: { width: '124px', fontSize: '11px', padding: '2px 4px' },
+        type: 'text', class: 'pd-input pd-fx-input', dataset: { fxInput: opts.propKey },
+        value: currentExpr, placeholder: tr(ctx, 'dynamicEditor.exprPlaceholder'),
+        'aria-label': tr(ctx, 'dynamicEditor.exprPlaceholder'),
         onChange: (ev: Event) => {
-          commit((ev.target as HTMLInputElement).value)
+          const expression = inputValue(ev).trim()
+          if (expression) {
+            try { assertSafeExpressionDepth(expression) } catch { return invalid(ev, tr(ctx, 'dynamicEditor.invalidValue')) }
+          }
+          commit(expression)
+        },
+        onInput: (ev: Event) => {
+          clearError(ev)
+          const input = ev.currentTarget as HTMLInputElement
+          if (input.nextElementSibling) input.nextElementSibling.textContent = previewEvalText(ctx, input.value, opts.designData)
         },
       }),
-      active
-        ? h('span', {
-            class: 'pd-fx-preview',
-            style: { fontSize: '10px', color: '#2563eb', maxWidth: '84px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-            text: previewEvalText(ctx, currentExpr, opts.designData),
-          })
-        : '',
+      h('span', { class: 'pd-fx-preview', text: previewEvalText(ctx, currentExpr, opts.designData) }),
     ]),
   ])
 }
 
-/**
- * 可视化「条件规则」编排器（支持多条件 AND/OR 组合、单条规则多属性联动与 stopOnMatch）。
- */
-export function renderVisualRulesEditor(ctx: ShellCtx, opts: {
+function inputValue(ev: Event) {
+  return (ev.currentTarget as HTMLInputElement | HTMLSelectElement).value
+}
+
+interface EditorOptions extends RuleContext {
   rules?: DynamicRule[]
-  designData?: Record<string, any>
   titleKey?: string
-  targetProps?: ReadonlyArray<{ value: string; labelKey: string; kind: 'bool' | 'color' | 'number' | 'text' }>
   onUpdateRules: (next: DynamicRule[] | undefined) => void
-}) {
-  const list: DynamicRule[] = Array.isArray(opts.rules) ? opts.rules : []
-  const dataKeys = Object.keys(opts.designData ?? {})
-  const targetProps = opts.targetProps ?? VISUAL_TARGET_PROPS
-  const defaultField = dataKeys[0] ?? 'status'
-  const datalistId = `pd-rule-fields-${opts.titleKey ?? 'el'}-${++datalistSeq}`
+}
 
-  const updateAt = (idx: number, nextRule: DynamicRule): void => {
-    opts.onUpdateRules(list.map((r, i) => (i === idx ? nextRule : r)))
+function button(cls: string, label: string, onClick: () => void, text = label, disabled = false) {
+  return h('button', {
+    type: 'button', class: 'pd-button small ' + cls, text,
+    title: label, 'aria-label': label, disabled, onClick,
+  })
+}
+
+function option(value: string, label: string, current: string, disabled = false) {
+  return h('option', { value, selected: current === value, text: label, disabled })
+}
+
+function invalid(ev: Event, message: string) {
+  const input = ev.currentTarget as HTMLInputElement
+  input.setCustomValidity(message)
+  input.reportValidity()
+}
+
+function clearError(ev: Event) {
+  const input = ev.currentTarget as HTMLInputElement
+  input.setCustomValidity('')
+}
+
+function valueSelect(cls: string, title: string, current: unknown, entries: [string, string][], commit: (v: string) => void) {
+  const value = String(current)
+  return h('select', {
+    class: 'pd-select ' + cls, 'aria-label': title, onChange: (e: Event) => commit(inputValue(e)),
+  }, [
+    ...(!entries.some(([v]) => v === value) ? [option(value, value, value)] : []),
+    ...entries.map(([v, label]) => option(v, label, value)),
+  ])
+}
+
+function boolSelect(ctx: ShellCtx, cls: string, title: string, value: unknown, commit: (v: boolean) => void, visibility = false) {
+  return valueSelect(cls, title, value, [
+    ['true', tr(ctx, visibility ? 'dynamicEditor.show' : 'dynamicEditor.yes')],
+    ['false', tr(ctx, visibility ? 'dynamicEditor.hide' : 'dynamicEditor.no')],
+  ], v => commit(v === 'true'))
+}
+
+function comparisonInput(ctx: ShellCtx, leaf: RuleConditionLeaf, field: RuleField, update: (leaf: RuleConditionLeaf) => void) {
+  if (noValue(leaf.op)) return ''
+  const kind = comparisonKind(field.kind, leaf.op)
+  const list = isList(leaf.op)
+  const label = tr(ctx, list ? 'dynamicEditor.listHint' : 'dynamicEditor.valuePlaceholder')
+  const commit = (value: unknown) => update({ ...leaf, value })
+  if (!list && kind === 'boolean') return boolSelect(ctx, 'pd-rule-val', label, leaf.value, commit)
+  return h('input', {
+    type: !list && kind === 'number' ? 'number' : 'text', step: 'any',
+    class: 'pd-input pd-rule-val', value: Array.isArray(leaf.value) ? leaf.value.join(', ') : String(leaf.value ?? ''),
+    placeholder: label, title: label, 'aria-label': label,
+    onInput: clearError,
+    onChange: (e: Event) => {
+      const value = parseComparison(inputValue(e), field, leaf.op)
+      if (value === undefined) return invalid(e, tr(ctx, 'dynamicEditor.invalidValue'))
+      commit(value)
+    },
+  })
+}
+
+function conditionInput(
+  ctx: ShellCtx, cond: RuleCondition, fields: RuleField[], datalistId: string,
+  update: (next: RuleCondition) => void, remove: El | string,
+) {
+  if (typeof cond === 'string' || 'logic' in cond) {
+    // 高级条件逐项原位保留，避免把表达式还原成一个空白条件再参与求值。
+    return h('div', { class: 'pd-rule-line' }, [
+      h('input', {
+        class: 'pd-input pd-rule-expression', type: 'text', readonly: typeof cond !== 'string',
+        value: typeof cond === 'string' ? cond : JSON.stringify(cond),
+        'aria-label': tr(ctx, 'dynamicEditor.exprPlaceholder'), onInput: clearError,
+        onChange: (e: Event) => {
+          const expr = inputValue(e).trim()
+          try { assertSafeExpressionDepth(expr) } catch { return invalid(e, tr(ctx, 'dynamicEditor.invalidValue')) }
+          update(expr)
+        },
+      }), remove,
+    ])
   }
+  const field = fields.find(f => f.key === cond.field) ?? { key: cond.field, kind: 'unknown' }
+  const sample = field.sample == null ? '' : String(field.sample)
+  return h('div', { class: 'pd-rule-cond-row' }, [
+    h('div', { class: 'pd-rule-line' }, [
+      h('input', {
+        class: 'pd-input pd-rule-field', list: datalistId, value: cond.field, autocomplete: 'off',
+        placeholder: tr(ctx, 'dynamicEditor.fieldPlaceholder'), 'aria-label': tr(ctx, 'dynamicEditor.fieldPlaceholder'),
+        title: field.label ?? field.key, onInput: clearError,
+        onChange: (ev: Event) => {
+          const key = inputValue(ev).trim()
+          if (!validField(key)) return invalid(ev, tr(ctx, 'dynamicEditor.invalidValue'))
+          if (key === cond.field) return
+          const target = fields.find(f => f.key === key)
+          update(target ? conditionFor(target) : { ...cond, field: key })
+        },
+      }),
+      sample ? h('span', { class: 'pd-rule-sample', title: sample, text: tr(ctx, 'dynamicEditor.sample', { val: sample }) }) : '',
+      remove,
+    ]),
+    h('div', { class: 'pd-rule-line' }, [
+      h('select', {
+        class: 'pd-select pd-rule-op', 'aria-label': tr(ctx, 'dynamicEditor.operator'),
+        onChange: (ev: Event) => {
+          const op = inputValue(ev) as RuleConditionOperator
+          const next = conditionFor(field, op)
+          if (!noValue(op) && cond.value !== undefined && comparisonKind(field.kind, op) === comparisonKind(field.kind, cond.op)) {
+            const old = Array.isArray(cond.value) ? cond.value : [cond.value]
+            next.value = isList(op) ? old : old[0]
+          }
+          update(next)
+        },
+      }, RULE_OPERATORS.map(o => option(o.value, tr(ctx, o.labelKey), cond.op))),
+      comparisonInput(ctx, cond, field, update),
+    ]),
+    isList(cond.op) ? h('span', { class: 'pd-hint', text: tr(ctx, 'dynamicEditor.listHint') }) : '',
+  ])
+}
 
-  const removeAt = (idx: number): void => {
-    const next = list.filter((_, i) => i !== idx)
-    opts.onUpdateRules(next.length > 0 ? next : undefined)
-  }
+type Target = ReturnType<typeof targetsFor>[number]
 
-  const addRule = (): void => {
-    const created: DynamicRule = {
-      id: `rule-${Date.now().toString(36)}`,
-      enabled: true,
-      when: { field: defaultField, op: 'eq', value: '' },
-      set: { [targetProps[0]?.value ?? 'color']: targetProps[0]?.kind === 'bool' ? false : '#dc2626' },
-      stopOnMatch: false,
-    }
-    opts.onUpdateRules([...list, created])
-  }
+function targetLabel(ctx: ShellCtx, key: string) {
+  return tr(ctx, 'dynamicEditor.prop.' + (key === 'borders.bottom.color' ? 'borderBottomColor' : key))
+}
 
-  const cards = list.map((rule, idx) => {
-    const { logic, leaves, preserved, not } = unpackWhen(rule.when, defaultField)
-    const setEntries = Object.entries(rule.set ?? {})
-    const actions: Array<[string, unknown]> = setEntries.length > 0
-      ? setEntries
-      : [[targetProps[0]?.value ?? 'color', '#dc2626']]
-
-    const updateLeaves = (nextLogic: 'and' | 'or', nextLeaves: RuleConditionLeaf[]) => {
-      updateAt(idx, { ...rule, when: packWhen(nextLogic, nextLeaves, preserved, not) })
-    }
-
-    const updateActions = (nextActions: Array<[string, unknown]>) => {
-      const nextSet: Record<string, unknown> = {}
-      for (const [k, v] of nextActions) nextSet[k] = v
-      updateAt(idx, { ...rule, set: nextSet })
-    }
-
-    const condRows = leaves.map((leaf, ci) =>
-      h('div', { class: 'pd-rule-cond-row', style: { display: 'flex', gap: '4px', alignItems: 'center' } }, [
-        ci === 0
-          ? h('span', { style: { fontSize: '11px', color: '#475569', minWidth: '16px' }, text: tr(ctx, 'dynamicEditor.when') })
-          : h('select', {
-              class: 'pd-input pd-rule-logic',
-              style: { width: '56px', fontSize: '10px', padding: '1px' },
-              onChange: (ev: Event) => {
-                updateLeaves((ev.target as HTMLSelectElement).value as 'and' | 'or', leaves)
-              },
-            }, [
-              h('option', { value: 'and', selected: logic === 'and', text: tr(ctx, 'dynamicEditor.logicAnd') }),
-              h('option', { value: 'or', selected: logic === 'or', text: tr(ctx, 'dynamicEditor.logicOr') }),
-            ]),
-        h('input', {
-          type: 'text',
-          class: 'pd-input pd-rule-field',
-          list: datalistId,
-          value: leaf.field,
-          placeholder: tr(ctx, 'dynamicEditor.fieldPlaceholder'),
-          style: { flex: '1', fontSize: '11px', padding: '2px 4px', minWidth: '48px' },
-          onChange: (ev: Event) => {
-            const next = leaves.map((l, i) => (i === ci ? { ...l, field: (ev.target as HTMLInputElement).value.trim() } : l))
-            updateLeaves(logic, next)
-          },
-        }),
-        h('select', {
-          class: 'pd-input pd-rule-op',
-          style: { width: '74px', fontSize: '11px', padding: '2px' },
-          onChange: (ev: Event) => {
-            const next = leaves.map((l, i) => (i === ci ? { ...l, op: (ev.target as HTMLSelectElement).value as RuleConditionOperator } : l))
-            updateLeaves(logic, next)
-          },
-        }, RULE_OPERATORS.map(op => h('option', {
-          value: op.value,
-          selected: op.value === leaf.op,
-          text: tr(ctx, op.labelKey),
-        }))),
-        leaf.op === 'empty' || leaf.op === 'notEmpty'
-          ? ''
-          : h('input', {
-              type: 'text',
-              class: 'pd-input pd-rule-val',
-              value: leaf.value === undefined ? '' : String(leaf.value),
-              placeholder: tr(ctx, 'dynamicEditor.valuePlaceholder'),
-              style: { width: '58px', fontSize: '11px', padding: '2px 4px' },
-              onChange: (ev: Event) => {
-                const next = leaves.map((l, i) => (i === ci ? { ...l, value: coerceCompareValue((ev.target as HTMLInputElement).value) } : l))
-                updateLeaves(logic, next)
-              },
-            }),
-        leaves.length > 1
-          ? h('button', {
-              type: 'button',
-              class: 'pd-rule-cond-del',
-              style: { border: 'none', background: 'transparent', color: '#94a3b8', cursor: 'pointer', fontSize: '11px' },
-              text: '×',
-              onClick: () => updateLeaves(logic, leaves.filter((_, i) => i !== ci)),
-            })
-          : '',
-      ]),
-    )
-
-    const actionRows = actions.map(([actKey, actVal], ai) =>
-      h('div', { class: 'pd-rule-action-row', style: { display: 'flex', gap: '4px', alignItems: 'center' } }, [
-        h('span', { style: { fontSize: '11px', color: '#475569', minWidth: '16px' }, text: ai === 0 ? tr(ctx, 'dynamicEditor.set') : '' }),
-        h('select', {
-          class: 'pd-input pd-rule-target',
-          style: { flex: '1', fontSize: '11px', padding: '2px' },
-          onChange: (ev: Event) => {
-            const newKey = (ev.target as HTMLSelectElement).value
-            const next = actions.map((pair, i) => (i === ai ? [newKey, coerceTargetValue(newKey, String(pair[1]))] as [string, unknown] : pair))
-            updateActions(next)
-          },
-        }, targetProps.map(p => h('option', {
-          value: p.value,
-          selected: p.value === actKey,
-          text: tr(ctx, p.labelKey),
-        }))),
-        h('input', {
-          type: 'text',
-          class: 'pd-input pd-rule-target-val',
-          value: String(actVal),
-          placeholder: tr(ctx, 'dynamicEditor.targetValuePlaceholder'),
-          style: { width: '70px', fontSize: '11px', padding: '2px 4px' },
-          onChange: (ev: Event) => {
-            const val = coerceTargetValue(actKey, (ev.target as HTMLInputElement).value)
-            const next = actions.map((pair, i) => (i === ai ? [actKey, val] as [string, unknown] : pair))
-            updateActions(next)
-          },
-        }),
-        actions.length > 1
-          ? h('button', {
-              type: 'button',
-              class: 'pd-rule-action-del',
-              style: { border: 'none', background: 'transparent', color: '#94a3b8', cursor: 'pointer', fontSize: '11px' },
-              text: '×',
-              onClick: () => updateActions(actions.filter((_, i) => i !== ai)),
-            })
-          : '',
-      ]),
-    )
-
-    return h('div', {
-      class: 'pd-rule-card',
-      dataset: { ruleIndex: String(idx) },
-      style: {
-        border: '1px solid #e2e8f0',
-        borderRadius: '4px',
-        padding: '6px',
-        marginBottom: '6px',
-        background: '#f8fafc',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '4px',
+function actionInput(ctx: ShellCtx, meta: Target | undefined, raw: unknown, commit: (value: unknown) => void, data?: Record<string, unknown>) {
+  const label = tr(ctx, 'dynamicEditor.targetValuePlaceholder')
+  const cls = 'pd-rule-target-val'
+  if (!meta) return h('span', { class: 'pd-rule-preserved', text: JSON.stringify(raw) })
+  const key = meta.value
+  const expr = typeof raw === 'string' && raw.startsWith('=')
+  const numeric = !expr && meta.kind === 'number'
+  function control() {
+    if (!expr && meta?.kind === 'bool') return boolSelect(ctx, cls, label, raw, commit, key === 'visible')
+    if (!expr && meta?.kind === 'weight') return valueSelect(cls, label, raw,
+      ['normal', 'bold', 'bolder', 'lighter'].map((v, i) => [v, tr(ctx, 'propertyPanel.k' + (201 + i))]), commit)
+    if (!expr && meta?.kind === 'style') return valueSelect(cls, label, raw, [
+      ['normal', tr(ctx, 'propertyPanel.fontStyleNormal')], ['italic', tr(ctx, 'propertyPanel.fontStyleItalic')],
+    ], commit)
+    return h('input', {
+      class: 'pd-input ' + cls, value: String(raw ?? ''), type: numeric ? 'number' : 'text',
+      min: numeric ? meta?.min : undefined, max: numeric ? meta?.max : undefined, step: 'any',
+      'aria-label': label, placeholder: label, onInput: clearError,
+      onChange: (ev: Event) => {
+        const text = inputValue(ev)
+        const value = numeric ? Number(text) : text
+        try {
+          if (numeric && (!text.trim() || !(ev.currentTarget as HTMLInputElement).checkValidity())) throw new Error()
+          if (text.startsWith('=')) assertSafeExpressionDepth(text.slice(1))
+          else assertDynamicOptionValue(key, value)
+        } catch { return invalid(ev, tr(ctx, 'dynamicEditor.invalidValue')) }
+        commit(value)
       },
-    }, [
-      ...condRows,
-      ...actionRows,
-      h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '2px' } }, [
-        h('div', { style: { display: 'flex', gap: '4px' } }, [
-          h('button', {
-            type: 'button',
-            class: 'pd-button small pd-rule-add-cond',
-            style: { fontSize: '10px', padding: '1px 5px' },
-            text: tr(ctx, 'dynamicEditor.addCondition'),
-            onClick: () => updateLeaves(logic, [...leaves, { field: defaultField, op: 'eq', value: '' }]),
-          }),
-          h('button', {
-            type: 'button',
-            class: 'pd-button small pd-rule-add-action',
-            style: { fontSize: '10px', padding: '1px 5px' },
-            text: tr(ctx, 'dynamicEditor.addAction'),
-            onClick: () => {
-              const unused = targetProps.find(p => !actions.some(([k]) => k === p.value)) ?? targetProps[0]!
-              updateActions([...actions, [unused.value, unused.kind === 'bool' ? false : '#dc2626']])
+    })
+  }
+  const title = tr(ctx, expr ? 'dynamicEditor.literal' : 'dynamicEditor.exprPlaceholder')
+  return h('div', { class: 'pd-rule-line' }, [
+    !expr && meta.kind === 'color'
+      ? colorTrigger(String(raw), value => commit(value || meta.initial), targetLabel(ctx, key)) : '',
+    control(),
+    numeric && meta.unit ? h('span', { class: 'pd-rule-unit', text: meta.unit }) : '',
+    button('pd-rule-fx' + (expr ? ' active' : ''), title, () => {
+      if (!expr) commit('=' + JSON.stringify(raw))
+      else {
+        let value: unknown
+        try {
+          assertSafeExpressionDepth(raw.slice(1))
+          value = safeEval(raw.slice(1), data ?? {})
+          assertDynamicOptionValue(key, value)
+        } catch { value = meta.initial }
+        commit(value)
+      }
+    }, 'fx'),
+  ])
+}
+
+/** 仅显示示例条件的求值结果，页码条件留待分页后判断。 */
+function sampleState(rule: DynamicRule, data?: Record<string, unknown>) {
+  try {
+    if (ruleReferencesPageNumbers(rule)) return 'afterPage'
+    if (!data || !Object.keys(data).length) return 'noSample'
+    return evaluateRuleCondition(rule.when, data) ? 'matched' : 'missed'
+  } catch { return 'invalidValue' }
+}
+
+export function renderVisualRulesEditor(ctx: ShellCtx, opts: EditorOptions) {
+  const list = opts.rules ?? []
+  const fields = ruleFields(opts, ctx.host.fields)
+  const presets = rulePresets(opts, fields)
+  const targets = targetsFor(opts.scope)
+  const datalistId = 'pd-rule-fields-' + ++datalistSeq
+  const t = (key: string) => tr(ctx, 'dynamicEditor.' + key)
+  const full = list.length >= MAX_RULES_PER_ELEMENT
+  const save = (next: DynamicRule[]) => opts.onUpdateRules(next.length ? next : undefined)
+  const reveal = (index: number) => { ctx.state.revealRule = { scope: opts.scope, index } }
+  const add = (preset: RulePreset) => {
+    if (full) return
+    reveal(list.length)
+    // 尚无可用字段时，预设中的占位名不能直接导致内容被隐藏或替换。
+    const condition = preset.when
+    const placeholder = typeof condition === 'object' && 'field' in condition &&
+      condition.field !== 'pageIndex' && !fields.some(f => f.key === condition.field)
+    save([...list, {
+      id: 'rule-' + Date.now().toString(36), enabled: !placeholder,
+      when: preset.when, set: { ...preset.set }, stopOnMatch: false,
+    }])
+  }
+  const cards = list.map((rule, idx) => {
+    const patch = (values: Partial<DynamicRule>) => save(list.map((r, i) => i === idx ? { ...r, ...values } : r))
+    const move = (step: number) => {
+      const next = list.slice()
+      next.splice(idx, 1)
+      next.splice(idx + step, 0, rule)
+      reveal(idx + step)
+      save(next)
+    }
+    const group = typeof rule.when === 'object' && 'logic' in rule.when ? rule.when : undefined
+    const conditions = group?.conditions ?? [rule.when]
+    const updateConditions = (next: RuleCondition[]) => {
+      patch({ when: next.length === 1 && !group?.not ? next[0]! : { logic: 'and', ...group, conditions: next } })
+    }
+    const actions = Object.entries(rule.set)
+    const updateAction = (i: number, key: string, value: unknown) => {
+      patch({ set: Object.fromEntries(actions.map((pair, j) => j === i ? [key, value] : pair)) })
+    }
+    const state = sampleState(rule, opts.designData)
+    const preview = rule.enabled === false ? 'disabled' : state
+    const pageRule = state === 'afterPage'
+    const choices = pageRule ? targets.filter(t => isPostLayoutSafeKey(t.value, !!opts.nonFlow)) : targets
+    const unused = choices.find(t => !Object.hasOwn(rule.set, t.value) && t.value !== 'visible')
+      ?? choices.find(t => !Object.hasOwn(rule.set, t.value))
+    const actionRows = actions.map(([key, val], i) => {
+      const meta = choices.find(p => p.value === key)
+      return h('div', { class: 'pd-rule-action-row' }, [
+        h('div', { class: 'pd-rule-line' }, [
+          h('select', {
+            class: 'pd-select pd-rule-target', 'aria-label': t('set'),
+            onChange: (e: Event) => {
+              const k = inputValue(e)
+              if (!Object.hasOwn(rule.set, k)) updateAction(i, k, defaultAction(k, opts.values))
             },
-          }),
-        ]),
-        h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center' } }, [
-          h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '10px', color: '#475569' } }, [
-            h('input', {
-              type: 'checkbox',
-              class: 'pd-rule-stop',
-              checked: rule.stopOnMatch === true,
-              onChange: (ev: Event) => updateAt(idx, { ...rule, stopOnMatch: (ev.target as HTMLInputElement).checked }),
-            }),
-            h('span', { text: tr(ctx, 'dynamicEditor.stopOnMatch') }),
+          }, [
+            ...(!meta ? [option(key, key, key)] : []),
+            ...choices.map(p => option(p.value, targetLabel(ctx, p.value), key, p.value !== key && Object.hasOwn(rule.set, p.value))),
           ]),
-          h('button', {
-            type: 'button',
-            class: 'pd-rule-del',
-            title: tr(ctx, 'dynamicEditor.deleteRule'),
-            style: { border: 'none', background: 'transparent', color: '#dc2626', cursor: 'pointer', fontSize: '12px' },
-            text: '×',
-            onClick: () => removeAt(idx),
-          }),
+          actions.length > 1 ? button('pd-rule-action-del', t('removeAction'), () =>
+            patch({ set: Object.fromEntries(actions.filter((_, j) => j !== i)) }), '×') : '',
         ]),
+        actionInput(ctx, meta, val, value => updateAction(i, key, value), opts.designData),
+      ])
+    })
+    return h('div', { class: 'pd-rule-card', dataset: { ruleIndex: String(idx) } }, [
+      h('div', { class: 'pd-rule-line pd-rule-head' }, [
+        h('label', { class: 'pd-rule-toggle' }, [
+          h('input', {
+            type: 'checkbox', checked: rule.enabled !== false, class: 'pd-rule-enable', 'aria-label': t('enable'),
+            onChange: (ev: Event) => patch({ enabled: (ev.currentTarget as HTMLInputElement).checked }),
+          }),
+          h('span', { text: rule.name || tr(ctx, 'dynamicEditor.ruleNumber', { n: idx + 1 }) }),
+        ]),
+        h('span', { class: 'pd-rule-state ' + preview, text: t(preview), role: 'status' }),
+        ...(list.length > 1 ? [
+          button('pd-rule-up', t('up'), () => move(-1), '↑', idx === 0),
+          button('pd-rule-down', t('down'), () => move(1), '↓', idx === list.length - 1),
+        ] : []),
+        button('pd-rule-del', t('deleteRule'), () => save(list.filter((_, i) => i !== idx)), '×'),
+      ]),
+      h('div', { class: 'pd-rule-line' }, [
+        h('span', { class: 'pd-label', text: t('when') }),
+        group?.not ? h('span', { class: 'pd-label', text: t('negated') }) : '',
+        group && conditions.length > 1 ? valueSelect('pd-rule-logic', t('logic'), group.logic, [
+          ['and', t('logicAnd')], ['or', t('logicOr')],
+        ], v => patch({ when: { ...group, logic: v === 'or' ? 'or' : 'and' } })) : '',
+        button('pd-rule-add-cond', t('addCondition'), () => {
+          const field = fields.find(f => !conditions.some(c => typeof c === 'object' && 'field' in c && c.field === f.key))
+            ?? fields[0] ?? { key: 'status', kind: 'unknown' }
+          updateConditions([...conditions, conditionFor(field)])
+        }),
+      ]),
+      ...conditions.map((cond, i) => conditionInput(ctx, cond, fields, datalistId,
+        next => updateConditions(conditions.map((c, j) => i === j ? next : c)),
+        conditions.length > 1 ? button('pd-rule-cond-del', t('removeCondition'),
+          () => updateConditions(conditions.filter((_, j) => j !== i)), '×') : '')),
+      h('div', { class: 'pd-rule-line pd-rule-then' }, [
+        h('span', { class: 'pd-label', text: t('set') }),
+        button('pd-rule-add-action', t('addAction'), () => {
+          if (unused) patch({ set: { ...rule.set, [unused.value]: defaultAction(unused.value, opts.values) } })
+        }, t('addAction'), !unused),
+      ]),
+      ...actionRows,
+      h('label', { class: 'pd-rule-toggle', title: t('stopHint') }, [
+        h('input', {
+          type: 'checkbox', class: 'pd-rule-stop', checked: rule.stopOnMatch === true,
+          onChange: (ev: Event) => patch({ stopOnMatch: (ev.currentTarget as HTMLInputElement).checked }),
+        }),
+        h('span', { text: t('stopOnMatch') }),
       ]),
     ])
   })
 
-  return h('div', { class: 'pd-field pd-visual-rules' }, [
-    h('datalist', { id: datalistId }, dataKeys.map(k => h('option', { value: k }))),
-    h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' } }, [
-      h('label', { class: 'pd-label', text: tr(ctx, opts.titleKey ?? 'dynamicEditor.visualTitle') }),
-      h('button', {
-        type: 'button',
-        class: 'pd-button pd-rule-add',
-        style: { fontSize: '11px', padding: '2px 6px' },
-        text: tr(ctx, 'dynamicEditor.addRule'),
-        onClick: addRule,
-      }),
+  return h('div', { class: 'pd-field pd-visual-rules', dataset: { ruleScope: opts.scope } }, [
+    h('datalist', { id: datalistId }, fields.map(f => h('option', { value: f.key, label: f.label }))),
+    h('div', { class: 'pd-rule-line' }, [
+      h('span', { class: 'pd-label', text: tr(ctx, opts.titleKey ?? 'dynamicEditor.visualTitle') }),
+      button('pd-rule-add', t('addRule'), () => add(presets[presets.length - 1]!), t('addRule'), full),
     ]),
+    full ? h('span', { class: 'pd-hint', text: tr(ctx, 'dynamicEditor.limit', { n: MAX_RULES_PER_ELEMENT }) })
+      : h('select', {
+          class: 'pd-select pd-rule-preset', 'aria-label': t('quickAdd'),
+          onChange: (ev: Event) => {
+            const preset = presets.find(p => p.key === inputValue(ev))
+            if (preset) add(preset)
+          },
+        }, [
+          option('', t('quickAdd'), '', true),
+          ...presets.filter(p => p.key !== 'custom').map(p => option(p.key, t('preset.' + p.key), '')),
+        ]),
+    !fields.length ? h('span', { class: 'pd-hint', text: t('noFields') }) : '',
     ...cards,
   ])
 }

@@ -20,7 +20,7 @@ import {
   CELL_BORDER_APPLY_HINT_KEY, CELL_BORDER_APPLY_HINT_MULTI_KEY, CELL_BORDER_APPLY_HINT_MIXED_KEY,
 } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
-import { designRowContext, CELL_VISUAL_TARGET_PROPS, ROW_VISUAL_TARGET_PROPS, renderVisualRulesEditor } from './dynamic-editor'
+import { designRowContext, renderVisualRulesEditor } from './dynamic-editor'
 import type { El } from '../core/h'
 import type { DesignerStore } from '../core/store'
 import { colorTrigger, divider, fieldHelp, plainSelect, radioGroup, resetButton, stepper } from './controls'
@@ -190,15 +190,13 @@ export function tableRowGroup(ctx: ShellCtx, el: RuntimeElement): El {
             commit({ tableRows: rows })
           }, tr(ctx, 'tableProps.k452'))
         : '',
-      renderVisualRulesEditor(ctx, {
+      multi || row.type === 'grid' ? '' : renderVisualRulesEditor(ctx, {
         titleKey: 'dynamicEditor.rowRulesTitle',
-        targetProps: ROW_VISUAL_TARGET_PROPS,
+        scope: 'row', dataRow: row.type === 'data', values: row,
+        binding: row.cells.find(c => c.formatter?.startsWith('{'))?.formatter,
         rules: row.rules,
-        designData: designRowContext(el, sel?.r1 ?? 0, ctx.host.designData?.[0]),
-        onUpdateRules: next => {
-          row.rules = next
-          commit({ tableRows: rows })
-        },
+        designData: designRowContext(el, sel.r1, ctx.host.designData?.[0]),
+        onUpdateRules: rules => commit({ tableRows: rows.map(r => r === row ? { ...r, rules } : r) }),
       }),
     ].filter(Boolean) as El[]),
   ])
@@ -807,11 +805,11 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
       ]),
 
       // 单元格级可视化条件规则（如金额 < 0 标红 / 条件隐藏单元格内容）
-      renderVisualRulesEditor(ctx, {
+      gridCell ? '' : isMulti ? hint(tr(ctx, 'dynamicEditor.singleCell')) : renderVisualRulesEditor(ctx, {
         titleKey: 'dynamicEditor.cellRulesTitle',
-        targetProps: CELL_VISUAL_TARGET_PROPS,
-        rules: cell0.rules,
-        designData: designRowContext(el, sel?.r1 ?? 0, ctx.host.designData?.[0]),
+        scope: isTextCell ? 'cell' : 'mediaCell', dataRow: rows[main.r]?.type === 'data',
+        binding: cell0.formatter, values: cell0, rules: cell0.rules,
+        designData: designRowContext(el, main.r, ctx.host.designData?.[0]),
         onUpdateRules: next => write(c => { c.rules = next }),
       }),
     ]),

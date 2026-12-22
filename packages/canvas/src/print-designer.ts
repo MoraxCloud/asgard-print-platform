@@ -1300,6 +1300,21 @@ export class PrintDesignerElement extends HTMLElement {
     this.applyHostParts(shell)
     // 放在滚动恢复之后：focus({ preventScroll }) 不改变已回写的 scrollTop
     restoreFocus(shell, focus)
+    const reveal = this.state.revealRule
+    if (reveal) {
+      this.state.revealRule = undefined
+      const card = shell.querySelector<HTMLElement>(
+        `[data-rule-scope="${reveal.scope}"] [data-rule-index="${reveal.index}"]`,
+      )
+      const pane = card?.closest<HTMLElement>('.pd-tab-pane')
+      if (card && pane) {
+        // 只滚动属性台，避免嵌入宿主页面时带动整个窗口。
+        const box = card.getBoundingClientRect()
+        const view = pane.getBoundingClientRect()
+        if (box.top < view.top || box.height > view.height) pane.scrollTop += box.top - view.top
+        else if (box.bottom > view.bottom) pane.scrollTop += box.bottom - view.bottom
+      }
+    }
   }
 
   /**
