@@ -467,4 +467,25 @@ describe('主线数据源与嵌套元素的逻辑引擎回归', () => {
     expect(evaluateRuleCondition({ field: 'status', op: 'in', value: ['A', 'B'] }, { status: 'A' })).toBe(true)
     expect(evaluateRuleCondition({ field: 'status', op: 'notIn', value: ['A', 'B'] }, { status: 'A' })).toBe(false)
   })
+
+  it('BUG-04：extraAllowedKeys 与插件 optionMeta 取并集，且仍受安全黑名单拦截', () => {
+    const dispose = registerElementPlugin(defineElementPlugin({
+      id: 'test-union-plugin',
+      version: '1.0.0',
+      kinds: [{
+        type: 'unionChart',
+        label: '并集图表',
+        optionMeta: { chartTheme: { kind: 'text' } },
+      }],
+    }))
+    try {
+      const extra = new Set(['customFlag'])
+      expect(isValidDynamicTargetKey('chartTheme', 'unionChart', extra)).toBe(true)
+      expect(isValidDynamicTargetKey('customFlag', 'unionChart', extra)).toBe(true)
+      expect(isValidDynamicTargetKey('unknownKey', 'unionChart', extra)).toBe(false)
+      expect(isValidDynamicTargetKey('__proto__', 'unionChart', new Set(['__proto__']))).toBe(false)
+    } finally {
+      dispose()
+    }
+  })
 })

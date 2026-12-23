@@ -156,8 +156,8 @@ export function isValidDynamicTargetKey(
   }
 
   if (parts.length === 1) {
-    if (extraAllowedKeys) return extraAllowedKeys.has(key)
-    // 插件扩展元素通过 optionMeta 声明的属性自动允许动态控制
+    if (extraAllowedKeys?.has(key)) return true
+    // 插件扩展元素通过 optionMeta 声明的属性自动允许动态控制（与 extraAllowedKeys 取并集）
     if (elementType) {
       const plugin = getElementPlugin(elementType)
       if (plugin?.kind.optionMeta && Object.prototype.hasOwnProperty.call(plugin.kind.optionMeta, key)) {
