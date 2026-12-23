@@ -71,6 +71,14 @@ const ruleConditionLeafSchema = z.object({
   ),
   op: ruleOperatorSchema,
   value: z.unknown().optional(),
+}).superRefine((cond, ctx) => {
+  if ((cond.op === 'in' || cond.op === 'notIn') && !Array.isArray(cond.value)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['value'],
+      message: `条件运算符 ${cond.op} 的比较值必须是数组`,
+    })
+  }
 })
 
 function buildConditionSchema(depth: number): z.ZodTypeAny {

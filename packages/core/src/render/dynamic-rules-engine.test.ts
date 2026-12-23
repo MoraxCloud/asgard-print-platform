@@ -460,4 +460,11 @@ describe('主线数据源与嵌套元素的逻辑引擎回归', () => {
     expect(evaluateRuleCondition({ field: 'arr', op: 'eq', value: [1, 2] }, { arr: [1, 2] })).toBe(true)
     expect(evaluateRuleCondition({ field: 'arr', op: 'eq', value: { '0': 1 } }, { arr: [1] })).toBe(false)
   })
+
+  it('P1-4（BUG-02）：in/notIn 比较值非数组时明确报错，为数组时严格互补', () => {
+    expect(() => evaluateRuleCondition({ field: 'status', op: 'in', value: 'A,B' }, { status: 'A' })).toThrow(/数组/)
+    expect(() => evaluateRuleCondition({ field: 'status', op: 'notIn', value: 'A,B' }, { status: 'A' })).toThrow(/数组/)
+    expect(evaluateRuleCondition({ field: 'status', op: 'in', value: ['A', 'B'] }, { status: 'A' })).toBe(true)
+    expect(evaluateRuleCondition({ field: 'status', op: 'notIn', value: ['A', 'B'] }, { status: 'A' })).toBe(false)
+  })
 })

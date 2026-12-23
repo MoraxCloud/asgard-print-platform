@@ -417,8 +417,14 @@ export function evaluateRuleCondition(
     case 'gte': return Number(actual) >= Number(expected)
     case 'lt': return Number(actual) < Number(expected)
     case 'lte': return Number(actual) <= Number(expected)
-    case 'in': return Array.isArray(expected) && expected.includes(actual)
-    case 'notIn': return Array.isArray(expected) && !expected.includes(actual)
+    case 'in': {
+      if (!Array.isArray(expected)) throw new Error('条件运算符 in 的比较值必须是数组')
+      return expected.includes(actual)
+    }
+    case 'notIn': {
+      if (!Array.isArray(expected)) throw new Error('条件运算符 notIn 的比较值必须是数组')
+      return !expected.includes(actual)
+    }
     case 'contains': return actual != null && String(actual).includes(String(expected ?? ''))
     case 'startsWith': return actual != null && String(actual).startsWith(String(expected ?? ''))
     case 'endsWith': return actual != null && String(actual).endsWith(String(expected ?? ''))

@@ -98,4 +98,21 @@ describe('dynamic 契约与脚本移除', () => {
     }))
     expect(protoFieldRes.ok).toBe(false)
   })
+
+  it('P1-4（BUG-02）：in/notIn 的比较值非数组时契约拒绝，为数组时通过', () => {
+    const badIn = validateTemplateJson(template({
+      rules: [{ when: { field: 'status', op: 'in', value: 'A,B' }, set: { color: '#000' } }],
+    }))
+    expect(badIn.ok).toBe(false)
+
+    const badNotIn = validateTemplateJson(template({
+      rules: [{ when: { field: 'status', op: 'notIn', value: 'A,B' }, set: { color: '#000' } }],
+    }))
+    expect(badNotIn.ok).toBe(false)
+
+    const okIn = validateTemplateJson(template({
+      rules: [{ when: { field: 'status', op: 'in', value: ['A', 'B'] }, set: { color: '#000' } }],
+    }))
+    expect(okIn.ok).toBe(true)
+  })
 })
