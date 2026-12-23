@@ -1,0 +1,251 @@
+{
+  "unit": "mm",
+  "paperSize": "A5",
+  "orientation": "portrait",
+  "margins": { "top": 8, "right": 8, "bottom": 8, "left": 8 },
+  "header": {
+    "height": 14,
+    "elements": [
+      {
+        "id": "op-rp",
+        "type": "text",
+        "options": {
+          "left": 0,
+          "top": 0,
+          "width": 30,
+          "height": 12,
+          "formatter": "Rp",
+          "fontSize": 22,
+          "fontWeight": "bold",
+          "color": "#222222",
+          "verticalAlign": "middle"
+        },
+        "printElementType": { "type": "text", "title": "文本" }
+      }
+    ]
+  },
+  "footer": {
+    "height": 50,
+    "elements": [
+      {
+        "id": "op-footer-line-1",
+        "type": "hline",
+        "options": { "left": 0, "top": 0, "width": 132, "height": 1, "borderWidth": 0.75, "borderColor": "#333333" },
+        "printElementType": { "type": "hline", "title": "横线" }
+      },
+      {
+        "id": "op-doctor",
+        "type": "text",
+        "options": { "left": 0, "top": 2.5, "width": 44, "height": 7, "formatter": "医师：{doctor}", "fontSize": 9, "verticalAlign": "middle" },
+        "printElementType": { "type": "text", "title": "文本" }
+      },
+      {
+        "id": "op-code",
+        "type": "text",
+        "options": { "left": 44, "top": 2.5, "width": 44, "height": 7, "formatter": "编码：{prescNo}", "fontSize": 9, "verticalAlign": "middle" },
+        "printElementType": { "type": "text", "title": "文本" }
+      },
+      {
+        "id": "op-dispenser",
+        "type": "text",
+        "options": { "left": 88, "top": 2.5, "width": 44, "height": 7, "formatter": "调配药师/士：{dispenser}", "fontSize": 8.5, "verticalAlign": "middle" },
+        "printElementType": { "type": "text", "title": "文本" }
+      },
+      {
+        "id": "op-drug-amount",
+        "type": "text",
+        "options": { "left": 0, "top": 10.5, "width": 44, "height": 7, "formatter": "药品金额：{amount}", "fontSize": 9, "verticalAlign": "middle" },
+        "printElementType": { "type": "text", "title": "文本" }
+      },
+      {
+        "id": "op-paid-amount",
+        "type": "text",
+        "options": { "left": 44, "top": 10.5, "width": 44, "height": 7, "formatter": "实收金额：{paidAmount}", "fontSize": 9, "verticalAlign": "middle" },
+        "printElementType": { "type": "text", "title": "文本" }
+      },
+      {
+        "id": "op-reviewer",
+        "type": "text",
+        "options": { "left": 88, "top": 10.5, "width": 44, "height": 7, "formatter": "审核药师：{reviewer}", "fontSize": 8.5, "verticalAlign": "middle" },
+        "printElementType": { "type": "text", "title": "文本" }
+      },
+      {
+        "id": "op-pharmacy",
+        "type": "text",
+        "options": { "left": 0, "top": 18.5, "width": 44, "height": 7, "formatter": "执行药房：{pharmacy}", "fontSize": 9, "verticalAlign": "middle" },
+        "printElementType": { "type": "text", "title": "文本" }
+      },
+      {
+        "id": "op-cashier",
+        "type": "text",
+        "options": { "left": 44, "top": 18.5, "width": 44, "height": 7, "formatter": "收款员：{cashier}", "fontSize": 9, "verticalAlign": "middle" },
+        "printElementType": { "type": "text", "title": "文本" }
+      },
+      {
+        "id": "op-checker",
+        "type": "text",
+        "options": { "left": 88, "top": 18.5, "width": 44, "height": 7, "formatter": "核对、发药药师：{checker}", "fontSize": 8.5, "verticalAlign": "middle" },
+        "printElementType": { "type": "text", "title": "文本" }
+      },
+      {
+        "id": "op-footer-line-2",
+        "type": "hline",
+        "options": { "left": 0, "top": 27, "width": 132, "height": 1, "borderWidth": 0.75, "borderColor": "#333333" },
+        "printElementType": { "type": "hline", "title": "横线" }
+      },
+      {
+        "id": "op-note-1",
+        "type": "text",
+        "options": {
+          "left": 0,
+          "top": 29.5,
+          "width": 132,
+          "height": 6,
+          "formatter": "根据《处方管理办法》，本处方开具当日有效。　{printTime}第1次打印",
+          "fontSize": 8.5,
+          "verticalAlign": "middle"
+        },
+        "printElementType": { "type": "text", "title": "文本" }
+      },
+      {
+        "id": "op-note-2",
+        "type": "text",
+        "options": {
+          "left": 0,
+          "top": 36,
+          "width": 132,
+          "height": 6,
+          "formatter": "说明：本处方尚未扣费，请到收费处缴费，并盖章后再取药。",
+          "fontSize": 8.5,
+          "verticalAlign": "middle"
+        },
+        "printElementType": { "type": "text", "title": "文本" }
+      },
+      {
+        "id": "op-note-3",
+        "type": "text",
+        "options": { "left": 0, "top": 42.5, "width": 132, "height": 6, "formatter": "{notice}", "fontSize": 8.5, "verticalAlign": "middle" },
+        "printElementType": { "type": "text", "title": "文本" }
+      }
+    ]
+  },
+  "watermark": {},
+  "elements": [
+    {
+      "id": "op-drugs-table",
+      "type": "table",
+      "options": {
+        "left": 0,
+        "top": 0,
+        "width": 132,
+        "height": 16,
+        "tableMode": "dynamic",
+        "tableDefaultFontSize": 10.5,
+        "tableDefaultColor": "#222222",
+        "tableDefaultPadding": 0,
+        "tableDefaultBorders": {
+          "top": { "width": 0, "style": "none", "color": "#000000" },
+          "right": { "width": 0, "style": "none", "color": "#000000" },
+          "bottom": { "width": 0, "style": "none", "color": "#000000" },
+          "left": { "width": 0, "style": "none", "color": "#000000" }
+        },
+        "tablePagination": { "enabled": true },
+        "tableColWidths": [86, 46],
+        "tableRows": [
+          {
+            "id": "op-drug-row",
+            "type": "data",
+            "height": 16,
+            "cells": [
+              {
+                "id": "op-drug-main",
+                "children": [
+                  {
+                    "id": "op-drug-name",
+                    "type": "text",
+                    "options": {
+                      "left": 0,
+                      "top": 0,
+                      "width": 86,
+                      "height": 7,
+                      "formatter": "{no}. {name}",
+                      "fontSize": 11,
+                      "color": "#222222",
+                      "verticalAlign": "middle"
+                    },
+                    "printElementType": { "type": "text", "title": "文本" }
+                  },
+                  {
+                    "id": "op-drug-usage",
+                    "type": "text",
+                    "options": {
+                      "left": 8,
+                      "top": 7.5,
+                      "width": 78,
+                      "height": 6.5,
+                      "formatter": "用法：{dose}　{route}　{freq}",
+                      "fontSize": 10,
+                      "color": "#333333",
+                      "verticalAlign": "middle"
+                    },
+                    "printElementType": { "type": "text", "title": "文本" }
+                  }
+                ]
+              },
+              {
+                "id": "op-drug-pack",
+                "children": [
+                  {
+                    "id": "op-drug-pack-text",
+                    "type": "text",
+                    "options": {
+                      "left": 0,
+                      "top": 0,
+                      "width": 46,
+                      "height": 7,
+                      "formatter": "{pack}",
+                      "fontSize": 10,
+                      "color": "#333333",
+                      "textAlign": "right",
+                      "verticalAlign": "middle"
+                    },
+                    "printElementType": { "type": "text", "title": "文本" }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "printElementType": { "type": "table", "title": "表格" }
+    },
+    {
+      "id": "op-blank-label",
+      "type": "text",
+      "options": {
+        "left": 0,
+        "top": 20,
+        "width": 40,
+        "height": 7,
+        "formatter": "以下为空白",
+        "fontSize": 10.5,
+        "verticalAlign": "middle"
+      },
+      "printElementType": { "type": "text", "title": "文本" }
+    },
+    {
+      "id": "op-slash",
+      "type": "hline",
+      "options": {
+        "left": 25,
+        "top": 35,
+        "width": 108,
+        "height": 1,
+        "rotate": 340,
+        "borderWidth": 0.75,
+        "borderColor": "#333333"
+      },
+      "printElementType": { "type": "hline", "title": "横线" }
+    }
+  ]
+}
