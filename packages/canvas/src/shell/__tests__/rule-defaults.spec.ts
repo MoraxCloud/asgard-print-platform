@@ -156,4 +156,12 @@ describe('逻辑引擎场景与默认值', () => {
     store.undo()
     expect(store.elements[0].options.tableRows?.[0].rules).toBeUndefined()
   })
+
+  it('R4-BUG-01：表格作用域「自定义」预设默认保持可见，不隐式隐藏整表', () => {
+    const presets = rulePresets({ scope: 'table', designData: data }, ruleFields({ scope: 'table', designData: data }))
+    const custom = presets.find(p => p.key === 'custom')
+    expect(custom).toBeDefined()
+    expect(custom!.set.visible).not.toBe(false)
+    expect(custom!.set).toEqual({ visible: true })
+  })
 })

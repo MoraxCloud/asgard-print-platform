@@ -1537,3 +1537,44 @@ describe('分页安全设计余量 safetyMargin', () => {
     expect(DEFAULT_SAFETY_MARGIN).toBe(2)
   })
 })
+
+describe('P0-1（R3-BUG-01）：表格缺少 measuredRowHeights 时按设计行高兜底，不静默消失', () => {
+  it('measured 仅提供 measuredHeight、缺省 measuredRowHeights 时仍按行设计高度正常切片输出', () => {
+    const renderRows = [
+      { type: 'header', height: 10, cells: [{ content: '名称', rowspan: 1, colspan: 1, merged: false }] },
+      { type: 'data', height: 12, cells: [{ content: 'A', rowspan: 1, colspan: 1, merged: false }] },
+      { type: 'data', height: 12, cells: [{ content: 'B', rowspan: 1, colspan: 1, merged: false }] },
+    ]
+    const table = {
+      id: 'tbl-missing-heights', type: 'table',
+      options: { left: 10, top: 10, width: 100, _renderRows: renderRows, _repeatHeaderCount: 1 },
+      tablePagination: { enabled: true },
+    }
+    const m = new Map<string, MeasuredElement>([
+      ['tbl-missing-heights', { id: 'tbl-missing-heights', measuredHeight: 34 }],
+    ])
+    const pages = paginate(makeTemplate(table as any), m)
+    const slices = pages.flatMap(p => p.sections).filter(s => s.type === 'table-slice')
+    expect(slices).toHaveLength(1)
+    expect(slices[0]).toMatchObject({ elementId: 'tbl-missing-heights', startRow: 0, endRow: 3 })
+  })
+
+  it('measuredRowHeights 长度短于 _renderRows 时剩余行按设计高度兜底且可正常跨页', () => {
+    const renderRows = Array.from({ length: 30 }, (_, r) => ({
+      type: r === 0 ? 'header' : 'data', height: 12,
+      cells: [{ content: `R${r}`, rowspan: 1, colspan: 1, merged: false }],
+    }))
+    const table = {
+      id: 'tbl-short-heights', type: 'table',
+      options: { left: 10, top: 10, width: 100, _renderRows: renderRows, _repeatHeaderCount: 1 },
+      tablePagination: { enabled: true },
+    }
+    const m = new Map<string, MeasuredElement>([
+      ['tbl-short-heights', { id: 'tbl-short-heights', measuredHeight: 360, measuredRowHeights: [12, 12] }],
+    ])
+    const pages = paginate(makeTemplate(table as any), m)
+    const slices = pages.flatMap(p => p.sections).filter(s => s.type === 'table-slice')
+    expect(pages.length).toBeGreaterThanOrEqual(2)
+    expect((slices[slices.length - 1] as { endRow: number }).endRow).toBe(30)
+  })
+})

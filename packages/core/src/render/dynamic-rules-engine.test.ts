@@ -9,7 +9,10 @@ import {
   assertSafeExpressionDepth,
   evaluateDynamicRules,
   evaluateRuleCondition,
+  evaluateScopedDynamicPatches,
+  expressionReferencesPageNumbers,
   isValidDynamicTargetKey,
+  resolveElementLogic,
   resolvePrintOnVisibility,
   type DynamicRule,
 } from './dynamic-rules.js'
@@ -423,5 +426,123 @@ describe('主线数据源与嵌套元素的逻辑引擎回归', () => {
     expect(() => assertDynamicOptionValue('borders', { top: { color: 'red;display:none' } })).toThrow()
     expect(() => assertDynamicOptionValue('src', 'data:text/html,invalid')).toThrow()
     expect(() => applyDynamicPatchValue({}, '__proto__', {})).toThrow()
+  })
+
+  it('P0-2（BUG-03）：表格行/格 visible 统一走值校验，非法字符串 no 报错拒绝，true/false 字符串按布尔归一', () => {
+    const allowed = new Set(['visible', 'color'])
+    const dynErrors: string[] = []
+    const dynPatch = evaluateScopedDynamicPatches({ visible: "'no'" }, undefined, allowed, false, {}, m => dynErrors.push(m))
+    expect(dynPatch.visible).toBeUndefined()
+    expect(dynErrors.some(e => e.includes('visible'))).toBe(true)
+
+    const ruleErrors: string[] = []
+    const rulePatch = evaluateScopedDynamicPatches(
+      undefined,
+      [{ when: 'true', set: { visible: 'no' } }],
+      allowed, false, {}, m => ruleErrors.push(m),
+    )
+    expect(rulePatch.visible).toBeUndefined()
+    expect(ruleErrors.some(e => e.includes('visible'))).toBe(true)
+
+    const normErrors: string[] = []
+    const falsePatch = evaluateScopedDynamicPatches({ visible: "'false'" }, undefined, allowed, false, {}, m => normErrors.push(m))
+    const truePatch = evaluateScopedDynamicPatches(undefined, [{ when: 'true', set: { visible: 'true' } }], allowed, false, {}, m => normErrors.push(m))
+    expect(falsePatch.visible).toBe(false)
+    expect(truePatch.visible).toBe(true)
+    expect(normErrors).toHaveLength(0)
+  })
+
+  it('P0-3（BUG-01）：对象与数组采用结构比较，neq 与 eq 严格互补', () => {
+    expect(evaluateRuleCondition({ field: 'obj', op: 'eq', value: { b: 2 } }, { obj: { a: 1 } })).toBe(false)
+    expect(evaluateRuleCondition({ field: 'obj', op: 'neq', value: { b: 2 } }, { obj: { a: 1 } })).toBe(true)
+    expect(evaluateRuleCondition({ field: 'obj', op: 'eq', value: { b: 2, a: 1 } }, { obj: { a: 1, b: 2 } })).toBe(true)
+
+    expect(evaluateRuleCondition({ field: 'arr', op: 'eq', value: ['1', '2'] }, { arr: [1, 2] })).toBe(false)
+    expect(evaluateRuleCondition({ field: 'arr', op: 'neq', value: ['1', '2'] }, { arr: [1, 2] })).toBe(true)
+    expect(evaluateRuleCondition({ field: 'arr', op: 'eq', value: [1, 2] }, { arr: [1, 2] })).toBe(true)
+    expect(evaluateRuleCondition({ field: 'arr', op: 'eq', value: { '0': 1 } }, { arr: [1] })).toBe(false)
+  })
+
+  it('P1-4（BUG-02）：in/notIn 比较值非数组时明确报错，为数组时严格互补', () => {
+    expect(() => evaluateRuleCondition({ field: 'status', op: 'in', value: 'A,B' }, { status: 'A' })).toThrow(/数组/)
+    expect(() => evaluateRuleCondition({ field: 'status', op: 'notIn', value: 'A,B' }, { status: 'A' })).toThrow(/数组/)
+    expect(evaluateRuleCondition({ field: 'status', op: 'in', value: ['A', 'B'] }, { status: 'A' })).toBe(true)
+    expect(evaluateRuleCondition({ field: 'status', op: 'notIn', value: ['A', 'B'] }, { status: 'A' })).toBe(false)
+  })
+
+  it('BUG-04：extraAllowedKeys 与插件 optionMeta 取并集，且仍受安全黑名单拦截', () => {
+    const dispose = registerElementPlugin(defineElementPlugin({
+      id: 'test-union-plugin',
+      version: '1.0.0',
+      kinds: [{
+        type: 'unionChart',
+        label: '并集图表',
+        optionMeta: { chartTheme: { kind: 'text' } },
+      }],
+    }))
+    try {
+      const extra = new Set(['customFlag'])
+      expect(isValidDynamicTargetKey('chartTheme', 'unionChart', extra)).toBe(true)
+      expect(isValidDynamicTargetKey('customFlag', 'unionChart', extra)).toBe(true)
+      expect(isValidDynamicTargetKey('unknownKey', 'unionChart', extra)).toBe(false)
+      expect(isValidDynamicTargetKey('__proto__', 'unionChart', new Set(['__proto__']))).toBe(false)
+    } finally {
+      dispose()
+    }
+  })
+
+  it('BUG-05：计算下标 a[i] 正确求值，同时拦截原型链键与继承方法泄漏', () => {
+    expect(safeEval('a[i]', { a: { i: 1, x: 2 }, i: 'x' })).toBe(2)
+    expect(safeEval('arr[idx + 1]', { arr: ['zero', 'one', 'two'], idx: 1 })).toBe('two')
+    expect(expressionReferencesPageNumbers('labels[pageIndex]')).toBe(true)
+    // 动态原型链攻击必须被显式拦截抛错
+    expect(() => safeEval('a[k]', { a: { x: 1 }, k: '__proto__' })).toThrow(/禁止访问属性/)
+    expect(() => safeEval("a['__pro' + 'to__']", { a: { x: 1 } })).toThrow(/禁止访问属性/)
+    expect(() => safeEval('a[k]', { a: { x: 1 }, k: 'constructor' })).toThrow(/禁止访问属性/)
+    // 禁止通过计算下标泄漏 Object.prototype 继承属性
+    expect(safeEval('a[k]', { a: { x: 1 }, k: 'toString' })).toBeUndefined()
+  })
+
+  it('P1/P2：诊断带规则定位、非法 when 友好报错、contains 缺省为 false、页码规则单键隔离、var(--brand) 与数字 fontWeight 放行、错误脱敏', () => {
+    // 非法 when 友好中文错误，不抛原始 TypeError
+    expect(() => evaluateRuleCondition(123 as any, {})).toThrow(/非法规则条件/)
+    expect(() => evaluateRuleCondition(null as any, {})).toThrow(/非法规则条件/)
+
+    // 规则报错包含 ruleId/序号与键名
+    const errRes = evaluateDynamicRules([
+      { id: 'r-bad', when: null as any, set: { color: '#000' } },
+      { when: 'true', set: { color: '=1 +' } },
+    ], {})
+    expect(errRes.errors[0]).toContain('规则[r-bad]')
+    expect(errRes.errors[1]).toContain('规则#2.color')
+
+    // contains / startsWith / endsWith 缺省或空比较值返回 false（不恒真）
+    expect(evaluateRuleCondition({ field: 'name', op: 'contains', value: undefined }, { name: 'abc' })).toBe(false)
+    expect(evaluateRuleCondition({ field: 'name', op: 'startsWith', value: '' }, { name: 'abc' })).toBe(false)
+    expect(evaluateRuleCondition({ field: 'name', op: 'endsWith' }, { name: 'abc' })).toBe(false)
+    expect(evaluateRuleCondition({ field: 'name', op: 'contains', value: 'b' }, { name: 'abc' })).toBe(true)
+
+    // 页码阶段规则单键隔离：一个非法几何键不影响同规则合法视觉键
+    const logicRes = resolveElementLogic(
+      { rules: [{ id: 'pg1', when: 'pageIndex === totalPages', set: { left: 20, color: '#dc2626' } }] },
+      'text',
+      {},
+      false,
+    )
+    expect(logicRes.errors.some(e => e.includes('规则[pg1].left'))).toBe(true)
+    expect((logicRes.options as any)._postLayoutRules).toHaveLength(1)
+    expect((logicRes.options as any)._postLayoutRules[0].set).toEqual({ color: '#dc2626' })
+
+    // 样式兼容：var(--brand) 与数字 fontWeight 700 放行，越界数字与不安全颜色仍拦截且不回显危险原值
+    expect(() => assertDynamicOptionValue('color', 'var(--brand-primary)')).not.toThrow()
+    expect(() => assertDynamicOptionValue('fontWeight', 700)).not.toThrow()
+    expect(() => assertDynamicOptionValue('fontWeight', 50)).toThrow(/下限/)
+    try {
+      assertDynamicOptionValue('color', 'red;url(javascript:alert(1))')
+      expect.unreachable('应拦截不安全颜色')
+    } catch (e: any) {
+      expect(e.message).toContain('不安全的颜色值：color')
+      expect(e.message).not.toContain('javascript:')
+    }
   })
 })

@@ -162,7 +162,7 @@ export function rulePresets(context: RuleContext, fields: RuleField[]): RulePres
   const flag = business.find(f => f.kind === 'boolean')
   const status = business.find(f => /(^|\.)(status|state|状态)$/i.test(f.key))
   const emphasis = supports('backgroundColor') ? { backgroundColor: '#fef3c7' }
-    : supports('opacity') ? { opacity: 0.5 } : { visible: false }
+    : supports('opacity') ? { opacity: 0.5 } : { visible: true }
   if (context.scope === 'row' && context.dataRow) {
     presets.push({ key: 'stripe', when: '$rowIndex % 2 === 1', set: { backgroundColor: '#f1f5f9' } })
     presets.push({ key: 'last', when: { field: '$isLast', op: 'eq', value: true }, set: { fontWeight: 'bold' } })

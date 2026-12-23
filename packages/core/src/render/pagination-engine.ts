@@ -1143,7 +1143,18 @@ export function paginate(
   ): number {
     const opts = el.options ?? {}
     const renderRows: any[] = opts._renderRows ?? []
-    const rowHeights = measured.get(el.id)?.measuredRowHeights ?? []
+    const rawRowHeights = measured.get(el.id)?.measuredRowHeights
+    const fallbackRowH = typeof opts.rowHeight === 'number' && Number.isFinite(opts.rowHeight) && opts.rowHeight > 0
+      ? opts.rowHeight
+      : 8
+    // 缺省或短于 _renderRows 的行高按设计行高兜底（mm），避免整表静默丢行
+    const rowHeights = renderRows.map((row, i) => {
+      const h = rawRowHeights?.[i]
+      if (typeof h === 'number' && Number.isFinite(h) && h >= 0) return h
+      return typeof row?.height === 'number' && Number.isFinite(row.height) && row.height > 0
+        ? row.height
+        : fallbackRowH
+    })
 
     // 小计行 / 汇总行不参与普通行切片：抽离高度，渲染时按页尾/表尾注入。
     // 仅 dynamic 模式（存在 _subtotalTemplates/_summaryRows）抽离；static（废弃）模式

@@ -1,11 +1,16 @@
 import { z } from 'zod'
 import type { BuiltinElementType } from '@worm-print-platform/core/designer'
-import { gridError, type GridOptions } from '@worm-print-platform/core/designer'
+import {
+  assertDynamicOptionValue,
+  gridError,
+  isDynamicOptionKey,
+  MAX_CONDITION_DEPTH,
+  MAX_RULES_PER_ELEMENT,
+  type GridOptions,
+} from '@worm-print-platform/core/designer'
 import { OPTION_META, OPTION_KEYS } from '../option-meta.js'
 import type { OptionMeta } from '../units.js'
 
-const MAX_RULES_PER_ELEMENT = 50
-const MAX_CONDITION_DEPTH = 5
 const DYNAMIC_STRUCTURAL_BLACKLIST = new Set([
   'id', 'type', 'printElementType', 'locked', 'dynamic', 'rules', 'script',
   'tableRows', 'tableColWidths', 'dataSource', 'fields', 'rowStyler', 'styler',
@@ -71,6 +76,14 @@ const ruleConditionLeafSchema = z.object({
   ),
   op: ruleOperatorSchema,
   value: z.unknown().optional(),
+}).superRefine((cond, ctx) => {
+  if ((cond.op === 'in' || cond.op === 'notIn') && !Array.isArray(cond.value)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['value'],
+      message: `条件运算符 ${cond.op} 的比较值必须是数组`,
+    })
+  }
 })
 
 function buildConditionSchema(depth: number): z.ZodTypeAny {
@@ -91,13 +104,32 @@ function buildConditionSchema(depth: number): z.ZodTypeAny {
 const ruleConditionSchema = buildConditionSchema(1)
 
 const safeDynamicSetSchema = z.record(z.string(), z.unknown()).superRefine((record, ctx) => {
-  for (const key of Object.keys(record)) {
+  for (const [key, rawVal] of Object.entries(record)) {
     if (!isSafeStaticDynamicKey(key)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: [key],
         message: `不支持的动态目标属性：${key}`,
       })
+      continue
+    }
+    // 表达式（以 '=' 开头）推迟到运行期求值后再校验；字面量内置键在契约层前置校验类型与范围
+    if (typeof rawVal === 'string' && rawVal.startsWith('=')) continue
+    const isKnownBuiltinTarget = isDynamicOptionKey(key)
+      || key.startsWith('borders.')
+      || key.startsWith('tableDefaultBorders.')
+      || key.startsWith('pagination.')
+      || key.startsWith('tablePagination.')
+    if (isKnownBuiltinTarget) {
+      try {
+        assertDynamicOptionValue(key, rawVal)
+      } catch (err) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: err instanceof Error ? err.message : String(err),
+        })
+      }
     }
   }
 })

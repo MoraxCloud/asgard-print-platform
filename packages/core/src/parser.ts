@@ -189,11 +189,19 @@ class Parser {
             property: index.value,
             computed: false,
           }
+        } else if (index.type === 'num') {
+          node = {
+            type: 'member',
+            object: node,
+            property: String(index.value),
+            computed: true,
+          }
         } else {
           node = {
             type: 'member',
             object: node,
-            property: (index as any).name ?? String((index as any).value),
+            property: '',
+            propertyExpr: index,
             computed: true,
           }
         }

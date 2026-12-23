@@ -41,7 +41,7 @@ const STRUCTURAL_BLACKLIST = new Set([
 const optionKinds: Record<string, readonly string[]> = {
   left: ['number'], top: ['number'], width: ['number'], height: ['number'],
   marginTop: ['number'], marginRight: ['number'], marginBottom: ['number'], marginLeft: ['number'],
-  visible: ['boolean'], fontSize: ['number'], fontFamily: ['string'], fontWeight: ['string'],
+  visible: ['boolean'], fontSize: ['number'], fontFamily: ['string'], fontWeight: ['string', 'number'],
   fontStyle: ['string'], color: ['string'], backgroundColor: ['string'],
   opacity: ['number'], borderRadius: ['number'], printOn: ['string'],
   textAlign: ['string'], verticalAlign: ['string'],
@@ -77,11 +77,11 @@ const optionEnums: Record<string, readonly string[]> = {
 const optionRanges: Record<string, { min?: number; max?: number }> = {
   width: { min: 0 }, height: { min: 0 }, fitScale: { min: 100, max: 400 },
   rotate: { min: 0, max: 360 }, printerDpi: { min: 1 },
-  opacity: { min: 0, max: 1 }, borderRadius: { min: 0 },
+  opacity: { min: 0, max: 1 }, borderRadius: { min: 0 }, fontWeight: { min: 100, max: 900 },
 }
 
 const COLOR_KEYS = new Set(['color', 'backgroundColor', 'borderColor', 'tableDefaultColor'])
-const SAFE_COLOR_RE = /^(#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla)\(\s*[\d.\s,%\/+-]+\s*\)|[a-zA-Z]{2,32})$/
+const SAFE_COLOR_RE = /^(#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla)\(\s*[\d.\s,%\/+-]+\s*\)|var\(--[a-zA-Z0-9_-]+\)|[a-zA-Z]{2,32})$/
 const UNSAFE_CSS_RE = /[;{}]|url\s*\(|expression\s*\(|javascript\s*:/i
 const UNSAFE_URL_RE = /^(?:javascript:|vbscript:|data:(?!image\/))/i
 
@@ -115,7 +115,7 @@ export function assertSafeCssColor(key: string, value: string): void {
   const trimmed = value.trim()
   if (!trimmed) return
   if (UNSAFE_CSS_RE.test(trimmed) || !SAFE_COLOR_RE.test(trimmed)) {
-    throw new Error(`不安全的颜色值：${key}=${trimmed}`)
+    throw new Error(`不安全的颜色值：${key}`)
   }
 }
 
@@ -156,8 +156,8 @@ export function isValidDynamicTargetKey(
   }
 
   if (parts.length === 1) {
-    if (extraAllowedKeys) return extraAllowedKeys.has(key)
-    // 插件扩展元素通过 optionMeta 声明的属性自动允许动态控制
+    if (extraAllowedKeys?.has(key)) return true
+    // 插件扩展元素通过 optionMeta 声明的属性自动允许动态控制（与 extraAllowedKeys 取并集）
     if (elementType) {
       const plugin = getElementPlugin(elementType)
       if (plugin?.kind.optionMeta && Object.prototype.hasOwnProperty.call(plugin.kind.optionMeta, key)) {
@@ -273,7 +273,7 @@ export function getExpressionAstDepth(expression: string): number {
       case 'binary': return 1 + Math.max(depth(node.left), depth(node.right))
       case 'unary': return 1 + depth(node.arg)
       case 'ternary': return 1 + Math.max(depth(node.cond), depth(node.consequent), depth(node.alternate))
-      case 'member': return 1 + depth(node.object)
+      case 'member': return 1 + Math.max(depth(node.object), node.propertyExpr ? depth(node.propertyExpr) : 0)
       case 'call': return 1 + Math.max(depth(node.callee), ...node.args.map(depth), 0)
       case 'array': return 1 + Math.max(...node.elements.map(depth), 0)
       case 'object': return 1 + Math.max(...node.properties.map(p => depth(p.value)), 0)
@@ -303,7 +303,7 @@ export function expressionReferencesPageNumbers(expression: string): boolean {
       case 'binary': return visit(node.left) || visit(node.right)
       case 'unary': return visit(node.arg)
       case 'ternary': return visit(node.cond) || visit(node.consequent) || visit(node.alternate)
-      case 'member': return visit(node.object)
+      case 'member': return visit(node.object) || (node.propertyExpr ? visit(node.propertyExpr) : false)
       case 'call': return visit(node.callee) || node.args.some(visit)
       case 'array': return node.elements.some(visit)
       case 'object': return node.properties.some(property => visit(property.value))
@@ -357,12 +357,29 @@ export function resolvePrintOnVisibility(
   }
 }
 
-/** 统一的宽松等值比较（含 NaN === NaN 与 -0 === +0），保证 eq 与 neq 严格互补 */
-function looseEquals(a: unknown, b: unknown): boolean {
+const MAX_EQUALS_DEPTH = 16
+
+/** 统一的值等值比较（含 NaN === NaN、-0 === +0 及对象/数组结构比较），保证 eq 与 neq 严格互补 */
+function looseEquals(a: unknown, b: unknown, depth = 0): boolean {
   if (a === b || Object.is(a, b)) return true
   if (a == null || b == null) return false
   if (typeof a !== typeof b) return false
-  return String(a) === String(b)
+  if (typeof a !== 'object') return false
+  if (depth > MAX_EQUALS_DEPTH) return false
+  if (a instanceof Date || b instanceof Date) {
+    return a instanceof Date && b instanceof Date && Object.is(a.getTime(), b.getTime())
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
+    return a.every((item, idx) => looseEquals(item, b[idx], depth + 1))
+  }
+  const keysA = Object.keys(a as Record<string, unknown>)
+  const keysB = Object.keys(b as Record<string, unknown>)
+  if (keysA.length !== keysB.length) return false
+  return keysA.every(
+    k => Object.prototype.hasOwnProperty.call(b, k)
+      && looseEquals((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], depth + 1),
+  )
 }
 
 /** 求值单条规则条件（支持结构化条件树或纯 AST 表达式，零 JS eval） */
@@ -377,6 +394,9 @@ export function evaluateRuleCondition(
   if (typeof cond === 'string') {
     assertSafeExpressionDepth(cond)
     return Boolean(safeEval(cond, data))
+  }
+  if (!cond || typeof cond !== 'object' || Array.isArray(cond)) {
+    throw new Error('非法规则条件：when 必须是表达式字符串或条件对象')
   }
   if ('logic' in cond) {
     const matched = cond.logic === 'or'
@@ -400,11 +420,17 @@ export function evaluateRuleCondition(
     case 'gte': return Number(actual) >= Number(expected)
     case 'lt': return Number(actual) < Number(expected)
     case 'lte': return Number(actual) <= Number(expected)
-    case 'in': return Array.isArray(expected) && expected.includes(actual)
-    case 'notIn': return Array.isArray(expected) && !expected.includes(actual)
-    case 'contains': return actual != null && String(actual).includes(String(expected ?? ''))
-    case 'startsWith': return actual != null && String(actual).startsWith(String(expected ?? ''))
-    case 'endsWith': return actual != null && String(actual).endsWith(String(expected ?? ''))
+    case 'in': {
+      if (!Array.isArray(expected)) throw new Error('条件运算符 in 的比较值必须是数组')
+      return expected.includes(actual)
+    }
+    case 'notIn': {
+      if (!Array.isArray(expected)) throw new Error('条件运算符 notIn 的比较值必须是数组')
+      return !expected.includes(actual)
+    }
+    case 'contains': return actual != null && expected != null && String(expected) !== '' && String(actual).includes(String(expected))
+    case 'startsWith': return actual != null && expected != null && String(expected) !== '' && String(actual).startsWith(String(expected))
+    case 'endsWith': return actual != null && expected != null && String(expected) !== '' && String(actual).endsWith(String(expected))
     case 'empty': return actual == null || actual === '' || (Array.isArray(actual) && actual.length === 0)
     case 'notEmpty': return actual != null && actual !== '' && !(Array.isArray(actual) && actual.length === 0)
     default:
@@ -437,8 +463,11 @@ export function evaluateDynamicRules(
     errors.push(`单元素规则数量超限（${rules.length} > ${MAX_RULES_PER_ELEMENT}）`)
     return { patches, errors }
   }
-  for (const rule of rules) {
+  for (let i = 0; i < rules.length; i++) {
+    const rule = rules[i]
+    const tag = rule && typeof rule === 'object' && rule.id ? `规则[${rule.id}]` : `规则#${i + 1}`
     try {
+      if (!rule || typeof rule !== 'object') throw new Error('规则必须为对象')
       if (rule.enabled === false) continue
       const matched = evaluateRuleCondition(rule.when, data)
       if (!matched) continue
@@ -447,15 +476,24 @@ export function evaluateDynamicRules(
           const resolved = resolveRuleSetValue(rawVal, data)
           patches.push({ key, value: resolved, ruleId: rule.id })
         } catch (err) {
-          errors.push(err instanceof Error ? err.message : String(err))
+          errors.push(`${tag}.${key}: ${err instanceof Error ? err.message : String(err)}`)
         }
       }
       if (rule.stopOnMatch) break
     } catch (err) {
-      errors.push(err instanceof Error ? err.message : String(err))
+      errors.push(`${tag}: ${err instanceof Error ? err.message : String(err)}`)
     }
   }
   return { patches, errors }
+}
+
+function normalizeScopedPatchValue(key: string, value: unknown): unknown {
+  if (key === 'visible' && typeof value === 'string') {
+    const lower = value.trim().toLowerCase()
+    if (lower === 'true') return true
+    if (lower === 'false') return false
+  }
+  return value
 }
 
 /**
@@ -484,8 +522,8 @@ export function evaluateScopedDynamicPatches(
       }
       try {
         assertSafeExpressionDepth(expr)
-        const val = safeEval(expr, ctx)
-        if (k !== 'visible') assertDynamicOptionValue(k, val)
+        const val = normalizeScopedPatchValue(k, safeEval(expr, ctx))
+        assertDynamicOptionValue(k, val)
         applyDynamicPatchValue(patch, k, val)
       } catch (err) {
         onError?.(err instanceof Error ? err.message : String(err))
@@ -501,8 +539,9 @@ export function evaluateScopedDynamicPatches(
         continue
       }
       try {
-        if (item.key !== 'visible') assertDynamicOptionValue(item.key, item.value)
-        applyDynamicPatchValue(patch, item.key, item.value)
+        const val = normalizeScopedPatchValue(item.key, item.value)
+        assertDynamicOptionValue(item.key, val)
+        applyDynamicPatchValue(patch, item.key, val)
       } catch (err) {
         onError?.(err instanceof Error ? err.message : String(err))
       }
@@ -550,20 +589,29 @@ export function resolveElementLogic<T extends object>(
     } catch (e) { report(e) }
   }
   if (rules.length > MAX_RULES_PER_ELEMENT) errors.push('单元素规则数量超限')
-  else for (const rule of rules) {
+  else for (let i = 0; i < rules.length; i++) {
+    const rule = rules[i]
+    const tag = rule && typeof rule === 'object' && rule.id ? `规则[${rule.id}]` : `规则#${i + 1}`
     try {
+      if (!rule || typeof rule !== 'object') throw new Error('规则必须为对象')
       if (rule.enabled === false) continue
       if (ruleReferencesPageNumbers(rule)) {
-        for (const key of Object.keys(rule.set)) check(key, true)
-        pageRules.push(rule)
+        const safeSet: Record<string, unknown> = {}
+        for (const [key, raw] of Object.entries(rule.set ?? {})) {
+          try {
+            check(key, true)
+            safeSet[key] = raw
+          } catch (e) { errors.push(`${tag}.${key}: ${e instanceof Error ? e.message : String(e)}`) }
+        }
+        if (Object.keys(safeSet).length > 0) pageRules.push({ ...rule, set: safeSet })
         continue
       }
       if (!evaluateRuleCondition(rule.when, data)) continue
-      for (const [key, raw] of Object.entries(rule.set)) {
-        try { write(key, resolveRuleSetValue(raw, data)) } catch (e) { report(e) }
+      for (const [key, raw] of Object.entries(rule.set ?? {})) {
+        try { write(key, resolveRuleSetValue(raw, data)) } catch (e) { errors.push(`${tag}.${key}: ${e instanceof Error ? e.message : String(e)}`) }
       }
       if (rule.stopOnMatch) break
-    } catch (e) { report(e) }
+    } catch (e) { errors.push(`${tag}: ${e instanceof Error ? e.message : String(e)}`) }
   }
   if (Object.keys(later).length) options._postLayoutDynamic = later
   if (pageRules.length) options._postLayoutRules = pageRules

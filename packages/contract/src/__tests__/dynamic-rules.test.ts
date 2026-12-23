@@ -98,4 +98,41 @@ describe('dynamic 契约与脚本移除', () => {
     }))
     expect(protoFieldRes.ok).toBe(false)
   })
+
+  it('P1-4（BUG-02）：in/notIn 的比较值非数组时契约拒绝，为数组时通过', () => {
+    const badIn = validateTemplateJson(template({
+      rules: [{ when: { field: 'status', op: 'in', value: 'A,B' }, set: { color: '#000' } }],
+    }))
+    expect(badIn.ok).toBe(false)
+
+    const badNotIn = validateTemplateJson(template({
+      rules: [{ when: { field: 'status', op: 'notIn', value: 'A,B' }, set: { color: '#000' } }],
+    }))
+    expect(badNotIn.ok).toBe(false)
+
+    const okIn = validateTemplateJson(template({
+      rules: [{ when: { field: 'status', op: 'in', value: ['A', 'B'] }, set: { color: '#000' } }],
+    }))
+    expect(okIn.ok).toBe(true)
+  })
+
+  it('P1/P2：契约层前置校验 set 字面值类型与范围，同时放行 = 表达式、var(--brand) 与数字 fontWeight', () => {
+    const badOpacity = validateTemplateJson(template({
+      rules: [{ when: 'true', set: { opacity: 5 } }],
+    }))
+    expect(badOpacity.ok).toBe(false)
+
+    const badFontSize = validateTemplateJson(template({
+      rules: [{ when: 'true', set: { fontSize: 'big' } }],
+    }))
+    expect(badFontSize.ok).toBe(false)
+
+    const okExprAndStyle = validateTemplateJson(template({
+      rules: [{
+        when: 'true',
+        set: { opacity: '=amount > 0 ? 1 : 0.5', color: 'var(--brand)', fontWeight: 700 },
+      }],
+    }))
+    expect(okExprAndStyle.ok).toBe(true)
+  })
 })
