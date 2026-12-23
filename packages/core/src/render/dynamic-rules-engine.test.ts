@@ -10,6 +10,7 @@ import {
   evaluateDynamicRules,
   evaluateRuleCondition,
   evaluateScopedDynamicPatches,
+  expressionReferencesPageNumbers,
   isValidDynamicTargetKey,
   resolvePrintOnVisibility,
   type DynamicRule,
@@ -487,5 +488,17 @@ describe('主线数据源与嵌套元素的逻辑引擎回归', () => {
     } finally {
       dispose()
     }
+  })
+
+  it('BUG-05：计算下标 a[i] 正确求值，同时拦截原型链键与继承方法泄漏', () => {
+    expect(safeEval('a[i]', { a: { i: 1, x: 2 }, i: 'x' })).toBe(2)
+    expect(safeEval('arr[idx + 1]', { arr: ['zero', 'one', 'two'], idx: 1 })).toBe('two')
+    expect(expressionReferencesPageNumbers('labels[pageIndex]')).toBe(true)
+    // 动态原型链攻击必须被显式拦截抛错
+    expect(() => safeEval('a[k]', { a: { x: 1 }, k: '__proto__' })).toThrow(/禁止访问属性/)
+    expect(() => safeEval("a['__pro' + 'to__']", { a: { x: 1 } })).toThrow(/禁止访问属性/)
+    expect(() => safeEval('a[k]', { a: { x: 1 }, k: 'constructor' })).toThrow(/禁止访问属性/)
+    // 禁止通过计算下标泄漏 Object.prototype 继承属性
+    expect(safeEval('a[k]', { a: { x: 1 }, k: 'toString' })).toBeUndefined()
   })
 })

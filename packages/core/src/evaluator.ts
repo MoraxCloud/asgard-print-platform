@@ -131,15 +131,32 @@ function operandKind(value: unknown): 'num' | 'neutral' | 'other' {
   return 'other'
 }
 
-function evalMember(node: { object: ASTNode; property: string; computed: boolean }, context: Record<string, any>, functions: Record<string, ExprFunction>): any {
+function evalMember(
+  node: { object: ASTNode; property: string; propertyExpr?: ASTNode; computed: boolean },
+  context: Record<string, any>,
+  functions: Record<string, ExprFunction>,
+): any {
   const obj = evaluate(node.object, context, functions)
   if (obj == null) {
     throw new Error(tr('diagnostic.evaluator.nullProperty'))
   }
-  if (DANGEROUS_PROPS.has(node.property)) {
-    throw new Error(tr('diagnostic.evaluator.forbiddenProperty', { property: node.property }))
+  let prop: string
+  if (node.computed && node.propertyExpr) {
+    const rawKey = evaluate(node.propertyExpr, context, functions)
+    if (typeof rawKey !== 'string' && typeof rawKey !== 'number') {
+      throw new Error(tr('diagnostic.evaluator.forbiddenProperty', { property: String(rawKey) }))
+    }
+    prop = String(rawKey)
+  } else {
+    prop = node.property
   }
-  return (obj as any)[node.property]
+  if (DANGEROUS_PROPS.has(prop)) {
+    throw new Error(tr('diagnostic.evaluator.forbiddenProperty', { property: prop }))
+  }
+  if (node.computed && !Object.prototype.hasOwnProperty.call(obj, prop)) {
+    return undefined
+  }
+  return (obj as any)[prop]
 }
 
 function evalCall(node: { callee: ASTNode; args: ASTNode[] }, context: Record<string, any>, functions: Record<string, ExprFunction>): any {
@@ -150,8 +167,8 @@ function evalCall(node: { callee: ASTNode; args: ASTNode[] }, context: Record<st
     return fn(...args)
   }
 
-  // Math 静态方法
-  if (node.callee.type === 'member' && node.callee.object.type === 'ident' && node.callee.object.name === 'Math') {
+  // Math 静态方法（仅允许静态成员访问，禁止计算下标动态调用）
+  if (node.callee.type === 'member' && !node.callee.computed && node.callee.object.type === 'ident' && node.callee.object.name === 'Math') {
     const method = (Math as any)[node.callee.property]
     if (typeof method !== 'function') {
       throw new Error(tr('diagnostic.evaluator.mathNotMethod', { name: node.callee.property }))
