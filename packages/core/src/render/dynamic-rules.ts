@@ -41,7 +41,7 @@ const STRUCTURAL_BLACKLIST = new Set([
 const optionKinds: Record<string, readonly string[]> = {
   left: ['number'], top: ['number'], width: ['number'], height: ['number'],
   marginTop: ['number'], marginRight: ['number'], marginBottom: ['number'], marginLeft: ['number'],
-  visible: ['boolean'], fontSize: ['number'], fontFamily: ['string'], fontWeight: ['string'],
+  visible: ['boolean'], fontSize: ['number'], fontFamily: ['string'], fontWeight: ['string', 'number'],
   fontStyle: ['string'], color: ['string'], backgroundColor: ['string'],
   opacity: ['number'], borderRadius: ['number'], printOn: ['string'],
   textAlign: ['string'], verticalAlign: ['string'],
@@ -77,11 +77,11 @@ const optionEnums: Record<string, readonly string[]> = {
 const optionRanges: Record<string, { min?: number; max?: number }> = {
   width: { min: 0 }, height: { min: 0 }, fitScale: { min: 100, max: 400 },
   rotate: { min: 0, max: 360 }, printerDpi: { min: 1 },
-  opacity: { min: 0, max: 1 }, borderRadius: { min: 0 },
+  opacity: { min: 0, max: 1 }, borderRadius: { min: 0 }, fontWeight: { min: 100, max: 900 },
 }
 
 const COLOR_KEYS = new Set(['color', 'backgroundColor', 'borderColor', 'tableDefaultColor'])
-const SAFE_COLOR_RE = /^(#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla)\(\s*[\d.\s,%\/+-]+\s*\)|[a-zA-Z]{2,32})$/
+const SAFE_COLOR_RE = /^(#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla)\(\s*[\d.\s,%\/+-]+\s*\)|var\(--[a-zA-Z0-9_-]+\)|[a-zA-Z]{2,32})$/
 const UNSAFE_CSS_RE = /[;{}]|url\s*\(|expression\s*\(|javascript\s*:/i
 const UNSAFE_URL_RE = /^(?:javascript:|vbscript:|data:(?!image\/))/i
 
@@ -115,7 +115,7 @@ export function assertSafeCssColor(key: string, value: string): void {
   const trimmed = value.trim()
   if (!trimmed) return
   if (UNSAFE_CSS_RE.test(trimmed) || !SAFE_COLOR_RE.test(trimmed)) {
-    throw new Error(`不安全的颜色值：${key}=${trimmed}`)
+    throw new Error(`不安全的颜色值：${key}`)
   }
 }
 
@@ -395,6 +395,9 @@ export function evaluateRuleCondition(
     assertSafeExpressionDepth(cond)
     return Boolean(safeEval(cond, data))
   }
+  if (!cond || typeof cond !== 'object' || Array.isArray(cond)) {
+    throw new Error('非法规则条件：when 必须是表达式字符串或条件对象')
+  }
   if ('logic' in cond) {
     const matched = cond.logic === 'or'
       ? cond.conditions.some(c => evaluateRuleCondition(c, data, depth + 1))
@@ -425,9 +428,9 @@ export function evaluateRuleCondition(
       if (!Array.isArray(expected)) throw new Error('条件运算符 notIn 的比较值必须是数组')
       return !expected.includes(actual)
     }
-    case 'contains': return actual != null && String(actual).includes(String(expected ?? ''))
-    case 'startsWith': return actual != null && String(actual).startsWith(String(expected ?? ''))
-    case 'endsWith': return actual != null && String(actual).endsWith(String(expected ?? ''))
+    case 'contains': return actual != null && expected != null && String(expected) !== '' && String(actual).includes(String(expected))
+    case 'startsWith': return actual != null && expected != null && String(expected) !== '' && String(actual).startsWith(String(expected))
+    case 'endsWith': return actual != null && expected != null && String(expected) !== '' && String(actual).endsWith(String(expected))
     case 'empty': return actual == null || actual === '' || (Array.isArray(actual) && actual.length === 0)
     case 'notEmpty': return actual != null && actual !== '' && !(Array.isArray(actual) && actual.length === 0)
     default:
@@ -460,8 +463,11 @@ export function evaluateDynamicRules(
     errors.push(`单元素规则数量超限（${rules.length} > ${MAX_RULES_PER_ELEMENT}）`)
     return { patches, errors }
   }
-  for (const rule of rules) {
+  for (let i = 0; i < rules.length; i++) {
+    const rule = rules[i]
+    const tag = rule && typeof rule === 'object' && rule.id ? `规则[${rule.id}]` : `规则#${i + 1}`
     try {
+      if (!rule || typeof rule !== 'object') throw new Error('规则必须为对象')
       if (rule.enabled === false) continue
       const matched = evaluateRuleCondition(rule.when, data)
       if (!matched) continue
@@ -470,12 +476,12 @@ export function evaluateDynamicRules(
           const resolved = resolveRuleSetValue(rawVal, data)
           patches.push({ key, value: resolved, ruleId: rule.id })
         } catch (err) {
-          errors.push(err instanceof Error ? err.message : String(err))
+          errors.push(`${tag}.${key}: ${err instanceof Error ? err.message : String(err)}`)
         }
       }
       if (rule.stopOnMatch) break
     } catch (err) {
-      errors.push(err instanceof Error ? err.message : String(err))
+      errors.push(`${tag}: ${err instanceof Error ? err.message : String(err)}`)
     }
   }
   return { patches, errors }
@@ -583,20 +589,29 @@ export function resolveElementLogic<T extends object>(
     } catch (e) { report(e) }
   }
   if (rules.length > MAX_RULES_PER_ELEMENT) errors.push('单元素规则数量超限')
-  else for (const rule of rules) {
+  else for (let i = 0; i < rules.length; i++) {
+    const rule = rules[i]
+    const tag = rule && typeof rule === 'object' && rule.id ? `规则[${rule.id}]` : `规则#${i + 1}`
     try {
+      if (!rule || typeof rule !== 'object') throw new Error('规则必须为对象')
       if (rule.enabled === false) continue
       if (ruleReferencesPageNumbers(rule)) {
-        for (const key of Object.keys(rule.set)) check(key, true)
-        pageRules.push(rule)
+        const safeSet: Record<string, unknown> = {}
+        for (const [key, raw] of Object.entries(rule.set ?? {})) {
+          try {
+            check(key, true)
+            safeSet[key] = raw
+          } catch (e) { errors.push(`${tag}.${key}: ${e instanceof Error ? e.message : String(e)}`) }
+        }
+        if (Object.keys(safeSet).length > 0) pageRules.push({ ...rule, set: safeSet })
         continue
       }
       if (!evaluateRuleCondition(rule.when, data)) continue
-      for (const [key, raw] of Object.entries(rule.set)) {
-        try { write(key, resolveRuleSetValue(raw, data)) } catch (e) { report(e) }
+      for (const [key, raw] of Object.entries(rule.set ?? {})) {
+        try { write(key, resolveRuleSetValue(raw, data)) } catch (e) { errors.push(`${tag}.${key}: ${e instanceof Error ? e.message : String(e)}`) }
       }
       if (rule.stopOnMatch) break
-    } catch (e) { report(e) }
+    } catch (e) { errors.push(`${tag}: ${e instanceof Error ? e.message : String(e)}`) }
   }
   if (Object.keys(later).length) options._postLayoutDynamic = later
   if (pageRules.length) options._postLayoutRules = pageRules

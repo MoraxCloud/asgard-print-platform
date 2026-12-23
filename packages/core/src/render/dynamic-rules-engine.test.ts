@@ -12,6 +12,7 @@ import {
   evaluateScopedDynamicPatches,
   expressionReferencesPageNumbers,
   isValidDynamicTargetKey,
+  resolveElementLogic,
   resolvePrintOnVisibility,
   type DynamicRule,
 } from './dynamic-rules.js'
@@ -500,5 +501,48 @@ describe('主线数据源与嵌套元素的逻辑引擎回归', () => {
     expect(() => safeEval('a[k]', { a: { x: 1 }, k: 'constructor' })).toThrow(/禁止访问属性/)
     // 禁止通过计算下标泄漏 Object.prototype 继承属性
     expect(safeEval('a[k]', { a: { x: 1 }, k: 'toString' })).toBeUndefined()
+  })
+
+  it('P1/P2：诊断带规则定位、非法 when 友好报错、contains 缺省为 false、页码规则单键隔离、var(--brand) 与数字 fontWeight 放行、错误脱敏', () => {
+    // 非法 when 友好中文错误，不抛原始 TypeError
+    expect(() => evaluateRuleCondition(123 as any, {})).toThrow(/非法规则条件/)
+    expect(() => evaluateRuleCondition(null as any, {})).toThrow(/非法规则条件/)
+
+    // 规则报错包含 ruleId/序号与键名
+    const errRes = evaluateDynamicRules([
+      { id: 'r-bad', when: null as any, set: { color: '#000' } },
+      { when: 'true', set: { color: '=1 +' } },
+    ], {})
+    expect(errRes.errors[0]).toContain('规则[r-bad]')
+    expect(errRes.errors[1]).toContain('规则#2.color')
+
+    // contains / startsWith / endsWith 缺省或空比较值返回 false（不恒真）
+    expect(evaluateRuleCondition({ field: 'name', op: 'contains', value: undefined }, { name: 'abc' })).toBe(false)
+    expect(evaluateRuleCondition({ field: 'name', op: 'startsWith', value: '' }, { name: 'abc' })).toBe(false)
+    expect(evaluateRuleCondition({ field: 'name', op: 'endsWith' }, { name: 'abc' })).toBe(false)
+    expect(evaluateRuleCondition({ field: 'name', op: 'contains', value: 'b' }, { name: 'abc' })).toBe(true)
+
+    // 页码阶段规则单键隔离：一个非法几何键不影响同规则合法视觉键
+    const logicRes = resolveElementLogic(
+      { rules: [{ id: 'pg1', when: 'pageIndex === totalPages', set: { left: 20, color: '#dc2626' } }] },
+      'text',
+      {},
+      false,
+    )
+    expect(logicRes.errors.some(e => e.includes('规则[pg1].left'))).toBe(true)
+    expect((logicRes.options as any)._postLayoutRules).toHaveLength(1)
+    expect((logicRes.options as any)._postLayoutRules[0].set).toEqual({ color: '#dc2626' })
+
+    // 样式兼容：var(--brand) 与数字 fontWeight 700 放行，越界数字与不安全颜色仍拦截且不回显危险原值
+    expect(() => assertDynamicOptionValue('color', 'var(--brand-primary)')).not.toThrow()
+    expect(() => assertDynamicOptionValue('fontWeight', 700)).not.toThrow()
+    expect(() => assertDynamicOptionValue('fontWeight', 50)).toThrow(/下限/)
+    try {
+      assertDynamicOptionValue('color', 'red;url(javascript:alert(1))')
+      expect.unreachable('应拦截不安全颜色')
+    } catch (e: any) {
+      expect(e.message).toContain('不安全的颜色值：color')
+      expect(e.message).not.toContain('javascript:')
+    }
   })
 })
