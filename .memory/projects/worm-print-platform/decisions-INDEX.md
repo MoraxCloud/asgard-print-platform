@@ -1,8 +1,9 @@
 # decisions 行偏移表
 
-> 正文约 30 行（2026-12-16 实测）。本文件由 `node scripts/memory.mjs entries .memory/projects/worm-print-platform/decisions.md` 生成后用 `align --write` 校正，禁手写 L 区间。
+> 正文约 35 行（2026-12-18 实测）。本文件由 `node scripts/memory.mjs entries .memory/projects/worm-print-platform/decisions.md` 生成后用 `align --write` 校正，禁手写 L 区间。
 
-- 2026-12-16 20:52 (deepseek)：区块子元素只经小画布加入（L28-30）——点击区块打开非模态小画布，仅小画布内落点加入区块
+- 2026-12-18 14:41 (zcode)：表格表头支持按起始行后缀续页重复（L32-35）——复用 `TableRow.repeatOnPage` 后缀语义，运行时写 `_repeatHeaderStart/_repeatHeaderCount`，分页合并表头组
+- 2026-12-16 20:52 (deepseek)：区块子元素只经小画布加入（L28-31）——点击区块打开非模态小画布，仅小画布内落点加入区块
 - 2026-12-16 20:19 (deepseek)：静态 cell 采用绝对布局，流式排布仅服务循环项（L23-27）——静态 cell 子元素按自身 left/top 绝对定位，设计稿可自由拖动
 - 2026-12-15 08:33 (opencode)：PDF/OFD 导出以 export:lab 双路径验收（L19-22）——导出链路改动必须跑 `npm run export:lab`，固定样例「健康体检报告 + 纵横混排」缺一不可
 - 2026-12-15 08:33 (opencode)：表格嵌套兼容有独立验收 harness（L15-18）——表格/嵌套改动必须跑 `npm run test:table-compat`，A1–A6 一条不漏

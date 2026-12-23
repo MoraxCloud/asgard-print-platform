@@ -28,3 +28,8 @@
 ### 2026-12-16 20:52 (deepseek) 区块子元素只经小画布加入
 - 点击区块打开非模态悬浮小画布（不遮挡素材栏，可关闭/ Esc），在画布内拖动布局、从左侧拖入元素/字段；只有落点在小画布内的元素才加入区块，越界拒绝，主画布直接拖到区块不再加入子元素（表格单元格保持原行为）。
 - 证据：`packages/canvas/src/shell/cell-canvas.ts`、`packages/canvas/src/print-designer.ts`、`packages/canvas/src/shell/__tests__/cell-canvas.spec.ts`。
+
+### 2026-12-18 14:41 (zcode) 表格表头支持按起始行后缀续页重复
+- 复用 `TableRow.repeatOnPage`：表头区末尾连续 `true` 后缀作为续页重复区间，rowspan/合并依赖向上闭合，旧模板零散标记兼容整块表头；绑定阶段写运行时 `_repeatHeaderStart/_repeatHeaderCount`，不新增持久化字段、不改 contract schema。
+- 分页侧重复表头存在时把顶部完整表头区合并为不可拆行组，续页按后缀实际高度扣减；设计器属性台新增「续页重复起始行」下拉与提示，三端测量及 PDF/OFD 回退按起始行切片，文档与 `.agents/skills` 镜像同步。
+- 证据：`packages/core/src/designer/utils/table-header-repeat.ts`、`packages/core/src/render/data-binder.ts`、`packages/core/src/render/pagination-engine.ts`、`packages/core/src/render/html-generator.ts`、`packages/canvas/src/shell/table-props.ts`；验证 core 2075、canvas 718、contract 165、test:pagination（core 265/render 18）、table-compat A1–A7、export:lab 22/22、真实 Chrome 交互验收全过。

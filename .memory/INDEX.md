@@ -9,6 +9,10 @@
 
 ## 最近 7 天
 
+### 2026-12-18 14:41 (zcode)
+- 在分支 `feat/table-header-partial-repeat` 实现「表格表头按起始行续页重复」：新增核心共享区间解析 `table-header-repeat.ts`（末尾连续后缀、rowspan 向上闭合、旧零散标记整块兼容），绑定写 `_repeatHeaderStart/_repeatHeaderCount`；分页合并完整表头为不可拆行组并按后缀高度扣减，HTML 续页渲染后缀区间；canvas 属性台新增起始行下拉与提示，i18n 三语、PDF/OFD 回退测量、技能文档同步。
+- 验证：`npm run build`、core 2075、canvas 720、contract 165、export-pdf 62、export-ofd 65、`test:pagination`（core 265 + render 18）、`test:table-compat` A1–A7、`export:lab` 22/22、真实 Chrome 属性台交互与分页预览全绿；上游 PR #7（`feat/table-header-partial-repeat-upstream`，基于 upstream/master `6b9a91e`）已创建。
+
 ### 2026-12-18 13:15 (zcode)
 - 同步 GitHub 上游：`git fetch upstream` 后将 `upstream/master`(780fb0c) 合并进 `asgard-master`，合并提交 `60d06db`「合并 upstream/master 同步上游 2026-12-18 更新」，无冲突；上游新增 14 个提交（126 文件 +6085/-2066），含 cell 统一容器/htmlDiv、export-xlsx 插件、二维码外观、div/cell 统一布局设计文档。
 - 补修上游遗漏的 marketplace 测试断言（`marketplace.json` 新增 export-xlsx 后存量 id 断言未同步），提交 `0da194e`。
