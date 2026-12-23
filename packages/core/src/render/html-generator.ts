@@ -1280,10 +1280,12 @@ function renderTableSlice(el: TemplateElement, section: PageSection, ctx?: Rende
   const renderRows: RenderRow[] = opts._renderRows ?? []
   const startRow = section.startRow ?? 0
   const endRow = section.endRow ?? renderRows.length
-  const repeatCount: number = opts._repeatHeaderCount ?? 0
+  const repeatStart: number = Number(opts._repeatHeaderStart ?? 0)
+  const repeatCount: number = Number(opts._repeatHeaderCount ?? 0)
+  const repeatEnd = repeatStart + repeatCount
 
   const repeatHtml = section.repeatHeader && repeatCount > 0
-    ? renderMatrixRows(renderRows, 0, repeatCount, opts, false, ctx, { elementId: el.id, kind: 'b' }, repeatCount)
+    ? renderMatrixRows(renderRows, repeatStart, repeatEnd, opts, false, ctx, { elementId: el.id, kind: 'b' }, repeatEnd)
     : ''
   const bodyHtml = renderMatrixRows(renderRows, startRow, endRow, opts, false, ctx, { elementId: el.id, kind: 'b' })
   const subtotalHtml = section.subtotal ? renderSubtotalRows(el, section, opts, ctx) : ''

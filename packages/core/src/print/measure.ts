@@ -12,7 +12,7 @@ function isDynamicFlowList(element: { type?: string; printElementType?: { type?:
 
 /**
  * 原始测量 → 分页输入。三端共用：px→mm、表格行高、重复表头段高度。
- * repeatHeaderHeight = 前 `options._repeatHeaderCount` 个渲染行高之和。
+ * repeatHeaderHeight = 从 `options._repeatHeaderStart` 起 `options._repeatHeaderCount` 个渲染行高之和。
  * dynamic 模式的 flowList 逐行高度归入 measuredFlowRowHeights；表格仍走 measuredRowHeights。
  */
 export function normalizeMeasurements(
@@ -23,7 +23,8 @@ export function normalizeMeasurements(
   const measured = new Map<string, MeasuredElement>()
   for (const item of raw) {
     const element = index.get(item.id)
-    const repeatCount: number = element?.options?._repeatHeaderCount ?? 0
+    const repeatStart: number = Number(element?.options?._repeatHeaderStart ?? 0)
+    const repeatCount: number = Number(element?.options?._repeatHeaderCount ?? 0)
     const rowHeights = item.rowHeightsPx?.map(pxToMm)
     const dynamicFlow = isDynamicFlowList(element)
     measured.set(item.id, {
@@ -32,7 +33,7 @@ export function normalizeMeasurements(
       ...(dynamicFlow ? { measuredFlowRowHeights: rowHeights } : { measuredRowHeights: rowHeights }),
       repeatHeaderHeight:
         rowHeights && rowHeights.length > 0 && repeatCount > 0
-          ? rowHeights.slice(0, repeatCount).reduce((sum, h) => sum + h, 0)
+          ? rowHeights.slice(repeatStart, repeatStart + repeatCount).reduce((sum, h) => sum + h, 0)
           : 0,
     })
   }

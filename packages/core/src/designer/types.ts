@@ -279,7 +279,12 @@ export interface TableRow {
   id: string
   type: TableRowType
   height: number              // mm，min-height 语义
-  repeatOnPage?: boolean      // header / footer 行有效；footer 整块原子，不参与行切片
+  /**
+   * header / footer 行有效；footer 整块原子，不参与行切片。
+   * header 行按表头区末尾连续后缀在续页重复（如仅末行或末尾多行）；
+   * 多级表头自动纳入 rowspan 依赖的上方行；旧模板零散标记兼容按整个表头区重复。
+   */
+  repeatOnPage?: boolean
   cells: TableCell[]          // 长度恒等于列数
 }
 

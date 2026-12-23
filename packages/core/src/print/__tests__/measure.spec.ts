@@ -51,6 +51,24 @@ describe('normalizeMeasurements', () => {
     expect(map.get('ghost')!.repeatHeaderHeight).toBe(0)
   })
 
+  it('表格元素：重复表头高度按 _repeatHeaderStart 偏移切片求和', () => {
+    const offsetTemplate = {
+      ...template,
+      elements: [
+        ...template.elements,
+        {
+          id: 't2', type: 'table',
+          options: { left: 0, top: 20, width: 100, height: 40, _repeatHeaderStart: 1, _repeatHeaderCount: 2 },
+        },
+      ],
+    } as unknown as TemplateData
+    const map = normalizeMeasurements(
+      [{ id: 't2', heightPx: 760, rowHeightsPx: [38, 38, 190, 190] }],
+      offsetTemplate,
+    )
+    expect(map.get('t2')!.repeatHeaderHeight).toBeCloseTo((38 + 190) / PX_PER_MM, 9)
+  })
+
   it('动态列表的 rowHeightsPx 写入 measuredFlowRowHeights', () => {
     const map = normalizeMeasurements([{ id: 'f', heightPx: 114, rowHeightsPx: [38, 76] }], flowTemplate)
     expectMmArrayClose(map.get('f')?.measuredFlowRowHeights, [38 / PX_PER_MM, 76 / PX_PER_MM])

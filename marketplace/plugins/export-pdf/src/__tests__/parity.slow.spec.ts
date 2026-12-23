@@ -67,12 +67,15 @@ describe('export-pdf parity (slow)', () => {
         const renderRows = Array.isArray(el.options?._renderRows) ? (el.options._renderRows as Array<{ height?: number }>) : undefined
         if (renderRows && renderRows.length > 0) {
           const measuredRowHeights = renderRows.map(r => Math.max(4, Number(r.height ?? 8)))
+          const repeatStart = Number(el.options?._repeatHeaderStart ?? 0)
           const repeatCount = Number(el.options?._repeatHeaderCount ?? 0)
           measured.set(el.id, {
             id: el.id,
             measuredHeight: measuredRowHeights.reduce((s, h) => s + h, 0),
             measuredRowHeights,
-            repeatHeaderHeight: measuredRowHeights.slice(0, repeatCount).reduce((s, h) => s + h, 0),
+            repeatHeaderHeight: measuredRowHeights
+              .slice(repeatStart, repeatStart + repeatCount)
+              .reduce((s, h) => s + h, 0),
           })
         } else {
           measured.set(el.id, { id: el.id, measuredHeight: Math.max(1, Number(el.options?.height ?? 10)) })

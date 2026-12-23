@@ -77,4 +77,17 @@ describe('行属性「表脚每页重复」整块口径', () => {
     const rows = store.elements[0]!.options.tableRows as TableRow[]
     expect(rows.filter(r => r.type === 'footer').map(r => r.repeatOnPage)).toEqual([false, false])
   })
+
+  it('切换表脚重复后撤销可恢复原标记', () => {
+    const { store, ctx, el } = makeCtx(footerRows([true, true]), 2)
+    const input = footerSwitch(paint(tableRowGroup(ctx, el)))
+    input.checked = false
+    input.dispatchEvent(new Event('change'))
+    expect((store.elements[0]!.options.tableRows as TableRow[]).filter(r => r.type === 'footer').map(r => r.repeatOnPage))
+      .toEqual([false, false])
+
+    store.undo()
+    expect((store.elements[0]!.options.tableRows as TableRow[]).filter(r => r.type === 'footer').map(r => r.repeatOnPage))
+      .toEqual([true, true])
+  })
 })
