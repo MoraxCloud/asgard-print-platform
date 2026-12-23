@@ -357,12 +357,29 @@ export function resolvePrintOnVisibility(
   }
 }
 
-/** 统一的宽松等值比较（含 NaN === NaN 与 -0 === +0），保证 eq 与 neq 严格互补 */
-function looseEquals(a: unknown, b: unknown): boolean {
+const MAX_EQUALS_DEPTH = 16
+
+/** 统一的值等值比较（含 NaN === NaN、-0 === +0 及对象/数组结构比较），保证 eq 与 neq 严格互补 */
+function looseEquals(a: unknown, b: unknown, depth = 0): boolean {
   if (a === b || Object.is(a, b)) return true
   if (a == null || b == null) return false
   if (typeof a !== typeof b) return false
-  return String(a) === String(b)
+  if (typeof a !== 'object') return false
+  if (depth > MAX_EQUALS_DEPTH) return false
+  if (a instanceof Date || b instanceof Date) {
+    return a instanceof Date && b instanceof Date && Object.is(a.getTime(), b.getTime())
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
+    return a.every((item, idx) => looseEquals(item, b[idx], depth + 1))
+  }
+  const keysA = Object.keys(a as Record<string, unknown>)
+  const keysB = Object.keys(b as Record<string, unknown>)
+  if (keysA.length !== keysB.length) return false
+  return keysA.every(
+    k => Object.prototype.hasOwnProperty.call(b, k)
+      && looseEquals((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], depth + 1),
+  )
 }
 
 /** 求值单条规则条件（支持结构化条件树或纯 AST 表达式，零 JS eval） */

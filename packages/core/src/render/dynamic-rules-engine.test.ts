@@ -449,4 +449,15 @@ describe('主线数据源与嵌套元素的逻辑引擎回归', () => {
     expect(truePatch.visible).toBe(true)
     expect(normErrors).toHaveLength(0)
   })
+
+  it('P0-3（BUG-01）：对象与数组采用结构比较，neq 与 eq 严格互补', () => {
+    expect(evaluateRuleCondition({ field: 'obj', op: 'eq', value: { b: 2 } }, { obj: { a: 1 } })).toBe(false)
+    expect(evaluateRuleCondition({ field: 'obj', op: 'neq', value: { b: 2 } }, { obj: { a: 1 } })).toBe(true)
+    expect(evaluateRuleCondition({ field: 'obj', op: 'eq', value: { b: 2, a: 1 } }, { obj: { a: 1, b: 2 } })).toBe(true)
+
+    expect(evaluateRuleCondition({ field: 'arr', op: 'eq', value: ['1', '2'] }, { arr: [1, 2] })).toBe(false)
+    expect(evaluateRuleCondition({ field: 'arr', op: 'neq', value: ['1', '2'] }, { arr: [1, 2] })).toBe(true)
+    expect(evaluateRuleCondition({ field: 'arr', op: 'eq', value: [1, 2] }, { arr: [1, 2] })).toBe(true)
+    expect(evaluateRuleCondition({ field: 'arr', op: 'eq', value: { '0': 1 } }, { arr: [1] })).toBe(false)
+  })
 })
