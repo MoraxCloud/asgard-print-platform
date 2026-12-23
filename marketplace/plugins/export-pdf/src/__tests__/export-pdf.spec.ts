@@ -454,6 +454,61 @@ describe('plugin-export-pdf', () => {
     expect(res.pageCount).toBeGreaterThan(1)
     expect(res.blob.size).toBeGreaterThan(1000)
   })
+
+  it('表头按起始行部分续页重复：纯 Node 回退按起始行扣高，续页只输出第 4 行表头', async () => {
+    const template: PrintTemplateData = {
+      name: '表头部分续页重复',
+      paperSize: 'A4',
+      orientation: 'portrait',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      fonts: [TEST_FONT_DECL],
+      header: { height: 0, elements: [] },
+      footer: { height: 0, elements: [] },
+      elements: [{
+        id: 'table-1',
+        type: 'table',
+        options: {
+          left: 0, top: 0, width: 100, height: 145,
+          tableColWidths: [100],
+          tableDefaultFontFamily: 'TestFont',
+          tableDefaultFontSize: 10,
+          dataSource: 'items',
+          tablePagination: { enabled: true },
+          tableRows: [
+            ...['H1', 'H2', 'H3'].map(text => ({
+              id: text, type: 'header', height: 30, repeatOnPage: false,
+              cells: [{ id: `c-${text}`, formatter: text }],
+            })),
+            { id: 'H4', type: 'header', height: 5, repeatOnPage: true, cells: [{ id: 'c-H4', formatter: 'H4' }] },
+            { id: 'row', type: 'data', height: 50, cells: [{ id: 'c-data', formatter: '{items.name}' }] },
+          ],
+        },
+      }],
+    }
+    const printData = { items: Array.from({ length: 8 }, (_, i) => ({ name: `Item-${i + 1}` })) }
+    let capturedHtml = ''
+    const res = await exportToPdf(
+      { pages: [], template, printData },
+      {
+        htmlToPdf: async ({ html, pageSizesMm }) => {
+          capturedHtml = html
+          expect(pageSizesMm).toHaveLength(2)
+          return new TextEncoder().encode(html)
+        },
+      },
+    )
+    expect(res.pageCount).toBe(2)
+    const pages = capturedHtml.split('<section class="print-page"').slice(1)
+    expect(pages).toHaveLength(2)
+    for (const text of ['H1', 'H2', 'H3', 'H4', 'Item-1', 'Item-3']) expect(pages[0]).toContain(text)
+    expect(pages[0]).not.toContain('Item-4')
+    expect(pages[1]).toContain('H4')
+    expect(pages[1]).not.toContain('H1')
+    expect(pages[1]).not.toContain('H2')
+    expect(pages[1]).not.toContain('H3')
+    expect(pages[1]).toContain('Item-4')
+    expect(pages[1]).toContain('Item-8')
+  })
 })
 
 describe('resolveFontUrl 相对字体基址拼接', () => {
