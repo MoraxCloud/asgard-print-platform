@@ -9,6 +9,7 @@ import {
   assertSafeExpressionDepth,
   evaluateDynamicRules,
   evaluateRuleCondition,
+  evaluateScopedDynamicPatches,
   isValidDynamicTargetKey,
   resolvePrintOnVisibility,
   type DynamicRule,
@@ -423,5 +424,29 @@ describe('主线数据源与嵌套元素的逻辑引擎回归', () => {
     expect(() => assertDynamicOptionValue('borders', { top: { color: 'red;display:none' } })).toThrow()
     expect(() => assertDynamicOptionValue('src', 'data:text/html,invalid')).toThrow()
     expect(() => applyDynamicPatchValue({}, '__proto__', {})).toThrow()
+  })
+
+  it('P0-2（BUG-03）：表格行/格 visible 统一走值校验，非法字符串 no 报错拒绝，true/false 字符串按布尔归一', () => {
+    const allowed = new Set(['visible', 'color'])
+    const dynErrors: string[] = []
+    const dynPatch = evaluateScopedDynamicPatches({ visible: "'no'" }, undefined, allowed, false, {}, m => dynErrors.push(m))
+    expect(dynPatch.visible).toBeUndefined()
+    expect(dynErrors.some(e => e.includes('visible'))).toBe(true)
+
+    const ruleErrors: string[] = []
+    const rulePatch = evaluateScopedDynamicPatches(
+      undefined,
+      [{ when: 'true', set: { visible: 'no' } }],
+      allowed, false, {}, m => ruleErrors.push(m),
+    )
+    expect(rulePatch.visible).toBeUndefined()
+    expect(ruleErrors.some(e => e.includes('visible'))).toBe(true)
+
+    const normErrors: string[] = []
+    const falsePatch = evaluateScopedDynamicPatches({ visible: "'false'" }, undefined, allowed, false, {}, m => normErrors.push(m))
+    const truePatch = evaluateScopedDynamicPatches(undefined, [{ when: 'true', set: { visible: 'true' } }], allowed, false, {}, m => normErrors.push(m))
+    expect(falsePatch.visible).toBe(false)
+    expect(truePatch.visible).toBe(true)
+    expect(normErrors).toHaveLength(0)
   })
 })

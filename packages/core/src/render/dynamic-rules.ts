@@ -458,6 +458,15 @@ export function evaluateDynamicRules(
   return { patches, errors }
 }
 
+function normalizeScopedPatchValue(key: string, value: unknown): unknown {
+  if (key === 'visible' && typeof value === 'string') {
+    const lower = value.trim().toLowerCase()
+    if (lower === 'true') return true
+    if (lower === 'false') return false
+  }
+  return value
+}
+
 /**
  * 统一求值作用域级（表格行/单元格等）dynamic + rules 补丁：
  * 渲染管线（data-binder）与设计态画布（canvas/table）共用同一纯函数，保证两端行为一致。
@@ -484,8 +493,8 @@ export function evaluateScopedDynamicPatches(
       }
       try {
         assertSafeExpressionDepth(expr)
-        const val = safeEval(expr, ctx)
-        if (k !== 'visible') assertDynamicOptionValue(k, val)
+        const val = normalizeScopedPatchValue(k, safeEval(expr, ctx))
+        assertDynamicOptionValue(k, val)
         applyDynamicPatchValue(patch, k, val)
       } catch (err) {
         onError?.(err instanceof Error ? err.message : String(err))
@@ -501,8 +510,9 @@ export function evaluateScopedDynamicPatches(
         continue
       }
       try {
-        if (item.key !== 'visible') assertDynamicOptionValue(item.key, item.value)
-        applyDynamicPatchValue(patch, item.key, item.value)
+        const val = normalizeScopedPatchValue(item.key, item.value)
+        assertDynamicOptionValue(item.key, val)
+        applyDynamicPatchValue(patch, item.key, val)
       } catch (err) {
         onError?.(err instanceof Error ? err.message : String(err))
       }
