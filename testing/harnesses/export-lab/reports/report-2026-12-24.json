@@ -1,6 +1,6 @@
 {
   "tool": "export-lab",
-  "timestamp": "2026-12-24T08:06:01.896Z",
+  "timestamp": "2026-12-24T09:35:00.748Z",
   "args": {
     "corpus": null,
     "rot": null,
@@ -36,7 +36,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 407,
+      "elapsedMs": 283,
       "warnings": [
         {
           "code": "FONT_GLYPH_MISSING",
@@ -409,7 +409,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 345,
+      "elapsedMs": 276,
       "warnings": [
         {
           "code": "MISSING_GLYPH",
@@ -687,7 +687,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 247,
+      "elapsedMs": 187,
       "warnings": [
         {
           "code": "FONT_GLYPH_MISSING",
@@ -1129,7 +1129,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 422,
+      "elapsedMs": 270,
       "warnings": [
         {
           "code": "MISSING_GLYPH",
@@ -1496,7 +1496,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 201,
+      "elapsedMs": 195,
       "warnings": [
         {
           "code": "FONT_GLYPH_MISSING",
@@ -1873,7 +1873,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 280,
+      "elapsedMs": 259,
       "warnings": [
         {
           "code": "MISSING_GLYPH",
@@ -2139,7 +2139,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 206,
+      "elapsedMs": 192,
       "warnings": [
         {
           "code": "FONT_GLYPH_MISSING",
@@ -2605,7 +2605,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 269,
+      "elapsedMs": 244,
       "warnings": [
         {
           "code": "MISSING_GLYPH",
@@ -2996,7 +2996,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 195,
+      "elapsedMs": 168,
       "warnings": [
         {
           "code": "FONT_GLYPH_MISSING",
@@ -3337,7 +3337,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 275,
+      "elapsedMs": 248,
       "warnings": [
         {
           "code": "MISSING_GLYPH",
@@ -3567,7 +3567,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 359,
+      "elapsedMs": 195,
       "warnings": [
         {
           "code": "FONT_GLYPH_MISSING",
@@ -3908,7 +3908,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 268,
+      "elapsedMs": 229,
       "warnings": [
         {
           "code": "MISSING_GLYPH",
@@ -4129,7 +4129,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 182,
+      "elapsedMs": 186,
       "warnings": [
         {
           "code": "FONT_GLYPH_MISSING",
@@ -4440,7 +4440,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 224,
+      "elapsedMs": 245,
       "warnings": [
         {
           "code": "MISSING_GLYPH",
@@ -4706,7 +4706,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 149,
+      "elapsedMs": 160,
       "warnings": [
         {
           "code": "FONT_GLYPH_MISSING",
@@ -4960,7 +4960,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 236,
+      "elapsedMs": 219,
       "warnings": [
         {
           "code": "MISSING_GLYPH",
@@ -5165,7 +5165,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 147,
+      "elapsedMs": 145,
       "warnings": [
         {
           "code": "FONT_GLYPH_MISSING",
@@ -5419,7 +5419,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 234,
+      "elapsedMs": 220,
       "warnings": [
         {
           "code": "MISSING_GLYPH",
@@ -5625,7 +5625,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 148,
+      "elapsedMs": 147,
       "warnings": [],
       "direct": {
         "byteSize": 25934,
@@ -5826,7 +5826,7 @@
         }
       ],
       "tilePlan": null,
-      "elapsedMs": 212,
+      "elapsedMs": 215,
       "warnings": [],
       "ofdAuditOk": true,
       "ofdTextObjects": 36,
@@ -5976,7 +5976,7 @@
           }
         ]
       },
-      "elapsedMs": 183,
+      "elapsedMs": 177,
       "warnings": [
         {
           "code": "MIXED_PAGE_SIZES_TILED",
@@ -6141,7 +6141,7 @@
           }
         ]
       },
-      "elapsedMs": 191,
+      "elapsedMs": 176,
       "warnings": [
         {
           "code": "PAGE_EXCEEDS_A4",
