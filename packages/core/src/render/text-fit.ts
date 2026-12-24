@@ -84,7 +84,7 @@ export function floorFontSize(pt: number): number {
   return Math.floor(pt * 100) / 100
 }
 
-/** 自动缩小结果：key = 元素 id，或 `元素id#行类别#行:列` */
+/** 自动缩小结果：key = 元素 id，或 `元素id#行类别#行:列` / `blockKey#行类别#行:列` */
 export interface FitFontSize {
   key: string
   fontSizePt: number
@@ -93,28 +93,38 @@ export interface FitFontSize {
 /** 单元格自动缩小的行类别：b=正文渲染行 / st=当前页小计行 / sm=整表汇总行 */
 export type CellFitRowKind = 'b' | 'st' | 'ft' | 'sm'
 
-/** 单元格自动缩小结果的 key（元素级 key 不含 '#'） */
+/** 单元格自动缩小结果的 key（元素级 key 不含 '#'；嵌套场景前缀取 blockKey） */
 export function cellFitKey(
   elementId: string,
   kind: CellFitRowKind,
   rowIndex: number,
   colIndex: number,
+  blockKey?: string,
 ): string {
-  return `${elementId}#${kind}#${rowIndex}:${colIndex}`
+  return `${blockKey ?? elementId}#${kind}#${rowIndex}:${colIndex}`
 }
 
 /** 解析单元格自动缩小结果的 key；元素级 key 返回 undefined */
 export function parseCellFitKey(
   key: string,
-): { elementId: string; kind: CellFitRowKind; rowIndex: number; colIndex: number } | undefined {
+): {
+  elementId: string
+  blockKey?: string
+  kind: CellFitRowKind
+  rowIndex: number
+  colIndex: number
+} | undefined {
   const first = key.indexOf('#')
   if (first < 0) return undefined
   const last = key.lastIndexOf('#')
+  if (last <= first) return undefined
   const kind = key.slice(first + 1, last) as CellFitRowKind
   if (kind !== 'b' && kind !== 'st' && kind !== 'ft' && kind !== 'sm') return undefined
   const [rowIndex, colIndex] = key.slice(last + 1).split(':').map(Number)
   if (!Number.isFinite(rowIndex) || !Number.isFinite(colIndex)) return undefined
-  return { elementId: key.slice(0, first), kind, rowIndex, colIndex }
+  const prefix = key.slice(0, first)
+  const blockKey = prefix.includes('::') ? prefix : undefined
+  return { elementId: prefix, ...(blockKey ? { blockKey } : {}), kind, rowIndex, colIndex }
 }
 
 /**

@@ -15,16 +15,54 @@ import type {
   TemplateData,
   TemplateElement,
   MeasuredElement,
+  NestedBlockMeasurement,
   PageLayout,
   PageSection,
+  FlowRowFragment,
+  FlowRowFragmentItem,
+  PaginationDiagnostic,
+  PaginationDiagnosticCode,
 } from './types.js'
 import { getPaperDimensions, isContinuousPaper } from './types.js'
 import { getRotatedAabb, resolveElementRotation } from './rotation.js'
 import { resolveFlowPadding, resolveFlowLayoutMode, resolveFlowRowHeight } from './flow-list.js'
-import { resolveContainerPadding, resolveDivPaginationMode } from './html-container.js'
+import { resolveContainerPadding, resolveDivAlignOffsetX, resolveDivPaginationMode } from './html-container.js'
 import { resolveElementBorder, type ElementBorderCss } from './element-border.js'
 import { resolveElementBoxes, resolveElementMargins } from './element-margin.js'
 import { pointsToMm } from '../unit-system.js'
+import {
+  marginShrinksSlice,
+  paginatePagedBlock,
+  planPagedBlockSlices,
+  type PagedBlockAdapter,
+  type PagedBlockDecorations,
+  type PagedBlockEmitResult,
+  type PagedBlockHost,
+  type PagedBlockSliceResult,
+} from './paged-block.js'
+
+/** 共享内核的 anchor 恒由适配器传入当前元素 */
+const asElement = (anchor: unknown): TemplateElement => anchor as TemplateElement
+const localizeParams = (params: Record<string, string | number>): Record<string, string | number> =>
+  Object.fromEntries(
+    Object.entries(params).map(([key, value]) => [
+      key,
+      typeof value === 'number' ? formatNumber(value, getLocale()) : value,
+    ]),
+  )
+
+const PAGINATION_DIAGNOSTIC_CODES: ReadonlySet<string> = new Set<PaginationDiagnosticCode>([
+  'nested-table.pagination-ignored',
+  'nested-table.indirect-split',
+  'nested-table.width-overflow',
+  'nested-table.row-overflow',
+  'nested-table.container-overflow',
+  'nested-table.multi-split-row',
+])
+
+function isPaginationDiagnosticCode(code: string): code is PaginationDiagnosticCode {
+  return PAGINATION_DIAGNOSTIC_CODES.has(code)
+}
 
 /** 分页配置读取：options 内优先（前端序列化位置），顶层兼容旧测试/旧数据 */
 function paginationOf(el: TemplateElement): { pageable?: boolean; keepWithNext?: boolean } | undefined {
@@ -42,11 +80,6 @@ export const DEFAULT_SAFETY_MARGIN = 2
 function safetyMarginOf(template: TemplateData): number {
   const v = template.safetyMargin
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : DEFAULT_SAFETY_MARGIN
-}
-
-/** 距页底不足半个余量：余量把「差一点就成组」的行组/列表行推到下一页，值得提示设计方留冗余 */
-function marginShrinksSlice(remaining: number, safety: number): boolean {
-  return safety > 0 && remaining - safety < safety / 2
 }
 
 function isTableEl(el: FollowJudgementInput): boolean {
@@ -742,6 +775,28 @@ export function paginate(
 
   /** 本页累积的旋转顶越界警告（页首裁切是分页引擎修不了的问题，只能提示作者调整） */
   let pendingWarnings: string[] = []
+  /** 本页结构化分页诊断：与 pendingWarnings 同源，warnings 同步字符串保持兼容 */
+  let pendingDiagnostics: PaginationDiagnostic[] = []
+
+  /** 写入分页诊断：新诊断码同时产出结构化条目与兼容字符串 */
+  function warn(
+    code: string,
+    params: Record<string, string | number>,
+    extra?: { elementId?: string; blockKey?: string },
+  ): void {
+    const message = tr(code, localizeParams(params))
+    pendingWarnings.push(message)
+    if (isPaginationDiagnosticCode(code)) {
+      pendingDiagnostics.push({
+        code,
+        level: 'warning',
+        ...(extra?.elementId ? { elementId: extra.elementId } : {}),
+        ...(extra?.blockKey ? { blockKey: extra.blockKey } : {}),
+        message,
+        params,
+      })
+    }
+  }
 
   /** 旋转元素外接盒顶越过页首时记一条专条警告（amount 为被裁掉的 mm 数） */
   function noteTopWarning(el: TemplateElement, rot: number, amount: number): void {
@@ -751,24 +806,17 @@ export function paginate(
     )
   }
 
-  /** 安全余量把行组/列表行挤到下一页：只提示不阻断，提醒作者给每页预留冗余 */
-  function warnSliceShrunkByMargin(id: string, rows: string): void {
-    pendingWarnings.push(
-      tr('diagnostic.pagination.safetyMarginShrinksSlice', {
-        id, rows, margin: formatNumber(safetyMargin, getLocale()),
-      }),
-    )
-  }
-
   /** 收下当前页（带溢出标记） */
   function pushPage(): void {
+    const hasDiag = pendingDiagnostics.length > 0
     pages.push(
-      overflowOnCurrent || pendingWarnings.length > 0
+      overflowOnCurrent || pendingWarnings.length > 0 || hasDiag
         ? {
             pageIndex: pages.length,
             sections: [...currentPage],
             ...(overflowOnCurrent ? { overflow: true } : {}),
             ...(pendingWarnings.length > 0 ? { warnings: [...pendingWarnings] } : {}),
+            ...(hasDiag ? { diagnostics: [...pendingDiagnostics] } : {}),
           }
         : { pageIndex: pages.length, sections: [...currentPage] },
     )
@@ -798,6 +846,7 @@ export function paginate(
     pageBroken = true
     overflowOnCurrent = false
     pendingWarnings = []
+    pendingDiagnostics = []
   }
 
   // ── 遍历元素 ──
@@ -1134,7 +1183,31 @@ export function paginate(
     return idx + 1
   }
 
-  // ─── 表格元素分页（Excel 风格矩阵：keep-together 行组切片） ───
+  // ─── 共享内核的页面级宿主回调（表格与容器适配器共用） ───
+
+  function pagedBlockHost(): PagedBlockHost {
+    return {
+      pageBroken: () => pageBroken,
+      fullPageHeight,
+      remainingIn,
+      repeatBottom: () => (pageBroken ? repeatBottom : 0),
+      safetyMargin: () => safetyMargin,
+      hasBottomRepeat: () => hasBottomRepeatArea,
+      hasCurrentPageContent: () => currentPage.length > 0,
+      anchorLanding: (anchor, band) => anchorLanding(asElement(anchor), band),
+      occupy,
+      finishPage: () => finishPage(),
+      sectionTop: (anchor, band) => sectionTop(asElement(anchor), band),
+      noteOverflow,
+      warn: (code, params) => warn(code, params),
+      fatal: (code, params) => { throw new Error(tr(code, localizeParams(params))) },
+      planSuffixShift: (anchor, delta) => planSuffixShift(asElement(anchor), delta),
+      dropTailBelow: (anchor, bottom) => dropTailBelow(asElement(anchor), bottom),
+      pageShiftOf: (anchor) => pageBroken ? 0 : (pageShiftById.get(asElement(anchor).id) ?? 0),
+    }
+  }
+
+  // ─── 表格元素分页（Excel 风格矩阵：keep-together 行组切片；表格适配器 → 共享可切页块内核） ───
 
   function paginateTable(
     el: TemplateElement,
@@ -1142,361 +1215,103 @@ export function paginate(
     idx: number,
   ): number {
     const opts = el.options ?? {}
-    const renderRows: any[] = opts._renderRows ?? []
-    const rawRowHeights = measured.get(el.id)?.measuredRowHeights
-    const fallbackRowH = typeof opts.rowHeight === 'number' && Number.isFinite(opts.rowHeight) && opts.rowHeight > 0
-      ? opts.rowHeight
-      : 8
-    // 缺省或短于 _renderRows 的行高按设计行高兜底（mm），避免整表静默丢行
-    const rowHeights = renderRows.map((row, i) => {
-      const h = rawRowHeights?.[i]
-      if (typeof h === 'number' && Number.isFinite(h) && h >= 0) return h
-      return typeof row?.height === 'number' && Number.isFinite(row.height) && row.height > 0
-        ? row.height
-        : fallbackRowH
-    })
-
-    // 小计行 / 汇总行不参与普通行切片：抽离高度，渲染时按页尾/表尾注入。
-    // 仅 dynamic 模式（存在 _subtotalTemplates/_summaryRows）抽离；static（废弃）模式
-    // 小计/汇总为普通静态行，保持原有行为不抽离。
-    const hasSubtotal = (opts._subtotalTemplates?.length ?? 0) > 0
-    const hasSummary = (opts._summaryRows?.length ?? 0) > 0
-    const hasFooter = (opts._footerRows?.length ?? 0) > 0
-    const subtotalH = hasSubtotal ? specialRowHeight(renderRows, rowHeights, 'subtotal') : 0
-    // 表脚是整块原子：高度取所有 footer 行的实测行高之和
-    const footerH = hasFooter ? specialRowHeight(renderRows, rowHeights, 'footer') : 0
-    const repeatFooter = hasFooter && opts._repeatFooter === true
-    const summaryH = hasSummary ? specialRowHeight(renderRows, rowHeights, 'summary') : 0
-    const isSpecial = (r: any) =>
-      (hasSubtotal && r.type === 'subtotal')
-      || (hasSummary && r.type === 'summary')
-      || (hasFooter && r.type === 'footer')
-    // 正文行（header + data）写回 opts._renderRows，渲染端按切片区间直接使用
-    const bodyRows = renderRows.filter(r => !isSpecial(r))
-    const bodyHeights = rowHeights.filter((_, i) => !isSpecial(renderRows[i]!))
-    opts._renderRows = bodyRows
-
-    const rowCount = Math.min(bodyRows.length, bodyHeights.length)
-    const repeatStart: number = Number(opts._repeatHeaderStart ?? 0)
-    const repeatCount: number = Number(opts._repeatHeaderCount ?? 0)
-    const repeatEnd = repeatStart + repeatCount
-    const repeatH = measured.get(el.id)?.repeatHeaderHeight
-      ?? rowHeights.slice(repeatStart, repeatEnd).reduce((s, h) => s + h, 0)
-    // 表头区终点（bodyRows 首个非 header 行）：用于首片表头不拆分与末尾行组保护
-    let headerEnd = 0
-    while (headerEnd < rowCount && bodyRows[headerEnd]?.type === 'header') headerEnd++
-    const freshAvail = fullPageHeight()
+    const block = createTableBlock(el, measured)
+    const {
+      bodyRows, rowCount, decorations, groups, headerRowCount, repeatHeader,
+      chromeHeight: elementChrome, subtotalH, footerH, summaryH, hasFooter, repeatFooter,
+    } = block
     const elementMargins = resolveElementMargins(opts)
-    const elementChrome = elementMargins.top + elementMargins.bottom
     // 表格自身横向占用列：本片及后续内容都按该列记账
     const tb = marginXRange(el)
-    // 最后一页的尾元素上边界：仅在末片会压到设计位置在表格下方的元素时才触发行回退
     const tailTop = tailTopFor(el)
+    const landing = anchorLanding(el, tb).top
 
-    // 同页多锚点让位：上方同列内容长高越过本表设计 top 时，本表按设计间隙被下推；
-    // 只补记落位点超出前沿实际渲染底的增量（上方长高已在列预算内），续页沿用列光标
-    const { top: landing, extra: landingExtra } = anchorLanding(el, tb)
-    if (!pageBroken && landingExtra > 0) occupy(tb, landingExtra)
-    // 本锚点最后一片的页内 top 与实高：pushSlice 维护，收尾时记入让位前沿
-    let lastSliceTop = landing
+    let lastSliceTop = 0
     let lastSliceH = 0
 
-    /** 收尾：把本锚点组（最后一片）记入让位前沿 */
-    const finishAnchor = (): number => {
-      const anchorBottom = splittableDesignBottom(el) + resolveElementMargins(opts).bottom
-        + (pageBroken ? 0 : (pageShiftById.get(el.id) ?? 0))
-      recordFlowUnit(tb, lastSliceTop + lastSliceH, anchorBottom)
-      anchorRenderedBottom.set(el.id, { page: pages.length, bottom: lastSliceTop + lastSliceH })
-      return idx + 1
-    }
-
-    // 边界：重复表头段高度 > 整页可用高度 → 报错
-    if (repeatH > freshAvail) {
-      throw new Error(
-        tr('diagnostic.pagination.repeatHeaderOverflow', { id: el.id, repeat: formatNumber(repeatH, getLocale()), avail: formatNumber(freshAvail, getLocale()) }),
-      )
-    }
-    // 边界：表脚整块高度 > 整页可用高度 → 报错（表脚不允许拆分）
-    if (hasFooter && footerH > freshAvail) {
-      throw new Error(
-        tr('diagnostic.pagination.tableFooterOverflow', { id: el.id, footer: formatNumber(footerH, getLocale()), avail: formatNumber(freshAvail, getLocale()) }),
-      )
-    }
-
-    // 网格已在绑定时按整组投影为数据行。只对该表限制行数，其他锚点仍走原切片策略。
-    const grid = gridSettings(opts)
-    if (grid.rows.length && opts._gridBlank) {
-      const height = grid.rows[0]!.height
-      const headers = bodyRows.findIndex(row => row.type === 'data')
-      const headerCount = headers < 0 ? bodyRows.length : headers
-      const headerH = bodyRows.slice(0, headerCount)
-        .reduce((sum, row, i) => sum + (bodyHeights[i] ?? row.height), 0)
-      // 折叠边框有一部分位于首末行矩形之外。每片只扣一次差额，避免续页的后续表格压线。
-      const outerBorder = rowHeights.length
-        ? Math.max(0, (measured.get(el.id)?.measuredHeight ?? 0) - rowHeights.reduce((sum, h) => sum + h, 0))
-        : 0
-      let left = bodyRows.length - headerCount
-      let cursor = headerCount
-      let first = true
-      let top = landing
-      for (;;) {
-        const space = Math.min(remainingIn(tb), contentHeight - safetyMargin - bottomReserve - top)
-        const base = elementChrome + outerBorder + (first ? headerH : repeatH)
-        const capacity = (foot: number) => Math.min(grid.limit, Math.floor((space - base - foot + 1e-7) / height))
-        const finalCap = capacity(footerH)
-        const final = left <= finalCap
-        // 末片独占的表脚必须带着最后一行，不能为表脚单独开页。
-        const cap = final ? finalCap : capacity(repeatFooter ? footerH : 0)
-        const take = final ? left : Math.min(left - 1, cap)
-        if (take < 0 || (left > 0 && take === 0)) {
-          if (currentPage.length) {
+    const adapter: PagedBlockAdapter = {
+      key: el.id,
+      elementId: el.id,
+      anchor: el,
+      band: tb,
+      chromeHeight: elementChrome,
+      designBottom: splittableDesignBottom(el) + elementMargins.bottom,
+      headerRowCount,
+      rowCount,
+      repeatHeader,
+      tailTop,
+      paginationEnabled: tablePaginationOf(el)?.enabled !== false,
+      decorations,
+      rowHeight: block.rowHeight,
+      rowGroups: () => groups,
+      emitSlice(slice: PagedBlockSliceResult): PagedBlockEmitResult {
+        applyTableGridBlank(opts, bodyRows, slice)
+        if (slice.mergeIntoLast) {
+          const lastIdx = currentPage.length - 1
+          const last = currentPage[lastIdx]
+          if (last && last.type === 'table-slice' && last.elementId === el.id) {
+            if (slice.footer && last.footer === true) {
+              return { renderTop: lastSliceTop, height: lastSliceH, occupied: 0 }
+            }
+            currentPage[lastIdx] = {
+              ...last,
+              ...(slice.summary ? { summary: true } : {}),
+              ...(slice.footer ? { footer: true } : {}),
+            }
+            lastSliceH += slice.height
+            return { renderTop: lastSliceTop, height: lastSliceH, occupied: slice.height }
+          }
+          if (slice.summary) {
             finishPage()
-            top = sectionTop(el, tb)
-            continue
+            const smTop = sectionTop(el, tb)
+            const sliceFooterH = hasFooter ? footerH : 0
+            const h = Math.max(0, summaryH + elementChrome + sliceFooterH)
+            currentPage.push({
+              elementId: el.id, type: 'table-slice', startRow: rowCount, endRow: rowCount,
+              ...(sliceFooterH > 0 ? { footer: true } : {}),
+              summary: true, renderTop: smTop,
+            })
+            lastSliceTop = smTop
+            lastSliceH = h
+            return { renderTop: smTop, height: h, occupied: h }
           }
-          throw new Error(tr('grid.page-capacity', { id: el.id, count: 0 }))
+          const footTop = pageBroken ? sectionTop(el, tb) : landing
+          const h = footerH + elementChrome
+          currentPage.push({
+            elementId: el.id, type: 'table-slice', startRow: rowCount, endRow: rowCount,
+            footer: true, renderTop: footTop,
+          })
+          lastSliceTop = footTop
+          lastSliceH = h
+          return { renderTop: footTop, height: h, occupied: h }
         }
-        if (cap < grid.limit && (grid.fixed || left > cap)) {
-          pendingWarnings.push(tr('grid.page-capacity', { id: el.id, count: cap }))
-        }
-        const footer = hasFooter && (final || repeatFooter)
-        const filled = grid.fixed ? cap : take
-        // 非重复表脚可能把最后一条记录挤到下一页，当前页仍需保留完整空位。
-        for (let i = take; i < filled; i++) bodyRows.splice(cursor + i, 0, opts._gridBlank)
         currentPage.push({
-          elementId: el.id, type: 'table-slice', startRow: first ? 0 : cursor,
-          endRow: cursor + filled, renderTop: top,
-          ...(!first && repeatCount > 0 ? { repeatHeader: true } : {}),
-          ...(footer ? { footer: true } : {}),
+          elementId: el.id, type: 'table-slice',
+          startRow: slice.startRow, endRow: slice.endRow,
+          ...(slice.subtotal ? { subtotal: true } : {}),
+          ...(slice.footer ? { footer: true } : {}),
+          ...(slice.repeatHeader ? { repeatHeader: true } : {}),
+          ...(slice.summary ? { summary: true } : {}),
+          renderTop: slice.renderTop,
         })
-        lastSliceTop = top
-        lastSliceH = base + filled * height + (footer ? footerH : 0)
-        occupy(tb, lastSliceH)
-        if (final) {
-          const bottom = top + lastSliceH
-          if (bottom > tailTop + 0.01) {
-            const designBottom = splittableDesignBottom(el) + elementMargins.bottom
-            if (!planSuffixShift(el, bottom - designBottom - (pageShiftById.get(el.id) ?? 0))) {
-              dropTailBelow(el, bottom)
-            }
-          }
-          return finishAnchor()
-        }
-        left -= take
-        cursor += filled
-        first = false
-        finishPage()
-        top = sectionTop(el, tb)
-      }
+        lastSliceTop = slice.renderTop
+        lastSliceH = slice.height
+        return { renderTop: lastSliceTop, height: lastSliceH }
+      },
+      /** 收尾：把本锚点组（最后一片）记入让位前沿与实底 */
+      finishAnchor(bottom: number): void {
+        const anchorBottom = splittableDesignBottom(el) + elementMargins.bottom
+          + (pageBroken ? 0 : (pageShiftById.get(el.id) ?? 0))
+        recordFlowUnit(tb, bottom, anchorBottom)
+        anchorRenderedBottom.set(el.id, { page: pages.length, bottom })
+      },
     }
 
-    // 无正文行：输出空切片（汇总行整表总计仍可渲染）
-    if (rowCount === 0) {
-      currentPage.push({
-        elementId: el.id, type: 'table-slice', startRow: 0, endRow: 0,
-        subtotal: subtotalH > 0,
-        footer: hasFooter,
-        summary: summaryH > 0,
-        renderTop: landing,
-      })
-      lastSliceTop = landing
-      lastSliceH = Math.max(0, subtotalH + footerH + summaryH)
-      occupy(tb, Math.max(0, subtotalH + footerH + summaryH + elementChrome))
-      return finishAnchor()
-    }
-
-    const totalH = bodyHeights.slice(0, rowCount).reduce((s, h) => s + h, 0)
-    const totalNeed = Math.max(0, totalH + subtotalH + footerH + summaryH + elementChrome)
-
-    // 表格分页未启用：整表单片不拆（当前页已有内容且放不下才换页，空页上允许溢出）
-    if (tablePaginationOf(el)?.enabled === false) {
-      // 底部重复组存在时，首页设计 top 同样占预算，否则整表会越过底部保留区
-      const landingDebit = !pageBroken && hasBottomRepeatArea ? landing : 0
-      if (totalNeed + landingDebit > remainingIn(tb) && currentPage.length > 0) finishPage()
-      const wholeTop = pageBroken ? sectionTop(el, tb) : landing
-      currentPage.push({
-        elementId: el.id, type: 'table-slice', startRow: 0, endRow: rowCount,
-        subtotal: subtotalH > 0,
-        footer: hasFooter,
-        summary: summaryH > 0,
-        renderTop: wholeTop,
-      })
-      lastSliceTop = wholeTop
-      lastSliceH = Math.max(0, totalNeed)
-      occupy(tb, totalNeed)
-      return finishAnchor()
-    }
-
-    // ── 启用分页：按 keep-together 行组切片，每片末尾预留小计行 ──
-    const rawGroups = buildRowGroups(bodyRows, rowCount)
-    const groups = repeatCount > 0 ? mergeHeaderRowGroups(rawGroups, headerEnd) : rawGroups
-    let sliceStart = 0
-    let firstSlice = true
-    // 片起点须在行组记账前捕获（循环内 sliceUsed 会被本片自己的行组推进）
-    let sliceTop = landing
-    // 本片在本列内已消耗的行高合计；换页后归零，重新取本列剩余。
-    // 底部重复组存在时，首页的起点偏移（设计 top / 被上方内容下推后的 top）也要占预算，
-    // 否则表格会从 landing 起再吃满整页、越过底部保留区；续页 sliceTop 已含重复区与列光标，不再重复扣。
-    let sliceUsed = elementChrome + (!pageBroken && hasBottomRepeatArea ? landing : 0)
-    const avail = () => remainingIn(tb) - sliceUsed
-
-    /** 收下当前片，并把本片消耗记入本列版面 */
-    const pushSlice = (endRow: number, repeatHeader: boolean): void => {
-      // 重复表脚随每一片一起渲染，其高度计入本片占用，下一锚点据此让位
-      const sliceFooterH = repeatFooter ? footerH : 0
-      currentPage.push({
-        elementId: el.id, type: 'table-slice', startRow: sliceStart, endRow,
-        subtotal: subtotalH > 0,
-        ...(sliceFooterH > 0 ? { footer: true } : {}),
-        ...(!firstSlice && repeatHeader ? { repeatHeader: true } : {}),
-        renderTop: sliceTop,
-      })
-      // 小计行随每一片渲染（见 slice.subtotal），占用与实底必须计入，
-      // 否则后续尾元素会按偏小的实底上浮，压住小计行
-      occupy(tb, Math.max(0, sliceUsed + subtotalH + sliceFooterH))
-      lastSliceTop = sliceTop
-      lastSliceH = Math.max(0, sliceUsed + subtotalH + sliceFooterH)
-      // 本片消耗已入账，剩余改由本列记账给出（避免 avail() 重复扣同一段行高）
-      sliceUsed = 0
-    }
-
-    for (const g of groups) {
-      const gh = bodyHeights.slice(g.start, g.end).reduce((s, h) => s + h, 0)
-      // 小计行作为每片页尾预留；表脚：重复时每片都预留，仅末片时只在最后一个行组预留
-      const isLastGroup = g.end === rowCount
-      const footerReserve = repeatFooter ? footerH : (isLastGroup ? footerH : 0)
-      if (gh + subtotalH + footerReserve <= avail()) {
-        sliceUsed += gh
-        continue
-      }
-      // 组放不下（连同小计）：本页已累积行收尾并附小计，本组（末行）整体滚到下一页
-      if (g.start > sliceStart) {
-        if (marginShrinksSlice(avail(), safetyMargin)) {
-          warnSliceShrunkByMargin(el.id, formatNumber(Math.max(0, g.start - sliceStart), getLocale()))
-        }
-        pushSlice(g.start, repeatCount > 0)
-        firstSlice = false
-        sliceStart = g.start
-      }
-      finishPage()
-      sliceTop = sectionTop(el, tb)
-      sliceUsed = elementChrome
-      // 首片本身包含物理表头行（行 0 起），换页时不扣 repeatH；非首片先扣重复表头段
-      if (!firstSlice) sliceUsed += repeatH
-      sliceUsed += gh // 组高于整页时允许溢出（剩余可能为负）
-    }
-
-    // 收尾：剩余行。末片若会压住设计位置在表格下方、且能完整落在内容区内的普通元素，
-    // 把末尾行组整体移到新页；尾元素本身仍按设计坐标显示。
-    if (sliceStart < rowCount) {
-      if (Number.isFinite(tailTop) && sliceTop < tailTop - 0.01) {
-        const overhead = subtotalH + summaryH + (hasFooter ? footerH : 0)
-        const chrome = elementChrome + (!firstSlice ? repeatH : 0)
-        const finalRowsH = bodyHeights.slice(sliceStart, rowCount).reduce((s, h) => s + h, 0)
-        if (sliceTop + chrome + finalRowsH + overhead > tailTop + 0.01) {
-          const tableBottom = sliceTop + chrome + finalRowsH + overhead
-          const designBottom = splittableDesignBottom(el) + resolveElementMargins(opts).bottom
-          const currentShift = pageBroken ? 0 : (pageShiftById.get(el.id) ?? 0)
-          const sliceFooterH = repeatFooter ? footerH : 0
-          const footerReserve = hasFooter && !repeatFooter ? footerH : 0
-          const summaryFits = summaryH + footerReserve <= avail() - sliceFooterH
-          // 首页长高但整页仍有空间：把下方整段内容按下推量平移，保留完整的表格切片；
-          // 续页或下推会越界时才回退为“末尾行组移到新页”。
-          const shiftPlanned = tableBottom <= contentHeight - bottomReserve + 0.01
-            && summaryFits
-            && planSuffixShift(el, tableBottom - designBottom - currentShift)
-          if (!shiftPlanned) {
-            // 表格已跨页（非首个锚点片）时，尾元素顺排到表格底部，不再为贴靠设计坐标
-            // 把末尾行组推成近空续页；放不下时退回「只移最后一个行组」并走溢出/告警口径。
-            const shifted = !firstSlice && dropTailBelow(el, tableBottom)
-            // 用户口径：放不下时只把最后一个行组移到新页，不做整页重排。
-            const lastGroup = groups[groups.length - 1]
-            const canMoveLast = !shifted
-              && lastGroup
-              && lastGroup.start > sliceStart
-              && !(firstSlice && lastGroup.start < headerEnd)
-            if (canMoveLast) {
-              const gh = bodyHeights.slice(lastGroup.start, lastGroup.end).reduce((s, h) => s + h, 0)
-              const newPageBottom = repeatBottom + elementChrome
-                + (repeatCount > 0 ? repeatH : 0) + gh + overhead
-              // 单行都放不到尾元素上方时，继续移动更多行只会更高，保留原布局并走溢出/告警口径。
-              if (newPageBottom <= tailTop + 0.01) {
-                sliceUsed -= gh
-                pushSlice(lastGroup.start, repeatCount > 0)
-                finishPage()
-                sliceTop = sectionTop(el, tb)
-                sliceStart = lastGroup.start
-                sliceUsed = elementChrome + (repeatCount > 0 ? repeatH : 0) + gh
-                firstSlice = false
-              }
-            }
-          }
-        }
-      }
-      pushSlice(rowCount, repeatCount > 0)
-    }
-
-    /** 汇总单独起片：表脚（重复或仅末片）都随它一起作为该页尾部 */
-    const pushSummaryOnlySlice = (): void => {
-      const smTop = sectionTop(el, tb)
-      const sliceFooterH = hasFooter ? footerH : 0
-      currentPage.push({
-        elementId: el.id, type: 'table-slice', startRow: rowCount, endRow: rowCount,
-        ...(sliceFooterH > 0 ? { footer: true } : {}),
-        summary: true, renderTop: smTop,
-      })
-      lastSliceTop = smTop
-      lastSliceH = Math.max(0, summaryH + elementChrome + sliceFooterH)
-      occupy(tb, Math.max(0, summaryH + elementChrome + sliceFooterH))
-    }
-
-    // 汇总行（整表总计）：紧随最后一片之后；仅末片表脚与它同页时一起预留
-    if (summaryH > 0) {
-      const footerReserve = hasFooter && !repeatFooter ? footerH : 0
-      if (summaryH + footerReserve <= avail()) {
-        const lastIdx = currentPage.length - 1
-        const last = currentPage[lastIdx]
-        if (last && last.type === 'table-slice' && last.elementId === el.id) {
-          currentPage[lastIdx] = { ...last, summary: true }
-          occupy(tb, summaryH)
-          lastSliceH += summaryH
-        } else {
-          // 防御：最后一片非本表切片（理论不发生）→ 按单独移页处理
-          finishPage()
-          pushSummaryOnlySlice()
-        }
-      } else {
-        finishPage()
-        pushSummaryOnlySlice()
-      }
-    }
-
-    // 表脚：重复表脚已随每片渲染；仅重复关闭时挂在最后一片（summary 之后，作为整表最底部）
-    if (hasFooter && !repeatFooter) {
-      const lastIdx = currentPage.length - 1
-      const last = currentPage[lastIdx]
-      if (last && last.type === 'table-slice' && last.elementId === el.id) {
-        if (last.footer !== true) {
-          currentPage[lastIdx] = { ...last, footer: true }
-          occupy(tb, footerH)
-          lastSliceH += footerH
-        }
-      } else {
-        const footTop = pageBroken ? sectionTop(el, tb) : landing
-        currentPage.push({
-          elementId: el.id, type: 'table-slice', startRow: rowCount, endRow: rowCount,
-          footer: true, renderTop: footTop,
-        })
-        lastSliceTop = footTop
-        lastSliceH = footerH + elementChrome
-        occupy(tb, footerH + elementChrome)
-      }
-    }
-
-    return finishAnchor()
+    paginatePagedBlock(pagedBlockHost(), adapter)
+    return idx + 1
   }
 
-  // ─── 动态流式列表分页（按排布行切片；不处理表头、小计或汇总） ───
+  // ─── 动态流式列表分页（按排布行切片；容器适配器 → 共享可切页块内核） ───
 
   function paginateFlowList(
     el: TemplateElement,
@@ -1505,15 +1320,18 @@ export function paginate(
   ): number {
     const opts = el.options ?? {}
     const isDiv = elTypeOf(el) === 'div'
-    const rowHeights = measured.get(el.id)?.measuredFlowRowHeights ?? []
+    const rawRowHeights = measured.get(el.id)?.measuredFlowRowHeights ?? []
     const rows: any[] = isDiv
       ? (Array.isArray(opts._divRows) ? opts._divRows : [])
       : (Array.isArray(opts._flowRows) ? opts._flowRows : [])
     const rowCount = rows.length
-    const fallbackRowHeight = isDiv ? 8 : resolveFlowRowHeight(opts.flowRowHeight)
-    const gapY = isDiv && typeof opts.gapY === 'number' && Number.isFinite(opts.gapY) && opts.gapY > 0 ? opts.gapY : 0
     // 空行区间：不输出空切片，也不为空列表产出空页
     if (rowCount === 0) return idx + 1
+    // 自定义测量链路缺行时按配置最小行高（或 div 行估算高）兜底，不能按短数组截断并静默丢数据
+    const fallbackRowHeight = isDiv ? 8 : resolveFlowRowHeight(opts.flowRowHeight)
+    const rowHeight = (index: number): number => rawRowHeights[index]
+      ?? (isDiv && typeof rows[index]?.height === 'number' && rows[index].height > 0 ? rows[index].height : fallbackRowHeight)
+    const gapY = isDiv && typeof opts.gapY === 'number' && Number.isFinite(opts.gapY) && opts.gapY > 0 ? opts.gapY : 0
 
     // 本片纵向开销（mm）＝上下内边距 + 上下边框：pt 按 25.4/72 换算、上下分边分别计
     const padding = isDiv ? resolveContainerPadding(opts) : resolveFlowPadding(opts)
@@ -1530,118 +1348,463 @@ export function paginate(
     }
     const margins = resolveElementMargins(opts)
     const chromeVertical = margins.top + margins.bottom + padding.top + padding.bottom + borderMm('top') + borderMm('bottom')
-
     const tb = marginXRange(el)
-    const tailTop = tailTopFor(el)
-    let sliceStart = 0
-    // 同页多锚点让位：上方同列内容长高越过本列表设计 top 时按下推；首页预算按下推后的 top 扣减
-    let sliceTop = anchorLanding(el, tb).top
-    // 首页扣正文设计 top（让位后为下推 top），重复区不占首页预算；
-    // 换页后片顶落重复区域下方的列光标，先前占深由 remainingIn 扣除
-    let sliceDebit = pageBroken ? 0 : sliceTop
-    // 本片行高合计（不含内边距与边框）
-    let sliceRows = 0
-    // 最后一片的页内 top 与实高：pushFlowSlice 维护，收尾时记入让位前沿
-    let lastFlowTop = sliceTop
-    let lastFlowH = 0
-    const avail = (): number => {
-      const base = pageBroken ? remainingIn(tb) : fullPageHeight() - sliceDebit
-      return base - sliceRows - chromeVertical
-    }
-
-    /** 收下当前片：半开区间 [sliceStart, endRow)；行高、内边距、边框只对本片记账一次 */
-    const pushFlowSlice = (endRow: number): void => {
-      currentPage.push({
-        elementId: el.id,
-        type: 'flow-list-slice',
-        startFlowRow: sliceStart,
-        endFlowRow: endRow,
-        renderTop: sliceTop,
+    const designBottom = splittableDesignBottom(el) + margins.bottom
+    const nestedCandidates = isDiv ? collectNestedCandidates(el, rows) : new Map<string, NestedSplittable[]>()
+    if (nestedCandidates.size > 0) {
+      return paginateFlowListNested(el, measured, idx, {
+        rows, rowHeight, gapY, chromeVertical, tb, designBottom, nestedCandidates,
       })
-      // 首页按原设计顶距记账；续页 sliceTop 已含重复区与本列占深。
-      const depthBefore = pageBroken ? sliceTop : depthIn(tb)
-      const sliceBottom = sliceTop + chromeVertical + sliceRows
-      occupy(tb, Math.max(0, sliceBottom - depthBefore))
-      lastFlowTop = sliceTop
-      lastFlowH = chromeVertical + sliceRows
-      sliceRows = 0
+    }
+    const sliceRowsHeight = (start: number, end: number): number => {
+      let sum = 0
+      for (let r = start; r < end; r++) sum += rowHeight(r)
+      return sum + gapY * Math.max(0, end - start - 1)
     }
 
-
-    let r = 0
-    while (r < rowCount) {
-      // 自定义测量链路缺行时按配置最小行高（或 div 行估算高）兜底，不能按短数组截断并静默丢数据
-      const rowHeight = rowHeights[r] ?? (isDiv && typeof rows[r]?.height === 'number' && rows[r].height > 0 ? rows[r].height : fallbackRowHeight)
-      const rowGap = r > sliceStart ? gapY : 0
-      if (rowGap + rowHeight <= avail()) {
-        sliceRows += rowGap + rowHeight
-        r++
-        continue
-      }
-      // 页面全新预算也放不下这一行：先收下已有前片；当前页还有其他内容时先换页，
-      // 再把超高行单独留在空页并记 overflow，不把前片一并拖成溢出。
-      if (rowHeight + chromeVertical > fullPageHeight()) {
-        if (r > sliceStart) {
-          pushFlowSlice(r)
-          sliceStart = r
+    const adapter: PagedBlockAdapter = {
+      key: el.id,
+      elementId: el.id,
+      anchor: el,
+      band: tb,
+      chromeHeight: chromeVertical,
+      designBottom,
+      headerRowCount: 0,
+      rowCount,
+      repeatHeader: false,
+      rowGap: gapY,
+      firstPageTopDebit: true,
+      noteForcedOverflow: true,
+      occupyLandingExtra: false,
+      tailTop: tailTopFor(el),
+      paginationEnabled: true,
+      rowHeight,
+      rowGroups: () => Array.from({ length: rowCount }, (_, r) => ({ start: r, end: r + 1 })),
+      emitSlice(slice: PagedBlockSliceResult): PagedBlockEmitResult {
+        const height = chromeVertical + sliceRowsHeight(slice.startRow, slice.endRow)
+        // 首页按原设计顶距记账；续页 sliceTop 已含重复区与本列占深。
+        const depthBefore = pageBroken ? slice.renderTop : depthIn(tb)
+        currentPage.push({
+          elementId: el.id,
+          type: 'flow-list-slice',
+          startFlowRow: slice.startRow,
+          endFlowRow: slice.endRow,
+          renderTop: slice.renderTop,
+        })
+        return {
+          renderTop: slice.renderTop,
+          height,
+          occupied: Math.max(0, slice.renderTop + height - depthBefore),
         }
-        if (currentPage.length > 0) finishPage()
-        sliceTop = sectionTop(el, tb)
-        sliceDebit = pageBroken ? 0 : sliceTop
-        sliceRows = rowHeight
-        noteOverflow(sliceTop + chromeVertical + sliceRows)
-        r++
-        continue
-      }
-      // 当前页为空且无可收片时换页只会产出空白纸：按 overflow 口径留在原页
-      if (currentPage.length === 0 && sliceRows === 0 && !pageBroken) {
-        sliceRows += rowHeight
-        noteOverflow(sliceTop + chromeVertical + sliceRows)
-        r++
-        continue
-      }
-      // 已积累的行先收片 → 换页 → 新片从重复区域下方排布，重试当前行
-      if (r > sliceStart) {
-        if (marginShrinksSlice(avail(), safetyMargin)) {
-          warnSliceShrunkByMargin(el.id, formatNumber(r - sliceStart, getLocale()))
-        }
-        pushFlowSlice(r)
-        sliceStart = r
-      }
-      finishPage()
-      sliceTop = sectionTop(el, tb)
-      sliceDebit = pageBroken ? 0 : sliceTop
+      },
+      /** 收尾：把本锚点组（最后一片）记入让位前沿与实底 */
+      finishAnchor(bottom: number): void {
+        recordFlowUnit(tb, bottom, designBottom)
+        anchorRenderedBottom.set(el.id, { page: pages.length, bottom })
+      },
     }
-    if (sliceStart < rowCount) {
-      if (Number.isFinite(tailTop) && sliceTop < tailTop - 0.01) {
-        const finalRowsH = rowHeights.slice(sliceStart, rowCount)
-          .reduce((s, h) => s + (h ?? fallbackRowHeight), 0)
-          + gapY * Math.max(0, rowCount - sliceStart - 1)
-        if (sliceTop + chromeVertical + finalRowsH > tailTop + 0.01) {
-          // 用户口径：放不下时只把最后一行移到新页。
-          const lastRow = rowCount - 1
-          if (lastRow > sliceStart) {
-            const rh = rowHeights[lastRow] ?? fallbackRowHeight
-            if (repeatBottom + chromeVertical + rh <= tailTop + 0.01) {
-              sliceRows -= rh + gapY
-              pushFlowSlice(lastRow)
-              finishPage()
-              sliceTop = sectionTop(el, tb)
-              sliceStart = lastRow
-              sliceRows = rh
+
+    paginatePagedBlock(pagedBlockHost(), adapter)
+    return idx + 1
+  }
+
+  // ─── 页面顶层动态容器内可切片嵌套表格：行片段计划 + 嵌套表格适配器委托共享内核 ───
+
+  interface NestedFlowContext {
+    rows: any[]
+    rowHeight: (index: number) => number
+    gapY: number
+    chromeVertical: number
+    tb: [number, number]
+    designBottom: number
+    nestedCandidates: Map<string, NestedSplittable[]>
+  }
+
+  function paginateFlowListNested(
+    el: TemplateElement,
+    measured: Map<string, MeasuredElement>,
+    idx: number,
+    flow: NestedFlowContext,
+  ): number {
+    const opts = el.options ?? {}
+    const { rows, rowHeight, gapY, chromeVertical, tb, designBottom, nestedCandidates } = flow
+    const rowCount = rows.length
+    const nestedMeasures = measured.get(el.id)?.nestedBlocks ?? {}
+    const host = pagedBlockHost()
+    const offsetX = typeof opts._divAlignOffsetX === 'number' && Number.isFinite(opts._divAlignOffsetX)
+      ? opts._divAlignOffsetX
+      : resolveDivAlignOffsetX(opts, rows)
+    const tailTop = tailTopFor(el)
+    const repeatBottomOf = (): number => (pageBroken ? repeatBottom : 0)
+    const pageBudget = (): number => fullPageHeight() + repeatBottomOf()
+    const freshContentBudget = (): number => Math.max(0, pageBudget() - repeatBottomOf() - chromeVertical)
+
+    let sliceSection: PageSection | undefined
+    let sliceAttached = false
+    let sliceTop = 0
+    let sliceDepthBefore = 0
+    let sliceHeight = 0
+    let sliceStartRow = -1
+    let sliceEndRow = -1
+    let sliceFragments: FlowRowFragment[] = []
+    let sliceHasRows = false
+    let remaining = 0
+    let lastSliceBottom = 0
+    const emittedOverflow = new Set<string>()
+
+    const startSlice = (top: number): void => {
+      sliceTop = top
+      sliceDepthBefore = pageBroken ? top : depthIn(tb)
+      sliceHeight = chromeVertical
+      sliceFragments = []
+      sliceHasRows = false
+      sliceAttached = false
+      sliceStartRow = -1
+      sliceEndRow = -1
+      const landingDebit = !pageBroken && hasBottomRepeatArea ? top : 0
+      remaining = Math.max(0, pageBudget() - top - chromeVertical - landingDebit)
+      sliceSection = {
+        elementId: el.id, type: 'flow-list-slice',
+        startFlowRow: 0, endFlowRow: 0, renderTop: top, rowFragments: [],
+      }
+    }
+    const finishSlice = (): void => {
+      if (!sliceAttached || !sliceSection) {
+        sliceSection = undefined
+        return
+      }
+      sliceSection.startFlowRow = sliceStartRow < 0 ? 0 : sliceStartRow
+      sliceSection.endFlowRow = Math.max(sliceSection.startFlowRow, sliceEndRow)
+      sliceSection.rowFragments = sliceFragments
+      host.occupy(tb, Math.max(0, sliceTop + sliceHeight - sliceDepthBefore))
+      if (sliceTop + sliceHeight > contentHeight + 0.01) noteOverflow(sliceTop + sliceHeight)
+      lastSliceBottom = sliceTop + sliceHeight
+      sliceSection = undefined
+    }
+    const breakPage = (): void => {
+      finishSlice()
+      host.finishPage()
+      startSlice(host.sectionTop(el, tb))
+    }
+    const appendFragment = (frag: FlowRowFragment, contentH: number): void => {
+      if (!sliceSection) startSlice(anchorLanding(el, tb).top)
+      if (!sliceAttached && sliceSection) {
+        currentPage.push(sliceSection)
+        sliceAttached = true
+      }
+      if (sliceStartRow < 0) sliceStartRow = frag.rowIndex
+      sliceEndRow = Math.max(sliceEndRow, frag.rowIndex + 1)
+      sliceFragments.push(frag)
+      sliceHeight += contentH
+      remaining -= contentH
+      sliceHasRows = true
+    }
+    const itemBlockKey = (item: any): string | undefined => {
+      for (const child of item.elements ?? []) {
+        if (isTableEl(child) && typeof child.options?._blockKey === 'string' && child.options._blockKey) {
+          return child.options._blockKey
+        }
+      }
+      return undefined
+    }
+    const fragmentItems = (rowIndex: number, only?: NestedSplittable): FlowRowFragmentItem[] => {
+      const items = only ? [only.item] : (rows[rowIndex]?.items ?? [])
+      return items.map((item: any) => ({
+        itemIndex: item.index,
+        ...(itemBlockKey(item) ? { blockKey: itemBlockKey(item) } : {}),
+        left: item.left,
+        placedWidth: item.placedWidth,
+        span: item.span,
+      }))
+    }
+    const checkRowOverflow = (slice: PagedBlockSliceResult, block: TableBlockSpec, split: NestedSplittable): void => {
+      const availH = freshContentBudget()
+      for (const g of block.groups) {
+        if (g.end <= slice.startRow || g.start >= slice.endRow) continue
+        let gh = 0
+        for (let r = g.start; r < g.end; r++) gh += block.rowHeight(r)
+        const need = gh + (slice.repeatHeader ? block.repeatHeadH : 0) + block.chromeHeight
+        if (need <= availH + 0.01) continue
+        const key = `${split.blockKey}:${g.start}:${g.end}`
+        if (emittedOverflow.has(key)) continue
+        emittedOverflow.add(key)
+        warn('nested-table.row-overflow', {
+          id: split.table.id,
+          startRow: g.start,
+          endRow: g.end,
+          measuredHeight: Math.round(gh * 100) / 100,
+          availableHeight: Math.round(availH * 100) / 100,
+          blockKey: split.blockKey,
+        }, { elementId: split.table.id, blockKey: split.blockKey })
+        noteOverflow(sliceTop + chromeVertical + slice.height)
+      }
+    }
+    const delegateNestedTable = (split: NestedSplittable, gapBefore: number): void => {
+      const table = split.table
+      const block = createTableBlock(table, measured, nestedMeasures[split.blockKey])
+      const nestedHost: PagedBlockHost = {
+        pageBroken: () => pageBroken,
+        fullPageHeight: freshContentBudget,
+        remainingIn: () => remaining,
+        repeatBottom: () => 0,
+        safetyMargin: () => safetyMargin,
+        hasBottomRepeat: () => false,
+        hasCurrentPageContent: () => sliceHasRows,
+        anchorLanding: () => ({ top: 0, extra: 0 }),
+        // 容器切片统一占用记账；嵌套适配器仅通过 remaining 向共享内核反馈本片剩余预算
+        occupy: () => {},
+        finishPage: () => breakPage(),
+        sectionTop: () => 0,
+        noteOverflow: (bottom) => noteOverflow(sliceTop + chromeVertical + bottom),
+        warn: (code, params) => warn(code, params, { elementId: table.id, blockKey: split.blockKey }),
+        fatal: (code, params) => {
+          throw new Error(tr(code, localizeParams({ ...params, blockKey: split.blockKey })))
+        },
+        planSuffixShift: () => false,
+        dropTailBelow: () => false,
+        pageShiftOf: () => 0,
+      }
+      let firstFragment = true
+      const adapter: PagedBlockAdapter = {
+        key: split.blockKey,
+        elementId: table.id,
+        anchor: table,
+        band: [0, 0],
+        chromeHeight: 0,
+        designBottom: 0,
+        headerRowCount: block.headerRowCount,
+        rowCount: block.rowCount,
+        repeatHeader: block.repeatHeader,
+        tailTop: Number.POSITIVE_INFINITY,
+        paginationEnabled: tablePaginationOf(table)?.enabled !== false,
+        decorations: block.decorations,
+        rowHeight: block.rowHeight,
+        rowGroups: () => block.groups,
+        emitSlice(slice: PagedBlockSliceResult): PagedBlockEmitResult {
+          checkRowOverflow(slice, block, split)
+          applyTableGridBlank(block.opts, block.bodyRows, slice)
+          if (slice.mergeIntoLast) {
+            const last = [...sliceFragments].reverse().find(f => f.nested?.blockKey === split.blockKey)
+            if (last?.nested) {
+              if (slice.summary) last.nested.summary = true
+              if (slice.footer) last.nested.footer = true
+              return { renderTop: 0, height: 0, occupied: 0 }
             }
           }
-        }
+          const fragGap = firstFragment ? gapBefore : 0
+          appendFragment({
+            rowIndex: split.rowIndex,
+            gapBefore: fragGap,
+            offsetX,
+            items: fragmentItems(split.rowIndex, firstFragment ? undefined : split),
+            nested: {
+              blockKey: split.blockKey,
+              startRow: slice.startRow,
+              endRow: slice.endRow,
+              ...(slice.repeatHeader ? { repeatHeader: true } : {}),
+              ...(slice.subtotal ? { subtotal: true } : {}),
+              ...(slice.footer ? { footer: true } : {}),
+              ...(slice.summary ? { summary: true } : {}),
+              ...(slice.gridBlank ? { gridBlank: slice.gridBlank } : {}),
+            },
+          }, fragGap + slice.height)
+          firstFragment = false
+          return { renderTop: 0, height: slice.height }
+        },
+        finishAnchor() {},
       }
-      pushFlowSlice(rowCount)
+      if (gapBefore > 0) {
+        if (gapBefore > remaining + 1e-7 && sliceHasRows) breakPage()
+        remaining -= gapBefore
+        sliceHeight += gapBefore
+      }
+      const iter = planPagedBlockSlices(nestedHost, adapter)
+      let step = iter.next()
+      while (!step.done) {
+        const res = adapter.emitSlice(step.value)
+        step = iter.next(res)
+      }
     }
-    // 让位前沿：列表组渲染底 = 组容器 top + 切片实高
-    recordFlowUnit(
-      tb,
-      lastFlowTop + lastFlowH,
-      splittableDesignBottom(el) + margins.bottom,
-    )
+
+    startSlice(anchorLanding(el, tb).top)
+    for (let r = 0; r < rowCount; r++) {
+      const gapBefore = r > 0 ? gapY : 0
+      const candidates = nestedCandidates.get(String(r)) ?? []
+      if (candidates.length > 1) {
+        // 同一视觉行多个可切片表格：仅首个跨页，其余按原子渲染
+        warn('nested-table.multi-split-row', { containerId: el.id, rowIndex: r }, { elementId: el.id })
+      }
+      const split = candidates[0]
+      if (split) {
+        delegateNestedTable(split, gapBefore)
+      } else {
+        const h = rowHeight(r)
+        if (gapBefore + h > remaining + 1e-7 && sliceHasRows) breakPage()
+        appendFragment({
+          rowIndex: r, gapBefore, offsetX, items: fragmentItems(r),
+        }, gapBefore + h)
+      }
+    }
+    finishSlice()
+    if (tailTop < Number.POSITIVE_INFINITY && lastSliceBottom > tailTop + 0.01) {
+      if (!host.planSuffixShift(el, lastSliceBottom - designBottom - host.pageShiftOf(el))) {
+        host.dropTailBelow(el, lastSliceBottom)
+      }
+    }
+    recordFlowUnit(tb, lastSliceBottom, designBottom)
+    anchorRenderedBottom.set(el.id, { page: pages.length, bottom: lastSliceBottom })
     return idx + 1
+  }
+}
+
+/** 页面顶层动态 div 直接子级中可按表格规范跨页切片的运行期块实例 */
+interface NestedSplittable {
+  blockKey: string
+  table: TemplateElement
+  rowIndex: number
+  item: any
+}
+
+function collectNestedCandidates(el: TemplateElement, rows: any[]): Map<string, NestedSplittable[]> {
+  const byRow = new Map<string, NestedSplittable[]>()
+  for (const row of rows) {
+    const list: NestedSplittable[] = []
+    for (const item of row.items ?? []) {
+      for (const child of item.elements ?? []) {
+        if (!isTableEl(child)) continue
+        const blockKey = child.options?._blockKey
+        if (typeof blockKey !== 'string' || !blockKey) continue
+        // 网格块按网格规范分页，tablePagination.enabled 对网格块不生效
+        const isGrid = gridSettings(child.options ?? {}).rows.length > 0
+        if (!isGrid && tablePaginationOf(child)?.enabled === false) continue
+        list.push({ blockKey, table: child, rowIndex: row.rowIndex, item })
+      }
+    }
+    if (list.length) byRow.set(String(row.rowIndex), list)
+  }
+  return byRow
+}
+
+/** 表格适配器的行流与修饰描述（顶层表格与容器内嵌套表格共用同一份构建逻辑） */
+interface TableBlockSpec {
+  el: TemplateElement
+  opts: Record<string, any>
+  bodyRows: any[]
+  bodyHeights: number[]
+  rowCount: number
+  decorations: PagedBlockDecorations
+  groups: Array<{ start: number; end: number }>
+  chromeHeight: number
+  headerRowCount: number
+  rowHeight: (index: number) => number
+  repeatHeader: boolean
+  repeatHeadH: number
+  subtotalH: number
+  footerH: number
+  summaryH: number
+  hasFooter: boolean
+  repeatFooter: boolean
+}
+
+/** 网格固定模式空位补齐：与顶层表格适配器共用同一份行插入逻辑 */
+function applyTableGridBlank(opts: Record<string, any>, bodyRows: any[], slice: PagedBlockSliceResult): void {
+  if (!slice.gridBlank || slice.gridBlank.count <= 0) return
+  for (let i = 0; i < slice.gridBlank.count; i++) {
+    bodyRows.splice(slice.gridBlank.start + i, 0, opts._gridBlank)
+  }
+}
+
+function createTableBlock(
+  el: TemplateElement,
+  measured: Map<string, MeasuredElement>,
+  nested?: NestedBlockMeasurement,
+): TableBlockSpec {
+  const opts = el.options ?? {}
+  const renderRows: any[] = opts._renderRows ?? []
+  const rawRowHeights = nested?.measuredRowHeights ?? measured.get(el.id)?.measuredRowHeights
+  const fallbackRowH = typeof opts.rowHeight === 'number' && Number.isFinite(opts.rowHeight) && opts.rowHeight > 0
+    ? opts.rowHeight
+    : 8
+  // 缺省或短于 _renderRows 的行高按设计行高兜底（mm），避免整表静默丢行
+  const rowHeights = renderRows.map((row, i) => {
+    const h = rawRowHeights?.[i]
+    if (typeof h === 'number' && Number.isFinite(h) && h >= 0) return h
+    return typeof row?.height === 'number' && Number.isFinite(row.height) && row.height > 0
+      ? row.height
+      : fallbackRowH
+  })
+
+  // 小计行 / 汇总行不参与普通行切片：抽离高度，渲染时按页尾/表尾注入。
+  // 仅 dynamic 模式（存在 _subtotalTemplates/_summaryRows）抽离；static（废弃）模式
+  // 小计/汇总为普通静态行，保持原有行为不抽离。
+  const hasSubtotal = (opts._subtotalTemplates?.length ?? 0) > 0
+  const hasSummary = (opts._summaryRows?.length ?? 0) > 0
+  const hasFooter = (opts._footerRows?.length ?? 0) > 0
+  const subtotalH = hasSubtotal ? specialRowHeight(renderRows, rowHeights, 'subtotal') : 0
+  // 表脚是整块原子：高度取所有 footer 行的实测行高之和
+  const footerH = hasFooter ? specialRowHeight(renderRows, rowHeights, 'footer') : 0
+  const repeatFooter = hasFooter && opts._repeatFooter === true
+  const summaryH = hasSummary ? specialRowHeight(renderRows, rowHeights, 'summary') : 0
+  const isSpecial = (r: any) =>
+    (hasSubtotal && r.type === 'subtotal')
+    || (hasSummary && r.type === 'summary')
+    || (hasFooter && r.type === 'footer')
+  // 正文行（header + data）写回 opts._renderRows，渲染端按切片区间直接使用
+  const bodyRows = renderRows.filter(r => !isSpecial(r))
+  const bodyHeights = rowHeights.filter((_, i) => !isSpecial(renderRows[i]!))
+
+  opts._renderRows = bodyRows
+  const rowCount = Math.min(bodyRows.length, bodyHeights.length)
+  const repeatStart: number = Number(opts._repeatHeaderStart ?? 0)
+  const repeatCount: number = Number(opts._repeatHeaderCount ?? 0)
+  const repeatEnd = repeatStart + repeatCount
+  const repeatH = nested?.repeatHeaderHeight
+    ?? measured.get(el.id)?.repeatHeaderHeight
+    ?? rowHeights.slice(repeatStart, repeatEnd).reduce((s, h) => s + h, 0)
+  // 表头区终点（bodyRows 首个非 header 行）：用于首片表头不拆分与末尾行组保护
+  let headerEnd = 0
+  while (headerEnd < rowCount && bodyRows[headerEnd]?.type === 'header') headerEnd++
+  const elementMargins = resolveElementMargins(opts)
+  const elementChrome = elementMargins.top + elementMargins.bottom
+
+  // 表格专属几何与网格限额通过 decorations 交给共享内核；预算、行组切片与尾随由内核统一结算
+  const grid = gridSettings(opts)
+  let gridFill: PagedBlockDecorations['gridFill']
+  if (grid.rows.length && opts._gridBlank) {
+    const height = grid.rows[0]!.height
+    const headers = bodyRows.findIndex(row => row.type === 'data')
+    const headerCount = headers < 0 ? bodyRows.length : headers
+    // 折叠边框有一部分位于首末行矩形之外。每片只扣一次差额，避免续页的后续表格压线。
+    const measuredHeight = nested?.measuredHeight ?? measured.get(el.id)?.measuredHeight ?? 0
+    const outerBorder = rowHeights.length
+      ? Math.max(0, measuredHeight - rowHeights.reduce((sum, h) => sum + h, 0))
+      : 0
+    gridFill = {
+      limit: grid.limit,
+      fixed: grid.fixed,
+      headerRowCount: headerCount,
+      gridRowHeight: height,
+      outerBorder,
+    }
+  }
+  const decorations: PagedBlockDecorations = {
+    repeatHeadHeight: repeatH,
+    repeatFootHeight: repeatFooter ? footerH : 0,
+    finalFootHeight: repeatFooter ? 0 : footerH,
+    perSliceTailHeight: subtotalH,
+    finalTailHeight: summaryH,
+    hasFooter,
+    repeatFooter,
+    ...(gridFill ? { gridFill } : {}),
+  }
+  const rawGroups = buildRowGroups(bodyRows, rowCount)
+  const groups = repeatCount > 0 ? mergeHeaderRowGroups(rawGroups, headerEnd) : rawGroups
+  return {
+    el, opts, bodyRows, bodyHeights, rowCount, decorations, groups,
+    chromeHeight: elementChrome, headerRowCount: headerEnd,
+    rowHeight: (index) => bodyHeights[index] ?? 0,
+    repeatHeader: repeatCount > 0,
+    repeatHeadH: repeatH, subtotalH, footerH, summaryH, hasFooter, repeatFooter,
   }
 }
 

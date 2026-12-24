@@ -2,10 +2,10 @@ import { z } from 'zod'
 import type { TemplateData, MultiPageTemplateData } from '@worm-print-platform/core/designer'
 import { getElementPluginKinds, getElementPluginById, getExportPluginById } from '@worm-print-platform/core/designer'
 import {
-  canPlaceContainerChild, forEachNestedElement, getAllowedChildTypes, getAncestorContainerTypes,
-  MAX_TABLE_CELL_DIV_DEPTH,
-  resolveElementPath, resolveElementPathAddress,
-  type ContainerHost, type ElementPath, type ElementPathStep, type TemplateInput,
+  containerChildRejection, elementBorderSideMm, forEachNestedElement, getAncestorContainerTypes,
+  layoutDivItems, MAX_TABLE_CELL_DIV_DEPTH, resolveContainerPadding, resolveDivPaginationMode,
+  resolveElementPath, resolveElementPathAddress, resolveTableWidthMm, t,
+  type ContainerHost, type ElementPath, type ElementPathStep, type NestedElementLike, type TemplateInput,
 } from '@worm-print-platform/core'
 import type { OptionIssue } from './units.js'
 import { DEPRECATED_OPTION_KEYS, FORBIDDEN_OPTION_KEYS } from './option-meta.js'
@@ -288,11 +288,143 @@ function isInHeaderOrFooterZone(template: TemplateInput, rootId: string): boolea
   return false
 }
 
+function finiteNonNeg(value: unknown, fallback = 0): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback
+}
+
+/** 结构化契约诊断：code 与消息 [code] 前缀一致，正文由 core/i18n 生成 */
+function pushDiagnostic(
+  issues: OptionIssue[],
+  path: string,
+  code: string,
+  key: string,
+  params: Record<string, string | number> = {},
+): void {
+  issues.push({ path, level: 'warning', code, message: `[${code}] ${t(key, params)}` })
+}
+
+/** 容器内容盒宽（mm）：扣内边距与左右边框 */
+function containerInnerWidthMm(opts: Record<string, unknown>): number {
+  const pad = resolveContainerPadding(opts)
+  const borderW = elementBorderSideMm(opts, 'left') + elementBorderSideMm(opts, 'right')
+  return Math.max(0, finiteNonNeg(opts.width) - pad.left - pad.right - borderW)
+}
+
+/** 子项可用宽（mm）：固定列位时按单列宽折算，与 core 的 layoutDivItems 同口径 */
+function containerContentWidthMm(opts: Record<string, unknown>): number {
+  const inner = containerInnerWidthMm(opts)
+  if (opts.direction === 'column') return inner
+  const cols = Math.max(0, Math.floor(finiteNonNeg(opts.columns)))
+  if (cols === 0) return inner
+  const gapX = finiteNonNeg(opts.gapX, 1)
+  return Math.max(0, (inner - gapX * (cols - 1)) / cols)
+}
+
+function isGridTable(opts: Record<string, unknown>): boolean {
+  const rows = Array.isArray(opts.tableRows) ? opts.tableRows : []
+  return rows.some((r) => (r as Record<string, unknown> | undefined)?.type === 'grid')
+}
+
+/** 显式跨页专属配置：表头/表脚 repeatOnPage 或 tableGridRowsPerPage */
+function hasExplicitCrossPageConfig(opts: Record<string, unknown>): boolean {
+  const rows = Array.isArray(opts.tableRows) ? opts.tableRows : []
+  const repeat = rows.some((r) => {
+    const row = r as Record<string, unknown> | undefined
+    return Boolean(row && (row.type === 'header' || row.type === 'footer') && row.repeatOnPage === true)
+  })
+  return repeat || finiteNonNeg(opts.tableGridRowsPerPage) > 0
+}
+
+/** 嵌套表格是否参与跨页切片：页面顶层动态 div 直接子级 + 表格自身分页规则（网格按网格规范） */
+function isSplittableNestedTable(opts: Record<string, unknown>, topLevelDynamic: boolean): boolean {
+  if (!topLevelDynamic) return false
+  if (isGridTable(opts)) return true
+  return (opts.tablePagination as { enabled?: boolean } | undefined)?.enabled !== false
+}
+
+/** 嵌套表格静态诊断：原子降级、宽度溢出与同一视觉行多个可切片表格 */
+function validateNestedTableDiagnostics(
+  el: NestedElementLike,
+  path: ElementPath,
+  label: string,
+  parent: NestedElementLike,
+  issues: OptionIssue[],
+  multiSplitRows: Set<string>,
+): void {
+  const opts = el.options as Record<string, unknown>
+  const parentOpts = parent.options as Record<string, unknown>
+  const id = typeof el.id === 'string' && el.id ? el.id : label
+  const containerId = typeof parent.id === 'string' && parent.id ? parent.id : formatElementPath({
+    rootId: path.rootId, steps: path.steps.slice(0, -1),
+  })
+  const topLevelDynamic = path.steps.length === 1
+    && resolveDivPaginationMode(parentOpts.paginationMode) === 'dynamic'
+  const isGrid = isGridTable(opts)
+  const atomicByHost = !topLevelDynamic
+  const atomicByTable = !isGrid && (opts.tablePagination as { enabled?: boolean } | undefined)?.enabled === false
+  const atomic = atomicByHost || atomicByTable
+
+  if (atomic && !isGrid && hasExplicitCrossPageConfig(opts)) {
+    pushDiagnostic(issues, label, 'nested-table.pagination-ignored', 'nested-table.pagination-ignored', { id })
+  }
+  if (atomicByHost) {
+    pushDiagnostic(issues, label, 'nested-table.indirect-split', 'nested-table.indirect-split', { id })
+  }
+
+  const tableWidth = resolveTableWidthMm(opts)
+  const contentWidth = containerContentWidthMm(parentOpts)
+  if (tableWidth > contentWidth + 1e-6) {
+    const key = resolveDivPaginationMode(parentOpts.paginationMode) === 'dynamic'
+      ? 'nested-table.width-overflow.dynamic'
+      : 'nested-table.width-overflow'
+    pushDiagnostic(issues, label, 'nested-table.width-overflow', key, {
+      id, containerId, tableWidth, contentWidth,
+    })
+  }
+
+  if (!topLevelDynamic) return
+  const children = Array.isArray(parentOpts.children) ? parentOpts.children : []
+  const visualRows = layoutDivItems(
+    children.map((child) => {
+      const childOpts = (child as Record<string, unknown>)?.options as Record<string, unknown> | undefined
+      return { width: finiteNonNeg(childOpts?.width), height: finiteNonNeg(childOpts?.height) }
+    }),
+    {
+      innerWidth: containerInnerWidthMm(parentOpts),
+      direction: parentOpts.direction === 'column' ? 'column' : 'row',
+      columns: Math.max(0, Math.floor(finiteNonNeg(parentOpts.columns))),
+      gapX: finiteNonNeg(parentOpts.gapX, 1),
+      gapY: finiteNonNeg(parentOpts.gapY),
+      wrap: parentOpts.wrap !== false,
+      autoSpan: parentOpts.autoSpan === true,
+      maxSpan: Math.max(1, Math.floor(finiteNonNeg(parentOpts.maxSpan, 2))),
+    },
+  )
+  for (const row of visualRows) {
+    const splittable = row.items.filter((item) => {
+      const child = children[item.itemIndex] as Record<string, unknown> | undefined
+      const childOpts = child?.options as Record<string, unknown> | undefined
+      const type = child?.type ?? (child?.printElementType as { type?: string } | undefined)?.type
+      return type === 'table' && childOpts !== undefined && isSplittableNestedTable(childOpts, true)
+    }).length
+    if (splittable > 1) {
+      const key = `${containerId}#${row.rowIndex}`
+      if (!multiSplitRows.has(key)) {
+        multiSplitRows.add(key)
+        pushDiagnostic(issues, label, 'nested-table.multi-split-row', 'nested-table.multi-split-row', {
+          containerId, rowIndex: row.rowIndex,
+        })
+      }
+    }
+  }
+}
+
 /**
  * 嵌套容器语义（结构 schema 管不到的跨字段规则）：宿主白名单、容器组合与深度、
  * 嵌套元素不支持的顶层属性、容器自身字段、表格单元格专项。
  */
 function validateContainerSemantics(template: TemplateInput, issues: OptionIssue[]): void {
+  const multiSplitRows = new Set<string>()
   forEachNestedElement(template, (el, path) => {
     const type = el.type ?? el.printElementType?.type
     const label = formatElementPath(path)
@@ -333,10 +465,16 @@ function validateContainerSemantics(template: TemplateInput, issues: OptionIssue
     const host = nestedHost(template, path)
     if (!host) return
     const ancestors = getAncestorContainerTypes(template, path)
-    if (!type || !getAllowedChildTypes(host).includes(type)) {
+    const rejection = containerChildRejection(host, type ?? '', ancestors, {
+      inZone: isInHeaderOrFooterZone(template, path.rootId),
+    })
+    if (rejection === 'type-not-allowed') {
       const code = host === 'div' ? 'div.invalid-child' : (host === 'cell' ? 'cell.container-child' : 'container.invalid-child')
       issues.push({ path: label, message: `[${code}] 嵌套层级不允许元素类型 ${type ?? '（未声明）'}`, level: 'error' })
-    } else if (!canPlaceContainerChild(host, type, ancestors)) {
+    } else if (rejection === 'table-in-table-ancestor' || rejection === 'table-in-zone') {
+      const code = `nested-table.${rejection === 'table-in-table-ancestor' ? 'in-table-ancestor' : 'in-zone'}`
+      issues.push({ path: label, code, message: `[${code}] ${t(code)}`, level: 'error' })
+    } else if (rejection) {
       const code = type === 'div' ? 'div.depth-exceeded' : 'cell.depth-exceeded'
       const ancestorDivCount = ancestors.filter(t => t === 'div').length
       // 表格单元格内的第 3 层及更深 div 是存量结构：继续可用，只提示收敛，不阻断加载与出纸
@@ -353,6 +491,13 @@ function validateContainerSemantics(template: TemplateInput, issues: OptionIssue
     }
     if (opts.fixed !== undefined || opts.groupId !== undefined || opts.repeatOnEveryPage !== undefined) {
       issues.push({ path: label, message: '嵌套元素不支持固定尺寸、分组或每页重复', level: 'error' })
+    }
+
+    if (type === 'table' && host === 'div' && !rejection) {
+      const parent = resolveElementPath(template, { rootId: path.rootId, steps: path.steps.slice(0, -1) })
+      if (parent) {
+        validateNestedTableDiagnostics(el, path, label, parent, issues, multiSplitRows)
+      }
     }
 
     if (host !== 'tableCell') return

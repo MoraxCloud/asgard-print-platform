@@ -100,6 +100,19 @@ function extractTableRows(el, parseNumbers) {
   }
   return out;
 }
+function resolveDivItemOffsets(o) {
+  const offsets = /* @__PURE__ */ new Map();
+  const rows = Array.isArray(o._divRows) ? o._divRows : void 0;
+  if (rows) {
+    for (const row of rows) {
+      for (const item of row.items ?? []) {
+        if (item.index === void 0) continue;
+        offsets.set(item.index, { top: Number(row.top ?? 0), left: Number(item.left ?? 0) });
+      }
+    }
+  }
+  return offsets;
+}
 function collectElementsRecursive(elements, offsetTop, offsetLeft, targetBlocks, targetTexts, targetTables, options) {
   for (const el of elements ?? []) {
     const o = el.options ?? {};
@@ -122,7 +135,26 @@ function collectElementsRecursive(elements, offsetTop, offsetLeft, targetBlocks,
       }
       continue;
     }
-    const children = el.children ?? (Array.isArray(o.children) ? o.children : void 0);
+    if (type === "div" && Array.isArray(o._divItems)) {
+      const items = o._divItems;
+      const offsets = resolveDivItemOffsets(o);
+      items.forEach((item, position) => {
+        if (item.isPlaceholder || !Array.isArray(item.elements)) return;
+        const index = item.index ?? position;
+        const pos = offsets.get(index) ?? { top: position * 1e3, left: 0 };
+        collectElementsRecursive(
+          item.elements,
+          top + pos.top,
+          left + pos.left,
+          targetBlocks,
+          targetTexts,
+          targetTables,
+          options
+        );
+      });
+      continue;
+    }
+    const children = type === "cell" && Array.isArray(o._cellChildren) ? o._cellChildren : el.children ?? (Array.isArray(o.children) ? o.children : void 0);
     if (Array.isArray(children) && children.length > 0) {
       collectElementsRecursive(children, top, left, targetBlocks, targetTexts, targetTables, options);
       continue;

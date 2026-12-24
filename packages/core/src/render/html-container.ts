@@ -3,7 +3,17 @@
 // 几何一律 mm，边框一律 pt（经 resolveElementBorder），内边距一律 mm（经 resolveContainerPadding）。
 
 import type { ElementOptions } from '../designer/types.js'
-import type { TemplateElement } from './types.js'
+import type {
+  FlowRowFragment,
+  FlowRowFragmentItem,
+  MeasuredElement,
+  PaginationDiagnostic,
+  PaginationDiagnosticCode,
+  PageLayout,
+  TemplateData,
+  TemplateElement,
+} from './types.js'
+import { t as tr, formatNumber, getLocale } from '../i18n/index.js'
 import { buildLoopItemContext, resolveDataSource } from './data-source.js'
 import { resolveElementBorder, elementBorderSideMm, ELEMENT_BORDER_SIDES, type ElementBordersCss } from './element-border.js'
 
@@ -21,6 +31,7 @@ import { contentPaddingCss, type ContentPadding } from './element-padding.js'
 import { flowColumnWidthMm, flowSpanWidthMm } from './flow-list.js'
 import { settleAutoWidthMm } from './text-width.js'
 import { resolveContainerAlignOffset } from './container-align.js'
+import { resolveTableWidthMm } from './table-width.js'
 
 const num = (value: unknown, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback
@@ -305,7 +316,7 @@ function measureLogicalItemSize(elements: TemplateElement[]): { width: number; h
   if (elements.length === 1) {
     const el = elements[0]!
     const type = el.type || el.printElementType?.type
-    const w = nonNeg(el.options?.width, 0)
+    const w = type === 'table' ? resolveTableWidthMm(el.options) : nonNeg(el.options?.width, 0)
     const h = type === 'cell'
       ? resolveCellNaturalHeightMm(el.options ?? {}, (el.options as any)?._cellChildren ?? el.options?.children ?? [])
       : nonNeg(el.options?.height, 0)
@@ -334,7 +345,7 @@ export function measureLogicalItemNaturalSize(elements: TemplateElement[]): { wi
   for (const el of elements) {
     const type = el.type || el.printElementType?.type
     const opts = el.options ?? {}
-    let w = nonNeg(opts.width, 0)
+    let w = type === 'table' ? resolveTableWidthMm(opts) : nonNeg(opts.width, 0)
     let h = nonNeg(opts.height, 0)
     if (type === 'div') {
       const pad = resolveContainerPadding(opts)
@@ -370,7 +381,26 @@ export function measureLogicalItemNaturalSize(elements: TemplateElement[]): { wi
   return { width, height }
 }
 
-export type ChildBinder = (el: TemplateElement, data: Record<string, any>, baseUrl?: string) => TemplateElement | undefined
+/**
+ * 绑定阶段沿容器子树传递的运行期块上下文。
+ * pathSegments 为 ElementPath 编码段（含自身 id，与 elementPathKey 同口径），
+ * loopItemIndexes 为各层循环的原始数组 index（非过滤后序号），
+ * templateIndex 为当前元素在模板子项数组中的下标。
+ */
+export interface BlockBindContext {
+  pathSegments: readonly string[]
+  loopItemIndexes: readonly number[]
+  templateIndex: number
+  /** 运行期块注册表（由 bindData 创建，仅挂在绑定产物，不写回模板） */
+  registry?: import('./block-registry.js').RuntimeBlockRegistry
+}
+
+export type ChildBinder = (
+  el: TemplateElement,
+  data: Record<string, any>,
+  baseUrl?: string,
+  bindCtx?: BlockBindContext,
+) => TemplateElement | undefined
 
 /**
  * 按已知外盒宽重新排布已绑定的视觉行（mm）：仅用于把 0 宽继承为单元格内容宽时，
@@ -411,9 +441,16 @@ export function bindCellElement(
   data: Record<string, any>,
   bindChild: ChildBinder,
   baseUrl?: string,
+  bindCtx?: BlockBindContext,
 ): void {
   const rawChildren = Array.isArray(el.options?.children) ? el.options.children as TemplateElement[] : []
-  const bound = rawChildren.flatMap(child => bindChild(child, data, baseUrl) ?? [])
+  const baseSegments = bindCtx?.pathSegments ?? [encodeURIComponent(el.id)]
+  const bound = rawChildren.flatMap((child, templateIndex) => bindChild(child, data, baseUrl, {
+    pathSegments: [...baseSegments, `children:${encodeURIComponent(child.id)}`],
+    loopItemIndexes: bindCtx?.loopItemIndexes ?? [],
+    templateIndex,
+    registry: bindCtx?.registry,
+  }) ?? [])
   ;(el.options as any)._cellChildren = bound
 
   if (el.options?.autoWidth === true) {
@@ -436,6 +473,7 @@ export function bindDivElement(
   bindChild: ChildBinder,
   baseUrl?: string,
   ctx?: BindDivContext,
+  bindCtx?: BlockBindContext,
 ): void {
   const opts = el.options ?? {}
   const template = Array.isArray(opts.children) ? opts.children as TemplateElement[] : []
@@ -444,6 +482,14 @@ export function bindDivElement(
     : undefined
   const diagnostics: string[] = []
   const items: BoundDivItem[] = []
+  const baseSegments = bindCtx?.pathSegments ?? [encodeURIComponent(el.id)]
+  const baseLoopIndexes = bindCtx?.loopItemIndexes ?? []
+  const childBindCtx = (child: TemplateElement, templateIndex: number, loopItemIndexes: readonly number[]): BlockBindContext => ({
+    pathSegments: [...baseSegments, `children:${encodeURIComponent(child.id)}`],
+    loopItemIndexes,
+    templateIndex,
+    registry: bindCtx?.registry,
+  })
 
   if (key) {
     const resolved = resolveDataSource(key, data)
@@ -452,9 +498,12 @@ export function bindDivElement(
     } else if (!Array.isArray(resolved.value)) {
       diagnostics.push('div.data-source-invalid')
     } else {
+      // 使用原始数组 index：中间项被动态规则隐藏/跳过时不重排后续项索引
       resolved.value.forEach((entry, index) => {
         const itemCtx = divItemContext(key, data, entry)
-        const elements = template.flatMap(child => bindChild(child, itemCtx, baseUrl) ?? [])
+        const loopItemIndexes = [...baseLoopIndexes, index]
+        const elements = template.flatMap((child, templateIndex) =>
+          bindChild(child, itemCtx, baseUrl, childBindCtx(child, templateIndex, loopItemIndexes)) ?? [])
         if (template.length && !elements.length) return
         const size = measureLogicalItemSize(elements)
         items.push({ index, elements, isPlaceholder: false, width: size.width, height: size.height })
@@ -462,7 +511,7 @@ export function bindDivElement(
     }
   } else {
     template.forEach((child, index) => {
-      const bound = bindChild(child, data, baseUrl)
+      const bound = bindChild(child, data, baseUrl, childBindCtx(child, index, baseLoopIndexes))
       if (!bound) return
       const size = measureLogicalItemSize([bound])
       items.push({ index, elements: [bound], isPlaceholder: false, width: size.width, height: size.height })
@@ -525,10 +574,46 @@ export function bindDivElement(
 
   ;(opts as any)._divItems = items
   ;(opts as any)._divRows = boundRows
+  ;(opts as any)._divAlignOffsetX = resolveDivAlignOffsetX(opts, boundRows)
   if (diagnostics.length) (opts as any)._divDiagnostics = diagnostics
 }
 
-export type NestedElementRenderer = (child: TemplateElement) => string
+/**
+ * 冻结容器水平对齐偏移（mm）：按完整绑定布局的内容包围盒一次结算，
+ * 供嵌套表格跨页行片段沿用，续片不按裁剪后的项子集重算（避免居中/右对齐漂移）。
+ * 与 renderDivBodyHtml 的既有对齐口径完全一致；固定列位网格无水平余量恒为 0。
+ */
+export function resolveDivAlignOffsetX(
+  opts: Record<string, any>,
+  rows: ReadonlyArray<BoundDivRow>,
+): number {
+  const columns = Math.max(0, Math.floor(num(opts.columns, 0)))
+  if (columns > 0) return 0
+  const pad = resolveContainerPadding(opts)
+  const borderW = elementBorderSideMm(opts as Partial<ElementOptions>, 'left')
+    + elementBorderSideMm(opts as Partial<ElementOptions>, 'right')
+  const contentBoxWidth = Math.max(0, nonNeg(opts.width, 0) - pad.left - pad.right - borderW)
+  let contentWidth = 0
+  for (const row of rows) {
+    const sizes = row.items.map(item => measureLogicalItemNaturalSize(item.elements))
+    row.items.forEach((item, i) => {
+      contentWidth = Math.max(contentWidth, item.left + Math.max(item.width, sizes[i]!.width))
+    })
+  }
+  return resolveContainerAlignOffset({
+    contentBoxWidth,
+    contentBoxHeight: 0,
+    contentWidth,
+    contentHeight: 0,
+    alignX: opts.textAlign,
+    alignY: opts.verticalAlign,
+  }).x
+}
+
+export type NestedElementRenderer = (
+  child: TemplateElement,
+  nestedFragment?: FlowRowFragment['nested'],
+) => string
 
 /** 渲染区块（cell）内部 HTML */
 export function renderCellInnerHtml(
@@ -623,6 +708,7 @@ function renderDivItemElement(
     const inner = renderCellInnerHtml(cellClone, renderNested)
     return `<div class="print-cell" style="position:relative;box-sizing:border-box;${w > 0 ? `width:${mmStr(w)};` : ''}${h > 0 ? `height:${mmStr(h)};` : ''}flex-shrink:0;${borderCss}${bg}overflow:hidden;">${inner}</div>`
   }
+  // 表格项：slotWidthMm 仅作容器列位占位参考，宽度仍由 renderNestedElement 取 resolveTableWidthMm，不缩放列宽
   return renderNested({ ...child, options: { ...opts, left: 0, top: 0 } })
 }
 
@@ -633,6 +719,8 @@ export interface RenderDivBodyOptions {
   startRow?: number
   /** 动态切片结束行索引（不含） */
   endRow?: number
+  /** 含可切片嵌套表格的容器行片段计划：有值时走行片段渲染入口 */
+  fragments?: FlowRowFragment[]
 }
 
 /** 渲染布局容器（div）内容行 HTML（供完整渲染、嵌套渲染与动态分页切片共用） */
@@ -650,8 +738,13 @@ export function renderDivBodyHtml(
   const topLevelDynamic = renderOpts.topLevelDynamic === true
 
   let rows: BoundDivRow[] = Array.isArray((opts as any)._divRows) ? (opts as any)._divRows : []
-  if (!rows.length && Array.isArray(opts.children) && opts.children.length > 0) {
-    // 兜底：未经 bindData 直接渲染（如设计器预览）时现场按静态 children 排布
+  const divDiagnostics: string[] = Array.isArray((opts as any)._divDiagnostics) ? (opts as any)._divDiagnostics : []
+  const boundWithEmptyArray = Array.isArray((opts as any)._divItems)
+    && !divDiagnostics.includes('div.data-source-missing')
+    && !divDiagnostics.includes('div.data-source-invalid')
+  if (!rows.length && !boundWithEmptyArray && Array.isArray(opts.children) && opts.children.length > 0) {
+    // 兜底：未经 bindData 直接渲染（如设计器预览）或数据源未命中时按静态 children 排布；
+    // 已绑定且数据源为空数组时不产生容器项（§3.2）
     const fallbackItems: BoundDivItem[] = opts.children.map((c, idx) => {
       const size = measureLogicalItemSize([c])
       return { index: idx, elements: [c], isPlaceholder: false, width: size.width, height: size.height }
@@ -668,6 +761,73 @@ export function renderDivBodyHtml(
       height: vr.height,
       items: vr.items.map(p => ({ ...fallbackItems[p.itemIndex]!, span: p.span, placedWidth: p.width, left: p.left })),
     }))
+  }
+
+  const fragments = renderOpts.fragments
+  if (fragments?.length) {
+    const pad = resolveContainerPadding(opts)
+    const borderW = elementBorderSideMm(opts, 'left') + elementBorderSideMm(opts, 'right')
+    const innerWidth = Math.max(0, nonNeg(opts.width, 0) - pad.left - pad.right - borderW)
+    const colUnit = columns > 0 && innerWidth > 0 ? flowColumnWidthMm(innerWidth, columns, gapX) : 0
+
+    const renderFragmentItem = (
+      frag: FlowRowFragment,
+      item: FlowRowFragmentItem,
+      boundRow: BoundDivRow | undefined,
+      mode: 'column' | 'grid' | 'flow',
+      continuationOnly: boolean,
+    ): string => {
+      const bound = boundRow?.items.find(it => it.index === item.itemIndex)
+      const nestedChild = frag.nested && item.blockKey
+        ? bound?.elements.find(c => c.options?._blockKey === item.blockKey)
+        : undefined
+      const content = nestedChild
+        ? renderNested(nestedChild, frag.nested)
+        : (bound?.elements ?? []).map(c => renderDivItemElement(c, renderNested)).join('')
+      if (bound?.isPlaceholder) {
+        const box = mode === 'flow'
+          ? `width:${mmStr(item.placedWidth || item.left + item.placedWidth)};height:8mm;flex-shrink:0;`
+          : mode === 'column'
+            ? 'width:100%;height:8mm;'
+            : `${item.span > 1 ? `grid-column:span ${item.span};` : ''}min-height:8mm;`
+        return `<div class="print-div-item print-div-placeholder" style="box-sizing:border-box;${box}"></div>`
+      }
+      if (mode === 'column') {
+        return `<div class="print-div-item" data-div-index="${item.itemIndex}" style="position:relative;width:100%;box-sizing:border-box;">${content}</div>`
+      }
+      if (mode === 'grid') {
+        const startCol = continuationOnly && colUnit > 0
+          ? Math.max(1, Math.min(columns - item.span + 1, 1 + Math.round(item.left / (colUnit + gapX))))
+          : 0
+        const colStyle = startCol > 0
+          ? `grid-column:${startCol} / span ${item.span};`
+          : item.span > 1 ? `grid-column:span ${item.span};` : ''
+        return `<div class="print-div-item" data-div-index="${item.itemIndex}" style="position:relative;box-sizing:border-box;${colStyle}">${content}</div>`
+      }
+      const widthStyle = continuationOnly && item.placedWidth > 0 ? `width:${mmStr(item.placedWidth)};` : ''
+      return `<div class="print-div-item" data-div-index="${item.itemIndex}" style="position:relative;flex-shrink:0;${widthStyle}">${content}</div>`
+    }
+
+    return fragments.map(frag => {
+      const boundRow = rows[frag.rowIndex]
+      const rowAttr = topLevelDynamic ? ` data-flow-row-index="${frag.rowIndex}"` : ''
+      const rowClass = topLevelDynamic ? 'print-flow-row print-div-row' : 'print-div-row'
+      // 续片不重复原行 gapBefore；水平对齐沿用冻结 offsetX，不按裁剪后的项子集重算
+      const marginTop = frag.gapBefore > 0 ? `margin-top:${mmStr(frag.gapBefore)};` : ''
+      const shiftStyle = frag.offsetX !== 0 ? `position:relative;left:${mmStr(frag.offsetX)};` : ''
+      const continuationOnly = frag.items.length === 1 && Boolean(frag.nested)
+      const mode: 'column' | 'grid' | 'flow' = direction === 'column' ? 'column' : columns > 0 ? 'grid' : 'flow'
+      const padLeft = mode === 'flow' && continuationOnly && (frag.items[0]?.left ?? 0) > 0
+        ? `padding-left:${mmStr(frag.items[0]!.left)};`
+        : ''
+      const rowStyle = mode === 'column'
+        ? `display:block;width:100%;box-sizing:border-box;${marginTop}${shiftStyle}`
+        : mode === 'grid'
+          ? `display:grid;grid-template-columns:repeat(${columns},minmax(0,1fr));column-gap:${mmStr(gapX)};align-items:start;width:100%;box-sizing:border-box;${marginTop}${shiftStyle}`
+          : `display:flex;flex-wrap:nowrap;align-items:flex-start;column-gap:${mmStr(gapX)};width:100%;box-sizing:border-box;${marginTop}${shiftStyle}${padLeft}`
+      const cells = frag.items.map(item => renderFragmentItem(frag, item, boundRow, mode, continuationOnly)).join('')
+      return `<div class="${rowClass}"${rowAttr} style="${rowStyle}">${cells}</div>`
+    }).join('')
   }
 
   const start = renderOpts.startRow ?? 0
@@ -764,4 +924,165 @@ export function renderDivBodyHtml(
   })
 
   return rowHtmlList.join('')
+}
+
+// ─── 运行时嵌套表格诊断聚合（写入 PageLayout.diagnostics 并同步 warnings） ───
+
+interface BoundNestedTableInstance {
+  table: TemplateElement
+  container: TemplateElement
+  /** 所在容器是否为页面顶层元素 */
+  topLevelContainer: boolean
+}
+
+function walkBoundNestedTables(
+  el: TemplateElement,
+  container: TemplateElement | undefined,
+  containerIsTopLevel: boolean,
+  out: BoundNestedTableInstance[],
+): void {
+  const type = el.type || el.printElementType?.type
+  const opts = el.options ?? {}
+  if (type === 'table') {
+    if (container) out.push({ table: el, container, topLevelContainer: containerIsTopLevel })
+    return
+  }
+  if (type === 'div') {
+    const items: any[] = Array.isArray(opts._divItems) ? opts._divItems : []
+    const children: TemplateElement[] = items.length
+      ? items.flatMap(item => item.elements ?? [])
+      : (Array.isArray(opts.children) ? opts.children : [])
+    const nextIsTopLevel = container === undefined
+    for (const child of children) walkBoundNestedTables(child, el, nextIsTopLevel, out)
+    return
+  }
+  if (type === 'cell') {
+    const children: TemplateElement[] = Array.isArray((opts as any)._cellChildren)
+      ? (opts as any)._cellChildren
+      : (Array.isArray(opts.children) ? opts.children : [])
+    for (const child of children) walkBoundNestedTables(child, container, containerIsTopLevel, out)
+  }
+}
+
+function localizeDiagnosticParams(params: Record<string, string | number>): Record<string, string | number> {
+  return Object.fromEntries(
+    Object.entries(params).map(([key, value]) => [
+      key,
+      typeof value === 'number' ? formatNumber(value, getLocale()) : value,
+    ]),
+  )
+}
+
+function buildRuntimeDiagnostic(
+  code: PaginationDiagnosticCode,
+  i18nKey: string,
+  params: Record<string, string | number>,
+  extra?: { elementId?: string; blockKey?: string },
+): PaginationDiagnostic {
+  return {
+    code,
+    level: 'warning',
+    ...(extra?.elementId ? { elementId: extra.elementId } : {}),
+    ...(extra?.blockKey ? { blockKey: extra.blockKey } : {}),
+    message: tr(i18nKey, localizeDiagnosticParams(params)),
+    params,
+  }
+}
+
+function nestedMeasuredHeight(
+  measured: Map<string, MeasuredElement>,
+  containerId: string,
+  blockKey: string,
+): number | undefined {
+  const own = measured.get(containerId)?.nestedBlocks?.[blockKey]?.measuredHeight
+  if (typeof own === 'number' && Number.isFinite(own)) return own
+  for (const entry of measured.values()) {
+    const h = entry.nestedBlocks?.[blockKey]?.measuredHeight
+    if (typeof h === 'number' && Number.isFinite(h)) return h
+  }
+  return undefined
+}
+
+function hasExplicitCrossPageConfig(opts: Record<string, any>): boolean {
+  const rows: any[] = Array.isArray(opts.tableRows) ? opts.tableRows : []
+  const repeat = rows.some(row => Boolean(row && (row.type === 'header' || row.type === 'footer') && row.repeatOnPage === true))
+  const perPage = opts.tableGridRowsPerPage
+  return repeat || (typeof perPage === 'number' && Number.isFinite(perPage) && perPage > 0)
+}
+
+/**
+ * 收集绑定与测量产物的非致命嵌套表格诊断，写入对应页的 PageLayout.diagnostics，
+ * 并同步兼容 warnings 字符串数组。致命错误（重复表头/表脚超页、网格容量 0）仍由分页引擎抛错。
+ */
+export function collectNestedTableRuntimeDiagnostics(
+  bound: TemplateData,
+  measured: Map<string, MeasuredElement>,
+  pageLayouts: PageLayout[],
+): void {
+  const instances: BoundNestedTableInstance[] = []
+  for (const el of bound.elements ?? []) {
+    walkBoundNestedTables(el, undefined, false, instances)
+  }
+  if (!instances.length || !pageLayouts.length) return
+
+  const attach = (container: TemplateElement, diag: PaginationDiagnostic): void => {
+    const page = pageLayouts.find(p => p.sections.some(s => s.elementId === container.id)) ?? pageLayouts[0]!
+    if ((page.diagnostics ?? []).some(d => d.code === diag.code && d.message === diag.message)) return
+    page.diagnostics = [...(page.diagnostics ?? []), diag]
+    page.warnings = [...(page.warnings ?? []), diag.message]
+  }
+
+  for (const { table, container, topLevelContainer } of instances) {
+    const opts = table.options ?? {}
+    const parentOpts = container.options ?? {}
+    const blockKey = typeof opts._blockKey === 'string' && opts._blockKey ? opts._blockKey : undefined
+    const extra = { elementId: table.id, blockKey }
+    const isDynamic = resolveDivPaginationMode(parentOpts.paginationMode) === 'dynamic'
+    const isGrid = Array.isArray(opts.tableRows) && opts.tableRows.some(r => (r as any)?.type === 'grid')
+    const atomicByHost = !(topLevelContainer && isDynamic)
+    const atomicByTable = !isGrid && (opts.tablePagination ?? table.tablePagination)?.enabled === false
+    const atomic = atomicByHost || atomicByTable
+
+    if (atomicByHost) {
+      attach(container, buildRuntimeDiagnostic(
+        'nested-table.indirect-split', 'nested-table.indirect-split', { id: table.id }, extra,
+      ))
+    }
+    if (atomic && !isGrid && hasExplicitCrossPageConfig(opts)) {
+      attach(container, buildRuntimeDiagnostic(
+        'nested-table.pagination-ignored', 'nested-table.pagination-ignored', { id: table.id }, extra,
+      ))
+    }
+
+    const pad = resolveContainerPadding(parentOpts)
+    const borderW = elementBorderSideMm(parentOpts, 'left') + elementBorderSideMm(parentOpts, 'right')
+    const inner = Math.max(0, nonNeg(parentOpts.width, 0) - pad.left - pad.right - borderW)
+    const cols = Math.max(0, Math.floor(num(parentOpts.columns, 0)))
+    const gapX = nonNeg(parentOpts.gapX, 1)
+    const contentWidth = parentOpts.direction === 'column' || cols === 0
+      ? inner
+      : Math.max(0, (inner - gapX * (cols - 1)) / cols)
+    const tableWidth = resolveTableWidthMm(opts)
+    if (contentWidth > 0 && tableWidth > contentWidth + 1e-6) {
+      attach(container, buildRuntimeDiagnostic(
+        'nested-table.width-overflow',
+        isDynamic ? 'nested-table.width-overflow.dynamic' : 'nested-table.width-overflow',
+        { id: table.id, containerId: container.id, tableWidth, contentWidth },
+        extra,
+      ))
+    }
+
+    if (!isDynamic) {
+      const borderH = elementBorderSideMm(parentOpts, 'top') + elementBorderSideMm(parentOpts, 'bottom')
+      const contentHeight = Math.max(0, nonNeg(parentOpts.height, 0) - pad.top - pad.bottom - borderH)
+      const measuredHeight = blockKey ? nestedMeasuredHeight(measured, container.id, blockKey) : undefined
+      if (contentHeight > 0 && measuredHeight !== undefined && measuredHeight > contentHeight + 1e-6) {
+        attach(container, buildRuntimeDiagnostic(
+          'nested-table.container-overflow', 'nested-table.container-overflow',
+          { id: table.id, containerId: container.id, measuredHeight, contentHeight },
+          extra,
+        ))
+      }
+    }
+  }
 }

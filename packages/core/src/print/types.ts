@@ -1,4 +1,4 @@
-import type { CodeRenderOptions } from '../render/types.js'
+import type { CodeRenderOptions, PaginationDiagnostic } from '../render/types.js'
 import type {
   CodeRenderer,
   DynamicDiagnostic,
@@ -41,12 +41,22 @@ export interface PdfTargetSpec {
   preferCSSPageSize: boolean
 }
 
+/** 宿主回传的嵌套表格块原始测量值（CSS px，按 data-block-key 归属） */
+export interface RawNestedBlockMeasurement {
+  blockKey: string
+  heightPx: number
+  rowHeightsPx?: number[]
+  repeatHeaderHeightPx?: number
+}
+
 /** 宿主回传的原始测量值（CSS px，不做任何业务换算） */
 export interface RawMeasurement {
   id: string
   heightPx: number
   /** 表格行或动态流式列表行的实际高度（px），仅表格与 dynamic 模式的 flowList 元素有值 */
   rowHeightsPx?: number[]
+  /** 容器锚点内嵌套表格块的原始测量值（px），按 data-block-key 归属 */
+  nestedBlocks?: Record<string, RawNestedBlockMeasurement>
 }
 
 /** 一次码值渲染请求；key 为稳定键，用于跨进程映射 */
@@ -109,8 +119,10 @@ export interface PreparedDocument {
   copies: number
   /** 批量时每份的物理纸张尺寸（连续纸各份高度不同）；单份无此字段 */
   copyPaperMm?: PaperMm[]
-  /** 动态规则的非阻断诊断 */
+  /** 动态规则的非阻断诊断（与分页诊断分型，不混用） */
   diagnostics?: DynamicDiagnostic[]
+  /** 分页/嵌套表格非致命结构化诊断：由 pageLayouts.diagnostics 去重聚合 */
+  paginationDiagnostics?: PaginationDiagnostic[]
 }
 
 export interface RenderPdfResult {

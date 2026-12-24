@@ -35,7 +35,13 @@ import {
 import { getElementPlugin } from '../designer/element-plugin-registry.js'
 import { migrateCheckboxLegacyOptions } from './checkbox.js'
 import { resolveElementAutoWidthMm } from './auto-width.js'
-import { bindCellElement, bindDivElement, type BindDivContext } from './html-container.js'
+import { bindCellElement, bindDivElement, type BindDivContext, type BlockBindContext } from './html-container.js'
+import {
+  createRuntimeBlockRegistry,
+  createNestedTableBlockKey,
+  registerRuntimeBlock,
+  type RuntimeBlockRegistry,
+} from './block-registry.js'
 import { resolveElementType } from '../designer/utils/element-type.js'
 
 /**
@@ -60,6 +66,9 @@ export function bindData(
   // JSON 深拷贝：模板为可持久化的纯 JSON 结构；同时兼容浏览器侧 Vue reactive Proxy
   // （structuredClone 对 Proxy 抛 DataCloneError）。
   const bound = JSON.parse(JSON.stringify(template)) as TemplateData
+  const registry = createRuntimeBlockRegistry()
+  // 运行期注册表不参与模板 JSON 序列化，仅挂在 bindData 产物上
+  Object.defineProperty(bound, '_runtimeBlocks', { value: registry, enumerable: false })
   const diagnostics: DynamicDiagnostic[] = []
   const layout: DynamicLayoutMeta = { originals: {}, hiddenIds: [] }
   let dynamicTouched = false
@@ -67,14 +76,21 @@ export function bindData(
   const bindList = (list: TemplateElement[] | undefined, trackLayout: boolean): TemplateElement[] => {
     if (!Array.isArray(list)) return []
     const result: TemplateElement[] = []
-    for (const rawEl of list) {
+    for (let index = 0; index < list.length; index++) {
+      const rawEl = list[index]!
+      const bindCtx: BlockBindContext = {
+        pathSegments: [encodeURIComponent(rawEl.id)],
+        loopItemIndexes: [],
+        templateIndex: index,
+        registry,
+      }
       // 入口浅拷贝元素及 options，确保复用同一 template 多次 bindData 不污染入参
       const el: TemplateElement = { ...rawEl, options: { ...rawEl.options } }
       const dynamic = el.options?.dynamic
       const rules = Array.isArray(el.options?.rules) ? (el.options.rules as DynamicRule[]) : undefined
       const hasDynamicRules = Boolean(dynamic || (rules && rules.length > 0))
       if (!hasDynamicRules) {
-        result.push(bindElement(el, data, baseUrl, undefined, diagnostics))
+        result.push(bindElement(el, data, baseUrl, undefined, diagnostics, bindCtx))
         continue
       }
       const elType = el.type || el.printElementType?.type || 'text'
@@ -121,7 +137,7 @@ export function bindData(
         if (trackLayout) layout.hiddenIds.push(el.id)
         continue
       }
-      result.push(bindElement(el, data, baseUrl, undefined, diagnostics))
+      result.push(bindElement(el, data, baseUrl, undefined, diagnostics, bindCtx))
     }
     return result
   }
@@ -212,6 +228,7 @@ function bindElement(
   baseUrl?: string,
   divCtx?: BindDivContext,
   diagnostics?: DynamicDiagnostic[],
+  bindCtx?: BlockBindContext,
 ): TemplateElement {
   const cloned = { ...el, options: { ...el.options } }
   // 复选框存量边框语义迁移（borderWidth → boxBorderWidth）：出纸与 OFD 都经 bindData，
@@ -258,9 +275,25 @@ function bindElement(
     src = resolveAssetUrl(src, baseUrl)
     cloned.options.src = src
   }
-  // 表格数据绑定
+  // 表格数据绑定；容器循环内的嵌套表格写入运行期 _blockKey 并注册到绑定产物
   if (cloned.type === 'table' || cloned.printElementType?.type === 'table') {
     bindTableData(cloned, data, baseUrl, diagnostics)
+    if (bindCtx && (bindCtx.pathSegments.length > 1 || bindCtx.loopItemIndexes.length > 0)) {
+      const path = bindCtx.pathSegments.join('/')
+      const blockKey = createNestedTableBlockKey(path, bindCtx.loopItemIndexes, bindCtx.templateIndex)
+      cloned.options._blockKey = blockKey
+      const registry: RuntimeBlockRegistry | undefined = bindCtx.registry
+      if (registry) {
+        registerRuntimeBlock(registry, {
+          blockKey,
+          elementId: cloned.id,
+          path,
+          templateIndex: bindCtx.templateIndex,
+          loopItemIndexes: bindCtx.loopItemIndexes,
+          kind: 'table',
+        }, cloned)
+      }
+    }
   }
   // 流式列表数据绑定：单元模板对数组逐项求值
   if (cloned.type === 'flowList' || cloned.printElementType?.type === 'flowList') {
@@ -269,9 +302,17 @@ function bindElement(
   // 布局容器（div）与区块（cell）原生绑定：先绑定子级（含叶子 autoWidth），再结算容器自身
   const elementType = cloned.type || cloned.printElementType?.type || 'text'
   if (elementType === 'cell') {
-    bindCellElement(cloned, data, (child, childData, url) => bindChildLogic(child, childData, url, undefined, diagnostics), baseUrl)
+    bindCellElement(
+      cloned, data,
+      (child, childData, url, childCtx) => bindChildLogic(child, childData, url, undefined, diagnostics, childCtx),
+      baseUrl, bindCtx,
+    )
   } else if (elementType === 'div') {
-    bindDivElement(cloned, data, (child, childData, url) => bindChildLogic(child, childData, url, undefined, diagnostics), baseUrl, divCtx)
+    bindDivElement(
+      cloned, data,
+      (child, childData, url, childCtx) => bindChildLogic(child, childData, url, undefined, diagnostics, childCtx),
+      baseUrl, divCtx, bindCtx,
+    )
   }
   // 通用扩展元素绑定（P2/P4）：插件自带 binding.bind 时由插件解释 options 与业务数据。
   // 主体不认识任何具体扩展类型；未注册插件的元素维持既有内置分支语义。
@@ -508,13 +549,13 @@ export function previewGridRows(opts: GridOptions & { dataSource?: string }, dat
 
 function bindChildLogic(
   child: TemplateElement, data: Record<string, unknown>, baseUrl?: string,
-  divCtx?: BindDivContext, diagnostics?: DynamicDiagnostic[],
+  divCtx?: BindDivContext, diagnostics?: DynamicDiagnostic[], bindCtx?: BlockBindContext,
 ): TemplateElement | undefined {
   const logic = resolveElementLogic(child.options, resolveElementType(child), data)
   for (const message of logic.errors) {
     diagnostics?.push({ code: 'DYNAMIC_EVAL_FAILED', elementId: child.id, message })
   }
-  return logic.hidden ? undefined : bindElement({ ...child, options: logic.options }, data, baseUrl, divCtx, diagnostics)
+  return logic.hidden ? undefined : bindElement({ ...child, options: logic.options }, data, baseUrl, divCtx, diagnostics, bindCtx)
 }
 
 export function bindNestedChildren(

@@ -125,6 +125,8 @@ export interface TemplateData {
   /** 绑定后内部元数据：动态布局收缩与诊断，不参与模板契约 */
   _dynamicLayout?: DynamicLayoutMeta
   _dynamicDiagnostics?: DynamicDiagnostic[]
+  /** 绑定产物运行期块注册表：仅挂在 bindData 结果，不写回模板 JSON */
+  _runtimeBlocks?: import('./block-registry.js').RuntimeBlockRegistry
 }
 
 // ─── 模板元素 ───
@@ -364,6 +366,14 @@ export interface RenderError {
 
 // ─── 测量结果 ───
 
+/** 嵌套表格块按 blockKey 归属的实测高度（mm） */
+export interface NestedBlockMeasurement {
+  blockKey: string
+  measuredHeight: number
+  measuredRowHeights?: number[]
+  repeatHeaderHeight?: number
+}
+
 export interface MeasuredElement {
   id: string
   measuredHeight: number // mm
@@ -373,9 +383,30 @@ export interface MeasuredElement {
   measuredFlowRowHeights?: number[]
   /** 重复表头段实际高度（mm）= 从 _repeatHeaderStart 起 _repeatHeaderCount 个渲染行高之和，仅表格元素有值 */
   repeatHeaderHeight?: number
+  /** 容器锚点内按 data-block-key 归属的嵌套表格块实测高度（mm） */
+  nestedBlocks?: Record<string, NestedBlockMeasurement>
 }
 
 // ─── 分页输出 ───
+
+/** 嵌套表格等非致命分页诊断码；致命错误（重复表头/表脚超页、网格容量 0）沿用顶层抛错口径 */
+export type PaginationDiagnosticCode =
+  | 'nested-table.pagination-ignored'
+  | 'nested-table.indirect-split'
+  | 'nested-table.width-overflow'
+  | 'nested-table.row-overflow'
+  | 'nested-table.container-overflow'
+  | 'nested-table.multi-split-row'
+
+/** 结构化分页诊断：与 warnings 字符串同源，message 由 core/i18n 生成 */
+export interface PaginationDiagnostic {
+  code: PaginationDiagnosticCode
+  level: 'warning'
+  elementId?: string
+  blockKey?: string
+  message: string
+  params?: Record<string, string | number>
+}
 
 export interface PageLayout {
   pageIndex: number
@@ -388,8 +419,43 @@ export interface PageLayout {
   /**
    * 本页的排版警告（旋转元素外接盒顶超出页首等分页引擎修不了、需作者调整的问题）。
    * 与 overflow 不同：只提示不阻断出纸，宿主可自行决定是否展示。
+   * 与 diagnostics 同源，由同一批结构化诊断派生，保持兼容。
    */
   warnings?: string[]
+  /** 本页结构化分页诊断（Task 5–8 由分页引擎与渲染接线产出，同步写入 warnings） */
+  diagnostics?: PaginationDiagnostic[]
+}
+
+/** 行片段中的一个布局项：沿用原视觉行的列位几何，嵌套表格项以 blockKey 关联 */
+export interface FlowRowFragmentItem {
+  itemIndex: number
+  blockKey?: string
+  left: number
+  placedWidth: number
+  span: number
+}
+
+/** 容器视觉行的片段描述：首片含原整行项，续片仅含继续跨页的嵌套表格项 */
+export interface FlowRowFragment {
+  /** 原视觉行索引（全量 _divRows 下标） */
+  rowIndex: number
+  /** 原行前间距：首片承担，续片为 0 */
+  gapBefore: number
+  /** 按完整容器布局内容包围盒一次结算并冻结的水平对齐偏移（mm） */
+  offsetX: number
+  items: FlowRowFragmentItem[]
+  /** 本片段对应的嵌套表格切片描述（仅可切片嵌套表格的片段有值） */
+  nested?: {
+    blockKey: string
+    startRow: number
+    endRow: number
+    repeatHeader?: boolean
+    subtotal?: boolean
+    footer?: boolean
+    summary?: boolean
+    /** 网格固定模式空位补齐 */
+    gridBlank?: { start: number; count: number }
+  }
 }
 
 export interface PageSection {
@@ -412,6 +478,8 @@ export interface PageSection {
   footer?: boolean
   /** table-slice 专用：本片末尾是否渲染整表汇总行（总计，仅最后一页） */
   summary?: boolean
+  /** flow-list-slice 专用：含可切片嵌套表格的容器行片段计划；旧路径不输出该字段 */
+  rowFragments?: FlowRowFragment[]
   /** 本节在本页内容区内的实际 top（mm）。发生换页后的内容为 0；缺省回退元素设计 top */
   renderTop?: number
   /**

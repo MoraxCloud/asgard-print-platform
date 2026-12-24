@@ -28,8 +28,10 @@ import type {
   CodeRenderer,
   ElementRenderers,
   PageLayout,
+  PaginationDiagnostic,
   TemplateData,
 } from '../render/types.js'
+import { collectNestedTableRuntimeDiagnostics } from '../render/html-container.js'
 import type { PrintRuntime, PrintSession } from './ports.js'
 import type { PreparedDocument, PrintJob, RenderPdfResult } from './types.js'
 import { normalizePrintData } from './normalize-print-data.js'
@@ -39,6 +41,21 @@ import { composeTiledHtml } from './tile-compose.js'
 import { computeTileLayout } from './tiling.js'
 import { composeMultiPageDocument, isPageTemplateVisible, normalizeTemplate } from './multi-template.js'
 import type { MultiPageCopyInput } from './multi-template.js'
+
+/** 按 pageLayouts 去重聚合分页结构化诊断（兼容批量/多页/拼版等全部返回路径） */
+function collectPaginationDiagnostics(pageLayouts: PageLayout[]): PaginationDiagnostic[] | undefined {
+  const seen = new Set<string>()
+  const out: PaginationDiagnostic[] = []
+  for (const page of pageLayouts) {
+    for (const diag of page.diagnostics ?? []) {
+      const key = `${diag.code}|${diag.blockKey ?? ''}|${diag.message}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      out.push(diag)
+    }
+  }
+  return out.length > 0 ? out : undefined
+}
 
 /** 合并宿主字体声明、执行字体校验，并在开启本机字体优先时剔除已装同名体 */
 function applyFontPreference(bound: TemplateData, job: PrintJob): void {
@@ -118,6 +135,7 @@ async function prepareWithSession(job: PrintJob, session: PrintSession): Promise
       pageLayouts: doc.pageLayouts,
       copies: copies.length,
       diagnostics: copies.flatMap(copy => copy.boundPages.flatMap(bound => bound._dynamicDiagnostics ?? [])),
+      paginationDiagnostics: collectPaginationDiagnostics(doc.pageLayouts),
     }
   }
 
@@ -185,6 +203,7 @@ async function prepareWithSession(job: PrintJob, session: PrintSession): Promise
     copies: copies.length,
     copyPaperMm: merged.copyPaperMm,
     diagnostics: copies.flatMap(copy => copy.bound._dynamicDiagnostics ?? []),
+    paginationDiagnostics: collectPaginationDiagnostics(copies.flatMap(c => c.pageLayouts)),
   }
 }
 
@@ -199,6 +218,7 @@ function toPreparedDocument(s: SinglePrepared): PreparedDocument {
     pageLayouts: s.pageLayouts,
     copies: 1,
     diagnostics: s.bound._dynamicDiagnostics,
+    paginationDiagnostics: collectPaginationDiagnostics(s.pageLayouts),
   }
 }
 
@@ -245,6 +265,7 @@ function composeTiledPrepared(job: PrintJob, copies: BatchCopyInput[]): Prepared
     pageLayouts: copies.flatMap(c => c.pageLayouts),
     copies: copies.length,
     diagnostics: copies.flatMap(copy => copy.bound._dynamicDiagnostics ?? []),
+    paginationDiagnostics: collectPaginationDiagnostics(copies.flatMap(c => c.pageLayouts)),
   }
 }
 
@@ -271,6 +292,7 @@ async function prepareSingleWithSession(
   const normalizedMeasurements = normalizeMeasurements(measurements.measurements, bound)
   compactDynamicLayout(bound, normalizedMeasurements)
   const pageLayouts = paginate(bound, normalizedMeasurements)
+  collectNestedTableRuntimeDiagnostics(bound, normalizedMeasurements, pageLayouts)
 
   // 最终 HTML：补齐测量趟看不到的码值（页眉/页脚中的真实页码）
   const finalBuild = await buildHtmlWithAssets({
@@ -361,6 +383,7 @@ async function prepareMultiCopy(
     const normalizedMeasurements = normalizeMeasurements(measurements.measurements, bound)
     compactDynamicLayout(bound, normalizedMeasurements)
     const layouts = paginate(bound, normalizedMeasurements)
+    collectNestedTableRuntimeDiagnostics(bound, normalizedMeasurements, layouts)
     const final = await buildHtmlWithAssets({
       bound, job, session, data, pageLayouts: layouts, isMeasurementPass: false,
       codeBaseMap: measurement.codeMap, assetBaseMap: measurement.assetMap,

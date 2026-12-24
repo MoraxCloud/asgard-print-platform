@@ -86,6 +86,8 @@ interface TableLocalState {
   menu: TableMenuState | null
   /** 当前菜单归属的表格元素 id */
   menuElId: string | null
+  /** 当前菜单归属的嵌套表格路径（顶层表格为 undefined） */
+  menuPath?: ElementPath
   /** 选区拖拽锚点（Vue 3 轨 的 dragAnchor） */
   anchor: { r: number; c: number } | null
   /** 各行实测布局（mm），缺失时徽标回退行高累加 */
@@ -97,7 +99,7 @@ const stateByStore = new WeakMap<DesignerStore, TableLocalState>()
 function tableState(store: DesignerStore): TableLocalState {
   let st = stateByStore.get(store)
   if (!st) {
-    st = { menu: null, menuElId: null, anchor: null, layouts: new Map() }
+    st = { menu: null, menuElId: null, menuPath: undefined, anchor: null, layouts: new Map() }
     stateByStore.set(store, st)
   }
   return st
@@ -151,7 +153,11 @@ function cellInDrillScope(ctx: TableCtx, cellPath: ElementPath | undefined): boo
   return isElementPathPrefix(drill, cellPath) || isElementPathPrefix(cellPath, drill)
 }
 
-function findRealElement(store: DesignerStore, id: string): RuntimeElement | null {
+function findRealElement(store: DesignerStore, id: string, path?: ElementPath): RuntimeElement | null {
+  if (path && path.steps.length > 0) {
+    const resolved = store.resolvePath(path)
+    if (resolved?.element.id === id) return resolved.element
+  }
   return (store.templateData.elements as RuntimeElement[]).find(e => e.id === id) ?? null
 }
 
@@ -178,10 +184,13 @@ function makeCtx(
   drillPath?: ElementPath | null,
   staticPreview = false,
 ): TableCtx | null {
-  const real = findRealElement(store, el.id)
+  const real = findRealElement(store, el.id, path)
   if (!real) return null
   const options = el.options
-  const selected = store.selectedIds.has(el.id)
+  const isNested = !!path && path.steps.length > 0
+  const pathSelected = isNested && store.nestedSelection !== null
+    && elementPathKey(store.nestedSelection) === elementPathKey(path!)
+  const selected = store.selectedIds.has(el.id) || pathSelected
   // 单元格本身或单元格内更深层子元素被选中时，表格根只作为上下文，不展示整表选中控件
   const nestedInTable = store.nestedSelection !== null
     && store.nestedSelection.rootId === el.id && store.nestedSelection.steps.length > 0
@@ -544,6 +553,14 @@ function cellContent(ctx: TableCtx, row: TableRow, ri: number, ci: number, cell:
 function applySelection(ctx: TableCtx, a: { r: number; c: number }, b: { r: number; c: number }) {
   const selection: TableSelection = { elementId: ctx.el.id, ...normalizeSelection(ctx.rows, a, b) }
   ctx.store.setTableSelection(selection)
+  // 嵌套表格选区必须与嵌套 ElementPath 同步，否则 selectedTableCellPath / 属性台仍指向顶层
+  if (ctx.path && ctx.path.steps.length > 0 && ctx.store.resolvePath(ctx.path)) {
+    ctx.store.nestedSelection = {
+      rootId: ctx.path.rootId,
+      steps: [...ctx.path.steps, { relation: 'cell', row: selection.r1, column: selection.c1 }],
+    }
+    ctx.store.selectedIds = new Set([ctx.path.rootId])
+  }
   ctx.fire('table-selection-change', { elementId: ctx.el.id, selection })
 }
 
@@ -588,7 +605,22 @@ function cellNestedChildren(
 function onCellMouseDown(ctx: TableCtx, r: number, c: number, cellId: string, ev: MouseEvent) {
   if (ev.button !== 0) return // Vue 3 轨用 @mousedown.left，右键交给 contextmenu
   // 双击判定不依赖节点同一性：即便本次 mousedown 后画布整体重建，下一击仍能在同一 key 上凑成双击
-  ctx.fire('table-cell-mousedown', { elementId: ctx.el.id, r, c, cellId, event: ev })
+  ctx.fire('table-cell-mousedown', { elementId: ctx.el.id, r, c, cellId, event: ev, path: ctx.path })
+  // 嵌套表格内点击绝不冒泡到外层容器拖拽/缩放；首击即按嵌套路径设置单元格选区
+  const isNested = !!ctx.path && ctx.path.steps.length > 0
+  if (isNested) {
+    ev.stopPropagation()
+    const cellPath = cellPathOf(ctx.path, r, c)
+    if (cellPath && !cellInDrillScope(ctx, cellPath)) return
+    if (ev.shiftKey && ctx.selection) {
+      applySelection(ctx, { r: ctx.selection.r1, c: ctx.selection.c1 }, { r, c })
+    } else {
+      tableState(ctx.store).anchor = { r, c }
+      applySelection(ctx, { r, c }, { r, c })
+    }
+    document.addEventListener('mouseup', () => { tableState(ctx.store).anchor = null }, { once: true })
+    return
+  }
   if (!ctx.isSelected) return
   ev.stopPropagation() // 阻止画布拖拽元素
   // 画布双击刚进入/切换单元格作用域时，print-designer 已把选区设到该格；本次按下不得再冲成整格选区
@@ -629,12 +661,16 @@ function openCellMenu(ctx: TableCtx, r: number, c: number, ev: MouseEvent) {
   ev.stopPropagation()
   // 未选中时先单选本表格（与单元格双击同口径）：右键单元格不应静默无反应，
   // 且此处已 stopPropagation，元素右键菜单也不会代答
-  if (!ctx.isSelected) ctx.store.selectOne(ctx.el.id)
+  if (!ctx.isSelected) {
+    if (ctx.path && ctx.path.steps.length > 0) applySelection(ctx, { r, c }, { r, c })
+    else ctx.store.selectOne(ctx.el.id)
+  }
   const s = ctx.store.tableSelection
-  const inSel = !!s && r >= s.r1 && r <= s.r2 && c >= s.c1 && c <= s.c2
+  const inSel = !!s && s.elementId === ctx.el.id && r >= s.r1 && r <= s.r2 && c >= s.c1 && c <= s.c2
   if (!inSel) applySelection(ctx, { r, c }, { r, c })
   const st = tableState(ctx.store)
   st.menuElId = ctx.el.id
+  st.menuPath = ctx.path
   if (st.menu) {
     st.menu.x = ev.clientX
     st.menu.y = ev.clientY
@@ -749,7 +785,13 @@ function toggleMergeSameValue(ctx: TableCtx): void {
       if (cell && !cell.merged) { cell.mergeSameValue = next }
     }
   }
-  ctx.store.updateElement(ctx.el.id, { tableRows: ctx.rows }, false)
+  if (ctx.path && ctx.path.steps.length > 0) {
+    syncGridRows(ctx.real.options, ctx.selection ?? undefined)
+    syncTableElementSize(ctx.real.options)
+    ctx.store.emit()
+  } else {
+    ctx.store.updateElement(ctx.el.id, { tableRows: ctx.rows }, false)
+  }
   closeMenu(ctx.store, ctx.fire)
 }
 
@@ -807,9 +849,9 @@ export function renderTableContextMenu(
   const st = tableState(store)
   st.menu = menu
   if (!menu.visible || !st.menuElId) return ''
-  const el = findRealElement(store, st.menuElId)
+  const el = findRealElement(store, st.menuElId, st.menuPath)
   if (!el || el.printElementType.type !== 'table') return ''
-  const ctx = makeCtx(store, fire, el)
+  const ctx = makeCtx(store, fire, el, undefined, undefined, st.menuPath)
   if (!ctx) return ''
   const mergeReason = ctx.selection ? canMergeReason(ctx.rows, ctx.selection, ctx.options.tableGridPrefixColumns) : tr(ctx, 'table.k466')
   const selectedRows = ctx.selection ? ctx.rows.slice(ctx.selection.r1, ctx.selection.r2 + 1) : []
@@ -938,6 +980,7 @@ interface ColResizeState {
   store: DesignerStore
   fire: TableFire
   elId: string
+  path?: ElementPath
   boundary: number
   startX: number
   startWidth: number
@@ -975,7 +1018,7 @@ function onColResizeStart(ctx: TableCtx, i: number, ev: MouseEvent) {
   abortTableColResize()
   const widths = ctx.real.options.tableColWidths ?? []
   colResize = {
-    store: ctx.store, fire: ctx.fire, elId: ctx.real.id, boundary: i,
+    store: ctx.store, fire: ctx.fire, elId: ctx.real.id, path: ctx.path, boundary: i,
     startX: ev.clientX, startWidth: widths[i - 1] ?? 0, scale: paperScale(root, ctx.store),
     root, wrapper: handle.closest('.print-element') as HTMLElement | null, handle,
   }
@@ -989,7 +1032,7 @@ function onColResizeStart(ctx: TableCtx, i: number, ev: MouseEvent) {
 function onColResizeMove(e: MouseEvent) {
   const st = colResize
   if (!st) return
-  const real = findRealElement(st.store, st.elId)
+  const real = findRealElement(st.store, st.elId, st.path)
   const widths = real?.options.tableColWidths
   if (!real || !widths) return
   // 鼠标位移 px → mm：画布 transform:scale 下 1mm ≈ PX_PER_MM*scale px
@@ -1022,7 +1065,7 @@ function onColResizeEnd() {
   if (!st) return
   colResize = null
   st.handle.classList.remove('dragging')
-  const real = findRealElement(st.store, st.elId)
+  const real = findRealElement(st.store, st.elId, st.path)
   if (real) syncTableElementSize(real.options)
   st.store.emit()
   st.fire('table-col-resize-end', { elementId: st.elId })
@@ -1169,7 +1212,7 @@ export function renderTable(
       text: trG(ROW_TYPE_BADGE_KEYS[row.type]),
     }))))
   }
-  if (!ctx.staticPreview) children.push(measureProbe(store, el.id))
+  if (!ctx.staticPreview && (!ctx.path || ctx.path.steps.length === 0)) children.push(measureProbe(store, el.id))
   // design-mode：本壳层只用于设计器画布（预览/出纸走 core 的同构渲染管线）
   return h('div', {
     class: 'print-table design-mode',

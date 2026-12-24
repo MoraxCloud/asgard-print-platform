@@ -26,7 +26,7 @@ import {
   resolveCheckboxAutoWidthFixedMm,
   CONTAINER_LEAF_TYPES,
 } from '@worm-print-platform/core'
-import type { BorderPreset, ElementBorderFieldKey, ElementBorderSide, ElementOptions, PrintOnMode, RuntimeElement } from '@worm-print-platform/core/designer'
+import type { BorderPreset, ElementBorderFieldKey, ElementBorderSide, ElementOptions, PrintOnMode, RuntimeElement, TableSelection } from '@worm-print-platform/core/designer'
 import type { ElementPath } from '@worm-print-platform/core'
 import { h } from '../core/h'
 import type { El } from '../core/h'
@@ -44,8 +44,8 @@ import { renderFontSelect } from './font-select'
 import { gateItem, renderPropertySearch } from './property-search'
 import { cropAnchorField } from './crop-anchor'
 import { group } from './prop-group'
-import { paginationGroup, tableCellGroup, tableRowGroup, tableSettingsGroup } from './table-props'
-import { containerChildrenGroup, lockedContainerChildrenPlaceholder, tableCellContainerGroups } from './container-props'
+import { nestedTablePath, paginationGroup, tableCellGroup, tableRowGroup, tableSettingsGroup } from './table-props'
+import { containerChildrenGroup, isScopeDirectChild, lockedContainerChildrenPlaceholder, tableCellContainerGroups } from './container-props'
 import { watermarkSection } from './watermark'
 import {
   parseDynamicRules,
@@ -375,6 +375,41 @@ function scopeLayoutEditor(ctx: ShellCtx, scope: ElementPath): El | string {
   ])
 }
 
+/** 嵌套表格单元格子元素组：与顶层共享适配器，但落点一律使用嵌套 ElementPath */
+function nestedTableCellChildrenGroup(ctx: ShellCtx, el: RuntimeElement, selection: TableSelection): El | null {
+  const tablePath = nestedTablePath(ctx.store, el)
+  if (!tablePath) return null
+  const row = el.options.tableRows?.[selection.r1]
+  const cell = row?.cells?.[selection.c1]
+  if (!row || !cell || cell.merged) return null
+  const cellPath: ElementPath = {
+    rootId: tablePath.rootId,
+    steps: [...tablePath.steps, { relation: 'cell', row: selection.r1, column: selection.c1 }],
+  }
+  const children = (Array.isArray(cell.children) ? cell.children : []) as RuntimeElement[]
+  return containerChildrenGroup(ctx, {
+    children,
+    childPath: child => ({ rootId: cellPath.rootId, steps: [...cellPath.steps, { relation: 'children', id: child.id }] }),
+    onSelect: (_child, path) => { if (isScopeDirectChild(ctx, path)) ctx.store.setNestedSelection(path) },
+    onMove: (_child, direction, index) => {
+      const list = ctx.store.containerChildrenAt(cellPath)
+      const target = list?.[index]
+      if (!target) return
+      const targetPath: ElementPath = {
+        rootId: cellPath.rootId,
+        steps: [...cellPath.steps, { relation: 'children', id: target.id }],
+      }
+      if (!isScopeDirectChild(ctx, targetPath)) return
+      ctx.store.moveElementAtPath(targetPath, direction)
+    },
+    onRemove: (_child, path) => { if (isScopeDirectChild(ctx, path)) ctx.store.moveElementToParent(path) },
+    onToggleVisible: (child, path) => {
+      if (!isScopeDirectChild(ctx, path)) return
+      ctx.store.updateElementAtPath(path, { visible: child.options.visible === false ? undefined : false })
+    },
+  })
+}
+
 function elementPane(ctx: ShellCtx, el: RuntimeElement) {
   const s = ctx.store
   const o = el.options
@@ -441,6 +476,14 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     .map(key => ({ left: 'X', top: 'Y', width: 'W', height: 'H' })[key])
 
   const rows: unknown[] = []
+  if (nestedTablePath(s, el)) {
+    rows.push(h('p', {
+      class: 'pd-hint nested-table-active-preview',
+      title: tr(ctx, 'nested-table.active-preview'),
+      'aria-label': tr(ctx, 'nested-table.active-preview'),
+      text: tr(ctx, 'propertyTips.nested-table-active-preview'),
+    }))
+  }
   /** 统一容器组的子元素区：按「数据 → 排布 → 盒模型/边框 → 子元素」顺序延后到边框组之后 */
   let pendingContainerChildren: El | null = null
   // 内容绑定组置顶：作者最常改的一栏，先于位置/外观（与 Vue 3 轨 PropertyPanel 同序）
@@ -847,7 +890,9 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
   if (cellSelected && !scopePath) {
     rows.push(tableRowGroup(ctx, el))
     rows.push(tableCellGroup(ctx, el))
-    const cellChildren = tableCellContainerGroups(ctx, el, s.tableSelection!)
+    const cellChildren = nestedTablePath(s, el)
+      ? nestedTableCellChildrenGroup(ctx, el, s.tableSelection!)
+      : tableCellContainerGroups(ctx, el, s.tableSelection!)
     if (cellChildren) rows.push(cellChildren)
   }
   if (isTable && !scopePath) {
@@ -1374,10 +1419,18 @@ export function renderPropertyPanel(ctx: ShellCtx) {
   const scopeDirect = scope && s.nestedSelection && isDirectChildElementPath(scope, s.nestedSelection)
     ? s.nestedSelection
     : null
+  // 单元格级 nestedSelection 以 cell 步结尾，解析归属元素（嵌套表格）而非回落顶层容器
+  const selectionEl = (() => {
+    const sel = s.nestedSelection
+    if (!sel) return s.resolveSelection()?.element ?? null
+    const steps = [...sel.steps]
+    while (steps.length > 0 && steps[steps.length - 1]!.relation === 'cell') steps.pop()
+    return steps.length > 0 ? (s.resolvePath({ rootId: sel.rootId, steps })?.element ?? null) : (s.resolveSelection()?.element ?? null)
+  })()
   // 作用域内只认当前层直接子节点选区；非法 nestedSelection 不渲染可写控件，回落概览。
   const el = scope
     ? (scopeDirect ? (s.resolvePath(scopeDirect)?.element ?? null) : null)
-    : (isMulti ? null : (s.resolveSelection()?.element ?? s.selectedElement))
+    : (isMulti ? null : (selectionEl ?? s.selectedElement))
   // 有插件 UI 且 hasProperties 通过时，页签表第一项为「自定义属性」（Vue 3 轨 同口径）
   const customTab = el ? getPluginPropertyTab(el) : undefined
   const resolvedTab: 'element' | 'page' | 'custom' = scope

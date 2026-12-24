@@ -321,3 +321,317 @@ describe('plugin-export-xlsx（纯数据同源导出）', () => {
     expect(sheet1).toContain('表号：ZYMK-D1046')
   })
 })
+
+function makeNestedTableTemplate(): PrintTemplateData {
+  return {
+    name: '分组检验报告',
+    paperSize: 'A4',
+    orientation: 'portrait',
+    margins: { top: 10, right: 10, bottom: 10, left: 10 },
+    header: {
+      height: 12,
+      elements: [
+        { id: 'h-title', type: 'text', options: { left: 0, top: 0, width: 190, height: 8, formatter: '检验报告 - {reportNo}' } },
+      ],
+    },
+    footer: {
+      height: 8,
+      elements: [
+        { id: 'f-sign', type: 'text', options: { left: 0, top: 0, width: 190, height: 6, formatter: '审核人：{reviewer}' } },
+      ],
+    },
+    elements: [
+      {
+        id: 'tbl-top',
+        type: 'table',
+        options: {
+          left: 0,
+          top: 20,
+          width: 180,
+          height: 20,
+          tableColWidths: [60, 60],
+          tableRows: [
+            {
+              id: 'top-h',
+              type: 'header',
+              height: 8,
+              cells: [
+                { id: 'top-h1', formatter: '送检单位' },
+                { id: 'top-h2', formatter: '报告编号' },
+              ],
+            },
+            {
+              id: 'top-d',
+              type: 'data',
+              height: 8,
+              dataSource: 'batches',
+              cells: [
+                { id: 'top-d1', formatter: '{lab}' },
+                { id: 'top-d2', formatter: '{batchNo}' },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        id: 'div-groups',
+        type: 'div',
+        options: {
+          left: 0,
+          top: 60,
+          width: 180,
+          height: 100,
+          paginationMode: 'dynamic',
+          direction: 'column',
+          dataSource: 'groups',
+          children: [
+            { id: 'txt-group', type: 'text', options: { left: 0, top: 0, width: 180, height: 6, formatter: '分组：{groupName}' } },
+            {
+              id: 'tbl-nested',
+              type: 'table',
+              options: {
+                left: 0,
+                top: 8,
+                width: 180,
+                height: 40,
+                tableColWidths: [60, 60, 60],
+                dataSource: 'drugs',
+                tableRows: [
+                  {
+                    id: 'n-h1',
+                    type: 'header',
+                    height: 8,
+                    cells: [
+                      { id: 'n-hc1', formatter: '项目', colspan: 2 },
+                      { id: 'n-hc2', merged: true },
+                      { id: 'n-hc3', formatter: '金额' },
+                    ],
+                  },
+                  {
+                    id: 'n-h2',
+                    type: 'header',
+                    height: 8,
+                    cells: [
+                      { id: 'n-hc4', formatter: '药品' },
+                      { id: 'n-hc5', formatter: '数量' },
+                      { id: 'n-hc6', merged: true },
+                    ],
+                  },
+                  {
+                    id: 'n-d',
+                    type: 'data',
+                    height: 8,
+                    dataSource: 'drugs',
+                    cells: [
+                      { id: 'n-d1', formatter: '{name}' },
+                      { id: 'n-d2', formatter: '{qty}' },
+                      { id: 'n-d3', formatter: '{amount}' },
+                    ],
+                  },
+                  {
+                    id: 'n-sub',
+                    type: 'subtotal',
+                    height: 8,
+                    cells: [
+                      { id: 'n-s1', formatter: '本页小计' },
+                      { id: 'n-s2', formatter: '{SUM(qty)}' },
+                      { id: 'n-s3', formatter: '{SUM(amount)}' },
+                    ],
+                  },
+                  {
+                    id: 'n-sum',
+                    type: 'summary',
+                    height: 8,
+                    cells: [
+                      { id: 'n-m1', formatter: '合计' },
+                      { id: 'n-m2', formatter: '{SUM(qty)}' },
+                      { id: 'n-m3', formatter: '{SUM(amount)}' },
+                    ],
+                  },
+                  {
+                    id: 'n-foot',
+                    type: 'footer',
+                    height: 8,
+                    cells: [
+                      { id: 'n-f1', formatter: '组尾注' },
+                      { id: 'n-f2', formatter: '{groupName}' },
+                      { id: 'n-f3', formatter: '' },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    ],
+  }
+}
+
+const NESTED_PRINT_DATA = {
+  reportNo: 'RPT-2026-01',
+  reviewer: '王审核',
+  batches: [{ lab: '中心实验室', batchNo: 'B-001' }],
+  groups: [
+    {
+      groupName: '组一',
+      drugs: [
+        { name: '阿莫西林', qty: 2, amount: 120 },
+        { name: '头孢克肟', qty: 3, amount: 230 },
+      ],
+    },
+    {
+      groupName: '组二',
+      drugs: [
+        { name: '布洛芬', qty: 1, amount: 45 },
+        { name: '对乙酰氨基酚', qty: 4, amount: 360 },
+      ],
+    },
+  ],
+}
+
+describe('plugin-export-xlsx（布局容器循环内嵌套表格递归提取）', () => {
+  it('单表模式：顶层表格与多组嵌套表格的表头/数据/汇总/表脚完整且不重复、顺序稳定', async () => {
+    const res = await exportToXlsx(
+      { pages: [], template: makeNestedTableTemplate(), printData: NESTED_PRINT_DATA },
+      { filename: '嵌套表格导出' },
+    )
+    expect(res.warnings).toEqual([])
+    const files = await unzipXlsx(res.blob)
+    const sheet1 = files['xl/worksheets/sheet1.xml']!
+
+    // 页眉、顶层表格、页脚不回归
+    expect(sheet1).toContain('检验报告 - RPT-2026-01')
+    expect(sheet1).toContain('中心实验室')
+    expect(sheet1).toContain('审核人：王审核')
+    // 嵌套表头合并保留（两组实例各保留一处 colspan=2 合并）
+    expect(sheet1).toContain('<mergeCells count="2">')
+    expect(sheet1).toContain('<mergeCell ref="A8:B8"/>')
+    expect(sheet1).toContain('<mergeCell ref="A17:B17"/>')
+    expect(sheet1).toContain('项目')
+    expect(sheet1).toContain('金额')
+    expect(sheet1).toContain('药品')
+    expect(sheet1).toContain('数量')
+    // 两组循环实例的完整数据、汇总、表脚
+    for (const text of ['分组：组一', '分组：组二', '阿莫西林', '头孢克肟', '布洛芬', '对乙酰氨基酚', '合计', '组尾注', '组一', '组二']) {
+      expect(sheet1).toContain(text)
+    }
+    for (const num of [120, 230, 45, 360, 350, 405]) {
+      expect(sheet1).toContain(`t="n"><v>${num}</v>`)
+    }
+    // 跳过分页专用 subtotal
+    expect(sheet1).not.toContain('本页小计')
+    // 顺序稳定：组一明细在组二明细之前，且每组内部保持明细顺序
+    const idx = (s: string) => sheet1.indexOf(s)
+    expect(idx('阿莫西林')).toBeGreaterThan(-1)
+    expect(idx('阿莫西林')).toBeLessThan(idx('头孢克肟'))
+    expect(idx('头孢克肟')).toBeLessThan(idx('布洛芬'))
+    expect(idx('布洛芬')).toBeLessThan(idx('对乙酰氨基酚'))
+    // 每组数据仅出现一次
+    expect(sheet1.match(/阿莫西林/g)?.length).toBe(1)
+    expect(sheet1.match(/对乙酰氨基酚/g)?.length).toBe(1)
+    expect(sheet1.match(/组尾注/g)?.length).toBe(2)
+  })
+
+  it('sheet-per-table 模式：顶层表格与每个嵌套表格实例各自成 Sheet', async () => {
+    const res = await exportToXlsx(
+      { pages: [], template: makeNestedTableTemplate(), printData: NESTED_PRINT_DATA },
+      { sheetMode: 'sheet-per-table' },
+    )
+    expect(res.sheetCount).toBe(4)
+    const files = await unzipXlsx(res.blob)
+    expect(files['xl/workbook.xml']).toContain('name="单据信息"')
+    const sheet2 = files['xl/worksheets/sheet2.xml']!
+    const sheet3 = files['xl/worksheets/sheet3.xml']!
+    const sheet4 = files['xl/worksheets/sheet4.xml']!
+
+    expect(sheet2).toContain('中心实验室')
+    expect(sheet3).toContain('阿莫西林')
+    expect(sheet3).toContain('头孢克肟')
+    expect(sheet3).not.toContain('布洛芬')
+    expect(sheet3).toContain('t="n"><v>350</v>')
+    expect(sheet4).toContain('布洛芬')
+    expect(sheet4).toContain('对乙酰氨基酚')
+    expect(sheet4).not.toContain('阿莫西林')
+    expect(sheet4).toContain('t="n"><v>405</v>')
+    for (const sheet of [sheet3, sheet4]) {
+      expect(sheet).toContain('项目')
+      expect(sheet).toContain('数量')
+      expect(sheet).toContain('合计')
+      expect(sheet).toContain('组尾注')
+      expect(sheet).not.toContain('本页小计')
+    }
+  })
+
+  it('兼容静态 div.children 与 cell._cellChildren 内的嵌套表格', async () => {
+    const staticTemplate: PrintTemplateData = {
+      name: '静态容器嵌套表格',
+      paperSize: 'A4',
+      orientation: 'portrait',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      header: { height: 0, elements: [] },
+      footer: { height: 0, elements: [] },
+      elements: [
+        {
+          id: 'div-static',
+          type: 'div',
+          options: {
+            left: 0,
+            top: 10,
+            width: 180,
+            height: 50,
+            children: [
+              {
+                id: 'cell-static',
+                type: 'cell',
+                options: {
+                  left: 0,
+                  top: 0,
+                  width: 180,
+                  height: 40,
+                  children: [
+                    {
+                      id: 'tbl-static',
+                      type: 'table',
+                      options: {
+                        left: 0,
+                        top: 0,
+                        width: 180,
+                        height: 30,
+                        tableColWidths: [90, 90],
+                        tableRows: [
+                          {
+                            id: 'st-h',
+                            type: 'header',
+                            height: 8,
+                            cells: [{ id: 'st-h1', formatter: '静态列一' }, { id: 'st-h2', formatter: '静态列二' }],
+                          },
+                          {
+                            id: 'st-d',
+                            type: 'data',
+                            height: 8,
+                            dataSource: 'items',
+                            cells: [{ id: 'st-d1', formatter: '{name}' }, { id: 'st-d2', formatter: '{qty}' }],
+                          },
+                        ],
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    }
+    const res = await exportToXlsx(
+      { pages: [], template: staticTemplate, printData: { items: [{ name: '静态物料', qty: 7 }] } },
+      { sheetMode: 'sheet-per-table' },
+    )
+    expect(res.sheetCount).toBe(1)
+    const sheet1 = (await unzipXlsx(res.blob))['xl/worksheets/sheet1.xml']!
+    expect(sheet1).toContain('静态列一')
+    expect(sheet1).toContain('静态物料')
+    expect(sheet1).toContain('t="n"><v>7</v>')
+  })
+})

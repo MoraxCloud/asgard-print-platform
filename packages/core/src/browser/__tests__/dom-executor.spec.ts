@@ -65,6 +65,56 @@ describe('readMeasurements', () => {
     document.body.innerHTML = '<div data-measure-id=""><span></span></div>'
     expect(readMeasurements(document)).toEqual([])
   })
+
+  it('顶层表格锚点按自身 data-row-index 采集，不被后代嵌套表格干扰', () => {
+    document.body.innerHTML = `
+      <div data-measure-id="t">
+        <table class="print-table" data-element-id="t"><tbody>
+          <tr data-row-index="0"></tr>
+        </tbody></table>
+      </div>`
+    stubHeight(document.querySelector('[data-measure-id="t"]') as HTMLElement, 76)
+    stubHeight(document.querySelector('tr[data-row-index="0"]') as HTMLElement, 38)
+    expect(readMeasurements(document)).toEqual([{ id: 't', heightPx: 76, rowHeightsPx: [38] }])
+  })
+
+  it('容器锚点只采集直属视觉行，并按 data-block-key 采集嵌套表格块高度与行高', () => {
+    document.body.innerHTML = `
+      <div data-measure-id="div-1">
+        <div class="print-flow-row" data-flow-row-index="0">
+          <table class="print-table" data-block-key="k::0::0"><tbody>
+            <tr data-nested-row-index="0"></tr>
+            <tr data-nested-row-index="1"></tr>
+          </tbody></table>
+        </div>
+        <div class="print-flow-row" data-flow-row-index="1">
+          <table class="print-table" data-block-key="k::1::0"><tbody>
+            <tr data-nested-row-index="0"></tr>
+          </tbody></table>
+        </div>
+      </div>`
+    stubHeight(document.querySelector('[data-measure-id="div-1"]') as HTMLElement, 228)
+    const flowRows = document.querySelectorAll('.print-flow-row[data-flow-row-index]')
+    stubHeight(flowRows[0] as HTMLElement, 152)
+    stubHeight(flowRows[1] as HTMLElement, 76)
+    const nestedTables = document.querySelectorAll('table.print-table[data-block-key]')
+    stubHeight(nestedTables[0] as HTMLElement, 152)
+    stubHeight(nestedTables[1] as HTMLElement, 76)
+    const nestedRows = document.querySelectorAll('tr[data-nested-row-index]')
+    stubHeight(nestedRows[0] as HTMLElement, 38)
+    stubHeight(nestedRows[1] as HTMLElement, 114)
+    stubHeight(nestedRows[2] as HTMLElement, 76)
+
+    expect(readMeasurements(document)).toEqual([{
+      id: 'div-1',
+      heightPx: 228,
+      rowHeightsPx: [152, 76],
+      nestedBlocks: {
+        'k::0::0': { blockKey: 'k::0::0', heightPx: 152, rowHeightsPx: [38, 114] },
+        'k::1::0': { blockKey: 'k::1::0', heightPx: 76, rowHeightsPx: [76] },
+      },
+    }])
+  })
 })
 
 describe('readContentBottom', () => {

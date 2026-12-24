@@ -4,8 +4,8 @@ export const CONTAINER_LEAF_TYPES = [
 ] as const
 export type ContainerLeafType = (typeof CONTAINER_LEAF_TYPES)[number]
 
-/** 布局容器（div）允许的子级：仅区块（cell）与子布局容器（div） */
-export const DIV_CHILD_TYPES = ['cell', 'div'] as const
+/** 布局容器（div）允许的子级：区块（cell）、子布局容器（div）与嵌套表格（table） */
+export const DIV_CHILD_TYPES = ['cell', 'div', 'table'] as const
 /** 表格单元格允许的子级：叶子元素 + 布局容器（div） + 区块（cell） */
 export const TABLE_CELL_CHILD_TYPES = [...CONTAINER_LEAF_TYPES, 'div', 'cell'] as const
 /** 区块（cell）自身允许的子级：仅叶子元素（禁止任何容器嵌套） */
@@ -54,20 +54,31 @@ export function cellDepthExceeded(ancestorCellCount: number): boolean {
 
 export type ContainerChildRejection =
   | 'type-not-allowed'
+  | 'table-in-table-ancestor'
+  | 'table-in-zone'
   | 'table-cell-div-limit'
   | 'div-depth-limit'
   | 'cell-depth-limit'
 
+export interface ContainerChildOptions { inZone?: boolean }
+
 /**
- * 容器子级拒绝原因：类型白名单 → 表格单元格内 div 上限 → div 通用上限 → cell 上限。
+ * 容器子级拒绝原因（嵌套位置/祖先/区域单一谓词）：
+ * 类型白名单 → 表格祖先 → 页眉/页脚区域 → 表格单元格内 div 上限 → div 通用上限 → cell 上限。
  * `canPlaceContainerChild` 只判断是否为 null，UI 用具体原因给出可读提示。
  */
 export function containerChildRejection(
   host: ContainerHost,
   childType: string,
   ancestorContainerTypes: readonly string[],
+  opts?: ContainerChildOptions,
 ): ContainerChildRejection | null {
   if (!getAllowedChildTypes(host).includes(childType)) return 'type-not-allowed'
+  if (childType === 'table') {
+    if (ancestorContainerTypes.includes('table')) return 'table-in-table-ancestor'
+    if (opts?.inZone === true) return 'table-in-zone'
+    return null
+  }
   if (childType === 'div') {
     const ancestorDivCount = ancestorContainerTypes.filter((t) => t === 'div').length
     if (ancestorContainerTypes.includes('table') && tableCellDivDepthExceeded(ancestorDivCount)) {
@@ -86,6 +97,7 @@ export function canPlaceContainerChild(
   host: ContainerHost,
   childType: string,
   ancestorContainerTypes: readonly string[],
+  opts?: ContainerChildOptions,
 ): boolean {
-  return containerChildRejection(host, childType, ancestorContainerTypes) === null
+  return containerChildRejection(host, childType, ancestorContainerTypes, opts) === null
 }

@@ -7,6 +7,7 @@ import type {
   TemplateElement,
   PageLayout,
   PageSection,
+  FlowRowFragment,
   RenderRow,
   RenderCell,
   CodeRenderer,
@@ -105,6 +106,7 @@ import {
 } from './html-container.js'
 import { normalizeFontWeight } from '../print/fonts.js'
 import { resolveElementType } from '../designer/utils/element-type.js'
+import { resolveTableWidthMm } from './table-width.js'
 
 /** 渲染上下文：贯穿两遍渲染的可选依赖 */
 export interface RenderCtx {
@@ -986,10 +988,10 @@ function renderElement(el: TemplateElement, isMeasure: boolean, containerStyle?:
   return `<div class="print-element" style="${style}"${measureAttr}${attrs ?? ''}>${body}</div>`
 }
 
-/** 嵌套元素包装：不带任何回填标识，shrink/autoHeight 降级为裁切（高度由外层确定）。 */
+/** 嵌套元素包装：不带顶层回填标识；table 走完整原子矩阵渲染，其余 shrink/autoHeight 降级为裁切。 */
 export function renderNestedElement(el: TemplateElement, options: { isMeasure?: boolean; ctx?: RenderCtx } = {}): string {
   const type = el.type || el.printElementType?.type || 'text'
-  if (type === 'table') return ''
+  if (type === 'table') return renderNestedTableHtml(el, options.ctx)
   const { style, body } = renderElementBody(el, {
     isMeasure: options.isMeasure ?? false,
     ctx: options.ctx,
@@ -1127,7 +1129,8 @@ function renderFlowListSlice(el: TemplateElement, section: PageSection, ctx?: Re
     const divRows: unknown[] = Array.isArray(opts._divRows) ? opts._divRows : []
     const startRow = section.startFlowRow ?? 0
     const endRow = section.endFlowRow ?? divRows.length
-    if (startRow >= endRow) return ''
+    const fragments = section.rowFragments
+    if (!fragments?.length && startRow >= endRow) return ''
     const pad = resolveContainerPadding(opts)
     const elBorders = resolveElementBorder('div', opts)
     let chrome = ''
@@ -1147,11 +1150,19 @@ function renderFlowListSlice(el: TemplateElement, section: PageSection, ctx?: Re
       resolveElementZIndex(opts),
       opts,
     )
-    const body = renderDivBodyHtml(
-      el,
-      (child: TemplateElement) => renderNestedElement(child, { ctx }),
-      { topLevelDynamic: true, startRow, endRow },
-    )
+    const body = fragments?.length
+      ? renderDivBodyHtml(
+          el,
+          (child: TemplateElement, nestedFragment) => nestedFragment
+            ? renderNestedTableFragmentHtml(child, nestedFragment, ctx)
+            : renderNestedElement(child, { ctx }),
+          { topLevelDynamic: true, fragments },
+        )
+      : renderDivBodyHtml(
+          el,
+          (child: TemplateElement) => renderNestedElement(child, { ctx }),
+          { topLevelDynamic: true, startRow, endRow },
+        )
     return `<div class="print-div-slice" style="${style}${chrome}${bg}display:block;box-sizing:border-box;height:auto;overflow:visible;padding:${contentPaddingCss(pad)};">${body}</div>`
   }
   const rows: FlowRow[] = Array.isArray(opts._flowRows) ? opts._flowRows : []
@@ -1338,13 +1349,15 @@ function renderMatrixRows(
   opts: Record<string, any>,
   withRowIndex: boolean,
   ctx?: RenderCtx,
-  /** 所属元素 id 与行类别：自动缩小结果据此回写到对应渲染行 */
-  fitOwner: { elementId: string; kind: CellFitRowKind } = { elementId: '', kind: 'b' },
+  /** 所属元素 id 与行类别：自动缩小结果据此回写到对应渲染行；嵌套场景带 blockKey 前缀 */
+  fitOwner: { elementId: string; kind: CellFitRowKind; blockKey?: string } = { elementId: '', kind: 'b' },
   /**
    * 行区间上界（相对 renderRows 起始）：给出时把跨出该上界的 rowspan 裁剪到边界内。
    * 续片重复表头用——避免历史模板里跨行主格超界后吃掉后续数据行的位置。
    */
   rowLimit?: number,
+  /** 行索引属性名：顶层用 data-row-index，嵌套表格用 data-nested-row-index 避免测量串扰 */
+  rowIndexAttr: string = 'data-row-index',
 ): string {
   const trs: string[] = []
   const defaultPadding = opts.tableDefaultPadding ?? 1
@@ -1354,7 +1367,7 @@ function renderMatrixRows(
   for (let r = start; r < end; r++) {
     const row = renderRows[r]
     if (!row) continue
-    const idxAttr = withRowIndex || opts._dynamicRowAnchors === true ? ` data-row-index="${r}"` : ''
+    const idxAttr = withRowIndex || opts._dynamicRowAnchors === true ? ` ${rowIndexAttr}="${r}"` : ''
     const tds = row.cells
       .map((cell, ci) => ({ cell, ci }))
       .filter(({ cell, ci }) => !cell.merged && !merge?.merged.has(`${r}:${ci}`))
@@ -1442,7 +1455,7 @@ function renderTextCellInner(
   colIndex: number,
   cell: RenderCell,
   opts: Record<string, any>,
-  fitOwner: { elementId: string; kind: CellFitRowKind },
+  fitOwner: { elementId: string; kind: CellFitRowKind; blockKey?: string },
   defaultPadding: number,
   ctx?: RenderCtx,
 ): string {
@@ -1457,24 +1470,112 @@ function renderTextCellInner(
     ...(nowrap ? ['white-space:nowrap', 'text-overflow:ellipsis'] : []),
   ].join(';')
   const attrs = fit === 'shrink' && fitOwner.elementId
-    ? ` data-fit="shrink" data-fit-key="${esc(cellFitKey(fitOwner.elementId, fitOwner.kind, rowIndex, colIndex))}" data-fit-base="${cell.fontSize ?? opts.tableDefaultFontSize ?? 12}" data-fit-min="${resolveShrinkMinFontSize(cell.shrinkMinFontSize)}" data-fit-mm="${capMm}"`
+    ? ` data-fit="shrink" data-fit-key="${esc(cellFitKey(fitOwner.elementId, fitOwner.kind, rowIndex, colIndex, fitOwner.blockKey))}" data-fit-base="${cell.fontSize ?? opts.tableDefaultFontSize ?? 12}" data-fit-min="${resolveShrinkMinFontSize(cell.shrinkMinFontSize)}" data-fit-mm="${capMm}"`
     : ''
   return `<div class="cell-fit" style="${style}"${attrs}>${text}</div>`
 }
 
-/** 矩阵表格骨架：colgroup（列宽 mm）+ 单一 tbody */
+/** 矩阵表格骨架：colgroup（列宽 mm）+ 单一 tbody；嵌套表格用 data-block-key 与统一宽度口径 */
 function matrixTableHtml(
   el: TemplateElement,
   bodyHtml: string,
+  nestedBlockKey?: string,
 ): string {
   const opts = el.options
   const colWidths: number[] = opts.tableColWidths ?? []
   const colgroup = colWidths.map(w => `<col style="width:${w}mm;">`).join('')
+  if (nestedBlockKey !== undefined) {
+    const tableWidth = resolveTableWidthMm(opts)
+    return `<table class="print-table" data-block-key="${esc(nestedBlockKey)}" style="border-collapse:collapse;table-layout:fixed;width:${tableWidth}mm;">
+    <colgroup>${colgroup}</colgroup>
+    <tbody>${bodyHtml}</tbody>
+  </table>`
+  }
   const tableWidth = colWidths.reduce((s, w) => s + w, 0)
   return `<table class="print-table" data-element-id="${el.id}" style="border-collapse:collapse;table-layout:fixed;width:${tableWidth}mm;">
     <colgroup>${colgroup}</colgroup>
     <tbody>${bodyHtml}</tbody>
   </table>`
+}
+
+/** 表格片段计划：顶层 table-slice 与容器内嵌套表格片段共用同一份渲染助手 */
+export interface TableFragmentSpec {
+  startRow: number
+  endRow: number
+  repeatHeader?: boolean
+  subtotal?: boolean
+  footer?: boolean
+  summary?: boolean
+  /** 运行期块键；给出时按嵌套表格口径输出 data-block-key / data-nested-row-index / data-fit-key */
+  blockKey?: string
+}
+
+type TableFitOwner = { elementId: string; kind: CellFitRowKind; blockKey?: string }
+
+/**
+ * 渲染表格片段的 <tbody> 内容（重复表头 + 正文行区间 + 本片小计/末页汇总/表脚）。
+ * 顶层切片不传 blockKey，输出与既有快照逐字一致；嵌套片段传运行期 blockKey，
+ * 单元格 data-fit-key 以块键为前缀，正文行使用 data-nested-row-index。
+ */
+function renderTableFragmentHtml(el: TemplateElement, fragment: TableFragmentSpec, ctx?: RenderCtx): string {
+  const opts = el.options ?? {}
+  const renderRows: RenderRow[] = opts._renderRows ?? []
+  const startRow = fragment.startRow
+  const endRow = fragment.endRow
+  const repeatStart: number = Number(opts._repeatHeaderStart ?? 0)
+  const repeatCount: number = Number(opts._repeatHeaderCount ?? 0)
+  const repeatEnd = repeatStart + repeatCount
+  const nested = fragment.blockKey !== undefined
+  const fitOwner: TableFitOwner = { elementId: el.id, kind: 'b', blockKey: fragment.blockKey }
+  const rowIndexAttr = nested ? 'data-nested-row-index' : 'data-row-index'
+
+  const repeatHtml = fragment.repeatHeader && repeatCount > 0
+    ? renderMatrixRows(renderRows, repeatStart, repeatEnd, opts, false, ctx, fitOwner, repeatEnd, rowIndexAttr)
+    : ''
+  const bodyHtml = renderMatrixRows(renderRows, startRow, endRow, opts, nested, ctx, fitOwner, undefined, rowIndexAttr)
+  const subtotalHtml = fragment.subtotal ? renderSubtotalRows(el, fragment, opts, ctx, fragment.blockKey, rowIndexAttr) : ''
+  const footerHtml = fragment.footer ? renderFooterRows(el, opts, ctx, fragment.blockKey, rowIndexAttr) : ''
+  const summaryHtml = fragment.summary ? renderSummaryRows(el, opts, ctx, fragment.blockKey, rowIndexAttr) : ''
+  return `${repeatHtml}\n${bodyHtml}${subtotalHtml}${summaryHtml}${footerHtml}`
+}
+
+/** 嵌套表格原子渲染：输出完整矩阵（含小计/表脚/汇总/网格行），不输出顶层测量与元素标识 */
+function renderNestedTableHtml(el: TemplateElement, ctx?: RenderCtx): string {
+  const opts = el.options ?? {}
+  const runtimeKey = typeof opts._blockKey === 'string' && opts._blockKey ? opts._blockKey : undefined
+  const blockKey = runtimeKey ?? el.id
+  const renderRows: RenderRow[] = Array.isArray(opts._renderRows) ? opts._renderRows : []
+  const bodyHtml = renderMatrixRows(
+    renderRows, 0, renderRows.length, opts, true, ctx,
+    { elementId: el.id, kind: 'b', blockKey: runtimeKey },
+    undefined, 'data-nested-row-index',
+  )
+  const tableWidth = resolveTableWidthMm(opts)
+  const style = `position:relative;${tableWidth > 0 ? `width:${mm(tableWidth)};` : ''}height:auto;box-sizing:border-box;`
+  return `<div class="print-element print-nested-element" style="${style}">${matrixTableHtml(el, bodyHtml, blockKey)}</div>`
+}
+
+/** 容器内可切片嵌套表格的行片段渲染：复用顶层表格片段助手，不输出顶层标识 */
+function renderNestedTableFragmentHtml(
+  el: TemplateElement,
+  fragment: NonNullable<FlowRowFragment['nested']>,
+  ctx?: RenderCtx,
+): string {
+  const opts = el.options ?? {}
+  const runtimeKey = typeof opts._blockKey === 'string' && opts._blockKey ? opts._blockKey : undefined
+  const blockKey = fragment.blockKey || runtimeKey || el.id
+  const tableFragment: TableFragmentSpec = {
+    startRow: fragment.startRow,
+    endRow: fragment.endRow,
+    ...(fragment.repeatHeader ? { repeatHeader: true } : {}),
+    ...(fragment.subtotal ? { subtotal: true } : {}),
+    ...(fragment.footer ? { footer: true } : {}),
+    ...(fragment.summary ? { summary: true } : {}),
+    blockKey,
+  }
+  const tableWidth = resolveTableWidthMm(opts)
+  const style = `position:relative;${tableWidth > 0 ? `width:${mm(tableWidth)};` : ''}height:auto;box-sizing:border-box;`
+  return `<div class="print-element print-nested-element" style="${style}">${matrixTableHtml(el, renderTableFragmentHtml(el, tableFragment, ctx), blockKey)}</div>`
 }
 
 function renderTableElement(
@@ -1498,31 +1599,27 @@ function renderTableSlice(el: TemplateElement, section: PageSection, ctx?: Rende
   // 续片在本页内容区从页顶(0)开始，首片用设计 top
   const style = elementPositionStyle(opts.left ?? 0, section.renderTop ?? opts.top ?? 0, opts.width ?? 100, undefined, resolveElementZIndex(opts), opts)
   const renderRows: RenderRow[] = opts._renderRows ?? []
-  const startRow = section.startRow ?? 0
-  const endRow = section.endRow ?? renderRows.length
-  const repeatStart: number = Number(opts._repeatHeaderStart ?? 0)
-  const repeatCount: number = Number(opts._repeatHeaderCount ?? 0)
-  const repeatEnd = repeatStart + repeatCount
-
-  const repeatHtml = section.repeatHeader && repeatCount > 0
-    ? renderMatrixRows(renderRows, repeatStart, repeatEnd, opts, false, ctx, { elementId: el.id, kind: 'b' }, repeatEnd)
-    : ''
-  const bodyHtml = renderMatrixRows(renderRows, startRow, endRow, opts, false, ctx, { elementId: el.id, kind: 'b' })
-  const subtotalHtml = section.subtotal ? renderSubtotalRows(el, section, opts, ctx) : ''
-  const footerHtml = section.footer ? renderFooterRows(el, opts, ctx) : ''
-  const summaryHtml = section.summary ? renderSummaryRows(el, opts, ctx) : ''
-
+  const fragment: TableFragmentSpec = {
+    startRow: section.startRow ?? 0,
+    endRow: section.endRow ?? renderRows.length,
+    ...(section.repeatHeader ? { repeatHeader: true } : {}),
+    ...(section.subtotal ? { subtotal: true } : {}),
+    ...(section.footer ? { footer: true } : {}),
+    ...(section.summary ? { summary: true } : {}),
+  }
   return `<div class="print-element" style="${style};overflow:visible;">
-  ${matrixTableHtml(el, `${repeatHtml}\n${bodyHtml}${subtotalHtml}${summaryHtml}${footerHtml}`)}
+  ${matrixTableHtml(el, renderTableFragmentHtml(el, fragment, ctx))}
 </div>`
 }
 
 /** 渲染小计行（当前页数据小计）：按本片 data 行区间从 _dataRowCtx 截取，对 rawFormatter 重新求值 */
 function renderSubtotalRows(
   el: TemplateElement,
-  section: PageSection,
+  fragment: TableFragmentSpec,
   opts: Record<string, any>,
   ctx?: RenderCtx,
+  blockKey?: string,
+  rowIndexAttr = 'data-row-index',
 ): string {
   const templates: RenderRow[] = opts._subtotalTemplates ?? []
   if (templates.length === 0) return ''
@@ -1530,8 +1627,8 @@ function renderSubtotalRows(
   const dataStartIdx: number = opts._dataStartIdx ?? 0
   const mainData = opts._mainData ?? {}
   const bodyLen: number = opts._renderRows?.length ?? 0
-  const startRow = section.startRow ?? 0
-  const endRow = section.endRow ?? bodyLen
+  const startRow = fragment.startRow
+  const endRow = fragment.endRow ?? bodyLen
   // 本片内 data 行区间：data 行在正文行中从 dataStartIdx 起连续
   const dataStart = Math.max(startRow, dataStartIdx)
   const dataEnd = Math.max(endRow, dataStart)
@@ -1551,24 +1648,36 @@ function renderSubtotalRows(
         }
       : cell),
   }))
-  return renderMatrixRows(rows, 0, rows.length, opts, false, ctx, { elementId: el.id, kind: 'st' })
+  return renderMatrixRows(rows, 0, rows.length, opts, false, ctx, { elementId: el.id, kind: 'st', blockKey }, undefined, rowIndexAttr)
 }
 
 /** 渲染表脚块（整块原子，不参与切片）：多行与 rowspan/colspan 由 renderMatrixRows 统一处理 */
-function renderFooterRows(el: TemplateElement, opts: Record<string, any>, ctx?: RenderCtx): string {
+function renderFooterRows(
+  el: TemplateElement,
+  opts: Record<string, any>,
+  ctx?: RenderCtx,
+  blockKey?: string,
+  rowIndexAttr = 'data-row-index',
+): string {
   const footerRows: RenderRow[] = opts._footerRows ?? []
   if (footerRows.length === 0) return ''
   return renderMatrixRows(
     footerRows, 0, footerRows.length, opts, false, ctx,
-    { elementId: el.id, kind: 'ft' }, footerRows.length,
+    { elementId: el.id, kind: 'ft', blockKey }, footerRows.length, rowIndexAttr,
   )
 }
 
 /** 渲染整表汇总行（总计，仅最后一页） */
-function renderSummaryRows(el: TemplateElement, opts: Record<string, any>, ctx?: RenderCtx): string {
+function renderSummaryRows(
+  el: TemplateElement,
+  opts: Record<string, any>,
+  ctx?: RenderCtx,
+  blockKey?: string,
+  rowIndexAttr = 'data-row-index',
+): string {
   const summaryRows: RenderRow[] = opts._summaryRows ?? []
   if (summaryRows.length === 0) return ''
-  return renderMatrixRows(summaryRows, 0, summaryRows.length, opts, false, ctx, { elementId: el.id, kind: 'sm' })
+  return renderMatrixRows(summaryRows, 0, summaryRows.length, opts, false, ctx, { elementId: el.id, kind: 'sm', blockKey }, undefined, rowIndexAttr)
 }
 
 // ─── 区域元素渲染（页眉/页脚/叠加） ───

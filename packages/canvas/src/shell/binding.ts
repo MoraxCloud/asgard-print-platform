@@ -39,7 +39,7 @@ export function readBindingValue(element: RuntimeElement, targetPath: string): s
   return result ?? ''
 }
 
-/** 写回：Vue 3 轨的 setBindingValue 是「先赋值、后 recordHistory」，此处保持同序 */
+/** 写回：先记录历史快照再赋值，保证撤销能恢复旧值；grid 分支同样在 syncGridRows 前入历史 */
 export function writeBindingValue(
   store: DesignerStore, element: RuntimeElement, targetPath: string, value: string,
 ): void {
@@ -60,8 +60,8 @@ export function writeBindingValue(
     store.emit()
     return
   }
-  obj[lastKey] = value || undefined
   store.recordHistory()
+  obj[lastKey] = value || undefined
   store.emit()
 }
 

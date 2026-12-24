@@ -29,8 +29,9 @@ describe('container rules', () => {
     expect(TABLE_CELL_CHILD_TYPES).not.toContain('layoutContainer')
     expect(TABLE_CELL_CHILD_TYPES).not.toContain('table')
 
-    expect([...DIV_CHILD_TYPES].sort()).toEqual(['cell', 'div'])
+    expect([...DIV_CHILD_TYPES].sort()).toEqual(['cell', 'div', 'table'])
     expect(CELL_CHILD_TYPES).toEqual(CONTAINER_LEAF_TYPES)
+    expect(CELL_CHILD_TYPES).not.toContain('table')
     expect(MAX_DIV_DEPTH).toBe(2)
     expect(MAX_CELL_DEPTH).toBe(1)
     expect(MAX_SCHEMA_DEPTH).toBe(4)
@@ -104,5 +105,58 @@ describe('container rules', () => {
       expect(canPlaceContainerChild(host, childType, ancestors))
         .toBe(containerChildRejection(host, childType, ancestors) === null)
     }
+  })
+
+  it('嵌套表格仅允许 div 直接子级，祖先含 table 或页眉/页脚区域时拒绝', () => {
+    // 合法：页面顶层 div / 嵌套 div 内直接放 table，div 深度上限不限制非 div 子级
+    expect(containerChildRejection('div', 'table', [])).toBeNull()
+    expect(containerChildRejection('div', 'table', ['div'])).toBeNull()
+    expect(containerChildRejection('div', 'table', ['div', 'div'])).toBeNull()
+    expect(containerChildRejection('div', 'table', [], { inZone: false })).toBeNull()
+
+    // 祖先链含 table（包含经表格单元格 children 的链）优先于区域检查
+    expect(containerChildRejection('div', 'table', ['table'])).toBe('table-in-table-ancestor')
+    expect(containerChildRejection('div', 'table', ['table', 'div'])).toBe('table-in-table-ancestor')
+    expect(containerChildRejection('div', 'table', ['table', 'div', 'div'])).toBe('table-in-table-ancestor')
+    expect(containerChildRejection('div', 'table', ['div', 'table', 'div'], { inZone: true }))
+      .toBe('table-in-table-ancestor')
+
+    // 页眉/页脚区域（含静态 div 间接包装）拒绝
+    expect(containerChildRejection('div', 'table', [], { inZone: true })).toBe('table-in-zone')
+    expect(containerChildRejection('div', 'table', ['div'], { inZone: true })).toBe('table-in-zone')
+
+    // cell 与表格单元格子级继续禁止 table
+    expect(containerChildRejection('cell', 'table', ['cell'])).toBe('type-not-allowed')
+    expect(containerChildRejection('tableCell', 'table', ['table'])).toBe('type-not-allowed')
+    expect(containerChildRejection('cell', 'table', ['div'], { inZone: true })).toBe('type-not-allowed')
+  })
+
+  it('canPlaceContainerChild 透传 opts 并与单一谓词逐项一致', () => {
+    const cases: Array<{
+      host: Parameters<typeof canPlaceContainerChild>[0]
+      childType: string
+      ancestors: string[]
+      opts?: Parameters<typeof canPlaceContainerChild>[3]
+    }> = [
+      { host: 'div', childType: 'table', ancestors: [] },
+      { host: 'div', childType: 'table', ancestors: ['div'] },
+      { host: 'div', childType: 'table', ancestors: ['div', 'div'] },
+      { host: 'div', childType: 'table', ancestors: [], opts: { inZone: false } },
+      { host: 'div', childType: 'table', ancestors: [], opts: { inZone: true } },
+      { host: 'div', childType: 'table', ancestors: ['div'], opts: { inZone: true } },
+      { host: 'div', childType: 'table', ancestors: ['table', 'div'] },
+      { host: 'div', childType: 'table', ancestors: ['table', 'div'], opts: { inZone: true } },
+      { host: 'cell', childType: 'table', ancestors: ['cell'] },
+      { host: 'tableCell', childType: 'table', ancestors: ['table'] },
+      { host: 'div', childType: 'div', ancestors: ['div', 'div'] },
+      { host: 'div', childType: 'cell', ancestors: ['div', 'div'] },
+    ]
+    for (const { host, childType, ancestors, opts } of cases) {
+      expect(canPlaceContainerChild(host, childType, ancestors, opts))
+        .toBe(containerChildRejection(host, childType, ancestors, opts) === null)
+    }
+    expect(canPlaceContainerChild('div', 'table', [], { inZone: true })).toBe(false)
+    expect(canPlaceContainerChild('div', 'table', ['table'])).toBe(false)
+    expect(canPlaceContainerChild('div', 'table', [])).toBe(true)
   })
 })

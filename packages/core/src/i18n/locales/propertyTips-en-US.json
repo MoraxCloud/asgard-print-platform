@@ -35,6 +35,8 @@
     "propertyTips.dc-padding": "Sets one padding value (mm) for all four sides between the container frame and its content. Every pagination slice keeps this padding; override an individual side under Position & Size → Content padding.",
     "propertyTips.dc-overflow": "How content beyond a fixed frame is displayed. Clip hides the excess; Visible lets content draw outside the frame. Neither option changes the layout or pagination position of following elements.",
     "propertyTips.dc-align-x": "Positions the whole arranged block horizontally inside the container (left / center / right). It does not change each child's own text alignment and is not inherited.",
-    "propertyTips.dc-align-y": "Positions the whole arranged block vertically inside the container (top / middle / bottom). It applies only when the container height is definite and the content fits."
+    "propertyTips.dc-align-y": "Positions the whole arranged block vertically inside the container (top / middle / bottom). It applies only when the container height is definite and the content fits.",
+    "propertyTips.dc-nested-table": "A layout container can directly contain a table: only tables in a page-top-level dynamic pagination container with table pagination enabled split across pages (grid tables follow the grid pagination rules). In fixed/non-top-level containers or when table pagination is disabled, the table renders atomically on one page and cross-page settings only produce warnings.",
+    "propertyTips.nested-table-active-preview": "Loop preview: only the active instance shows selection and responds to editing; click another instance to switch. Property panel and inline edits always write back to the template path."
   }
 }
