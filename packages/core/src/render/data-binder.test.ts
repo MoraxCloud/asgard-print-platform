@@ -576,6 +576,47 @@ describe('多级表头重复行数解析', () => {
     ;(rows[1]!.cells[2] as any).rowspan = 5
     expect(repeatCountOf(rows)).toBe(1)
   })
+
+  function headerRangeOf(rows: any[]) {
+    const t = makeTemplate({ tableMode: 'dynamic', tableRows: rows, fields: [{ text: 'items', dataSource: 'items' }] })
+    const opts = bindData(t, { items: [] }).elements[0]!.options
+    return { start: opts._repeatHeaderStart, count: opts._repeatHeaderCount }
+  }
+
+  function fourHeaders(flags: boolean[]) {
+    const headers = flags.map((flag, i) => ({
+      id: `h${i}`, type: 'header', height: 8, repeatOnPage: flag,
+      cells: [cell({ formatter: `H${i + 1}` })],
+    }))
+    return [
+      ...headers,
+      { id: 'd0', type: 'data', height: 8, cells: [cell({ formatter: '{name}' })] },
+    ]
+  }
+
+  it('仅末行开启 → 写入 start=3、count=1', () => {
+    expect(headerRangeOf(fourHeaders([false, false, false, true]))).toEqual({ start: 3, count: 1 })
+  })
+
+  it('末尾两行开启 → 写入 start=2、count=2', () => {
+    expect(headerRangeOf(fourHeaders([false, false, true, true]))).toEqual({ start: 2, count: 2 })
+  })
+
+  it('全部开启 / 旧零散标记 → 写入 start=0 的整块重复', () => {
+    expect(headerRangeOf(fourHeaders([true, true, true, true]))).toEqual({ start: 0, count: 4 })
+    expect(headerRangeOf(fourHeaders([true, false, false, false]))).toEqual({ start: 0, count: 4 })
+    expect(headerRangeOf(fourHeaders([false, true, false, false]))).toEqual({ start: 0, count: 4 })
+  })
+
+  it('运行时区间字段只写入绑定结果，不污染原始模板', () => {
+    const rows = fourHeaders([false, false, false, true])
+    const t = makeTemplate({ tableMode: 'dynamic', tableRows: rows, fields: [{ text: 'items', dataSource: 'items' }] })
+    const bound = bindData(t, { items: [{ name: 'A' }] })
+    expect((t.elements[0]!.options as any)._repeatHeaderStart).toBeUndefined()
+    expect((t.elements[0]!.options as any)._repeatHeaderCount).toBeUndefined()
+    expect(bound.elements[0]!.options._repeatHeaderStart).toBe(3)
+    expect(bound.elements[0]!.options._repeatHeaderCount).toBe(1)
+  })
 })
 
 describe('条形码单元格 barHeight 透传', () => {

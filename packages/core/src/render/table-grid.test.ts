@@ -107,6 +107,24 @@ describe('网格绑定与分页', () => {
     expect(html.match(/>footer</g)).toHaveLength(foot ? 3 : 1)
   })
 
+  it('部分表头续页重复：续片只重复末尾表头行', () => {
+    const o = table(0)
+    const header = o.tableRows[0]!
+    header.repeatOnPage = false
+    header.cells.forEach((cell, i) => { cell.formatter = i === 0 ? 'H1' : '' })
+    const h2 = JSON.parse(JSON.stringify(header)) as TableRow
+    h2.id = 'header-2'
+    h2.repeatOnPage = true
+    h2.cells = h2.cells.map((cell, i) => ({ ...cell, id: `h2-c${i}`, formatter: i === 0 ? 'H2' : '' }))
+    o.tableRows.splice(1, 0, h2)
+    o.tableRows.find(row => row.type === 'footer')!.repeatOnPage = false
+
+    const { pages, html } = print(o, 9, 100)
+    expect(pages.length).toBeGreaterThan(1)
+    expect(html.match(/H1/g)).toHaveLength(1)
+    expect(html.match(/H2/g)).toHaveLength(pages.length)
+  })
+
   it('单格按实际列宽重排，超长整组换行，跨列关闭和非文本不占相邻格', () => {
     const o = table(1, 1, [10, 10, 15, 10])
     const data = { items: [{ a: '一' }, { a: '二' }, { a: '一二三四' }, { a: '长'.repeat(40) }] }

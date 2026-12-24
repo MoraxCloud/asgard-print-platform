@@ -153,6 +153,134 @@ describe('paginateTable 行组切片', () => {
   })
 })
 
+describe('表格表头按起始行部分续页重复', () => {
+  const cell = (content = '') => ({ content, rowspan: 1, colspan: 1, merged: false })
+
+  function partialTable(opts: {
+    headerHeights: number[]
+    dataCount: number
+    dataHeight: number
+    repeatStart: number
+    repeatCount: number
+    footer?: { height: number; repeat: boolean }
+  }) {
+    const headerRows = opts.headerHeights.map((height, i) => ({
+      type: 'header', height, cells: [cell(`H${i + 1}`)],
+    }))
+    const dataRows = Array.from({ length: opts.dataCount }, (_, i) => ({
+      type: 'data', height: opts.dataHeight, cells: [cell(`D${i + 1}`)],
+    }))
+    const footerRows = opts.footer
+      ? [{ type: 'footer', height: opts.footer.height, cells: [cell('F')] }]
+      : []
+    const renderRows = [...headerRows, ...dataRows, ...footerRows]
+    const heights = renderRows.map(r => r.height)
+    const repeatHeaderHeight = heights
+      .slice(opts.repeatStart, opts.repeatStart + opts.repeatCount)
+      .reduce((s, h) => s + h, 0)
+    const table = {
+      id: 'tbl-1', type: 'table',
+      options: {
+        left: 0, top: 0, width: 100, height: heights.reduce((s, h) => s + h, 0),
+        tableRows: [...headerRows, ...dataRows],
+        _renderRows: renderRows,
+        _repeatHeaderStart: opts.repeatStart,
+        _repeatHeaderCount: opts.repeatCount,
+        ...(opts.footer ? { _footerRows: footerRows, _repeatFooter: opts.footer.repeat } : {}),
+      },
+      tablePagination: { enabled: true },
+    }
+    const measured = new Map<string, MeasuredElement>([['tbl-1', {
+      id: 'tbl-1',
+      measuredHeight: heights.reduce((s, h) => s + h, 0),
+      measuredRowHeights: heights,
+      repeatHeaderHeight,
+    }]])
+    return { tpl: makeTemplate(table), measured }
+  }
+
+  it('4 行表头仅第 4 行重复：首页完整表头 + 明细，续页只扣第 4 行高度，表脚仅末片', () => {
+    const { tpl, measured } = partialTable({
+      headerHeights: [50, 50, 50, 50],
+      dataCount: 8,
+      dataHeight: 50,
+      repeatStart: 3,
+      repeatCount: 1,
+      footer: { height: 6, repeat: false },
+    })
+    const pages = paginate(tpl, measured)
+    expect(pages).toHaveLength(3)
+    const slices = pages.flatMap(p => p.sections).filter(s => s.type === 'table-slice')
+    expect(slices).toHaveLength(3)
+    expect(slices[0]).toMatchObject({ startRow: 0, endRow: 5 })
+    expect(slices[0]!.repeatHeader).toBeUndefined()
+    expect(slices[0]!.footer).toBeUndefined()
+    expect(slices[1]).toMatchObject({ startRow: 5, endRow: 9, repeatHeader: true })
+    expect(slices[1]!.footer).toBeUndefined()
+    expect(slices[2]).toMatchObject({ startRow: 9, endRow: 12, repeatHeader: true, footer: true })
+    expect(measured.get('tbl-1')!.repeatHeaderHeight).toBe(50)
+  })
+
+  it('末尾两行表头作为一段重复，续页按两行高度扣减', () => {
+    const { tpl, measured } = partialTable({
+      headerHeights: [10, 10, 20, 30],
+      dataCount: 8,
+      dataHeight: 40,
+      repeatStart: 2,
+      repeatCount: 2,
+    })
+    const pages = paginate(tpl, measured)
+    expect(pages).toHaveLength(2)
+    const slices = pages.flatMap(p => p.sections).filter(s => s.type === 'table-slice')
+    expect(slices).toHaveLength(2)
+    expect(slices[0]).toMatchObject({ startRow: 0, endRow: 9 })
+    expect(slices[0]!.repeatHeader).toBeUndefined()
+    expect(slices[1]).toMatchObject({ startRow: 9, endRow: 12, repeatHeader: true })
+    expect(measured.get('tbl-1')!.repeatHeaderHeight).toBe(50)
+  })
+
+  it('页尾剩余空间放不下完整表头时整块表头移页，不在表头中间断开', () => {
+    const base = partialTable({
+      headerHeights: [40, 40, 40, 40],
+      dataCount: 5,
+      dataHeight: 40,
+      repeatStart: 3,
+      repeatCount: 1,
+    })
+    const tableEl = base.tpl.elements[0]!
+    const tpl = makeTemplate({
+      ...tableEl,
+      options: { ...tableEl.options, top: 140 },
+    })
+    tpl.elements.unshift({
+      id: 'pre', type: 'text',
+      options: { left: 0, top: 0, width: 100, height: 130 },
+    } as any)
+    base.measured.set('pre', { id: 'pre', measuredHeight: 130 })
+
+    // 首页剩余 145mm：4 行表头共 160mm 放不下 → 整表移到下一页（首页不留半截表头）
+    const pages = paginate(tpl, base.measured)
+    expect(pages).toHaveLength(3)
+    expect(pages[0]!.sections.map(s => s.elementId)).toEqual(['pre'])
+    const slices = pages.flatMap(p => p.sections).filter(s => s.type === 'table-slice')
+    expect(slices).toHaveLength(2)
+    expect(slices[0]).toMatchObject({ startRow: 0, endRow: 6 })
+    expect(slices[0]!.repeatHeader).toBeUndefined()
+    expect(slices[1]).toMatchObject({ startRow: 6, endRow: 9, repeatHeader: true })
+  })
+
+  it('重复表头溢出判定按实际后缀高度，不按完整表头区', () => {
+    const { tpl, measured } = partialTable({
+      headerHeights: [300, 10, 10, 10],
+      dataCount: 1,
+      dataHeight: 10,
+      repeatStart: 3,
+      repeatCount: 1,
+    })
+    expect(() => paginate(tpl, measured)).not.toThrow()
+  })
+})
+
 describe('分页配置读取位置（options 内）', () => {
   it('pagination 在 options 内时 pageable=false 生效（超高也不换页）', () => {
     const tpl: any = {
@@ -1535,5 +1663,46 @@ describe('分页安全设计余量 safetyMargin', () => {
 
   it('DEFAULT_SAFETY_MARGIN 为 2mm', () => {
     expect(DEFAULT_SAFETY_MARGIN).toBe(2)
+  })
+})
+
+describe('P0-1（R3-BUG-01）：表格缺少 measuredRowHeights 时按设计行高兜底，不静默消失', () => {
+  it('measured 仅提供 measuredHeight、缺省 measuredRowHeights 时仍按行设计高度正常切片输出', () => {
+    const renderRows = [
+      { type: 'header', height: 10, cells: [{ content: '名称', rowspan: 1, colspan: 1, merged: false }] },
+      { type: 'data', height: 12, cells: [{ content: 'A', rowspan: 1, colspan: 1, merged: false }] },
+      { type: 'data', height: 12, cells: [{ content: 'B', rowspan: 1, colspan: 1, merged: false }] },
+    ]
+    const table = {
+      id: 'tbl-missing-heights', type: 'table',
+      options: { left: 10, top: 10, width: 100, _renderRows: renderRows, _repeatHeaderCount: 1 },
+      tablePagination: { enabled: true },
+    }
+    const m = new Map<string, MeasuredElement>([
+      ['tbl-missing-heights', { id: 'tbl-missing-heights', measuredHeight: 34 }],
+    ])
+    const pages = paginate(makeTemplate(table as any), m)
+    const slices = pages.flatMap(p => p.sections).filter(s => s.type === 'table-slice')
+    expect(slices).toHaveLength(1)
+    expect(slices[0]).toMatchObject({ elementId: 'tbl-missing-heights', startRow: 0, endRow: 3 })
+  })
+
+  it('measuredRowHeights 长度短于 _renderRows 时剩余行按设计高度兜底且可正常跨页', () => {
+    const renderRows = Array.from({ length: 30 }, (_, r) => ({
+      type: r === 0 ? 'header' : 'data', height: 12,
+      cells: [{ content: `R${r}`, rowspan: 1, colspan: 1, merged: false }],
+    }))
+    const table = {
+      id: 'tbl-short-heights', type: 'table',
+      options: { left: 10, top: 10, width: 100, _renderRows: renderRows, _repeatHeaderCount: 1 },
+      tablePagination: { enabled: true },
+    }
+    const m = new Map<string, MeasuredElement>([
+      ['tbl-short-heights', { id: 'tbl-short-heights', measuredHeight: 360, measuredRowHeights: [12, 12] }],
+    ])
+    const pages = paginate(makeTemplate(table as any), m)
+    const slices = pages.flatMap(p => p.sections).filter(s => s.type === 'table-slice')
+    expect(pages.length).toBeGreaterThanOrEqual(2)
+    expect((slices[slices.length - 1] as { endRow: number }).endRow).toBe(30)
   })
 })

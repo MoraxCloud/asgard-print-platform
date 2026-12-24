@@ -37,7 +37,7 @@ import { composeBatchHtml } from './batch-compose.js'
 import type { BatchCopyInput } from './batch-compose.js'
 import { composeTiledHtml } from './tile-compose.js'
 import { computeTileLayout } from './tiling.js'
-import { composeMultiPageDocument, normalizeTemplate } from './multi-template.js'
+import { composeMultiPageDocument, isPageTemplateVisible, normalizeTemplate } from './multi-template.js'
 import type { MultiPageCopyInput } from './multi-template.js'
 
 /** 合并宿主字体声明、执行字体校验，并在开启本机字体优先时剔除已装同名体 */
@@ -333,7 +333,19 @@ async function prepareMultiCopy(
   session: PrintSession,
   data: Record<string, any>,
 ): Promise<MultiPageCopyInput> {
-  const templates = normalizeTemplate(job.templateJson)
+  const allTemplates = normalizeTemplate(job.templateJson)
+  if (allTemplates.length === 0) {
+    throw new Error('打印模板为空，无法执行渲染')
+  }
+  const visibleTemplates = allTemplates.filter(t => isPageTemplateVisible(t, data))
+  if (visibleTemplates.length === 0) {
+    console.warn('[print-pipeline] 所有页面模板均被动态规则隐藏，已回退为空白页输出')
+  }
+  const templates: TemplateData[] = visibleTemplates.length ? visibleTemplates : [{
+    ...allTemplates[0]!,
+    elements: [], header: { height: 0, elements: [] }, footer: { height: 0, elements: [] },
+    watermark: undefined, pageBackground: undefined, dynamic: undefined, rules: undefined,
+  }]
   const boundPages: TemplateData[] = []
   const layoutsPerPage: PageLayout[][] = []
   const codeRenderers: Array<CodeRenderer | undefined> = []

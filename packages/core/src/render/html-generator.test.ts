@@ -176,6 +176,58 @@ describe('renderTableSlice 矩阵输出', () => {
     expect(html).not.toContain('>A</td>')
   })
 
+  const partialHeaderRows = () => [
+    ...['表头1', '表头2', '表头3', '表头4'].map((text, i) => ({
+      type: 'header', height: 8, cells: [{ ...baseCell, content: text }],
+    })),
+    { type: 'data', height: 8, cells: [{ ...baseCell, content: '明细1' }] },
+    { type: 'data', height: 8, cells: [{ ...baseCell, content: '明细2' }] },
+  ]
+
+  it('首页切片渲染完整表头 1~4 行', () => {
+    const html = generateHtml(makeTemplate({
+      tableColWidths: [100],
+      _renderRows: partialHeaderRows(),
+      _repeatHeaderStart: 3,
+      _repeatHeaderCount: 1,
+    }), pageWith([{ elementId: 'tbl-1', type: 'table-slice', startRow: 0, endRow: 6 }]))
+    for (const text of ['表头1', '表头2', '表头3', '表头4', '明细1', '明细2']) {
+      expect(html).toContain(text)
+    }
+  })
+
+  it('续页按区间只重复第 4 行表头，不含第 1~3 行', () => {
+    const html = generateHtml(makeTemplate({
+      tableColWidths: [100],
+      _renderRows: partialHeaderRows(),
+      _repeatHeaderStart: 3,
+      _repeatHeaderCount: 1,
+    }), pageWith([{ elementId: 'tbl-1', type: 'table-slice', startRow: 4, endRow: 6, repeatHeader: true }]))
+    expect(html).toContain('表头4')
+    expect(html).toContain('明细1')
+    expect(html).toContain('明细2')
+    expect(html).not.toContain('表头1')
+    expect(html).not.toContain('表头2')
+    expect(html).not.toContain('表头3')
+  })
+
+  it('续页后缀表头中的 rowspan/合并单元格结构完整', () => {
+    const html = generateHtml(makeTemplate({
+      tableColWidths: [100],
+      _renderRows: [
+        { type: 'header', height: 8, cells: [{ ...baseCell, content: '外层' }] },
+        { type: 'header', height: 8, cells: [{ ...baseCell, content: '分组', rowspan: 2 }] },
+        { type: 'header', height: 8, cells: [{ ...baseCell, merged: true }] },
+        { type: 'data', height: 8, cells: [{ ...baseCell, content: '明细' }] },
+      ],
+      _repeatHeaderStart: 1,
+      _repeatHeaderCount: 2,
+    }), pageWith([{ elementId: 'tbl-1', type: 'table-slice', startRow: 3, endRow: 4, repeatHeader: true }]))
+    expect(html).toContain('分组')
+    expect(html).toContain('rowspan="2"')
+    expect(html).not.toContain('外层')
+  })
+
   it('逐格样式：边框/对齐/字重内联输出', () => {
     const html = generateHtml(makeTemplate(matrixOptions()), pageWith([
       { elementId: 'tbl-1', type: 'table-slice', startRow: 0, endRow: 3 },

@@ -187,7 +187,7 @@ Chromium 会合成粗体，度量漂移会静默改分页。
 }
 ```
 
-- 行类型：`header`（表头，可 `repeatOnPage` 每页重复）、`data`（明细，按 `dataSource` 迭代）、
+- 行类型：`header`（表头，`repeatOnPage` 按表头区末尾连续后缀续页重复，可仅末行或末尾多行；rowspan 依赖行自动向上纳入，旧零散标记兼容整块表头重复）、`data`（明细，按 `dataSource` 迭代）、
   `grid`（网格循环，见下）、`subtotal`（**本页**小计，`SUM` 只聚合当前页）、
   `footer`（表脚，整块原子，不参与行切片；可 `repeatOnPage`）、`summary`（总计，聚合全部）
 - **每行 `cells` 长度恒等于列数**：`colspan`/`rowspan` 覆盖的格必须补 `{ "id": "...", "merged": true }` 占位格

@@ -1143,7 +1143,18 @@ export function paginate(
   ): number {
     const opts = el.options ?? {}
     const renderRows: any[] = opts._renderRows ?? []
-    const rowHeights = measured.get(el.id)?.measuredRowHeights ?? []
+    const rawRowHeights = measured.get(el.id)?.measuredRowHeights
+    const fallbackRowH = typeof opts.rowHeight === 'number' && Number.isFinite(opts.rowHeight) && opts.rowHeight > 0
+      ? opts.rowHeight
+      : 8
+    // 缺省或短于 _renderRows 的行高按设计行高兜底（mm），避免整表静默丢行
+    const rowHeights = renderRows.map((row, i) => {
+      const h = rawRowHeights?.[i]
+      if (typeof h === 'number' && Number.isFinite(h) && h >= 0) return h
+      return typeof row?.height === 'number' && Number.isFinite(row.height) && row.height > 0
+        ? row.height
+        : fallbackRowH
+    })
 
     // 小计行 / 汇总行不参与普通行切片：抽离高度，渲染时按页尾/表尾注入。
     // 仅 dynamic 模式（存在 _subtotalTemplates/_summaryRows）抽离；static（废弃）模式
@@ -1166,9 +1177,14 @@ export function paginate(
     opts._renderRows = bodyRows
 
     const rowCount = Math.min(bodyRows.length, bodyHeights.length)
-    const repeatCount: number = opts._repeatHeaderCount ?? 0
+    const repeatStart: number = Number(opts._repeatHeaderStart ?? 0)
+    const repeatCount: number = Number(opts._repeatHeaderCount ?? 0)
+    const repeatEnd = repeatStart + repeatCount
     const repeatH = measured.get(el.id)?.repeatHeaderHeight
-      ?? rowHeights.slice(0, repeatCount).reduce((s, h) => s + h, 0)
+      ?? rowHeights.slice(repeatStart, repeatEnd).reduce((s, h) => s + h, 0)
+    // 表头区终点（bodyRows 首个非 header 行）：用于首片表头不拆分与末尾行组保护
+    let headerEnd = 0
+    while (headerEnd < rowCount && bodyRows[headerEnd]?.type === 'header') headerEnd++
     const freshAvail = fullPageHeight()
     const elementMargins = resolveElementMargins(opts)
     const elementChrome = elementMargins.top + elementMargins.bottom
@@ -1312,7 +1328,8 @@ export function paginate(
     }
 
     // ── 启用分页：按 keep-together 行组切片，每片末尾预留小计行 ──
-    const groups = buildRowGroups(bodyRows, rowCount)
+    const rawGroups = buildRowGroups(bodyRows, rowCount)
+    const groups = repeatCount > 0 ? mergeHeaderRowGroups(rawGroups, headerEnd) : rawGroups
     let sliceStart = 0
     let firstSlice = true
     // 片起点须在行组记账前捕获（循环内 sliceUsed 会被本片自己的行组推进）
@@ -1397,7 +1414,7 @@ export function paginate(
             const canMoveLast = !shifted
               && lastGroup
               && lastGroup.start > sliceStart
-              && !(firstSlice && lastGroup.start < repeatCount)
+              && !(firstSlice && lastGroup.start < headerEnd)
             if (canMoveLast) {
               const gh = bodyHeights.slice(lastGroup.start, lastGroup.end).reduce((s, h) => s + h, 0)
               const newPageBottom = repeatBottom + elementChrome
@@ -1626,6 +1643,18 @@ export function paginate(
     )
     return idx + 1
   }
+}
+
+/** 重复表头存在时，把顶部完整表头区合并为一个不可拆行组，避免首页在表头中间断开。 */
+function mergeHeaderRowGroups(
+  groups: Array<{ start: number; end: number }>,
+  headerEnd: number,
+): Array<{ start: number; end: number }> {
+  if (headerEnd <= 1) return groups
+  const headerGroups = groups.filter(g => g.start < headerEnd)
+  if (headerGroups.length <= 1) return groups
+  const end = Math.max(headerEnd, ...headerGroups.map(g => g.end))
+  return [{ start: 0, end }, ...groups.filter(g => g.start >= headerEnd)]
 }
 
 /** rowspan 覆盖行构成 keep-together 组：组内行不得拆页 */

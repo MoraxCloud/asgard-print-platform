@@ -314,6 +314,21 @@ function multiTemplate() {
 }
 
 describe('多页面模板', () => {
+  it('按每份数据过滤页面，全部隐藏时不带出封面页眉', async () => {
+    const { runtime } = runtimeOf({ measurements: [] })
+    const tpl = multiTemplate()
+    tpl.pages[0]!.dynamic = { visible: 'cover' }
+    tpl.pages[0]!.header = { height: 10, elements: [{
+      id: 'heading', type: 'text', options: { formatter: '封面专属', left: 0, top: 0, width: 40, height: 6 },
+    }] }
+    tpl.pages[1]!.rules = [{ when: 'hideBody', set: { visible: false } }]
+    const result = await prepareDocument({ templateJson: tpl, printData: [
+      { cover: false, hideBody: false }, { cover: false, hideBody: true },
+    ] }, runtime)
+    expect(result.pageCount).toBe(3)
+    expect(result.html).not.toContain('封面专属')
+  })
+
   it('封面 1 页 + 内容 2 页：pageCount=3，作用域类与全局页码正确', async () => {
     const { runtime } = runtimeOf({ measurements: [] })
     const result = await prepareDocument({ templateJson: multiTemplate() }, runtime)

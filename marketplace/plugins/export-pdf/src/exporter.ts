@@ -186,12 +186,15 @@ function renderViaCoreFallback(
       const renderRows = Array.isArray(opts._renderRows) ? (opts._renderRows as Array<{ height?: number }>) : undefined
       if (renderRows && renderRows.length > 0) {
         const measuredRowHeights = renderRows.map(r => Math.max(4, Number(r.height ?? 8)))
+        const repeatStart = Number(opts._repeatHeaderStart ?? 0)
         const repeatCount = Number(opts._repeatHeaderCount ?? 0)
         measured.set(el.id, {
           id: el.id,
           measuredHeight: measuredRowHeights.reduce((s, h) => s + h, 0),
           measuredRowHeights,
-          repeatHeaderHeight: measuredRowHeights.slice(0, repeatCount).reduce((s, h) => s + h, 0),
+          repeatHeaderHeight: measuredRowHeights
+            .slice(repeatStart, repeatStart + repeatCount)
+            .reduce((s, h) => s + h, 0),
         })
       } else {
         measured.set(el.id, { id: el.id, measuredHeight: Math.max(1, Number(opts.height ?? 10)) })

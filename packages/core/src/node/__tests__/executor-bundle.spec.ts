@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url'
 import { describe, it, expect } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -19,7 +20,7 @@ describe('loadExecutorBundle', () => {
 
   it('真实 Node 进程能加载执行器产物（ESM 与 CJS 出口都要可用）', () => {
     const output = runInNode(`
-      const esm = await import(${JSON.stringify(distNode)})
+      const esm = await import(${JSON.stringify(pathToFileURL(distNode).href)})
       const bundle = esm.loadExecutorBundle()
       const cjs = await import('node:module').then(m => m.createRequire(${JSON.stringify(distNode)}))
       const cjsBundle = cjs(${JSON.stringify(distNode.replace('index.js', 'index.cjs'))}).loadExecutorBundle()

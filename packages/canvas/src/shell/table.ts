@@ -1,3 +1,4 @@
+import { designRowContext } from './dynamic-editor.js'
 // 表格元素：逐段移植 print-Vue 3 轨的 elements/TableElement.vue + TableContextMenu.vue
 // （渲染 + 交互），DOM 类名与 Vue 3 轨 逐字一致 —— 样式由 scripts/gen-styles.mjs 从 canvas
 // 构建 CSS 剥离 [data-v-*] 派生，类名对不上样式就会掉。
@@ -47,7 +48,7 @@ import {
   resolveBarcodeDesignValue, resolveCellBorderCss, resolveCellTextFit, resolveDataSource,
   resolveShrinkMinFontSize, setRowTypeRange, splitCells, syncTableElementSize,
 } from '@worm-print-platform/core/designer'
-import { elementPathKey, isElementPathPrefix, resolveCanvasFontFamily } from '@worm-print-platform/core'
+import { CELL_DYNAMIC_KEYS, ROW_DYNAMIC_KEYS, evaluateScopedDynamicPatches, elementPathKey, isElementPathPrefix, resolveCanvasFontFamily } from '@worm-print-platform/core'
 import type { PrintFontDeclaration } from '@worm-print-platform/core'
 import type { DesignerStore } from '../core/store'
 import { resolveInheritedNestedBox, resolveTableCellPadding } from '../core/nested-box'
@@ -255,7 +256,34 @@ function cellDisplay(ctx: TableCtx, cell: TableCell): string {
   return cell.formatter || ''
 }
 
-function cellStyle(ctx: TableCtx, cell: TableCell): Record<string, string> {
+function resolveDynamicDesignCell(ctx: TableCtx, row: TableRow, ri: number, cell: TableCell): { cell: TableCell; hidden: boolean } {
+  const hasRowDyn = Boolean(row.dynamic || (Array.isArray(row.rules) && row.rules.length > 0))
+  const hasCellDyn = Boolean(cell.dynamic || (Array.isArray(cell.rules) && cell.rules.length > 0))
+  if (!hasRowDyn && !hasCellDyn) return { cell, hidden: false }
+
+  const dataCtx = designRowContext(ctx.el, ri, ctx.designData?.[0] ?? DEFAULT_DEMO_DATA)
+  const rowPatch = hasRowDyn
+    ? evaluateScopedDynamicPatches(row.dynamic, row.rules, ROW_DYNAMIC_KEYS, false, dataCtx)
+    : {}
+  const cellPatch = hasCellDyn
+    ? evaluateScopedDynamicPatches(cell.dynamic, cell.rules, CELL_DYNAMIC_KEYS, true, dataCtx)
+    : {}
+  const hidden = rowPatch.visible === false || cellPatch.visible === false
+  const merged: Record<string, any> = { ...rowPatch, ...cell }
+  for (const patch of [cellPatch]) {
+    for (const [k, v] of Object.entries(patch)) {
+      if (k === 'visible') continue
+      if (k === 'borders' && v && typeof v === 'object') {
+        merged.borders = { ...(merged.borders ?? {}), ...(v as Record<string, any>) }
+      } else {
+        merged[k] = v
+      }
+    }
+  }
+  return { cell: merged as TableCell, hidden }
+}
+
+function cellStyle(ctx: TableCtx, cell: TableCell, hidden = false): Record<string, string> {
   // 设计态下无边框边补虚拟虚线（仅设计稿展示，预览/打印输出不受影响）
   const borderOpts = { designMode: true, showGhostBorder: ctx.store.showTableGhostBorder }
   return {
@@ -266,8 +294,11 @@ function cellStyle(ctx: TableCtx, cell: TableCell): Record<string, string> {
     verticalAlign: cell.valign ?? 'middle',
     fontSize: (cell.fontSize ?? defaultFontSize(ctx)) + 'pt',
     fontWeight: cell.fontWeight ?? 'normal',
+    ...(cell.fontStyle ? { fontStyle: cell.fontStyle } : {}),
+    ...(cell.textDecoration ? { textDecoration: cell.textDecoration } : {}),
     color: cell.color ?? defaultColor(ctx),
     backgroundColor: cell.backgroundColor ?? 'transparent',
+    ...(hidden ? { opacity: '0.35' } : (typeof cell.opacity === 'number' ? { opacity: String(cell.opacity) } : {})),
     borderTop: resolveCellBorderCss(cell.borders?.top, borderOpts),
     borderRight: resolveCellBorderCss(cell.borders?.right, borderOpts),
     borderBottom: resolveCellBorderCss(cell.borders?.bottom, borderOpts),
@@ -1098,19 +1129,20 @@ export function renderTable(
         displayCells(row, ri)
           .map((cell, ci) => {
             if (cell.merged) return ''
+            const preview = resolveDynamicDesignCell(ctx, row, ri, cell)
             const cellPath = cellPathOf(path, ri, ci)
             const interactive = !ctx.staticPreview && cellInDrillScope(ctx, cellPath)
             return h('td', {
               rowspan: cell.rowspan || 1,
               colspan: cell.colspan || 1,
               class: cellClass(ctx, ri, ci),
-              style: { ...cellStyle(ctx, cell), position: 'relative' },
-              dataset: !ctx.staticPreview && cellPath ? { elementPathKey: elementPathKey(cellPath) } : {},
+              style: { ...cellStyle(ctx, preview.cell, preview.hidden), position: 'relative' },
+              dataset: !ctx.staticPreview && cellPath ? { CELL_DYNAMIC_KEYS, ROW_DYNAMIC_KEYS, evaluateScopedDynamicPatches, elementPathKey: elementPathKey(cellPath) } : {},
               onMousedown: ctx.staticPreview ? undefined : (ev: Event) => onCellMouseDown(ctx, ri, ci, cell.id, ev as MouseEvent),
               onMouseenter: ctx.staticPreview ? undefined : () => onCellMouseEnter(ctx, ri, ci),
               onContextmenu: ctx.staticPreview ? undefined : (ev: Event) => openCellMenu(ctx, ri, ci, ev as MouseEvent),
             }, [
-              cellContent(ctx, row, ri, ci, cell),
+              cellContent(ctx, row, ri, ci, preview.cell),
               ...cellNestedChildren(ctx, row, ri, ci, cell, path, renderNested, interactive),
             ])
           })

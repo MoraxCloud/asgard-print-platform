@@ -18,7 +18,7 @@ export type ASTNode =
   | { type: 'binary'; op: string; left: ASTNode; right: ASTNode }
   | { type: 'unary'; op: string; arg: ASTNode; prefix: boolean }
   | { type: 'ternary'; cond: ASTNode; consequent: ASTNode; alternate: ASTNode }
-  | { type: 'member'; object: ASTNode; property: string; computed: boolean }
+  | { type: 'member'; object: ASTNode; property: string; propertyExpr?: ASTNode; computed: boolean }
   | { type: 'call'; callee: ASTNode; args: ASTNode[] }
   | { type: 'array'; elements: ASTNode[] }
   | { type: 'object'; properties: Array<{ key: string; value: ASTNode }> }

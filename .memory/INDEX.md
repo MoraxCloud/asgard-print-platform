@@ -9,11 +9,20 @@
 
 ## 最近 7 天
 
+### 2026-12-22 23:25 (opencode) 动态规则引擎四轮委托测试与综合报告
+- 经 Orca 委托 OpenCode worker（共享 run `run_6a7d71a4c2df`）完成 4 轮测试：R1 基线 39 用例全绿；R2 单元对抗 41 组/373 断言；R3 集成既有 269 + 探针 18；R4 可用性契约 25 项 + 预设 31 项。每轮由主代理独立验收，未改源码，`git status` 始终干净。
+- 汇总 7 条 BUG 级问题：对象等值退化为 String() 误判、in/notIn 非数组双 false、表格 visible 绕过校验、extraAllowedKeys 屏蔽插件键、a[i] 下标不求值、缺 measuredRowHeights 整表静默消失、表格「+ 自定义」默认隐藏整表；安全面未发现原型污染或表达式逃逸。
+- 报告：`.superpowers/sdd/dynamic-rules-testing/final-test-report.md` 与 `final-improvement-report.md`（P0 3 / P1 16 / P2 21；单人使用专项 8 条；实施批次 B1–B4）。该目录 git-ignored，是否归档 docs/ 待用户确认。
+- 证据链：同目录 `round-1..4-report.md`；`packages/core/src/render/dynamic-rules.ts:360-366,488,504`；`packages/core/src/render/pagination-engine.ts:1146,1168`；`packages/contract/src/schema/element.ts:7-8`。
+
 ### 2026-12-22 13:15 (opencode)
 - 同步 GitHub 上游：`git fetch upstream` 后将 `upstream/master`(eb505ca) 合并进 `asgard-master`，合并提交 `9d2a970`「合并 upstream/master 同步上游 2026-12-22 更新」；上游新增 52 个提交（254 文件 +23690/-2609，v1.6.11），含 div/cell 内置统一布局（!15）、数据源表达式化与嵌套作用域、单元格首个布局容器与容器内容对齐、采样登记表选项数组化、容器作用域编辑重构、模板会话实时名称刷新（client/mcp）、export-xlsx 发布产物与 ffprobe 修正。
 - 合并冲突解决：`.memory/INDEX.md` 保留双方条目并下沉 2026-12-15 六条至 `sessions/2026-12-15-初始化与嵌套布局修复.md`；`packages/marketplace/src/index-data.test.ts` 取上游用例标题「三款官方导出插件」。
 - 补修上游遗漏：`demos/apps/vue3/.worm-print/plugins/echarts/dist/marketplace.js` 仍为 v1.6.10 导致 `verify:i18n` 失败，同步至 v1.6.11，提交 `f4a7f78`。
 - 验证：`npm run build`、`npm test` 全量（core 2077、canvas 931 等全部 workspace + tokens/chain/memory）、`npm run test:pagination`（core 257 / render 18）、`npm run test:table-compat`（A1–A7 全过）、`npm run export:lab`（22/22）、`npm run verify:i18n` 全绿；尚未推送 origin。
+
+### 2026-12-22 10:26 (Codex) 逻辑引擎场景预设与属性台交互
+- 规则编辑器按绑定、示例和作用域推荐预设，缺少字段时停用占位规则。行与单元格独立编辑，禁止多格互相覆盖。详见 `docs/guide/12-logic-engine.md`。全仓构建、core 2088 项、canvas 940 项与 Chromium 三语交互通过。
 
 ### 2026-12-21 19:28 (grilling) 容器内容整体对齐经 OpenCode 实施与独立复核
 - grilling 收敛 Q1–Q9：复用 `verticalAlign` / `textAlign`、整块平移、画布同步偏移、单元格首层容器 0 高同口径继承、属性台控件与单元格提示、采样表 `animal-groups` 配 `"verticalAlign": "middle"`；规格与计划落盘 `docs/superpowers/specs/2026-12-21-container-content-alignment-requirements.md`、`docs/superpowers/plans/2026-12-21-container-content-alignment.md`。

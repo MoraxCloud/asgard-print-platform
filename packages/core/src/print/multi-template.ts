@@ -20,6 +20,8 @@ import {
 } from '../render/css-builder.js'
 import { buildFontFaceCss, normalizeFontQuery } from './fonts.js'
 import type { PrintFontDeclaration } from './fonts.js'
+import { safeEval } from '../render/expression-eval.js'
+import { assertSafeExpressionDepth, evaluateDynamicRules } from '../render/dynamic-rules.js'
 
 /** 页面名用于错误上下文：`第 N 页「封面」` */
 function pageLabel(p: TemplateData, index: number): string {
@@ -73,6 +75,30 @@ export function isMultiPageTemplate(
   templateJson: TemplateData | MultiPageTemplateData,
 ): templateJson is MultiPageTemplateData {
   return Array.isArray((templateJson as MultiPageTemplateData).pages)
+}
+
+/** 评估多页面模板单页是否可见（支持静态 visible、page.dynamic.visible 与 page.rules） */
+export function isPageTemplateVisible(
+  page: TemplateData,
+  data: Record<string, any> = {},
+): boolean {
+  let visible = page.visible !== false
+  const dynVis = page.dynamic?.visible
+  if (typeof dynVis === 'string' && dynVis.trim()) {
+    try {
+      assertSafeExpressionDepth(dynVis)
+      visible = Boolean(safeEval(dynVis, data))
+    } catch {
+      // 表达式错误保留当前可见性
+    }
+  }
+  if (Array.isArray(page.rules) && page.rules.length > 0) {
+    const { patches } = evaluateDynamicRules(page.rules, data)
+    for (const p of patches) {
+      if (p.key === 'visible') visible = Boolean(p.value)
+    }
+  }
+  return visible
 }
 
 /**

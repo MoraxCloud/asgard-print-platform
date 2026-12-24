@@ -6,6 +6,39 @@
 import samplingFormTemplate from '../../../templates/template-sampling-form.json' with { type: 'json' }
 import samplingFormNestedTemplate from '../../../templates/template-sampling-form-nested.json' with { type: 'json' }
 import tableGridSamplingTemplate from '../../../templates/template-table-grid-sampling.json' with { type: 'json' }
+import outpatientPrescriptionTemplate from '../../../templates/template-outpatient-prescription.json' with { type: 'json' }
+import nationalPrescriptionTemplate from '../../../templates/template-national-prescription.json' with { type: 'json' }
+
+// 国标处方笺示例数据：业务上的「组 → 药品列表」展平为表格视觉行，
+// 用法作为紧跟组末的 usage 行，天数由 mergeSameValue 自动跨组内药品行合并。
+const NATIONAL_RX_SIGN = 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27120%27 height=%2740%27%3E%3Cpath d=%27M8 28 C20 6, 28 34, 40 18 S58 8, 66 26 S86 12, 110 22%27 fill=%27none%27 stroke=%27%23111%27 stroke-width=%272%27/%3E%3C/svg%3E'
+const NATIONAL_RX_DATA = {
+  hospital: '示例市第一人民医院',
+  prescType: '普通',
+  qrContent: 'RX24000006',
+  prescNo: '24000006',
+  issueDate: '2024-05-20',
+  outpatientNo: '00000008',
+  patientName: '李某某',
+  sex: '男',
+  age: '33岁',
+  idCard: '',
+  department: '内科门诊',
+  feeType: '普通',
+  diagnosis: '先天性冠状动脉动脉瘤；上呼吸道感染',
+  amount: '876.44',
+  doctorSign: NATIONAL_RX_SIGN,
+  lines: [
+    { kind: 'drug', name: '50%葡萄糖注射液【20ml】 × 6瓶', dose: '1瓶', days: '× 3天' },
+    { kind: 'drug', name: '氨茶碱注射液【0.25g】 × 1支', dose: '2支', days: '× 3天' },
+    { kind: 'drug', name: '呋塞米注射液【2ml:20mg】 × 18支', dose: '3支', days: '× 3天' },
+    { kind: 'usage', usageText: '用法：静脉输液 每日两次' },
+    { kind: 'drug', name: '阿莫西林胶囊【0.25g×50粒】 × 1盒', dose: '2粒', days: '× 7天' },
+    { kind: 'usage', usageText: '用法：静脉输液 每日三次' },
+    { kind: 'drug', name: '阿奇霉素分散片【25mg×6片】 × 11盒', dose: '3片', days: '× 7天' },
+    { kind: 'usage', usageText: '用法：口服 每日三次' },
+  ],
+}
 
 /** 全部示例：单据 / 标签 / 小票（group/paper/desc 供示例库卡片展示，口径同 demo） */
 export const SAMPLES = [
@@ -4494,6 +4527,137 @@ export const SAMPLES = [
         },
       ],
     },
+  },
+  // ───────────────────────── 门诊处方笺（A5 纵向 · div+cell 循环药品） ─────────────────────────
+  {
+    id: 'outpatient-prescription',
+    name: '门诊处方笺',
+    group: '单据',
+    desc: 'Rp 处方：无框表格 data 行循环渲染药品明细（单元格内嵌套药名、右对齐数量与用法两行成组），「以下为空白」与防篡改斜线作为表格尾元素，随药品条数自动紧邻并跨页跟随。',
+    paper: 'A5 纵向（页边距 8mm）',
+    fields: [
+      { id: 'op-1', fieldKey: 'drugs', fieldLabel: '药品明细', fieldType: 'list', sortOrder: 1 },
+      { id: 'op-2', fieldKey: 'drugs.no', fieldLabel: '序号', fieldType: 'number', sortOrder: 2 },
+      { id: 'op-3', fieldKey: 'drugs.name', fieldLabel: '药品名称', fieldType: 'string', sortOrder: 3 },
+      { id: 'op-4', fieldKey: 'drugs.pack', fieldLabel: '数量规格', fieldType: 'string', sortOrder: 4 },
+      { id: 'op-5', fieldKey: 'drugs.dose', fieldLabel: '单次剂量', fieldType: 'string', sortOrder: 5 },
+      { id: 'op-6', fieldKey: 'drugs.route', fieldLabel: '给药途径', fieldType: 'string', sortOrder: 6 },
+      { id: 'op-7', fieldKey: 'drugs.freq', fieldLabel: '频次', fieldType: 'string', sortOrder: 7 },
+      { id: 'op-8', fieldKey: 'doctor', fieldLabel: '医师', fieldType: 'string', sortOrder: 8 },
+      { id: 'op-9', fieldKey: 'prescNo', fieldLabel: '处方编码', fieldType: 'string', sortOrder: 9 },
+      { id: 'op-10', fieldKey: 'amount', fieldLabel: '药品金额', fieldType: 'number', sortOrder: 10 },
+      { id: 'op-11', fieldKey: 'paidAmount', fieldLabel: '实收金额', fieldType: 'number', sortOrder: 11 },
+      { id: 'op-12', fieldKey: 'pharmacy', fieldLabel: '执行药房', fieldType: 'string', sortOrder: 12 },
+      { id: 'op-13', fieldKey: 'cashier', fieldLabel: '收款员', fieldType: 'string', sortOrder: 13 },
+      { id: 'op-14', fieldKey: 'dispenser', fieldLabel: '调配药师/士', fieldType: 'string', sortOrder: 14 },
+      { id: 'op-15', fieldKey: 'reviewer', fieldLabel: '审核药师', fieldType: 'string', sortOrder: 15 },
+      { id: 'op-16', fieldKey: 'checker', fieldLabel: '核对、发药药师', fieldType: 'string', sortOrder: 16 },
+      { id: 'op-17', fieldKey: 'printTime', fieldLabel: '打印时间', fieldType: 'string', sortOrder: 17 },
+      { id: 'op-18', fieldKey: 'notice', fieldLabel: '取药提示', fieldType: 'string', sortOrder: 18 },
+    ],
+    data: {
+      doctor: '',
+      prescNo: 'RX20240116001',
+      amount: 586,
+      paidAmount: 586,
+      pharmacy: '门诊药房',
+      cashier: '',
+      dispenser: '',
+      reviewer: '',
+      checker: '',
+      printTime: '2024.01.16 12:01',
+      notice: '门诊处方请到门诊一楼取药',
+      drugs: [
+        { no: 1, name: '金喉健喷雾剂(30ml)乙', pack: '30ml×10瓶', dose: '14ml', route: '喷患处', freq: '一日3次' },
+        { no: 2, name: '复方甲氧那明胶囊 48粒(省采)', pack: '1粒×1瓶(48粒)', dose: '2粒', route: '口服', freq: '一日3次' },
+        { no: 3, name: '氯雷他定片10mg*6(开瑞坦)', pack: '0.01g×2板(6片)', dose: '10mg', route: '口服', freq: '一日1次' },
+        { no: 4, name: '银黄口服液10ml*6', pack: '10ml×2盒(12支)', dose: '10ml', route: '口服', freq: '一日2次' },
+      ],
+    },
+    batchData: [
+      {
+        doctor: '',
+        prescNo: 'RX20240116001',
+        amount: 586,
+        paidAmount: 586,
+        pharmacy: '门诊药房',
+        cashier: '',
+        dispenser: '',
+        reviewer: '',
+        checker: '',
+        printTime: '2024.01.16 12:01',
+        notice: '门诊处方请到门诊一楼取药',
+        drugs: [
+          { no: 1, name: '金喉健喷雾剂(30ml)乙', pack: '30ml×10瓶', dose: '14ml', route: '喷患处', freq: '一日3次' },
+          { no: 2, name: '复方甲氧那明胶囊 48粒(省采)', pack: '1粒×1瓶(48粒)', dose: '2粒', route: '口服', freq: '一日3次' },
+          { no: 3, name: '氯雷他定片10mg*6(开瑞坦)', pack: '0.01g×2板(6片)', dose: '10mg', route: '口服', freq: '一日1次' },
+          { no: 4, name: '银黄口服液10ml*6', pack: '10ml×2盒(12支)', dose: '10ml', route: '口服', freq: '一日2次' },
+        ],
+      },
+      {
+        doctor: '',
+        prescNo: 'RX20240116002',
+        amount: 128,
+        paidAmount: 128,
+        pharmacy: '门诊药房',
+        cashier: '',
+        dispenser: '',
+        reviewer: '',
+        checker: '',
+        printTime: '2024.01.16 12:35',
+        notice: '门诊处方请到门诊一楼取药',
+        drugs: [
+          { no: 1, name: '氯雷他定片10mg*6(开瑞坦)', pack: '0.01g×2板(6片)', dose: '10mg', route: '口服', freq: '一日1次' },
+          { no: 2, name: '银黄口服液10ml*6', pack: '10ml×2盒(12支)', dose: '10ml', route: '口服', freq: '一日2次' },
+        ],
+      },
+    ],
+    template: outpatientPrescriptionTemplate,
+  },
+  // ───────────────────────── 国标处方笺（A4 纵向 · 展平视觉行 + 同值合并） ─────────────────────────
+  {
+    id: 'national-prescription',
+    name: '国标处方笺',
+    group: '单据',
+    desc: '含二维码、处方类型框、诊疗信息与医师签名的国标处方：展平视觉行驱动表格 data 循环，用法作为组末独立行，天数用 mergeSameValue 跨组内药品行自动合并。',
+    paper: 'A4 纵向（页边距 10mm）',
+    fields: [
+      { id: 'np-1', fieldKey: 'qrContent', fieldLabel: '二维码内容', fieldType: 'string', sortOrder: 1 },
+      { id: 'np-2', fieldKey: 'hospital', fieldLabel: '医疗机构', fieldType: 'string', sortOrder: 2 },
+      { id: 'np-3', fieldKey: 'prescType', fieldLabel: '处方类型', fieldType: 'string', sortOrder: 3 },
+      { id: 'np-4', fieldKey: 'prescNo', fieldLabel: '处方编号', fieldType: 'string', sortOrder: 4 },
+      { id: 'np-5', fieldKey: 'issueDate', fieldLabel: '开具时间', fieldType: 'string', sortOrder: 5 },
+      { id: 'np-6', fieldKey: 'outpatientNo', fieldLabel: '门诊编号', fieldType: 'string', sortOrder: 6 },
+      { id: 'np-7', fieldKey: 'patientName', fieldLabel: '姓名', fieldType: 'string', sortOrder: 7 },
+      { id: 'np-8', fieldKey: 'sex', fieldLabel: '性别', fieldType: 'string', sortOrder: 8 },
+      { id: 'np-9', fieldKey: 'age', fieldLabel: '年龄', fieldType: 'string', sortOrder: 9 },
+      { id: 'np-10', fieldKey: 'idCard', fieldLabel: '身份证号', fieldType: 'string', sortOrder: 10 },
+      { id: 'np-11', fieldKey: 'department', fieldLabel: '科别', fieldType: 'string', sortOrder: 11 },
+      { id: 'np-12', fieldKey: 'feeType', fieldLabel: '费别', fieldType: 'string', sortOrder: 12 },
+      { id: 'np-13', fieldKey: 'diagnosis', fieldLabel: '临床诊断', fieldType: 'string', sortOrder: 13 },
+      { id: 'np-14', fieldKey: 'amount', fieldLabel: '金额', fieldType: 'number', sortOrder: 14 },
+      { id: 'np-15', fieldKey: 'doctorSign', fieldLabel: '医师签名', fieldType: 'string', sortOrder: 15 },
+      { id: 'np-16', fieldKey: 'lines', fieldLabel: '处方视觉行', fieldType: 'list', sortOrder: 16 },
+      { id: 'np-17', fieldKey: 'lines.kind', fieldLabel: '行类型', fieldType: 'string', sortOrder: 17 },
+      { id: 'np-18', fieldKey: 'lines.name', fieldLabel: '药品名称', fieldType: 'string', sortOrder: 18 },
+      { id: 'np-19', fieldKey: 'lines.dose', fieldLabel: '单次剂量', fieldType: 'string', sortOrder: 19 },
+      { id: 'np-20', fieldKey: 'lines.days', fieldLabel: '天数', fieldType: 'string', sortOrder: 20 },
+      { id: 'np-21', fieldKey: 'lines.usageText', fieldLabel: '用法', fieldType: 'string', sortOrder: 21 },
+    ],
+    data: NATIONAL_RX_DATA,
+    batchData: [
+      NATIONAL_RX_DATA,
+      {
+        ...NATIONAL_RX_DATA,
+        prescNo: '24000007',
+        amount: '326.50',
+        lines: [
+          { kind: 'drug', name: '阿莫西林胶囊【0.25g×50粒】 × 1盒', dose: '2粒', days: '× 7天' },
+          { kind: 'usage', usageText: '用法：口服 每日三次' },
+        ],
+      },
+    ],
+    template: nationalPrescriptionTemplate,
   },
   // ───────────────────────── 示例6：快递电子面单（自定义纸 100×150mm） ─────────────────────────
   {

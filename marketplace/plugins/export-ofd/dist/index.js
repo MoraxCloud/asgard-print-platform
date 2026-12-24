@@ -1592,12 +1592,13 @@ function renderViaCoreFallback(template, data, options) {
       const renderRows = Array.isArray(o._renderRows) ? o._renderRows : void 0;
       if (renderRows && renderRows.length > 0) {
         const measuredRowHeights = renderRows.map((r) => Math.max(4, Number(r.height ?? 8)));
+        const repeatStart = Number(o._repeatHeaderStart ?? 0);
         const repeatCount = Number(o._repeatHeaderCount ?? 0);
         measured.set(el.id, {
           id: el.id,
           measuredHeight: measuredRowHeights.reduce((s, h) => s + h, 0),
           measuredRowHeights,
-          repeatHeaderHeight: measuredRowHeights.slice(0, repeatCount).reduce((s, h) => s + h, 0)
+          repeatHeaderHeight: measuredRowHeights.slice(repeatStart, repeatStart + repeatCount).reduce((s, h) => s + h, 0)
         });
       } else {
         measured.set(el.id, { id: el.id, measuredHeight: Math.max(1, Number(o.height ?? 10)) });

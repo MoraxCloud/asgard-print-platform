@@ -99,6 +99,12 @@ export interface TemplateData {
   customHeight?: number
   /** 页面（纸张）背景色；未设置时默认白色 */
   pageBackground?: string
+  /** 多页面模板页级可见性：false 时跳过该页不打印 */
+  visible?: boolean
+  /** 页级动态规则（支持 visible / pageBackground） */
+  dynamic?: Record<string, string>
+  /** 页级条件规则组 */
+  rules?: import('../designer/types.js').DynamicRule[]
   /**
    * 分页安全设计余量（mm）：每页分页预算在内容区高度之外再预留的冗余，缺省 2。
    * 仅固定纸生效（连续纸不分页）；只影响换页判定，不改变物理裁切与元素落位。
@@ -217,6 +223,8 @@ export interface RenderCell {
    * 归并按渲染区间（一片 table-slice）计算，跨页在页界处断开、续页首行重放该值。
    */
   mergeSameValue?: boolean
+  /** 内部标记：单元格被动态规则隐藏内容但保留格框 */
+  _hiddenContent?: boolean
   align?: string
   valign?: string
   /** 单元格子树（表格单元格容器模式）：已按本行上下文绑定，渲染于单元格内容区原点。 */
@@ -225,6 +233,9 @@ export interface RenderCell {
   /** 字体族名；未设置时单元格不输出 font-family，交还 CSS 继承 */
   fontFamily?: string
   fontWeight?: string
+  fontStyle?: string
+  textDecoration?: string
+  opacity?: number
   color?: string
   backgroundColor?: string
   borders?: RenderCellBorders
@@ -360,7 +371,7 @@ export interface MeasuredElement {
   measuredRowHeights?: number[]
   /** 动态流式列表逐行实测高度（mm），仅 dynamic 模式的 flowList 元素有值 */
   measuredFlowRowHeights?: number[]
-  /** 重复表头段实际高度（mm）= 前 _repeatHeaderCount 个渲染行高之和，仅表格元素有值 */
+  /** 重复表头段实际高度（mm）= 从 _repeatHeaderStart 起 _repeatHeaderCount 个渲染行高之和，仅表格元素有值 */
   repeatHeaderHeight?: number
 }
 
@@ -393,7 +404,7 @@ export interface PageSection {
   startFlowRow?: number
   /** flow-list-slice 专用：本片排布行结束索引（不含），半开区间保证相邻片连续无重复 */
   endFlowRow?: number
-  /** table-slice 专用：非首片时在切片前重复表头段 */
+  /** table-slice 专用：非首片时在切片前重复表头段（区间由 _repeatHeaderStart/_repeatHeaderCount 指定） */
   repeatHeader?: boolean
   /** table-slice 专用：本片末尾是否渲染小计行（当前页数据小计，每页重复） */
   subtotal?: boolean
