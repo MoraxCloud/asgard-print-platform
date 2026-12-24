@@ -371,7 +371,7 @@ export interface MeasuredElement {
   measuredRowHeights?: number[]
   /** 动态流式列表逐行实测高度（mm），仅 dynamic 模式的 flowList 元素有值 */
   measuredFlowRowHeights?: number[]
-  /** 重复表头段实际高度（mm）= 前 _repeatHeaderCount 个渲染行高之和，仅表格元素有值 */
+  /** 重复表头段实际高度（mm）= 从 _repeatHeaderStart 起 _repeatHeaderCount 个渲染行高之和，仅表格元素有值 */
   repeatHeaderHeight?: number
 }
 
@@ -404,7 +404,7 @@ export interface PageSection {
   startFlowRow?: number
   /** flow-list-slice 专用：本片排布行结束索引（不含），半开区间保证相邻片连续无重复 */
   endFlowRow?: number
-  /** table-slice 专用：非首片时在切片前重复表头段 */
+  /** table-slice 专用：非首片时在切片前重复表头段（区间由 _repeatHeaderStart/_repeatHeaderCount 指定） */
   repeatHeader?: boolean
   /** table-slice 专用：本片末尾是否渲染小计行（当前页数据小计，每页重复） */
   subtotal?: boolean

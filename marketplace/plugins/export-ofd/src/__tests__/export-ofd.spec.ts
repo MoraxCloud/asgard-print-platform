@@ -726,6 +726,46 @@ describe('plugin-export-ofd', () => {
     expect(page0).toContain('测试供应商')
   })
 
+  it('表头按起始行部分续页重复：纯 Node 回退按起始行扣高，分页页数正确', async () => {
+    const template: PrintTemplateData = {
+      name: '表头部分续页重复',
+      paperSize: 'A4',
+      orientation: 'portrait',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      fonts: [TEST_FONT_DECL],
+      header: { height: 0, elements: [] },
+      footer: { height: 0, elements: [] },
+      elements: [{
+        id: 'table-1',
+        type: 'table',
+        options: {
+          left: 0, top: 0, width: 100, height: 145,
+          tableColWidths: [100],
+          tableDefaultFontFamily: 'SimSun',
+          tableDefaultFontSize: 10,
+          dataSource: 'items',
+          tablePagination: { enabled: true },
+          tableRows: [
+            ...['H1', 'H2', 'H3'].map(text => ({
+              id: text, type: 'header', height: 30, repeatOnPage: false,
+              cells: [{ id: `c-${text}`, formatter: text }],
+            })),
+            { id: 'H4', type: 'header', height: 5, repeatOnPage: true, cells: [{ id: 'c-H4', formatter: 'H4' }] },
+            { id: 'row', type: 'data', height: 50, cells: [{ id: 'c-data', formatter: '{items.name}' }] },
+          ],
+        },
+      }],
+    }
+    const printData = { items: Array.from({ length: 8 }, (_, i) => ({ name: `Item-${i + 1}` })) }
+    const res = await exportToOfd({ pages: [], template, printData }, { fontLoader: mockFontLoader })
+    // 若仍按前 1 行（30mm）而非第 4 行（5mm）扣减续页表头高度，8 条明细会拆成 3 页
+    expect(res.pageCount).toBe(2)
+    expect(res.pageSizesMm).toHaveLength(2)
+    const files = await unzipOfd(res.blob)
+    expect(files['Doc_0/Pages/Page_0/Content.xml']).toBeDefined()
+    expect(files['Doc_0/Pages/Page_1/Content.xml']).toBeDefined()
+  })
+
   it('回归守卫：SVG <rect> 路径闭合操作符必须为 C（严禁输出无参 B）且 PublicRes 带 Charset="unicode"', async () => {
     const objs = svgToOfdObjects(
       '<svg viewBox="0 0 20 10"><rect x="0" y="0" width="4" height="10" fill="#000"/><rect x="6" y="0" width="2" height="10" fill="#000"/></svg>',
