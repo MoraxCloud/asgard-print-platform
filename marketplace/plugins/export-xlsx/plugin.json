@@ -22,7 +22,7 @@
     "xlsx"
   ],
   "peerDeps": {
-    "@worm-print-platform/core": "^1.6.11"
+    "@worm-print-platform/core": "^1.7.0"
   },
   "files": [
     "dist",

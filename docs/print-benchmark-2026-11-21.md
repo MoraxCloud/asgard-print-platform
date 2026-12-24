@@ -16,6 +16,16 @@
 
 > 说明：物理打印时间（走纸/打印头）依赖具体打印机，不属于软件压测范畴；三端共有的、可比较的是渲染准备时间。
 
+## 产物边界（避免误读）
+
+三端测量的**终点产物不同**，不能把耗时差距直接理解为「服务端渲染能力弱于浏览器」：
+
+- **A · 浏览器打印**：本报告的 258 ms 只到 `renderHtmlPages()` 输出的 **HTML 页面字符串**，不含随后 iframe `contentWindow.print()` 触发的 Chromium 排版与打印耗时。
+- **B · 服务端 PDF**：`POST /render/pdf` 端到端产出的是 **PDF 文件字节**。除与 A 端相同的 core 两遍分页渲染外，还包含 Playwright `page.setContent` 装载 DOM、Chromium 逐页排版绘制、`page.pdf()` 合成 PDF 以及 CDP 二进制回传；服务端另有字体抓取内联与 HTTP 序列化开销。
+- **C · 静默打印**：只测与 A 端同源的 HTML 渲染 + 协议帧编码，本地 WebSocket 传输与物理打印未计入。
+
+因此 B 端 500 份约 10.18 s（约 20 ms/页）相对 A 端 258 ms（约 0.5 ms/份）的差距，主要来自「HTML 页面 → PDF 文件」这一步，而非同产物下的性能落差。若按同一产物比较，A 端还需计入浏览器执行打印时的 Chromium 排版成本。
+
 ## 测试环境
 
 - Node v24.20.0；macOS；系统 Chrome（`/Applications/Google Chrome.app`）
@@ -62,10 +72,10 @@
 ## 关键发现
 
 1. **500 份是硬上限**：`MAX_BATCH_COPIES = 500`（`packages/core/src/print/normalize-print-data.ts`），A/B/C 三端一次请求均不能超过 500 份。1000 张必须分批（2×500），B 端实测总耗时 ~20.2s。
-2. **性能量级**：
-   - A 端（浏览器内存渲染）：500 份 258 ms，线性增长，非常快
-   - B 端（服务端 PDF）：500 份 ~10.2 s，含 Chromium 排版 + PDF 合成，是主要成本
-   - 单份成本：A ~0.5ms/份，B ~20ms/份
+2. **性能量级**（两端测量终点不同，详见「产物边界」）：
+   - A 端（浏览器内存渲染，仅输出 HTML 页面）：500 份 258 ms，线性增长，非常快
+   - B 端（服务端输出 PDF 文件）：500 份 ~10.2 s，含 Chromium 排版 + PDF 合成，是主要成本
+   - 单份成本：A ~0.5 ms/份（HTML），B ~20 ms/份（PDF）
 3. **B 端未触及 30s 超时**：500 份 10.2s，距 30s 超时尚有余量；但若单份内容更复杂（多页/表格分页/图表），1000 份分两批仍有超时风险需关注。
 4. **C 端协议层无性能问题**：`encodeRequest` 微秒级，HTML 帧 1.6~68.6 KB，远低于 WebSocket 常规限制。
 5. **启动期 i18n 警告**：render 服务启动打印 `missing key: echarts.plugin.k14x (locale=en-US)`（模块级常量在默认 locale 取词），不影响渲染结果，但建议后续处理。

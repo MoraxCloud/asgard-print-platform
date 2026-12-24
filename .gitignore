@@ -76,5 +76,9 @@ testing/harnesses/ofd-lab/render-ofd/target/
 /poster-grid/
 /worm-print-promo.html
 
+# GVP 申报文章与配图（仅本地留存，不入库；架构图单独入库于 docs/images/）
+/docs/articles/
+/docs/images/article/
+
 # 记忆检索派生索引，可随时由 npm run memory:index 重建
 .memory/.index/

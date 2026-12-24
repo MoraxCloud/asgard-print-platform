@@ -9,6 +9,21 @@
 
 ## 最近 7 天
 
+### 2026-12-24 15:45 (workbuddy) 1.7.0 发版准备与 133-server Linux 打包双机分工验证
+- 版本判定：自 v1.6.11 起新增声明式逻辑引擎公共 API（PR !2/!16）、表头按起始行续页重复（PR #7）与处方笺示例，按 SemVer 定 minor 1.7.0；68 处版本载体已对齐，CHANGELOG 新增 V1.7.0(2026-12-24) 条目，README 客户端下载链接保留 v1.6.11 待资产上传后更新。
+- 133-server 是已配对的 Orca 远程 Linux 容器（Debian 12 bookworm，ws://192.168.1.133:6768，uid=1000 无 sudo/docker.sock/gh），项目检出 `/worm-print-platform`，经 Gitee fetch 同步（origin HTTPS 在该容器不通）。
+- 免 sudo 环境落在挂载卷 `/worm-print-platform/.local-tools/`（已入 `.git/info/exclude`）：`env.sh` 提供 Node 24.24.0、xz 5.4.1、GNU ar 2.40、rpmbuild 4.18.0、LD_LIBRARY_PATH 与 npmmirror 镜像；Playwright Chromium 装在 `/home/orca/.cache/ms-playwright`（容器层）。
+- 133 实测全量 `npm run build` 通过、除 `services/render` 外全部 workspace 测试通过（render 20 个浏览器集成测试缺 libglib-2.0.so.0 等 GUI 库且无 sudo 无法 apt 安装）；`electron-builder --linux deb rpm AppImage` 产出 deb 110M / rpm 92M / AppImage 140M 三件。
+- 回传通道：本机 `192.168.1.169:8765` HTTP 接收脚本 `/Users/worm/.worm-print/receive-installer.py`（`OUT_DIR` 环境变量控制落盘目录），133 curl POST 三件安装包，SHA256 与本机逐件一致。
+- 18:30 一次性定时发布任务（`06dbb495-c624-4d22-9b51-b4c873256c73`）已切换为双机分工：133 同步 1.7.0 后跑全量构建/测试与 Linux 三件套并回传，本机只出 mac/win、汇总 SHA256SUMS 与上传 Release；本机不跑全量构建测试以省算力。
+
+### 2026-12-24 14:15 (workbuddy) GVP 第 6/7 条改造与申报评估
+- 核查 GVP 十条准入：Gitee Star 30、真实人类贡献者约 4 人未达标；MIT、689 次提交、38 个 Issue、262 篇文档、404 个测试文件达标；同赛道已入选 GVP 的 openprint 为 510 star。
+- 第 6 条：`demos/index.html` 顶部新增仓库入口栏，Gitee 红底按钮内嵌 Simple Icons 官方 Gitee SVG（内联无外链）并标注完整仓库路径，GitHub 列为次入口；Pages 为手动触发部署，需手动 Run Deploy Pages 生效。`README.md`「架构与分层」加入转存并改名的 `docs/images/worm-print-platform-architecture.png`；`/docs/articles/` 与 `/docs/images/article/` 已入 `.gitignore`，仅本地留存不入库。
+- 第 7 条：新增 `docs/articles/worm-print-platform-tech-intro.md`（本地不入库），全文 8 处外链均为 Gitee（仓库 / issues / raw 文档），零 GitHub 源码链接，含架构、三端压测与快速上手；配 5 张图（3 张真实界面截图 + 2 张自绘 SVG 转 PNG，位于 `docs/images/article/`）。
+- 剩余缺口：Star 30→100、第 5 位真实贡献者、文章多平台发布（源码链接统一 Gitee）。
+- 压测口径澄清：`docs/print-benchmark-2026-11-21.md` 新增「产物边界（避免误读）」小节，明确 A/C 端只输出 HTML 页面、B 端输出 PDF 文件（含 Chromium 逐页排版与 PDF 合成），40 倍差距是产物不同而非服务端性能弱；文章正文/图注与 `docs/images/article/benchmark.svg` 同步改口径并重新导出 PNG。
+
 ### 2026-12-22 23:25 (opencode) 动态规则引擎四轮委托测试与综合报告
 - 经 Orca 委托 OpenCode worker（共享 run `run_6a7d71a4c2df`）完成 4 轮测试：R1 基线 39 用例全绿；R2 单元对抗 41 组/373 断言；R3 集成既有 269 + 探针 18；R4 可用性契约 25 项 + 预设 31 项。每轮由主代理独立验收，未改源码，`git status` 始终干净。
 - 汇总 7 条 BUG 级问题：对象等值退化为 String() 误判、in/notIn 非数组双 false、表格 visible 绕过校验、extraAllowedKeys 屏蔽插件键、a[i] 下标不求值、缺 measuredRowHeights 整表静默消失、表格「+ 自定义」默认隐藏整表；安全面未发现原型污染或表达式逃逸。

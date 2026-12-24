@@ -7,6 +7,18 @@
     <style>
       body { margin: 0; padding: 32px; background: #f6f8fb; color: #2a2e37;
              font: 14px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif; }
+      .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+                gap: 12px; margin: -32px -32px 28px; padding: 14px 32px; background: #fff;
+                border-bottom: 1px solid #e5e8ef; }
+      .topbar-brand { color: #5a667f; font-size: 13px; }
+      .topbar-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+      .repo-link { display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px;
+                   border: 1px solid #d9dee8; border-radius: 6px; color: #2a2e37;
+                   text-decoration: none; font-size: 13px; font-weight: 600; }
+      .repo-link svg { width: 14px; height: 14px; flex: none; }
+      .repo-link:hover { border-color: #165dff; color: #165dff; }
+      .repo-link.gitee { background: #c71d23; border-color: #c71d23; color: #fff; }
+      .repo-link.gitee:hover { background: #a8171c; border-color: #a8171c; color: #fff; }
       h1 { margin: 0 0 4px; font-size: 20px; }
       h1 span { color: #165dff; }
       p.lead { margin: 0 0 24px; color: #5a667f; }
@@ -27,6 +39,14 @@
     </style>
   </head>
   <body>
+    <div class="topbar">
+      <span class="topbar-brand">MIT 开源 · 零框架打印模板设计器 · 同构渲染与三条打印链路</span>
+      <nav class="topbar-links" aria-label="项目仓库">
+        <a class="repo-link gitee" href="https://gitee.com/liulong_oschina/worm-print-platform" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.984 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.016 0zm6.09 5.333c.328 0 .593.266.592.593v1.482a.594.594 0 0 1-.593.592H9.777c-.982 0-1.778.796-1.778 1.778v5.63c0 .327.266.592.593.592h5.63c.982 0 1.778-.796 1.778-1.778v-.296a.593.593 0 0 0-.592-.593h-4.15a.592.592 0 0 1-.592-.592v-1.482a.593.593 0 0 1 .593-.592h6.815c.327 0 .593.265.593.592v3.408a4 4 0 0 1-4 4H5.926a.593.593 0 0 1-.593-.593V9.778a4.444 4.444 0 0 1 4.445-4.444h8.296Z"/></svg>Gitee 仓库 · liulong_oschina/worm-print-platform</a>
+        <a class="repo-link" href="https://github.com/worm-longliu/worm-print-platform" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+
     <h1><span>worm-print-platform</span> · 打印设计器宿主示例总览</h1>
     <p class="lead">
       五个互相独立的示例工程。前四个演示各宿主接入打印设计器的全过程

@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/npm-v1.6.11-384BFF" alt="npm version">
+  <img src="https://img.shields.io/badge/npm-v1.7.0-384BFF" alt="npm version">
   <img src="https://img.shields.io/badge/node-%E2%89%A520-4B9B4B" alt="node">
   <img src="https://img.shields.io/badge/TypeScript-5.4%2B-3178C6" alt="typescript">
   <img src="https://img.shields.io/badge/license-MIT-9A9A9A" alt="license">
@@ -128,6 +128,8 @@ npm run dev:client     # Electron 静默打印客户端
 完整命令索引（开发 / npm 发布 / 客户端打包 / Docker）：[docs/commands.md](./docs/commands.md)。
 
 ## 架构与分层
+
+![worm-print-platform 分层架构与三条打印链路](./docs/images/worm-print-platform-architecture.png)
 
 ```
 core（纯 TS：表达式引擎 + 同构渲染管线 + 设计器内核）
