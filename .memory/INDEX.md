@@ -9,6 +9,12 @@
 
 ## 最近 7 天
 
+### 2026-12-24 18:28 (workbuddy) v1.7.0 正式发版完成（双机分工）
+- 发布提交 `4ac3f41`、附注标签 `v1.7.0`（`f37832c`），GitHub 与 Gitee 双端 master/tag SHA 一致；补齐并移动 5 个插件标签（`plugins/echarts/v1.7.0` 等）指向发布提交，通过 `scripts/verify-marketplace-release.mjs --require-tags` 门禁。
+- CI 全绿：`publish-npm.yml` dry_run=true（51557837587）与 false（51558062586）发布七个正式包 1.7.0 并带 cache-buster 复查 registry；`deploy-pages.yml`（51558388288）、`create-gitee-release.yml`（51558424120）成功。GitHub HTTPS token 推送报 HTTP2 framing / Empty reply，改用已验证 SSH 双推。
+- 133-server `npm ci`、全量 `npm run build` 通过；`npm test` 仅 `services/render` 20 个浏览器集成测试因缺 libglib-2.0.so.0 失败（已知限制），其余工作区与根测试全绿。容器 cgroup pids.max=512，闲置终端累积占用 470/512 线程触发 vitest/esbuild `pthread_create` EAGAIN，关闭 102 个终端并设 `GOMAXPROCS=2`、`VITEST_MAX_THREADS=1` 后恢复；vitest 1.6.1 用 `--maxWorkers` 会与默认 minThreads 冲突，需走环境变量。
+- 六件安装包：133 `electron-builder --linux deb rpm AppImage` 三件 HTTP 回传逐件 SHA256 一致；本机 `pack:client` 因 GitHub Electron 二进制下载超时，改 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 补齐 mac/win 三件。`SHA256SUMS-v1.7.0.txt` 与六件串行上传 Release 并逐件确认 `state=uploaded`；README 13 处下载链接更新至 v1.7.0 并提交 `b3926cd` 双推。
+
 ### 2026-12-24 15:45 (workbuddy) 1.7.0 发版准备与 133-server Linux 打包双机分工验证
 - 版本判定：自 v1.6.11 起新增声明式逻辑引擎公共 API（PR !2/!16）、表头按起始行续页重复（PR #7）与处方笺示例，按 SemVer 定 minor 1.7.0；68 处版本载体已对齐，CHANGELOG 新增 V1.7.0(2026-12-24) 条目，README 客户端下载链接保留 v1.6.11 待资产上传后更新。
 - 133-server 是已配对的 Orca 远程 Linux 容器（Debian 12 bookworm，ws://192.168.1.133:6768，uid=1000 无 sudo/docker.sock/gh），项目检出 `/worm-print-platform`，经 Gitee fetch 同步（origin HTTPS 在该容器不通）。
@@ -95,29 +101,9 @@
 - 完成「布局容器（div）与区块（cell）统一布局」设计文档：`docs/superpowers/specs/2026-12-17-div-cell-unified-layout-design.md`。owner 确认 21 项决策：cell/div 完全内置；div 为布局容器（流式/列位双模式、数据循环、固定占位、动态分页），cell 为最小布局块（组合、接收对象、absolute/flow 双模式）；div 最多 2 层、cell 禁容器嵌套；旧 layoutContainer/loopContainer 直接移除；flowList 只做能力对等不弃用；采样登记动物类别用 div→cell，样品明细继续表格网格行。元素类型由 htmlDiv 更名为 div，中文名「布局容器」。
 - 本次只交付设计，不含实施计划。
 
-### 2026-12-16 21:20 (deepseek)
-- 区块小画布改为双击区块打开（单击不再打开）；打开时 resetSelection 清空主画布选中态，浮层打开期间主画布隐藏选中态（hideSelection），选中项只在浮层内高亮；双击嵌套区块同样打开其小画布。
-- 证据：`print-designer.ts`（dblEditElement/dblEditElementAtPath/openCellCanvas/canvasUi）、`elements.ts`（hideSelection 参数）、`canvas.ts`（CanvasUI.hideSelection）；单测 `cell-canvas.spec.ts` 10/10、canvas 700/700、build、table-compat --suite=all 全绿，真实 Chromium 验证打开后 selectedIds=[]、主画布 selected=0、浮层 selected=1。
-
-### 2026-12-16 21:08 (deepseek)
-- 修复小画布/嵌套选中不可编辑：属性台内置字段改为按 nestedSelection 路径写回、表达式回写同步嵌套路径；嵌套选中子元素渲染缩放手柄并接入 nested-resize-start（按小画布缩放换算）；方向键微移/尺寸调节支持嵌套选择。
-- 证据：`property-panel.ts`、`print-designer.ts`、`elements.ts`、`store.ts`；单测 `cell-canvas.spec.ts` 8/8、canvas 698/698、build、table-compat --suite=all 全绿，真实 Chromium 验证手柄缩放与属性台宽高写回。
-
-### 2026-12-16 20:52 (deepseek)
-- 新增区块（cell）小画布浮层：单击区块打开非模态悬浮小画布（可关闭、Esc 关闭），展示子元素并可拖动布局；素材/字段仅拖入小画布内才加入区块（越界拒绝），主画布直接拖到区块不再加入子元素；小画布内拖动按小画布缩放换算 mm 并同步主画布副本。
-- 证据：`packages/canvas/src/shell/cell-canvas.ts`、`packages/canvas/src/print-designer.ts`（点击打开/关闭、onCellCanvasDrop、cellContainerPathAtDrop、嵌套拖拽 pxPerMm）、`packages/core/src/styles/designer.css`（cell-canvas-* 令牌样式）、三语 `cellCanvas.k1-k4`；单测 `cell-canvas.spec.ts` 6/6、core 2036/2036、canvas 696/696、build、table-compat --suite=all 全绿，真实 Chromium 验证浮层可打开/关闭、左栏可命中、画布内落点加入、主画布落点拦截。
-
-### 2026-12-16 20:19 (deepseek)
-- 修复 cell 静态区块设计稿子元素层叠不可拖动：嵌套落点按容器本地坐标摆放并钳制、无落点按底边错开；嵌套子元素接入拖拽状态机（局部坐标 livePatchAtPath/commitLiveAtPath）；静态 cell 渲染改为子元素按自身 left/top 绝对定位（流式仅保留循环项）；core/canvas 全量、build、table-compat（含 D1–D4）、test:pagination 全绿。
-- 证据：`packages/canvas/src/core/store.ts`（addNestedElement/livePatchAtPath/commitLiveAtPath）、`packages/canvas/src/print-designer.ts`（嵌套 beginDrag/onMove/onUp/onDrop）、`packages/core/src/designer/plugins/cell.ts`（静态分支）；单测 `nested-drop.spec.ts`/`nested-selection.spec.ts`/`nested-elements.spec.ts`/`cell-render.test.ts`。
-
-### 2026-12-16 18:51 (deepseek)
-- 排查 Vue3 demo「PDF 导出失败：Failed to fetch」：复现为 demo 宿主字体 `/fonts/NotoSansSC-Regular.ttf` 请求失败（`loadDemoFontBytes` 的 fetch 裸错），模板自带 fonts 时宿主字体不应阻断导出；已为 fetch 失败补实际 URL 与原因文案，并在模板自带 fonts 时容忍宿主字体不可用；preview 正常导出复验通过。证据：`demos/apps/vue3/src/export-plugins.js:24-42,63-76`、Playwright abort 字体请求复现、正常路径成功下载页面 PDF。
-
-### 2026-12-16 18:48 (deepseek)
-- 在本地构建 `marketplace/plugins/export-xlsx` 并接入 Vue3 demo：`export-plugins.js` 注册 xlsx 导出、`DATA_ONLY_FORMATS` 跳过纸面渲染与字体处理；顶栏新增「导出 Excel」并加入 `topbar-overflow.js` 收纳链与 `scripts/build-workspace-chain.mjs` 构建链；补齐根与 demo 的 lock 文件。证据：demo 构建通过、插件单测 6/6、构建链测试 12/12，浏览器点击「导出 Excel」实际下载并校验为合法 OOXML。
 
 
 ## 更早会话
 
+- 2026-12-16（6 条）：区块小画布浮层、嵌套选中与拖拽、Vue3 demo 字体容错、export-xlsx 接入 → `sessions/2026-12-16-早期会话.md`
 - 2026-12-15（6 条）：记忆体系初始化、代码索引、嵌套布局修复、采样登记表 PDF 对齐、PDF 导出字体、export:lab 全矩阵 → `sessions/2026-12-15-早期会话.md`

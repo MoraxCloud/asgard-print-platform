@@ -40,3 +40,8 @@
 - 证据：浏览器实测 canvas-chart 76,469,301B、purchase-receipt 76,490,819B；OFD 内 `Doc_0/Res/font_1.ttf` 为完整字体 8,328,684B。
 - 处理：demo 侧 `demos/apps/vue3/src/demo-fonts.js` 只映射模板真正引用到的族名。
 - 复核：`node --test demos/apps/vue3/src/demo-fonts.test.mjs`；浏览器导出后检查 OFD 内嵌字体数量与体积（待浏览器可用时补测）。
+
+### 2026-12-24 18:28 (workbuddy) 133-server cgroup pids.max=512 致 vitest/esbuild 线程创建失败
+- 容器内闲置 Orca 终端累积占用 470/512 线程后，vitest v4 多 worker 报 `write EPIPE`、esbuild/tsup 报 `runtime: failed to create new OS thread (errno=11)`，根因均为 `pthread_create: Resource temporarily unavailable`，非代码或测试失败。
+- 处理：`orca terminal close --environment 133-server --worktree path:/worm-print-platform --all` 关闭 102 个闲置终端使 pids 降至 167；构建设 `GOMAXPROCS=2`；vitest 1.6.1 走 `VITEST_MAX_THREADS=1 VITEST_MIN_THREADS=1`（CLI `--maxWorkers` 与默认 minThreads 冲突报 `RangeError`，`--minThreads` 是未知选项），vitest v4 用 `--pool=forks --maxWorkers=1`。
+- 证据：`/sys/fs/cgroup/pids/pids.current` 与 `pids.max`；`/tmp/npmtest-170.log`、`/tmp/pack-prepare-170.log`、`/tmp/echarts-test-single.log`（echarts 112/112 通过）；本机 Electron arm64 二进制下载 600s 超时后改用 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 补齐 mac/win 打包通过。
