@@ -79,6 +79,7 @@ testing/harnesses/ofd-lab/render-ofd/target/
 # GVP 申报文章与配图（仅本地留存，不入库；架构图单独入库于 docs/images/）
 /docs/articles/
 /docs/images/article/
+/分析项目是否有能力进行gitee gvp竞争.miora
 
 # 记忆检索派生索引，可随时由 npm run memory:index 重建
 .memory/.index/
