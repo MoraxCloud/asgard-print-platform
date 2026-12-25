@@ -17,6 +17,13 @@ describe('parsePrintSubmit', () => {
     expect(parsePrintSubmit({ templateJson: {} }).print).toEqual({})
   })
 
+  it('duplexMode 透传三个合法值，缺省不写键', () => {
+    for (const duplexMode of ['simplex', 'longEdge', 'shortEdge'] as const) {
+      expect(parsePrintSubmit({ templateJson: {}, print: { duplexMode } }).print.duplexMode).toBe(duplexMode)
+    }
+    expect('duplexMode' in parsePrintSubmit({ templateJson: {} }).print).toBe(false)
+  })
+
   it.each([
     ['非对象', null],
     ['缺 templateJson', { printData: {} }],
@@ -26,6 +33,9 @@ describe('parsePrintSubmit', () => {
     ['paperSize 非对象', { templateJson: {}, print: { paperSize: 1 } }],
     ['paperSize.width 非法', { templateJson: {}, print: { paperSize: { width: -1 } } }],
     ['margins 缺字段', { templateJson: {}, print: { margins: { top: 1 } } }],
+    ['duplexMode 非字符串', { templateJson: {}, print: { duplexMode: 1 } }],
+    ['duplexMode 非法值', { templateJson: {}, print: { duplexMode: 'duplex' } }],
+    ['duplexMode 大小写不符', { templateJson: {}, print: { duplexMode: 'Simplex' } }],
   ])('%s → INVALID_REQUEST', (_name, raw) => {
     expect(() => parsePrintSubmit(raw)).toThrow()
     try {
@@ -137,6 +147,14 @@ describe('parsePrintSubmitHtml', () => {
     expect(r.templateName).toBe('')
   })
 
+  it('duplexMode 允许携带并透传（不受纸面固化规则拒绝）', () => {
+    for (const duplexMode of ['simplex', 'longEdge', 'shortEdge'] as const) {
+      const r = parsePrintSubmitHtml({ ...valid, print: { ...valid.print, duplexMode } })
+      expect(r.print.duplexMode).toBe(duplexMode)
+    }
+    expect('duplexMode' in parsePrintSubmitHtml({ html: '<html></html>', paperMm: { width: 80, height: 297 } }).print).toBe(false)
+  })
+
   it.each([
     ['非对象', null],
     ['html 缺失', { paperMm: { width: 80, height: 297 } }],
@@ -149,6 +167,7 @@ describe('parsePrintSubmitHtml', () => {
     ['pageCount 非正整数', { html: '<html></html>', paperMm: { width: 80, height: 297 }, pageCount: 0 }],
     ['print 非对象', { html: '<html></html>', paperMm: { width: 80, height: 297 }, print: 1 }],
     ['copies 非法', { html: '<html></html>', paperMm: { width: 80, height: 297 }, print: { copies: 0 } }],
+    ['duplexMode 非法', { html: '<html></html>', paperMm: { width: 80, height: 297 }, print: { duplexMode: 'double' } }],
   ])('%s → INVALID_REQUEST', (_name, raw) => {
     expect(() => parsePrintSubmitHtml(raw)).toThrow()
     try {
@@ -172,6 +191,11 @@ describe('parsePrintSubmitHtml', () => {
         expect((err as { code?: string }).code).toBe('INVALID_REQUEST')
       }
     }
+  })
+
+  it('duplexMode 非法值给出明确文案', () => {
+    expect(() => parsePrintSubmitHtml({ ...valid, print: { ...valid.print, duplexMode: 'bad' } }))
+      .toThrow('print.duplexMode 必须是 simplex / longEdge / shortEdge')
   })
 
   it('templateName 非字符串抛 INVALID_REQUEST', () => {

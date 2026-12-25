@@ -137,6 +137,21 @@ describe('PrintEngine 出纸分发', () => {
     expect(records[0]?.printRoute).toBe('html')
   })
 
+  it('duplexMode 在预渲染与模板直打两通道都透传到出纸参数', async () => {
+    const { engine } = createEngine({ keep: false, dir: join(workDir, 'pdf') })
+    await engine.submitHtml({ ...payload, print: { ...payload.print, duplexMode: 'simplex' } })
+    expect((printHtmlDocument as ReturnType<typeof vi.fn>).mock.calls[0]![1].duplexMode).toBe('simplex')
+
+    const page = {
+      paperSize: 'A4', orientation: 'portrait',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      header: { height: 0, elements: [] }, footer: { height: 0, elements: [] }, elements: [],
+    }
+    await engine.submit({ templateJson: { pages: [page] }, print: { duplexMode: 'longEdge' } })
+    expect(printHtmlDocument).toHaveBeenCalledTimes(2)
+    expect((printHtmlDocument as ReturnType<typeof vi.fn>).mock.calls[1]![1].duplexMode).toBe('longEdge')
+  })
+
   it('未开启保留时不出图：渲染只到准备阶段，记录仍带纸张与页数', async () => {
     const { engine, records } = createEngine({ keep: false, dir: join(workDir, 'pdf') })
     await engine.submitHtml(payload)

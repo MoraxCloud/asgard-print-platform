@@ -96,7 +96,7 @@ export const MODULES: PromptModule[] = [
 - 连接与枚举：client.onStatusChange 监听状态，client.connect() 探测握手，
   client.listPrinters() 枚举打印机；客户端未启动报 CLIENT_NOT_RUNNING。
 - 连续纸（paperSize: CONTINUOUS）无需传纸高，由客户端布局探针推导。
-- printHtml 的 options 仅允许 printerName / copies / paperName / color / pageRanges / timeoutMs；
+- printHtml 的 options 仅允许 printerName / copies / paperName / color / pageRanges / duplexMode / timeoutMs；
   传 paperSize / margins / landscape 会被以 INVALID_REQUEST 拒绝；HTML 载荷上限 20MB。
 - 客户端单任务串行，并发返回 BUSY，由宿主端排队重试；业务打印配置由宿主维护，客户端不持久化。`,
   },

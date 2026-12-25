@@ -73,6 +73,15 @@ export interface PrintersListResponsePayload {
   printers: PrinterInfo[]
 }
 
+/** 单双面模式取值（与 Electron WebContentsPrintOptions.duplexMode 对齐） */
+export const DUPLEX_MODES = ['simplex', 'longEdge', 'shortEdge'] as const
+export type DuplexMode = (typeof DUPLEX_MODES)[number]
+
+/** 校验任意值是否为合法单双面模式 */
+export function isDuplexMode(value: unknown): value is DuplexMode {
+  return DUPLEX_MODES.some(mode => mode === value)
+}
+
 /** 打印参数；长度单位均为微米（1mm = 1000μm） */
 export interface PrintOptions {
   /** 缺省走系统默认打印机 */
@@ -96,6 +105,11 @@ export interface PrintOptions {
   margins?: { top: number; bottom: number; left: number; right: number }
   color?: boolean
   pageRanges?: Array<{ from: number; to: number }>
+  /**
+   * 单双面模式（作用于整个打印作业）；缺省不传 = 跟随打印机队列默认。
+   * 连续纸/热敏/小票无正反面概念，宿主需显式传 'simplex'。
+   */
+  duplexMode?: DuplexMode
 }
 
 /** print.submit 请求 payload；templateJson 结构由 core 定义，这里保持松散耦合 */

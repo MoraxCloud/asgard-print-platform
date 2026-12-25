@@ -1,5 +1,5 @@
 // print.submit / print.submitHtml payload 校验：边界在进入打印引擎前收敛，错误一律 INVALID_REQUEST。
-import type { PrintOptions } from '@worm-print-platform/core/client'
+import { isDuplexMode, type PrintOptions } from '@worm-print-platform/core/client'
 import { ensurePrintCsp, MAX_BATCH_COPIES } from '@worm-print-platform/core'
 import { t } from '@worm-print-platform/core/i18n'
 import { ProtocolFailure } from './protocol-error.js'
@@ -21,7 +21,7 @@ export interface PrintSubmitSpec {
 /** print.submitHtml 允许携带的打印参数子集（纸张/方向/边距已固化在预渲染 HTML 中） */
 export type HtmlPrintOptions = Pick<
   PrintOptions,
-  'printerName' | 'copies' | 'paperName' | 'color' | 'pageRanges'
+  'printerName' | 'copies' | 'paperName' | 'color' | 'pageRanges' | 'duplexMode'
 >
 
 /** print.submitHtml 校验后的任务结构 */
@@ -131,6 +131,11 @@ function parsePrintOptions(raw: unknown, { allowPaperOverrides }: {
       left: m.left as number,
       right: m.right as number,
     }
+  }
+  if (printRaw.duplexMode !== undefined) {
+    const mode = printRaw.duplexMode
+    if (!isDuplexMode(mode)) invalid('print.duplexMode 必须是 simplex / longEdge / shortEdge')
+    print.duplexMode = mode
   }
   if (printRaw.pageRanges !== undefined) {
     if (!Array.isArray(printRaw.pageRanges)) invalid('print.pageRanges 必须是数组')
