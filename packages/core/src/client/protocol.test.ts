@@ -2,11 +2,22 @@ import { describe, it, expect } from 'vitest'
 import {
   APP_ID,
   DEFAULT_PORT,
+  DUPLEX_MODES,
   encodeRequest,
   decodeServerMessage,
   decodeServerRequest,
+  isDuplexMode,
   isServerRequestFrame,
 } from './protocol.js'
+
+describe('isDuplexMode', () => {
+  it('仅接受三个单双面枚举值', () => {
+    for (const mode of DUPLEX_MODES) expect(isDuplexMode(mode)).toBe(true)
+    for (const value of ['duplex', 'Simplex', '', 1, null, undefined, {}]) {
+      expect(isDuplexMode(value)).toBe(false)
+    }
+  })
+})
 
 describe('encodeRequest', () => {
   it('生成带唯一 id 的 JSON 帧', () => {

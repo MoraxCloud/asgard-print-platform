@@ -57,4 +57,11 @@ describe('buildWebPrintOptions', () => {
     ])
     expect('pageRanges' in buildWebPrintOptions({ pageRanges: [] }, label)).toBe(false)
   })
+
+  it('duplexMode 仅在显式给出时透传，缺省不写键（跟随队列默认）', () => {
+    for (const duplexMode of ['simplex', 'longEdge', 'shortEdge'] as const) {
+      expect(buildWebPrintOptions({ duplexMode }, label).duplexMode).toBe(duplexMode)
+    }
+    expect('duplexMode' in buildWebPrintOptions({}, label)).toBe(false)
+  })
 })

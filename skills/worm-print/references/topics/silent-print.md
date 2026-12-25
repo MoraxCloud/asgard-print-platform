@@ -48,7 +48,7 @@ await client.print(templateJson, printData, {
   copies: 1,
   // paperName: '…',                              // 驱动纸型名（针式打印机优先）
   // paperSize: { width: 58000 },                 // 微米覆盖项；连续纸不必传 height
-  // landscape, color, margins, pageRanges, baseUrl, fontBaseUrl, timeoutMs
+  // landscape, color, margins, pageRanges, duplexMode, baseUrl, fontBaseUrl, timeoutMs
 }, templateName)
 ```
 
@@ -64,11 +64,14 @@ client.print(
     landscape?: boolean; color?: boolean;
     margins?: { top; bottom; left; right };            // 微米
     pageRanges?: Array<{ from; to }>;
+    duplexMode?: 'simplex' | 'longEdge' | 'shortEdge';
     baseUrl?: string; fontBaseUrl?: string; timeoutMs?: number;
   },
   templateName?: string,
 ): Promise<{ jobId: string }>
 ```
+
+`duplexMode` 作用于整个打印作业（含份数与批量合并页面）：缺省不传跟随打印机队列默认；连续纸/热敏/小票无正反面概念，应显式传 `simplex`。驱动不支持双面时可能静默忽略且不报错。
 
 ### 推荐：浏览器预渲染后直提交（`printHtml`）
 
@@ -88,12 +91,12 @@ const rendered = await renderHtmlPages(
 )
 await client.printHtml(
   rendered,                 // { html, paperMm, continuous, pageCount }
-  { printerName: printers[0]?.name, copies: 1 /* color/pageRanges/timeoutMs */ },
+  { printerName: printers[0]?.name, copies: 1 /* color/pageRanges/duplexMode/timeoutMs */ },
   templateName,
 )
 ```
 
-`printHtml` 的 options 仅允许 `printerName/copies/paperName/color/pageRanges/timeoutMs`；纸张/方向/边距已固化进 HTML，传 `paperSize/margins/landscape` 会被客户端以 `INVALID_REQUEST` 拒绝；HTML 载荷上限 20MB。连续纸高度由浏览器侧探针推导（`rendered.continuous=true` 时 `paperMm.height` 即推导值），无需额外参数。
+`printHtml` 的 options 仅允许 `printerName/copies/paperName/color/pageRanges/duplexMode/timeoutMs`；纸张/方向/边距已固化进 HTML，传 `paperSize/margins/landscape` 会被客户端以 `INVALID_REQUEST` 拒绝；HTML 载荷上限 20MB。连续纸高度由浏览器侧探针推导（`rendered.continuous=true` 时 `paperMm.height` 即推导值），无需额外参数。
 
 `printHtml` 载荷不含 `baseUrl`/`fontBaseUrl`，客户端只拿到最终 HTML，因此相对字体地址必须在预渲染时通过 `renderHtmlPages` 的 `fontBaseUrl` 绝对化；该参数缺省为 `''`，不会自动回落到图片 `baseUrl`。`client.print()` 自渲染链路则由客户端按 `fontBaseUrl ?? baseUrl` 回落。
 
