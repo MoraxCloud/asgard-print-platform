@@ -9,6 +9,11 @@
 
 ## 最近 7 天
 
+### 2026-12-25 10:20 (zcode)
+- 同步 GitHub 上游：`git fetch upstream` 后将 `upstream/master`(cbda77b) 合并进 `asgard-master`，合并提交 `846b424`「合并 upstream/master 同步上游 2026-12-25 更新」；上游新增 8 个提交（163 文件 +15566/-1677），含 v1.7.0 发版收尾、布局容器嵌套表格与共享分页能力（块注册表/blockKey、共享可切页块内核、export-xlsx 嵌套表格递归提取）、四宿主示例库搜索与悬停提示、采购收货单示例修复。
+- 合并冲突解决：`.memory/INDEX.md` 时间倒序保留双方条目；删除上游重复的 `sessions/2026-12-16-早期会话.md`，沿用本地 `2026-12-16-区块与导出修复.md` 归档；2026-12-17 两条（嵌套作用域 P1、div/cell 统一布局设计）下沉至 `sessions/2026-12-17-嵌套作用域P1与统一布局设计.md`，INDEX 回到 115 行。
+- 验证：`npm run build`、`npm test` 全量（core 2183 + tokens 6 + chain 12 + memory 13 全链 fail-fast 通过）、`npm run test:pagination`（267+18 用例）、`npm run test:table-compat`（A1–A7 无 SKIP）、`npm run export:lab`（22/22）、`npm run verify:i18n` 全绿；尚未推送 origin。
+
 ### 2026-12-24 18:28 (workbuddy) v1.7.0 正式发版完成（双机分工）
 - 发布提交 `4ac3f41`、附注标签 `v1.7.0`（`f37832c`），GitHub 与 Gitee 双端 master/tag SHA 一致；补齐并移动 5 个插件标签（`plugins/echarts/v1.7.0` 等）指向发布提交，通过 `scripts/verify-marketplace-release.mjs --require-tags` 门禁。
 - CI 全绿：`publish-npm.yml` dry_run=true（51557837587）与 false（51558062586）发布七个正式包 1.7.0 并带 cache-buster 复查 registry；`deploy-pages.yml`（51558388288）、`create-gitee-release.yml`（51558424120）成功。GitHub HTTPS token 推送报 HTTP2 framing / Empty reply，改用已验证 SSH 双推。
