@@ -14,7 +14,7 @@ import { join } from 'node:path'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { ensurePrintCsp, millimetersToMicrometers } from '@worm-print-platform/core'
-import type { PrintOptions } from '@worm-print-platform/core/client'
+import type { DuplexMode, PrintOptions } from '@worm-print-platform/core/client'
 import { ProtocolFailure } from './protocol-error.js'
 import type { Logger } from './logger.js'
 import { TEMPLATE_WINDOW_WEB_PREFERENCES } from './template-window.js'
@@ -43,6 +43,7 @@ export interface WebPrintOptions {
   pageSize: { width: number; height: number }
   margins: { marginType: 'none' | 'default' | 'printableArea' }
   pageRanges?: Array<{ from: number; to: number }>
+  duplexMode?: DuplexMode
 }
 
 /**
@@ -77,6 +78,7 @@ export function buildWebPrintOptions(
   if (typeof print.landscape === 'boolean') options.landscape = print.landscape
   if (typeof print.color === 'boolean') options.color = print.color
   if (print.pageRanges && print.pageRanges.length > 0) options.pageRanges = print.pageRanges
+  if (print.duplexMode !== undefined) options.duplexMode = print.duplexMode
   return options
 }
 
@@ -151,6 +153,7 @@ export async function printHtmlDocument(
       pageSize: options.pageSize,
       copies: options.copies,
       landscape: options.landscape,
+      duplexMode: options.duplexMode,
     })
     await silentPrint(win.webContents, options)
   } finally {

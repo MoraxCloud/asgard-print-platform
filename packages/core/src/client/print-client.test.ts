@@ -79,14 +79,14 @@ describe('PrintClient', () => {
     const result = await client.print(
       { paperSize: 'A4' },
       { orderNo: 'A001' },
-      { printerName: '热敏-80', copies: 2, baseUrl: 'http://example.com' },
+      { printerName: '热敏-80', copies: 2, baseUrl: 'http://example.com', duplexMode: 'longEdge' },
     )
     expect(result.jobId).toBe('job-1')
     expect(lastSubmitPayload(ws)).toMatchObject({
       templateJson: { paperSize: 'A4' },
       printData: { orderNo: 'A001' },
       baseUrl: 'http://example.com',
-      print: { printerName: '热敏-80', copies: 2 },
+      print: { printerName: '热敏-80', copies: 2, duplexMode: 'longEdge' },
     })
   })
 
@@ -136,7 +136,7 @@ describe('PrintClient', () => {
         continuous: false,
         pageCount: 2,
       },
-      { printerName: '热敏-80', copies: 1 },
+      { printerName: '热敏-80', copies: 1, duplexMode: 'simplex' },
       '采购收货单',
     )
     expect(result.jobId).toBe('job-html-1')
@@ -147,7 +147,7 @@ describe('PrintClient', () => {
       continuous: false,
       pageCount: 2,
       templateName: '采购收货单',
-      print: { printerName: '热敏-80', copies: 1 },
+      print: { printerName: '热敏-80', copies: 1, duplexMode: 'simplex' },
     })
     // 纸张覆盖项不得进入 print（已固化在 HTML 中）
     expect(frame.payload.print).not.toHaveProperty('paperSize')
