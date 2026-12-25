@@ -8,6 +8,7 @@ import type {
   ElementRenderers,
   MultiPageTemplateData,
   PageLayout,
+  PaginationDiagnostic,
   TemplateData,
 } from '../render/types.js'
 
@@ -29,6 +30,8 @@ export interface BrowserRenderResult {
   /** 批量时每份纸张尺寸（连续纸各份高度可能不同） */
   copyPaperMm?: { width: number; height: number }[]
   diagnostics?: DynamicDiagnostic[]
+  /** 分页/嵌套表格非致命结构化诊断（与 diagnostics 中的动态规则诊断分型） */
+  paginationDiagnostics?: PaginationDiagnostic[]
 }
 
 export interface BrowserRenderOptions {
@@ -96,5 +99,6 @@ export async function renderHtmlPages(
     copies: prepared.copies,
     copyPaperMm: prepared.copyPaperMm,
     diagnostics: prepared.diagnostics,
+    paginationDiagnostics: prepared.paginationDiagnostics,
   }
 }

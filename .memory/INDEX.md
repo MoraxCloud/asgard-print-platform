@@ -9,6 +9,27 @@
 
 ## 最近 7 天
 
+### 2026-12-24 18:28 (workbuddy) v1.7.0 正式发版完成（双机分工）
+- 发布提交 `4ac3f41`、附注标签 `v1.7.0`（`f37832c`），GitHub 与 Gitee 双端 master/tag SHA 一致；补齐并移动 5 个插件标签（`plugins/echarts/v1.7.0` 等）指向发布提交，通过 `scripts/verify-marketplace-release.mjs --require-tags` 门禁。
+- CI 全绿：`publish-npm.yml` dry_run=true（51557837587）与 false（51558062586）发布七个正式包 1.7.0 并带 cache-buster 复查 registry；`deploy-pages.yml`（51558388288）、`create-gitee-release.yml`（51558424120）成功。GitHub HTTPS token 推送报 HTTP2 framing / Empty reply，改用已验证 SSH 双推。
+- 133-server `npm ci`、全量 `npm run build` 通过；`npm test` 仅 `services/render` 20 个浏览器集成测试因缺 libglib-2.0.so.0 失败（已知限制），其余工作区与根测试全绿。容器 cgroup pids.max=512，闲置终端累积占用 470/512 线程触发 vitest/esbuild `pthread_create` EAGAIN，关闭 102 个终端并设 `GOMAXPROCS=2`、`VITEST_MAX_THREADS=1` 后恢复；vitest 1.6.1 用 `--maxWorkers` 会与默认 minThreads 冲突，需走环境变量。
+- 六件安装包：133 `electron-builder --linux deb rpm AppImage` 三件 HTTP 回传逐件 SHA256 一致；本机 `pack:client` 因 GitHub Electron 二进制下载超时，改 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 补齐 mac/win 三件。`SHA256SUMS-v1.7.0.txt` 与六件串行上传 Release 并逐件确认 `state=uploaded`；README 13 处下载链接更新至 v1.7.0 并提交 `b3926cd` 双推。
+
+### 2026-12-24 15:45 (workbuddy) 1.7.0 发版准备与 133-server Linux 打包双机分工验证
+- 版本判定：自 v1.6.11 起新增声明式逻辑引擎公共 API（PR !2/!16）、表头按起始行续页重复（PR #7）与处方笺示例，按 SemVer 定 minor 1.7.0；68 处版本载体已对齐，CHANGELOG 新增 V1.7.0(2026-12-24) 条目，README 客户端下载链接保留 v1.6.11 待资产上传后更新。
+- 133-server 是已配对的 Orca 远程 Linux 容器（Debian 12 bookworm，ws://192.168.1.133:6768，uid=1000 无 sudo/docker.sock/gh），项目检出 `/worm-print-platform`，经 Gitee fetch 同步（origin HTTPS 在该容器不通）。
+- 免 sudo 环境落在挂载卷 `/worm-print-platform/.local-tools/`（已入 `.git/info/exclude`）：`env.sh` 提供 Node 24.24.0、xz 5.4.1、GNU ar 2.40、rpmbuild 4.18.0、LD_LIBRARY_PATH 与 npmmirror 镜像；Playwright Chromium 装在 `/home/orca/.cache/ms-playwright`（容器层）。
+- 133 实测全量 `npm run build` 通过、除 `services/render` 外全部 workspace 测试通过（render 20 个浏览器集成测试缺 libglib-2.0.so.0 等 GUI 库且无 sudo 无法 apt 安装）；`electron-builder --linux deb rpm AppImage` 产出 deb 110M / rpm 92M / AppImage 140M 三件。
+- 回传通道：本机 `192.168.1.169:8765` HTTP 接收脚本 `/Users/worm/.worm-print/receive-installer.py`（`OUT_DIR` 环境变量控制落盘目录），133 curl POST 三件安装包，SHA256 与本机逐件一致。
+- 18:30 一次性定时发布任务（`06dbb495-c624-4d22-9b51-b4c873256c73`）已切换为双机分工：133 同步 1.7.0 后跑全量构建/测试与 Linux 三件套并回传，本机只出 mac/win、汇总 SHA256SUMS 与上传 Release；本机不跑全量构建测试以省算力。
+
+### 2026-12-24 14:15 (workbuddy) GVP 第 6/7 条改造与申报评估
+- 核查 GVP 十条准入：Gitee Star 30、真实人类贡献者约 4 人未达标；MIT、689 次提交、38 个 Issue、262 篇文档、404 个测试文件达标；同赛道已入选 GVP 的 openprint 为 510 star。
+- 第 6 条：`demos/index.html` 顶部新增仓库入口栏，Gitee 红底按钮内嵌 Simple Icons 官方 Gitee SVG（内联无外链）并标注完整仓库路径，GitHub 列为次入口；Pages 为手动触发部署，需手动 Run Deploy Pages 生效。`README.md`「架构与分层」加入转存并改名的 `docs/images/worm-print-platform-architecture.png`；`/docs/articles/` 与 `/docs/images/article/` 已入 `.gitignore`，仅本地留存不入库。
+- 第 7 条：新增 `docs/articles/worm-print-platform-tech-intro.md`（本地不入库），全文 8 处外链均为 Gitee（仓库 / issues / raw 文档），零 GitHub 源码链接，含架构、三端压测与快速上手；配 5 张图（3 张真实界面截图 + 2 张自绘 SVG 转 PNG，位于 `docs/images/article/`）。
+- 剩余缺口：Star 30→100、第 5 位真实贡献者、文章多平台发布（源码链接统一 Gitee）。
+- 压测口径澄清：`docs/print-benchmark-2026-11-21.md` 新增「产物边界（避免误读）」小节，明确 A/C 端只输出 HTML 页面、B 端输出 PDF 文件（含 Chromium 逐页排版与 PDF 合成），40 倍差距是产物不同而非服务端性能弱；文章正文/图注与 `docs/images/article/benchmark.svg` 同步改口径并重新导出 PNG。
+
 ### 2026-12-24 11:10 (deepseek)
 - 同步 GitHub 上游：`git fetch upstream` 后将 `upstream/master`(58d1d94) 合并进 `asgard-master`，合并提交 `9ad645c`「合并 upstream/master 同步上游 2026-12-24 更新」；上游新增 26 个提交（76 文件 +5900/-288），含动态规则引擎（声明式条件规则、表格行格控制与可视化编排，综合报告 7 条 BUG 修复）、PR #7 表头按起始行续页重复、门诊/国标处方笺示例与四宿主同步、逻辑引擎文档、export-pdf/ofd 调整与 i18n。
 - 合并冲突解决：`.memory/INDEX.md` 时间倒序保留双方条目；删除上游重复的 `sessions/2026-12-15-早期会话.md`，沿用本地 `2026-12-15-初始化与嵌套布局修复.md` 归档；将 2026-12-16 六条下沉至 `sessions/2026-12-16-区块与导出修复.md`。
@@ -87,17 +108,8 @@
 - 证据：提交 `4ba7216`、`24e935f`；core 2021/2021、contract 166/166、canvas 756/756、table-compat A1–A7 全绿；计划 `docs/superpowers/plans/2026-12-18-container-nesting-ux.md`。
 - 待办：flow 容器画布内顺序拖拽、跨容器拖拽落点、Orca 浏览器实机验收。
 
-### 2026-12-17 22:30 (opencode)
-- 完成嵌套作用域 P1 交互收敛并分两次提交：`0af9ee8`（P0 基线：嵌套子布局编辑与单元格画布浮层）、`3942c85`（P1：属性台作用域横幅/返回、Esc 逐级上行、Enter 下钻、Tab 同层轮换、Backspace 双语义、图层树自动展开与 data-layer-current、关闭恢复选中与焦点）。
-- 决策：属性台保留右侧复用现有实现；Q2–Q4 取推荐默认（同层多选保留、关闭恢复原选中、旋转视角暂缓）。设计稿 `docs/superpowers/specs/2026-12-17-layer-dblclick-sub-layout-design.md`，计划 `docs/superpowers/plans/2026-12-17-nested-scope-p1-interaction.md`。
-- 证据：`nested-scope.spec.ts` 8/8、canvas 全量 728/728、canvas typecheck 与 build 全绿；P1 未动分页/PDF/表格容器链路，无需强制回归。
-- Ruling：`goUpScope` 补 cell 分支（从单元格作用域先回选择面板）；焦点恢复测试改用作用域无关的工具栏按钮（属性台结构随作用域变化，结构路径无法跨关闭存活）。
-
-### 2026-12-17 09:18 (opencode)
-- 完成「布局容器（div）与区块（cell）统一布局」设计文档：`docs/superpowers/specs/2026-12-17-div-cell-unified-layout-design.md`。owner 确认 21 项决策：cell/div 完全内置；div 为布局容器（流式/列位双模式、数据循环、固定占位、动态分页），cell 为最小布局块（组合、接收对象、absolute/flow 双模式）；div 最多 2 层、cell 禁容器嵌套；旧 layoutContainer/loopContainer 直接移除；flowList 只做能力对等不弃用；采样登记动物类别用 div→cell，样品明细继续表格网格行。元素类型由 htmlDiv 更名为 div，中文名「布局容器」。
-- 本次只交付设计，不含实施计划。
-
 ## 更早会话
 
+- [2026-12-17 归档](projects/worm-print-platform/sessions/2026-12-17-嵌套作用域P1与统一布局设计.md)：嵌套作用域 P1 交互收敛、div/cell 统一布局设计文档（2 条）。
 - [2026-12-16 归档](projects/worm-print-platform/sessions/2026-12-16-区块与导出修复.md)：区块小画布与嵌套编辑、静态区块拖动、PDF 导出字体、export-xlsx 接入 demo（6 条）。
 - [2026-12-15 归档](projects/worm-print-platform/sessions/2026-12-15-初始化与嵌套布局修复.md)：初始化代码索引与项目记忆体系、export:lab 全绿、PDF/OFD 字体补齐、嵌套布局修复与采样登记表 PDF 对齐（6 条）。

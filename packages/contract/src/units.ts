@@ -17,4 +17,6 @@ export interface OptionIssue {
   path: string
   message: string
   level: 'error' | 'warning'
+  /** 结构化诊断码；存在时与消息正文的 [code] 前缀一致 */
+  code?: string
 }

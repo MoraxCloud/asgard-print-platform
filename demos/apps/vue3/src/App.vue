@@ -157,12 +157,24 @@
     </div>
 
     <!-- 示例模板库：点击「加载示例」唤出，选中后覆盖当前画布 -->
-    <div v-if="galleryVisible" class="gallery-mask" @click.self="galleryVisible = false">
+    <div v-if="galleryVisible" ref="galleryMask" class="gallery-mask" @click.self="galleryVisible = false">
       <div class="gallery-panel">
         <div class="gallery-head">
           <span class="gallery-title">选择示例模板</span>
           <span class="gallery-subtitle">{{ SAMPLE_LIBRARY.length }} 个示例 · 全部使用静态数据</span>
           <button type="button" class="gallery-close" @click="galleryVisible = false">×</button>
+        </div>
+
+        <div class="gallery-search">
+          <input
+            v-model="searchQuery"
+            class="gallery-search-input"
+            type="text"
+            placeholder="搜索名称或简介（支持拼音）"
+            aria-label="搜索示例"
+          />
+          <button v-if="searchQuery" type="button" class="gallery-search-clear" title="清空" @click="searchQuery = ''">×</button>
+          <span class="gallery-search-count">{{ searchQuery ? `命中 ${visibleSamples.length} 项` : `共 ${visibleSamples.length} 项` }}</span>
         </div>
 
         <div class="gallery-tabs">
@@ -183,6 +195,7 @@
             v-for="s in visibleSamples"
             :key="s.id"
             class="sample-card"
+            :data-tip="s.desc"
             :class="{ selected: selectedId === s.id, current: s.id === currentSample?.id }"
             @click="selectedId = s.id"
             @dblclick="confirmGallery"
@@ -198,6 +211,7 @@
               <div class="sample-desc">{{ s.desc }}</div>
             </div>
           </div>
+          <div v-if="!visibleSamples.length" class="gallery-empty">没有匹配的示例，换个关键词试试</div>
         </div>
 
         <div class="gallery-foot">
@@ -347,6 +361,8 @@ import { openDataPreview } from '@worm-print-platform/plugin-data-preview'
 import { PrintClient, WormPrintError } from '@worm-print-platform/core/client'
 import { SAMPLES } from './templates'
 import { CHART_SAMPLES } from './templates-chart'
+import { createSampleMatcher } from './sample-search'
+import { initSampleTip } from './sample-tip'
 import { pinDocumentBase, sampleIdFromPath, syncSampleUrl } from './sample-url'
 import { useAutoShow } from './auto-show/useAutoShow'
 import AutoShowOverlay from './auto-show/AutoShowOverlay.vue'
@@ -354,6 +370,7 @@ import AutoShowOverlay from './auto-show/AutoShowOverlay.vue'
 /** 全部示例 = 与 demo 同源的宿主安全示例 + 仅本宿主安装的图表适配包带来的图表样例 */
 const SAMPLE_LIBRARY = [...SAMPLES, ...CHART_SAMPLES]
 const SAMPLE_IDS = SAMPLE_LIBRARY.map(sample => sample.id)
+const sampleMatcher = createSampleMatcher(SAMPLE_LIBRARY)
 /** 分享地址的宿主基址：dev 为 /，Pages 为 /worm-print-platform/canvas/vue3/ */
 const SAMPLE_BASE = import.meta.env.BASE_URL
 pinDocumentBase(SAMPLE_BASE)
@@ -712,20 +729,30 @@ const autoShow = useAutoShow({
 
 // ────────────────── 示例模板库弹窗 ──────────────────
 const galleryVisible = ref(false)
+const galleryMask = ref(null)
+let disposeSampleTip = null
 const GROUPS = ['全部', '单据', '标签', '小票', '图表', '字体']
 const activeGroup = ref('全部')
+const searchQuery = ref('')
 const selectedId = ref('')
 
-const visibleSamples = computed(() =>
-  activeGroup.value === '全部' ? SAMPLE_LIBRARY : SAMPLE_LIBRARY.filter(s => s.group === activeGroup.value),
-)
+const visibleSamples = computed(() => sampleMatcher.filter(searchQuery.value, activeGroup.value))
+// 过滤后选中项可能已不在结果中，收敛到首条，避免「使用该模板」作用于隐藏项
+watch(visibleSamples, list => {
+  if (!list.some(s => s.id === selectedId.value)) selectedId.value = list[0]?.id ?? ''
+})
 const countOf = group => (group === '全部' ? SAMPLE_LIBRARY.length : SAMPLE_LIBRARY.filter(s => s.group === group).length)
 
 // 每次打开：默认选中当前示例（或第一个），避免「确定」按钮空态
-watch(galleryVisible, open => {
+watch(galleryVisible, async open => {
+  disposeSampleTip?.()
+  disposeSampleTip = null
   if (!open) return
   activeGroup.value = '全部'
+  searchQuery.value = ''
   selectedId.value = currentSample.value?.id || SAMPLE_LIBRARY[0].id
+  await nextTick()
+  disposeSampleTip = initSampleTip(galleryMask.value)
 })
 
 function confirmGallery() {
@@ -1044,6 +1071,7 @@ onBeforeUnmount(() => {
   clearTimeout(renderErrorTimer)
   clearTimeout(clientMsgTimer)
   window.removeEventListener('keydown', onPreviewKeydown)
+  disposeSampleTip?.()
   aiSession.stop()
 })
 </script>

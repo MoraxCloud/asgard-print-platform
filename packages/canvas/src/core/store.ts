@@ -177,6 +177,11 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v))
  * 视图层通过 subscribe 收到「结构性变更」通知；高频拖拽走 livePatch 直改 + 定点重绘，
  * 避免每个 mousemove 都全量重渲染（Vue 3 轨 侧靠 Vue 细粒度响应式，这里显式区分）。
  */
+/** 画布表格选区：previewKey 仅区分循环预览活动实例，不写回模板、不进入历史快照 */
+export interface CanvasTableSelection extends TableSelection {
+  previewKey?: string
+}
+
 export class DesignerStore {
   scale = 100
   /** 作用域舞台当前自适应比例（1 = 100%），0 = 尚未适配；不写入 scale 历史 */
@@ -192,11 +197,16 @@ export class DesignerStore {
   fields: PrintBusinessField[]
   selectedIds = new Set<string>()
   previewIds = new Set<string>()
-  tableSelection: TableSelection | null = null
+  tableSelection: CanvasTableSelection | null = null
   /** 嵌套容器内的当前选择（rootId + steps）；单元格级选择时与 tableSelection 同步，根祖先仍留在 selectedIds */
   nestedSelection: ElementPath | null = null
+  /** 画布运行态活动循环预览实例键（容器路径#原始循环项下标）；不写回模板、不进入历史快照 */
+  activePreviewBlockKey: string | null = null
   /** 正在拖拽的元素 id：对应 Vue 3 轨 BaseElement 的 useDrag isDragging，驱动 `.drag-ghost` + `.drag-preview` */
   draggingIds = new Set<string>()
+  /** 最近一次 addNestedElement 被容器规则拒绝的原因与宿主类型（供 UI 给可读 i18n 提示） */
+  lastAddRejection: ScopeAddRejection | null = null
+  lastAddRejectionHost: ContainerHost | null = null
 
   /** 拖拽吸附生成的临时引导线，仅存在于一次拖拽期间（与 Vue 3 轨的 guideLines 同语义） */
   adsorbGuides: AlignLine[] = []
@@ -361,11 +371,30 @@ export class DesignerStore {
     this.selectedIds = new Set()
     this.tableSelection = null
     this.nestedSelection = null
+    this.activePreviewBlockKey = null
     this.onSelectionChanged?.()
   }
-  setTableSelection(s: TableSelection | null) {
+  setTableSelection(s: CanvasTableSelection | null) {
     this.nestedSelection = null
-    this.tableSelection = s
+    // 表格矩阵直接写选区（不经 setNestedSelection）时补上活动预览实例键，顶层表格选区不变
+    const isTopLevel = !!s && (this.templateData.elements as RuntimeElement[]).some(e => e.id === s.elementId)
+    this.tableSelection = s && this.activePreviewBlockKey && !isTopLevel
+      ? { ...s, previewKey: this.activePreviewBlockKey }
+      : s
+    this.emit(false)
+  }
+  /** 切换循环预览活动实例：清除旧实例的单元格选区并回退单元格级路径，保持属性台仍指向模板路径 */
+  setActivePreviewBlockKey(key: string | null) {
+    if (this.activePreviewBlockKey === key) return
+    this.activePreviewBlockKey = key
+    if (this.tableSelection && this.tableSelection.previewKey !== key) this.tableSelection = null
+    const last = this.nestedSelection?.steps[this.nestedSelection.steps.length - 1]
+    if (last?.relation === 'cell') {
+      this.nestedSelection = {
+        rootId: this.nestedSelection!.rootId,
+        steps: this.nestedSelection!.steps.slice(0, -1),
+      }
+    }
     this.emit(false)
   }
 
@@ -406,7 +435,10 @@ export class DesignerStore {
         return
       }
       this.nestedSelection = path
-      this.tableSelection = { elementId: hit.table.id, r1: last.row, c1: last.column, r2: last.row, c2: last.column }
+      this.tableSelection = {
+        elementId: hit.table.id, r1: last.row, c1: last.column, r2: last.row, c2: last.column,
+        ...(this.activePreviewBlockKey ? { previewKey: this.activePreviewBlockKey } : {}),
+      }
       this.selectedIds = new Set([root.id])
       this.onSelectionChanged?.()
       this.emit(false)
@@ -425,7 +457,7 @@ export class DesignerStore {
    * 嵌套目标的属性更新：就地改目标 options（历史快照在改前记录）。
    * 只有目标是表格根时仍走表格矩阵同步，单元格内子元素只做普通 patch。
    */
-  updateElementAtPath(path: ElementPath, patch: Partial<RuntimeElement['options']>, record = true): boolean {
+  updateElementAtPath(path: ElementPath, patch: Partial<RuntimeElement['options']>, record = true, allowStructure = false): boolean {
     const resolved = this.resolvePath(path)
     if (!resolved) return false
     // 锁定/合并目标在 store 层统一拒绝，UI 只负责展示原因；仅放行唯一的解锁写入
@@ -435,13 +467,13 @@ export class DesignerStore {
       const unlockOnly = keys.length === 1 && keys[0] === 'locked' && patch.locked === false
       if (!unlockOnly || lock === 'invalid-path' || lock === 'merged') return false
     }
-    // R9 结构字段守卫：children / tableRows 只能走结构编辑入口，禁止属性写入整块覆盖
-    if (Object.keys(patch).some(isStructureOptionField)) return false
+    // R9 结构字段守卫：children / tableRows 只能走结构编辑入口；表格属性台显式放行 tableRows 矩阵写回
+    if (!allowStructure && Object.keys(patch).some(isStructureOptionField)) return false
     if (record) this.recordHistory()
     Object.assign(resolved.element.options, patch)
-    if (resolved.element === resolved.root && resolved.root.printElementType?.type === 'table') {
-      if (patch.tableRows) syncGridRows(resolved.root.options, this.tableSelection?.elementId === resolved.root.id ? this.tableSelection : undefined)
-      syncTableElementSize(resolved.root.options)
+    if (resolved.element.printElementType?.type === 'table') {
+      if (patch.tableRows) syncGridRows(resolved.element.options, this.tableSelection?.elementId === resolved.element.id ? this.tableSelection : undefined)
+      syncTableElementSize(resolved.element.options)
     }
     projectAutoWidth(resolved.element)
     this.emit()
@@ -455,6 +487,8 @@ export class DesignerStore {
     path: ElementPath,
     input: { type?: Parameters<typeof createRuntimeElement>[0]; field?: PrintBusinessField; asLabel?: boolean; dropPoint?: PaperPoint; localDropPoint?: PaperPoint; insertIndex?: number },
   ): RuntimeElement | null {
+    this.lastAddRejection = null
+    this.lastAddRejectionHost = null
     const last = path.steps[path.steps.length - 1]
     const cellScope = last?.relation === 'cell'
     const resolved = this.resolvePath(path)
@@ -526,7 +560,11 @@ export class DesignerStore {
     const ancestors = containerType && resolved?.element && (String(resolved.element.printElementType?.type ?? '') === containerType)
       ? [...baseAncestors, containerType]
       : baseAncestors
-    if (!canPlaceContainerChild(host, childType, ancestors)) return null
+    if (!canPlaceContainerChild(host, childType, ancestors, { inZone: this.inZoneOfPath(path) })) {
+      this.lastAddRejection = containerChildRejection(host, childType, ancestors, { inZone: this.inZoneOfPath(path) })
+      this.lastAddRejectionHost = host
+      return null
+    }
 
     if (cellRect) {
       if (cellRect.width > 0) el.options.width = Math.min(el.options.width ?? 0, cellRect.width)
@@ -1075,7 +1113,7 @@ export class DesignerStore {
       const ancestors = targetHost === 'div' || targetHost === 'cell'
         ? [...baseAncestors, targetHost]
         : baseAncestors
-      if (!canPlaceContainerChild(targetHost, childType, ancestors)) return null
+      if (!canPlaceContainerChild(targetHost, childType, ancestors, { inZone: this.inZoneOfPath(toContainerPath) })) return null
     }
     let at = typeof insertIndex === 'number' && Number.isFinite(insertIndex)
       ? Math.max(0, Math.min(Math.floor(insertIndex), targetList.length))
@@ -1273,6 +1311,9 @@ export class DesignerStore {
     const sel = this.tableSelection
     if (sel) {
       if (sel.r1 !== sel.r2 || sel.c1 !== sel.c2) return null
+      const nested = this.nestedSelection
+      const last = nested?.steps[nested.steps.length - 1]
+      if (nested && last?.relation === 'cell' && last.row === sel.r1 && last.column === sel.c1) return nested
       return { rootId: sel.elementId, steps: [{ relation: 'cell', row: sel.r1, column: sel.c1 }] }
     }
     return this.nestedSelection ? this.nearestTableCellPath(this.nestedSelection) : null
@@ -1312,7 +1353,13 @@ export class DesignerStore {
     }
     const ancestors = getAncestorContainerTypes(template, scope)
     if (target.kind === 'element' && String(target.element?.printElementType?.type ?? '') === host) ancestors.push(host)
-    return containerChildRejection(host, type, ancestors)
+    return containerChildRejection(host, type, ancestors, { inZone: this.inZoneOfPath(scope) })
+  }
+
+  /** 路径根节点位于页眉/页脚区域时为 true（页眉/页脚禁止嵌套表格，含静态 div 间接包装） */
+  private inZoneOfPath(path: ElementPath): boolean {
+    const root = (this.templateData.elements as RuntimeElement[]).find(el => el.id === path.rootId)
+    return root?.zone === 'header' || root?.zone === 'footer'
   }
 
   /** 当前节点按既有模型允许的布局能力：自由定位或流式重排。 */

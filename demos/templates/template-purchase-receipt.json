@@ -115,32 +115,7 @@
               },
               {
                 "id": "cell-mt45e8jo-16",
-                "borders": {
-                  "top": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "right": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "bottom": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "left": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  }
-                },
-                "merged": true,
-                "rowspan": 1,
-                "colspan": 1,
-                "formatter": ""
+                "merged": true
               },
               {
                 "id": "cell-mt45c165-3",
@@ -180,61 +155,11 @@
               },
               {
                 "id": "cell-mt45e8jo-17",
-                "borders": {
-                  "top": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "right": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "bottom": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "left": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  }
-                },
-                "merged": true,
-                "rowspan": 1,
-                "colspan": 1,
-                "formatter": ""
+                "merged": true
               },
               {
                 "id": "cell-mt45c165-6",
-                "borders": {
-                  "top": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "right": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "bottom": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "left": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  }
-                },
-                "merged": true,
-                "rowspan": 1,
-                "colspan": 1,
-                "formatter": ""
+                "merged": true
               }
             ]
           }
@@ -300,7 +225,8 @@
                 },
                 "formatter": "商品名称",
                 "align": "center",
-                "fontWeight": "bold"
+                "fontWeight": "bold",
+                "backgroundColor": "#eaf2fb"
               },
               {
                 "id": "cell-mt45pejb-2",
@@ -329,7 +255,36 @@
                 "formatter": "规格",
                 "align": "center",
                 "fontWeight": "bold",
-                "backgroundColor": "#1e88e5"
+                "backgroundColor": "#eaf2fb"
+              },
+              {
+                "id": "cell-pr-unit-h",
+                "borders": {
+                  "top": {
+                    "width": 0.75,
+                    "style": "solid",
+                    "color": "#333333"
+                  },
+                  "right": {
+                    "width": 0.75,
+                    "style": "solid",
+                    "color": "#333333"
+                  },
+                  "bottom": {
+                    "width": 0.75,
+                    "style": "solid",
+                    "color": "#333333"
+                  },
+                  "left": {
+                    "width": 0.75,
+                    "style": "solid",
+                    "color": "#333333"
+                  }
+                },
+                "formatter": "单位",
+                "align": "center",
+                "fontWeight": "bold",
+                "backgroundColor": "#eaf2fb"
               },
               {
                 "id": "cell-mt45pejb-3",
@@ -357,7 +312,8 @@
                 },
                 "formatter": "数量",
                 "align": "center",
-                "fontWeight": "bold"
+                "fontWeight": "bold",
+                "backgroundColor": "#eaf2fb"
               },
               {
                 "id": "cell-mt4dpgvi-1",
@@ -385,10 +341,11 @@
                 },
                 "formatter": "单价",
                 "align": "center",
-                "fontWeight": "bold"
+                "fontWeight": "bold",
+                "backgroundColor": "#eaf2fb"
               },
               {
-                "id": "cell-mt4dpkxp-4",
+                "id": "cell-pr-amount-h",
                 "borders": {
                   "top": {
                     "width": 0.75,
@@ -411,8 +368,10 @@
                     "color": "#333333"
                   }
                 },
-                "formatter": "备注",
-                "align": "center"
+                "formatter": "金额",
+                "align": "center",
+                "fontWeight": "bold",
+                "backgroundColor": "#eaf2fb"
               }
             ]
           },
@@ -445,7 +404,8 @@
                     "color": "#333333"
                   }
                 },
-                "formatter": "{goods.name}{goods.name}{goods.name}"
+                "formatter": "{goods.name}",
+                "align": "left"
               },
               {
                 "id": "cell-mt45pejb-5",
@@ -471,7 +431,35 @@
                     "color": "#333333"
                   }
                 },
-                "formatter": "{goods.spec}"
+                "formatter": "{goods.spec}",
+                "align": "left"
+              },
+              {
+                "id": "cell-pr-unit-d",
+                "borders": {
+                  "top": {
+                    "width": 0.75,
+                    "style": "solid",
+                    "color": "#333333"
+                  },
+                  "right": {
+                    "width": 0.75,
+                    "style": "solid",
+                    "color": "#333333"
+                  },
+                  "bottom": {
+                    "width": 0.75,
+                    "style": "solid",
+                    "color": "#333333"
+                  },
+                  "left": {
+                    "width": 0.75,
+                    "style": "solid",
+                    "color": "#333333"
+                  }
+                },
+                "formatter": "{goods.unit}",
+                "align": "center"
               },
               {
                 "id": "cell-mt45pejb-6",
@@ -497,7 +485,8 @@
                     "color": "#333333"
                   }
                 },
-                "formatter": "{goods.qty}"
+                "formatter": "{goods.qty}",
+                "align": "right"
               },
               {
                 "id": "cell-mt4dpgvi-2",
@@ -523,10 +512,11 @@
                     "color": "#333333"
                   }
                 },
-                "formatter": "{goods.price}"
+                "formatter": "{goods.price}",
+                "align": "right"
               },
               {
-                "id": "cell-mt4dpkxp-5",
+                "id": "cell-pr-amount-d",
                 "borders": {
                   "top": {
                     "width": 0.75,
@@ -549,8 +539,8 @@
                     "color": "#333333"
                   }
                 },
-                "formatter": "{goods.qty}",
-                "wordWrap": true
+                "formatter": "{goods.amount}",
+                "align": "right"
               }
             ]
           },
@@ -583,58 +573,18 @@
                     "color": "#333333"
                   }
                 },
-                "formatter": "小计"
+                "formatter": "本页小计",
+                "colspan": 3,
+                "align": "left",
+                "fontWeight": "bold"
               },
               {
                 "id": "cell-mt45pejb-8",
-                "borders": {
-                  "top": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "right": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "bottom": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "left": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  }
-                }
+                "merged": true
               },
               {
                 "id": "cell-mt45pejb-9",
-                "borders": {
-                  "top": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "right": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "bottom": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "left": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  }
-                },
-                "formatter": "{SUM(goods.qty)}"
+                "merged": true
               },
               {
                 "id": "cell-mt4dpgvi-3",
@@ -660,9 +610,9 @@
                     "color": "#333333"
                   }
                 },
-                "rowspan": 1,
-                "colspan": 2,
-                "formatter": "这个是额好吧"
+                "formatter": "{SUM(goods.qty)}",
+                "align": "right",
+                "fontWeight": "bold"
               },
               {
                 "id": "cell-mt4dpkxp-6",
@@ -688,10 +638,36 @@
                     "color": "#333333"
                   }
                 },
-                "merged": true,
-                "rowspan": 1,
-                "colspan": 1,
-                "formatter": ""
+                "formatter": "",
+                "align": "right"
+              },
+              {
+                "id": "cell-pr-sub-amount",
+                "borders": {
+                  "top": {
+                    "width": 0.75,
+                    "style": "solid",
+                    "color": "#333333"
+                  },
+                  "right": {
+                    "width": 0.75,
+                    "style": "solid",
+                    "color": "#333333"
+                  },
+                  "bottom": {
+                    "width": 0.75,
+                    "style": "solid",
+                    "color": "#333333"
+                  },
+                  "left": {
+                    "width": 0.75,
+                    "style": "solid",
+                    "color": "#333333"
+                  }
+                },
+                "formatter": "{SUM(goods.amount)}",
+                "align": "right",
+                "fontWeight": "bold"
               }
             ]
           },
@@ -724,58 +700,18 @@
                     "color": "#333333"
                   }
                 },
-                "formatter": "{COUNT(goods.name)}"
+                "formatter": "合计",
+                "colspan": 3,
+                "align": "left",
+                "fontWeight": "bold"
               },
               {
                 "id": "cell-mt7ahpkf-7",
-                "borders": {
-                  "top": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "right": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "bottom": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "left": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  }
-                },
-                "formatter": "{SUM(goods.qty)}"
+                "merged": true
               },
               {
                 "id": "cell-mt7ahpkf-8",
-                "borders": {
-                  "top": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "right": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "bottom": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  },
-                  "left": {
-                    "width": 0.75,
-                    "style": "solid",
-                    "color": "#333333"
-                  }
-                }
+                "merged": true
               },
               {
                 "id": "cell-mt7ahpkf-9",
@@ -801,7 +737,9 @@
                     "color": "#333333"
                   }
                 },
-                "formatter": "{supplier.phone}"
+                "formatter": "{SUM(goods.qty)}",
+                "align": "right",
+                "fontWeight": "bold"
               },
               {
                 "id": "cell-mt7ahpkf-10",
@@ -826,16 +764,47 @@
                     "style": "solid",
                     "color": "#333333"
                   }
-                }
+                },
+                "formatter": "",
+                "align": "right"
+              },
+              {
+                "id": "cell-pr-sum-amount",
+                "borders": {
+                  "top": {
+                    "width": 0.75,
+                    "style": "solid",
+                    "color": "#333333"
+                  },
+                  "right": {
+                    "width": 0.75,
+                    "style": "solid",
+                    "color": "#333333"
+                  },
+                  "bottom": {
+                    "width": 0.75,
+                    "style": "solid",
+                    "color": "#333333"
+                  },
+                  "left": {
+                    "width": 0.75,
+                    "style": "solid",
+                    "color": "#333333"
+                  }
+                },
+                "formatter": "{SUM(goods.amount)}",
+                "align": "right",
+                "fontWeight": "bold"
               }
             ]
           }
         ],
         "tableColWidths": [
           56,
-          31,
-          29,
-          34,
+          30,
+          16,
+          22,
+          26,
           40
         ],
         "tableDefaultFontSize": 10,

@@ -181,6 +181,7 @@ export { normalizeFontWeight } from './print/fonts.js'
 export { elementBorderSideMm } from './render/element-border.js'
 export { estimateTextWidthMm, truncateTextToWidthMm, settleAutoWidthMm } from './render/text-width.js'
 export type { TextFitResult, TextWidthOptions } from './render/text-width.js'
+export { resolveTableWidthMm } from './render/table-width.js'
 export {
   DEFAULT_SHRINK_MIN_FONT_SIZE_PT,
   MIN_SHRINK_FONT_SIZE_PT,
@@ -215,6 +216,8 @@ export type {
   SheetPaperSize,
   PageLayout,
   PageSection,
+  PaginationDiagnostic,
+  PaginationDiagnosticCode,
   MeasuredElement,
   RenderRow,
   RenderCell,

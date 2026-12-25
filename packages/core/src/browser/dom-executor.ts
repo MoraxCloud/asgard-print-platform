@@ -1,7 +1,7 @@
 // 唯一一份 DOM 执行器：浏览器进程内直接调用，服务端/客户端以 IIFE 注入后调用。
 import { renderCodeSvg } from './browser-code-renderer.js'
 import { applyTextFit } from './text-fit-dom.js'
-import type { CodeSpec, RawMeasurement } from '../print/types.js'
+import type { CodeSpec, RawMeasurement, RawNestedBlockMeasurement } from '../print/types.js'
 
 /** 执行器版本：注入失败时用于日志定位产物不匹配 */
 export const EXECUTOR_VERSION = '3'
@@ -67,10 +67,43 @@ function declaredFontFaces(doc: Document): Array<{ family: string; weight: strin
 }
 
 /**
- * 读取 [data-measure-id] 元素高度与表格行高（原始 CSS px）。
+ * 归属当前顶层测量锚点的表格：顶层表格的 <table class="print-table"> 直接位于
+ * [data-measure-id] 容器内，或其 data-element-id 与锚点 id 一致；
+ * 嵌套表格带 data-block-key 且不输出 data-element-id，不会误判为顶层表格通道。
+ */
+function ownTopLevelTable(el: HTMLElement, id: string): HTMLElement | undefined {
+  return Array.from(el.querySelectorAll<HTMLElement>('table.print-table'))
+    .find(table => table.getAttribute('data-element-id') === id || table.parentElement === el)
+}
+
+/** 按归属与 data-block-key 采集嵌套表格块高度与行高（原始 px，行按 data-nested-row-index 排序） */
+function readNestedBlocks(el: HTMLElement): Record<string, RawNestedBlockMeasurement> | undefined {
+  const blocks: Record<string, RawNestedBlockMeasurement> = {}
+  el.querySelectorAll<HTMLElement>('table.print-table[data-block-key]').forEach(table => {
+    // 只采集归属当前顶层测量锚点的嵌套表格，避免跨锚点块键冲突
+    if (table.closest('[data-measure-id]') !== el) return
+    const blockKey = table.getAttribute('data-block-key')
+    if (!blockKey || blocks[blockKey]) return
+    const rows = Array.from(table.querySelectorAll<HTMLElement>('tbody > tr[data-nested-row-index]'))
+      .sort((a, b) => Number(a.getAttribute('data-nested-row-index')) - Number(b.getAttribute('data-nested-row-index')))
+    const rowHeightsPx = rows.map(row => row.getBoundingClientRect().height)
+    blocks[blockKey] = {
+      blockKey,
+      heightPx: table.getBoundingClientRect().height,
+      rowHeightsPx,
+    }
+  })
+  return Object.keys(blocks).length > 0 ? blocks : undefined
+}
+
+/**
+ * 读取 [data-measure-id] 元素高度与行高（原始 CSS px）。
  * 用 getBoundingClientRect().height 而非 offsetHeight：后者是取整整数，
  * 38mm 会被舍成 144px（38.1mm），在内容刚好顶满分页预算时把「放得下」误判为
  * 「放不下」，进而触发换页。亚像素精度才能反映真实布局高度。
+ *
+ * 锚点通道按归属判定：顶层表格采集自身 data-row-index 行，动态容器采集直属
+ * .print-flow-row[data-flow-row-index] 行；嵌套表格块另按 data-block-key 采集。
  */
 export function readMeasurements(doc: Document): RawMeasurement[] {
   const result: RawMeasurement[] = []
@@ -79,7 +112,9 @@ export function readMeasurements(doc: Document): RawMeasurement[] {
     const id = el.getAttribute('data-measure-id')
     if (!id) return
     const heightPx = el.getBoundingClientRect().height
-    const table = el.querySelector('table.print-table')
+    const nested = readNestedBlocks(el)
+    const extra = nested ? { nestedBlocks: nested } : {}
+    const table = ownTopLevelTable(el, id)
     if (!table) {
       // 动态流式列表 / 顶层动态 div：逐行实测高度走与表格同一个 rowHeightsPx 通道（仅采归属当前顶层锚点的直属行）
       const flowRows = Array.from(el.querySelectorAll<HTMLElement>('.print-flow-row[data-flow-row-index]'))
@@ -87,17 +122,17 @@ export function readMeasurements(doc: Document): RawMeasurement[] {
       if (flowRows.length > 0) {
         const flowRowHeightsPx: number[] = []
         flowRows.forEach(row => flowRowHeightsPx.push(row.getBoundingClientRect().height))
-        result.push({ id, heightPx, rowHeightsPx: flowRowHeightsPx })
+        result.push({ id, heightPx, rowHeightsPx: flowRowHeightsPx, ...extra })
         return
       }
-      result.push({ id, heightPx })
+      result.push({ id, heightPx, ...extra })
       return
     }
     const rowHeightsPx: number[] = []
     table.querySelectorAll('tbody > tr[data-row-index]').forEach(row => {
       rowHeightsPx.push((row as HTMLElement).getBoundingClientRect().height)
     })
-    result.push({ id, heightPx, rowHeightsPx })
+    result.push({ id, heightPx, rowHeightsPx, ...extra })
   })
   return result
 }

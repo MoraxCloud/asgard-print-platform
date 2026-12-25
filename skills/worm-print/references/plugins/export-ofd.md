@@ -3,7 +3,7 @@
 ## 1. 身份与元数据
 - **插件 ID**：`export-ofd`（`uniqueId`: `allyn0303-export-ofd`）
 - **类别**：`export`（导出插件，`exportFormats: ["ofd"]`）
-- **最低 Core 版本**：`^1.6.11`
+- **最低 Core 版本**：`^1.7.0`
 - **源码唯一真源**：`marketplace/plugins/export-ofd/`
 
 ## 2. 安装方式与源优先级（`npm → Gitee → GitHub`）

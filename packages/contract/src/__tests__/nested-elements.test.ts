@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { templateDataSchema } from '../schema/template.js'
-import { elementTypeSchema } from '../schema/element.js'
+import { elementTypeSchema, MAX_NESTED_DEPTH } from '../schema/element.js'
 import { validateTemplateJson } from '../validate.js'
 
 const el = (id: string, type: string, options: Record<string, unknown>) => ({
@@ -156,5 +156,93 @@ describe('嵌套容器语义校验', () => {
       el('d2', 'div', { children: [el('same', 'cell', {})] }),
     ])
     expect(errs(t).some((m) => m.includes('重复') && m.includes('same'))).toBe(false)
+  })
+})
+
+describe('嵌套表格位置、祖先与区域边界', () => {
+  const errors = (input: unknown) => validateTemplateJson(input).issues
+    .filter(i => i.level === 'error').map(i => `${i.path}:${i.message}`)
+  const leaf = (id: string) => el(id, 'text', { formatter: 'x' })
+  const cell = (id: string, children: unknown[] = [leaf('leaf')]) =>
+    el(id, 'cell', { childLayout: 'flow', autoWidth: true, children })
+  const div = (id: string, children: unknown[] = [], extra: Record<string, unknown> = {}) =>
+    el(id, 'div', { direction: 'column', children, ...extra })
+  const table = (id: string, cells: unknown[][], extra: Record<string, unknown> = {}) =>
+    el(id, 'table', {
+      tableColWidths: [80],
+      tableRows: cells.map((row, i) => ({
+        id: `r${i}`, type: 'header', height: 10, cells: row,
+      })),
+      ...extra,
+    })
+  const cellWithChildren = (id: string, children: unknown[]) => ({ id, formatter: '', children })
+
+  it('MAX_NESTED_DEPTH = 4，最深合法路径矩阵通过 schema 与契约校验', () => {
+    expect(MAX_NESTED_DEPTH).toBe(4)
+    const legalPaths: Array<{ name: string; template: unknown }> = [
+      {
+        name: 'table → 单元格 children → div → div → cell → text',
+        template: page([table('tb', [[cellWithChildren('c1', [div('d1', [div('d2', [cell('c')])])])]])]),
+      },
+      {
+        name: 'div → table → 单元格 children → div → cell → text',
+        template: page([div('d1', [table('tb', [[cellWithChildren('c1', [div('d2', [cell('c')])])]])])]),
+      },
+      {
+        name: 'div → div → table → 单元格 children → cell → text',
+        template: page([div('d1', [div('d2', [table('tb', [[cellWithChildren('c1', [cell('c')])]])])])]),
+      },
+      {
+        name: '页面顶层 div → table（含动态模式）',
+        template: page([div('d1', [table('tb', [[{ id: 'c1', formatter: '' }]])], { paginationMode: 'dynamic' })]),
+      },
+    ]
+    for (const { name, template } of legalPaths) {
+      expect(templateDataSchema.safeParse(template).success, name).toBe(true)
+      expect(errors(template), name).toEqual([])
+    }
+  })
+
+  it('祖先链含 table 的嵌套表格报 nested-table.in-table-ancestor', () => {
+    const cases: Array<{ name: string; template: unknown }> = [
+      {
+        name: 'table → 单元格 children → div → table',
+        template: page([table('tb', [[cellWithChildren('c1', [div('d1', [table('nested', [[{ id: 'c2', formatter: '' }]])])])]])]),
+      },
+      {
+        name: 'table → 单元格 children → div → div → table',
+        template: page([table('tb', [[cellWithChildren('c1', [div('d1', [div('d2', [table('nested', [[{ id: 'c2', formatter: '' }]])])])])]])]),
+      },
+      {
+        name: 'div → table → 单元格 children → div → table',
+        template: page([div('d0', [table('tb', [[cellWithChildren('c1', [div('d1', [table('nested', [[{ id: 'c2', formatter: '' }]])])])]])])]),
+      },
+    ]
+    for (const { name, template } of cases) {
+      expect(errors(template).some(m => m.includes('[nested-table.in-table-ancestor]')), name).toBe(true)
+    }
+  })
+
+  it('页眉/页脚区域（含静态 div 间接包装）的嵌套表格报 nested-table.in-zone', () => {
+    const nestedTable = table('nested', [[{ id: 'c2', formatter: '' }]])
+    const headerDirect = page([], { header: { height: 20, elements: [div('d1', [nestedTable])] } })
+    const footerDirect = page([], { footer: { height: 20, elements: [div('d1', [nestedTable])] } })
+    const headerWrapped = page([], { header: { height: 20, elements: [div('d1', [div('d2', [nestedTable])])] } })
+    const footerWrapped = page([], { footer: { height: 20, elements: [div('d1', [div('d2', [nestedTable])])] } })
+    for (const t of [headerDirect, footerDirect, headerWrapped, footerWrapped]) {
+      expect(errors(t).some(m => m.includes('[nested-table.in-zone]'))).toBe(true)
+    }
+    // 正文区同样的静态 div 包装放行
+    expect(errors(page([div('d1', [div('d2', [nestedTable])])]))).toEqual([])
+  })
+
+  it('cell 与表格单元格子级继续拒绝 table', () => {
+    const nestedTable = table('nested', [[{ id: 'c2', formatter: '' }]])
+    const inCell = page([cell('c1', [nestedTable])])
+    const inTableCell = page([table('tb', [[cellWithChildren('c1', [nestedTable])]])])
+    expect(errors(inCell).some(m => m.includes('[cell.container-child]'))).toBe(true)
+    expect(errors(inTableCell).some(m => m.includes('[container.invalid-child]'))).toBe(true)
+    expect(errors(inTableCell).some(m => m.includes('[nested-table.in-table-ancestor]'))).toBe(false)
+    expect(errors(inCell).some(m => m.includes('[nested-table.in-zone]'))).toBe(false)
   })
 })

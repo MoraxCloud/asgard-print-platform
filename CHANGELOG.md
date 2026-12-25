@@ -1,5 +1,14 @@
 # 更新日志
 
+## V1.7.0(2026-12-24)
+
+- **声明式逻辑引擎与可视化条件编排**：基于主线重构纯声明式条件规则引擎，支持全属性与表格行 / 单元的动态控制及设计器可视化编排，预览、打印与出纸统一求值；`core` 新增 `evaluateDynamicRules` / `evaluateRuleCondition` / `evaluateScopedDynamicPatches` / `resolvePrintOnVisibility`、`ROW_DYNAMIC_KEYS` / `CELL_DYNAMIC_KEYS` 等公共导出与 `DynamicRule` / `RuleCondition` 类型（PR !2）。
+- **动态规则综合验证修复**：修复对象等值退化为 `String()`、`in` / `notIn` 非数组比较值、表格行格 `visible` 校验绕过、`extraAllowedKeys` 屏蔽插件动态属性、`a[i]` 下标不求值、缺 `measuredRowHeights` 整表静默消失、表格「+ 自定义」默认隐藏整表共 7 条问题；补齐 P1/P2 诊断定位与脱敏、契约校验、原型链与 AST 深度防护及三语文档（PR !16）。
+- **表头按起始行续页重复**：复用 `TableRow.repeatOnPage`，以表头区末尾连续后缀作为续页重复区间，支持仅末行或末尾多行，`rowspan` / 合并依赖自动向上闭包，旧模板零散标记仍兼容整块表头；运行时写入 `_repeatHeaderStart` / `_repeatHeaderCount`，分页、测量与 PDF / OFD 回退同步按起始行切片；属性台新增「续页重复起始行」下拉与提示，三语文案、开关草稿提交与撤销回归同步（PR #7）。
+- **处方笺示例**：新增门诊处方笺（无框表格 `data` 行循环，尾元素随药品条数紧邻并跨页跟随）与国标处方笺（展平视觉行驱动循环、用法组末独立行、`mergeSameValue` 跨药品行合并与二维码 / 医师签名），同步四宿主示例库。
+- **表达式与渲染健壮性**：支持表达式计算下标 `a[i]` 求值，页码单键隔离，`contains` 空值语义修正，`looseEquals` 对对象与数组采用结构比较并保证 `neq` 严格互补，`in` / `notIn` 非数组比较值在契约层拒绝且运行期明确报错。
+- **版本载体对齐至 `1.7.0`**：各工作区包、demos、客户端包、插件 `peerDeps`、市场索引与文档示例同步。桌面客户端因 `core` 渲染内核改动重新打包上传 v1.7.0 安装包。
+
 ## V1.6.11(2026-12-21)
 
 - **采样登记表选项数组化**：模板选项改为数组结构，四个宿主示例同步；嵌套采样登记表新增契约校验用例与集成测试。

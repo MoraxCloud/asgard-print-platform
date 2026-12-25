@@ -7,6 +7,8 @@ import { PrintClient, WormPrintError } from '@worm-print-platform/core/client'
 import { SAMPLES } from './templates'
 import { CHART_SAMPLES } from './templates-chart'
 import { pinDocumentBase, sampleIdFromPath, syncSampleUrl } from './sample-url'
+import { createSampleMatcher } from './sample-search'
+import { initSampleTip } from './sample-tip'
 import SampleThumb from './SampleThumb.vue'
 import { checkRenderHealth, openPdfBlob, requestServerPdf } from './render-client'
 import { createPreviewZoom, renderInBrowser, writeHtmlToFrame } from './browser-render'
@@ -22,6 +24,8 @@ const BASE_URL = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/
 
 /** 示例 id 表：地址末段命中其中之一即视为分享的模板，见 ./sample-url.js */
 const SAMPLE_IDS = [...SAMPLES, ...CHART_SAMPLES].map(sample => sample.id)
+const sampleMatcher = createSampleMatcher([...SAMPLES, ...CHART_SAMPLES])
+let disposeSampleTip = null
 /** 分享地址的宿主基址：dev 为 /，Pages 为 /worm-print-platform/canvas/vue2/ */
 const SAMPLE_BASE = import.meta.env.BASE_URL
 pinDocumentBase(SAMPLE_BASE)
@@ -108,6 +112,7 @@ export default {
       // 示例库弹窗
       galleryVisible: false,
       activeGroup: '全部',
+      searchQuery: '',
       selectedId: '',
       // 自定义字段与数据弹窗
       customDialogVisible: false,
@@ -157,12 +162,14 @@ export default {
       return this.batchEnabled ? this.batchDataList : this.activeData
     },
     visibleSamples() {
-      return this.activeGroup === '全部'
-        ? this.samples
-        : this.samples.filter(s => s.group === this.activeGroup)
+      return sampleMatcher.filter(this.searchQuery, this.activeGroup)
     },
   },
   watch: {
+    // 过滤后选中项可能已不在结果中，收敛到首条，避免「使用该模板」作用于隐藏项
+    visibleSamples(list) {
+      if (!list.some(s => s.id === this.selectedId)) this.selectedId = list.length ? list[0].id : ''
+    },
     // 地址同步：切换示例后把 id 写回路径，复制地址即可直达该模板
     currentSample(sample) {
       if (sample) syncSampleUrl(SAMPLE_BASE, sample.id)
@@ -179,9 +186,12 @@ export default {
     },
     // 每次打开示例库：默认选中当前示例（或第一个），避免「确定」按钮空态
     galleryVisible(open) {
+      if (disposeSampleTip) { disposeSampleTip(); disposeSampleTip = null }
       if (!open) return
       this.activeGroup = '全部'
+      this.searchQuery = ''
       this.selectedId = (this.currentSample && this.currentSample.id) || SAMPLES[0].id
+      this.$nextTick(() => { disposeSampleTip = initSampleTip(this.$refs.galleryMask) })
     },
     customDialogVisible(open) {
       if (!open) return
@@ -807,12 +817,24 @@ export default {
     </div>
 
     <!-- 示例模板库：点击「加载示例」唤出，选中后覆盖当前画布 -->
-    <div v-if="galleryVisible" class="gallery-mask" @click.self="galleryVisible = false">
+    <div v-if="galleryVisible" ref="galleryMask" class="gallery-mask" @click.self="galleryVisible = false">
       <div class="gallery-panel">
         <div class="gallery-head">
           <span class="gallery-title">选择示例模板</span>
           <span class="gallery-subtitle">{{ samples.length }} 个示例 · 全部使用静态数据</span>
           <button type="button" class="gallery-close" @click="galleryVisible = false">×</button>
+        </div>
+
+        <div class="gallery-search">
+          <input
+            v-model="searchQuery"
+            class="gallery-search-input"
+            type="text"
+            placeholder="搜索名称或简介（支持拼音）"
+            aria-label="搜索示例"
+          />
+          <button v-if="searchQuery" type="button" class="gallery-search-clear" title="清空" @click="searchQuery = ''">×</button>
+          <span class="gallery-search-count">{{ searchQuery ? `命中 ${visibleSamples.length} 项` : `共 ${visibleSamples.length} 项` }}</span>
         </div>
 
         <div class="gallery-tabs">
@@ -833,6 +855,7 @@ export default {
             v-for="s in visibleSamples"
             :key="s.id"
             class="sample-card"
+            :data-tip="s.desc"
             :class="{ selected: selectedId === s.id, current: s.id === (currentSample && currentSample.id) }"
             @click="selectedId = s.id"
             @dblclick="confirmGallery"
@@ -848,6 +871,7 @@ export default {
               <div class="sample-desc">{{ s.desc }}</div>
             </div>
           </div>
+          <div v-if="!visibleSamples.length" class="gallery-empty">没有匹配的示例，换个关键词试试</div>
         </div>
 
         <div class="gallery-foot">

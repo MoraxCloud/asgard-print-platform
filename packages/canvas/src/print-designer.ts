@@ -59,6 +59,9 @@ import type { CanvasUI } from './shell/canvas'
 import { renderFormatBar } from './shell/format-bar'
 import { syncScopeCompactFlags } from './shell/scope-stage'
 import { scopeAddRejectionReason, cellLayoutRejectionReason, scopeActionRejectionReason } from './shell/scope-reasons'
+import type { ReasonMessage } from './shell/scope-reasons'
+import type { ScopeAddRejection } from './core/store'
+import type { ContainerHost } from '@worm-print-platform/core'
 import { hydrateCodes } from './shell/code'
 import { renderLeftPanel, renderPageTabs, renderStatusBar, elementTypeLabel } from './shell/panels'
 import { renderPropertyPanel } from './shell/property-panel'
@@ -944,8 +947,7 @@ export class PrintDesignerElement extends HTMLElement {
     if (path.startsWith('options.')) {
       // 下标形（表格单元格）与 Vue 3 轨的 setBindingValue 同路：直接改节点后记历史
       if (path.includes('[')) {
-        const el = this.store.elements.find(e => e.id === target.elementId)
-        if (el) writeBindingValue(this.store, el, path, value)
+        if (targetEl) writeBindingValue(this.store, targetEl, path, value)
         return
       }
       const patch: Record<string, unknown> = { [path.slice('options.'.length)]: value || undefined }
@@ -1059,9 +1061,11 @@ export class PrintDesignerElement extends HTMLElement {
    * 画布双击单元格：含嵌套子元素时进入该格的就地编辑作用域（格内子元素可选择、拖动、缩放、下钻）；
    * 普通单元格（无嵌套子元素）没有可就地编辑的对象，顶层表格保持「双击编辑该格表达式」的旧语义。
    */
-  private enterTableCellScope(arg: { elementId: string; r: number; c: number; cellId?: string }) {
-    const hit = collectNestedElements({ elements: this.store.elements as RuntimeElement[] })
-      .find(item => item.element.id === arg.elementId)
+  private enterTableCellScope(arg: { elementId: string; r: number; c: number; cellId?: string; path?: ElementPath }) {
+    const all = collectNestedElements({ elements: this.store.elements as RuntimeElement[] })
+    const hit = arg.path
+      ? all.find(item => item.element.id === arg.elementId && elementPathKey(item.path) === elementPathKey(arg.path!))
+      : all.find(item => item.element.id === arg.elementId)
     if (!hit) return
     if (hit.element.options.locked) {
       this.store.selectOne(hit.element.id)
@@ -1075,10 +1079,11 @@ export class PrintDesignerElement extends HTMLElement {
     const plain = cell.merged === true || !Array.isArray(cell.children) || cell.children.length === 0
     if (plain) {
       this.dispatchCellDblclick(arg)
-      // 普通单元格：格内没有子元素可编辑，表达式编辑器才是双击的语义。
-      // 嵌套表格的表达式回写目前只认顶层 id，保留作用域入口，避免双击成为死路。
+      // 普通单元格：格内没有子元素可编辑，表达式编辑器才是双击的语义（嵌套表格按嵌套路径写回）。
       if (hit.path.steps.length === 0) { this.dblEditCell(arg); return }
       if (cell.merged === true) return
+      this.dblEditCellAtPath(hit.path, arg)
+      return
     }
     this.enterTableCellScopeAtPath({
       rootId: hit.path.rootId,
@@ -1105,13 +1110,19 @@ export class PrintDesignerElement extends HTMLElement {
       r: target.row,
       c: target.column,
       cellId: typeof target.cell.id === 'string' ? target.cell.id : undefined,
+      ...(path.steps.length > 1
+        ? { path: { rootId: path.rootId, steps: path.steps.slice(0, -1) } }
+        : {}),
     })
     this.openDrillPath(path)
   }
 
-  private dispatchCellDblclick(arg: { elementId: string; r: number; c: number; cellId?: string }) {
+  private dispatchCellDblclick(arg: { elementId: string; r: number; c: number; cellId?: string; path?: ElementPath }) {
     this.dispatchEvent(new CustomEvent(PRINT_DESIGNER_EVENT.dblclickCell, {
-      detail: { elementId: arg.elementId, r: arg.r, c: arg.c, cellId: arg.cellId },
+      detail: {
+        elementId: arg.elementId, r: arg.r, c: arg.c, cellId: arg.cellId,
+        ...(arg.path && arg.path.steps.length > 0 ? { path: arg.path } : {}),
+      },
       bubbles: true, composed: true,
     }))
   }
@@ -1132,6 +1143,27 @@ export class PrintDesignerElement extends HTMLElement {
       elementId: el.id,
       targetPath: `options.tableRows[${main.r}].cells[${main.c}].formatter`,
       value: cell.formatter ?? '',
+    })
+  }
+
+  /** 嵌套表格单元格双击：表达式写回携带嵌套 ElementPath，不触碰顶层表格 */
+  private dblEditCellAtPath(path: ElementPath, arg: { elementId: string; r: number; c: number }) {
+    const resolved = this.store.resolvePath(path)
+    if (!resolved || resolved.element.printElementType?.type !== 'table' || resolved.element.options.locked) return
+    const rows = resolved.element.options.tableRows ?? []
+    const main = findMainCell(rows, arg.r, arg.c)
+    const cell = rows[main.r]?.cells[main.c]
+    if (!cell) return
+    this.store.setNestedSelection({
+      rootId: path.rootId,
+      steps: [...path.steps, { relation: 'cell', row: main.r, column: main.c }],
+    })
+    this.state.propTab = 'element'
+    this.openExpression({
+      elementId: resolved.element.id,
+      targetPath: `options.tableRows[${main.r}].cells[${main.c}].formatter`,
+      value: cell.formatter ?? '',
+      writePath: path,
     })
   }
 
@@ -1720,12 +1752,12 @@ export class PrintDesignerElement extends HTMLElement {
         break
       }
       case 'table-cell-mousedown': {
-        if (this.drillPath) break
-        const a = arg as { elementId: string; r: number; c: number; cellId?: string; event: MouseEvent }
+        const a = arg as { elementId: string; r: number; c: number; cellId?: string; event: MouseEvent; path?: ElementPath }
+        if (this.drillPath && (!a.path || a.path.steps.length === 0)) break
         if (this.isDoubleTap(`cell:${a.elementId}:${a.r}:${a.c}`, a.event)) {
           // 未选中表格时第一击走的是元素 mousedown：消费掉元素键，避免同一次双击重复派发 dblclick-element
           this.taps.delete(`el:${a.elementId}`)
-          this.enterTableCellScope({ elementId: a.elementId, r: a.r, c: a.c, cellId: a.cellId })
+          this.enterTableCellScope({ elementId: a.elementId, r: a.r, c: a.c, cellId: a.cellId, path: a.path })
         }
         break
       }
@@ -1746,10 +1778,20 @@ export class PrintDesignerElement extends HTMLElement {
           detail: id, bubbles: true, composed: true,
         })); break
       }
+      case 'preview-instance-select': {
+        this.store.setActivePreviewBlockKey((arg as { key: string }).key)
+        break
+      }
       case 'table-cell-dblclick': {
         if (inScope) break
-        const a = arg as { elementId: string; r: number; c: number; cellId?: string }
-        this.dblEditCell(a)
+        const a = arg as { elementId: string; r: number; c: number; cellId?: string; path?: ElementPath }
+        const raw = a.path ?? (this.store.nestedSelection && this.store.nestedSelection.steps.length > 0
+          ? this.store.nestedSelection : undefined)
+        const steps = raw ? [...raw.steps] : []
+        while (steps.length > 0 && steps[steps.length - 1]!.relation === 'cell') steps.pop()
+        const nested = raw && steps.length > 0 ? { rootId: raw.rootId, steps } : undefined
+        if (nested) this.dblEditCellAtPath(nested, a)
+        else this.dblEditCell(a)
         // 与 dblclick-element 对称的宿主事件：detail 为对象，属性台单元格入口触发
         this.dispatchCellDblclick(a); break
       }
@@ -1902,7 +1944,7 @@ export class PrintDesignerElement extends HTMLElement {
         if (!a.path || !a.type) break
         const result = s.addContentToScope(a.path, a.type, { select: false })
         if (!result.ok) {
-          const msg = scopeAddRejectionReason(result.rejection, s.scopeHostType(a.path))
+          const msg = this.scopeAddReason(result.rejection, s.scopeHostType(a.path))
           this.showScopeNotice(this.scopeMessage(msg.key, msg.params))
           break
         }
@@ -2026,10 +2068,20 @@ export class PrintDesignerElement extends HTMLElement {
       }
       if (type) {
         if (this.store.addNestedElement(nestedPath, { type, dropPoint: point, localDropPoint, insertIndex })) return
+        if (this.store.lastAddRejection) {
+          const msg = this.scopeAddReason(this.store.lastAddRejection, this.store.lastAddRejectionHost)
+          this.showScopeNotice(this.scopeMessage(msg.key, msg.params))
+          return
+        }
       } else if (fieldKey) {
         const field = this.store.fields.find(f => f.fieldKey === fieldKey)
         const asLabel = ev.ctrlKey || ev.metaKey || (ev as DragEvent & { labelIntent?: boolean }).labelIntent === true
         if (field && this.store.addNestedElement(nestedPath, { field, asLabel, dropPoint: point, localDropPoint, insertIndex })) return
+        if (this.store.lastAddRejection) {
+          const msg = this.scopeAddReason(this.store.lastAddRejection, this.store.lastAddRejectionHost)
+          this.showScopeNotice(this.scopeMessage(msg.key, msg.params))
+          return
+        }
       }
     }
     if (type) {
@@ -2191,6 +2243,13 @@ export class PrintDesignerElement extends HTMLElement {
     node.querySelectorAll(':scope > .drop-insert-line').forEach(line => line.remove())
   }
 
+  /** 嵌套表格拒绝原因 → 已有 i18n 文案（不新增硬编码提示） */
+  private scopeAddReason(rejection: ScopeAddRejection, host: ContainerHost | null): ReasonMessage {
+    if (rejection === 'table-in-table-ancestor') return { key: 'nested-table.in-table-ancestor' }
+    if (rejection === 'table-in-zone') return { key: 'nested-table.in-zone' }
+    return scopeAddRejectionReason(rejection, host)
+  }
+
   private scopeMessage(key: string, params?: Record<string, string | number>): string {
     return createTranslator(this.lang, this._messages)(key, params)
   }
@@ -2228,7 +2287,7 @@ export class PrintDesignerElement extends HTMLElement {
     const s = this.store
     const result = s.addContentToScope(scope, type, opts)
     if (!result.ok) {
-      const msg = scopeAddRejectionReason(result.rejection, s.scopeHostType(scope))
+      const msg = this.scopeAddReason(result.rejection, s.scopeHostType(scope))
       this.showScopeNotice(this.scopeMessage(msg.key, msg.params))
       return false
     }
@@ -2864,7 +2923,7 @@ export class PrintDesignerElement extends HTMLElement {
     ev.stopPropagation()
     const s = this.store
     const resolved = s.resolvePath(arg.path)
-    if (!resolved || resolved.element.options.locked) return
+    if (!resolved || resolved.element.options.locked || resolved.element.printElementType?.type === 'table') return
     if (this.drillPath && !isDirectChildElementPath(this.drillPath, arg.path)) return
     const canvasScale = (s.scale || 100) / 100
     const pxPerMm = this.drillPath ? this.effectivePxPerMm() : (canvasScale || 1) * mmToPx(1)

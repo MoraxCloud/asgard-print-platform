@@ -3,13 +3,13 @@ import { copyFileSync, existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-// 示例库同源：以 apps/vue3 的 templates.js 为唯一源，覆盖其余三宿主的同名文件。
+// 示例库与搜索逻辑同源：以 apps/vue3 的 src/ 下同名模块为唯一源，覆盖其余三宿主。
 // vue3 额外安装的图表插件示例在 templates-chart.js，仅 vue3 使用，不在同步范围。
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(HERE, '..')
 const SOURCE_APP = 'apps/vue3'
 const TARGET_APPS = ['apps/vue2', 'apps/react', 'apps/jquery']
-const RELS = ['src/templates.js', 'src/sample-url.js']
+const RELS = ['src/templates.js', 'src/sample-url.js', 'src/sample-search.js', 'src/sample-tip.js']
 
 for (const rel of RELS) {
   const src = join(ROOT, SOURCE_APP, rel)

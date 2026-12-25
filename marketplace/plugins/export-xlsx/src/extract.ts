@@ -157,6 +157,32 @@ function extractTableRows(el: PrintTemplateElement, parseNumbers: boolean): Xlsx
   return out
 }
 
+interface BoundDivItem {
+  elements?: PrintTemplateElement[]
+  isPlaceholder?: boolean
+  index?: number
+}
+
+interface BoundDivRow {
+  top?: number
+  items?: Array<BoundDivItem & { left?: number }>
+}
+
+/** 以容器视觉行几何作为循环项的逻辑坐标，保证多实例顺序稳定且不与顶层块重叠 */
+function resolveDivItemOffsets(o: Record<string, unknown>): Map<number, { top: number; left: number }> {
+  const offsets = new Map<number, { top: number; left: number }>()
+  const rows = Array.isArray(o._divRows) ? (o._divRows as BoundDivRow[]) : undefined
+  if (rows) {
+    for (const row of rows) {
+      for (const item of row.items ?? []) {
+        if (item.index === undefined) continue
+        offsets.set(item.index, { top: Number(row.top ?? 0), left: Number(item.left ?? 0) })
+      }
+    }
+  }
+  return offsets
+}
+
 function collectElementsRecursive(
   elements: readonly PrintTemplateElement[] | undefined,
   offsetTop: number,
@@ -189,9 +215,32 @@ function collectElementsRecursive(
       continue
     }
 
-    // 兼容容器类元素（如 cell / loop / container）嵌套 children
-    const children = (el as unknown as { children?: PrintTemplateElement[] }).children
-      ?? (Array.isArray(o.children) ? (o.children as PrintTemplateElement[]) : undefined)
+    // 布局容器循环绑定产物：逐项递归 bound elements，避免重复遍历未绑定的 options.children
+    if (type === 'div' && Array.isArray(o._divItems)) {
+      const items = o._divItems as BoundDivItem[]
+      const offsets = resolveDivItemOffsets(o)
+      items.forEach((item, position) => {
+        if (item.isPlaceholder || !Array.isArray(item.elements)) return
+        const index = item.index ?? position
+        const pos = offsets.get(index) ?? { top: position * 1000, left: 0 }
+        collectElementsRecursive(
+          item.elements,
+          top + pos.top,
+          left + pos.left,
+          targetBlocks,
+          targetTexts,
+          targetTables,
+          options,
+        )
+      })
+      continue
+    }
+
+    // 兼容容器类元素（如 cell / loop / container）嵌套 children；cell 优先取绑定产物 _cellChildren
+    const children = type === 'cell' && Array.isArray(o._cellChildren)
+      ? (o._cellChildren as PrintTemplateElement[])
+      : ((el as unknown as { children?: PrintTemplateElement[] }).children
+        ?? (Array.isArray(o.children) ? (o.children as PrintTemplateElement[]) : undefined))
     if (Array.isArray(children) && children.length > 0) {
       collectElementsRecursive(children, top, left, targetBlocks, targetTexts, targetTables, options)
       continue

@@ -4,6 +4,8 @@
 // 矩阵/边框/合并等操作一律走 @worm-print-platform/core/designer 纯函数，
 // 历史与重绘统一经 store.updateElement 收口（Vue 3 轨 侧靠 Vue 响应式，这里必须显式 emit）。
 import { tr, trG } from './controls.js'
+import { collectNestedElements, resolveDivPaginationMode } from '@worm-print-platform/core'
+import type { ElementPath } from '@worm-print-platform/core'
 import type {
   BorderPreset, ElementOptions, RuntimeElement, TableCell, TableCellBorder,
   TableCellType, TextAlign, TextFit, TableRow, TableRowType,
@@ -74,6 +76,43 @@ function selectRowPlain(label: string, value: string, options: { value: string; 
 
 const hint = (text: string): El => h('p', { class: 'pd-hint', text })
 
+/** 从选区或对象身份反查嵌套表格 ElementPath；顶层表格返回 null */
+export function nestedTablePath(store: DesignerStore, el: RuntimeElement): ElementPath | null {
+  const sel = store.nestedSelection
+  if (sel && sel.steps.length > 0) {
+    const steps = [...sel.steps]
+    while (steps.length > 0 && steps[steps.length - 1]!.relation === 'cell') steps.pop()
+    const path: ElementPath = { rootId: sel.rootId, steps }
+    if (steps.length > 0 && store.resolvePath(path)?.element === el) return path
+  }
+  const found = collectNestedElements({ elements: store.elements as RuntimeElement[] })
+    .find(item => item.element === el)
+  return found?.path ?? null
+}
+
+/** 表格属性写回：嵌套表格经 ElementPath 原位写回并记历史，顶层表格保持 updateElement */
+export function commitTableOptions(
+  ctx: ShellCtx, el: RuntimeElement, patch: Partial<ElementOptions>, record = true,
+): boolean {
+  const s = ctx.store
+  const path = nestedTablePath(s, el)
+  if (!path) { s.updateElement(el.id, patch, record); return false }
+  return s.updateElementAtPath(path, patch, record, true)
+}
+
+/** 嵌套表格处于原子场景时的 i18n 提示（固定/非顶层容器，或普通非网格表格关闭分页） */
+function nestedTableAtomicHint(ctx: ShellCtx, el: RuntimeElement): El | '' {
+  const path = nestedTablePath(ctx.store, el)
+  if (!path || path.steps.length === 0) return ''
+  const parent = ctx.store.resolvePath({ rootId: path.rootId, steps: path.steps.slice(0, -1) })?.element
+  const topLevelDynamic = path.steps.length === 1
+    && parent?.printElementType?.type === 'div'
+    && resolveDivPaginationMode(parent.options.paginationMode) === 'dynamic'
+  const isGrid = (el.options.tableRows ?? []).some(row => row.type === 'grid')
+  const atomicByTable = !isGrid && (el.options.tablePagination as { enabled?: boolean } | undefined)?.enabled === false
+  return !topLevelDynamic || atomicByTable ? hint(tr(ctx, 'nested-table.atomic-hint')) : ''
+}
+
 /** 下拉项声明：语言包 key 在渲染时才解析，避免模块加载时冻结为单一语言 */
 interface KeyedOption {
   value: string
@@ -135,7 +174,7 @@ export function tableRowGroup(ctx: ShellCtx, el: RuntimeElement): El {
   const row = sel ? rows[sel.r1] : undefined
   if (!sel || !row) return group(ctx, 'table-row', tr(ctx, 'tableProps.k344'), 'Grid', [])
 
-  const commit = (patch: Partial<ElementOptions>) => s.updateElement(el.id, patch)
+  const commit = (patch: Partial<ElementOptions>) => commitTableOptions(ctx, el, patch)
   const multi = sel.r1 !== sel.r2
   const selected = rows.slice(sel.r1, sel.r2 + 1)
   const sameType = selected.length > 0 && selected.every(r => r.type === selected[0]!.type)
@@ -209,7 +248,7 @@ export function tableRowGroup(ctx: ShellCtx, el: RuntimeElement): El {
     // 与表格菜单 executeMatrix 同口径：先记历史再写真实行，undo 才能回到改前快照
     s.recordHistory()
     syncGridRows({ ...el.options, tableRows: draft })
-    s.updateElement(el.id, { tableRows: draft }, false)
+    commitTableOptions(ctx, el, { tableRows: draft }, false)
   }
 
   return group(ctx, 'table-row', tr(ctx, 'tableProps.k345'), 'Grid', [
@@ -256,7 +295,7 @@ function gridFields(ctx: ShellCtx, el: RuntimeElement): El[] {
     if (gridReplacesContent(next) && !window.confirm(tr(ctx, 'grid.replace'))) { ctx.repaint(); return }
     syncGridRows(next)
     if (count !== undefined) ctx.store.tableSelection = null
-    ctx.store.updateElement(el.id, { ...patch, tableRows })
+    commitTableOptions(ctx, el, { ...patch, tableRows })
   }
   const number = (key: string, value: number, min: number, max: number, onCommit: (v: number) => void) =>
     h('div', { class: 'pd-field' }, [
@@ -288,7 +327,7 @@ function gridFields(ctx: ShellCtx, el: RuntimeElement): El[] {
 export function tableSettingsGroup(ctx: ShellCtx, el: RuntimeElement): El {
   const s = ctx.store
   const o = el.options
-  const commit = (patch: Partial<ElementOptions>) => s.updateElement(el.id, patch)
+  const commit = (patch: Partial<ElementOptions>) => commitTableOptions(ctx, el, patch)
   const widths = o.tableColWidths ?? []
   /** 页面打印范围宽度（mm）：与 shell/table.ts 的列宽拖拽同一上限口径 */
   const maxTableWidth = s.paperSize.width - s.templateData.margins.left - s.templateData.margins.right
@@ -357,16 +396,18 @@ export function tableSettingsGroup(ctx: ShellCtx, el: RuntimeElement): El {
           }),
         ])),
       ]),
+      // 网格表格不渲染分页配置分组，原子提示挂到表格设置分组
+      (o.tableRows ?? []).some(row => row.type === 'grid')
+        ? nestedTableAtomicHint(ctx, el) : '',
     ]),
   ])
 }
 
 /** 分页配置：表格元素只有「启用分页」，非表格元素为「参与分页 / 与下元素同页」 */
 export function paginationGroup(ctx: ShellCtx, el: RuntimeElement): El {
-  const s = ctx.store
   const o = el.options
   const isTable = el.printElementType.type === 'table'
-  const patch = (p: Partial<ElementOptions>) => s.updateElement(el.id, p)
+  const patch = (p: Partial<ElementOptions>) => commitTableOptions(ctx, el, p)
   const items: El[] = []
   if (isTable) {
     items.push(gateItem(ctx, 'pg-enabled', switchRow(tr(ctx, 'tableProps.k362'), o.tablePagination?.enabled ?? true,
@@ -379,7 +420,8 @@ export function paginationGroup(ctx: ShellCtx, el: RuntimeElement): El {
     items.push(gateItem(ctx, 'pg-keep-with-next', switchRow(tr(ctx, 'tableProps.k364'), keepWithNext,
       v => patch({ pagination: { pageable, keepWithNext: v } }))))
   }
-  return group(ctx, 'pagination', tr(ctx, 'tableProps.k365'), 'Document', [pdForm(items)], false)
+  const atomicHint = isTable ? nestedTableAtomicHint(ctx, el) : ''
+  return group(ctx, 'pagination', tr(ctx, 'tableProps.k365'), 'Document', [pdForm(items), atomicHint], false)
 }
 
 /** 单元格台的本选区草稿（Common 每次重绘重建 DOM，只能按 store 存）：
@@ -438,7 +480,7 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
     s.recordHistory()
     writableCells().forEach(fn)
     if (isMulti && patch) rememberDraft({ values: { ...groupDraft.values, ...patch } })
-    s.updateElement(el.id, { tableRows: rows }, false)
+    commitTableOptions(ctx, el, { tableRows: rows }, false)
   }
   /** 单键批写：多选下同时更新草稿，避免写完整组控件弹回「多选」 */
   const writeField = (key: keyof TableCell, value: unknown) => {
@@ -711,7 +753,13 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
           placeholder: isMulti ? tr(ctx, 'tableProps.k410') : tr(ctx, 'tableProps.k411'),
           onChange: (ev: Event) => writeField('formatter', (ev.target as HTMLInputElement).value || undefined),
           // 表达式编辑器入口在壳层（对照 Vue 3 轨 的 onDblClickCell → table-cell-dblclick）
-          onDblclick: () => ctx.fire('table-cell-dblclick', { elementId: el.id, r: main.r, c: main.c, cellId: cell0.id }),
+          onDblclick: () => {
+            const path = nestedTablePath(ctx.store, el)
+            ctx.fire('table-cell-dblclick', {
+              elementId: el.id, r: main.r, c: main.c, cellId: cell0.id,
+              ...(path ? { path } : {}),
+            })
+          },
         }),
       ]),
 
@@ -787,7 +835,7 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
         onClick: () => {
           s.recordHistory()
           applyBorderPreset(rows, sel, draft.style === 'none' ? 'none' : p, currentBorder())
-          s.updateElement(el.id, { tableRows: rows }, false)
+          commitTableOptions(ctx, el, { tableRows: rows }, false)
         },
       }))),
       h('div', { class: 'pd-checkbox-group' }, BORDER_EDGES.map(edge => h('label', { class: 'pd-checkbox' }, [
@@ -831,11 +879,11 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
           h('button', {
             type: 'button', class: 'pd-button small', text: tr(ctx, 'tableProps.k446'),
             disabled: !!mergeReason || hasNestedChildren, title: mergeReason || '',
-            onClick: () => { s.recordHistory(); mergeCells(rows, sel); s.resetSelection(); s.updateElement(el.id, { tableRows: rows }, false) },
+            onClick: () => { s.recordHistory(); mergeCells(rows, sel); s.resetSelection(); commitTableOptions(ctx, el, { tableRows: rows }, false) },
           }),
           h('button', {
             type: 'button', class: 'pd-button small', text: tr(ctx, 'tableProps.k447'), disabled: !canSplit || hasNestedChildren,
-            onClick: () => { s.recordHistory(); splitCells(rows, sel); s.resetSelection(); s.updateElement(el.id, { tableRows: rows }, false) },
+            onClick: () => { s.recordHistory(); splitCells(rows, sel); s.resetSelection(); commitTableOptions(ctx, el, { tableRows: rows }, false) },
           }),
         ]),
         h('div', { class: 'merge-card-divider' }),

@@ -595,13 +595,31 @@ print-designer {
 }
 .gallery-panel {
   width: min(920px, 94vw);
-  max-height: 88vh;
+  height: min(88vh, 760px);
   display: flex;
   flex-direction: column;
   background: #ffffff;
   border-radius: 8px;
   box-shadow: 0 26px 60px rgba(23, 32, 60, 0.28);
   overflow: hidden;
+}
+.gallery-tip-float {
+  position: fixed;
+  z-index: 10001;
+  max-width: 320px;
+  padding: 8px 10px;
+  border: 1px solid #d9dde6;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(23, 32, 60, 0.18);
+  font-size: 12px;
+  line-height: 1.6;
+  color: #2a2e37;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+.gallery-tip-float[hidden] {
+  display: none;
 }
 .gallery-head {
   display: flex;
@@ -634,6 +652,54 @@ print-designer {
 .gallery-close:hover {
   background: #f2f4f8;
   color: #2a2e37;
+}
+.gallery-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 0;
+}
+.gallery-search-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 12px;
+  border: 1px solid #d9dde6;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #2a2e37;
+  font-size: 13px;
+  outline: none;
+}
+.gallery-search-input:focus {
+  border-color: #165dff;
+  box-shadow: 0 0 0 2px rgba(22, 93, 255, 0.12);
+}
+.gallery-search-input::placeholder {
+  color: #98a0b0;
+}
+.gallery-search-clear {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #8b909c;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.gallery-search-clear:hover {
+  background: #f2f4f8;
+  color: #2a2e37;
+}
+.gallery-search-clear[hidden] {
+  display: none;
+}
+.gallery-search-count {
+  flex: none;
+  font-size: 12px;
+  color: #8b909c;
 }
 .gallery-tabs {
   display: flex;
@@ -674,9 +740,19 @@ print-designer {
   gap: 12px;
   padding: 14px 16px;
 }
+.gallery-empty {
+  grid-column: 1 / -1;
+  padding: 40px 0;
+  text-align: center;
+  font-size: 13px;
+  color: #8b909c;
+}
 .sample-card {
   display: flex;
   gap: 10px;
+  height: 128px;
+  box-sizing: border-box;
+  overflow: hidden;
   padding: 10px;
   border: 1px solid #e3e7ef;
   border-radius: 6px;
@@ -725,6 +801,10 @@ print-designer {
   font-size: 12px;
   line-height: 1.5;
   color: #5a667f;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .gallery-foot {
   display: flex;

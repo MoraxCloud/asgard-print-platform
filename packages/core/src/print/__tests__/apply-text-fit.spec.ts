@@ -1,6 +1,8 @@
 // 自动缩小结果回写：元素 _fitFontSize / 单元格 fittedFontSize 的落点与最终 HTML 表现
 import { describe, it, expect } from 'vitest'
 import { applyTextFitSizes } from '../apply-text-fit.js'
+import { cellFitKey } from '../../render/text-fit.js'
+import { createNestedTableBlockKey, createRuntimeBlockRegistry, registerRuntimeBlock } from '../../render/block-registry.js'
 import { prepareDocument } from '../pipeline.js'
 import { createDomHostRuntime } from '../dom-host-runtime.js'
 import { EXECUTOR, createFakeDriverFactory } from './fake-driver.js'
@@ -79,6 +81,35 @@ describe('applyTextFitSizes', () => {
     const el = textEl()
     applyTextFitSizes(template([el]), [])
     expect(el.options._fitFontSize).toBeUndefined()
+  })
+
+  it('带块前缀的单元格键通过 _runtimeBlocks 定位对应循环实例，不污染顶层或另一实例', () => {
+    const top = tableEl([{ type: 'data', height: 8, cells: [{ content: '顶层', merged: false, rowspan: 1, colspan: 1 }] }])
+    const first = tableEl([{ type: 'data', height: 8, cells: [{ content: '实例一', merged: false, rowspan: 1, colspan: 1 }] }])
+    const second = tableEl([{ type: 'data', height: 8, cells: [{ content: '实例二', merged: false, rowspan: 1, colspan: 1 }] }])
+    const doc = template([top])
+    const registry = createRuntimeBlockRegistry()
+    const k1 = createNestedTableBlockKey('div-1/children:tb1', [0], 0)
+    const k2 = createNestedTableBlockKey('div-1/children:tb1', [2], 0)
+    registerRuntimeBlock(registry, {
+      blockKey: k1, elementId: 'tb1', path: 'div-1/children:tb1',
+      templateIndex: 0, loopItemIndexes: [0], kind: 'table',
+    }, first)
+    registerRuntimeBlock(registry, {
+      blockKey: k2, elementId: 'tb1', path: 'div-1/children:tb1',
+      templateIndex: 0, loopItemIndexes: [2], kind: 'table',
+    }, second)
+    Object.defineProperty(doc, '_runtimeBlocks', { value: registry, enumerable: false })
+
+    applyTextFitSizes(doc, [
+      { key: cellFitKey('tb1', 'b', 0, 0, k1), fontSizePt: 6.1 },
+      { key: cellFitKey('tb1', 'b', 0, 0, k2), fontSizePt: 8.2 },
+      { key: 'tb1#b#0:0', fontSizePt: 9.3 },
+    ])
+
+    expect((first.options._renderRows as RenderRow[])[0]!.cells[0]!.fittedFontSize).toBe(6.1)
+    expect((second.options._renderRows as RenderRow[])[0]!.cells[0]!.fittedFontSize).toBe(8.2)
+    expect((top.options._renderRows as RenderRow[])[0]!.cells[0]!.fittedFontSize).toBe(9.3)
   })
 })
 

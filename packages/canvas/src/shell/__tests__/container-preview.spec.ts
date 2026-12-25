@@ -119,4 +119,41 @@ describe('容器循环预览', () => {
     expect(ctx.state.containerPreviewIndex!.get('preview-a')).toBe(1)
     expect(ctx.state.containerPreviewIndex!.get('preview-b')).toBe(0)
   })
+
+  it('循环预览多实例展示嵌套表格并切换数据项，活动实例带模板路径键', () => {
+    const store = new DesignerStore()
+    const div = store.addElement('div' as ElementType, {
+      left: 0, top: 0, width: 160, height: 60, dataSource: '{groups}',
+      children: [{
+        id: 'nested-table', type: 'table' as ElementType,
+        printElementType: { type: 'table', title: '表格' },
+        options: {
+          left: 0, top: 0, width: 70, height: 20,
+          tableColWidths: [40, 30],
+          tableRows: [
+            { id: 'h', type: 'header', height: 6, cells: [{ id: 'h0', formatter: '名称' }, { id: 'h1', formatter: '数量' }] },
+            { id: 'd', type: 'data', height: 6, cells: [{ id: 'd0', formatter: '{title}' }, { id: 'd1', formatter: '{code}' }] },
+          ],
+        },
+      }],
+    })
+    const ctx = ctxOf(store)
+    ctx.host.designData = [{ groups: [
+      { title: '第一组', code: 'A1' },
+      { title: '第二组', code: 'B1' },
+    ] }]
+    const host = document.createElement('div')
+    render(renderDesignElement(ctx, div, false, pathOf(div.id), '0') as any, host)
+    const tables = [...host.querySelectorAll<HTMLElement>('[data-el-id="nested-table"]')]
+    expect(tables).toHaveLength(2)
+    expect(tables[0]!.textContent).toContain('第一组')
+    expect(tables[1]!.textContent).toContain('第二组')
+    expect(tables[0]!.querySelector('[data-element-path-key]')).not.toBeNull()
+    expect(tables[1]!.querySelector('[data-element-path-key]')).toBeNull()
+    // 切换容器预览项仍展示双实例，且按当前预览项绑定对应表格数据
+    ctx.state.containerPreviewIndex = new Map([[div.id, 1]])
+    const host2 = document.createElement('div')
+    render(renderDesignElement(ctx, div, false, pathOf(div.id), '0') as any, host2)
+    expect(host2.querySelectorAll('[data-el-id="nested-table"]')).toHaveLength(2)
+  })
 })
