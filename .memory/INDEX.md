@@ -9,6 +9,12 @@
 
 ## 最近 7 天
 
+### 2026-12-25 13:55 (opencode)
+- 同步 GitHub 上游：`git fetch upstream` 将 `upstream/master` 从 cbda77b 更新到 c168feb（PR #10，b0f50a9「feat: 静默打印客户端支持 duplexMode 请求参数」），合并进 `asgard-master`，合并提交 `6d96a08`「合并 upstream/master 同步上游 2026-12-25 更新（静默打印 duplexMode）」，无冲突；12 文件 +101/-15。
+- 上游改动：core/client 协议导出 `DUPLEX_MODES`/`isDuplexMode` 与 `PrintOptions.duplexMode`；client 的 `parsePrintSubmit`/`parsePrintSubmitHtml` 校验、`buildWebPrintOptions` 与 `printHtmlDocument` 透传、`PrintEngine` 两通道透传；print-demo 插件介绍与 silent-print 文档同步。
+- 验证：`npm run build`；`npm test` 全链（core 162 文件 2184、client 34/280、canvas 112/974、render 21/96 等，tokens 6/chain 12/memory 13）；`npm run test:demos` 23、`npm run verify:i18n`、`npm run test:pagination`（core 267 + render 18）、`npm run test:table-compat`（A1–A7 无 SKIP）、`npm run export:lab`（22/22）全绿；构建产生的 `packages/marketplace/dist` chunk 引用噪音已还原。
+- 尚未推送 origin（按推送授权规则等待用户批准）。
+
 ### 2026-12-25 10:20 (zcode)
 - 同步 GitHub 上游：`git fetch upstream` 后将 `upstream/master`(cbda77b) 合并进 `asgard-master`，合并提交 `846b424`「合并 upstream/master 同步上游 2026-12-25 更新」；上游新增 8 个提交（163 文件 +15566/-1677），含 v1.7.0 发版收尾、布局容器嵌套表格与共享分页能力（块注册表/blockKey、共享可切页块内核、export-xlsx 嵌套表格递归提取）、四宿主示例库搜索与悬停提示、采购收货单示例修复。
 - 合并冲突解决：`.memory/INDEX.md` 时间倒序保留双方条目；删除上游重复的 `sessions/2026-12-16-早期会话.md`，沿用本地 `2026-12-16-区块与导出修复.md` 归档；2026-12-17 两条（嵌套作用域 P1、div/cell 统一布局设计）下沉至 `sessions/2026-12-17-嵌套作用域P1与统一布局设计.md`，INDEX 回到 115 行。
@@ -99,22 +105,9 @@
 - 修复图层面板点击表格单元格无选中效果：`resolveElementPath` 只解析元素节点，改为新增 core `resolveTableCellPath` 解析以 `cell` 结尾的路径；store 接受单元格路径并同步单格 `tableSelection`；渲染层通过 `selectedTableCell` 抑制父表格 `.selected`、行徽标、列宽手柄及图层父行 active，仅高亮目标单元格。
 - 证据：`packages/core/src/designer/element-path.ts:102`、`packages/canvas/src/core/store.ts:342`、`packages/canvas/src/shell/{elements,table,panels}.ts`；core 2022/2022、canvas 774/774、canvas typecheck 与 build 全绿、`npm run test:table-compat` A1–A7 全绿；Chromium 实测 `sampling-form-nested` 的 `category-top-table` 单元格 (1,2)/(1,4) 仅目标 td 2px 蓝框，父表格无 `.selected`/行徽标/列宽手柄，子 `div` 未选中且图层仅单元格行 active。
 
-### 2026-12-18 13:15 (zcode)
-- 同步 GitHub 上游：`git fetch upstream` 后将 `upstream/master`(780fb0c) 合并进 `asgard-master`，合并提交 `60d06db`「合并 upstream/master 同步上游 2026-12-18 更新」，无冲突；上游新增 14 个提交（126 文件 +6085/-2066），含 cell 统一容器/htmlDiv、export-xlsx 插件、二维码外观、div/cell 统一布局设计文档。
-- 补修上游遗漏的 marketplace 测试断言（`marketplace.json` 新增 export-xlsx 后存量 id 断言未同步），提交 `0da194e`。
-- 验证：`npm test` 全量、`npm run test:pagination`（18/18）、`npm run test:table-compat`（A1–A7 全过）、`npm run export:lab`（22/22）全绿；尚未推送 origin。
-
-### 2026-12-18 11:45 (opencode)
-- 容器嵌套优化续：流式容器内顺序拖拽（插入线/容器高亮、不写坐标）、跨容器拖拽移动、工具栏下钻缩放跟随三档下拉、绑定清空按钮、下钻样式全部改为设计令牌；`bindingGroup` 无绑定项时不再出空「内容」分组。
-- 证据：提交 `df8df61`、`4af1e00`；canvas 758/758、core 2021/2021、contract 166/166、table-compat A1–A7、test:pagination 18/18；Orca 内置浏览器实测下钻/作用域高亮/数据组/循环预览（goods[1]）/缩放 176% 与关闭档 100%。`npm test` 仅存量 `test:tokens` 基线漂移失败（`39b3ee6` 已有同样 17 处）。
-
-### 2026-12-18 11:20 (opencode)
-- 容器嵌套与属性操作优化 P1/P2：画布 `div`/`cell` 改为就地层级下钻（单击选当前层、双击下钻、Esc 上行、面包屑、作用域描边/深层淡化、缩放跟随三档配置并恢复）；属性台新增统一容器数据组（作用域/数据源校验/字段示例值/循环预览）与子元素列表（选中/可见性/上下移/移出）；`div` 数据源并入绑定注册表；表格单元格内新建 `div` 限 1 层、存量 2 层契约降 warning；流式容器落点高亮与插入线；store 新增跨容器移动 `moveElementTo` 与 `moveElementToParent`。
-- 证据：提交 `4ba7216`、`24e935f`；core 2021/2021、contract 166/166、canvas 756/756、table-compat A1–A7 全绿；计划 `docs/superpowers/plans/2026-12-18-container-nesting-ux.md`。
-- 待办：flow 容器画布内顺序拖拽、跨容器拖拽落点、Orca 浏览器实机验收。
-
 ## 更早会话
 
+- [2026-12-18 归档](projects/worm-print-platform/sessions/2026-12-18-容器嵌套优化与上游同步.md)：容器嵌套拖拽与属性台优化、上游同步（60d06db）与 marketplace 断言补修（3 条）。
 - [2026-12-17 归档](projects/worm-print-platform/sessions/2026-12-17-嵌套作用域P1与统一布局设计.md)：嵌套作用域 P1 交互收敛、div/cell 统一布局设计文档（2 条）。
 - [2026-12-16 归档](projects/worm-print-platform/sessions/2026-12-16-区块与导出修复.md)：区块小画布与嵌套编辑、静态区块拖动、PDF 导出字体、export-xlsx 接入 demo（6 条）。
 - [2026-12-15 归档](projects/worm-print-platform/sessions/2026-12-15-初始化与嵌套布局修复.md)：初始化代码索引与项目记忆体系、export:lab 全绿、PDF/OFD 字体补齐、嵌套布局修复与采样登记表 PDF 对齐（6 条）。
