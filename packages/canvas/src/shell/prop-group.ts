@@ -1,51 +1,58 @@
 // 属性分组外壳：DOM 对齐 Vue 3 轨的 property/PropertyGroup.vue
-// （.property-group.is-expanded > .group-header > .group-icon/.group-title/.expand-icon + .group-content）。
+// （.property-group.is-expanded > .group-header > .group-icon/.group-title/.collapse-toggle + .group-content）。
 // 单独成文件是为了让表格类分组（shell/table-props.ts）与元素属性分组共用同一展开态口径，
 // 避免 property-panel.ts 与 table-props.ts 互相 import 形成循环依赖。
 import { h } from '../core/h'
+import { iconSvg } from '../core/icons'
 import type { El } from '../core/h'
+import { tr } from './controls.js'
 import type { ShellCtx } from './controls'
-import { gateGroup } from './property-search'
+import {
+  gateGroup, isDefaultHiddenGroupVisible, readGroupExpanded, writeGroupExpanded,
+} from './property-search'
 
 /** Vue 3 轨的 PropertyGroup 只映射这三个图标名，其余（Location/Picture/Postcard/Grid/Menu…）落到默认圆点 */
 const GROUP_ICON: Record<string, string> = {
   Document: '≡', Brush: '◧', Setting: '⚙',
 }
 
-/** 展开态与 Vue 3 轨 共用 localStorage 键（`property-group-<key>`），同一浏览器里两侧偏好互通 */
-function readExpanded(key: string, fallback: boolean): boolean {
-  try {
-    // 显式 window. 前缀：happy-dom 下 localStorage 不挂在 globalThis 上（同 help-modal.ts）
-    const raw = window.localStorage.getItem(`property-group-${key}`)
-    return raw === null ? fallback : raw === 'true'
-  } catch {
-    return fallback
-  }
-}
-
-function writeExpanded(key: string, value: boolean) {
-  try { window.localStorage.setItem(`property-group-${key}`, String(value)) } catch { /* 隐私模式或存储满，忽略 */ }
-}
-
 export function group(
   ctx: ShellCtx, key: string, title: string, icon: string, rows: unknown[], defaultExpanded = true,
-  headerActions: unknown[] = [],
+  headerActions: unknown[] = [], defaultHidden = false,
 ): El {
-  const expanded = readExpanded(key, defaultExpanded)
+  // C 档分组：标题常驻可见，内容默认隐藏；非默认值 / 搜索命中 / 覆盖默认时展开。
+  // 展开态持久化仍按 property-group-<key> 口径，与 defaultExpanded 不冲突。
+  const expanded = defaultHidden
+    ? (readGroupExpanded(key, false) || isDefaultHiddenGroupVisible(ctx, key))
+    : readGroupExpanded(key, defaultExpanded)
+  const toggleTip = tr(ctx, expanded ? 'propertyGroup.collapseTip' : 'propertyGroup.expandTip', { v0: title })
+  const toggle = (): void => {
+    writeGroupExpanded(key, !expanded)
+    ctx.repaint()
+  }
   // Vue 3 轨的分组显隐由 PropertyPanel 的 `v-if="filteredGroups.includes(key)"` 门控，
   // 这里在同一处收口（含搜索门控标记），元素属性与表格分组共用同一口径
-  return gateGroup(ctx, key, h('div', { class: `property-group${expanded ? ' is-expanded' : ''}` }, [
+  return gateGroup(ctx, key, h('div', {
+    class: `property-group${expanded ? ' is-expanded' : ''}`,
+    ...(defaultHidden ? { dataset: { defaultHiddenGroup: key } } : {}),
+  }, [
     h('div', {
       class: 'group-header',
-      onClick: () => {
-        writeExpanded(key, !expanded)
-        ctx.repaint()
-      },
+      onClick: toggle,
     }, [
       h('span', { class: 'group-icon', text: GROUP_ICON[icon] || '•' }),
       h('span', { class: 'group-title', text: title }),
       ...headerActions,
-      h('span', { class: 'expand-icon', text: expanded ? '▾' : '▸' }),
+      // 原生 button：Enter/Space 可达；阻止冒泡避免与分组标题点击重复触发折叠
+      h('button', {
+        type: 'button',
+        class: 'collapse-toggle',
+        'aria-expanded': expanded ? 'true' : 'false',
+        'aria-label': toggleTip,
+        dataset: { tip: toggleTip, test: `group-toggle-${key}` },
+        onClick: (ev: Event) => { ev.stopPropagation(); toggle() },
+        html: iconSvg('ChevronDown', 12, 'chev'),
+      }),
     ]),
     // Vue 3 轨的收起态是 v-show：节点常驻只切 display，隐藏分组的字段仍在 DOM 里可被搜索门控
     h('div', {

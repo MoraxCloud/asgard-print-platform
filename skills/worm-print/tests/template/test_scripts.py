@@ -83,6 +83,39 @@ class ValidateTemplateTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn('pagination.pageable=false', r.stdout)
 
+    def test_v2_data_source_and_flow_list_rules(self):
+        """dataSourceVersion=2：dataSource 必须为 {expr}，flowList 必须显式声明数据源"""
+        base = {
+            'unit': 'mm', 'paperSize': 'A4', 'orientation': 'portrait',
+            'margins': {'top': 10, 'right': 10, 'bottom': 10, 'left': 10},
+            'dataSourceVersion': 2,
+            'elements': [
+                {'id': 'd1', 'type': 'div', 'printElementType': {'type': 'div', 'title': '容器'},
+                 'options': {'left': 0, 'top': 0, 'width': 100, 'height': 20, 'dataSource': 'groups'}},
+                {'id': 'f1', 'type': 'flowList', 'printElementType': {'type': 'flowList', 'title': '流式列表'},
+                 'options': {'left': 0, 'top': 30, 'width': 100, 'height': 20,
+                             'flowColumns': 2, 'formatter': '{drugs.name}'}},
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'bad.template.json')
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(base, f, ensure_ascii=False)
+            r = run('validate_template.py', path)
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertIn('dataSourceVersion=2 要求数据源写为 {expr} 表达式', r.stdout)
+            self.assertIn('dataSourceVersion=2 要求流式列表显式声明 {expr} 数据源', r.stdout)
+
+            fixed = json.loads(json.dumps(base))
+            fixed['elements'][0]['options']['dataSource'] = '{groups}'
+            fixed['elements'][1]['options']['dataSource'] = '{drugs}'
+            ok_path = os.path.join(tmp, 'ok.template.json')
+            with open(ok_path, 'w', encoding='utf-8') as f:
+                json.dump(fixed, f, ensure_ascii=False)
+            r = run('validate_template.py', ok_path)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertNotIn('dataSourceVersion=2', r.stdout)
+
 
 class BuildTemplateTest(unittest.TestCase):
     def test_new_shorthand_options(self):
@@ -110,6 +143,8 @@ class BuildTemplateTest(unittest.TestCase):
             with open(out, encoding='utf-8') as f:
                 tpl = json.load(f)
         image, text, table = tpl['elements']
+        self.assertEqual(tpl['dataSourceVersion'], 2)
+        self.assertEqual(table['options']['dataSource'], '{x}')
         self.assertEqual(image['options']['pagination'], {'pageable': False})
         self.assertTrue(text['options']['fixed'])
         self.assertEqual(text['options']['contentPaddingLeft'], 2)

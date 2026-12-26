@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>属性台重设计 · 与现网同源</title>
+<style>
+/* 令牌原样取自 packages/core/src/styles/theme.css（亮色）*/
+:root{
+  --pd-accent:#165DFF; --pd-accent-2:#3D7BFF;
+  --pd-accent-soft:rgba(22,93,255,.09); --pd-accent-06:rgba(22,93,255,.06);
+  --pd-text:#2a2e37; --pd-text-muted:#8b909c; --pd-text-faint:#b4b9c4; --pd-text-regular:#606266;
+  --pd-border:#d9dde6; --pd-border-soft:#e9ecf2; --pd-border-strong:#ebeef5;
+  --pd-surface:#ffffff; --pd-field-bg:#f4f6fa; --pd-sidebar-hover:#f0f3f9; --pd-input-bg:#ffffff;
+  --pd-bg:#f3f5f9; --pd-canvas-bg:#e6e9f0;
+  --pd-danger:#e53e3e; --pd-danger-bg:#fef2f2; --pd-danger-border:#fecaca;
+  --pd-space-4:4px; --pd-space-6:6px; --pd-space-8:8px; --pd-space-12:12px;
+  --pd-radius-sm:4px; --pd-radius-md:6px; --pd-radius-lg:8px; --pd-radius-inset:7px;
+  --anno:#f97316;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-size:12px;line-height:1.5;color:var(--pd-text);background:var(--pd-bg);padding:26px 28px 56px;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;padding:1px 4px;border-radius:4px;background:var(--pd-field-bg);color:var(--pd-text-regular)}
+
+/* ============ 文档外壳 ============ */
+.doc-head{max-width:1120px;margin:0 auto 20px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
+.doc-head h1{font-size:20px;font-weight:600;letter-spacing:.3px;line-height:1.3}
+.doc-head p{margin-top:5px;font-size:12px;color:var(--pd-text-muted);max-width:760px}
+.anno-toggle{flex:none;height:28px;padding:0 11px;border:1px solid var(--pd-border);border-radius:6px;background:#fff;font-size:11px;color:var(--pd-text-regular);cursor:pointer}
+.anno-toggle:hover{border-color:var(--pd-text-faint)}
+.anno-toggle.on{color:var(--pd-accent);border-color:var(--pd-accent);background:var(--pd-accent-06)}
+.doc-grid{max-width:1120px;margin:0 auto;display:grid;grid-template-columns:304px minmax(0,1fr);gap:26px;align-items:start}
+.specimen-meta{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:11px;color:var(--pd-text-muted)}
+.specimen-meta b{font-weight:600;color:var(--pd-text-regular)}
+.specimen-meta span{display:inline-flex;align-items:center;gap:5px}
+.panel-shell{background:var(--pd-surface);border:1px solid var(--pd-border-soft);border-radius:10px;box-shadow:0 1px 2px rgba(23,32,60,.05),0 14px 34px -20px rgba(23,32,60,.28);overflow:hidden;height:900px;display:flex}
+.panel-shell .property-panel{flex:1;height:100%;border-left:none}
+
+/* ============ 标注层（非产品样式）============ */
+.pin{display:inline-grid;place-items:center;min-width:15px;height:15px;padding:0 3px;border-radius:999px;background:var(--anno);color:#fff;font-size:9.5px;font-weight:800;line-height:1;flex:none;box-shadow:0 0 0 2px #fff;font-family:system-ui,sans-serif}
+body:not(.annotated) .pin{display:none}
+.chip{display:inline-flex;align-items:center;height:16px;padding:0 6px;border-radius:999px;background:var(--pd-accent-soft);color:var(--pd-accent);font-size:10px;font-weight:600;white-space:nowrap}
+.chip.warn{background:rgba(249,115,22,.12);color:#b45309}
+
+/* ============ 属性台：与 packages/core/src/styles/designer.css 同源 ============ */
+.property-panel{width:304px;min-width:304px;background:var(--pd-surface);border-left:1px solid var(--pd-border-soft);display:flex;flex-direction:column;overflow:hidden}
+.prop-head{display:flex;align-items:center;justify-content:space-between;height:42px;padding:0 12px;flex-shrink:0;border-bottom:1px solid var(--pd-border-soft)}
+.prop-title{font-size:12px;font-weight:600;color:var(--pd-text);letter-spacing:1.2px;display:inline-flex;align-items:center;gap:7px;margin:0}
+.prop-title:before{content:"";width:3px;height:12px;border-radius:2px;background:linear-gradient(180deg,var(--pd-accent-2),var(--pd-accent))}
+.collapse-btn{border:none;background:transparent;color:var(--pd-text-muted);font-size:14px;cursor:pointer;width:24px;height:24px;border-radius:5px;transition:all .14s ease}
+.collapse-btn:hover{color:var(--pd-text);background:var(--pd-sidebar-hover)}
+.prop-scope{display:flex;align-items:center;gap:6px;padding:6px 12px;border-bottom:1px solid var(--pd-border-soft);background:var(--pd-accent-soft);font-size:11px;color:var(--pd-text-muted);flex-shrink:0}
+.prop-scope-tag{flex:none;padding:1px 6px;border-radius:999px;background:var(--pd-accent);color:#fff;font-size:10px;line-height:16px}
+.prop-scope-path{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--pd-text)}
+.prop-scope-up{flex:none;width:20px;height:20px;padding:0;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--pd-text-muted);cursor:pointer;line-height:1}
+.prop-scope-up:hover{color:var(--pd-accent);background:var(--pd-accent-soft)}
+.pd-tabs{display:flex;flex-direction:column;min-height:0}
+.prop-tabs{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.pd-tab-bar{display:flex;gap:4px;padding:8px 12px 0;border-bottom:1px solid var(--pd-border-strong);flex-shrink:0}
+.pd-tab{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:26px;padding:3px 8px;border:1px solid var(--pd-border);border-radius:6px;background:var(--pd-field-bg);color:var(--pd-text);cursor:pointer;transition:background .14s ease,border-color .14s ease,color .14s ease}
+.pd-tab:hover{color:var(--pd-text);background:var(--pd-sidebar-hover)}
+.pd-tab.active{color:var(--pd-accent);border-bottom-color:var(--pd-accent);background:transparent;font-weight:600}
+.pd-tab-pane{min-height:0;overflow:auto;padding:8px 12px}
+.prop-tabs .pd-tab-pane{flex:1;min-height:0;overflow-y:auto}
+.property-search{padding:0 0 10px;background:transparent}
+.property-content{padding:0}
+.property-group{border:1px solid var(--pd-border-soft);border-radius:8px;margin-bottom:8px;background:var(--pd-surface);overflow:visible;transition:border-color .14s ease,box-shadow .14s ease}
+.property-group:last-child{margin-bottom:2px}
+.group-header{display:flex;align-items:center;line-height:1;padding:7px 12px;cursor:pointer;user-select:none;background:var(--pd-field-bg);transition:background .14s ease}
+.group-header:hover{background:var(--pd-sidebar-hover)}
+.property-group.is-expanded .group-header{border-bottom:1px solid var(--pd-border-soft)}
+.property-group > .group-header{border-radius:var(--pd-radius-inset)}
+.property-group.is-expanded > .group-header{border-radius:var(--pd-radius-inset) var(--pd-radius-inset) 0 0}
+.property-group.is-expanded > .group-content{border-radius:0 0 var(--pd-radius-inset) var(--pd-radius-inset)}
+.group-icon{margin-right:8px;color:var(--pd-accent)}
+.group-title{flex:1;font-size:12px;font-weight:600;color:var(--pd-text);letter-spacing:.3px}
+/* 折叠图标按钮：右侧可辨认为按钮 + 悬停提示（功能与用法） */
+.collapse-toggle{position:relative;flex:none;width:20px;height:20px;margin-left:4px;padding:0;border:1px solid var(--pd-border);border-radius:5px;background:var(--pd-surface);color:var(--pd-text-muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .14s ease,border-color .14s ease,color .14s ease,box-shadow .14s ease}
+.collapse-toggle:hover,.collapse-toggle:focus-visible{color:var(--pd-accent);border-color:var(--pd-accent);background:var(--pd-accent-soft);outline:none;box-shadow:0 0 0 2px rgba(22,93,255,.12)}
+.collapse-toggle .chev{width:11px;height:11px;transition:transform .15s ease}
+.collapse-toggle[aria-expanded="false"] .chev{transform:rotate(-90deg)}
+.collapse-toggle::after{content:attr(data-tip);position:absolute;top:50%;right:calc(100% + 8px);transform:translateY(-50%);z-index:130;width:max-content;max-width:210px;padding:5px 7px;border-radius:4px;background:#1e2330e6;color:#fff;font-size:11px;font-weight:400;line-height:1.45;letter-spacing:0;text-align:left;white-space:normal;pointer-events:none;opacity:0;visibility:hidden;box-shadow:0 4px 12px rgba(15,23,42,.25);transition:opacity .15s ease}
+.collapse-toggle:hover::after,.collapse-toggle:focus-visible::after{opacity:1;visibility:visible}
+.collapse-toggle::before{content:"";position:absolute;top:50%;right:calc(100% + 3px);transform:translateY(-50%);border:4px solid transparent;border-left-color:#1e2330e6;opacity:0;visibility:hidden;pointer-events:none;z-index:131;transition:opacity .15s ease}
+.collapse-toggle:hover::before,.collapse-toggle:focus-visible::before{opacity:1;visibility:visible}
+.fold-head .collapse-toggle{width:18px;height:18px}
+.group-badge{flex:none;margin-left:6px;font-size:10px;line-height:16px;padding:0 6px;border-radius:999px;background:#fff;border:1px solid var(--pd-border-soft);color:var(--pd-text-muted);font-weight:500;letter-spacing:0}
+.group-header .pin{margin-left:6px}
+.group-help{flex:0 0 auto;width:18px;height:18px;margin-right:6px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--pd-text-muted);font-size:12px;line-height:18px;cursor:pointer}
+.group-help:hover{background:var(--pd-accent-soft);color:var(--pd-accent)}
+.group-content{padding:8px 12px;background:var(--pd-surface)}
+
+/* ---- 表单与控件 ---- */
+.pd-form{display:flex;flex-direction:column;gap:8px}
+.pd-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.pd-label{font-size:11px;color:var(--pd-text-muted);display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:15px}
+.pd-label-t{display:inline-flex;align-items:center;gap:4px;min-width:0}
+.pd-label-t .pin{margin-left:2px}
+.pd-reset-btn{flex:none;width:15px;height:15px;padding:0;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--pd-text-faint);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:color .14s ease,border-color .14s ease,background .14s ease;font-size:11px;line-height:1}
+.pd-reset-btn.is-dirty{color:var(--pd-text-regular)}
+.pd-reset-btn:hover{color:var(--pd-accent);border-color:var(--pd-accent);background:var(--pd-accent-soft)}
+.pd-input,.pd-select{width:100%;height:26px;min-height:26px;padding:3px 6px;border:1px solid var(--pd-border);border-radius:6px;background:var(--pd-input-bg);color:inherit;transition:border-color .14s ease,box-shadow .14s ease;min-width:0}
+.pd-select{padding:0 4px}
+.pd-input:hover,.pd-select:hover{border-color:var(--pd-text-faint)}
+.pd-input:focus,.pd-select:focus{outline:none;border-color:var(--pd-accent);box-shadow:0 0 0 2px rgba(22,93,255,.12)}
+.pd-hint{margin:2px 0 6px;color:var(--pd-text-muted);font-size:11px;line-height:1.45}
+.pd-divider{margin:6px 0;font-size:11px;font-weight:400;color:var(--pd-text-muted)}
+.pd-form > .pd-divider{margin-top:2px;margin-bottom:-2px}
+.pd-stepper{display:flex;align-items:center;width:100%}
+.pd-step-btn{width:26px;height:26px;flex-shrink:0;border:1px solid var(--pd-border);background:var(--pd-field-bg);color:var(--pd-text);font-size:14px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .14s ease,border-color .14s ease}
+.pd-step-btn:hover{background:var(--pd-sidebar-hover);border-color:var(--pd-text-faint)}
+.pd-step-minus{border-radius:6px 0 0 6px;border-right:none}
+.pd-step-plus{border-radius:0 6px 6px 0;border-left:none}
+.pd-step-input.pd-input{border-radius:0;min-width:0;flex:1;text-align:center;padding:3px 2px;-moz-appearance:textfield}
+.pd-step-input.pd-input::-webkit-outer-spin-button,.pd-step-input.pd-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.pd-rotate-row{display:flex;align-items:stretch;width:100%}
+.pd-rotate-btn{width:26px;flex-shrink:0;border:1px solid var(--pd-border);background:var(--pd-field-bg);color:var(--pd-text);font-size:14px;line-height:1;cursor:pointer;transition:background .14s ease,border-color .14s ease}
+.pd-rotate-btn:hover{background:var(--pd-sidebar-hover);border-color:var(--pd-text-faint)}
+.pd-rotate-btn:first-child{border-radius:6px 0 0 6px;border-right:none}
+.pd-rotate-btn:last-child{border-radius:0 6px 6px 0;border-left:none}
+.pd-rotate-stepper{flex:1;min-width:0}
+.pd-rotate-stepper .pd-step-minus,.pd-rotate-stepper .pd-step-plus{display:none}
+.pd-rotate-stepper .pd-step-input.pd-input{border-radius:0}
+.pd-switch{appearance:none;width:32px;height:18px;margin:0;border:1px solid #dcdfe6;border-radius:999px;background:#dcdfe6;position:relative;cursor:pointer;transition:background .2s,border-color .2s;flex:none}
+.pd-switch:checked{background:var(--pd-accent);border-color:var(--pd-accent)}
+.pd-switch:after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .2s}
+.pd-switch:checked:after{transform:translate(14px)}
+.pd-radio-group,.pd-checkbox-group{display:flex;flex-wrap:wrap;gap:6px}
+.pd-radio,.pd-checkbox{display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:0 7px;border:1px solid var(--pd-border);border-radius:6px;background:var(--pd-input-bg);cursor:pointer;transition:border-color .14s ease,background .14s ease,color .14s ease}
+.pd-radio:has(input:checked),.pd-checkbox:has(input:checked){color:var(--pd-accent);border-color:var(--pd-accent);background:var(--pd-accent-06)}
+.pd-radio input,.pd-checkbox input{accent-color:var(--pd-accent);width:12px;height:12px}
+.pd-button{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:26px;padding:3px 8px;border:1px solid var(--pd-border);border-radius:6px;background:var(--pd-field-bg);color:var(--pd-text);cursor:pointer;transition:background .14s ease,border-color .14s ease,color .14s ease}
+.pd-button:hover{background:var(--pd-sidebar-hover);border-color:var(--pd-text-faint)}
+.pd-button.small{min-height:22px;padding:1px 6px;font-size:11px}
+.pd-button.danger{background:#f56c6c;border-color:#f56c6c;color:#fff;width:100%}
+.pd-button.danger:hover{background:#e15c5c;border-color:#e15c5c}
+.pd-button-group{display:inline-flex;gap:4px;flex-wrap:wrap}
+.pd-expression-picker{display:flex;align-items:center;gap:4px;width:100%}
+.pd-expression-picker > .pd-input{flex:1 1 0;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--pd-accent)}
+.pd-expression-picker > .pd-button.small{flex:none}
+.preset-color-trigger{display:flex;align-items:center;width:100%;min-height:26px;padding:1px;border:1px solid var(--pd-border);border-radius:6px;background:var(--pd-surface);cursor:pointer;transition:border-color .14s ease,box-shadow .14s ease}
+.preset-color-trigger:hover{border-color:var(--pd-accent)}
+.preset-color-swatch{width:100%;height:22px;border-radius:4px;background-image:linear-gradient(45deg,#e9ecef 25%,transparent 25%,transparent 75%,#e9ecef 75%,#e9ecef),linear-gradient(45deg,#e9ecef 25%,transparent 25%,transparent 75%,#e9ecef 75%,#e9ecef);background-size:8px 8px;background-position:0 0,4px 4px}
+.position-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.margin-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.border-row{display:flex;gap:10px}
+.border-row .pd-field{flex:1;min-width:0}
+.border-presets{margin:0}
+.advanced-row{display:flex;flex-direction:column;gap:8px}
+.pd-empty{margin:16px 0;color:var(--pd-text-muted);text-align:center}
+.scope-locked{padding:6px 12px;font-size:11px;color:#b45309;background:#fffaf0;border-bottom:1px solid var(--pd-border-soft)}
+
+/* ---- 新整理：B 档行内折叠（与外边距同一分隔行，右侧仅多一个展开图标）与高级三层 ---- */
+.fold-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.fold-head .pd-divider{flex:1;margin:2px 0}
+.fold-head{cursor:pointer;user-select:none}
+.fold-body{margin:2px 0}
+.sub-inline{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--pd-text-muted)}
+.c-fallback{display:none;align-items:center;justify-content:space-between;gap:8px;border:1px dashed var(--pd-border);border-radius:6px;padding:6px 8px;font-size:11px;color:var(--pd-text-muted)}
+.c-fallback.show{display:flex}
+.c-fallback .pd-button.small{flex:none}
+.adv-label{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:600;color:var(--pd-text-muted);letter-spacing:.4px;margin:0 0 2px}
+.adv-layer{display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px dashed var(--pd-border-soft)}
+.adv-layer:first-child{padding-top:0;border-top:none}
+.rule-row{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--pd-border-soft);border-radius:6px;background:#fbfcfe;padding:5px 8px;font-size:11px;color:var(--pd-text-regular)}
+.rule-row b{font-weight:600;color:var(--pd-text)}
+.rule-row .pd-button.small{margin-left:auto;flex:none}
+
+/* ============ 右侧设计说明 ============ */
+.notes{display:flex;flex-direction:column;gap:14px;min-width:0}
+.note-card{background:var(--pd-surface);border:1px solid var(--pd-border-soft);border-radius:10px;padding:14px 16px}
+.note-card h2{font-size:12px;font-weight:600;color:var(--pd-text);letter-spacing:.3px;display:flex;align-items:center;gap:7px;margin-bottom:9px}
+.note-card h2:before{content:"";width:3px;height:11px;border-radius:2px;background:var(--pd-accent)}
+.note-list{display:flex;flex-direction:column;gap:9px}
+.note-item{display:flex;gap:9px;align-items:flex-start;font-size:12px;line-height:1.55}
+.note-item .pin{box-shadow:none;margin-top:1px}
+.note-item b{font-weight:600;color:var(--pd-text)}
+.note-item span{color:var(--pd-text-muted)}
+.note-item p{color:var(--pd-text-muted)}
+.note-item p b{color:var(--pd-text)}
+.dispo{width:100%;border-collapse:collapse;font-size:11.5px}
+.dispo th{text-align:left;font-weight:500;color:var(--pd-text-muted);font-size:10.5px;padding:0 8px 6px 0;border-bottom:1px solid var(--pd-border-soft)}
+.dispo td{padding:7px 8px 7px 0;border-bottom:1px solid var(--pd-border-soft);vertical-align:top;color:var(--pd-text);line-height:1.5}
+.dispo tr:last-child td{border-bottom:none}
+.dispo td:last-child,.dispo th:last-child{text-align:right;padding-right:0}
+.tier{display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:999px;font-size:10px;font-weight:600;white-space:nowrap}
+.tier.a{background:var(--pd-accent-soft);color:var(--pd-accent)}
+.tier.b{background:var(--pd-field-bg);color:var(--pd-text-regular);border:1px solid var(--pd-border-soft)}
+.tier.c{background:rgba(249,115,22,.12);color:#b45309}
+.rules{display:flex;flex-direction:column;gap:8px;font-size:12px;color:var(--pd-text-muted)}
+.rules b{color:var(--pd-text);font-weight:600}
+.kbd-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.kbd-row span{display:inline-flex;align-items:center;height:22px;padding:0 8px;border:1px solid var(--pd-border-soft);border-radius:5px;background:#fbfcfe;color:var(--pd-text-regular);font-size:11px}
+@media (max-width:860px){.doc-grid{grid-template-columns:1fr}.panel-shell{max-width:304px}}
+</style>
+</head>
+<body class="annotated">
+<header class="doc-head">
+  <div>
+    <h1>属性台重设计 · 与现网同源</h1>
+    <p>沿用 <code>&lt;print-designer&gt;</code> 的 <code>.property-panel</code> 骨架、类名与 55 项设计令牌（<code>packages/core/src/styles/theme.css</code>），304px 实宽。可点击折叠分组、切换页签，在搜索框输入关键词体验「搜索命中强制展开」。</p>
+  </div>
+  <button class="anno-toggle on" id="annoBtn" type="button">隐藏标注</button>
+</header>
+
+<main class="doc-grid">
+  <section>
+    <div class="specimen-meta">
+      <b>元素属性 · 页眉内文本元素选中态</b>
+      <span>304px 实宽</span>
+    </div>
+    <div class="panel-shell">
+      <div class="property-panel" id="panel">
+        <div class="prop-head">
+          <span class="prop-title">属性台 <span class="pin">1</span></span>
+          <button class="collapse-btn" type="button" title="收起属性台">»</button>
+        </div>
+        <div class="prop-scope">
+          <span class="prop-scope-tag">作用域</span>
+          <span class="prop-scope-path">页眉 › 标题（salesTitle）</span>
+          <button class="prop-scope-up" type="button" title="返回上一层">↑</button>
+        </div>
+        <div class="pd-tabs prop-tabs">
+          <div class="pd-tab-bar" role="tablist">
+            <button class="pd-tab active" type="button" role="tab" data-tab="element">元素属性</button>
+            <button class="pd-tab" type="button" role="tab" data-tab="page">页面属性</button>
+          </div>
+          <div class="pd-tab-pane" data-pane="element">
+            <div class="property-search">
+              <input class="pd-input" type="search" placeholder="搜索属性..." aria-label="搜索属性" data-search>
+            </div>
+            <div class="property-content" id="elementContent">
+            <div class="property-group is-expanded" data-group="binding" data-default-open="1">
+              <div class="group-header">
+                <span class="group-icon">≡</span>
+                <span class="group-title">内容绑定</span>
+                <span class="group-badge">P0</span>
+                <button class="collapse-toggle" type="button" aria-expanded="true" data-tip-expanded="收起「内容绑定」分组：点击折叠，隐藏组内字段" data-tip-collapsed="展开「内容绑定」分组：点击展开，查看并编辑组内字段" data-tip="收起「内容绑定」分组：点击折叠，隐藏组内字段" aria-label="收起「内容绑定」分组：点击折叠，隐藏组内字段"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              </div>
+              <div class="group-content">
+                <div class="pd-field">
+                  <span class="pd-label">
+                    <span class="pd-label-t">内容</span>
+                    <button class="pd-reset-btn is-dirty" type="button" title="恢复默认值">↺</button>
+                  </span>
+                  <div class="pd-expression-picker">
+                    <input class="pd-input" type="text" value="{order.title}">
+                    <button class="pd-button small" type="button">选择字段</button>
+                  </div>
+                  <p class="pd-hint">支持 {字段} 表达式；双击输入框打开表达式弹窗（全路径）。</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="property-group is-expanded" data-group="position-size" data-default-open="1">
+              <div class="group-header">
+                <span class="group-icon">•</span>
+                <span class="group-title">位置与尺寸</span>
+                <span class="group-badge">P0</span>
+                <button class="collapse-toggle" type="button" aria-expanded="true" data-tip-expanded="收起「位置与尺寸」分组：点击折叠，隐藏组内字段" data-tip-collapsed="展开「位置与尺寸」分组：点击展开，查看并编辑组内字段" data-tip="收起「位置与尺寸」分组：点击折叠，隐藏组内字段" aria-label="收起「位置与尺寸」分组：点击折叠，隐藏组内字段"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              </div>
+              <div class="group-content">
+                <div class="pd-form">
+                  <div class="position-grid">
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">X (mm)</span></span>
+                      <div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="12"><button class="pd-step-btn pd-step-plus" type="button">+</button></div>
+                    </div>
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">Y (mm)</span></span>
+                      <div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="8"><button class="pd-step-btn pd-step-plus" type="button">+</button></div>
+                    </div>
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">W (mm)</span></span>
+                      <div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="138"><button class="pd-step-btn pd-step-plus" type="button">+</button></div>
+                    </div>
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">H (mm)</span></span>
+                      <div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="9"><button class="pd-step-btn pd-step-plus" type="button">+</button></div>
+                    </div>
+                  </div>
+                  <h3 class="pd-divider">外边距 (mm) <span class="pin">5</span></h3>
+                  <div class="margin-grid">
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">上</span></span>
+                      <div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="0"><button class="pd-step-btn pd-step-plus" type="button">+</button></div>
+                    </div>
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">右</span></span>
+                      <div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="0"><button class="pd-step-btn pd-step-plus" type="button">+</button></div>
+                    </div>
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">下</span></span>
+                      <div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="0"><button class="pd-step-btn pd-step-plus" type="button">+</button></div>
+                    </div>
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">左</span></span>
+                      <div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="0"><button class="pd-step-btn pd-step-plus" type="button">+</button></div>
+                    </div>
+                  </div>
+                  <div class="inline-fold">
+                    <div class="fold-head">
+                      <h3 class="pd-divider">内边距 (mm) <span class="pin">4</span></h3>
+                      <button class="collapse-toggle" type="button" aria-expanded="false" data-tip-expanded="收起「内边距」：点击折叠，隐藏组内字段" data-tip-collapsed="展开「内边距」：点击展开，查看并编辑组内字段" data-tip="展开「内边距」：点击展开，查看并编辑组内字段" aria-label="展开「内边距」：点击展开，查看并编辑组内字段"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                    </div>
+                    <div class="fold-body" style="display:none">
+                      <div class="margin-grid">
+                        <div class="pd-field"><span class="pd-label"><span class="pd-label-t">上内边距 (mm)</span></span><div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" placeholder="0"><button class="pd-step-btn pd-step-plus" type="button">+</button></div></div>
+                        <div class="pd-field"><span class="pd-label"><span class="pd-label-t">右内边距 (mm)</span></span><div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" placeholder="0"><button class="pd-step-btn pd-step-plus" type="button">+</button></div></div>
+                        <div class="pd-field"><span class="pd-label"><span class="pd-label-t">下内边距 (mm)</span></span><div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" placeholder="0"><button class="pd-step-btn pd-step-plus" type="button">+</button></div></div>
+                        <div class="pd-field"><span class="pd-label"><span class="pd-label-t">左内边距 (mm)</span></span><div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" placeholder="0"><button class="pd-step-btn pd-step-plus" type="button">+</button></div></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="property-group is-expanded" data-group="appearance" data-default-open="1">
+              <div class="group-header">
+                <span class="group-icon">◧</span>
+                <span class="group-title">样式</span>
+                <span class="pin">2</span>
+                <span class="group-badge">P0</span>
+                <button class="collapse-toggle" type="button" aria-expanded="true" data-tip-expanded="收起「样式」分组：点击折叠，隐藏组内字段" data-tip-collapsed="展开「样式」分组：点击展开，查看并编辑组内字段" data-tip="收起「样式」分组：点击折叠，隐藏组内字段" aria-label="收起「样式」分组：点击折叠，隐藏组内字段"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              </div>
+              <div class="group-content">
+                <div class="pd-form">
+                  <div class="pd-field">
+                    <span class="pd-label"><span class="pd-label-t">字体</span><button class="pd-reset-btn" type="button" title="恢复默认值">↺</button></span>
+                    <select class="pd-select"><option>宋体</option><option>微软雅黑</option></select>
+                  </div>
+                  <div class="margin-grid">
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">字体大小 (pt)</span></span>
+                      <div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="14"><button class="pd-step-btn pd-step-plus" type="button">+</button></div>
+                    </div>
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">字体粗细</span></span>
+                      <select class="pd-select"><option>正常</option><option>粗体</option><option>更粗</option><option>细体</option></select>
+                    </div>
+                  </div>
+                  <div class="margin-grid">
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">字形</span></span>
+                      <select class="pd-select"><option>常规</option><option>斜体</option></select>
+                    </div>
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">文字溢出</span></span>
+                      <select class="pd-select"><option>裁切</option><option>收缩</option><option>自动高度</option></select>
+                    </div>
+                  </div>
+                  <h3 class="pd-divider">对齐方式</h3>
+                  <div class="pd-field">
+                    <span class="pd-label"><span class="pd-label-t">对齐</span><button class="pd-reset-btn" type="button" title="恢复默认值">↺</button></span>
+                    <div class="pd-radio-group">
+                      <label class="pd-radio"><input type="radio" name="ta" checked><span>左</span></label>
+                      <label class="pd-radio"><input type="radio" name="ta"><span>中</span></label>
+                      <label class="pd-radio"><input type="radio" name="ta"><span>右</span></label>
+                      <label class="pd-radio"><input type="radio" name="ta"><span>两端</span></label>
+                    </div>
+                  </div>
+                  <div class="pd-field">
+                    <span class="pd-label"><span class="pd-label-t">垂直对齐</span><button class="pd-reset-btn" type="button" title="恢复默认值">↺</button></span>
+                    <div class="pd-radio-group">
+                      <label class="pd-radio"><input type="radio" name="va"><span>顶</span></label>
+                      <label class="pd-radio"><input type="radio" name="va" checked><span>中</span></label>
+                      <label class="pd-radio"><input type="radio" name="va"><span>底</span></label>
+                    </div>
+                  </div>
+                  <h3 class="pd-divider">颜色与间距</h3>
+                  <div class="margin-grid">
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">颜色</span><button class="pd-reset-btn" type="button" title="恢复默认值">↺</button></span>
+                      <button class="preset-color-trigger" type="button" title="字体颜色"><span class="preset-color-swatch" style="background:#333333"></span></button>
+                    </div>
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">背景色</span><button class="pd-reset-btn" type="button" title="恢复默认值">↺</button></span>
+                      <button class="preset-color-trigger" type="button" title="背景颜色"><span class="preset-color-swatch" style="background:transparent"></span></button>
+                    </div>
+                  </div>
+                  <div class="margin-grid">
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">行高 (pt)</span><button class="pd-reset-btn" type="button" title="恢复默认值">↺</button></span>
+                      <div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" placeholder="自动"><button class="pd-step-btn pd-step-plus" type="button">+</button></div>
+                    </div>
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">字间距 (pt)</span><button class="pd-reset-btn" type="button" title="恢复默认值">↺</button></span>
+                      <div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" placeholder="0"><button class="pd-step-btn pd-step-plus" type="button">+</button></div>
+                    </div>
+                  </div>
+                  <h3 class="pd-divider">文本流</h3>
+                  <div class="margin-grid">
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">自动换行</span><button class="pd-reset-btn" type="button" title="恢复默认值">↺</button></span>
+                      <input class="pd-switch" type="checkbox" checked>
+                    </div>
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">保留换行符</span><button class="pd-reset-btn" type="button" title="恢复默认值">↺</button></span>
+                      <input class="pd-switch" type="checkbox">
+                    </div>
+                  </div>
+                  <h3 class="pd-divider">旋转 <span class="pin">3</span></h3>
+                  <div class="pd-field" data-c-field="rotate">
+                    <span class="pd-label">
+                      <span class="pd-label-t">旋转 (°) <span class="chip">显式 0</span></span>
+                      <button class="pd-reset-btn is-dirty" type="button" title="恢复默认值">↺</button>
+                    </span>
+                    <div class="pd-rotate-row">
+                      <button class="pd-rotate-btn" type="button" title="逆时针 90°">↺</button>
+                      <div class="pd-rotate-stepper">
+                        <div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="0" min="0" max="359"><button class="pd-step-btn pd-step-plus" type="button">+</button></div>
+                      </div>
+                      <button class="pd-rotate-btn" type="button" title="顺时针 90°">↻</button>
+                    </div>
+                    <p class="pd-hint">非默认值自动显示；显式 0 保留为有效自定义值。</p>
+                  </div>
+                  <div class="c-fallback" data-c-fallback>
+                    <span>旋转 (°) 已按默认值隐藏（C 档）</span>
+                    <button class="pd-button small" type="button" data-override>覆盖默认</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="property-group is-expanded" data-group="border-bg" data-default-open="1">
+              <div class="group-header">
+                <span class="group-icon">•</span>
+                <span class="group-title">边框与背景</span>
+                <span class="group-badge">P1</span>
+                <button class="collapse-toggle" type="button" aria-expanded="true" data-tip-expanded="收起「边框与背景」分组：点击折叠，隐藏组内字段" data-tip-collapsed="展开「边框与背景」分组：点击展开，查看并编辑组内字段" data-tip="收起「边框与背景」分组：点击折叠，隐藏组内字段" aria-label="收起「边框与背景」分组：点击折叠，隐藏组内字段"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              </div>
+              <div class="group-content">
+                <div class="pd-form">
+                  <div class="pd-field">
+                    <span class="pd-label"><span class="pd-label-t">线型</span></span>
+                    <select class="pd-select"><option>实线</option><option>虚线</option><option>点线</option><option>双线</option></select>
+                  </div>
+                  <div class="border-row">
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">边框宽度 (pt)</span><button class="pd-reset-btn" type="button" title="恢复默认值">↺</button></span>
+                      <div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="0.5" step="0.25"><button class="pd-step-btn pd-step-plus" type="button">+</button></div>
+                    </div>
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">边框颜色</span><button class="pd-reset-btn" type="button" title="恢复默认值">↺</button></span>
+                      <button class="preset-color-trigger" type="button" title="边框颜色"><span class="preset-color-swatch" style="background:#333333"></span></button>
+                    </div>
+                  </div>
+                  <div class="pd-button-group border-presets">
+                    <button class="pd-button small" type="button">全部</button>
+                    <button class="pd-button small" type="button">外侧</button>
+                    <button class="pd-button small" type="button" disabled>内部</button>
+                    <button class="pd-button small" type="button">无</button>
+                  </div>
+                  <div class="pd-checkbox-group">
+                    <label class="pd-checkbox"><input type="checkbox" checked><span>上</span></label>
+                    <label class="pd-checkbox"><input type="checkbox" checked><span>右</span></label>
+                    <label class="pd-checkbox"><input type="checkbox" checked><span>下</span></label>
+                    <label class="pd-checkbox"><input type="checkbox" checked><span>左</span></label>
+                  </div>
+                  <div class="pd-field">
+                    <span class="pd-label"><span class="pd-label-t">背景色</span><button class="pd-reset-btn" type="button" title="恢复默认值">↺</button></span>
+                    <button class="preset-color-trigger" type="button" title="背景颜色"><span class="preset-color-swatch" style="background:transparent"></span></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="property-group" data-group="pagination" data-default-open="0">
+              <div class="group-header">
+                <span class="group-icon">≡</span>
+                <span class="group-title">分页配置</span>
+                <span class="pin">6</span>
+                <span class="group-badge">P2 · 默认收起</span>
+                <button class="collapse-toggle" type="button" aria-expanded="false" data-tip-expanded="收起「分页配置」分组：点击折叠，隐藏组内字段" data-tip-collapsed="展开「分页配置」分组：点击展开，查看并编辑组内字段" data-tip="展开「分页配置」分组：点击展开，查看并编辑组内字段" aria-label="展开「分页配置」分组：点击展开，查看并编辑组内字段"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              </div>
+              <div class="group-content" style="display:none">
+                <div class="pd-form">
+                  <div class="pd-field">
+                    <span class="pd-label"><span class="pd-label-t">参与分页</span></span>
+                    <input class="pd-switch" type="checkbox" checked>
+                  </div>
+                  <div class="pd-field">
+                    <span class="pd-label"><span class="pd-label-t">与下元素同页</span></span>
+                    <input class="pd-switch" type="checkbox">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="property-group" data-group="advanced" data-default-open="0">
+              <div class="group-header">
+                <span class="group-icon">⚙</span>
+                <span class="group-title">高级设置</span>
+                <span class="pin">6</span>
+                <span class="group-badge">P2/P3 · 默认收起</span>
+                <button class="group-help" type="button" title="高级设置说明">?</button>
+                <button class="collapse-toggle" type="button" aria-expanded="false" data-tip-expanded="收起「高级设置」分组：点击折叠，隐藏组内字段" data-tip-collapsed="展开「高级设置」分组：点击展开，查看并编辑组内字段" data-tip="展开「高级设置」分组：点击展开，查看并编辑组内字段" aria-label="展开「高级设置」分组：点击展开，查看并编辑组内字段"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              </div>
+              <div class="group-content" style="display:none">
+                <div class="pd-form">
+                  <div class="adv-layer">
+                    <div class="adv-label">① 定位与打印</div>
+                    <div class="adv-row">
+                      <div class="pd-field">
+                        <span class="pd-label"><span class="pd-label-t">锁定</span><button class="pd-reset-btn" type="button" title="恢复默认值">↺</button></span>
+                        <input class="pd-switch" type="checkbox">
+                      </div>
+                      <div class="pd-field">
+                        <span class="pd-label"><span class="pd-label-t">每页重复</span><button class="pd-reset-btn" type="button" title="恢复默认值">↺</button></span>
+                        <input class="pd-switch" type="checkbox" checked>
+                      </div>
+                      <div class="pd-field">
+                        <span class="pd-label"><span class="pd-label-t">每页固定</span><button class="pd-reset-btn" type="button" title="恢复默认值">↺</button></span>
+                        <input class="pd-switch" type="checkbox" checked>
+                      </div>
+                    </div>
+                    <div class="margin-grid">
+                      <div class="pd-field">
+                        <span class="pd-label"><span class="pd-label-t">层级</span><button class="pd-reset-btn" type="button" title="恢复默认值">↺</button></span>
+                        <div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" placeholder="0"><button class="pd-step-btn pd-step-plus" type="button">+</button></div>
+                      </div>
+                      <div class="pd-field">
+                        <span class="pd-label"><span class="pd-label-t">打印页策略</span><button class="pd-reset-btn" type="button" title="恢复默认值">↺</button></span>
+                        <select class="pd-select"><option>每页打印</option><option>仅首页</option><option>仅末页</option><option>非首页</option><option>奇数页</option><option>偶数页</option></select>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="adv-layer">
+                    <div class="adv-label">② 动态规则与绑定</div>
+                    <div class="rule-row">
+                      <span><b>动态规则</b> 0 条</span>
+                      <button class="pd-button small" type="button">添加规则</button>
+                    </div>
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">属性表达式（JSON）</span></span>
+                      <textarea class="pd-input" rows="3" spellcheck="false" placeholder="{}" style="height:auto;min-height:48px;resize:vertical"></textarea>
+                      <p class="pd-hint">键为 ElementOptions 属性，值为纯表达式。</p>
+                    </div>
+                  </div>
+                  <div class="adv-layer">
+                    <div class="adv-label">③ 危险操作</div>
+                    <button class="pd-button danger" type="button">删除元素</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            </div>
+          </div>
+          <div class="pd-tab-pane" data-pane="page" style="display:none">
+            <div class="property-content">
+              <div class="property-group is-expanded">
+                <div class="group-header">
+                  <span class="group-icon">•</span>
+                  <span class="group-title">纸张</span>
+                  <button class="collapse-toggle" type="button" aria-expanded="true" data-tip-expanded="收起「纸张」分组：点击折叠，隐藏组内字段" data-tip-collapsed="展开「纸张」分组：点击展开，查看并编辑组内字段" data-tip="收起「纸张」分组：点击折叠，隐藏组内字段" aria-label="收起「纸张」分组：点击折叠，隐藏组内字段"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                </div>
+                <div class="group-content">
+                  <div class="pd-form">
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">纸张大小</span></span>
+                      <select class="pd-select"><option>A4 (210×297 mm)</option><option>A5 (148×210 mm)</option><option>B5 (176×250 mm)</option><option>自定义</option></select>
+                    </div>
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">方向</span></span>
+                      <div class="pd-radio-group">
+                        <label class="pd-radio"><input type="radio" name="orient" checked><span>纵向</span></label>
+                        <label class="pd-radio"><input type="radio" name="orient"><span>横向</span></label>
+                      </div>
+                    </div>
+                    <h3 class="pd-divider">尺寸 (mm)</h3>
+                    <div class="margin-grid">
+                      <div class="pd-field">
+                        <span class="pd-label"><span class="pd-label-t">宽度</span></span>
+                        <div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="210"><button class="pd-step-btn pd-step-plus" type="button">+</button></div>
+                      </div>
+                      <div class="pd-field">
+                        <span class="pd-label"><span class="pd-label-t">高度</span></span>
+                        <div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="297"><button class="pd-step-btn pd-step-plus" type="button">+</button></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="property-group is-expanded">
+                <div class="group-header">
+                  <span class="group-icon">•</span>
+                  <span class="group-title">页边距</span>
+                  <button class="collapse-toggle" type="button" aria-expanded="true" data-tip-expanded="收起「页边距」分组：点击折叠，隐藏组内字段" data-tip-collapsed="展开「页边距」分组：点击展开，查看并编辑组内字段" data-tip="收起「页边距」分组：点击折叠，隐藏组内字段" aria-label="收起「页边距」分组：点击折叠，隐藏组内字段"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                </div>
+                <div class="group-content">
+                  <div class="pd-form">
+                    <div class="margin-grid">
+                      <div class="pd-field"><span class="pd-label"><span class="pd-label-t">上</span></span><div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="10"><button class="pd-step-btn pd-step-plus" type="button">+</button></div></div>
+                      <div class="pd-field"><span class="pd-label"><span class="pd-label-t">右</span></span><div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="10"><button class="pd-step-btn pd-step-plus" type="button">+</button></div></div>
+                      <div class="pd-field"><span class="pd-label"><span class="pd-label-t">下</span></span><div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="10"><button class="pd-step-btn pd-step-plus" type="button">+</button></div></div>
+                      <div class="pd-field"><span class="pd-label"><span class="pd-label-t">左</span></span><div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="10"><button class="pd-step-btn pd-step-plus" type="button">+</button></div></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="property-group is-expanded">
+                <div class="group-header">
+                  <span class="group-icon">•</span>
+                  <span class="group-title">页眉页脚</span>
+                  <button class="collapse-toggle" type="button" aria-expanded="true" data-tip-expanded="收起「页眉页脚」分组：点击折叠，隐藏组内字段" data-tip-collapsed="展开「页眉页脚」分组：点击展开，查看并编辑组内字段" data-tip="收起「页眉页脚」分组：点击折叠，隐藏组内字段" aria-label="收起「页眉页脚」分组：点击折叠，隐藏组内字段"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                </div>
+                <div class="group-content">
+                  <div class="pd-form">
+                    <div class="margin-grid">
+                      <div class="pd-field"><span class="pd-label"><span class="pd-label-t">页眉高度 (mm)</span></span><div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="8"><button class="pd-step-btn pd-step-plus" type="button">+</button></div></div>
+                      <div class="pd-field"><span class="pd-label"><span class="pd-label-t">页脚高度 (mm)</span></span><div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="8"><button class="pd-step-btn pd-step-plus" type="button">+</button></div></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="property-group">
+                <div class="group-header">
+                  <span class="group-icon">•</span>
+                  <span class="group-title">补充设置</span>
+                  <span class="group-badge">P2 · 默认收起</span>
+                  <button class="collapse-toggle" type="button" aria-expanded="false" data-tip-expanded="收起「补充设置」分组：点击折叠，隐藏组内字段" data-tip-collapsed="展开「补充设置」分组：点击展开，查看并编辑组内字段" data-tip="展开「补充设置」分组：点击展开，查看并编辑组内字段" aria-label="展开「补充设置」分组：点击展开，查看并编辑组内字段"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                </div>
+                <div class="group-content" style="display:none">
+                  <div class="pd-form">
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">安全余量 (mm)</span></span>
+                      <div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button">−</button><input class="pd-input pd-step-input" type="number" value="3"><button class="pd-step-btn pd-step-plus" type="button">+</button></div>
+                    </div>
+                    <div class="pd-field">
+                      <span class="pd-label"><span class="pd-label-t">显示设计背景网格</span></span>
+                      <input class="pd-switch" type="checkbox">
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="notes">
+    <div class="note-card">
+      <h2>重排要点</h2>
+      <div class="note-list">
+        <div class="note-item"><span class="pin">1</span><p><b>骨架与现网同源。</b><span>保留 prop-head（42px 强调条标题 + 折叠）、作用域横幅、pd-tab-bar、property-search、property-group 卡片；类名与 <code>designer.css</code> 规则一一对应，不引入新皮肤。所有可折叠分组与内边距的折叠图标统一为带边框的 chevron 按钮，悬停/聚焦显示 tip 说明「展开/收起 + 点击」用法。</span></p></div>
+        <div class="note-item"><span class="pin">2</span><p><b>单一纵向节奏，不再零散。</b><span>每个字段统一为「11px 标签在上 + 26px 控件在下」；成对字段一律走 2 列网格（position-grid / margin-grid，8px 间距）；重置钮固定在标签行右端；样式组内用 pd-divider 分出 对齐方式 / 颜色与间距 / 文本流 / 旋转 四个小节。</span></p></div>
+        <div class="note-item"><span class="pin">3</span><p><b>C 档默认隐藏与逃生舱。</b><span>旋转显式 0 保留并自动显示；点击该行 ↺ 重置后字段收起，原地出现「覆盖默认」按钮；搜索命中时强制展开。</span></p></div>
+        <div class="note-item"><span class="pin">4</span><p><b>B 档默认收起，不新起区块。</b><span>内边距与「外边距 (mm)」共用同一分隔行样式与 2 列网格，仅行右侧多一个展开图标；默认收起，非默认或搜索命中时展开。</span></p></div>
+        <div class="note-item"><span class="pin">5</span><p><b>UI-09：显式 0 不再被吞。</b><span>外边距四向显式 0 原样回显并保留写回，只有「未设置」才删键。</span></p></div>
+        <div class="note-item"><span class="pin">6</span><p><b>底部低频默认收起。</b><span>分页配置、高级设置默认收起；高级组内按 ① 定位与打印 ② 动态规则与绑定 ③ 危险操作 三层排列，删除沉底并保留二次确认。</span></p></div>
+        <div class="note-item"><span class="pin">7</span><p><b>搜索门控。</b><span>输入即过滤字段并强制展开命中分组；默认收起/隐藏项同样可达。可搜索「旋转」「内边距」「删除」验证。</span></p></div>
+        <div class="note-item"><span class="pin">8</span><p><b>类型专属组槽位固定。</b><span>checkbox / code / table / flowList 等专属组排在样式之后、边框与背景之前；本示例为文本元素，无专属组。单元格选中时「位置与尺寸」让位，多选单元格时「内容绑定」让位。</span></p></div>
+      </div>
+    </div>
+
+    <div class="note-card">
+      <h2>分组处置总览</h2>
+      <table class="dispo">
+        <thead><tr><th>分组 · 顺序自上而下</th><th>处置</th></tr></thead>
+        <tbody>
+          <tr><td>内容绑定 <span style="color:var(--pd-text-muted)">· 置顶，全路径表达式 + 选择字段</span></td><td><span class="tier a">A 常驻</span></td></tr>
+          <tr><td>位置与尺寸 <span style="color:var(--pd-text-muted)">· X/Y/W/H + 外边距；内边距同行折叠</span></td><td><span class="tier a">A</span> <span class="tier b">内边距 B 收起</span></td></tr>
+          <tr><td>样式 <span style="color:var(--pd-text-muted)">· 字体 / 对齐 / 颜色与间距 / 文本流 / 旋转</span></td><td><span class="tier a">A</span> <span class="tier c">旋转 C</span></td></tr>
+          <tr><td>类型专属组 <span style="color:var(--pd-text-muted)">· checkbox / code / table / flowList</span></td><td><span class="tier a">A 条件出现</span></td></tr>
+          <tr><td>边框与背景 <span style="color:var(--pd-text-muted)">· 线型 / 宽度 / 颜色 / 应用边 / 背景色</span></td><td><span class="tier a">A 常驻</span></td></tr>
+          <tr><td>分页配置 <span style="color:var(--pd-text-muted)">· 参与分页 / 与下元素同页</span></td><td><span class="tier b">B 默认收起</span></td></tr>
+          <tr><td>高级设置 <span style="color:var(--pd-text-muted)">· 组内三层：定位与打印 → 动态规则与绑定 → 危险操作</span></td><td><span class="tier b">B 默认收起</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note-card">
+      <h2>可交互验证</h2>
+      <div class="rules">
+        <p>点击分组标题折叠/展开，切到「页面属性」查看纸张 / 页边距 / 页眉页脚。</p>
+        <div class="kbd-row">
+          <span>搜索「旋转」→ 展开默认隐藏项</span>
+          <span>搜索「内边距」→ 展开 B 档子分组</span>
+          <span>搜索「删除」→ 展开高级并定位危险操作</span>
+          <span>旋转行点 ↺ → 观察 C 档逃生舱</span>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  var body = document.body;
+  var annoBtn = document.getElementById('annoBtn');
+  annoBtn.addEventListener('click', function () {
+    var on = body.classList.toggle('annotated');
+    annoBtn.classList.toggle('on', on);
+    annoBtn.textContent = on ? '隐藏标注' : '显示标注';
+  });
+
+  /* 页签切换（对应 Vue 3 轨 / 本包 pd-tab + pd-tab-pane v-show） */
+  document.querySelectorAll('.pd-tab-bar .pd-tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      var bar = tab.closest('.pd-tab-bar');
+      bar.querySelectorAll('.pd-tab').forEach(function (t) { t.classList.toggle('active', t === tab); });
+      var tabsRoot = tab.closest('.pd-tabs');
+      tabsRoot.querySelectorAll(':scope > .pd-tab-pane').forEach(function (pane) {
+        pane.style.display = pane.dataset.pane === tab.dataset.tab ? '' : 'none';
+      });
+    });
+  });
+
+  /* 折叠按钮状态同步：aria-expanded + 悬停提示文案（功能与用法） */
+  function syncToggle(btn, open) {
+    if (!btn) return;
+    btn.setAttribute('aria-expanded', String(open));
+    btn.dataset.tip = open ? btn.dataset.tipExpanded : btn.dataset.tipCollapsed;
+    btn.setAttribute('aria-label', btn.dataset.tip);
+  }
+
+  /* 分组折叠（对应 prop-group.ts：节点常驻，只切展开态与 display） */
+  document.querySelectorAll('.property-group > .group-header').forEach(function (head) {
+    head.addEventListener('click', function (ev) {
+      if (ev.target.closest('.group-help')) return;
+      var group = head.parentElement;
+      var open = !group.classList.contains('is-expanded');
+      group.classList.toggle('is-expanded', open);
+      var content = group.querySelector(':scope > .group-content');
+      if (content) content.style.display = open ? '' : 'none';
+      syncToggle(head.querySelector('.collapse-toggle'), open);
+    });
+  });
+  document.querySelectorAll('.fold-head').forEach(function (head) {
+    head.addEventListener('click', function () {
+      var fold = head.closest('.inline-fold');
+      setFoldOpen(fold, !fold.classList.contains('is-open'));
+    });
+  });
+
+  /* C 档演示：旋转重置回默认 → 字段隐藏，显示「覆盖默认」逃生舱 */
+  var rotateField = document.querySelector('[data-c-field="rotate"]');
+  var rotateFallback = document.querySelector('[data-c-fallback]');
+  var rotateGroupContent = rotateField ? rotateField.closest('.group-content') : null;
+  if (rotateField && rotateFallback) {
+    rotateField.querySelectorAll('.pd-reset-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        rotateField.style.display = 'none';
+        rotateFallback.classList.add('show');
+      });
+    });
+    var overrideBtn = rotateFallback.querySelector('[data-override]');
+    if (overrideBtn) overrideBtn.addEventListener('click', function () {
+      rotateFallback.classList.remove('show');
+      rotateField.style.display = '';
+      var input = rotateField.querySelector('.pd-step-input');
+      if (input) input.value = '';
+      var reset = rotateField.querySelector('.pd-reset-btn');
+      if (reset) reset.classList.remove('is-dirty');
+    });
+  }
+
+  /* 搜索门控：命中即显示并强制展开所在分组（新需求：默认隐藏项搜索可达） */
+  var search = document.querySelector('[data-search]');
+  var elementContent = document.getElementById('elementContent');
+  function setGroupOpen(group, open) {
+    group.classList.toggle('is-expanded', open);
+    var content = group.querySelector(':scope > .group-content');
+    if (content) content.style.display = open ? '' : 'none';
+    var icon = group.querySelector(':scope > .group-header .collapse-toggle');
+    syncToggle(icon, open);
+  }
+  function setFoldOpen(fold, open) {
+    fold.classList.toggle('is-open', open);
+    var body = fold.querySelector(':scope > .fold-body');
+    if (body) body.style.display = open ? '' : 'none';
+    var btn = fold.querySelector(':scope > .fold-head .collapse-toggle');
+    if (btn) syncToggle(btn, open);
+  }
+  function applySearch(raw) {
+    var q = raw.trim().toLowerCase();
+    elementContent.querySelectorAll('.property-group').forEach(function (group) {
+      var titleHit = q !== '' && group.querySelector(':scope > .group-header').textContent.toLowerCase().indexOf(q) !== -1;
+      var anyHit = false;
+      group.querySelectorAll('.inline-fold').forEach(function (fold) {
+        var foldTitleHit = q !== '' && fold.querySelector(':scope > .fold-head').textContent.toLowerCase().indexOf(q) !== -1;
+        var foldFieldHit = false;
+        fold.querySelectorAll('.pd-field').forEach(function (f) {
+          var hit = q === '' || f.textContent.toLowerCase().indexOf(q) !== -1;
+          f.style.display = hit ? '' : 'none';
+          if (q !== '' && hit) foldFieldHit = true;
+        });
+        fold.style.display = (q === '' || titleHit || foldTitleHit || foldFieldHit) ? '' : 'none';
+        setFoldOpen(fold, q !== '' && (foldTitleHit || foldFieldHit));
+        if (foldTitleHit || foldFieldHit) anyHit = true;
+      });
+      group.querySelectorAll('.adv-layer').forEach(function (layer) {
+        var layerHit = q === '' || titleHit || layer.textContent.toLowerCase().indexOf(q) !== -1;
+        layer.style.display = layerHit ? '' : 'none';
+        layer.querySelectorAll('.pd-field, .adv-label, .rule-row, .pd-hint, .pd-button').forEach(function (n) {
+          n.style.display = layerHit ? '' : 'none';
+        });
+        if (q !== '' && layerHit && !titleHit) anyHit = true;
+      });
+      group.querySelectorAll('.pd-field, .pd-divider, .pd-hint, .rule-row, .adv-label').forEach(function (n) {
+        if (n.closest('.inline-fold') || n.closest('.adv-layer')) return;
+        var hit = q === '' || titleHit || n.textContent.toLowerCase().indexOf(q) !== -1;
+        n.style.display = hit ? '' : 'none';
+        if (q !== '' && hit && !titleHit) anyHit = true;
+      });
+      if (q === '') {
+        group.style.display = '';
+        setGroupOpen(group, group.dataset.defaultOpen === '1');
+        return;
+      }
+      var showGroup = titleHit || anyHit;
+      group.style.display = showGroup ? '' : 'none';
+      if (showGroup) setGroupOpen(group, true);
+    });
+  }
+  if (search) search.addEventListener('input', function () { applySearch(this.value); });
+})();
+</script>
+</body>
+</html>

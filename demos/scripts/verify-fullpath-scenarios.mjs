@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 // 新规模板（完整路径 + dataSourceVersion=2）全量浏览器验收：
 // 对每个内置示例先按现有相对路径出纸取基线，再转成全路径模板加载、严格校验、出纸比对，
-// 并检查表达式弹窗字段项均为全路径且包含数组数值 Key。
+// 并检查表达式弹窗字段项均为不带下标的全路径。
 // 用法：node demos/scripts/verify-fullpath-scenarios.mjs [url]
 const HERE = dirname(fileURLToPath(import.meta.url))
 const require = createRequire(join(HERE, '..', '..', 'package.json'))
@@ -196,7 +196,7 @@ async function previewOnce() {
   return text
 }
 
-/** 在真实设计器属性台点击「选择字段」，校验弹窗候选均为全路径并含数值 Key */
+/** 在真实设计器属性台点击「选择字段」，校验弹窗候选均为不带下标的全路径 */
 async function verifyExpressionPopup() {
   return page.evaluate(() => {
     const el = document.querySelector('print-designer')
@@ -257,10 +257,11 @@ for (const s of (process.env.ONLY_FIRST ? SAMPLES.slice(0, 1) : SAMPLES)) {
       // 根级标量字段（如 applicationNo）本身就是全路径；只有嵌套项缺前缀才算违例
       const rootKeys = new Set(Object.keys(s.data ?? {}))
       const bad = popup.keys.filter(k => !k.includes('.') && !k.includes('[') && !rootKeys.has(k))
+      const badIndex = popup.keys.filter(k => /\[[0-9]+\]/.test(k))
       const expectCandidates = rootKeys.size > 0 || (s.fields ?? []).length > 0
-      check(`[${s.group}] ${s.name}：表达式弹窗全路径与数值 Key`,
-        (!expectCandidates || popup.keys.length > 0) && bad.length === 0,
-        `候选 ${popup.keys.length} 项·全路径违例 ${bad.slice(0, 3).join('/') || '无'}·含下标 ${popup.keys.some(k => k.includes('[0]'))}`)
+      check(`[${s.group}] ${s.name}：表达式弹窗相对全路径`,
+        (!expectCandidates || popup.keys.length > 0) && bad.length === 0 && badIndex.length === 0,
+        `候选 ${popup.keys.length} 项·全路径违例 ${bad.slice(0, 3).join('/') || '无'}·含下标 ${badIndex.slice(0, 3).join('/') || '无'}`)
     }
   } catch (e) {
     check(`[${s.group}] ${s.name}：全路径场景执行`, false, String(e).slice(0, 200))

@@ -32,10 +32,10 @@
 按元素类型的分组顺序差异（元素页签 `elementPane` 现行顺序）：
 
 ```
-内容绑定(binding) → 位置与尺寸(position-size) → 外观(appearance) → [类型专属组] → 边框与背景(border-bg) → 分页(pagination) → 高级(advanced)
+内容绑定(binding) → 位置与尺寸(position-size) → 样式(appearance) → [类型专属组] → 边框与背景(border-bg) → 分页(pagination) → 高级(advanced)
 ```
 
-- `content` 分组内 `binding` 置顶，符合 UI-07「内容绑定 → 位置与尺寸 → 外观」基准。
+- `content` 分组内 `binding` 置顶，符合 UI-07「内容绑定 → 位置与尺寸 → 样式」基准。
 - `pagination`、`advanced` 默认收起（`prop-group.ts` `defaultExpanded=false`），其余默认展开，符合 UI-07。
 - **问题**：单元格选中时「位置与尺寸」未让位（UI-07 要求整组让位仅限选择态冲突，此处已做 `cellSelected` 守卫，但 `multiCellSelected` 情况下「内容绑定」未让位，代码中 `!multiCellSelected` 只守了 binding，位置与尺寸仍在渲染）。
 - **问题**：`advanced` 组内危险操作 `ad-delete` 与常用设置 `ad-locked`/`ad-fixed` 同列，且 `ad-z-index` 等低频项常驻首屏。
@@ -108,8 +108,8 @@
 | --- | --- | --- | --- |
 | `binding`（内容绑定） | 展开 | 顶部 | 首屏可见，数据源/字段表达式 |
 | `position-size`（位置与尺寸） | 展开 | 顶部紧随内容绑定 | X/Y/W/H + 外边距 + 内边距 |
-| `appearance`（外观） | 展开 | 中部 | 字体/字号/粗体/对齐/颜色/不透明度/圆角/行高/字间距 |
-| 类型专属组（checkbox/code/table/flowList/div/cell） | 展开 | 中部（外观之后、边框之前） | 仅对应类型出现，否则保留空态标题 |
+| `appearance`（样式） | 展开 | 中部 | 字体/字号/粗体/对齐/颜色/不透明度/圆角/行高/字间距 |
+| 类型专属组（checkbox/code/table/flowList/div/cell） | 展开 | 中部（样式之后、边框之前） | 仅对应类型出现，否则保留空态标题 |
 | `border-bg`（边框与背景） | 展开 | 中部 | 边框宽度/线型/颜色、背景色 |
 | `pagination`（分页） | **收起** | 底部 | 默认收起，搜索可达 |
 | `advanced`（高级） | **收起** | 底部 | 锁定/固定/分页显示/动态规则/绑定/删除，危险操作 |
@@ -118,13 +118,14 @@
 
 | 现行顺序 | 新顺序 | 调整理由 | UI-07 规范同步 |
 | --- | --- | --- | --- |
-| binding → position-size → appearance → [类型专属] → border-bg → pagination → advanced | 保持相同基准 | 基准已符合 UI-07，无需调整顺序 | 仅明确「类型专属组槽位」固定在外观之后、边框与背景之前，文档补注 |
+| binding → position-size → appearance → [类型专属] → border-bg → pagination → advanced | 保持相同基准 | 基准已符合 UI-07，无需调整顺序 | 仅明确「类型专属组槽位」固定在样式之后、边框与背景之前，文档补注 |
 | advanced 内 locked/fixed/printOn/z-index/rules/bindings/delete 并列 | advanced 内：[锁定/固定/打印显示] 上部 → [动态规则/绑定] 中部 → [删除/危险] 底部 | 危险操作下沉，P2/P3 低频后置 | `advanced` 默认收起已符合，内部子行按 P0-P3 再分三层 |
 
 **空态与选择态让位规则（仅限 UI-07 冲突场景）：**
 - 单元格选中时：「位置与尺寸」分组让位（由行高/列宽控制），保留标题 + `.pd-empty`；
 - 多选单元格时：「内容绑定」让位，保留标题 + `.pd-empty`；
 - 其余情况：保留分组标题与空态，不得因隐藏导致分组顺序跳动。
+- 折叠图标与提示（强制）：所有可折叠分组及行内折叠（内边距）右侧统一使用带边框的 chevron 图标按钮（展开向下、收起向右）；悬停/聚焦必须显示 tip，写明功能与用法，如「收起『样式』分组：点击折叠，隐藏组内字段」「展开『分页配置』分组：点击展开，查看并编辑组内字段」。
 
 ### 2.3 工具栏溢出收纳顺序重排
 
@@ -169,8 +170,8 @@
 | 属性台/全部元素 | 内容绑定 `binding` | 置顶，展开 | P0 | dataSourceVersion:2 `{全路径}` | A / 置顶 | 常驻 | 表达式弹窗；搜索命中强制展开 | 无新增默认键 | 绑定字段 |
 | 属性台/全部 | X/Y/W/H `ps-left/top/width/height` | position-size，展开 | P0 | 出厂 `createDefaultOptions` | A / position-size 顶部 | 常驻 | 0 与 undefined 分开；重置写出厂值 | 显式 0 保留 | 设置几何 |
 | 属性台/全部 | 外边距 marginTop/Right/Bottom/Left | position-size 内 margin-grid，展开 | P1 | `0` 即未设（显式 0 现被误写删，待修正） | **A，保留位置** | 常驻 | **修正：显式 0 不得归并为 undefined** | 0 保留，未设删键 | 设置边距 |
-| 属性台/文本 | 内容内边距 contentPadding* | position-size 内，条件 `acceptsContentPadding`，展开 | P2 | 0 | **B / 移至 position-size 底部默认收起** | 默认收起 | 搜索命中展开；非 0 自动显示 | 0=未设删键 | 内边距 |
-| 属性台/文本 | 字体/字号/粗体/对齐/颜色 `appearance` | appearance，展开 | P0 | 出厂值 | A / appearance 首部 | 常驻 | 字号 pt；重置出厂值 | 显式值保留 | 设外观 |
+| 属性台/文本 | 内容内边距 contentPadding* | position-size 内，条件 `acceptsContentPadding`，展开 | P2 | 0 | **B / 移至 position-size 底部，沿用外边距同款分隔行、同行折叠（不新起独立区块）** | 默认收起 | 搜索命中展开；非 0 自动显示 | 0=未设删键 | 内边距 |
+| 属性台/文本 | 字体/字号/粗体/对齐/颜色 `appearance` | appearance，展开 | P0 | 出厂值 | A / appearance 首部 | 常驻 | 字号 pt；重置出厂值 | 显式值保留 | 设样式 |
 | 属性台/文本 | rotate `ap-rotate` | appearance 内，展开 | P2 | `undefined`（未设，0 同义） | **C / 默认隐藏，非 0 自动显示** | 值 !== 0 时显示 | **修正：显式 0 须自动显示且可重置** | 0=有效自定义，保留 | 旋转 0° |
 | 属性台/文本 | textFit/shrinkMinFontSize | appearance，条件 textFit===shrink 才出 | P1 | clip/undefined | A（条件门禁已合规） | shrink 时出 | 搜索可达 | 无 | 收缩 |
 | 属性台/图片 | fit/objectPosition | appearance，cover 才出锚点 | P1 | contain | A（条件门禁已合规） | cover 时出 | — | 无 | 图片适配 |
@@ -233,7 +234,7 @@
 | 1. 新建 A4 → 设页边距 → 拖文本绑字段 → 预览 | 边距：页面属性 pane 4 个 stepper（4 次）；文本：左栏素材卡（1 点+拖）；绑定：binding 组「选择字段」弹窗（2 点）；预览：toolbar（1 点） | 边距不变；**文本：顶部 toolbar 插入主入口直接选（1 点+拖，省左栏切换）**；其余不变 | ≥25%（省左栏素材台切换） |
 | 2. 双层循环 groups→lines → 表达式弹窗全路径 → 预览 | binding 组双击打开表达式弹窗（2 点） | 不变（已符合全路径铁律） | 0（无需改，保持） |
 | 3. 表格跨页配置 | table 专属组 + pagination | 不变 | 0 |
-| 4. 文本非默认外观（边框+背景色+对齐） | 格式栏对齐/颜色（toolbar，1-2 点）；边框/背景：属性台 border-bg（1 点） | 不变（格式栏已前置 P0） | 0 |
+| 4. 文本非默认样式（边框+背景色+对齐） | 格式栏对齐/颜色（toolbar，1-2 点）；边框/背景：属性台 border-bg（1 点） | 不变（格式栏已前置 P0） | 0 |
 | 5. 查找并修改默认隐藏/收起高级配置 | 属性搜索 → advanced 默认收起需手动展开（1 点） | **搜索命中强制展开并高亮；advanced 默认收起但搜索直达** | 搜索直达省手动展开 |
 
 ---
@@ -271,7 +272,7 @@
 
 ### 阶段 3：按白名单分批落地 B/C/D，每批附单测与回归
 
-批次 1（B）：内容内边距 `contentPadding*` 移至 position-size 底部默认收起；文件 `property-panel.ts`。
+批次 1（B）：内容内边距 `contentPadding*` 移至 position-size 底部，沿用「外边距 (mm)」同一分隔行样式与 2 列网格，行右侧仅多一个展开图标（不新起独立区块），默认收起；文件 `property-panel.ts`。
 批次 2（C）：`rotate` 显式 0 自动显示且可重置；`margin` 显式 0 保留；文件 `property-panel.ts`、`property-search.ts`。
 批次 3（D）：评估后决定是否合并（先保守不做 D，归入待确认）。
 

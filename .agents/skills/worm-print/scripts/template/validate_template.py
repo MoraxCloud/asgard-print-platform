@@ -20,6 +20,7 @@
   8. 分页属性：pagination.pageable=false 不是「每页固定」，普通正文设了会被表格长高覆盖；
      每页固定应使用 fixed:true
   9. 嵌套容器：布局容器（overflow=hidden）内子项按自身宽高流式排布后是否超出可视区
+ 10. 数据源口径：dataSourceVersion=2 的模板要求所有 dataSource 为 {expr} 表达式、flowList 显式声明数据源
 
 退出码：0 = 无 ERROR；1 = 存在 ERROR。
 """
@@ -383,7 +384,36 @@ def check_nested_overflow(report: Report, scope: str, node: Any) -> None:
                     check_nested_overflow(report, scope, child)
 
 
-def check_page(report: Report, t: Dict[str, Any], label: str) -> None:
+def check_data_source_rules(report: Report, scope: str, node: Any, strict: bool) -> None:
+    """新规模板（dataSourceVersion=2）的数据源口径：dataSource 必须是 {expr}，flowList 显式声明。"""
+    if not strict:
+        return
+    if isinstance(node, list):
+        for item in node:
+            check_data_source_rules(report, scope, item, strict)
+        return
+    if not isinstance(node, dict):
+        return
+    o = node.get('options')
+    if not isinstance(o, dict):
+        return
+    kind = (node.get('printElementType') or {}).get('type') or node.get('type')
+    ds = o.get('dataSource')
+    if ds is not None:
+        text = ds.strip() if isinstance(ds, str) else ''
+        if not (text.startswith('{') and text.endswith('}')):
+            report.error(scope, 'dataSourceVersion=2 要求数据源写为 {{expr}} 表达式（当前 {!r}）'.format(ds))
+    elif kind == 'flowList':
+        report.error(scope, 'dataSourceVersion=2 要求流式列表显式声明 {expr} 数据源')
+    for child in o.get('children') or []:
+        check_data_source_rules(report, scope, child, strict)
+    for row in o.get('tableRows') or []:
+        for cell in row.get('cells') or []:
+            for child in cell.get('children') or []:
+                check_data_source_rules(report, scope, child, strict)
+
+
+def check_page(report: Report, t: Dict[str, Any], label: str, strict: bool = False) -> None:
     if not isinstance(t, dict):
         report.error(label, '页面不是对象')
         return
@@ -411,6 +441,10 @@ def check_page(report: Report, t: Dict[str, Any], label: str) -> None:
 
     continuous = t.get('paperSize') in CONTINUOUS_PAPERS
     bottom_limit = avail_h if continuous else avail_h - SAFETY_MARGIN
+
+    check_data_source_rules(report, label, t['elements'], strict)
+    for zone in ('header', 'footer'):
+        check_data_source_rules(report, '{} {}'.format(label, zone), (t.get(zone) or {}).get('elements') or [], strict)
 
     for i, el in enumerate(t['elements']):
         o = el.get('options', {})
@@ -452,13 +486,18 @@ def main() -> int:
         data = data['templateJson']
 
     report = Report()
+    roots = data['pages'] if isinstance(data, dict) and isinstance(data.get('pages'), list) else [data]
+    strict = isinstance(data, dict) and (
+        data.get('dataSourceVersion') == 2
+        or any(isinstance(p, dict) and p.get('dataSourceVersion') == 2 for p in roots)
+    )
     if isinstance(data, dict) and isinstance(data.get('pages'), list):
         if not data['pages']:
             report.error('模板', 'pages 为空数组')
         for i, page in enumerate(data['pages']):
-            check_page(report, page, '第{}页'.format(i + 1))
+            check_page(report, page, '第{}页'.format(i + 1), strict)
     else:
-        check_page(report, data, '模板')
+        check_page(report, data, '模板', strict)
 
     if as_json:
         print(json.dumps({'errors': report.error_count, 'items': report.items},

@@ -133,7 +133,7 @@ describe('dataSource 表达式化（画布）', () => {
     expect(host.textContent ?? '').toContain('O1-O1')
   })
 
-  it('表达式弹窗字段项展示并插入全路径与数组数值 Key', () => {
+  it('表达式弹窗字段项展示并插入相对全路径，不出现数值下标', () => {
     const data = {
       groups: [
         { usage: '静脉输液', lines: [{ name: '葡萄糖' }, { name: '氨茶碱' }] },
@@ -157,16 +157,14 @@ describe('dataSource 表达式化（画布）', () => {
     const keys = [...host.querySelectorAll<HTMLElement>('.ee-field-item .ee-item-key')].map(e => e.textContent)
     expect(keys).toContain('groups.usage')
     expect(keys).toContain('groups.lines.name')
-    expect(keys).toContain('groups[0].usage')
-    expect(keys).toContain('groups[0].lines[1].name')
-    expect(keys).toContain('groups[1].lines[0].name')
+    expect(keys.some(k => /\[[0-9]+\]/.test(k ?? ''))).toBe(false)
     const row = [...host.querySelectorAll<HTMLElement>('.ee-field-item')]
-      .find(r => r.querySelector('.ee-item-key')?.textContent === 'groups[1].lines[0].name')!
+      .find(r => r.querySelector('.ee-item-key')?.textContent === 'groups.lines.name')!
     row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
     const confirm = [...host.querySelectorAll<HTMLButtonElement>('button')]
       .find(b => b.textContent?.includes('确定'))!
     confirm.click()
-    expect(applied).toBe('{groups[1].lines[0].name}')
+    expect(applied).toBe('{groups.lines.name}')
   })
 
   it('流式列表提供数据源表达式选择入口', () => {

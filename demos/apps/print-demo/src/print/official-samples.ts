@@ -1,6 +1,6 @@
 /**
  * 打印平台 demos/apps/vue3 官方示例模板的本地副本。
- * 抽取来源：demos/apps/vue3/src/templates.js 的 SAMPLES；抽取日期：2026-11-19。
+ * 抽取来源：demos/apps/vue3/src/templates.js 的 SAMPLES；抽取日期：2026-12-26（示例数据已脱敏）。
  * 运行时不依赖打印平台仓库；不要手工修改本文件内容。
  */
 import type { PrintBusinessField, TemplateData, MultiPageTemplateData } from '@worm-print-platform/canvas/vue3'
@@ -203,34 +203,34 @@ export const OFFICIAL_SAMPLES: Record<string, OfficialSample> = {
     ],
     "data": {
       "express": {
-        "company": "迅达速运",
+        "company": "示例机构（虚构）",
         "product": "标准快递",
-        "hotline": "400-820-0000"
+        "hotline": "000-00000000"
       },
       "waybill": {
-        "no": "XD7788009900123",
-        "qrcode": "https://example.com/track/XD7788009900123",
+        "no": "示例运单号-0013",
+        "qrcode": "FAKE-QR-CODE-0000",
         "goodsName": "数码配件",
-        "weight": 1.35,
-        "count": 2,
-        "remark": "易碎轻放，请勿倒置",
-        "printedAt": "2026-09-20 15:42",
-        "destCode": "571-03-08"
+        "weight": 0,
+        "count": 0,
+        "remark": "示例备注（虚构）",
+        "printedAt": "XXXX-XX-XX XX:XX",
+        "destCode": "示例分拣码-0014"
       },
       "sender": {
-        "name": "张伟",
-        "phone": "138****1234",
-        "province": "浙江省",
-        "city": "杭州市",
-        "address": "余杭区文一西路 998 号 3 幢 502 室"
+        "name": "某先生",
+        "phone": "000-00000000",
+        "province": "示例省",
+        "city": "示例市",
+        "address": "示例地址（虚构）"
       },
       "receiver": {
-        "name": "李娜",
-        "phone": "139****5678",
-        "province": "广东省",
-        "city": "深圳市",
-        "district": "南山区",
-        "address": "科技园南区高新南七道 12 号 A 座 1801"
+        "name": "某先生",
+        "phone": "000-00000000",
+        "province": "示例省",
+        "city": "示例市",
+        "district": "示例区",
+        "address": "示例地址（虚构）"
       }
     },
     "template": {
@@ -751,18 +751,18 @@ export const OFFICIAL_SAMPLES: Record<string, OfficialSample> = {
     ],
     "data": {
       "shop": {
-        "name": "鲜享生活超市 · 文一西路店",
-        "code": "HZ-0321"
+        "name": "示例机构（虚构）",
+        "code": "示例门店号-0020"
       },
       "product": {
         "name": "散装五常稻花香米",
-        "unitPrice": 6.9,
-        "weight": 1.236,
-        "amount": 17.06,
-        "barcode": "2201234567890",
-        "packedAt": "2026-09-20",
-        "expireAt": "2027-03-20",
-        "traceCode": "TR2609200317"
+        "unitPrice": 0,
+        "weight": 0,
+        "amount": 0,
+        "barcode": "0000000000000",
+        "packedAt": "XXXX-XX-XX",
+        "expireAt": "XXXX-XX-XX",
+        "traceCode": "示例追溯码-0021"
       }
     },
     "template": {
@@ -1094,58 +1094,58 @@ export const OFFICIAL_SAMPLES: Record<string, OfficialSample> = {
     ],
     "data": {
       "store": {
-        "name": "好邻居便利店（文一西路店）",
-        "address": "杭州市余杭区文一西路 969 号",
-        "tel": "0571-8888 6688"
+        "name": "示例机构（虚构）",
+        "address": "示例地址（虚构）",
+        "tel": "000-00000000"
       },
       "order": {
-        "no": "20260920000158",
-        "time": "2026-09-20 16:08:32",
-        "cashier": "王芳 / 1001",
-        "payMethod": "微信支付",
-        "paid": 50,
-        "change": 0.5,
-        "memberNo": "8802 3311 0099",
-        "points": 49,
-        "total": 49.5,
-        "qrcode": "https://example.com/invoice/20260920000158"
+        "no": "示例订单号-0049",
+        "time": "XXXX-XX-XX XX:XX:XX",
+        "cashier": "某先生",
+        "payMethod": "示例支付方式",
+        "paid": 0,
+        "change": 0,
+        "memberNo": "0000 0000 0000",
+        "points": 0,
+        "total": 0,
+        "qrcode": "FAKE-QR-CODE-0000"
       },
       "items": [
         {
           "name": "饮用天然水 550ml",
-          "qty": 2,
-          "price": 2,
-          "amount": 4
+          "qty": 0,
+          "price": 0,
+          "amount": 0
         },
         {
           "name": "红烧牛肉面 桶装",
-          "qty": 1,
-          "price": 5.5,
-          "amount": 5.5
+          "qty": 0,
+          "price": 0,
+          "amount": 0
         },
         {
           "name": "常温酸奶 205g",
-          "qty": 3,
-          "price": 6.5,
-          "amount": 19.5
+          "qty": 0,
+          "price": 0,
+          "amount": 0
         },
         {
           "name": "卤香鸡蛋",
-          "qty": 2,
-          "price": 2.5,
-          "amount": 5
+          "qty": 0,
+          "price": 0,
+          "amount": 0
         },
         {
           "name": "辣味豆干 108g",
-          "qty": 1,
-          "price": 3.5,
-          "amount": 3.5
+          "qty": 0,
+          "price": 0,
+          "amount": 0
         },
         {
           "name": "抽取式面巾纸",
-          "qty": 1,
-          "price": 12,
-          "amount": 12
+          "qty": 0,
+          "price": 0,
+          "amount": 0
         }
       ]
     },
@@ -1700,79 +1700,79 @@ export const OFFICIAL_SAMPLES: Record<string, OfficialSample> = {
       }
     ],
     "data": {
-      "applicationNo": "FK-20261105-001",
-      "department": "供应链管理部",
-      "applyDate": "2026-11-05",
-      "applicant": "王威",
-      "attachmentCount": 12,
-      "payeeName": "上海示例供应链有限公司",
-      "bankName": "中国建设银行上海示例支行",
-      "bankAccount": "31050123456789012345",
-      "taxNumber": "91310115MA1K4XXXXX",
-      "projectName": "华东仓储中心设备采购项目",
-      "contractNo": "HT-CG-2026-1105",
-      "contractTotal": 198000,
-      "paidTotal": 100338.75,
+      "applicationNo": "示例申请号-0009",
+      "department": "示例部门",
+      "applyDate": "XXXX-XX-XX",
+      "applicant": "某先生",
+      "attachmentCount": 0,
+      "payeeName": "示例机构（虚构）",
+      "bankName": "示例银行（虚构）",
+      "bankAccount": "00000000000000000000",
+      "taxNumber": "XXXXXXXXXXXXXXXXXX",
+      "projectName": "示例项目（虚构）",
+      "contractNo": "示例合同号-0010",
+      "contractTotal": 0,
+      "paidTotal": 0,
       "items": [
         {
-          "summary": "货架采购首期款",
-          "amount": 12800,
-          "paymentMethod": "电汇",
-          "remark": "合同款"
+          "summary": "示例款项",
+          "amount": 0,
+          "paymentMethod": "示例支付方式",
+          "remark": "示例备注（虚构）"
         },
         {
-          "summary": "输送设备预付款",
-          "amount": 8600,
-          "paymentMethod": "电汇",
-          "remark": "预付款"
+          "summary": "示例款项",
+          "amount": 0,
+          "paymentMethod": "示例支付方式",
+          "remark": "示例备注（虚构）"
         },
         {
-          "summary": "自动分拣机进度款",
-          "amount": 15320.5,
-          "paymentMethod": "电汇",
-          "remark": "进度款"
+          "summary": "示例款项",
+          "amount": 0,
+          "paymentMethod": "示例支付方式",
+          "remark": "示例备注（虚构）"
         },
         {
-          "summary": "仓储笼采购款",
-          "amount": 6800,
-          "paymentMethod": "支票",
-          "remark": "货到付款"
+          "summary": "示例款项",
+          "amount": 0,
+          "paymentMethod": "示例支付方式",
+          "remark": "示例备注（虚构）"
         },
         {
-          "summary": "叉车配件采购款",
-          "amount": 9300,
-          "paymentMethod": "支票",
-          "remark": "维保物料"
+          "summary": "示例款项",
+          "amount": 0,
+          "paymentMethod": "示例支付方式",
+          "remark": "示例备注（虚构）"
         },
         {
-          "summary": "设备搬运零星支出",
-          "amount": 1260,
-          "paymentMethod": "现金",
-          "remark": "备用金"
+          "summary": "示例款项",
+          "amount": 0,
+          "paymentMethod": "示例支付方式",
+          "remark": "示例备注（虚构）"
         },
         {
-          "summary": "现场安装交通及住宿费",
-          "amount": 2480.75,
-          "paymentMethod": "现金",
-          "remark": "费用报销"
+          "summary": "示例款项",
+          "amount": 0,
+          "paymentMethod": "示例支付方式",
+          "remark": "示例备注（虚构）"
         },
         {
-          "summary": "打包机设备验收款",
-          "amount": 20000,
-          "paymentMethod": "承兑",
-          "remark": "六个月"
+          "summary": "示例款项",
+          "amount": 0,
+          "paymentMethod": "示例支付方式",
+          "remark": "示例备注（虚构）"
         },
         {
-          "summary": "托盘采购尾款",
-          "amount": 17500,
-          "paymentMethod": "承兑",
-          "remark": "三个月"
+          "summary": "示例款项",
+          "amount": 0,
+          "paymentMethod": "示例支付方式",
+          "remark": "示例备注（虚构）"
         },
         {
-          "summary": "旧设备拆卸及回收费",
-          "amount": 3600,
-          "paymentMethod": "其他",
-          "remark": "抵扣结算"
+          "summary": "示例款项",
+          "amount": 0,
+          "paymentMethod": "示例支付方式",
+          "remark": "示例备注（虚构）"
         }
       ]
     },
@@ -3735,178 +3735,178 @@ export const OFFICIAL_SAMPLES: Record<string, OfficialSample> = {
     ],
     "data": {
       "report": {
-        "org": "康和健康管理中心 · 体检部",
+        "org": "示例机构（虚构）",
         "title": "健康体检报告",
-        "no": "TJ2026111500286",
-        "date": "2026-11-15",
-        "examDate": "2026-11-12",
-        "name": "张明远",
-        "sex": "男",
-        "age": "42 岁",
-        "phone": "138****6621",
-        "package": "精英综合套餐（男）",
-        "doctor": "李文华",
-        "reviewer": "周敏",
-        "verifyUrl": "https://example.com/report/TJ2026111500286"
+        "no": "示例报告号-0011",
+        "date": "XXXX-XX-XX",
+        "examDate": "XXXX-XX-XX",
+        "name": "某先生",
+        "sex": "示例",
+        "age": "X 岁",
+        "phone": "000-00000000",
+        "package": "示例套餐（虚构）",
+        "doctor": "某先生",
+        "reviewer": "某先生",
+        "verifyUrl": "FAKE-QR-CODE-0000"
       },
       "summary": {
-        "abnormalCount": 5,
-        "conclusion": "一、主要阳性发现：低密度脂蛋白胆固醇 4.12 mmol/L 偏高，总胆固醇 6.28 mmol/L 偏高；空腹血糖 6.42 mmol/L 处于空腹血糖受损区间；体重指数 27.4 kg/m² 属超重；血压 138/88 mmHg 属正常高值。\n二、其余检查：血常规、尿常规、肝肾功能、甲状腺功能、胸片与心电图均未见明显异常；腹部超声提示轻度脂肪肝。\n三、综合评估：存在血脂异常、糖代谢异常及超重等心血管代谢危险因素，建议 3 个月内生活方式干预后复查血脂与空腹血糖。",
-        "advice": "1. 饮食：减少饱和脂肪与精制糖摄入，每日食盐不超过 5g，增加全谷物、蔬菜与优质蛋白。\n2. 运动：每周不少于 150 分钟中等强度有氧运动，配合每周 2 次抗阻训练，目标减重 3~5kg。\n3. 复查：3 个月后复查血脂四项、空腹血糖与糖化血红蛋白；如持续升高请至内分泌科门诊评估。\n4. 作息：戒烟限酒，保证每日 7 小时睡眠，避免长期熬夜与久坐。"
+        "abnormalCount": 0,
+        "conclusion": "示例健康结论（虚构）",
+        "advice": "示例建议（虚构）"
       },
       "vitals": [
         {
           "seq": 1,
           "item": "身高",
-          "result": "172.5",
+          "result": "示例结果",
           "unit": "cm",
-          "ref": "—",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 2,
           "item": "体重",
-          "result": "81.6",
+          "result": "示例结果",
           "unit": "kg",
-          "ref": "—",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 3,
           "item": "体重指数 BMI",
-          "result": "27.4",
+          "result": "示例结果",
           "unit": "kg/m²",
-          "ref": "18.5~23.9",
-          "flag": "H"
+          "ref": "示例参考值",
+          "flag": "示例"
         },
         {
           "seq": 4,
           "item": "收缩压",
-          "result": "138",
+          "result": "示例结果",
           "unit": "mmHg",
-          "ref": "90~139",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 5,
           "item": "舒张压",
-          "result": "88",
+          "result": "示例结果",
           "unit": "mmHg",
-          "ref": "60~89",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 6,
           "item": "脉搏",
-          "result": "76",
+          "result": "示例结果",
           "unit": "次/分",
-          "ref": "60~100",
+          "ref": "示例参考值",
           "flag": ""
         }
       ],
       "clinical": [
         {
-          "dept": "内科",
+          "dept": "示例科室",
           "item": "心肺听诊",
-          "result": "未见异常",
-          "desc": "心律齐，双肺呼吸音清"
+          "result": "示例结果",
+          "desc": "示例描述（虚构）"
         },
         {
-          "dept": "内科",
+          "dept": "示例科室",
           "item": "腹部触诊",
-          "result": "未见异常",
-          "desc": "腹软，肝脾未触及"
+          "result": "示例结果",
+          "desc": "示例描述（虚构）"
         },
         {
-          "dept": "外科",
+          "dept": "示例科室",
           "item": "甲状腺",
-          "result": "未见异常",
-          "desc": "未触及肿大及结节"
+          "result": "示例结果",
+          "desc": "示例描述（虚构）"
         },
         {
-          "dept": "眼科",
+          "dept": "示例科室",
           "item": "眼底检查",
-          "result": "未见异常",
-          "desc": "双侧眼底动脉未见硬化征"
+          "result": "示例结果",
+          "desc": "示例描述（虚构）"
         },
         {
-          "dept": "耳鼻喉",
+          "dept": "示例科室",
           "item": "常规检查",
-          "result": "未见异常",
-          "desc": "咽部无充血，双耳鼓膜完整"
+          "result": "示例结果",
+          "desc": "示例描述（虚构）"
         }
       ],
       "blood": [
         {
           "seq": 1,
           "item": "白细胞计数 WBC",
-          "result": "6.72",
+          "result": "示例结果",
           "unit": "10⁹/L",
-          "ref": "3.50~9.50",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 2,
           "item": "红细胞计数 RBC",
-          "result": "4.86",
+          "result": "示例结果",
           "unit": "10¹²/L",
-          "ref": "4.30~5.80",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 3,
           "item": "血红蛋白 HGB",
-          "result": "148",
+          "result": "示例结果",
           "unit": "g/L",
-          "ref": "130~175",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 4,
           "item": "血小板计数 PLT",
-          "result": "236",
+          "result": "示例结果",
           "unit": "10⁹/L",
-          "ref": "125~350",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 5,
           "item": "中性粒细胞百分比",
-          "result": "58.2",
+          "result": "示例结果",
           "unit": "%",
-          "ref": "40.0~75.0",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 6,
           "item": "淋巴细胞百分比",
-          "result": "32.4",
+          "result": "示例结果",
           "unit": "%",
-          "ref": "20.0~50.0",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 7,
           "item": "单核细胞百分比",
-          "result": "6.1",
+          "result": "示例结果",
           "unit": "%",
-          "ref": "3.0~10.0",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 8,
           "item": "嗜酸性粒细胞百分比",
-          "result": "2.6",
+          "result": "示例结果",
           "unit": "%",
-          "ref": "0.4~8.0",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 9,
           "item": "嗜碱性粒细胞百分比",
-          "result": "0.7",
+          "result": "示例结果",
           "unit": "%",
-          "ref": "0.0~1.0",
+          "ref": "示例参考值",
           "flag": ""
         }
       ],
@@ -3914,89 +3914,89 @@ export const OFFICIAL_SAMPLES: Record<string, OfficialSample> = {
         {
           "seq": 1,
           "item": "总胆固醇 TC",
-          "result": "6.28",
+          "result": "示例结果",
           "unit": "mmol/L",
-          "ref": "<5.18",
-          "flag": "H"
+          "ref": "示例参考值",
+          "flag": "示例"
         },
         {
           "seq": 2,
           "item": "甘油三酯 TG",
-          "result": "1.94",
+          "result": "示例结果",
           "unit": "mmol/L",
-          "ref": "<1.70",
-          "flag": "H"
+          "ref": "示例参考值",
+          "flag": "示例"
         },
         {
           "seq": 3,
           "item": "低密度脂蛋白 LDL-C",
-          "result": "4.12",
+          "result": "示例结果",
           "unit": "mmol/L",
-          "ref": "<3.37",
-          "flag": "H"
+          "ref": "示例参考值",
+          "flag": "示例"
         },
         {
           "seq": 4,
           "item": "高密度脂蛋白 HDL-C",
-          "result": "1.08",
+          "result": "示例结果",
           "unit": "mmol/L",
-          "ref": ">1.04",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 5,
           "item": "空腹血糖 GLU",
-          "result": "6.42",
+          "result": "示例结果",
           "unit": "mmol/L",
-          "ref": "3.90~6.10",
-          "flag": "H"
+          "ref": "示例参考值",
+          "flag": "示例"
         },
         {
           "seq": 6,
           "item": "糖化血红蛋白 HbA1c",
-          "result": "5.9",
+          "result": "示例结果",
           "unit": "%",
-          "ref": "4.0~6.0",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 7,
           "item": "丙氨酸氨基转移酶 ALT",
-          "result": "34",
+          "result": "示例结果",
           "unit": "U/L",
-          "ref": "9~50",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 8,
           "item": "天门冬氨酸氨基转移酶 AST",
-          "result": "26",
+          "result": "示例结果",
           "unit": "U/L",
-          "ref": "15~40",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 9,
           "item": "血清肌酐 CREA",
-          "result": "78",
+          "result": "示例结果",
           "unit": "μmol/L",
-          "ref": "57~97",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 10,
           "item": "尿酸 UA",
-          "result": "398",
+          "result": "示例结果",
           "unit": "μmol/L",
-          "ref": "208~428",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 11,
           "item": "尿素 UREA",
-          "result": "5.2",
+          "result": "示例结果",
           "unit": "mmol/L",
-          "ref": "3.1~8.0",
+          "ref": "示例参考值",
           "flag": ""
         }
       ],
@@ -4004,170 +4004,170 @@ export const OFFICIAL_SAMPLES: Record<string, OfficialSample> = {
         {
           "seq": 1,
           "item": "尿蛋白 PRO",
-          "result": "阴性",
+          "result": "示例结果",
           "unit": "—",
-          "ref": "阴性",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 2,
           "item": "尿葡萄糖 GLU",
-          "result": "阴性",
+          "result": "示例结果",
           "unit": "—",
-          "ref": "阴性",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 3,
           "item": "尿潜血 BLD",
-          "result": "阴性",
+          "result": "示例结果",
           "unit": "—",
-          "ref": "阴性",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 4,
           "item": "尿酮体 KET",
-          "result": "阴性",
+          "result": "示例结果",
           "unit": "—",
-          "ref": "阴性",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 5,
           "item": "尿比重 SG",
-          "result": "1.018",
+          "result": "示例结果",
           "unit": "—",
-          "ref": "1.005~1.030",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 6,
           "item": "酸碱度 pH",
-          "result": "6.0",
+          "result": "示例结果",
           "unit": "—",
-          "ref": "4.5~8.0",
+          "ref": "示例参考值",
           "flag": ""
         },
         {
           "seq": 7,
           "item": "尿白细胞 LEU",
-          "result": "阴性",
+          "result": "示例结果",
           "unit": "—",
-          "ref": "阴性",
+          "ref": "示例参考值",
           "flag": ""
         }
       ],
       "imaging": [
         {
-          "dept": "放射科",
+          "dept": "示例科室",
           "item": "胸部正位片",
-          "result": "未见异常",
-          "desc": "双肺纹理清晰，心影大小正常"
+          "result": "示例结果",
+          "desc": "示例描述（虚构）"
         },
         {
-          "dept": "超声科",
+          "dept": "示例科室",
           "item": "腹部彩超",
-          "result": "轻度脂肪肝",
-          "desc": "肝回声增强，建议随访"
+          "result": "示例结果",
+          "desc": "示例描述（虚构）"
         },
         {
-          "dept": "超声科",
+          "dept": "示例科室",
           "item": "甲状腺彩超",
-          "result": "未见异常",
-          "desc": "双侧甲状腺形态回声正常"
+          "result": "示例结果",
+          "desc": "示例描述（虚构）"
         },
         {
-          "dept": "心电室",
+          "dept": "示例科室",
           "item": "常规心电图",
-          "result": "窦性心律",
-          "desc": "心率 76 次/分，未见 ST-T 改变"
+          "result": "示例结果",
+          "desc": "示例描述（虚构）"
         }
       ],
       "abnormals": [
         {
-          "dept": "生化",
+          "dept": "示例科室",
           "item": "总胆固醇 TC",
-          "result": "6.28 mmol/L",
-          "ref": "<5.18",
-          "advice": "低脂饮食，3 个月复查"
+          "result": "示例结果",
+          "ref": "示例参考值",
+          "advice": "示例建议（虚构）"
         },
         {
-          "dept": "生化",
+          "dept": "示例科室",
           "item": "低密度脂蛋白 LDL-C",
-          "result": "4.12 mmol/L",
-          "ref": "<3.37",
-          "advice": "内分泌科评估"
+          "result": "示例结果",
+          "ref": "示例参考值",
+          "advice": "示例建议（虚构）"
         },
         {
-          "dept": "生化",
+          "dept": "示例科室",
           "item": "甘油三酯 TG",
-          "result": "1.94 mmol/L",
-          "ref": "<1.70",
-          "advice": "限酒限糖"
+          "result": "示例结果",
+          "ref": "示例参考值",
+          "advice": "示例建议（虚构）"
         },
         {
-          "dept": "生化",
+          "dept": "示例科室",
           "item": "空腹血糖 GLU",
-          "result": "6.42 mmol/L",
-          "ref": "3.90~6.10",
-          "advice": "复查糖化血红蛋白"
+          "result": "示例结果",
+          "ref": "示例参考值",
+          "advice": "示例建议（虚构）"
         },
         {
-          "dept": "一般检查",
+          "dept": "示例科室",
           "item": "体重指数 BMI",
-          "result": "27.4 kg/m²",
-          "ref": "18.5~23.9",
-          "advice": "减重 3~5kg"
+          "result": "示例结果",
+          "ref": "示例参考值",
+          "advice": "示例建议（虚构）"
         }
       ],
       "trends": [
         {
-          "year": "2022",
-          "ldl": 2.86,
-          "glucose": 5.24
+          "year": "XXXX",
+          "ldl": 0,
+          "glucose": 0
         },
         {
-          "year": "2023",
-          "ldl": 3.12,
-          "glucose": 5.46
+          "year": "XXXX",
+          "ldl": 0,
+          "glucose": 0
         },
         {
-          "year": "2024",
-          "ldl": 3.58,
-          "glucose": 5.82
+          "year": "XXXX",
+          "ldl": 0,
+          "glucose": 0
         },
         {
-          "year": "2025",
-          "ldl": 3.84,
-          "glucose": 6.08
+          "year": "XXXX",
+          "ldl": 0,
+          "glucose": 0
         },
         {
-          "year": "2026",
-          "ldl": 4.12,
-          "glucose": 6.42
+          "year": "XXXX",
+          "ldl": 0,
+          "glucose": 0
         }
       ],
       "wbc": [
         {
           "name": "中性粒",
-          "value": 58.2
+          "value": 0
         },
         {
           "name": "淋巴",
-          "value": 32.4
+          "value": 0
         },
         {
           "name": "单核",
-          "value": 6.1
+          "value": 0
         },
         {
           "name": "嗜酸",
-          "value": 2.6
+          "value": 0
         },
         {
           "name": "嗜碱",
-          "value": 0.7
+          "value": 0
         }
       ]
     },
@@ -7042,7 +7042,6 @@ export const OFFICIAL_SAMPLES: Record<string, OfficialSample> = {
       ]
     }
   },
-
   "triplicate": {
     "id": "dot-matrix-triplicate",
     "name": "三联针式发货单",
@@ -7218,68 +7217,68 @@ export const OFFICIAL_SAMPLES: Record<string, OfficialSample> = {
     ],
     "data": {
       "company": {
-        "name": "杭州鑫达五金制造有限公司"
+        "name": "示例机构（虚构）"
       },
       "order": {
         "copyLabel": "第三联 存根联",
         "copyNote": "本联为存根联，请妥善保管，作为对账凭证。",
-        "no": "FH20261206001",
-        "customerNo": "PO20261120008",
-        "shippedAt": "2026-12-06",
-        "total": 69543.75,
-        "qrText": "https://example.com/ship/FH20261206001",
+        "no": "示例订单号-0054",
+        "customerNo": "示例客户号-0055",
+        "shippedAt": "XXXX-XX-XX",
+        "total": 0,
+        "qrText": "FAKE-QR-CODE-0000",
         "copyHint": "本单共三联，白联存根 / 红联财务 / 蓝联客户",
-        "printedAt": "2026-12-06 20:30",
-        "shipper": "张伟",
-        "driver": "刘师傅"
+        "printedAt": "XXXX-XX-XX XX:XX",
+        "shipper": "某先生",
+        "driver": "某先生"
       },
       "receiver": {
-        "name": "上海示例供应链有限公司",
-        "phone": "021-55667788",
-        "address": "上海市浦东新区张江路 88 号 3 号楼 1201 室"
+        "name": "示例机构（虚构）",
+        "phone": "000-00000000",
+        "address": "示例地址（虚构）"
       },
       "goods": [
         {
           "name": "碳钢螺丝 M8",
           "spec": "M8×20",
           "unit": "个",
-          "qty": 100,
-          "amount": 50
+          "qty": 0,
+          "amount": 0
         },
         {
           "name": "不锈钢螺母 M10",
           "spec": "M10×1.5",
           "unit": "套",
-          "qty": 117,
-          "amount": 87.75
+          "qty": 0,
+          "amount": 0
         },
         {
           "name": "弹簧垫圈 M12",
           "spec": "GB/T93",
           "unit": "盒",
-          "qty": 134,
-          "amount": 134
+          "qty": 0,
+          "amount": 0
         },
         {
           "name": "六角螺栓 M14",
           "spec": "M14×60",
           "unit": "支",
-          "qty": 151,
-          "amount": 188.75
+          "qty": 0,
+          "amount": 0
         },
         {
           "name": "平垫圈 M6",
           "spec": "GB/T97.1",
           "unit": "件",
-          "qty": 185,
-          "amount": 323.75
+          "qty": 0,
+          "amount": 0
         },
         {
           "name": "自攻螺钉 M5",
           "spec": "ST5×25",
           "unit": "根",
-          "qty": 202,
-          "amount": 404
+          "qty": 0,
+          "amount": 0
         }
       ]
     },

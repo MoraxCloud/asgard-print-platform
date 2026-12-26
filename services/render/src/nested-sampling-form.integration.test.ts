@@ -76,7 +76,7 @@ describe('采样登记表嵌套模板出 PDF（真实 Chromium）', () => {
     }
     // 40 条样品明细一条不能少
     for (let i = 1; i <= 40; i++) {
-      expect(text).toContain(`E${1000 + i}`)
+      expect(text).toContain(`E${String(i).padStart(3, '0')}`)
       expect(text).toContain(`S${String(i).padStart(3, '0')}`)
     }
   }, 120_000)

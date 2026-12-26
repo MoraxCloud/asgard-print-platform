@@ -42,6 +42,10 @@ export interface ShellState {
   renameText?: string
   /** 属性台搜索关键字（门控分组与字段，对应 Vue 3 轨 PropertyPanel 的 searchText） */
   propSearch?: string
+  /** C 档「覆盖默认」开关态（按选中集隔离，仅 UI 状态、不写模板） */
+  propOverrides?: { readonly scope: string; readonly keys: Set<string> }
+  /** B 档内容内边距行内折叠态（按选中集隔离，仅 UI 状态、不写模板） */
+  contentPaddingFold?: { readonly scope: string; readonly open: boolean }
   /** 展开中的字体下拉：整体重绘模型下必须外置，否则 repaint() 会让候选列表闪断 */
   fontOpen?: { id: string; query: string; highlighted: number } | null
   /** 当前展开的 fx 表达式快捷绑定属性键（外置到 ShellState 避免 repaint 丢失展开态） */

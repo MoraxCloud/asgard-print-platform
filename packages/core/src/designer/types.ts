@@ -95,7 +95,7 @@ export interface TemplateData {
   plugins?: TemplatePluginDeclaration[]
   /**
    * 数据源口径代际标记（可选）：2 = 新规模板，要求 div/table/flowList 的 dataSource 统一为 {expr} 表达式，
-   * 表达式弹窗按全路径 + [n] 数值 Key 选择；不写 = 历史模板，保留裸 key 与隐式推断兼容。
+   * 表达式弹窗字段候选为不带下标的相对全路径（固定引用特定分组/行可手写 [n] 语法）；不写 = 历史模板，保留裸 key 与隐式推断兼容。
    */
   dataSourceVersion?: 2
 }

@@ -111,13 +111,13 @@ describe('property-search 门控（对照 filteredGroups / matchedKeys / searchi
   it('未搜索：所有分组可见（标题与 Vue 3 轨的 PropertyGroup title 逐字一致）', () => {
     const { host } = paint()
     expect(visibleGroups(host)).toEqual(
-      ['内容', '位置与尺寸', '外观', '边框与背景', '分页配置', '高级设置'],
+      ['内容', '位置与尺寸', '样式', '边框与背景', '分页配置', '高级设置'],
     )
   })
 
   it('「字体」：只留外观分组，且只剩命中的三个字段', () => {
     const { host } = paint('text', '字体')
-    expect(visibleGroups(host)).toEqual(['外观'])
+    expect(visibleGroups(host)).toEqual(['样式'])
     expect(visibleItemKeys(host)).toEqual(['ap-font-family', 'ap-font-size', 'ap-font-weight'])
     // Vue 3 轨的 v-show 语义：节点仍在 DOM 里，只是隐藏
     expect(host.querySelectorAll('[data-prop-key]').length).toBeGreaterThan(visibleItemKeys(host).length)
@@ -167,7 +167,7 @@ describe('property-search 门控（对照 filteredGroups / matchedKeys / searchi
     input.value = '字体'
     input.dispatchEvent(new Event('input', { bubbles: true }))
     expect(ctx.state.propSearch).toBe('字体')
-    expect(visibleGroups(host)).toEqual(['外观'])
+    expect(visibleGroups(host)).toEqual(['样式'])
     expect(visibleItemKeys(host)).toEqual(['ap-font-family', 'ap-font-size', 'ap-font-weight'])
     // 输入框的值不被重绘覆盖（光标与输入法组合得以保留）
     expect(input.value).toBe('字体')
@@ -220,7 +220,7 @@ describe('issue #4 新增字段：首行缩进与图片缩放/锚点', () => {
   })
 
   it('搜「裁剪锚点」只点亮外观组；搜「位置」仍只命中位置与尺寸组（关键字不得越组撞车）', () => {
-    expect(visibleGroups(paint('image', '裁剪锚点').host)).toEqual(['外观'])
+    expect(visibleGroups(paint('image', '裁剪锚点').host)).toEqual(['样式'])
     const pos = paint('text', '位置')
     expect(visibleGroups(pos.host)).toEqual(['位置与尺寸'])
     expect(visibleItemKeys(pos.host)).toEqual([

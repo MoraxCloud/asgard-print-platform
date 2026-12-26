@@ -47,6 +47,7 @@ npm run verify:i18n       # 文案键校验
 | `marketplace/plugins/*` | 对应包 `npm test -w <包名>` + `npm run build` | 全绿，dist 由 src 生成 |
 | PDF、OFD 导出链路（export-pdf、export-ofd 插件、core 转子与导出参数组装、render 出纸） | `npm test -w <插件包>` **和** `npm run export:lab` **和** `npm run ofd:lab`（判据与矩阵真源：`testing/plans/pdf-ofd-export.md`；路由见 `references/export.md`） | harness 退出码 0（全矩阵：两固定样例 × 旋转档 × PDF、OFD × 双路径逐页比对全绿；L4 语料回归全绿；L5 离线写明未覆盖与原因）；不得只跑插件单元用例结案 |
 | 表格嵌套兼容（`packages/core/src/render/*`、`packages/core/src/designer/plugins/{table,cell}.ts`、`element-path.ts`、`packages/canvas/src/core/store.ts`） | `npm run test:table-compat`（判据真源：`testing/plans/table-compat.md`） | 判据真源中全部判据一条不漏，SKIP 须写明原因；不得只跑包内单元用例结案 |
+| 数据源表达式与字段全路径（`core/render/path.ts`、`core/designer/utils/path-index.ts`、`plugin-kit` 表达式弹窗、`contract` 的 `dataSourceVersion` 校验） | `npm test -w @worm-print-platform/core` + `npm test -w @worm-print-platform/plugin-kit` + `npm test -w @worm-print-platform/contract` + `npm test -w @worm-print-platform/canvas`（浏览器验收跑 `demos/scripts/verify-fullpath-scenarios.mjs`） | 全绿；弹窗候选无 `[n]` 下标路径；新规模板全路径出纸与基线逐字一致 |
 | 仅文档 / 技能 | `npm run verify:i18n`（若动 i18n）、链接核验、受影响包不回归 | 无坏链，无包被误改 |
 
 注意两条常被忽略的边界：

@@ -29,8 +29,8 @@
 | 单据标题 | 与抬头同行或下一行，居中，高 6 |
 | 元信息 | 用**纯 header 行的表格**做栅格（如 4 列 × 2 行），或直接放文本元素；左对齐 |
 | 分隔线 | `hline`，height 0.2，`borderWidth 0.4`，色 `#333` |
-| 明细表 | `dataSource` 指向数组，列宽和 = 元素宽；header 行 `repeatOnPage: true` |
-| 每页小计 | `subtotal` 行，`{MONEY(SUM(amount))}`（只聚合当前页） |
+| 明细表 | `dataSource` 写 `{数组路径}` 表达式（如 `"{goods}"`），列宽和 = 元素宽；header 行 `repeatOnPage: true` |
+| 每页小计 | `subtotal` 行，`{MONEY(SUM(goods.amount))}`（只聚合当前页） |
 | 合计 | `summary` 行；金额大写另起文本 `{UPPER(order.total)}` |
 | 签名栏 | 底部 2~3 个文本元素左右并排：「制单人 / 仓管员 / 收货人签字」 |
 | 页码 | `{pageIndex} / {totalPages}`，放页脚最稳 |
@@ -91,7 +91,7 @@
 4. **列宽/行高和**：应分别等于元素 width/height；不等时设计器会按实际渲染尺寸回写，可能顶开版心
 5. **拼版 1 页约束**：每份标签只能 1 页，内容溢出即拒绝
 6. **连续纸拼版**：不支持，别开 `tiling`
-7. **表达式**：`{}` 必须闭合；未知函数名不会渲染出值
+7. **表达式**：`{}` 必须闭合；未知函数名不会渲染出值；绑定表达式一律写全路径（根级 `{order.no}`，循环用相对全路径 `{goods.name}` / `{groups.lines.name}`，确需固定某组/行才用 `[n]`），禁止 `{name}` 等裸短字段；`dataSource` 写 `{expr}`（如 `"{goods}"`），新建/升级模板声明 `dataSourceVersion: 2`
 8. **元素越界**：`left + width` 超内容宽会被裁；拼版下还会连累相邻格
 9. **页眉页脚**：高度计入版心占用，设了高度就要从内容高里扣掉。
    **可用高度 = 纸高 − 上下页边距 − 页眉 − 页脚 − 安全设计余量（`safetyMargin`，缺省 2mm）**；
@@ -116,3 +116,4 @@
     `print_inspect_layout` 现以 `LINE_OVER_CODE`（error）报出，必须修；线类不再计入
     `BACKGROUND_NOT_PAGEABLE`（全宽分隔线是被误报为装饰层的常见来源）。静态体检只看写死坐标，
     不替代 `print_preview_template` 的视觉回读。
+13. **表格与容器嵌套**：单元格只绑定单个字段或内容很简单时，严禁嵌套容器或 `text`，直接写单元格 `formatter`（字体/对齐/垂直对齐用 cell 级字段，多行用 `\n`）；能直接用表格、单元格、裸文本元素解决的版式不再套壳。仅多控件组合、数据源选项循环等确需布局时保留最小嵌套（如 `div(dataSource) → cell → checkboxLabel`）

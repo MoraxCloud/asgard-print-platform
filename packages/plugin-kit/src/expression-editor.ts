@@ -118,7 +118,7 @@ export interface ExpressionEditorOptions {
   demoData?: Record<string, any>
   /** 字段行显示模式；缺省 / 非法值按 both（中文名 + key） */
   fieldDisplay?: FieldDisplayMode
-  /** 全路径 + 数值 Key 候选索引；提供时优先于 fields，供表达式弹窗展示与插入 */
+  /** 相对全路径候选索引；提供时优先于 fields，供表达式弹窗展示与插入 */
   pathIndex?: PathIndex
   /** 当前 locale 的翻译函数；缺省用全局 t */
   t?: Translate
@@ -395,8 +395,10 @@ export function renderExpressionEditor(opts: ExpressionEditorOptions, target: Ex
     for (const group of groups) {
       if (group.key) {
         const parentKey = group.key
+        const groupLabel = group.label || parentKey
         nodes.push(h('div', {
-          class: `ee-field-group${group.isList ? ' is-list' : ''}`,
+          class: `ee-list-item ee-field-group${group.isList ? ' is-list' : ''}`,
+          style: { paddingLeft: '10px' },
           onDblclick: (ev: Event) => {
             ev.stopPropagation()
             const root = scope(ev)
@@ -410,7 +412,8 @@ export function renderExpressionEditor(opts: ExpressionEditorOptions, target: Ex
           },
         }, [
           h('span', { class: 'ee-field-group-icon', text: group.isList ? '📋' : '📁' }),
-          h('span', { text: group.label }),
+          itemInfo(groupLabel, parentKey, fieldDisplay),
+          fieldCopyButton(parentKey, groupLabel),
         ]))
       }
       for (const field of group.fields) {
@@ -442,20 +445,7 @@ export function renderExpressionEditor(opts: ExpressionEditorOptions, target: Ex
           },
         }, [
           itemInfo(field.fieldLabel || field.fieldKey, field.fieldKey, fieldDisplay),
-          // 字段右侧复制按钮：复制字段中文名（对齐 canvas ExpressionEditor 的 .ee-copy-btn）
-          h('button', {
-            type: 'button',
-            class: `ee-copy-btn${state.copiedFieldKey === field.fieldKey ? ' is-copied' : ''}`,
-            // 提示浮层由 print-designer 的 hover-tip 委托承担（容器白名单含 .pd-dialog-overlay）
-            'data-tip': state.copiedFieldKey === field.fieldKey ? tr('expression.k28') : `复制字段名「${field.fieldLabel}」`,
-            'aria-label': `复制字段名 ${field.fieldLabel}`,
-            html: iconSvg(state.copiedFieldKey === field.fieldKey ? 'Check' : 'Copy', 13),
-            onClick: (ev: Event) => {
-              ev.stopPropagation()
-              copyFieldName(ev, field)
-            },
-            onDblclick: (ev: Event) => ev.stopPropagation(),
-          }),
+          fieldCopyButton(field.fieldKey, field.fieldLabel || field.fieldKey),
         ]))
       }
     }
@@ -483,15 +473,30 @@ export function renderExpressionEditor(opts: ExpressionEditorOptions, target: Ex
     updateKeyHint(root)
   }
 
-  /** 单击字段右侧复制按钮：复制字段中文名，图标变对勾 1.2s 后复原（整体重绘模型，状态外置在 state） */
-  function copyFieldName(ev: Event, field: PrintBusinessField) {
+  /** 字段/分组行右侧复制按钮：复制字段中文名（空标签回落 key），点击与双击不冒泡触发插入 */
+  const fieldCopyButton = (key: string, label: string) => h('button', {
+    type: 'button',
+    class: `ee-copy-btn${state.copiedFieldKey === key ? ' is-copied' : ''}`,
+    // 提示浮层由 print-designer 的 hover-tip 委托承担（容器白名单含 .pd-dialog-overlay）
+    'data-tip': state.copiedFieldKey === key ? tr('expression.k28') : `复制字段名「${label}」`,
+    'aria-label': `复制字段名 ${label}`,
+    html: iconSvg(state.copiedFieldKey === key ? 'Check' : 'Copy', 13),
+    onClick: (ev: Event) => {
+      ev.stopPropagation()
+      copyFieldName(ev, key, label)
+    },
+    onDblclick: (ev: Event) => ev.stopPropagation(),
+  })
+
+  /** 单击复制按钮：复制字段中文名，图标变对勾 1.2s 后复原（整体重绘模型，状态外置在 state） */
+  function copyFieldName(ev: Event, key: string, label: string) {
     const root = scope(ev)
-    copyTextToClipboard(field.fieldLabel || field.fieldKey).then((ok) => {
+    copyTextToClipboard(label || key).then((ok) => {
       if (!ok) return
-      state.copiedFieldKey = field.fieldKey
+      state.copiedFieldKey = key
       repaint(root)
       setTimeout(() => {
-        if (state.copiedFieldKey !== field.fieldKey) return
+        if (state.copiedFieldKey !== key) return
         state.copiedFieldKey = ''
         repaint(root)
       }, 1200)

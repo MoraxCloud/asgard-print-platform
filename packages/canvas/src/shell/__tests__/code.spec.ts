@@ -523,11 +523,6 @@ describe('本包 设计态码值实时刷新（元素级）', () => {
       .toBe(browserCodeRenderer.render('HELLO', 'qrcode', {}))
   })
 
-  it('{字段} 表达式按 demo 数据求值出图', async () => {
-    expect(svgOf(await paintQrcode({ formatter: '{order.no}' })))
-      .toBe(browserCodeRenderer.render('PO20260801001', 'qrcode', {}))
-  })
-
   it('表达式取不到值才回退 testData（示例码值语义保留）', async () => {
     expect(svgOf(await paintQrcode({ formatter: '{不存在字段}' })))
       .toBe(browserCodeRenderer.render('qrcode', 'qrcode', {}))

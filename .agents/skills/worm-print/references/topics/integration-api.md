@@ -221,7 +221,7 @@ const fields = [
 ```
 
 - `fieldKey` 是 printData 中的完整取值路径；无点且作为其他字段前缀的记录用于字段树分组。
-- `fieldType: 'list'` 的记录是表格 / 列表数据源，表格行 `dataSource` 指向该字段名，明细列表达式用完整路径 `{goods.name}`。
+- `fieldType: 'list'` 的记录是表格 / 列表数据源，表格行 `dataSource` 写 `{fieldKey}` 数据源表达式（如 `"{goods}"`），明细列表达式用相对全路径 `{goods.name}`；新建/升级模板顶层声明 `dataSourceVersion: 2`，禁止 `fields[0]`/第一个数组隐式推断与 `{name}` 等裸短字段。
 
 打印数据结构：
 

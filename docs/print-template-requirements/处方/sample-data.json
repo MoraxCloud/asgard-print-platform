@@ -1,82 +1,82 @@
 {
-  "qrContent": "https://example.com/prescription/2400006",
-  "hospitalName": "示例医院",
-  "prescriptionType": "普通",
-  "prescNo": "2400006",
-  "issuedAt": "2024-05-20",
-  "outpatientNo": "0000008",
-  "patientName": "张三",
-  "sex": "男",
-  "age": 33,
-  "idCard": "310101199101011234",
-  "department": "内科门诊",
-  "feeType": "普通",
-  "diagnosis": "先天性冠状动脉动静脉瘤；上呼吸道感染",
+  "qrContent": "FAKE-QR-CODE-0000",
+  "hospitalName": "示例医院（虚构）",
+  "prescriptionType": "示例",
+  "prescNo": "示例处方号-0000",
+  "issuedAt": "XXXX-XX-XX",
+  "outpatientNo": "示例门诊号-0000",
+  "patientName": "某先生",
+  "sex": "示例",
+  "age": "XX",
+  "idCard": "XXXXXXXXXXXXXXXXXX",
+  "department": "示例科室",
+  "feeType": "示例",
+  "diagnosis": "示例诊断（虚构）",
   "groups": [
     {
-      "usage": "静脉输液",
-      "frequency": "每日两次",
-      "courseDays": 3,
+      "usage": "示例用法一",
+      "frequency": "每日X次",
+      "courseDays": 0,
       "lines": [
         {
-          "name": "50%葡萄糖注射液",
-          "spec": "20ml",
-          "pack": 6,
-          "packUnit": "瓶",
-          "dispenseQty": 1,
+          "name": "×××示例药①",
+          "spec": "示例规格",
+          "pack": 0,
+          "packUnit": "X瓶",
+          "dispenseQty": 0,
           "dispenseUnit": "瓶"
         },
         {
-          "name": "氨茶碱注射液",
-          "spec": "0.25g",
-          "pack": 12,
-          "packUnit": "支",
-          "dispenseQty": 2,
+          "name": "×××示例药②",
+          "spec": "示例规格",
+          "pack": 0,
+          "packUnit": "X支",
+          "dispenseQty": 0,
           "dispenseUnit": "支"
         },
         {
-          "name": "呋塞米注射液",
-          "spec": "2ml:20mg",
-          "pack": 18,
-          "packUnit": "支",
-          "dispenseQty": 3,
+          "name": "×××示例药③",
+          "spec": "示例规格",
+          "pack": 0,
+          "packUnit": "X支",
+          "dispenseQty": 0,
           "dispenseUnit": "支"
         }
       ]
     },
     {
-      "usage": "静脉输液",
-      "frequency": "每日三次",
-      "courseDays": 3,
+      "usage": "示例用法二",
+      "frequency": "每日X次",
+      "courseDays": 0,
       "lines": [
         {
-          "name": "阿莫西林胶囊",
-          "spec": "0.25g×50粒",
-          "pack": 1,
-          "packUnit": "盒",
-          "dispenseQty": 2,
-          "dispenseUnit": "粒"
+          "name": "×××示例药④",
+          "spec": "示例规格",
+          "pack": 0,
+          "packUnit": "X盒",
+          "dispenseQty": 0,
+          "dispenseUnit": "盒"
         }
       ]
     },
     {
-      "usage": "口服",
-      "frequency": "每日三次",
-      "courseDays": 7,
+      "usage": "示例用法三",
+      "frequency": "每日X次",
+      "courseDays": 0,
       "lines": [
         {
-          "name": "阿奇霉素分散片",
-          "spec": "25mg×6片",
-          "pack": 11,
-          "packUnit": "盒",
-          "dispenseQty": 3,
+          "name": "×××示例药⑤",
+          "spec": "示例规格",
+          "pack": 0,
+          "packUnit": "X盒",
+          "dispenseQty": 0,
           "dispenseUnit": "片"
         }
       ]
     }
   ],
-  "amount": "876.44",
-  "doctor": "李医生",
+  "amount": "0.00",
+  "doctor": "某先生",
   "reviewer": "",
   "checker": "",
   "dispenser": "",

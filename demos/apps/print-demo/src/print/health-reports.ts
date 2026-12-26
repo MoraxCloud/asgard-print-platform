@@ -4,16 +4,16 @@ type ReportData = Record<string, unknown>
 
 const OVERRIDES = [
   {
-    name: '张明远', no: 'TJ2026111500286', date: '2026-11-15', examDate: '2026-11-12',
-    sex: '男', age: '42 岁', package: '精英综合套餐（男）',
+    name: '某先生', no: '示例报告号-0001', date: 'XXXX-XX-XX', examDate: 'XXXX-XX-XX',
+    sex: '示例', age: 'XX 岁', package: '示例套餐（虚构）',
   },
   {
-    name: '李慧', no: 'TJ2026111500287', date: '2026-11-16', examDate: '2026-11-13',
-    sex: '女', age: '38 岁', package: '精英综合套餐（女）',
+    name: '某先生', no: '示例报告号-0002', date: 'XXXX-XX-XX', examDate: 'XXXX-XX-XX',
+    sex: '示例', age: 'XX 岁', package: '示例套餐（虚构）',
   },
   {
-    name: '王建国', no: 'TJ2026111500288', date: '2026-11-17', examDate: '2026-11-14',
-    sex: '男', age: '55 岁', package: '精英综合套餐（男）',
+    name: '某先生', no: '示例报告号-0003', date: 'XXXX-XX-XX', examDate: 'XXXX-XX-XX',
+    sex: '示例', age: 'XX 岁', package: '示例套餐（虚构）',
   },
 ]
 

@@ -119,7 +119,7 @@ function cssTransformScale(transform: string): number {
  * 必须用 fixed 浮层（与 Vue 3 轨的 useHoverTip 消费方一一对应）。
  */
 const HOVER_TIP_CONTAINERS = '.page-tabs, .field-tree-panel, .layer-panel, .pd-dialog-overlay'
-const PROPERTY_FIXED_TIP_SELECTOR = '.pd-help[data-tip], .pd-reset-btn[data-tip]'
+const PROPERTY_FIXED_TIP_SELECTOR = '.pd-help[data-tip], .pd-reset-btn[data-tip], .collapse-toggle[data-tip], .c-fallback button[data-tip]'
 
 function isFixedPropertyTip(tip: HTMLElement | null): tip is HTMLElement {
   return !!tip && tip.matches(PROPERTY_FIXED_TIP_SELECTOR) && !!tip.closest('.property-panel')
@@ -1307,7 +1307,7 @@ export class PrintDesignerElement extends HTMLElement {
     if (this.tableMenu.visible) focusMenu('.table-ctx-menu')
     hydrateCodes(this.root, this.store.elements, this.designData)
     // 属性台搜索：门控在分组构建时已生效，这里再重放一次，覆盖重绘与输入两条路径
-    applyPropertySearch(this.root, this.state.propSearch)
+    applyPropertySearch(this.root, this.state.propSearch, this.ctx)
     this.applyShrinkFit()
     // 整树重建换掉了滚动容器 .canvas-area，滚动位置归零会跳顶、标尺错位；
     // 按最近一次滚动值恢复，随后的 measureRuler 在恢复后的矩形上实测（见 onScroll）

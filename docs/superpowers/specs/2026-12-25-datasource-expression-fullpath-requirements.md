@@ -31,15 +31,15 @@
 
 ```json
 {
-  "prescNo": "2400006",
+  "prescNo": "示例处方号-0000",
   "groups": [
-    { "usage": "静脉输液", "courseDays": 3,
+    { "usage": "示例用法一", "courseDays": 0,
       "lines": [
-        { "name": "50%葡萄糖注射液", "spec": "20ml", "dispenseQty": 1 },
-        { "name": "氨茶碱注射液", "spec": "0.25g", "dispenseQty": 2 }
+        { "name": "×××示例药①", "spec": "示例规格", "dispenseQty": 0 },
+        { "name": "×××示例药②", "spec": "示例规格", "dispenseQty": 0 }
       ] },
-    { "usage": "口服", "courseDays": 7,
-      "lines": [{ "name": "阿奇霉素分散片", "spec": "25mg×6片", "dispenseQty": 3 }] }
+    { "usage": "示例用法二", "courseDays": 0,
+      "lines": [{ "name": "×××示例药③", "spec": "示例规格", "dispenseQty": 0 }] }
   ]
 }
 ```

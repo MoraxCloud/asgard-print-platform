@@ -10,7 +10,7 @@ import type { ShellCtx, ShellState } from '../controls'
 import { renderPropertyPanel } from '../property-panel'
 
 const GROUP = '位置与尺寸'
-const PADDING_DIVIDER = '内边距'
+const PADDING_DIVIDER = '内边距 (mm)'
 
 function makeState(): ShellState {
   return {
@@ -78,7 +78,9 @@ describe('内容内边距（并入位置与尺寸）', () => {
 
   it('未设时四边留空；写入 mm 落 contentPadding*，写回 0 清成 undefined', () => {
     const ctx = makeCtx('text')
+    ctx.repaint = () => { paintPanel(ctx) }
     const host = paintPanel(ctx)
+    host.querySelector<HTMLButtonElement>('.fold-head .collapse-toggle')!.click()
     expect(inputValue(host, '上内边距')).toBe('')
 
     setPadding(host, '上内边距', '2')

@@ -1,13 +1,13 @@
 {
   "company": {
-    "name": "杭州示例科技有限公司"
+    "name": "示例机构（虚构）"
   },
   "asset": {
-    "code": "ZC-2026-01358",
+    "code": "示例资产号-0027",
     "name": "笔记本电脑",
     "model": "ThinkBook 14 G6",
-    "dept": "研发中心",
-    "keeper": "陈默",
-    "boughtAt": "2026-03-12"
+    "dept": "示例部门",
+    "keeper": "某先生",
+    "boughtAt": "XXXX-XX-XX"
   }
 }

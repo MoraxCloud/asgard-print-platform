@@ -70,7 +70,7 @@ const comprehensiveTemplate = JSON.parse(readFileSync(
 comprehensiveTemplate.elements.find(el => el.id === 'infoTable')!.options!.repeatOnEveryPage = true
 
 const comprehensiveData = {
-  doc: { no: 'ZH-20260921-008', date: '2026-09-21', warehouse: '华东一号仓（杭州）', keeper: '陈明' },
+  doc: { no: 'ZH-20260921-008', date: '2026-09-21', warehouse: '示例仓库（虚构）', keeper: '某先生' },
   items: Array.from({ length: 20 }, (_, index) => ({
     seq: index + 1,
     image: '',

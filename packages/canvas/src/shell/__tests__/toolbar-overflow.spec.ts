@@ -39,12 +39,12 @@ function stubLayout(tb: HTMLElement, available: number) {
   }
 }
 
-function paint(available: number | null, lang?: string) {
+function paint(available: number | null, lang?: string, openDd: string | null = null) {
   const store = new DesignerStore()
   store.addElement('text', { left: 10, top: 10, width: 40, height: 10 })
   store.selectOne(store.elements[0]!.id)
   const ctx: ShellCtx = {
-    store, format: new FormatToolbar(store), state: makeState(),
+    store, format: new FormatToolbar(store), state: { ...makeState(), openDd },
     repaint: () => {}, fire: () => {}, showHelp: true, isEdit: false,
     t: lang ? createTranslator(lang) : undefined, lang,
     host: { fonts: [] },
@@ -70,8 +70,50 @@ describe('print-common 工具栏收纳：分组标题跟随实例语言', () => 
   })
 })
 
+describe('print-common 工具栏收纳：单元顺序与 P0 常驻', () => {
+  it('TOOLBAR_UNITS 按 clipboard → painter → arrange-view → border → color → align → style → font → zoom 排序，insert 置首', () => {
+    expect(TOOLBAR_UNITS.map(u => u.id)).toEqual([
+      'insert', 'clipboard', 'painter', 'arrange-view',
+      'border', 'color', 'align', 'style', 'font', 'zoom',
+    ])
+    expect(TOOLBAR_UNITS.map(u => u.order)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+  })
+
+  it('insert 与 zoom 标记为 P0，极端窄屏也不进入溢出菜单', () => {
+    expect(TOOLBAR_UNITS.find(u => u.id === 'insert')?.pinned).toBe(true)
+    expect(TOOLBAR_UNITS.find(u => u.id === 'zoom')?.pinned).toBe(true)
+    const { host } = paint(200)
+    const moved = movedIdsNow(host)
+    expect(moved).not.toContain('insert')
+    expect(moved).not.toContain('zoom')
+    expect(host.querySelector('.tb-ou[data-unit="insert"]')?.parentElement?.classList.contains('tb-more-slot')).toBe(false)
+    expect(host.querySelector('.tb-ou[data-unit="zoom"]')?.parentElement?.classList.contains('tb-more-slot')).toBe(false)
+    expect(host.querySelector<HTMLElement>('.tb-more-item[data-unit="insert"]')?.style.display).toBe('none')
+    expect(host.querySelector<HTMLElement>('.tb-more-item[data-unit="zoom"]')?.style.display).toBe('none')
+  })
+
+  it('insert 下拉复用素材注册表，高频素材前置，格式栏前置聚合', () => {
+    const { host } = paint(null, undefined, 'insert')
+    const tb = host.querySelector<HTMLElement>('.designer-toolbar')!
+    const children = Array.from(tb.children) as HTMLElement[]
+    const order = children.map(c => c.classList.contains('tb-ou') ? c.dataset.unit : c.className)
+    expect(order.indexOf('insert')).toBeLessThan(order.indexOf('format-toolbar'))
+    expect(order.indexOf('format-toolbar')).toBeLessThan(order.indexOf('arrange-view'))
+    expect(order.indexOf('zoom')).toBeLessThan(order.indexOf('clipboard'))
+    const panel = host.querySelector('[data-test="insert-panel"]')!
+    expect(panel).toBeTruthy()
+    const items = Array.from(panel.querySelectorAll<HTMLElement>('[data-test^="insert-"]'))
+      .map(el => el.dataset.test)
+    expect(items.slice(0, 6)).toEqual([
+      'insert-text', 'insert-barcode', 'insert-qrcode', 'insert-image', 'insert-table', 'insert-hline',
+    ])
+    expect(items).toContain('insert-div')
+    expect(items).toContain('insert-flowList')
+  })
+})
+
 describe('print-common 工具栏收纳：单元与落位槽声明齐备', () => {
-  it('9 个收纳单元按声明注册，且面板为每个单元预留落位槽', () => {
+  it('收纳单元按声明注册，且面板为每个单元预留落位槽', () => {
     const { host } = paint(null)
     const ids = Array.from(host.querySelectorAll('.tb-ou[data-unit]'))
       .map(e => (e as HTMLElement).dataset.unit)
@@ -107,9 +149,10 @@ describe('print-common 工具栏收纳：窄屏按链序搬运', () => {
     expect(more.style.display).not.toBe('none')
   })
 
-  it('极端不足时链上单元全部搬运并标记 tight', () => {
+  it('极端不足时非 P0 单元全部搬运并标记 tight，P0 留在行内', () => {
     const { host, tb } = paint(200)
-    expect(movedIdsNow(host).sort()).toEqual(TOOLBAR_UNITS.map(u => u.id).sort())
+    const overflowIds = TOOLBAR_UNITS.filter(u => !u.pinned).map(u => u.id)
+    expect(movedIdsNow(host).sort()).toEqual(overflowIds.sort())
     expect(tb.classList.contains('is-tight')).toBe(true)
   })
 })

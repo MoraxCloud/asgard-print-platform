@@ -221,7 +221,7 @@ try {
   await page.locator('.demo-batch-switch input').check()
   await page.waitForTimeout(200)
   const batched = await previewOnce()
-  check('体检报告：批量 2 份（张明远 / 陈国平）合并出纸',
+  check('体检报告：批量 2 份（某先生）合并出纸',
     batched.pageCount >= pv.pageCount * 2 && batched.text.includes('陈国平'),
     `单份 ${pv.pageCount} 页 → 批量 ${batched.pageCount} 页`)
   await page.locator('.demo-batch-switch input').uncheck()

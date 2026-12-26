@@ -73,3 +73,22 @@
 ### 2026-12-25 11:45 (openclaw) 测试规则迁出 AGENTS.md，收口为发布前全量门禁
 - `AGENTS.md` 删除「验收清单」整节，`worm-print-acceptance` 索引改为发布前由 `releasing-official-version` 强制加载；开发期不再强制测试矩阵。
 - `.agents/skills/worm-print-acceptance/SKILL.md` 升为验收唯一真源（并入分页、export:lab、table-compat 判据，新增发布前全量门禁）；`releasing-official-version` Step 2 与 Quick Reference 强制加载并执行全量门禁；`testing/README.md`、`testing/plans/pdf-ofd-export.md`、export-lab README/cli、multi-agent-requirements 同步改引用。
+
+### 2026-12-26 19:50 (claude) 表达式弹窗候选改为只保留相对全路径
+- 用户指出弹窗内大量带下标路径（如 `groups[0].lines[0].name`）是错误写法；按项目「循环优先相对全路径、仅固定引用才用 `[n]`」铁律修订 D3。
+- `packages/core/src/designer/utils/path-index.ts` 的 `buildPathIndex` 不再按下标展开，改为数组采样前若干元素合并推导相对全路径（不依赖宿主 `fields` 声明，旧声明中的 `[n]` 归一化）；渲染/求值仍保留 `[n]` 语法供手写固定引用。同步更新 `types.ts`/`expression-editor.ts` 注释、`path-index.spec.ts`、`datasource-expression.spec.ts`、`verify-fullpath-scenarios.mjs` 判据；裁决追加到 `docs/superpowers/specs/2026-12-26-datasource-fullpath-decisions.md` D8。
+- 证据：`npm run build -w @worm-print-platform/core`、`plugin-kit`、`canvas` 通过；`path-index.spec.ts` 4/4、`datasource-expression.spec.ts` 7/7 通过（用户指示编译完成即停，未跑全量测试）。
+
+### 2026-12-26 19:52 (claude) 表达式弹窗分组标题显示字段 key
+- 对应 `tasks.md`「表达式编辑器的字段当中是分组的字段，没有字段的 key」：`plugin-kit/src/expression-editor.ts` 分组标题（容器字段，双击插入 `{parentKey}`）增加 key 显示，遵循 `fieldDisplay`（both 显示中文名+key、key 仅 key、label 不显示 key；中文名空或与 key 相同时回落/去重为 key）。
+- 样式新增 `.ee-field-group-label` / `.ee-field-group-key(.is-primary)` 于 `core/src/styles/designer.css` 并跑 `canvas` `styles` 派生；`expression-field-display.spec.ts` 补 3 条分组断言（10/10）、`expression-field-groups.test.ts` 4/4、`plugin-kit`/`canvas` 构建通过。
+
+### 2026-12-26 19:55 (claude) 表达式弹窗分组标题对齐普通字段样式并可复制字段名
+- 分组标题 DOM 改为 `.ee-list-item.ee-field-group` + 分组图标 + `itemInfo(label, key, fieldDisplay)` + 右侧 `.ee-copy-btn`，与普通字段行同构；移除上一版专用的 `.ee-field-group-label/.ee-field-group-key` 样式与 `is-list` 整行着色，分组布局与 `.ee-field-item` 一致（`.ee-field-info` 同为 flex:1）。
+- 抽取 `fieldCopyButton(key,label)` 供普通字段与分组复用，`copyFieldName(ev,key,label)` 复制 `label || key`、高亮按 key 匹配；分组复制不冒泡触发插入。
+- 验证：`expression-field-display.spec.ts`、`expression-copy.spec.ts`、`datasource-expression.spec.ts` 共 22/22，`expression-field-groups.test.ts` 4/4；`plugin-kit`/`canvas` 构建通过。
+
+### 2026-12-26 20:12 (claude) 字段全路径规范写入项目规范技能与对外技能
+- 项目规范：`.agents/skills/worm-print-architecture-standards/SKILL.md` 在 ARC-29 增加「模板数据源与字段表达式全路径」强制条文（`dataSourceVersion: 2`、`dataSource` 写 `{expr}`、循环相对全路径、固定引用 `[n]`、禁裸短字段与隐式推断、弹窗候选只给相对全路径、`core/render/path.ts` 统一解析、历史模板兼容）并补评审清单；`worm-print-acceptance` 改动面矩阵增加全路径验收行。
+- 对外技能 `skills/worm-print`：`SKILL.md` 核心铁律加第 7 条；`template-authoring.md` 新增全路径规范节并修正简写示例；`template-schema.md`/`mcp-template-schema.md` 顶层加 `dataSourceVersion`、改写 flowList/表格 dataSource 与 §7 表达式（禁裸短字段）；`template-layout-recipes.md`/`mcp-layout-recipes.md`/`integration-api.md`/`host-integration-guide.md`/`mcp.md` 同步；`build_template.py` 自动输出 `dataSourceVersion: 2` 并把 `source`/`dataSource` 归一化为 `{expr}`（flowList 简写支持 `dataSource`）；`validate_template.py` 对 v2 强制校验 `dataSource` 为 `{expr}` 且 flowList 显式声明（含单测）。
+- 验证：`python3 -m unittest discover -s tests/template` 9/9；`npm run skills:sync` 后 `npm run test:skills-sync` 13/13、`npm test -w @worm-print-platform/skills` 38/38。

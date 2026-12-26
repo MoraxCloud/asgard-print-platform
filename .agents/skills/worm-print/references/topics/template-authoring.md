@@ -19,11 +19,32 @@ description: 用于生成、校验和检测 worm-print-platform 打印模板 JSO
 |---|---|
 | 场景与内容区块 | 按同类场景配方补（`references/topics/template-layout-recipes.md`） |
 | 纸张 | 单据 A5、标签 `LABEL_60X40`、小票 `THERMAL_80`、面单自定义 100×150 |
-| 字段与数据 | 按场景造一份合理的静态示例数据，字段路径用业务语义（如 `order.no`、`goods[].name`） |
+| 字段与数据 | 按场景造一份合理的静态示例数据，字段路径用业务语义（如 `order.no`、`goods.name`，数组不加下标） |
 | 是否拼版 | 标签默认不开；用户说「一张 A4 打多枚」才开 |
 | 条码/二维码 | 需要扫码就加；条码默认 `code128` + `printerDpi: 203` |
 
 模板只描述版式、**不含数据**：字段用 `{order.no}` 绑定，另出一份同名 `.data.json` 供宿主预览。
+
+### 字段全路径与数据源规范（新建/升级模板强制）
+
+- **代际标记**：新建或升级的模板顶层显式写 `"dataSourceVersion": 2`；历史模板（无该标记）保持兼容，不批量改写。
+- **数据源表达式**：布局容器、表格、流式列表的 `dataSource` 一律写 `{expr}` 表达式（如 `"{goods}"`、`"{groups.lines}"`），不写裸 key `"goods"`；流式列表必须显式声明数据源（`dataSource: "{drugs}"`），不依赖 `fields[0]` 或「数据里第一个数组」兜底。
+- **字段绑定全路径**：`formatter` / `src` / `checked` / 表格单元格等绑定表达式一律写完整路径：
+  - 根级字段：`{order.no}`、`{prescNo}`（根级本身就是全路径）。
+  - 循环/嵌套优先用**不带写死下标的相对全路径**：`{groups.usage}`、`{groups.lines.name}`；表格 data 行内写 `{goods.name}`，随当前循环项求值。
+  - 只有确需固定引用某一分组/某一行时才写 `[n]` 数值 Key：`{groups[1].usage}`；禁止循环写死 `[0]` 导致只出第一组。
+  - 聚合用列表全路径：`{SUM(goods.amount)}`、`{MONEY(SUM(goods.amount))}`。
+  - 严禁 `{name}`、`{usage}` 等脱离当前项语义的裸短字段。
+- **弹窗一致**：表达式弹窗字段列表只展示、插入、复制不带下标的相对全路径；固定引用 `[n]` 在输入框手写。
+- **路径解析**：三端同构统一走 `core` 的路径编译（`packages/core/src/render/path.ts`），不写单端专用写法。
+
+> `assets/templates/` 里的成品模板是历史兼容样例（无 `dataSourceVersion`，部分仍用旧短字段写法）；复制它们作为新模板时，必须按上述规范改写字段与数据源并补 `dataSourceVersion: 2`。
+
+### 表格与容器嵌套简化规范（强制）
+
+- **单字段禁嵌套**：表格中，当使用单个字段或很简单的一个字段时，严禁使用任何容器嵌套。单个字段或静态文案直接写进单元格 `formatter`（样式写在单元格自身的 `fontFamily` / `fontSize` / `align` / `valign` 等字段上，多行用 `\n`，单元格 `wordWrap` 默认开启会按 `pre-wrap` 落纸），并删除该格的 `children`（契约禁止单元格同时有 `formatter` 与子元素）。
+- **能直用不嵌套文本**：能直接使用表格、单元格或裸元素（顶层 `text` / `longText`）解决的，严禁嵌套 `text` 元素。纯文本容器只包一个 `text` 时，改回该 `text` 本身（坐标与尺寸沿用容器或子元素对应值）。
+- **最小必要嵌套**：仅多选项循环（`div(dataSource) → cell → checkboxLabel`）、多控件组合（如勾选框 + 文本）或确需容器布局时，才允许最小必要嵌套；不得再为单个字段额外包一层 `cell` / `text`。选项循环因契约要求 `cell` 作为 `checkboxLabel` 的父级，属于允许的例外。
 
 ## 工作流
 
@@ -32,7 +53,8 @@ description: 用于生成、校验和检测 worm-print-platform 打印模板 JSO
    固定纸的内容底边必须离版心底边 **≥ 2mm**（分页引擎内建安全余量，贴边会溢出到第二页）。
 3. **写简写描述** `scene.json`：只写纸张、边距、元素列表（见下方简写 schema）。
 4. **编译**：`python3 scripts/template/build_template.py scene.json -o <名称>.template.json`
-   （骨架字段、元素 `id`、`printElementType`、表格合并占位格由脚本补齐）。
+   （骨架字段、元素 `id`、`printElementType`、表格合并占位格、顶层 `dataSourceVersion: 2` 由脚本补齐；
+   表格 `source` 若不是 `{...}` 会自动包成数据源表达式 `"{...}"`）。
 5. **校验**：`python3 scripts/template/validate_template.py <名称>.template.json`，修到 0 ERROR 再交付。
    ERROR 会给出可执行的修法（越界多少 mm、安全余量差多少、拼版最多几列）。
    含 `dataSource` 表格或图片/固定元素时，再跑 `python3 scripts/template/detect_overlap.py <名称>.template.json`
@@ -61,14 +83,14 @@ description: 用于生成、校验和检测 worm-print-platform 打印模板 JSO
     { "type": "qrcode",  "box": [23, 52, 28, 28], "text": "{order.no}", "level": "M" },
     { "type": "hline",   "box": [0, 19, 56, 0.2], "border": [0.4, "#9a9a9a"] },
     { "type": "table",   "box": [0, 23, 128, 30], "cols": [40, 20, 20, 20, 14, 14],
-      "source": "goods", "size": 8, "padding": 1, "rows": [
+      "source": "{goods}", "size": 8, "padding": 1, "rows": [
         { "type": "header", "height": 8, "repeatOnPage": true,
           "cells": [{"text": "品名", "align": "center"}, {"text": "金额", "colspan": 2, "align": "right"}] },
         { "type": "data", "height": 8,
-          "cells": [{"text": "{name}"}, {"text": "{MONEY(amount)}", "colspan": 2, "align": "right"}] },
+          "cells": [{"text": "{goods.name}"}, {"text": "{MONEY(goods.amount)}", "colspan": 2, "align": "right"}] },
         { "type": "summary", "height": 7,
           "cells": [{"text": "合计", "colspan": 4, "align": "right"},
-                    {"text": "{MONEY(SUM(amount))}", "colspan": 2, "align": "right", "weight": "bold"}] }
+                    {"text": "{MONEY(SUM(goods.amount))}", "colspan": 2, "align": "right", "weight": "bold"}] }
       ] }
   ]
 }
@@ -83,7 +105,7 @@ description: 用于生成、校验和检测 worm-print-platform 打印模板 JSO
 | `align` | `textAlign` | `valign` | `verticalAlign` |
 | `bg` | `backgroundColor` | `border` | `borderWidth/Style/Color` |
 | `code` | `barcodeType` | `dpi` | `printerDpi` |
-| `level` | `qrCodeLevel` | `cols`/`rows`/`source` | 表格三件套 |
+| `level` | `qrCodeLevel` | `cols`/`rows`/`source` | 表格三件套（`source` 写 `{数组路径}` 数据源表达式） |
 | `quiet` | `qrQuietZone`（二维码静区白边，模块 0~8，缺省 0＝码面铺满元素框） | `barQuiet` | `barQuietZone`（条形码左右白边，模块 0~20，缺省 10＝码制下限；越小条越粗） |
 | `barHeight` | `barHeight`（条形码**条区高度 mm，不含下方文字**；缺省按 30 模块。条宽优先：粒度＝每模块物理宽，框高不足时条高让位、条宽不动） | | |
 | `indent` | `longTextIndent`（长文本首行缩进，**单位 em＝字符数**，仅 `longText` 消费） | `anchor` | `objectPosition`（图片裁剪锚点，**建议写 `<x>% <y>%`**，如 `50% 0%` 取图顶端；`center 20%` 等等价写法也吃） |
@@ -110,7 +132,7 @@ description: 用于生成、校验和检测 worm-print-platform 打印模板 JSO
 
 ```jsonc
 { "type": "table", "box": [15.86, 30, 176.01, 130.8], "cols": [17.7, 28.3, 23.8, 27.2, 25.7, 27.2, 26.1],
-  "source": "samples",
+  "source": "{samples}",
   "gridMode": "fixed", "prefixColumns": 1, "cellsPerRecord": 2,
   "rows": [
     { "type": "header", "height": 8.72, "repeatOnPage": true, "cells": [...] },
@@ -149,7 +171,7 @@ description: 用于生成、校验和检测 worm-print-platform 打印模板 JSO
 ## 参考资源
 
 - `references/topics/template-schema.md` — 完整字段规范：纸张表、元素选项、表格模型、拼版几何、表达式函数
-- `references/topics/template-layout-recipes.md` — 六类场景版式配方 + 15 条避坑清单
+- `references/topics/template-layout-recipes.md` — 六类场景版式配方 + 16 条避坑清单
 - `assets/templates/` — 10 份可直接导入的成品模板（含配套 `.data.json` 与 `manifest.json`）：
   采购收货单、销售出库单、快递电子面单、综合示例模板、称签打印、价签打印（拼版）、资产/设备标签（拼版）、零售小票、采样登记表（网格行）、健康体检报告。
   新需求与某份相近时，复制改名后微调比从零排更快。

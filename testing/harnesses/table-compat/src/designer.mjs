@@ -161,8 +161,8 @@ export async function runDesignerExamplesSuite({ chromium }) {
   const designData = [{
     title: '容器分页示例',
     subtitle: '容器嵌套演示',
-    date: '2026-12-15',
-    signer: '张三',
+    date: 'XXXX-XX-XX',
+    signer: '某先生',
     company: '示例公司',
     items: ['甲', '乙', '丙', '丁', '戊', '己'].map((name, i) => ({ name, price: (i + 1) * 10 })),
     rows: Array.from({ length: 60 }, (_, i) => ({ seq: i + 1, name: `行${i + 1}`, count: i + 1, note: i % 2 ? '偶数行' : '奇数行' })),

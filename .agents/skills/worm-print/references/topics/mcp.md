@@ -26,7 +26,7 @@ description: Use when 用户需要通过浏览器设计器、桌面客户端和 
 - `print_patch_open_template`：按元素 ID 原子批量更新或移动，一次写回并返回新 revision。
 - `print_apply_open_template`：校验后整份写回实时画布。
 
-配置见 [桌面客户端接入](references/desktop.md)。模板字段与单位见 [模板 Schema](template-schema.md)，常见纸张布局见 [布局配方](template-layout-recipes.md)。
+配置见 [桌面客户端接入](references/desktop.md)。模板字段与单位见 [模板 Schema](template-schema.md)，常见纸张布局见 [布局配方](template-layout-recipes.md)。生成或修改模板时遵守字段全路径规范（`dataSourceVersion: 2`、`dataSource` 写 `{expr}`、绑定表达式写完整路径，见 `template-schema.md` §7）。
 
 **针式打印机（点阵）必读**：出现下列任一信号时，先读 [针式打印机优化专题](references/dot-matrix-printing.md)
 再改元素属性——① 用户提到针式、点阵、多联/三联单、241 系列、复写纸、连续纸；② 即将编辑或生成的模板
