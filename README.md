@@ -347,10 +347,10 @@ CI 发布走 `.github/workflows/publish-npm.yml`，认证优先 Trusted Publishi
 
 ## 支持 & 赞赏
 
-本项目基于 MIT 协议免费开源，赞赏纯属自愿、与授权和服务无关。如果你觉得这套工具帮到了自己，欢迎扫码请作者喝杯咖啡；赞赏后在 Issue 留言昵称可登记进公开名单。
+本项目基于 MIT 协议免费开源，赞赏纯属自愿、与授权和服务无关。如果你觉得这套工具帮到了自己，欢迎扫码请作者喝杯咖啡；赞赏后在 Issue 留言昵称可登记进公开名单。也欢迎扫码加入「开源软件&AI软件开发沟通交流」微信群参与讨论。
 
 <p align="center">
-  <img src="./douyin.png" width="150" alt="抖音码" />
+  <img src="./docs/images/wechat-group.jpg" width="150" alt="微信群聊二维码" />
   &nbsp;&nbsp;&nbsp;&nbsp;
   <img src="./docs/images/wpay.png" width="150" alt="微信赞赏码" />
   &nbsp;&nbsp;&nbsp;&nbsp;
