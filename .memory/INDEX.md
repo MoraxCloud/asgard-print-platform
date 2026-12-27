@@ -9,6 +9,11 @@
 
 ## 最近 7 天
 
+### 2026-12-27 22:05 (codebuddy) v1.7.1 正式发版完成（双机分工）
+- 版本载体第一方 1.7.0→1.7.1 对齐（跳过 base64-js / es-module-lexer / resedit 第三方同号），发布提交 `53377dd`、附注标签 `v1.7.1`（对象 `62c4cd2`、peeled `53377dd`）；5 个插件标签对齐发布提交并通过 `verify-marketplace-release --require-tags`；GitHub/Gitee 双端 master 与标签 SHA 一致。
+- 全量门禁全绿：build / npm test / test:pagination / export:lab（22/22）/ ofd:lab（17/17）/ verify:i18n / test:table-compat（A1–A7，按 `0322e45` 匿名化模板更新 `sampling-form.html` 基线并证明除文案外逐字一致）；补充全路径浏览器验收 80/80；七包 dry-run 与 CI 发布（`publish-npm.yml` 52117933580 干跑、52118147955 正式、`deploy-pages.yml` 52118465769、`create-gitee-release.yml` 52118490839）全成功，registry 七包 1.7.1 带 cache-buster 复核可见。
+- 六件客户端安装包：本机 mac/win 三件（npmmirror 镜像）、133-server Linux 三件（原生 env.sh，HTTP 回传逐件 SHA256 一致），`SHA256SUMS-v1.7.1.txt` 与六件串行上传 Release 且逐件 `state=uploaded`；README 下载链接提交 `92b14f4` 双推，README 14 处更新到 v1.7.1。可选 `--suite=designer` 套件 3 项旧预期失败（D1/D2/D4），非发布门禁。
+
 ### 2026-12-27 21:14 (codebuddy) 属性台规则独立页签与页签超宽滚动
 - 按 `docs/superpowers/specs/2026-12-27-property-panel-rules-tab-requirements.md` 落地：属性台页签收敛为「元素|规则|页面」（插件首位「自定义」、作用域隐藏「页面」），条件规则 `rules` 从元素高级设置与表格行/单元格迁入独立「规则」页签，复用 `renderVisualRulesEditor` 与 store 写回路径；新增 `rules-tab.ts`、`locked-controls.ts`、`rules-tab.spec.ts`，清理 `ad-logic` 搜索登记与三语 i18n，更新 `docs/guide/12-logic-engine.md`。
 - 用户选定页签超宽时允许横向滚动：`.pd-tab-bar` `overflow-x: auto` + `.pd-tab` `flex: 1 1 0; min-width: max-content`，默认等分、超宽滚动不截断；同步规格 3.1/8.1/8.10。验证：canvas 116 文件 1042 测试、core 164 文件 2193 测试、verify:i18n、tokens 与真实 Chromium 三语布局全过。
