@@ -2,6 +2,7 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { PrintRoute } from './print-engine.js'
+import type { JobProbeRecord } from '../shared/printer-probe.js'
 
 export type JobOutcome = 'success' | 'failed'
 
@@ -21,6 +22,8 @@ export interface JobRecord {
   pdfPath?: string
   errorCode?: string
   errorMessage?: string
+  /** 打印前探活结果；旧记录无此字段 */
+  probe?: JobProbeRecord
 }
 
 export class JobHistoryStore {

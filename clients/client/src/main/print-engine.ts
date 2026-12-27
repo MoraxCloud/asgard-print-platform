@@ -27,6 +27,7 @@ import type { PrintOptions } from '@worm-print-platform/core/client'
 import type { Logger } from './logger.js'
 import type { JobHistoryStore, JobRecord } from './job-history.js'
 import type { PrinterService } from './printer-service.js'
+import type { JobProbeRecord } from '../shared/printer-probe.js'
 import { SerialGate } from './serial-gate.js'
 import { ProtocolFailure } from './protocol-error.js'
 import { buildPrintJobSettings } from './print-settings.js'
@@ -215,12 +216,33 @@ export class PrintEngine {
     const needPdf = route === 'pdf' || keepPdf
     let pdfPath = ''
     let paperMicrometers = { width: 0, height: 0 }
-
-    const target = await printerService.resolve((input.print as PrintOptions).printerName)
-    const printOptions: PrintOptions = { ...input.print, printerName: target.name }
+    const printOptions: PrintOptions = { ...input.print }
     const settings = buildPrintJobSettings(printOptions)
+    let printerName = printOptions.printerName ?? ''
+    let probeRecord: JobProbeRecord | undefined
 
     try {
+      const target = await printerService.resolve((input.print as PrintOptions).printerName)
+      printerName = target.name
+      const probe = await printerService.probePrinter(target.name)
+      probeRecord = {
+        status: probe.status,
+        ...(probe.source ? { source: probe.source } : {}),
+        ...(probe.reason ? { reason: probe.reason } : {}),
+        ...(probe.detail ? { detail: probe.detail } : {}),
+      }
+      logger.info('打印机探活', {
+        jobId,
+        printer: target.name,
+        status: probe.status,
+        source: probe.source,
+        reason: probe.reason,
+      })
+      if (probe.status === 'offline') {
+        logger.warn('打印机离线，拒绝打印', { jobId, printer: target.name, reason: probe.reason })
+        throw new ProtocolFailure('PRINTER_OFFLINE', `打印机未连接：${target.name}`)
+      }
+      printOptions.printerName = target.name
       logger.info('开始打印', { jobId, template: input.name, printer: target.name, route })
       const produced = await input.produce(needPdf)
       paperMicrometers = {
@@ -269,6 +291,7 @@ export class PrintEngine {
         paperHeightSource: produced.heightSource,
         outcome: 'success',
         ...(keepPdf && pdfPath ? { pdfPath } : {}),
+        ...(probeRecord ? { probe: probeRecord } : {}),
       }
       history.append(record)
       this.emitSettled(record)
@@ -281,7 +304,7 @@ export class PrintEngine {
         jobId,
         ts: new Date().toISOString(),
         templateName: input.name,
-        printerName: target?.name ?? printOptions.printerName ?? '',
+        printerName,
         printRoute: route,
         copies: settings.copies,
         paperMicrometers,
@@ -290,6 +313,7 @@ export class PrintEngine {
         errorCode: code,
         errorMessage: message,
         ...(keepPdf && pdfPath ? { pdfPath } : {}),
+        ...(probeRecord ? { probe: probeRecord } : {}),
       }
       history.append(record)
       this.emitSettled(record)

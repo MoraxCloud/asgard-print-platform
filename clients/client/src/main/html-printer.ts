@@ -116,16 +116,19 @@ function silentPrint(wc: Electron.WebContents, options: WebPrintOptions): Promis
         resolve()
         return
       }
-      const reason = String(failureReason ?? '').toLowerCase()
-      const offline = reason.includes('offline') || reason.includes('unavailable') || reason.includes('not available')
-      reject(
-        new ProtocolFailure(
-          offline ? 'PRINTER_OFFLINE' : 'PRINT_FAILED',
-          failureReason ? `打印失败：${failureReason}` : '打印失败',
-        ),
-      )
+      reject(describePrintFailure(failureReason, options.deviceName))
     })
   })
+}
+
+/** 出纸失败统一描述：离线类错误映射 PRINTER_OFFLINE 与固定文案 */
+export function describePrintFailure(failureReason: string | undefined, deviceName?: string): ProtocolFailure {
+  const reason = String(failureReason ?? '').toLowerCase()
+  const offline = reason.includes('offline') || reason.includes('unavailable') || reason.includes('not available')
+  if (offline) {
+    return new ProtocolFailure('PRINTER_OFFLINE', deviceName ? `打印机未连接：${deviceName}` : '打印机未连接')
+  }
+  return new ProtocolFailure('PRINT_FAILED', failureReason ? `打印失败：${failureReason}` : '打印失败')
 }
 
 /**

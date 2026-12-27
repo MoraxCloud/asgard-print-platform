@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { JobRecord } from './job-history.js'
+import { ProtocolFailure } from './protocol-error.js'
 import { buildWebPrintOptions } from './html-printer.js'
 
 // 系统命令出纸已被引擎断开，桩掉它是为了让「误接线」在单测里当场变红而不是打出真纸
@@ -33,13 +34,26 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-function createEngine(policy: { keep: boolean; dir: string }) {
+function createEngine(
+  policy: { keep: boolean; dir: string },
+  overrides: { probePrinter?: (name: string) => Promise<unknown>; resolve?: (name?: string) => Promise<unknown> } = {},
+) {
   const records: JobRecord[] = []
   const history = new JobHistoryStore(join(workDir, 'jobs.jsonl'), 100)
   const toPdf = vi.fn(async (_html: string, _spec: unknown, _viewport: unknown) => new Uint8Array(Buffer.from('%PDF-1.4 fake')))
+  const probePrinter = vi.fn(async (name: string) => ({
+    name,
+    status: 'idle' as const,
+    source: 'fallback' as const,
+    reason: 'test',
+  }))
+  const probePrinterFn = overrides.probePrinter
+    ? vi.fn(overrides.probePrinter)
+    : probePrinter
   const engine = new PrintEngine({
     printerService: {
-      resolve: async (name?: string) => ({ name: name ?? '测试打印机', isDefault: true }),
+      resolve: overrides.resolve ?? (async (name?: string) => ({ name: name ?? '测试打印机', isDefault: true })),
+      probePrinter: probePrinterFn,
     } as any,
     // core 运行时桩：只验证打印引擎的落盘/记录/出纸编排，渲染细节由 core 单测覆盖
     runtime: {
@@ -56,7 +70,7 @@ function createEngine(policy: { keep: boolean; dir: string }) {
     pdfOutput: () => policy,
   })
   engine.onSettled((r) => records.push(r))
-  return { engine, records, history, toPdf }
+  return { engine, records, history, toPdf, probePrinter: probePrinterFn }
 }
 
 const payload = {
@@ -180,5 +194,64 @@ describe('PrintEngine 出纸分发', () => {
     expect(records[0]?.outcome).toBe('failed')
     expect(records[0]?.errorMessage).toContain('驱动无响应')
     expect(records[0]?.printRoute).toBe('html')
+    expect(records[0]?.probe?.status).toBe('idle')
+  })
+})
+
+describe('PrintEngine 打印前探活', () => {
+  it('确认离线时在渲染前拒绝并写入 PRINTER_OFFLINE 失败记录', async () => {
+    const { engine, records, toPdf, probePrinter } = createEngine(
+      { keep: false, dir: join(workDir, 'pdf') },
+      {
+        probePrinter: async name => ({ name, status: 'offline', source: 'cups', reason: 'cups-offline-report' }),
+      },
+    )
+    await expect(engine.submitHtml(payload)).rejects.toMatchObject({
+      code: 'PRINTER_OFFLINE',
+      message: '打印机未连接：测试打印机',
+    })
+    expect(toPdf).not.toHaveBeenCalled()
+    expect(printHtmlDocument).not.toHaveBeenCalled()
+    expect(probePrinter).toHaveBeenCalledTimes(1)
+    expect(printHtmlDocument).not.toHaveBeenCalled()
+    expect(records[0]).toMatchObject({
+      outcome: 'failed',
+      errorCode: 'PRINTER_OFFLINE',
+      printerName: '测试打印机',
+      probe: { status: 'offline', source: 'cups', reason: 'cups-offline-report' },
+    })
+    expect(records[0]?.errorMessage).toContain('打印机未连接')
+  })
+
+  it('探活 unknown 放行并成功记录探活结果，探活早于渲染', async () => {
+    const { engine, records, probePrinter } = createEngine(
+      { keep: false, dir: join(workDir, 'pdf') },
+      {
+        probePrinter: async name => ({ name, status: 'unknown', source: 'cups', reason: 'cups-unavailable' }),
+      },
+    )
+    await engine.submitHtml(payload)
+    expect(printHtmlDocument).toHaveBeenCalledTimes(1)
+    expect(probePrinter.mock.invocationCallOrder[0]!).toBeLessThan(
+      (printHtmlDocument as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]!,
+    )
+    expect(records[0]?.probe?.status).toBe('unknown')
+  })
+
+  it('resolve 抛 PRINTER_NOT_FOUND 时仍写失败记录且使用请求打印机名', async () => {
+    const { engine, records } = createEngine(
+      { keep: false, dir: join(workDir, 'pdf') },
+      {
+        resolve: async () => {
+          throw new ProtocolFailure('PRINTER_NOT_FOUND', '打印机不存在')
+        },
+      },
+    )
+    await expect(engine.submitHtml(payload)).rejects.toMatchObject({ code: 'PRINTER_NOT_FOUND' })
+    expect(records[0]).toMatchObject({
+      outcome: 'failed',
+      errorCode: 'PRINTER_NOT_FOUND',
+      printerName: '测试打印机',
+    })
   })
 })

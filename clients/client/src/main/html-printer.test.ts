@@ -1,7 +1,31 @@
 // HTML 直打印的打印参数构造（纯函数）：纸张单位微米、零边距、静默
 import { describe, it, expect } from 'vitest'
-import { buildWebPrintOptions } from './html-printer.js'
+import { buildWebPrintOptions, describePrintFailure } from './html-printer.js'
 import type { PrintOptions } from '@worm-print-platform/core/client'
+
+describe('describePrintFailure', () => {
+  it('离线类错误映射 PRINTER_OFFLINE 与统一文案', () => {
+    expect(describePrintFailure('offline', 'HP A')).toMatchObject({
+      code: 'PRINTER_OFFLINE',
+      message: '打印机未连接：HP A',
+    })
+    expect(describePrintFailure('Printer unavailable', undefined)).toMatchObject({
+      code: 'PRINTER_OFFLINE',
+      message: '打印机未连接',
+    })
+  })
+
+  it('其余错误与空原因保持 PRINT_FAILED', () => {
+    expect(describePrintFailure('no paper', 'HP A')).toMatchObject({
+      code: 'PRINT_FAILED',
+      message: '打印失败：no paper',
+    })
+    expect(describePrintFailure(undefined, 'HP A')).toMatchObject({
+      code: 'PRINT_FAILED',
+      message: '打印失败',
+    })
+  })
+})
 
 const label = { width: 60, height: 40 }
 
