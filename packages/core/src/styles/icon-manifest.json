@@ -33,6 +33,7 @@
     "Donut",
     "Ellipsis",
     "Eye",
+    "EyeOff",
     "FileText",
     "Funnel",
     "Gauge",
@@ -66,6 +67,7 @@
     "Underline",
     "Undo2",
     "Ungroup",
+    "X",
     "ZoomIn",
     "ZoomOut"
   ]

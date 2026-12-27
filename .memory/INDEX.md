@@ -9,6 +9,11 @@
 
 ## 最近 7 天
 
+### 2026-12-27 15:10 (design[1m]) 属性台「子元素」区布局与状态样式补齐
+- 属性台子元素列表此前没有任何共享样式（`.container-child-*`、`.pd-icon-btn` 在 `designer.css` 无规则），304px 属性台内名称与类型粘连、四个操作按钮裸露挤压；现补齐结构栈：行内类型图标（与图层树同源 `getElementLayerIcon`）+ 名称省略（`title` 保留全文）+ 可选类型微标（名称已是类型译名时不重复）+ 可见性/上移/下移/移出四个图标按钮；隐藏态用 `EyeOff` 图标 + 删除线 + 弱化，空态与作用域锁定占位用虚线卡片，键盘 `:has(:focus-visible)` 高亮整行。
+- 图标 `EyeOff`、`X` 加入 `icon-manifest.json` 后由 `npm run build -w @worm-print-platform/canvas` 派生；样式只消费语义令牌与内部刻度，实测 280px 分组内行宽 254px、无横向溢出。
+- 证据：`packages/canvas/src/shell/container-props.ts`、`packages/core/src/styles/designer.css`（末尾「属性台『子元素』区」段）、`packages/core/src/styles/icon-manifest.json`；`node scripts/check-design-tokens.mjs` 通过；canvas 全量 1016/1016、`container-props.spec.ts` + `scope-panel.spec.ts` 22/22；真实 Chromium 1440×900 在 `localhost:9331/sampling-form-nested/` 验收悬浮、键盘焦点、隐藏、长名称省略、空态、暗色、表格单元格子元素与作用域锁定占位。
+
 ### 2026-12-26 08:02 (workbuddy) 数据源表达式全路径与数值 Key 实施完成
 - 分支 `feat/datasource-fullpath-expression` 落地：core 新增 `path.ts`（编译 [n] 下标、双上下文求值、不可变结构共享补丁）与 `path-index.ts`（全路径+数值 Key 候选、上限防膨胀）；弹窗与三类元素数据源入口统一表达式弹框；模板级 `dataSourceVersion: 2` 实现历史兼容与新规严格校验。裁决记录见 `docs/superpowers/specs/2026-12-26-datasource-fullpath-decisions.md`。
 - 全量验收通过：`npm test`、`test:pagination`、`test:table-compat`、`verify:i18n`；内置浏览器两轮全模板 87/87（相对路径）与 80/80（完整路径+数值 Key）全 PASS；新增 `demos/scripts/verify-fullpath-scenarios.mjs`。分支已提交待人工复测合入。
@@ -90,29 +95,10 @@
 - 修复图层面板点击表格单元格无选中效果：`resolveElementPath` 只解析元素节点，改为新增 core `resolveTableCellPath` 解析以 `cell` 结尾的路径；store 接受单元格路径并同步单格 `tableSelection`；渲染层通过 `selectedTableCell` 抑制父表格 `.selected`、行徽标、列宽手柄及图层父行 active，仅高亮目标单元格。
 - 证据：`packages/core/src/designer/element-path.ts:102`、`packages/canvas/src/core/store.ts:342`、`packages/canvas/src/shell/{elements,table,panels}.ts`；core 2022/2022、canvas 774/774、canvas typecheck 与 build 全绿、`npm run test:table-compat` A1–A7 全绿；Chromium 实测 `sampling-form-nested` 的 `category-top-table` 单元格 (1,2)/(1,4) 仅目标 td 2px 蓝框，父表格无 `.selected`/行徽标/列宽手柄，子 `div` 未选中且图层仅单元格行 active。
 
-### 2026-12-18 11:45 (opencode)
-- 容器嵌套优化续：流式容器内顺序拖拽（插入线/容器高亮、不写坐标）、跨容器拖拽移动、工具栏下钻缩放跟随三档下拉、绑定清空按钮、下钻样式全部改为设计令牌；`bindingGroup` 无绑定项时不再出空「内容」分组。
-- 证据：提交 `df8df61`、`4af1e00`；canvas 758/758、core 2021/2021、contract 166/166、table-compat A1–A7、test:pagination 18/18；Orca 内置浏览器实测下钻/作用域高亮/数据组/循环预览（goods[1]）/缩放 176% 与关闭档 100%。`npm test` 仅存量 `test:tokens` 基线漂移失败（`39b3ee6` 已有同样 17 处）。
-
-### 2026-12-18 11:20 (opencode)
-- 容器嵌套与属性操作优化 P1/P2：画布 `div`/`cell` 改为就地层级下钻（单击选当前层、双击下钻、Esc 上行、面包屑、作用域描边/深层淡化、缩放跟随三档配置并恢复）；属性台新增统一容器数据组（作用域/数据源校验/字段示例值/循环预览）与子元素列表（选中/可见性/上下移/移出）；`div` 数据源并入绑定注册表；表格单元格内新建 `div` 限 1 层、存量 2 层契约降 warning；流式容器落点高亮与插入线；store 新增跨容器移动 `moveElementTo` 与 `moveElementToParent`。
-- 证据：提交 `4ba7216`、`24e935f`；core 2021/2021、contract 166/166、canvas 756/756、table-compat A1–A7 全绿；计划 `docs/superpowers/plans/2026-12-18-container-nesting-ux.md`。
-- 待办：flow 容器画布内顺序拖拽、跨容器拖拽落点、Orca 浏览器实机验收。
-
-### 2026-12-17 22:30 (opencode)
-- 完成嵌套作用域 P1 交互收敛并分两次提交：`0af9ee8`（P0 基线：嵌套子布局编辑与单元格画布浮层）、`3942c85`（P1：属性台作用域横幅/返回、Esc 逐级上行、Enter 下钻、Tab 同层轮换、Backspace 双语义、图层树自动展开与 data-layer-current、关闭恢复选中与焦点）。
-- 决策：属性台保留右侧复用现有实现；Q2–Q4 取推荐默认（同层多选保留、关闭恢复原选中、旋转视角暂缓）。设计稿 `docs/superpowers/specs/2026-12-17-layer-dblclick-sub-layout-design.md`，计划 `docs/superpowers/plans/2026-12-17-nested-scope-p1-interaction.md`。
-- 证据：`nested-scope.spec.ts` 8/8、canvas 全量 728/728、canvas typecheck 与 build 全绿；P1 未动分页/PDF/表格容器链路，无需强制回归。
-- Ruling：`goUpScope` 补 cell 分支（从单元格作用域先回选择面板）；焦点恢复测试改用作用域无关的工具栏按钮（属性台结构随作用域变化，结构路径无法跨关闭存活）。
-
-### 2026-12-17 09:18 (opencode)
-- 完成「布局容器（div）与区块（cell）统一布局」设计文档：`docs/superpowers/specs/2026-12-17-div-cell-unified-layout-design.md`。owner 确认 21 项决策：cell/div 完全内置；div 为布局容器（流式/列位双模式、数据循环、固定占位、动态分页），cell 为最小布局块（组合、接收对象、absolute/flow 双模式）；div 最多 2 层、cell 禁容器嵌套；旧 layoutContainer/loopContainer 直接移除；flowList 只做能力对等不弃用；采样登记动物类别用 div→cell，样品明细继续表格网格行。元素类型由 htmlDiv 更名为 div，中文名「布局容器」。
-- 本次只交付设计，不含实施计划。
-
-
-
 ## 更早会话
 
 - 2026-12-19（1 条）：图层 AI 提示词复制补齐表格单元格与 Tip 口径 → `sessions/2026-12-19-早期会话.md`
+- 2026-12-18（2 条）：容器嵌套下钻/属性台统一容器组与子元素列表、流式容器拖拽与跨容器移动 → `sessions/2026-12-18-早期会话.md`
+- 2026-12-17（2 条）：嵌套作用域 P1 交互收敛、div/cell 统一布局设计 21 项决策 → `sessions/2026-12-17-早期会话.md`
 - 2026-12-16（6 条）：区块小画布浮层、嵌套选中与拖拽、Vue3 demo 字体容错、export-xlsx 接入 → `sessions/2026-12-16-早期会话.md`
 - 2026-12-15（6 条）：记忆体系初始化、代码索引、嵌套布局修复、采样登记表 PDF 对齐、PDF 导出字体、export:lab 全矩阵 → `sessions/2026-12-15-早期会话.md`
