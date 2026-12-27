@@ -1,7 +1,12 @@
 # decisions 行偏移表
 
-> 正文约 75 行（2026-12-25 实测）。本文件由 `node scripts/memory.mjs entries .memory/projects/worm-print-platform/decisions.md` 生成后用 `align --write` 校正，禁手写 L 区间。
+> 正文约 99 行（2026-12-27 实测）。本文件由 `node scripts/memory.mjs entries .memory/projects/worm-print-platform/decisions.md` 生成后用 `align --write` 校正，禁手写 L 区间。
 
+- 2026-12-27 21:14 (codebuddy)：属性台页签允许超宽横向滚动（L96-99）——默认等分、超宽滚动不截断；推翻原「不横向滚动」决策
+- 2026-12-26 20:12 (claude)：字段全路径规范写入项目规范技能与对外技能（L91-95）——规范技能与对外技能同步全路径铁律
+- 2026-12-26 19:55 (claude)：表达式弹窗分组标题对齐普通字段样式并可复制字段名（L86-90）——分组标题与普通字段同构并加复制按钮
+- 2026-12-26 19:52 (claude)：表达式弹窗分组标题显示字段 key（L82-85）——双击插入 `{parentKey}`，按 fieldDisplay 展示
+- 2026-12-26 19:50 (claude)：表达式弹窗候选改为只保留相对全路径（L77-81）——不再按下标展开，循环优先相对全路径
 - 2026-12-25 11:45 (openclaw)：测试规则迁出 AGENTS.md，收口为发布前全量门禁（L73-75）——验收唯一真源入 worm-print-acceptance，releasing-official-version 强制加载，开发期不强制测试矩阵
 - 2026-12-25 11:38 (openclaw)：table-compat 判据真源补齐 A7，编号不再手写（L69-72）——A7 三个真实模板样例入真源，AGENTS 改为引用真源全部判据
 - 2026-12-21 18:41 (grilling)：容器内容整体对齐收敛为复用字段 + 整块平移 + 单元格 0 高同口径继承（L63-68）——verticalAlign/textAlign 复用到 div/cell，absolute 不参与，画布同步偏移

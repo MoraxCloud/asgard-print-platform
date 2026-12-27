@@ -86,8 +86,21 @@ describe('属性台动态编辑入口', () => {
     fxInput!.dispatchEvent(new Event('change', { bubbles: true }))
     expect(element.options.dynamic?.color).toBe("amount < 0 ? '#dc2626' : '#333333'")
 
-    // 2. 可视化添加条件规则
-    const addBtn = host.querySelector<HTMLButtonElement>('.pd-rule-add')
+    // 元素页签不再渲染可视化条件规则，只保留 dynamic JSON 与 6 个 fx 快捷绑定
+    const elementPane = host.querySelector<HTMLElement>('[data-pane="prop:element"]')!
+    expect(elementPane.querySelector('.pd-visual-rules')).toBeNull()
+    expect(elementPane.querySelector('[data-prop-key="ad-logic"]')).toBeNull()
+    expect(elementPane.querySelector('[data-prop-key="ad-bindings"] textarea.pd-input')).not.toBeNull()
+    for (const key of ['color', 'backgroundColor', 'fontSize', 'fontWeight', 'opacity', 'borderRadius']) {
+      expect(elementPane.querySelector(`input[data-fx-input="${key}"]`)).not.toBeNull()
+    }
+
+    // 2. 切换到规则页签添加条件规则（复用既有编辑器）
+    state.propTab = 'rules'
+    const hostRules = document.createElement('div')
+    render(renderPropertyPanel(ctx), hostRules)
+    const rulesPane = hostRules.querySelector<HTMLElement>('[data-pane="prop:rules"]')!
+    const addBtn = rulesPane.querySelector<HTMLButtonElement>('.pd-rule-add')
     expect(addBtn).not.toBeNull()
     addBtn!.click()
     expect(element.options.rules).toHaveLength(1)
@@ -105,22 +118,18 @@ describe('属性台动态编辑入口', () => {
     expect(resolved.el.options.opacity).toBe(0.8)
     expect(resolved.el.options.borders?.bottom?.color).toBe('#dc2626')
 
-    // 4. 多属性 fx 旁路入口（color / backgroundColor / fontSize / fontWeight / opacity / borderRadius）
-    for (const key of ['color', 'backgroundColor', 'fontSize', 'fontWeight', 'opacity', 'borderRadius']) {
-      expect(host.querySelector(`input[data-fx-input="${key}"]`)).not.toBeNull()
-    }
-
-    // 5. 多条件 AND/OR、多属性动作与 stopOnMatch
+    // 4. 多条件 AND/OR、多属性动作与 stopOnMatch
     const host2 = document.createElement('div')
     render(renderPropertyPanel(ctx), host2)
-    host2.querySelector<HTMLButtonElement>('.pd-rule-add-cond')!.click()
+    const rulesPane2 = host2.querySelector<HTMLElement>('[data-pane="prop:rules"]')!
+    rulesPane2.querySelector<HTMLButtonElement>('.pd-rule-add-cond')!.click()
     expect((element.options.rules![0]!.when as any).logic).toBe('and')
     expect((element.options.rules![0]!.when as any).conditions).toHaveLength(2)
 
-    host2.querySelector<HTMLButtonElement>('.pd-rule-add-action')!.click()
+    rulesPane2.querySelector<HTMLButtonElement>('.pd-rule-add-action')!.click()
     expect(Object.keys(element.options.rules![0]!.set).length).toBeGreaterThanOrEqual(2)
 
-    const stopCb = host2.querySelector<HTMLInputElement>('.pd-rule-stop')!
+    const stopCb = rulesPane2.querySelector<HTMLInputElement>('.pd-rule-stop')!
     stopCb.checked = true
     stopCb.dispatchEvent(new Event('change', { bubbles: true }))
     expect(element.options.rules![0]!.stopOnMatch).toBe(true)

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createFieldElement, createFieldLabelElement, resolveBarcodeDesignValue } from '../binding.js'
+import { DEFAULT_DEMO_DATA } from '../demo-data.js'
 
 describe('createFieldElement / createFieldLabelElement', () => {
   const field = { fieldKey: 'supplier.name', fieldLabel: '供应商名称' }
@@ -36,14 +37,14 @@ describe('resolveBarcodeDesignValue', () => {
   })
 
   it('{字段} 表达式按 demo 数据求值，取不到才用兜底', () => {
-    expect(resolveBarcodeDesignValue('{order.no}', undefined, 'qrcode')).toBe('PO20260801001')
+    expect(resolveBarcodeDesignValue('{order.no}', undefined, 'qrcode')).toBe(DEFAULT_DEMO_DATA.order.no)
     expect(resolveBarcodeDesignValue('{不存在字段}', undefined, 'qrcode')).toBe('qrcode')
   })
 
   it('宿主注入 designData 后点路径字段按宿主数据求值，缺的键回落 demo 数据', () => {
     const host = [{ material: { code: 'WL-2026-00318' } }]
     expect(resolveBarcodeDesignValue('{material.code}', host, 'qrcode')).toBe('WL-2026-00318')
-    expect(resolveBarcodeDesignValue('{order.no}', host, 'qrcode')).toBe('PO20260801001')
+    expect(resolveBarcodeDesignValue('{order.no}', host, 'qrcode')).toBe(DEFAULT_DEMO_DATA.order.no)
   })
 
   it('宿主 designData 的非点路径字段同样优先于 demo 数据', () => {

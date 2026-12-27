@@ -239,7 +239,8 @@ describe('第三方图表插件：设计器链路', () => {
     const { root, store } = await mountDesigner({ designData: HOST_DATA, fields: HOST_FIELDS })
     const chart = addChart(store)
     await frame()
-    expect(propTabs(root).map(tab => tab.textContent)).toEqual(['自定义属性', '元素属性', '页面属性'])
+    expect(propTabs(root).map(tab => tab.textContent)).toEqual(['自定义', '元素', '规则', '页面'])
+    expect(propTabs(root).map(tab => tab.title)).toEqual(['自定义属性', '元素属性', '规则引擎', '页面属性'])
     const select = root.querySelector<HTMLSelectElement>('.acme-data-source')!
     expect(Array.from(select.options).map(o => o.value)).toEqual(['trend', 'title'])
     select.value = 'title'

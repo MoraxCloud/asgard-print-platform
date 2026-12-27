@@ -92,3 +92,8 @@
 - 项目规范：`.agents/skills/worm-print-architecture-standards/SKILL.md` 在 ARC-29 增加「模板数据源与字段表达式全路径」强制条文（`dataSourceVersion: 2`、`dataSource` 写 `{expr}`、循环相对全路径、固定引用 `[n]`、禁裸短字段与隐式推断、弹窗候选只给相对全路径、`core/render/path.ts` 统一解析、历史模板兼容）并补评审清单；`worm-print-acceptance` 改动面矩阵增加全路径验收行。
 - 对外技能 `skills/worm-print`：`SKILL.md` 核心铁律加第 7 条；`template-authoring.md` 新增全路径规范节并修正简写示例；`template-schema.md`/`mcp-template-schema.md` 顶层加 `dataSourceVersion`、改写 flowList/表格 dataSource 与 §7 表达式（禁裸短字段）；`template-layout-recipes.md`/`mcp-layout-recipes.md`/`integration-api.md`/`host-integration-guide.md`/`mcp.md` 同步；`build_template.py` 自动输出 `dataSourceVersion: 2` 并把 `source`/`dataSource` 归一化为 `{expr}`（flowList 简写支持 `dataSource`）；`validate_template.py` 对 v2 强制校验 `dataSource` 为 `{expr}` 且 flowList 显式声明（含单测）。
 - 验证：`python3 -m unittest discover -s tests/template` 9/9；`npm run skills:sync` 后 `npm run test:skills-sync` 13/13、`npm test -w @worm-print-platform/skills` 38/38。
+
+### 2026-12-27 21:14 (codebuddy) 属性台页签允许超宽横向滚动
+- 用户选定方案 1：属性台页签栏保留默认两字短名等分排布，仅当某种语言文案放不下时允许横向滚动，不做省略号截断；推翻 `docs/superpowers/specs/2026-12-27-property-panel-rules-tab-requirements.md` 原「不把页签改成横向滚动条」决策。
+- 实现：`packages/core/src/styles/designer.css` 的 `.property-panel .pd-tab-bar` 改 `overflow-x: auto; overflow-y: hidden`，`.pd-tab` 改 `flex: 1 1 0; min-width: max-content`；跑 `npm run styles -w @worm-print-platform/canvas` 派生，规格 3.1 / 8.1 / 8.10 同步。
+- 证据：真实 Chromium 304px 下中/英/泰四页签均严格等分 71.5px、零裁剪、无滚动条；超长文案 `scrollWidth 391 > clientWidth 304`、`maxScroll 87` 可滚达全部页签；canvas 1042 测试、core 2193 测试、tokens 与 `git diff --check` 通过。

@@ -148,7 +148,7 @@ function inputValue(ev: Event) {
   return (ev.currentTarget as HTMLInputElement | HTMLSelectElement).value
 }
 
-interface EditorOptions extends RuleContext {
+export interface EditorOptions extends RuleContext {
   rules?: DynamicRule[]
   titleKey?: string
   onUpdateRules: (next: DynamicRule[] | undefined) => void

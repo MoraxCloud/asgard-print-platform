@@ -113,10 +113,13 @@ describe('属性台作用域', () => {
     expect(pane.querySelector('[data-scope-overview-up]')).toBeNull()
     expect(pane.querySelector('[data-scope-overview-exit]')).toBeNull()
     expect(pane.querySelector('[data-scope-overview-reset]')).toBeNull()
-    // 页面页签隐藏
+    // 页面页签隐藏，元素与规则保留
     const tabs = [...host.querySelectorAll('.pd-tab')].map(n => n.textContent)
-    expect(tabs).toContain('元素属性')
-    expect(tabs).not.toContain('页面属性')
+    expect(tabs).toEqual(['元素', '规则'])
+    expect(tabs).not.toContain('页面')
+    const rulesPane = host.querySelector<HTMLElement>('[data-pane="prop:rules"]')!
+    expect(rulesPane.querySelector('[data-rule-empty]')).not.toBeNull()
+    expect(rulesPane.querySelector('.pd-rule-add')).toBeNull()
   })
 
   it('当前作用域是布局容器时，属性台直接提供排布方向、列数与间距调整', () => {

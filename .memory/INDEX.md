@@ -9,6 +9,10 @@
 
 ## 最近 7 天
 
+### 2026-12-27 21:14 (codebuddy) 属性台规则独立页签与页签超宽滚动
+- 按 `docs/superpowers/specs/2026-12-27-property-panel-rules-tab-requirements.md` 落地：属性台页签收敛为「元素|规则|页面」（插件首位「自定义」、作用域隐藏「页面」），条件规则 `rules` 从元素高级设置与表格行/单元格迁入独立「规则」页签，复用 `renderVisualRulesEditor` 与 store 写回路径；新增 `rules-tab.ts`、`locked-controls.ts`、`rules-tab.spec.ts`，清理 `ad-logic` 搜索登记与三语 i18n，更新 `docs/guide/12-logic-engine.md`。
+- 用户选定页签超宽时允许横向滚动：`.pd-tab-bar` `overflow-x: auto` + `.pd-tab` `flex: 1 1 0; min-width: max-content`，默认等分、超宽滚动不截断；同步规格 3.1/8.1/8.10。验证：canvas 116 文件 1042 测试、core 164 文件 2193 测试、verify:i18n、tokens 与真实 Chromium 三语布局全过。
+
 ### 2026-12-27 19:57 (codebuddy) 回复并关闭打印机探活相关远端 Issue
 - 中文回复并关闭 GitHub Issue #9（`worm-longliu/worm-print-platform#9`）与 Gitee Issue `IL6DW1`（`liulong_oschina/worm-print-platform`）；评论说明 `PrinterProbe` 共用、Windows CIM + TCP / macOS-Linux CUPS IPP `0x4002` + 网络 URI TCP、1500ms/800ms 预算与 `unknown` 放行、`PRINTER_OFFLINE` 统一文案、渲染前拦截与历史记录、319 测试/typecheck/build 验证及真机验收待办，并列出 `4c7d105`/`ef5041a`/`937b525`/`39c7654`/`11a6610`/`8dafd92`。
 - 验证：GitHub `state=CLOSED`、评论 `8119722390` 存在；Gitee 评论 API `HTTP 201`（id `53368223`）、PATCH `HTTP 200`（`state=closed`）、closed 列表与评论列表均确认；未改代码、未推送。
@@ -96,22 +100,9 @@
 - 第 4 轮固化入口主次：方案 1「添加布局容器」为唯一主入口，方案 2「进入格内布局编辑」为次级入口，演示标签不反转按钮样式；取消「添加并进入」快捷项。真实 Chromium 回归 15/15，三种标签下主次与右键菜单标记稳定。
 - 第 5 轮明确空单元格保持原有行为：`collectLayerTree` 继续跳过空单元格，整页双击仍打开表达式编辑器；空单元格的格内布局从属性台/右键菜单进入，非空单元格保留图层树双击与行内编辑入口。真实 Chromium 回归 16/16。
 
-### 2026-12-20 15:34 (opencode)
-- 属性台字段说明（`.pd-help[data-tip]`）的 JS 固定浮层最大宽度改为不超过属性台宽度，并与属性台水平区间取交集（贴视口右缘时回退到视口边界），长提示不再横向铺满画布；其他区域提示仍按视口宽度。
-- 证据：`packages/canvas/src/print-designer.ts`、`packages/canvas/src/shell/__tests__/fixed-layer.spec.ts`；canvas 全量 797/797、canvas typecheck/build 全绿；真实 Chromium 在 1440 与 1024 视口测得提示宽 305px（属性台宽 305px），未超视口。
-
-### 2026-12-20 10:24 (opencode)
-- 采样登记表（容器嵌套重构版）动物类别 `animal-groups` 子树按「单元格内容区」定义宽高：分组 75.47、行容器 73.87（= 75.47−2×0.8），区块与复选框去 `autoWidth` 改为定义 14.37×5（保证需求版式 3/5/5/4 列、最长标签「育肥猪」13.70mm 放得下）。
-- 关键取舍：行宽若写死 73.87 且 `autoWidth` 关闭，5 项行会按 5 列一行排（14.37 宽）；单元格高 26.7 只容 23.08 分组高度，超出的「奶牛/其他牛/羊」会被 td 裁剪——故 14.37 而非 14.5。
-- 证据：`demos/templates/template-sampling-form-nested.json`；`services/render/src/nested-sampling-form.integration.test.ts` 2/2；真实 Chrome 测量 group 75.47×23.08、cell 14.37×5、无裁剪；contract 168/168、core 渲染用例 109/109、table-compat A1–A7 全绿。
-
-### 2026-12-20 08:15 (subq)
-- 重新编译 workspace 依赖链（8 包重建）并确认 Vue3 demo 需要重启：file: 软链消费 dist，构建脚本已清掉 `demos/apps/vue3/node_modules/.vite` 预构建缓存，运行中的 dev server 仍持有旧模块图。
-- 修复图层面板点击单元格内更深层子元素时整表被绘制成选中态：`renderDesignElement` 根抑制与 `table.ts` `cellOnly` 由「仅单元格」扩展到「表格内任意嵌套选中」，只高亮目标子元素。
-- 证据：canvas 全量 784/784（新增 `nested-elements.spec.ts` 复现用例，修复前失败）；`memory:check` 通过。
-
 ## 更早会话
 
+- 2026-12-20（3 条）：属性台提示浮层宽度限幅、采样登记表动物类别单元格口径、图层嵌套选中高亮修复 → `sessions/2026-12-20-早期会话.md`
 - 2026-12-19（3 条）：图层 AI 提示词复制补齐表格单元格与 Tip 口径、单元格选中高亮 → `sessions/2026-12-19-早期会话.md`
 - 2026-12-18（2 条）：容器嵌套下钻/属性台统一容器组与子元素列表、流式容器拖拽与跨容器移动 → `sessions/2026-12-18-早期会话.md`
 - 2026-12-17（2 条）：嵌套作用域 P1 交互收敛、div/cell 统一布局设计 21 项决策 → `sessions/2026-12-17-早期会话.md`

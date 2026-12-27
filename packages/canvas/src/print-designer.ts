@@ -1253,8 +1253,12 @@ export class PrintDesignerElement extends HTMLElement {
     if (selKey !== this.lastSelKey) {
       this.lastSelKey = selKey
       const selected = this.store.selectedElement
-      // 有插件 UI 的元素默认激活「自定义属性」页签（Vue 3 轨 同口径）
-      this.state.propTab = !selected ? 'page' : getPluginPropertyTab(selected) ? 'custom' : 'element'
+      // 用户主动停留在「规则」页签时不因选区变化（含无选区/多选）强制回落，
+      // 规则页签按当前选区实时解析目标或显示空态；其余情况维持默认落点
+      if (this.state.propTab !== 'rules') {
+        // 有插件 UI 的元素默认激活「自定义属性」页签（Vue 3 轨 同口径）
+        this.state.propTab = !selected ? 'page' : getPluginPropertyTab(selected) ? 'custom' : 'element'
+      }
     }
     const shell = this.root.querySelector<HTMLElement>('.designer-container')!
     // Vue 3 轨的 PrintDesigner 根节点：格式刷激活时挂 `.format-painting`，画布区光标变十字（派生 CSS 自带该规则）

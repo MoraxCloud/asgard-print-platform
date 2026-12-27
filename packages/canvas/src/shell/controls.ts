@@ -15,8 +15,8 @@ import type { DesignerStore } from '../core/store'
 export interface ShellState {
   leftTab: 'elements' | 'fields' | 'layers'
   leftCollapsed: boolean
-  /** 属性台页签：有插件 UI 时 'custom' 为「自定义属性」 */
-  propTab: 'element' | 'page' | 'custom'
+  /** 属性台页签：有插件 UI 时 'custom' 为「自定义属性」，'rules' 为「规则引擎」 */
+  propTab: 'element' | 'rules' | 'page' | 'custom'
   propCollapsed: boolean
   /** 打开的下拉面板 id（同一时刻只允许一个） */
   openDd: string | null

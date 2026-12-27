@@ -88,14 +88,14 @@ describe('页签 pane 滚动跨重绘', () => {
     pane.dispatchEvent(new Event('scroll'))
     // 切到页面属性页签（元素 pane 隐藏），再触发一次重绘
     const pageTab = [...root.querySelectorAll<HTMLButtonElement>('.prop-tabs .pd-tab')]
-      .find(b => b.textContent === '页面属性')!
+      .find(b => b.title === '页面属性')!
     pageTab.click()
     await frame()
     store.emit(false)
     await frame()
     // 切回元素页签：重绘回写恢复 120（本次重绘里隐藏 pane 写不进，切回的这一帧补上）
     const back = [...root.querySelectorAll<HTMLButtonElement>('.prop-tabs .pd-tab')]
-      .find(b => b.textContent === '元素属性')!
+      .find(b => b.title === '元素属性')!
     back.click()
     await frame()
     expect(paneOf(root, 'prop:element').scrollTop).toBe(120)

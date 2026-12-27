@@ -53,9 +53,10 @@ import { watermarkSection } from './watermark'
 import {
   parseDynamicRules,
   renderFxBindingButton,
-  renderVisualRulesEditor,
   stringifyDynamicRules,
 } from './dynamic-editor'
+import { renderRulesTab } from './rules-tab'
+import { applyLockedControls, lockedHint } from './locked-controls'
 import type { ShellCtx } from './controls'
 
 /** 数字属性行：label + 步进框（undefined 透传给 stepper → 留空显示占位，与 Vue 3 轨的 v-model 未设置态一致） */
@@ -163,52 +164,6 @@ function switchField(_ctx: ShellCtx, label: string, checked: boolean, onCommit: 
     },
   })
   return tip ? fieldHelp(label, control, tip, reset) : field(label, control, undefined, reset)
-}
-
-/**
- * 锁定目标的属性台：除「锁定」开关外，输入原生禁用、按钮 aria-disabled 可聚焦并给出原因。
- * 在 El 描述树上改 props（渲染前），store 层仍会拒绝写入。
- */
-function applyLockedControls(node: El, ctx: ShellCtx): void {
-  const reason = tr(ctx, 'canvas.scopeLockedChild')
-  const lockControl = (control: Element): void => {
-    if (control.matches('[data-locked-toggle]')) return
-    if (control instanceof HTMLButtonElement) {
-      control.setAttribute('aria-disabled', 'true')
-      control.title = reason
-      control.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopImmediatePropagation() }, true)
-    } else if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement) {
-      control.disabled = true
-      control.title = reason
-    }
-  }
-  // selectField 等控件直接返回原生 DOM 节点（不是 El 描述），必须单独遍历
-  const walkDom = (root: Node): void => {
-    if (!(root instanceof Element)) return
-    lockControl(root)
-    for (const control of root.querySelectorAll('input,select,textarea,button')) lockControl(control)
-  }
-  const isEl = (value: unknown): value is El =>
-    !!value && typeof value === 'object' && 'tag' in value && 'props' in value && 'children' in value
-  const walk = (current: El): void => {
-    if (current.tag === 'input' || current.tag === 'select' || current.tag === 'textarea') {
-      const dataset = current.props.dataset as Record<string, string> | undefined
-      if (!(current.tag === 'input' && dataset?.lockedToggle !== undefined)) {
-        current.props.disabled = true
-        current.props.title = reason
-      }
-    } else if (current.tag === 'button') {
-      current.props['aria-disabled'] = 'true'
-      current.props.title = reason
-      current.props.onClick = () => ctx.fire('scope-notice', { key: 'canvas.scopeLockedChild' })
-    }
-    for (const child of current.children) {
-      if (Array.isArray(child)) child.forEach(item => { if (isEl(item)) walk(item); else if (item instanceof Node) walkDom(item) })
-      else if (isEl(child)) walk(child)
-      else if (child instanceof Node) walkDom(child)
-    }
-  }
-  walk(node)
 }
 
 /** 元素边框入口：档位、边位与文案与 Vue 3 轨的 BorderBgGroup.vue 逐项一致 */
@@ -1238,16 +1193,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
           : '',
       ].filter(Boolean)),
       h('div', { class: 'adv-layer' }, [
-        h('h3', { class: 'pd-divider', text: tr(ctx, 'propertyPanel.advLayerRules') }),
-        gateItem(ctx, 'ad-logic', renderVisualRulesEditor(ctx, {
-          scope: type === 'checkboxLabel' ? 'checkbox' : type === 'image' ? 'image' : propertyGroup,
-          values: o,
-          binding: type === 'image' ? o.src : o.formatter,
-          nonFlow: !scopeChild && (el.zone === 'header' || el.zone === 'footer' || !!o.fixed || !!o.repeatOnEveryPage),
-          rules: o.rules,
-          designData: ctx.host.designData?.[0],
-          onUpdateRules: next => patch({ rules: next }),
-        })),
+        h('h3', { class: 'pd-divider', text: tr(ctx, 'propertyPanel.advLayerBindings') }),
         gateItem(ctx, 'ad-bindings', h('div', { class: 'pd-field' }, [
           h('label', { class: 'pd-label', text: tr(ctx, 'dynamicEditor.bindings') }),
           h('textarea', {
@@ -1301,7 +1247,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     class: `property-content${scopeChildLocked ? ' scope-child-locked' : ''}`,
     'aria-disabled': scopeChildLocked ? 'true' : 'false',
   }, [
-    scopeChildLocked ? h('p', { class: 'pd-hint scope-locked-hint', text: tr(ctx, 'canvas.scopeLockedChild') }) : '',
+    scopeChildLocked ? lockedHint(ctx) : '',
     ...rows,
   ] as never)
   if (scopeChildLocked) applyLockedControls(content, ctx)
@@ -1422,7 +1368,8 @@ function customPane(ctx: ShellCtx, el: RuntimeElement, custom: PluginPropertyTab
     }
   }
   return h('div', {
-    class: 'pd-tab-pane', role: 'tabpanel',
+    class: 'pd-tab-pane', role: 'tabpanel', id: 'pd-prop-pane-custom',
+    'aria-labelledby': 'pd-prop-tab-custom',
     // 滚动记账键：整树重建会换掉 pane 节点，paint 尾部按该键回写 scrollTop（见 print-designer.ts）
     dataset: { pane: 'prop:custom' },
     style: ctx.state.propTab === 'custom' ? '' : { display: 'none' },
@@ -1494,9 +1441,11 @@ export function renderPropertyPanel(ctx: ShellCtx) {
     : (isMulti ? null : (selectionEl ?? s.selectedElement))
   // 有插件 UI 且 hasProperties 通过时，页签表第一项为「自定义属性」（Vue 3 轨 同口径）
   const customTab = el ? getPluginPropertyTab(el) : undefined
-  const resolvedTab: 'element' | 'page' | 'custom' = scope
-    ? (st.propTab === 'custom' && customTab ? 'custom' : 'element')
-    : (isMulti || el ? (st.propTab === 'custom' && !customTab ? 'element' : st.propTab) : 'page')
+  const resolvedTab: 'element' | 'rules' | 'page' | 'custom' = st.propTab === 'rules'
+    ? 'rules'
+    : scope
+      ? (st.propTab === 'custom' && customTab ? 'custom' : 'element')
+      : (isMulti || el ? (st.propTab === 'custom' && !customTab ? 'element' : st.propTab) : 'page')
   if (st.propCollapsed) {
     const collapsedTabs: ['element' | 'page', string, string][] = scope
       ? [['element', tr(ctx, 'propertyPanel.k321'), '▦']]
@@ -1555,26 +1504,31 @@ export function renderPropertyPanel(ctx: ShellCtx) {
     ]),
     scopeBanner,
     h('div', { class: 'pd-tabs prop-tabs' }, [
-      h('div', { class: 'pd-tab-bar', role: 'tablist' }, [
+      h('div', {
+        class: 'pd-tab-bar', role: 'tablist', 'aria-label': tr(ctx, 'propertyPanel.propTabsLabel'),
+      }, ([
         ...(customTab
-          ? [h('button', {
-              type: 'button', class: `pd-tab${tab === 'custom' ? ' active' : ''}`,
-              text: customTab.label, onClick: () => { st.propTab = 'custom'; ctx.repaint() },
-            })]
+          ? [{ key: 'custom' as const, shortKey: 'propertyPanel.tabShort.custom', fullKey: 'propertyPanel.k328' }]
           : []),
-        h('button', {
-          type: 'button', class: `pd-tab${tab === 'element' ? ' active' : ''}`,
-          text: tr(ctx, 'propertyPanel.k325'), onClick: () => { st.propTab = 'element'; ctx.repaint() },
-        }),
-        ...(scope ? [] : [h('button', {
-          type: 'button', class: `pd-tab${tab === 'page' ? ' active' : ''}`,
-          text: tr(ctx, 'propertyPanel.k326'), onClick: () => { st.propTab = 'page'; ctx.repaint() },
-        })]),
-      ]),
+        { key: 'element' as const, shortKey: 'propertyPanel.tabShort.element', fullKey: 'propertyPanel.k325' },
+        { key: 'rules' as const, shortKey: 'propertyPanel.tabShort.rules', fullKey: 'propertyPanel.rulesTabLabel' },
+        ...(scope
+          ? []
+          : [{ key: 'page' as const, shortKey: 'propertyPanel.tabShort.page', fullKey: 'propertyPanel.k326' }]),
+      ]).map(item => h('button', {
+        type: 'button', class: `pd-tab${tab === item.key ? ' active' : ''}`,
+        role: 'tab', id: `pd-prop-tab-${item.key}`,
+        'aria-selected': String(tab === item.key),
+        'aria-controls': `pd-prop-pane-${item.key}`,
+        title: tr(ctx, item.fullKey), 'aria-label': tr(ctx, item.fullKey),
+        text: tr(ctx, item.shortKey),
+        onClick: () => { st.propTab = item.key; ctx.repaint() },
+      }))),
       // 页签同 Vue 3 轨的 v-show：节点常驻，切换只切 display
       customTab && el ? customPane(ctx, el, customTab) : '',
       h('div', {
-        class: 'pd-tab-pane', role: 'tabpanel',
+        class: 'pd-tab-pane', role: 'tabpanel', id: 'pd-prop-pane-element',
+        'aria-labelledby': 'pd-prop-tab-element',
         dataset: { pane: 'prop:element' },
         style: tab === 'element' ? '' : { display: 'none' },
       }, scope
@@ -1587,8 +1541,15 @@ export function renderPropertyPanel(ctx: ShellCtx) {
             // canvas：元素页签内先渲染 PropertySearch，再是 .property-content 分组们
             ? [renderPropertySearch(ctx), elementPane(ctx, el)]
             : [h('p', { class: 'pd-empty', text: tr(ctx, 'propertyPanel.k327') })]),
+      h('div', {
+        class: 'pd-tab-pane', role: 'tabpanel', id: 'pd-prop-pane-rules',
+        'aria-labelledby': 'pd-prop-tab-rules',
+        dataset: { pane: 'prop:rules' },
+        style: tab === 'rules' ? '' : { display: 'none' },
+      }, [renderRulesTab(ctx, el, isMulti)]),
       ...(scope ? [] : [h('div', {
-        class: 'pd-tab-pane', role: 'tabpanel',
+        class: 'pd-tab-pane', role: 'tabpanel', id: 'pd-prop-pane-page',
+        'aria-labelledby': 'pd-prop-tab-page',
         dataset: { pane: 'prop:page' },
         style: tab === 'page' ? '' : { display: 'none' },
       }, [pagePane(ctx)])]),

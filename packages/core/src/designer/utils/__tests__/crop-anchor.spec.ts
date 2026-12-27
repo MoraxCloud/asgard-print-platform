@@ -3,10 +3,11 @@
 // 数值判据用 35×45mm 框手推：cover 竖图 60×90 垂直 7.5mm、方图 120×120 水平 10mm、contain 方图垂直空位 10mm。
 import { describe, it, expect } from 'vitest'
 import { buildCropAnchor, parseCropAnchor, resolveCropTravel, cropWindow, CROP_GRID_OPTIONS, cropAxisLabel, cropAxisNote, cropPresetOptions, cropAxisFields, resolveDesignImageSrc, resolveCropPreview, CROP_SAMPLE_IMAGE } from '../crop-anchor.js'
+import { DEFAULT_DEMO_DATA } from '../demo-data.js'
 
 describe('resolveDesignImageSrc 设计态地址', () => {
   it('{字段} 按 demo 数据求值，普通地址原样', () => {
-    expect(resolveDesignImageSrc('{order.no}')).toBe('PO20260801001')
+    expect(resolveDesignImageSrc('{order.no}')).toBe(DEFAULT_DEMO_DATA.order.no)
     expect(resolveDesignImageSrc('/docfiles/a.png')).toBe('/docfiles/a.png')
     expect(resolveDesignImageSrc()).toBe('')
   })

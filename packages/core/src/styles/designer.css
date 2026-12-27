@@ -1106,3 +1106,102 @@ textarea.pd-input {
 .container-children-locked .pd-hint {
   margin: 0;
 }
+
+/* 属性台页签：304px 内单行等分；文案放不下时（如泰语长词）横向滚动而非裁剪 */
+.property-panel .pd-tab-bar {
+  flex-wrap: nowrap;
+  gap: var(--pd-space-2);
+  padding: var(--pd-space-8) var(--pd-space-6) 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.property-panel .pd-tab {
+  flex: 1 1 0;
+  min-width: max-content;
+  padding: var(--pd-space-2) var(--pd-space-2);
+  font-size: var(--pd-font-size-hint);
+  white-space: nowrap;
+}
+
+/* 规则页签：作用对象摘要与不可编辑空态 */
+.rule-target {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pd-space-6);
+  padding: var(--pd-space-8);
+  margin-bottom: var(--pd-space-8);
+  border: var(--pd-border-width) solid var(--pd-border-soft);
+  border-radius: var(--pd-radius-lg);
+  background: var(--pd-field-bg);
+}
+.rule-target-top,
+.rule-target-main {
+  display: flex;
+  align-items: center;
+  gap: var(--pd-space-6);
+  min-width: 0;
+}
+.rule-target-badge {
+  flex: none;
+  padding: var(--pd-space-hairline) var(--pd-space-6);
+  border-radius: var(--pd-radius-pill);
+  background: var(--pd-accent-soft);
+  color: var(--pd-accent);
+  font-size: var(--pd-font-size-caption);
+  font-weight: 600;
+}
+.rule-target-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--pd-font-size-caption);
+  color: var(--pd-text-muted);
+}
+.rule-target-copy {
+  flex: 1;
+  min-width: 0;
+}
+.rule-target-name,
+.rule-target-type {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rule-target-name {
+  font-size: var(--pd-font-size-body);
+  font-weight: 600;
+  color: var(--pd-text);
+}
+.rule-target-type {
+  font-size: var(--pd-font-size-caption);
+  color: var(--pd-text-muted);
+}
+.rule-target-code {
+  flex: none;
+  padding: var(--pd-space-hairline) var(--pd-space-5);
+  border: var(--pd-border-width) solid var(--pd-border-soft);
+  border-radius: var(--pd-radius-sm);
+  background: var(--pd-surface);
+  font-size: var(--pd-font-size-micro);
+  color: var(--pd-text-muted);
+  white-space: nowrap;
+}
+.rule-empty {
+  padding: var(--pd-space-20) var(--pd-space-6);
+  color: var(--pd-text-muted);
+  text-align: center;
+}
+.rule-empty b {
+  display: block;
+  margin-bottom: var(--pd-space-5);
+  color: var(--pd-text);
+  font-size: var(--pd-font-size-body);
+}
+.rule-empty p {
+  margin: 0;
+  font-size: var(--pd-font-size-hint);
+  line-height: var(--pd-line-height-normal);
+}

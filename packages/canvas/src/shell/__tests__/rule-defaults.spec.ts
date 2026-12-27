@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { evaluateRuleCondition, type DynamicRule } from '@worm-print-platform/core/designer'
 import { render } from '../../core/h'
 import { DesignerStore } from '../../core/store'
+import { FormatToolbar } from '../../core/format'
 import { tableCellGroup, tableRowGroup } from '../table-props'
 import { resolveDynamicDesignElement } from '../elements'
 import { renderVisualRulesEditor } from '../dynamic-editor'
+import { renderPropertyPanel } from '../property-panel'
 import type { ShellCtx } from '../controls'
 import {
   defaultAction, parseComparison, ruleFields, rulePresets, targetsFor, type RuleContext,
@@ -131,7 +133,7 @@ describe('逻辑引擎场景与默认值', () => {
     expect(ui.get('.afterPage')).not.toBeNull()
   })
 
-  it('多格选区不覆盖不同规则，行规则可一步撤销', () => {
+  it('整行选区在规则页签写回行规则，不覆盖单元格规则且可一步撤销', () => {
     const store = new DesignerStore()
     store.addElement('table', {
       tableColWidths: [40, 40],
@@ -143,12 +145,21 @@ describe('逻辑引擎场景与默认值', () => {
     const el = store.elements[0]
     store.selectOne(el.id)
     store.tableSelection = { elementId: el.id, r1: 0, c1: 0, r2: 0, c2: 1 }
-    const ctx = { store, host: {}, state: {} } as ShellCtx
+    const state = {
+      leftTab: 'elements', leftCollapsed: false, propTab: 'rules', propCollapsed: false,
+      openDd: null, collapsedGroups: new Set<string>(), renamingPage: null,
+    }
+    const ctx = { store, format: new FormatToolbar(store), host: {}, state } as ShellCtx
     const host = document.createElement('div')
     render(tableCellGroup(ctx, el), host)
     expect(host.querySelector('.pd-rule-add')).toBeNull()
     render(tableRowGroup(ctx, el), host)
-    const select = host.querySelector<HTMLSelectElement>('.pd-rule-preset')!
+    expect(host.querySelector('.pd-rule-add')).toBeNull()
+    // 旧位置没有规则编辑器，规则集中在规则页签
+    render(renderPropertyPanel(ctx), host)
+    const rulesPane = host.querySelector<HTMLElement>('[data-pane="prop:rules"]')!
+    expect(rulesPane.querySelector('.pd-rule-preset')).not.toBeNull()
+    const select = rulesPane.querySelector<HTMLSelectElement>('.pd-rule-preset')!
     select.value = 'stripe'
     select.dispatchEvent(new Event('change'))
     expect(el.options.tableRows?.[0].rules?.[0].when).toBe('$rowIndex % 2 === 1')
