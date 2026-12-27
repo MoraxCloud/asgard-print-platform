@@ -57,7 +57,7 @@ export interface MalformedMessage {
 export interface PrinterInfo {
   name: string
   isDefault: boolean
-  /** 系统返回的打印机状态描述（如 idle、offline），无信息时为空串 */
+  /** 探活状态：idle / printing / offline / error / unknown，无信息时为 unknown */
   status: string
 }
 

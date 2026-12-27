@@ -205,6 +205,15 @@ npm run pack:client:dir
 
 错误码：`INVALID_REQUEST`、`UNAUTHORIZED`、`PRINTER_NOT_FOUND`、`PRINTER_OFFLINE`、`PRINT_FAILED`、`BUSY`、`RENDER_TIMEOUT`、`INTERNAL`。
 
+### 打印机探活
+
+`printers.list` 与每次打印前共用同一探活入口（`src/main/printer-probe.ts`），总预算 1500ms、网络端口 TCP 超时 800ms；`PrinterInfo.status` 与任务记录 `probe.status` 统一为 `idle / printing / offline / error / unknown`（旧记录无 `probe` 字段，设置页「任务记录」的「探活」列显示 `—`）。
+
+- Windows：固定 PowerShell 脚本只读 `Win32_Printer` + `Win32_TCPIPPrinterPort`，结合 `WorkOffline` / `PrinterStatus` / CIM 离线位与 TCP 端口可达性判定，不拼接打印机名。
+- macOS / Linux：通过 CUPS IPP `Get-Printer-Attributes`（二进制响应，locale 无关）读 `printer-state` / `printer-state-reasons` / `device-uri`，网络 URI 再做 TCP 探测；`dnssd://` 队列尝试 `ippfind` 解析，解析失败按 `unknown` 放行。
+- 降级规则：命令缺失、拒绝、超时、解析失败或状态不明一律 `unknown`；**仅明确 `offline` 才拦截打印**，返回 `PRINTER_OFFLINE`，文案固定为 `打印机未连接：<打印机名称>`（无名称时为 `打印机未连接`）；出纸回调里的 offline/unavailable/not available 也统一映射为该错误码与文案。
+- 探活发生在渲染与出纸前；失败与 `PRINTER_NOT_FOUND` 都写入 `jobs.jsonl`，探测上下文记在 `probe` 字段（`status/source/reason/detail`），可在任务记录表悬停查看。
+
 ## 安全
 
 - 默认**仅绑定回环** `127.0.0.1`，本机页面即可直连，安全开关默认关闭。
