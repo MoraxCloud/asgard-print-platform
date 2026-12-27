@@ -157,7 +157,6 @@
   "containerProps.childRemove",
   "containerProps.childSelect",
   "containerProps.childShow",
-  "containerProps.childrenEmpty",
   "containerProps.childrenTitle",
   "containerProps.columns",
   "containerProps.dataSource",

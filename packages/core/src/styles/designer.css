@@ -1093,16 +1093,6 @@ textarea.pd-input {
   opacity: .5;
   cursor: not-allowed;
 }
-.container-child-empty {
-  margin: 0;
-  padding: var(--pd-space-10) var(--pd-space-8);
-  border: var(--pd-border-width) dashed var(--pd-border);
-  border-radius: var(--pd-radius-md);
-  background: var(--pd-field-bg);
-  color: var(--pd-text-muted);
-  font-size: var(--pd-font-size-hint);
-  line-height: var(--pd-line-height-hint);
-}
 .container-children-locked {
   display: flex;
   flex-direction: column;

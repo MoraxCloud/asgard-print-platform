@@ -623,10 +623,11 @@ function onCellMouseDown(ctx: TableCtx, r: number, c: number, cellId: string, ev
   }
   if (!ctx.isSelected) return
   ev.stopPropagation() // 阻止画布拖拽元素
-  // 画布双击刚进入/切换单元格作用域时，print-designer 已把选区设到该格；本次按下不得再冲成整格选区
+  // 整页单击格内子元素后只选中该格：再次点中同一格时保持现状，其余单元格照常切换选区
   const nested = ctx.store.nestedSelection
   const nestedLast = nested?.steps[nested.steps.length - 1]
-  if (nested && nested.rootId === ctx.el.id && nestedLast?.relation === 'cell') return
+  if (nested && nested.rootId === ctx.el.id && nestedLast?.relation === 'cell'
+    && nestedLast.row === r && nestedLast.column === c) return
   // 已进入某个格的深层作用域时，其余单元格只作为静态内容，不改变选区与作用域
   const cellPath = cellPathOf(ctx.path, r, c)
   if (cellPath && !cellInDrillScope(ctx, cellPath)) return

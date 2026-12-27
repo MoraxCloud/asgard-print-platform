@@ -45,3 +45,7 @@
 - 容器内闲置 Orca 终端累积占用 470/512 线程后，vitest v4 多 worker 报 `write EPIPE`、esbuild/tsup 报 `runtime: failed to create new OS thread (errno=11)`，根因均为 `pthread_create: Resource temporarily unavailable`，非代码或测试失败。
 - 处理：`orca terminal close --environment 133-server --worktree path:/worm-print-platform --all` 关闭 102 个闲置终端使 pids 降至 167；构建设 `GOMAXPROCS=2`；vitest 1.6.1 走 `VITEST_MAX_THREADS=1 VITEST_MIN_THREADS=1`（CLI `--maxWorkers` 与默认 minThreads 冲突报 `RangeError`，`--minThreads` 是未知选项），vitest v4 用 `--pool=forks --maxWorkers=1`。
 - 证据：`/sys/fs/cgroup/pids/pids.current` 与 `pids.max`；`/tmp/npmtest-170.log`、`/tmp/pack-prepare-170.log`、`/tmp/echarts-test-single.log`（echarts 112/112 通过）；本机 Electron arm64 二进制下载 600s 超时后改用 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 补齐 mac/win 打包通过。
+
+### 2026-12-27 18:10 (opencode) Gitee 写 issue 需走 owner 级新接口
+- `POST/PATCH /api/v5/repos/{owner}/{repo}/issues` 返回 `404 {"message":"project or enterprise"}`（GET 正常）；创建/更新已改为 `/api/v5/repos/{owner}/issues[/{number}]`，仓库名放表单字段 `repo`，必须 `application/x-www-form-urlencoded`；标签用 PATCH 同路径补。
+- 证据：本会话通过 `POST https://gitee.com/api/v5/repos/liulong_oschina/issues`（`repo=worm-print-platform`）创建 IL6DW0，PATCH 补 `labels=feature` 成功。

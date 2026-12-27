@@ -230,7 +230,7 @@ function subtreeElementCount(el: RuntimeElement): number {
   return count
 }
 
-function containerGroups(ctx: ShellCtx, el: RuntimeElement, kind: 'div' | 'cell'): El {
+function containerGroups(ctx: ShellCtx, el: RuntimeElement, kind: 'div' | 'cell'): El | '' {
   const s = ctx.store
   const scope = ctx.scopePath ?? null
   const nested = s.nestedSelection && (!scope || isDirectChildElementPath(scope, s.nestedSelection))
@@ -238,6 +238,8 @@ function containerGroups(ctx: ShellCtx, el: RuntimeElement, kind: 'div' | 'cell'
     : null
   const path = nested && s.resolvePath(nested)?.element === el ? nested : { rootId: el.id, steps: [] }
   const children = Array.isArray(el.options.children) ? el.options.children as RuntimeElement[] : []
+  // 空容器不渲染「子元素」分组（列表与作用域进入占位都不展示）
+  if (children.length === 0) return ''
   const guard = (childPath: ElementPath, run: () => void) => {
     if (scope && !isDirectChildElementPath(scope, childPath)) return
     run()
@@ -410,7 +412,7 @@ function nestedTableCellChildrenGroup(ctx: ShellCtx, el: RuntimeElement, selecti
       if (!isScopeDirectChild(ctx, path)) return
       ctx.store.updateElementAtPath(path, { visible: child.options.visible === false ? undefined : false })
     },
-  })
+  }) || null
 }
 
 function elementPane(ctx: ShellCtx, el: RuntimeElement) {
@@ -487,10 +489,20 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
       text: tr(ctx, 'propertyTips.nested-table-active-preview'),
     }))
   }
-  /** 统一容器组的子元素区：按「数据 → 排布 → 盒模型/边框 → 子元素」顺序延后到边框组之后 */
-  let pendingContainerChildren: El | null = null
   // 内容绑定组置顶：作者最常改的一栏，先于位置/外观（与 Vue 3 轨 PropertyPanel 同序）
   if (!multiCellSelected) rows.push(bindingGroup(ctx, el))
+  // 「子元素」紧跟「内容」；仅容器实际有子元素时才渲染整组
+  if (type === 'div' || type === 'cell') {
+    const childrenGroup = containerGroups(ctx, el, type)
+    if (childrenGroup) rows.push(childrenGroup)
+  }
+  // 表格单元格选中态：单元格「子元素」同样紧跟「内容」，空单元格整组不渲染
+  if (cellSelected && !scopePath && !multiCellSelected) {
+    const cellChildren = nestedTablePath(s, el)
+      ? nestedTableCellChildrenGroup(ctx, el, s.tableSelection!)
+      : tableCellContainerGroups(ctx, el, s.tableSelection!)
+    if (cellChildren) rows.push(cellChildren)
+  }
   /** 落点派生自该元素类型的出厂值：未预置的键 ⇒ undefined ⇒ 写回即删键；预置了字面值的键
    *  （text 的 fontSize、longText 的 lineHeight、image 的 fit）⇒ 写回字面值。一条规则覆盖两种
    *  相反的正确行为。reset 一律挂在外层 field/fieldHelp 上，不挂进 radioGroup 等控件构造参数。 */
@@ -938,10 +950,6 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
   if (cellSelected && !scopePath) {
     rows.push(tableRowGroup(ctx, el))
     rows.push(tableCellGroup(ctx, el))
-    const cellChildren = nestedTablePath(s, el)
-      ? nestedTableCellChildrenGroup(ctx, el, s.tableSelection!)
-      : tableCellContainerGroups(ctx, el, s.tableSelection!)
-    if (cellChildren) rows.push(cellChildren)
   }
   if (isTable) {
     // 作用域内嵌套表格只暴露列表数据源（行/列/单元格/分页等结构分组仍隐藏）
@@ -1026,8 +1034,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     const cols = typeof o.columns === 'number' && Number.isFinite(o.columns) ? Math.max(0, Math.floor(o.columns)) : 0
     const pagMode = o.paginationMode === 'dynamic' ? 'dynamic' : 'fixed'
     const overflowVal = o.overflow === 'visible' ? 'visible' : 'hidden'
-    // 统一容器组顺序：排布 → 子元素（盒模型/边框由下方公共分组承接）
-    const childrenGroup = containerGroups(ctx, el, 'div')
+    // 统一容器组顺序：排布 → 盒模型/边框（子元素组已紧随「内容」分组）
     rows.push(group(ctx, 'div-layout', tr(ctx, 'containerProps.divGroup'), 'Layers', [
       h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
         ...(scopePath ? [] : [
@@ -1091,14 +1098,12 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         ]),
       ].filter(Boolean)),
     ]))
-    pendingContainerChildren = childrenGroup
   }
 
   // 区块（cell）：内置最小布局块属性组
   if (type === 'cell') {
     const childLayout = o.childLayout === 'flow' ? 'flow' : 'absolute'
     const dir = o.direction === 'column' ? 'column' : 'row'
-    const childrenGroup = containerGroups(ctx, el, 'cell')
     rows.push(group(ctx, 'cell-layout', tr(ctx, 'containerProps.cellGroup'), 'Square', [
       h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
         ...(scopePath ? [] : [
@@ -1142,7 +1147,6 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         })),
       ].filter(Boolean)),
     ]))
-    pendingContainerChildren = childrenGroup
   }
 
   /** 整圈四字段副本：预设与单边都在副本上改，再经 updateElement 收口（历史与重绘同一条路） */
@@ -1206,7 +1210,6 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
       gateItem(ctx, 'bb-bg-color', field(tr(ctx, 'propertyPanel.k287'), colorTrigger(o.backgroundColor, v => patch({ backgroundColor: v }), tr(ctx, 'propertyPanel.k288')), undefined, reset('backgroundColor', 'bb-bg-color'))),
     ]),
   ]))
-  if (pendingContainerChildren) rows.push(pendingContainerChildren)
 
   if (!isTable || !o.tableRows?.some(row => row.type === 'grid')) {
     if (!scopePath) rows.push(paginationGroup(ctx, el))

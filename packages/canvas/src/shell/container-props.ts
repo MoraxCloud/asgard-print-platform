@@ -62,67 +62,66 @@ export function lockedContainerChildrenPlaceholder(
   ])
 }
 
-/** 子元素组：列表 + 选中/可见性/上下移/移出，三项操作与画布选择共用同一路径。 */
-export function containerChildrenGroup(ctx: ShellCtx, adapter: ContainerChildrenAdapter): El {
+/** 子元素组：列表 + 选中/可见性/上下移/移出，三项操作与画布选择共用同一路径；空容器不渲染整组。 */
+export function containerChildrenGroup(ctx: ShellCtx, adapter: ContainerChildrenAdapter): El | '' {
   const list = adapter.children
+  if (list.length === 0) return ''
   const guarded = (path: ElementPath, run: () => void) => {
     if (!isScopeDirectChild(ctx, path)) return
     run()
   }
   return group(ctx, 'container-children', tr(ctx, 'containerProps.childrenTitle'), 'Layers', [
-    list.length === 0
-      ? h('p', { class: 'pd-empty container-child-empty', text: tr(ctx, 'containerProps.childrenEmpty') })
-      : h('div', { class: 'container-child-list' }, list.map((child, index) => {
-          const path = adapter.childPath(child)
-          const visible = child.options.visible !== false
-          const locked = child.options.locked === true
-          const type = elementTypeOf(child)
-          const label = layerLabel(child, ctx)
-          // 名称就是类型译名（未起自定义标题）时不再重复挂类型微标
-          const typeLabel = layerTypeLabel(child, ctx)
-          const showType = !!typeLabel && typeLabel !== label
-          const iconBtn = (
-            action: string, icon: string, title: string, disabled: boolean, onClick: () => void,
-          ) => h('button', {
-            type: 'button',
-            class: `container-child-icon-btn${action === 'remove' ? ' is-danger' : ''}`,
-            dataset: { action },
-            title,
-            'aria-label': title,
-            disabled,
-            html: childIcon(icon),
-            onClick: (ev: Event) => { ev.stopPropagation(); onClick() },
-          })
-          return h('div', {
-            class: `container-child-row${visible ? '' : ' is-hidden'}`,
-            dataset: { index: String(index), childId: child.id },
-          }, [
-            h('button', {
-              type: 'button', class: 'container-child-main',
-              title: tr(ctx, 'containerProps.childSelect'),
-              onClick: () => guarded(path, () => adapter.onSelect(child, path)),
-            }, [
-              h('span', { class: 'container-child-icon', 'aria-hidden': 'true', html: childIcon(getElementLayerIcon(type)) }),
-              h('span', { class: 'container-child-name', text: label, title: label }),
-              showType ? h('span', { class: 'container-child-type', text: typeLabel }) : '',
-              locked ? h('span', {
-                class: 'container-child-lock', text: '🔒',
-                'aria-label': tr(ctx, 'canvas.scopeNoticeLocked'),
-              }) : '',
-            ]),
-            h('span', { class: 'container-child-actions' }, [
-              iconBtn('visible', visible ? 'Eye' : 'EyeOff',
-                tr(ctx, visible ? 'containerProps.childHide' : 'containerProps.childShow'), false,
-                () => guarded(path, () => adapter.onToggleVisible(child, path))),
-              iconBtn('up', 'ArrowUp', tr(ctx, 'containerProps.childMoveUp'), index === 0,
-                () => guarded(path, () => adapter.onMove(child, -1, index))),
-              iconBtn('down', 'ArrowDown', tr(ctx, 'containerProps.childMoveDown'), index === list.length - 1,
-                () => guarded(path, () => adapter.onMove(child, 1, index))),
-              iconBtn('remove', 'X', tr(ctx, 'containerProps.childRemove'), false,
-                () => guarded(path, () => adapter.onRemove(child, path))),
-            ]),
-          ])
-        })),
+    h('div', { class: 'container-child-list' }, list.map((child, index) => {
+      const path = adapter.childPath(child)
+      const visible = child.options.visible !== false
+      const locked = child.options.locked === true
+      const type = elementTypeOf(child)
+      const label = layerLabel(child, ctx)
+      // 名称就是类型译名（未起自定义标题）时不再重复挂类型微标
+      const typeLabel = layerTypeLabel(child, ctx)
+      const showType = !!typeLabel && typeLabel !== label
+      const iconBtn = (
+        action: string, icon: string, title: string, disabled: boolean, onClick: () => void,
+      ) => h('button', {
+        type: 'button',
+        class: `container-child-icon-btn${action === 'remove' ? ' is-danger' : ''}`,
+        dataset: { action },
+        title,
+        'aria-label': title,
+        disabled,
+        html: childIcon(icon),
+        onClick: (ev: Event) => { ev.stopPropagation(); onClick() },
+      })
+      return h('div', {
+        class: `container-child-row${visible ? '' : ' is-hidden'}`,
+        dataset: { index: String(index), childId: child.id },
+      }, [
+        h('button', {
+          type: 'button', class: 'container-child-main',
+          title: tr(ctx, 'containerProps.childSelect'),
+          onClick: () => guarded(path, () => adapter.onSelect(child, path)),
+        }, [
+          h('span', { class: 'container-child-icon', 'aria-hidden': 'true', html: childIcon(getElementLayerIcon(type)) }),
+          h('span', { class: 'container-child-name', text: label, title: label }),
+          showType ? h('span', { class: 'container-child-type', text: typeLabel }) : '',
+          locked ? h('span', {
+            class: 'container-child-lock', text: '🔒',
+            'aria-label': tr(ctx, 'canvas.scopeNoticeLocked'),
+          }) : '',
+        ]),
+        h('span', { class: 'container-child-actions' }, [
+          iconBtn('visible', visible ? 'Eye' : 'EyeOff',
+            tr(ctx, visible ? 'containerProps.childHide' : 'containerProps.childShow'), false,
+            () => guarded(path, () => adapter.onToggleVisible(child, path))),
+          iconBtn('up', 'ArrowUp', tr(ctx, 'containerProps.childMoveUp'), index === 0,
+            () => guarded(path, () => adapter.onMove(child, -1, index))),
+          iconBtn('down', 'ArrowDown', tr(ctx, 'containerProps.childMoveDown'), index === list.length - 1,
+            () => guarded(path, () => adapter.onMove(child, 1, index))),
+          iconBtn('remove', 'X', tr(ctx, 'containerProps.childRemove'), false,
+            () => guarded(path, () => adapter.onRemove(child, path))),
+        ]),
+      ])
+    })),
   ])
 }
 
@@ -156,5 +155,5 @@ export function tableCellContainerGroups(
       if (!isScopeDirectChild(ctx, path)) return
       ctx.store.updateElementAtPath(path, { visible: child.options.visible === false ? undefined : false })
     },
-  })
+  }) || null
 }

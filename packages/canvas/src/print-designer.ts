@@ -1615,7 +1615,8 @@ export class PrintDesignerElement extends HTMLElement {
         const path = a.pathKey ? parseElementPathKey(a.pathKey) : undefined
         if (path && path.steps.length > 0) {
           a.event.stopPropagation()
-          // 未进入作用域：按所属单元格累计双击，两次点击即使命中不同深层子节点也能进入同一格。
+          // 未进入作用域：命中单元格内嵌套子元素时直接选中所属单元格；其余深层点击仍只选顶层容器。
+          // 双击按所属单元格累计，两次点击即使命中不同深层子节点也能进入同一格。
           if (!this.drillPath) {
             const cellPath = this.owningTableCellScope(path)
             if (a.event.button === 0 && cellPath
@@ -1623,6 +1624,12 @@ export class PrintDesignerElement extends HTMLElement {
               this.enterTableCellScopeAtPath(cellPath)
               break
             }
+            if (cellPath) {
+              this.store.setNestedSelection(cellPath)
+              break
+            }
+            this.store.selectOne(path.rootId)
+            break
           }
           if (this.drillPath) {
             // 舞台激活：只允许当前层直接子节点；祖先/作用域自身/外部视为空白
@@ -1654,37 +1661,6 @@ export class PrintDesignerElement extends HTMLElement {
             }
             break
           }
-          // 整页层级：点击深层只选顶层容器（既有行为）
-          const clamped = this.clampToDrillLevel(path)
-          if (!clamped) {
-            this.store.selectOne(path.rootId)
-            break
-          }
-          this.store.setNestedSelection(clamped)
-          const clampedKey = elementPathKey(clamped)
-          if (a.event.button === 0 && this.isDoubleTap(`path:${clampedKey}`, a.event)) {
-            const el = this.store.resolvePath(clamped)?.element
-            const type = String(el?.printElementType?.type ?? '')
-            if (el && (type === 'div' || type === 'cell')) this.openContainerScope(clamped)
-            else this.dblEditElementAtPath(clamped)
-            break
-          }
-          // 流式父容器：坐标不跟手，改为顺序拖拽（松手按落点重排 children）
-          const flowParent = this.flowParentOf(clamped)
-          if (flowParent) {
-            this.flowDrag = {
-              path: clamped,
-              containerPath: flowParent,
-              startX: a.event.clientX,
-              startY: a.event.clientY,
-              index: -1,
-              moved: false,
-            }
-            break
-          }
-          // 嵌套子元素同样支持拖动（容器本地坐标，按 path 写回）；拖的是当前层目标而不是被点中的深层节点
-          this.beginDrag({ event: a.event, id: clamped.steps.length ? (this.store.resolvePath(clamped)?.element.id ?? a.id) : a.id, path: clamped, pathKey: clampedKey })
-          break
         }
         if (this.drillPath) break
         if (a.event.button === 0 && this.isDoubleTap(`el:${a.id}`, a.event)) {

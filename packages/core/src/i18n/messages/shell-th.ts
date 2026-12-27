@@ -840,7 +840,6 @@ export const shellTh: Record<string, string> = {
   'containerProps.autoWidth': "ความกว้างอัตโนมัติ",
   'containerProps.maxWidth': "ความกว้างสูงสุด (mm)",
   'containerProps.childrenTitle': "องค์ประกอบลูก",
-  'containerProps.childrenEmpty': "ยังไม่มีองค์ประกอบลูก ลากจากคลังวัสดุได้",
   'containerProps.childSelect': "เลือกองค์ประกอบลูกนี้บนผืนผ้าใบ",
   'containerProps.childHide': "ซ่อน",
   'containerProps.childShow': "แสดง",

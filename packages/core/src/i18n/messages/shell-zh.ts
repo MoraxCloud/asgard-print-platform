@@ -840,7 +840,6 @@ export const shellZh = {
   'containerProps.autoWidth': "自适应宽度",
   'containerProps.maxWidth': "最大宽度 (mm)",
   'containerProps.childrenTitle': "子元素",
-  'containerProps.childrenEmpty': "暂无子元素，可从素材台拖入",
   'containerProps.childSelect': "在画布中选中该子元素",
   'containerProps.childHide': "隐藏",
   'containerProps.childShow': "显示",

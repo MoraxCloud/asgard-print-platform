@@ -840,7 +840,6 @@ export const shellEn: Record<string, string> = {
   'containerProps.autoWidth': "Auto width",
   'containerProps.maxWidth': "Max width (mm)",
   'containerProps.childrenTitle': "Child elements",
-  'containerProps.childrenEmpty': "No child elements yet; drag from the material panel",
   'containerProps.childSelect': "Select this child on the canvas",
   'containerProps.childHide': "Hide",
   'containerProps.childShow': "Show",

@@ -9,6 +9,16 @@
 
 ## 最近 7 天
 
+### 2026-12-27 18:34 (codex) 表格单元格单击选区切换修复
+- 根因：整页单击单元格内嵌套子元素会把 `nestedSelection` 设为所属单元格；`packages/canvas/src/shell/table.ts` 的 `onCellMouseDown` 只要发现 `nestedSelection` 末步是 `cell` 就整体早退，导致同表其他单元格单击被吞，只能双击弹出表达式编辑器（`dblEditCell` 的 `selectOne` 清空 `nestedSelection`）后才能选中。
+- 修复：将该守卫收窄为仅在点击坐标仍是 `nestedSelection` 末步同一单元格时返回，其余单元格照常走 `applySelection`；`packages/canvas/src/__tests__/scope-cell-entry.spec.ts` 补同格空白保持 cell-only、单击同表普通单元格首击切换选区的回归测试。
+- 验证：`packages/canvas` 全量 115 文件 1023 测试、typecheck、build 通过。
+
+### 2026-12-27 18:13 (design-feedback) 属性台「子元素」分组移到「内容」下方并改为按需显示
+- 按设计反馈：容器「子元素」分组仅当容器实际有 ≥1 个子元素时渲染，空容器整组隐藏（含作用域进入占位），移除“暂无子元素”空态；容器组挂载点从「边框与背景」之后移到「内容」正下方。改动于 `packages/canvas/src/shell/container-props.ts`、`packages/canvas/src/shell/property-panel.ts`。
+- 清理 `containerProps.childrenEmpty` 三语键（`packages/core/src/i18n`，`gen-locale-keys.mjs` 重生成 `locale-keys.json`）与 `.container-child-empty` 样式（改 `packages/core/src/styles/designer.css` 后 `npm run styles -w @worm-print-platform/canvas` 派生）；`container-props.spec.ts` 补空容器隐藏、内容后置顺序、作用域空子容器无进入占位 3 条测试。
+- 验证：canvas 全量 115 文件 1020 测试、typecheck、design-tokens、core i18n 46 测试通过；Chromium 实测 `localhost:9331/sampling-form-nested/` 作用域选中 `animal-groups` 时属性台顺序为 内容 → 子元素 → 位置与尺寸…，`子元素` 占位紧随「内容」。
+
 ### 2026-12-27 15:10 (design[1m]) 属性台「子元素」区布局与状态样式补齐
 - 属性台子元素列表此前没有任何共享样式（`.container-child-*`、`.pd-icon-btn` 在 `designer.css` 无规则），304px 属性台内名称与类型粘连、四个操作按钮裸露挤压；现补齐结构栈：行内类型图标（与图层树同源 `getElementLayerIcon`）+ 名称省略（`title` 保留全文）+ 可选类型微标（名称已是类型译名时不重复）+ 可见性/上移/下移/移出四个图标按钮；隐藏态用 `EyeOff` 图标 + 删除线 + 弱化，空态与作用域锁定占位用虚线卡片，键盘 `:has(:focus-visible)` 高亮整行。
 - 图标 `EyeOff`、`X` 加入 `icon-manifest.json` 后由 `npm run build -w @worm-print-platform/canvas` 派生；样式只消费语义令牌与内部刻度，实测 280px 分组内行宽 254px、无横向溢出。
