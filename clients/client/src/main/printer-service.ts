@@ -1,6 +1,8 @@
 // 打印机枚举与选择：Electron getPrintersAsync 结果归一化为协议结构。
 // Electron API 通过构造函数注入，本文件除 fetchRaw 外均为纯逻辑，可在 Node 环境单测。
 import type { PrinterInfo } from '@worm-print-platform/core/client'
+import { createPrinterProbe } from './printer-probe.js'
+import type { PrinterProbe, PrinterProbeResult } from './printer-probe.js'
 import { ProtocolFailure } from './protocol-error.js'
 
 export interface RawPrinter {
@@ -45,10 +47,40 @@ export function normalizePrinters(
 }
 
 export class PrinterService {
-  constructor(private readonly fetchRaw: () => Promise<RawPrinter[]>) {}
+  private readonly prober: PrinterProbe
+
+  constructor(
+    private readonly fetchRaw: () => Promise<RawPrinter[]>,
+    prober?: PrinterProbe,
+    private readonly platform: NodeJS.Platform = process.platform,
+  ) {
+    this.prober = prober ?? createPrinterProbe()
+  }
 
   async list(): Promise<PrinterInfo[]> {
-    return normalizePrinters(await this.fetchRaw())
+    const raw = await this.fetchRaw()
+    const baseline = normalizePrinters(raw, this.platform)
+    const probes = await this.prober.probeMany(raw.map(p => p.name))
+    return baseline.map(item => {
+      const probe = probes.get(item.name)
+      if (!probe || probe.status === 'unknown') {
+        return { ...item, status: item.status === 'offline' ? 'offline' : 'unknown' }
+      }
+      return { ...item, status: probe.status }
+    })
+  }
+
+  /** 单台打印机探活，供打印前预检使用 */
+  async probePrinter(printerName: string): Promise<PrinterProbeResult> {
+    const probes = await this.prober.probeMany([printerName])
+    return (
+      probes.get(printerName) ?? {
+        name: printerName,
+        status: 'unknown',
+        source: 'fallback',
+        reason: 'probe-result-missing',
+      }
+    )
   }
 
   /** 解析实际打印目标；未指定名称时取系统默认打印机 */
