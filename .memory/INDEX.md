@@ -9,6 +9,10 @@
 
 ## 最近 7 天
 
+### 2026-12-27 19:57 (codebuddy) 回复并关闭打印机探活相关远端 Issue
+- 中文回复并关闭 GitHub Issue #9（`worm-longliu/worm-print-platform#9`）与 Gitee Issue `IL6DW1`（`liulong_oschina/worm-print-platform`）；评论说明 `PrinterProbe` 共用、Windows CIM + TCP / macOS-Linux CUPS IPP `0x4002` + 网络 URI TCP、1500ms/800ms 预算与 `unknown` 放行、`PRINTER_OFFLINE` 统一文案、渲染前拦截与历史记录、319 测试/typecheck/build 验证及真机验收待办，并列出 `4c7d105`/`ef5041a`/`937b525`/`39c7654`/`11a6610`/`8dafd92`。
+- 验证：GitHub `state=CLOSED`、评论 `8119722390` 存在；Gitee 评论 API `HTTP 201`（id `53368223`）、PATCH `HTTP 200`（`state=closed`）、closed 列表与评论列表均确认；未改代码、未推送。
+
 ### 2026-12-27 19:33 (codebuddy) 打印机探活评审修复
 - 修正 `printer-probe.ts`：CUPS 无明确 offline 原因但 `acceptingJobs === false` 判 `error`（`cups-not-accepting-jobs`）；Windows WMI 三个状态字段按真实枚举映射，弃用 winspool 位运算（避免 `PrinterState=11` 误判 offline、`12` 误判 error）。
 - 修正 README 的 CUPS-Get-Printers(`0x4002`) 与计划文档的状态码/枚举说明、State80 用例改为 State8；补独立单测覆盖 acceptingJobs 与枚举边界。验证：client test/typecheck/build、diff-check、memory:check 全过。
