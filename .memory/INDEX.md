@@ -9,6 +9,11 @@
 
 ## 最近 7 天
 
+### 2026-12-27 19:28 (codebuddy) 桌面客户端打印机探活
+- 按 `docs/superpowers/plans/2026-12-27-printer-liveness.md` 分 5 个 TDD Task 落地（提交 `4c7d105`/`ef5041a`/`937b525`/`39c7654` + 设置页/文档），未推送远端。
+- `printer-probe.ts` + `cups-ipp.ts`：Windows 固定 PowerShell 查 CIM、macOS/Linux 走 CUPS IPP 二进制解析与网络 URI TCP 探测、`dnssd://` 用 `ippfind`；预算 1500ms/800ms，仅明确 offline 拦截并回 `PRINTER_OFFLINE`（`打印机未连接：<名称>`），其余降级 `unknown` 放行。
+- `PrinterService.list` 一次探活合并；`PrintEngine.runJob` 渲染前探活并写 `JobRecord.probe`；设置页新增「探活」列、`describePrintFailure` 统一离线文案。验证：client typecheck/317 测试/三环境 build、`memory:check` 全过。
+
 ### 2026-12-27 18:34 (codex) 表格单元格单击选区切换修复
 - 根因：整页单击单元格内嵌套子元素会把 `nestedSelection` 设为所属单元格；`packages/canvas/src/shell/table.ts` 的 `onCellMouseDown` 只要发现 `nestedSelection` 末步是 `cell` 就整体早退，导致同表其他单元格单击被吞，只能双击弹出表达式编辑器（`dblEditCell` 的 `selectOne` 清空 `nestedSelection`）后才能选中。
 - 修复：将该守卫收窄为仅在点击坐标仍是 `nestedSelection` 末步同一单元格时返回，其余单元格照常走 `applySelection`；`packages/canvas/src/__tests__/scope-cell-entry.spec.ts` 补同格空白保持 cell-only、单击同表普通单元格首击切换选区的回归测试。
