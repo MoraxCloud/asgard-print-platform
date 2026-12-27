@@ -135,13 +135,22 @@ function defaultResolveDnssd(runCommand: RunCommand): (serviceName: string, time
   }
 }
 
+// Win32_Printer 的 PrinterStatus / ExtendedPrinterStatus / PrinterState 均为 WMI 枚举，不是 winspool 位掩码。
+const WINDOWS_OFFLINE_PRINTER_STATUS = new Set([7])
+const WINDOWS_OFFLINE_EXTENDED_STATUS = new Set([7, 11])
+const WINDOWS_OFFLINE_STATE = new Set([8, 13, 24])
+const WINDOWS_ERROR_PRINTER_STATUS = new Set([6, 8, 9])
+const WINDOWS_ERROR_EXTENDED_STATUS = new Set([8, 9, 16])
+const WINDOWS_ERROR_STATE = new Set([1, 2, 3, 4, 5, 7, 12, 19, 20, 21, 22, 23])
+const WINDOWS_PRINTING_PRINTER_STATUS = new Set([4, 5])
+const WINDOWS_PRINTING_EXTENDED_STATUS = new Set([4])
+const WINDOWS_PRINTING_STATE = new Set([10, 11, 15, 16, 17])
+
 function isWindowsOffline(status: number, extendedStatus: number, state: number): boolean {
   return (
-    status === 7 ||
-    extendedStatus === 11 ||
-    state === 0x80 ||
-    (state & 0x80) !== 0 ||
-    (state & 0x02) !== 0
+    WINDOWS_OFFLINE_PRINTER_STATUS.has(status) ||
+    WINDOWS_OFFLINE_EXTENDED_STATUS.has(extendedStatus) ||
+    WINDOWS_OFFLINE_STATE.has(state)
   )
 }
 
@@ -149,8 +158,20 @@ function windowsStatusFromRecord(record: WindowsPrinterRecord): Exclude<PrinterP
   const state = toInt(record.PrinterState)
   const status = toInt(record.PrinterStatus)
   const extended = toInt(record.ExtendedPrinterStatus)
-  if (status === 4 || extended === 4) return 'printing'
-  if (status === 8 || status === 9 || extended === 12 || (state & 0x04) !== 0) return 'error'
+  if (
+    WINDOWS_ERROR_PRINTER_STATUS.has(status) ||
+    WINDOWS_ERROR_EXTENDED_STATUS.has(extended) ||
+    WINDOWS_ERROR_STATE.has(state)
+  ) {
+    return 'error'
+  }
+  if (
+    WINDOWS_PRINTING_PRINTER_STATUS.has(status) ||
+    WINDOWS_PRINTING_EXTENDED_STATUS.has(extended) ||
+    WINDOWS_PRINTING_STATE.has(state)
+  ) {
+    return 'printing'
+  }
   return 'idle'
 }
 
@@ -234,9 +255,11 @@ function cupsStatusFromPrinter(printer: CupsPrinterAttributes): {
   if (reasons.some(reason => /offline/i.test(reason))) {
     return { status: 'offline', reason: 'cups-offline-report' }
   }
-  if (printer.state === 3) return { status: 'idle', reason: 'cups-idle' }
   if (printer.state === 4) return { status: 'printing', reason: 'cups-printing' }
-  return { status: 'error', reason: printer.state === 5 ? 'cups-stopped' : 'cups-state' }
+  if (printer.state === 5) return { status: 'error', reason: 'cups-stopped' }
+  if (printer.acceptingJobs === false) return { status: 'error', reason: 'cups-not-accepting-jobs' }
+  if (printer.state === 3) return { status: 'idle', reason: 'cups-idle' }
+  return { status: 'error', reason: 'cups-state' }
 }
 
 export function createPrinterProbe(options: PrinterProbeOptions = {}): PrinterProbe {

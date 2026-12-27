@@ -90,7 +90,7 @@ Expected: 模块/导出不存在而失败。
 - `main/cups-ipp.ts` 实现最小 IPP/2.0 编解码：
   - 操作码 `CUPS-Get-Printers = 0x4002`；默认 `requestId = 1`；大端整数。
   - 请求属性使用标签：charset `0x47`、naturalLanguage `0x48`、keyword `0x44`；`requested-attributes` 依次写 `printer-name`、`printer-info`、`printer-state`、`printer-state-reasons`、`printer-is-accepting-jobs`、`device-uri`。
-  - 响应先读 8 字节头（版本、状态码、request-id），状态码非 `0x0000` 抛 `IPP 错误`；按组遍历，遇 `0x04` 开新打印机，跳过 `0x01`；属性值标签支持 `0x21/0x23`（大端整数/枚举）、`0x22`（布尔 1 字节）、`0x41/0x42/0x44/0x45/0x47/0x48`（UTF-8 字符串）；空名称紧跟同标签值追加到 1setOf。
+  - 响应先读 8 字节头（版本、状态码、request-id），仅 `0x0000` / `0x0001` 视为成功，其余抛 `IPP 错误`；按组遍历，遇 `0x04` 开新打印机，跳过 `0x01`；属性值标签支持 `0x21/0x23`（大端整数/枚举）、`0x22`（布尔 1 字节）、`0x41/0x42/0x44/0x45/0x47/0x48`（UTF-8 字符串）；空名称紧跟同标签值追加到 1setOf。
   - 默认 `post` 用 `node:http` POST `http://localhost:631/`，带超时、响应体上限（如 2 MiB）与 `POST http://localhost:631/` 错误处理；`timeoutMs` 缺省 1500。
 
 - [ ] **Step 4: 运行测试确认通过**
@@ -137,14 +137,14 @@ git commit -m "feat(client): 增加打印机探活共享类型与 CUPS IPP 解�
   - `Win-USB`：无 `PortHost`、正常状态 → `idle`，且不调用 `tcpConnect`。
 - 断言 `runCommand` 用 `powershell.exe` + `-NoProfile` + `-NonInteractive` + `-Command`，脚本文本不包含任何输入打印机名称。
 - `runCommand` 拒绝、返回非法 JSON、超时：`probeMany` 不抛错，所有名称返回 `unknown`（`source: 'windows'`，`reason: 'windows-probe-failed'` 或 `'probe-timeout'`）。
-- CIM 状态覆盖 `PrinterStatus: 7`、`ExtendedPrinterStatus: 11`、`PrinterState: 0x80` 判离线；非离线异常（如暂停/错误）判 `error`。
+- CIM 状态均为 WMI 枚举（不是 winspool 位掩码）：`PrinterStatus: 7`、`ExtendedPrinterStatus: 7/11`、`PrinterState: 8/13/24` 判离线；`PrinterStatus: 6/8/9`、`ExtendedPrinterStatus: 8/9/16`、`PrinterState: 1/2/3/4/5/7/12/19/20/21/22/23` 判 `error`；`PrinterStatus: 4/5`、`ExtendedPrinterStatus: 4`、`PrinterState: 10/11/15/16/17` 判 `printing`；其余未知枚举保持 `idle`，不得误拦打印。
 
 - [ ] **Step 2: 写失败测试（macOS/Linux CUPS）**
 
 同一测试文件用注入的 `queryCups`、`tcpConnect`、`resolveDnssd` 覆盖：
 
 - 名称匹配：目标 `HP OfficeJet Pro 8020 series` 能匹配 `printer-name: HP_OfficeJet_Pro_8020_series`（去空白/下划线、大小写不敏感）；匹配不到 → `unknown`（`reason: 'printer-not-found'`）。
-- 状态：`printer-state: 3` → `idle`；`4` → `printing`；`stateReasons` 含 `offline-report` → `offline`、`source: 'cups'`、`reason: 'cups-offline-report'`；`state: 5` 且无离线原因或 `acceptingJobs: false` → `error`（不是 `offline`）。
+- 状态：`printer-state: 3` → `idle`；`4` → `printing`；`stateReasons` 含 `offline-report` → `offline`、`source: 'cups'`、`reason: 'cups-offline-report'`；`state: 5` 且无离线原因，或没有明确离线原因但 `acceptingJobs: false` → `error`（不是 `offline`）。
 - `device-uri` 直接网络 URI 的 TCP 目标端口：`ipp://h`/`ipps://h` → `631`、`socket://h` → `9100`、`http://h` → `80`、`https://h` → `443`、`lpd://h` → `515`、`smb://h` → `445`；`'unreachable'` → `offline`（`source: 'tcp'`、`reason: 'network-unreachable'`），`'unresolved'` → `unknown`。
 - `usb://...`、`pdfwriter:/` 等本地/虚拟 URI：只采信 CUPS 状态，不调用 `tcpConnect`。
 - `dnssd://HP%20OfficeJet..._ipps._tcp.local./?uuid=...`：`resolveDnssd` 返回 `ipp://192.168.1.50:631/ipp/print` 时走 TCP；返回 `null` → `unknown`（`reason: 'dnssd-unresolved'`）。
@@ -201,7 +201,7 @@ git commit -m "feat(client): 实现跨平台打印机探活器"
 - `list()` 用假 `prober.probeMany` 一次返回全部名称；构造 raw：
   - `A` 基线 `idle` + probe `offline` → `offline`；
   - `B` 基线 `idle` + probe `idle` → `idle`；
-  - `C` Windows `status: 0x80` 基线 `offline` + probe `unknown` → 保留 `offline`；
+  - `C` Windows `status: 0x80`（winspool `PRINTER_STATUS_OFFLINE` 位掩码）基线 `offline` + probe `unknown` → 保留 `offline`；
   - `D` 基线 `idle` + probe `unknown` → `unknown`；
   - `E` 基线 `idle` + probe `error` → `error`；
   - `F` 基线 `idle` + probe `printing` → `printing`。

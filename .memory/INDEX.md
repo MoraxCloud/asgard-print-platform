@@ -9,6 +9,10 @@
 
 ## 最近 7 天
 
+### 2026-12-27 19:33 (codebuddy) 打印机探活评审修复
+- 修正 `printer-probe.ts`：CUPS 无明确 offline 原因但 `acceptingJobs === false` 判 `error`（`cups-not-accepting-jobs`）；Windows WMI 三个状态字段按真实枚举映射，弃用 winspool 位运算（避免 `PrinterState=11` 误判 offline、`12` 误判 error）。
+- 修正 README 的 CUPS-Get-Printers(`0x4002`) 与计划文档的状态码/枚举说明、State80 用例改为 State8；补独立单测覆盖 acceptingJobs 与枚举边界。验证：client test/typecheck/build、diff-check、memory:check 全过。
+
 ### 2026-12-27 19:28 (codebuddy) 桌面客户端打印机探活
 - 按 `docs/superpowers/plans/2026-12-27-printer-liveness.md` 分 5 个 TDD Task 落地（提交 `4c7d105`/`ef5041a`/`937b525`/`39c7654` + 设置页/文档），未推送远端。
 - `printer-probe.ts` + `cups-ipp.ts`：Windows 固定 PowerShell 查 CIM、macOS/Linux 走 CUPS IPP 二进制解析与网络 URI TCP 探测、`dnssd://` 用 `ippfind`；预算 1500ms/800ms，仅明确 offline 拦截并回 `PRINTER_OFFLINE`（`打印机未连接：<名称>`），其余降级 `unknown` 放行。
@@ -102,17 +106,9 @@
 - 修复图层面板点击单元格内更深层子元素时整表被绘制成选中态：`renderDesignElement` 根抑制与 `table.ts` `cellOnly` 由「仅单元格」扩展到「表格内任意嵌套选中」，只高亮目标子元素。
 - 证据：canvas 全量 784/784（新增 `nested-elements.spec.ts` 复现用例，修复前失败）；`memory:check` 通过。
 
-### 2026-12-19 21:50 (codebuddy)
-- 新增图层 AI 提示词复制：左栏「图层」选中行行内按钮，复制模板名称 / 图层 ID / 图层名称（嵌套附可读路径），模板名取页面名回退 `document.title`；三语 i18n 与样式派生已补齐。
-- 证据：canvas 780/780、core 2022/2022、i18n:check 1000 键、真实 Chrome 点击与剪贴板校验通过；`test:tokens` 仍为存量 17 处基线漂移，本次未新增裸值。
-
-### 2026-12-19 21:30 (codex)
-- 修复图层面板点击表格单元格无选中效果：`resolveElementPath` 只解析元素节点，改为新增 core `resolveTableCellPath` 解析以 `cell` 结尾的路径；store 接受单元格路径并同步单格 `tableSelection`；渲染层通过 `selectedTableCell` 抑制父表格 `.selected`、行徽标、列宽手柄及图层父行 active，仅高亮目标单元格。
-- 证据：`packages/core/src/designer/element-path.ts:102`、`packages/canvas/src/core/store.ts:342`、`packages/canvas/src/shell/{elements,table,panels}.ts`；core 2022/2022、canvas 774/774、canvas typecheck 与 build 全绿、`npm run test:table-compat` A1–A7 全绿；Chromium 实测 `sampling-form-nested` 的 `category-top-table` 单元格 (1,2)/(1,4) 仅目标 td 2px 蓝框，父表格无 `.selected`/行徽标/列宽手柄，子 `div` 未选中且图层仅单元格行 active。
-
 ## 更早会话
 
-- 2026-12-19（1 条）：图层 AI 提示词复制补齐表格单元格与 Tip 口径 → `sessions/2026-12-19-早期会话.md`
+- 2026-12-19（3 条）：图层 AI 提示词复制补齐表格单元格与 Tip 口径、单元格选中高亮 → `sessions/2026-12-19-早期会话.md`
 - 2026-12-18（2 条）：容器嵌套下钻/属性台统一容器组与子元素列表、流式容器拖拽与跨容器移动 → `sessions/2026-12-18-早期会话.md`
 - 2026-12-17（2 条）：嵌套作用域 P1 交互收敛、div/cell 统一布局设计 21 项决策 → `sessions/2026-12-17-早期会话.md`
 - 2026-12-16（6 条）：区块小画布浮层、嵌套选中与拖拽、Vue3 demo 字体容错、export-xlsx 接入 → `sessions/2026-12-16-早期会话.md`

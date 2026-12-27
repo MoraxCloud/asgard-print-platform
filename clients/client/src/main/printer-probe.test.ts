@@ -186,15 +186,54 @@ describe('createPrinterProbe Windows', () => {
     const records = [
       { Name: 'Status7', WorkOffline: false, PrinterStatus: 7, ExtendedPrinterStatus: 3, PrinterState: 0, PortName: 'USB001' },
       { Name: 'Extended11', WorkOffline: false, PrinterStatus: 3, ExtendedPrinterStatus: 11, PrinterState: 0, PortName: 'USB001' },
-      { Name: 'State80', WorkOffline: false, PrinterStatus: 3, ExtendedPrinterStatus: 3, PrinterState: 0x80, PortName: 'USB001' },
+      { Name: 'State8', WorkOffline: false, PrinterStatus: 3, ExtendedPrinterStatus: 3, PrinterState: 8, PortName: 'USB001' },
       { Name: 'Paused', WorkOffline: false, PrinterStatus: 8, ExtendedPrinterStatus: 3, PrinterState: 0, PortName: 'USB001' },
     ]
     const probe = createPrinterProbe({ platform: 'win32', runCommand: windowsRunCommand(records) })
     const results = await probe.probeMany(records.map(item => item.Name))
     expect(results.get('Status7')?.status).toBe('offline')
     expect(results.get('Extended11')?.status).toBe('offline')
-    expect(results.get('State80')?.status).toBe('offline')
+    expect(results.get('State8')?.status).toBe('offline')
     expect(results.get('Paused')?.status).toBe('error')
+  })
+
+  it('Windows WMI 状态按枚举映射，不用 winspool 位掩码误判', async () => {
+    const records = [
+      { Name: 'State8Offline', WorkOffline: false, PrinterStatus: 3, ExtendedPrinterStatus: 3, PrinterState: 8, PortName: 'USB001' },
+      { Name: 'State13NotAvailable', WorkOffline: false, PrinterStatus: 3, ExtendedPrinterStatus: 3, PrinterState: 13, PortName: 'USB001' },
+      { Name: 'State24ServerUnknown', WorkOffline: false, PrinterStatus: 3, ExtendedPrinterStatus: 3, PrinterState: 24, PortName: 'USB001' },
+      { Name: 'State11Printing', WorkOffline: false, PrinterStatus: 3, ExtendedPrinterStatus: 3, PrinterState: 11, PortName: 'USB001' },
+      { Name: 'State10Busy', WorkOffline: false, PrinterStatus: 3, ExtendedPrinterStatus: 3, PrinterState: 10, PortName: 'USB001' },
+      { Name: 'State2Error', WorkOffline: false, PrinterStatus: 3, ExtendedPrinterStatus: 3, PrinterState: 2, PortName: 'USB001' },
+      { Name: 'State3PendingDeletion', WorkOffline: false, PrinterStatus: 3, ExtendedPrinterStatus: 3, PrinterState: 3, PortName: 'USB001' },
+      { Name: 'State0x80UnknownEnum', WorkOffline: false, PrinterStatus: 3, ExtendedPrinterStatus: 3, PrinterState: 0x80, PortName: 'USB001' },
+      { Name: 'Extended7Offline', WorkOffline: false, PrinterStatus: 3, ExtendedPrinterStatus: 7, PrinterState: 0, PortName: 'USB001' },
+      { Name: 'Extended8Paused', WorkOffline: false, PrinterStatus: 3, ExtendedPrinterStatus: 8, PrinterState: 0, PortName: 'USB001' },
+      { Name: 'Extended9Error', WorkOffline: false, PrinterStatus: 3, ExtendedPrinterStatus: 9, PrinterState: 0, PortName: 'USB001' },
+      { Name: 'Extended12Waiting', WorkOffline: false, PrinterStatus: 3, ExtendedPrinterStatus: 12, PrinterState: 0, PortName: 'USB001' },
+      { Name: 'Extended16PendingDeletion', WorkOffline: false, PrinterStatus: 3, ExtendedPrinterStatus: 16, PrinterState: 0, PortName: 'USB001' },
+      { Name: 'Status6StoppedPrinting', WorkOffline: false, PrinterStatus: 6, ExtendedPrinterStatus: 3, PrinterState: 0, PortName: 'USB001' },
+    ]
+    const probe = createPrinterProbe({ platform: 'win32', runCommand: windowsRunCommand(records) })
+    const results = await probe.probeMany(records.map(item => item.Name))
+    expect(results.get('State8Offline')?.status).toBe('offline')
+    expect(results.get('State13NotAvailable')?.status).toBe('offline')
+    expect(results.get('State24ServerUnknown')?.status).toBe('offline')
+    expect(results.get('State11Printing')?.status).toBe('printing')
+    expect(results.get('State11Printing')?.status).not.toBe('offline')
+    expect(results.get('State10Busy')?.status).not.toBe('offline')
+    expect(results.get('State10Busy')?.status).not.toBe('error')
+    expect(results.get('State2Error')?.status).toBe('error')
+    expect(results.get('State2Error')?.status).not.toBe('offline')
+    expect(results.get('State3PendingDeletion')?.status).toBe('error')
+    expect(results.get('State0x80UnknownEnum')?.status).not.toBe('offline')
+    expect(results.get('Extended7Offline')?.status).toBe('offline')
+    expect(results.get('Extended8Paused')?.status).toBe('error')
+    expect(results.get('Extended9Error')?.status).toBe('error')
+    expect(results.get('Extended12Waiting')?.status).not.toBe('error')
+    expect(results.get('Extended12Waiting')?.status).not.toBe('offline')
+    expect(results.get('Extended16PendingDeletion')?.status).toBe('error')
+    expect(results.get('Status6StoppedPrinting')?.status).toBe('error')
   })
 })
 
@@ -231,6 +270,17 @@ describe('createPrinterProbe macOS/Linux CUPS', () => {
     expect(results.get('Printing')?.status).toBe('printing')
     expect(results.get('MissingPrinter')?.status).toBe('unknown')
     expect(results.get('MissingPrinter')?.reason).toBe('printer-not-found')
+  })
+
+  it('无明确 offline 原因但 acceptingJobs 为 false 时判 error 而非 offline', async () => {
+    const queryCups = vi.fn(async () => [
+      cupsPrinter({ name: 'NotAccepting', state: 3, stateReasons: ['none'], acceptingJobs: false, deviceUri: 'usb://HP/A' }),
+    ])
+    const probe = createPrinterProbe({ platform: 'darwin', queryCups })
+    const results = await probe.probeMany(['NotAccepting'])
+    expect(results.get('NotAccepting')?.status).toBe('error')
+    expect(results.get('NotAccepting')?.status).not.toBe('offline')
+    expect(results.get('NotAccepting')?.reason).toBe('cups-not-accepting-jobs')
   })
 
   it('printer-info 精确匹配', async () => {
