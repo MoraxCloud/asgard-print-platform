@@ -9,6 +9,10 @@
 
 ## 最近 7 天
 
+### 2026-12-28 08:10 (codebuddy) 修复 table-compat 设计师档 D1/D2/D4 断言
+- 根因均为过时断言而非产品回归：D1 沿用「单次 mousedown 深层节点即写 nestedSelection」的旧假设，与现行就地层级模型（未进作用域钳制到顶层容器、逐层双击进入作用域后才可选中内部子元素）冲突；D2/D4 沿用旧模板结构（8 与 3/2/6），而真源 `template-loop-page-multi.json` 为 `ex-loop-grid → ex-loop-cell → 2 子元素` + `ex-layout-tags` 6 子元素 = 9，`template-container-multipage.json` 第 2 页为 `mp-list-loop → mp-list-cell → 2 子元素` = 3/3/6。
+- `testing/harnesses/table-compat/src/designer.mjs` 将 D1 改为覆盖钳制/逐层下钻/根祖先保持选中/mm 写回与撤销，D2/D4 按真源逐条核对路径集合与数量；同步 `testing/plans/table-compat.md` 新增 D1–D4 设计师档判据与 harness README。验收：`build canvas`、`--suite=designer`、`npm run test:table-compat`、`--suite=all`、`git diff --check` 均 EXIT=0；不升版本、不动标签。
+
 ### 2026-12-27 22:05 (codebuddy) v1.7.1 正式发版完成（双机分工）
 - 版本载体第一方 1.7.0→1.7.1 对齐（跳过 base64-js / es-module-lexer / resedit 第三方同号），发布提交 `53377dd`、附注标签 `v1.7.1`（对象 `62c4cd2`、peeled `53377dd`）；5 个插件标签对齐发布提交并通过 `verify-marketplace-release --require-tags`；GitHub/Gitee 双端 master 与标签 SHA 一致。
 - 全量门禁全绿：build / npm test / test:pagination / export:lab（22/22）/ ofd:lab（17/17）/ verify:i18n / test:table-compat（A1–A7，按 `0322e45` 匿名化模板更新 `sampling-form.html` 基线并证明除文案外逐字一致）；补充全路径浏览器验收 80/80；七包 dry-run 与 CI 发布（`publish-npm.yml` 52117933580 干跑、52118147955 正式、`deploy-pages.yml` 52118465769、`create-gitee-release.yml` 52118490839）全成功，registry 七包 1.7.1 带 cache-buster 复核可见。

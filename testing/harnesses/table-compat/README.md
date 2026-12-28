@@ -11,7 +11,10 @@
 ```bash
 npm run build -w @worm-print-platform/core
 npm run build -w @worm-print-platform/contract
-npm run test:table-compat
+npm run build -w @worm-print-platform/canvas
+npm run test:table-compat                                           # 默认 table 档（A1–A7）
+node testing/harnesses/table-compat/src/cli.mjs --suite=designer    # 设计师档（D1–D4，真实 Chromium）
+node testing/harnesses/table-compat/src/cli.mjs --suite=all         # 两档全量
 ```
 
 ## 目录
@@ -22,6 +25,7 @@ npm run test:table-compat
 | `src/harness.mjs` | 加载构建产物、渲染管线、合成测量值 |
 | `src/corpus.mjs` | 固定样例（真实模板 + 构造模板） |
 | `src/assert.mjs` | 判据实现（编号与内容以判据真源为准） |
+| `src/designer.mjs` | 设计师档 D1–D4（真实 Chromium 中挂载 `<print-designer>`） |
 | `src/report.mjs` | JSON/Markdown 报告 |
 | `fixtures/tables.json` | 列表/表格数据 |
 | `fixtures/baseline/` | A1 基线 HTML（由改动前的 core 构建产物生成） |
@@ -43,5 +47,5 @@ git worktree remove --force /tmp/table-baseline
 
 ## 已知限制
 
-- 测量值在 Node 下合成（表格按绑定后的 `_renderRows` 逐行给高），不替代真实浏览器测量。
-- A1 覆盖两个无 children 的真实多页模板的第一页；多页合成不在本 harness 范围。
+- table 档（A1–A7）的测量值在 Node 下合成（表格按绑定后的 `_renderRows` 逐行给高），不替代真实浏览器测量；设计师档（D1–D4）在真实 Chromium 中挂载 `<print-designer>` 验证交互与 DOM 路径。
+- A1 覆盖两个无 children 的真实多页模板的第一页；多页合成不在 table 档范围（D4 覆盖设计器多页切换）。

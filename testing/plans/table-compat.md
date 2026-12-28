@@ -55,12 +55,28 @@
 
 断言强度要求：每条判据都必须能在「回退实现」时失败（A1 依赖真实旧产物、A2 独立计算容量、A4 检查并集而非总数、A5 检查文本位于 td 区间内、A7 检查页数/重复次数/数据行覆盖而非仅出现关键字）。
 
+### 设计师档（D1–D4，真实 Chromium 中挂载 `<print-designer>`）
+
+设计师档以 `packages/canvas/dist/canvas.js`（需先构建 canvas）与 `demos/templates/` 真实模板为对象，验证就地层级模型下的画布命中、作用域下钻、mm 写回与撤销，以及示例模板在设计器中的嵌套路径。
+
+| 编号 | 场景 | 判据（可度量） |
+| --- | --- | --- |
+| D1 | 两层区块嵌套 `l1 → l2 → t1` 的真实交互路径 | 深层节点渲染出 `[data-element-path]`；未进入作用域时点击 `t1` 仅钳制选中顶层容器 `l1`（`selectedIds` 含 `l1`、`nestedSelection === null`）；逐层双击 `l1`、`l2` 进入作用域后单击 `t1` 写入 `nestedSelection`（`rootId = l1`、末步 `{ relation: 'children', id: t1 }`）且 `selectedIds` 仍含 `l1`；`updateElementAtPath` 按 mm 写回 `left = 25`（原值 `0`），`undo()` 后恢复 `0` |
+| D2 | `template-loop-page-multi.json` 单页多区块 | 仅 1 页；`.children[` 嵌套路径恰为 9 条且逐条匹配真源：`elements[1].children[ex-loop-cell]`、其下 `ex-loop-name` / `ex-loop-price`，及 `elements[2].children[ex-tag-1..6]`；文本按设计态显示 `{title}` |
+| D3 | `template-container-pagination.json` 单页容器与表格 | 仅 1 页；页眉 `ex-hdr-title`、页脚 `ex-ftr-company` 与表格 `ex-rows-table` 均渲染；页脚文本显示 `{company}` |
+| D4 | `template-container-multipage.json` 三页切换 | 3 页均可切换，根容器 `mp-cover-box` / `mp-list-loop` / `mp-grid-box` 分别渲染；各页 `.children[` 嵌套路径逐条匹配真源且数量为 `3 / 3 / 6`（第 2 页为 `mp-list-loop → mp-list-cell → mp-list-name / mp-list-price`） |
+
+设计师档断言强度要求：D1 必须同时验证「未进入作用域的钳制」与「进入作用域后的命中」，不得仅删掉失效断言或只检查路径存在；D2 / D4 必须按模板真源逐条核对路径集合与数量，不得只改期望数字或只断言关键字出现。
+
 ## 5. 执行规程
 
 ```bash
 npm run build -w @worm-print-platform/core
 npm run build -w @worm-print-platform/contract
-npm run test:table-compat
+npm run build -w @worm-print-platform/canvas
+npm run test:table-compat                                           # 默认 table 档（A1–A7）
+node testing/harnesses/table-compat/src/cli.mjs --suite=designer    # 设计师档（D1–D4）
+node testing/harnesses/table-compat/src/cli.mjs --suite=all         # 两档全量
 ```
 
 - 基线更新（仅在确认输出变化可接受时）：
@@ -72,11 +88,12 @@ npm run test:table-compat
 
 ## 6. 准入准出
 
-准入：core 与 contract 已构建；工作区无未提交的样例改动。
+准入：core、contract 与 canvas 已构建；工作区无未提交的样例改动。
 
 准出：
 
 - A1–A7 全部 PASS（SKIP 不计入通过，必须有原因且由负责人签字）。
+- 改动命中 `packages/canvas` 或设计器嵌套交互时，D1–D4 全部 PASS；`--suite=all` 全绿。
 - L0/L2 对应包测试全绿。
 - 任何 FAIL 必须附最小复现与根因说明，不得以「已知问题」结案。
 
@@ -97,3 +114,5 @@ npm run test:table-compat
 | A5 | 单元格 children 渲染 | `packages/core/src/render/__tests__/nested-cell.test.ts` |
 | A6 | ElementPath 解析 | `packages/core/src/designer/element-path.test.ts` |
 | A7 | 容器嵌套表格示例真实渲染、分页与页眉页脚重复 | `packages/core/src/render/nested-table-render.test.ts`、`nested-table-pagination.test.ts`、`container-tail.test.ts` |
+| D1 | 就地层级模型的深层点击钳制、逐层下钻命中、mm 写回与撤销 | `packages/canvas/src/shell/__tests__/nested-elements.spec.ts`、`packages/canvas/src/print-designer.ts` |
+| D2–D4 | 设计器加载真实容器示例：单页多区块、单页容器表格、多页切换 | `packages/canvas/src/shell/__tests__/scope-stage.spec.ts` |
