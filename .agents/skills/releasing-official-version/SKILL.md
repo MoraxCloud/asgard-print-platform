@@ -59,6 +59,8 @@ npm run verify:i18n       # 文案键校验
 for p in core plugin-kit canvas echarts; do (cd packages/$p && npm publish --dry-run --registry=https://registry.npmjs.org); done
 ```
 
+- 发布报告与 GitHub Release 正文必须附 designer 门禁证据：`npm run test:table-compat -- --suite=all` 的退出码、`PASS 22 / FAIL 0 / SKIP 0`、D1–D4 与 A1–A7 全通过汇总，以及本次验收报告路径；不得只写“已通过”。
+
 校验四个发布包版本与拟用 tag 一致（CI 也会强校验）：
 
 ```bash
@@ -92,6 +94,7 @@ gh api repos/worm-longliu/worm-print-platform/git/ref/tags/vX.Y.Z --jq '.object.
 ## Step 4：创建 Release
 
 从 CHANGELOG 新条目整理正文，用 `--notes-file`。**客户端无新包时**在正文写明沿用上一版安装包链接。
+正文必须包含 designer 门禁证据小节（命令、退出码、D1–D4/A1–A7 汇总与报告路径）。
 
 ```bash
 gh release create vX.Y.Z --repo worm-longliu/worm-print-platform --verify-tag \

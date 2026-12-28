@@ -9,6 +9,9 @@
 
 ## 最近 7 天
 
+### 2026-12-28 08:28 (codex) 下次发版基线与 designer 门禁证据要求
+- 用户明确要求：v1.7.1 后的下一次正式发版必须基于包含 `fdb8682a3e64087c283048d58656f24edc245b1d`（designer D1/D2/D4 修复）与 `77dce51fac0cc20ac3f54664e569720e19da92d8`（designer 纳入全量门禁）的 `master`，并在发布验收报告与 GitHub Release 正文附 `npm run test:table-compat -- --suite=all` 的退出码、PASS 22 / FAIL 0 / SKIP 0、D1–D4 与 A1–A7 汇总及本次报告路径。
+
 ### 2026-12-28 08:16 (codebuddy) 将 designer 套件纳入发布前全量门禁
 - 发布前门禁统一改为 `npm run test:table-compat -- --suite=all`（table 档 A1–A7 + 设计师档 D1–D4，依赖 `npm run build` 生成的 canvas dist），默认 `npm run test:table-compat` 保留开发期 table 档快速自测语义；D1–D4 不再只是改动命中时的可选补充验证。
 - 同步真源：`.agents/skills/worm-print-acceptance/SKILL.md`（§0.1/§1，metadata 0.3.1）、`.agents/skills/releasing-official-version/SKILL.md`（Step 2/Quick Reference）、`testing/plans/table-compat.md`、`testing/harnesses/table-compat/README.md`、`testing/README.md`；全门禁重跑全绿，不升版本、不动标签、不发布。

@@ -2,7 +2,7 @@
 name: worm-print-acceptance
 description: Use when worm-print-platform 准备发布正式版或发版前需要全量兜底验收（由 releasing-official-version 强制加载）；开发期不强制加载。提供发布前全量必跑矩阵、断言强度自检（识别假绿）、证据留存规范与失败分层排查路径。关键词：发布验收、全量回归、发版门禁、test:pagination、export:lab、table-compat、假绿、断言强度、出图字体、续页留白、PDF 字节校验。
 metadata:
-  version: "0.3.1"
+  version: "0.3.2"
   updated: "2026-12-28"
 ---
 
@@ -84,6 +84,7 @@ npm run verify:i18n       # 文案键校验
 - 命令与退出码；测试汇总行（文件数/用例数）。
 - 分页：`renderTop` 等几何数值及推导式。
 - 服务端：PDF 响应字节数、解压流中的字体名、`FontFile2` 是否存在。
+- 表格与设计器：`npm run test:table-compat -- --suite=all` 的退出码、`PASS 22 / FAIL 0 / SKIP 0`、D1–D4 与 A1–A7 汇总及本次报告路径；发布说明与 Release 正文须附该证据。
 - 交付：远端 ref sha（`gh api` 查得，不是本地推测）、推送回执行。
 
 禁止用「已验证」「应该没问题」代替以上任一项。
