@@ -9,6 +9,9 @@
 
 ## 最近 7 天
 
+### 2026-12-28 08:43 (codex) AGENTS.md 固化发布前 designer 门禁规范
+- 新增「发布前全量门禁铁律（强制）」：正式发版必须执行 `npm run test:table-compat -- --suite=all`（A1–A7 + 真实 Chromium D1–D4），发布验收报告与 GitHub Release 正文附命令、退出码、`PASS 22 / FAIL 0 / SKIP 0`、D1–D4/A1–A7 汇总与报告路径；v1.7.1 后下一次发版基线必须包含 `fdb8682` 与 `77dce51`。
+
 ### 2026-12-28 08:28 (codex) 下次发版基线与 designer 门禁证据要求
 - 用户明确要求：v1.7.1 后的下一次正式发版必须基于包含 `fdb8682a3e64087c283048d58656f24edc245b1d`（designer D1/D2/D4 修复）与 `77dce51fac0cc20ac3f54664e569720e19da92d8`（designer 纳入全量门禁）的 `master`，并在发布验收报告与 GitHub Release 正文附 `npm run test:table-compat -- --suite=all` 的退出码、PASS 22 / FAIL 0 / SKIP 0、D1–D4 与 A1–A7 汇总及本次报告路径。
 
