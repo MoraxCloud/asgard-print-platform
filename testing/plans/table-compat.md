@@ -5,7 +5,7 @@
 
 ## 1. 范围与触发面
 
-覆盖范围：表格单元格内的嵌套容器 + 行级结构改动，及布局容器内嵌套表格的真实示例输出。以下为发布前全量门禁关注面；改动命中时开发期按需自测，发布前由 `worm-print-acceptance` 执行全部判据：
+覆盖范围：表格单元格内的嵌套容器 + 行级结构改动，及布局容器内嵌套表格的真实示例输出；同时覆盖真实 Chromium 中 `<print-designer>` 的就地层级命中、作用域下钻、mm 写回与撤销及示例模板嵌套路径。以下为发布前全量门禁关注面；改动命中时开发期按需自测，发布前由 `worm-print-acceptance` 执行 table 档 A1–A7 与设计师档 D1–D4 全部判据：
 
 - `packages/core/src/render/{types,data-binder,pagination-engine,html-generator,nested-render}.ts`
 - `packages/core/src/designer/plugins/{table,cell}.ts`
@@ -21,7 +21,7 @@
 | L0 | 类型检查 | `tsc --noEmit`（core / canvas） |
 | L1 | 单元断言 | 各包内 `*.test.ts` / `*.spec.ts` |
 | L2 | 包级全量 | `npm test -w <pkg>` |
-| L3 | 产物级 harness | 本 harness（`npm run test:table-compat`） |
+| L3 | 产物级 harness | 本 harness：开发期快速自测 `npm run test:table-compat`（table 档 A1–A7）；发布前全量门禁 `npm run test:table-compat -- --suite=all`（A1–A7 + 设计师档 D1–D4） |
 | L4 | 端到端出纸 | 浏览器/PDF 人工核对，仅结构变更时按需 |
 | L5 | 真实数据回归 | `npm run export:lab` 等其它 harness |
 
@@ -71,12 +71,10 @@
 ## 5. 执行规程
 
 ```bash
-npm run build -w @worm-print-platform/core
-npm run build -w @worm-print-platform/contract
-npm run build -w @worm-print-platform/canvas
-npm run test:table-compat                                           # 默认 table 档（A1–A7）
-node testing/harnesses/table-compat/src/cli.mjs --suite=designer    # 设计师档（D1–D4）
-node testing/harnesses/table-compat/src/cli.mjs --suite=all         # 两档全量
+npm run build                                                       # 含 core / contract / canvas dist，设计师档 D1–D4 依赖 canvas dist
+npm run test:table-compat -- --suite=all                            # 发布前全量门禁：table 档 A1–A7 + 设计师档 D1–D4
+npm run test:table-compat                                           # 开发期快速自测：仅默认 table 档（A1–A7）
+node testing/harnesses/table-compat/src/cli.mjs --suite=designer    # 单独复现设计师档（D1–D4）
 ```
 
 - 基线更新（仅在确认输出变化可接受时）：
@@ -92,8 +90,8 @@ node testing/harnesses/table-compat/src/cli.mjs --suite=all         # 两档全�
 
 准出：
 
-- A1–A7 全部 PASS（SKIP 不计入通过，必须有原因且由负责人签字）。
-- 改动命中 `packages/canvas` 或设计器嵌套交互时，D1–D4 全部 PASS；`--suite=all` 全绿。
+- 开发期快速自测：`npm run test:table-compat` 的 A1–A7 全部 PASS（SKIP 不计入通过，必须有原因且由负责人签字）。
+- 发布前全量门禁：`npm run test:table-compat -- --suite=all` 退出码 0，A1–A7 与 D1–D4 共 22 条全部 PASS、0 FAIL、0 SKIP；D1–D4 是发布前全量门禁的固定组成部分，不再只是改动命中时的可选补充验证。
 - L0/L2 对应包测试全绿。
 - 任何 FAIL 必须附最小复现与根因说明，不得以「已知问题」结案。
 

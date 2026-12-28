@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | PDF / OFD 导出双路径验收 | `npm run export:lab`（`harnesses/export-lab/`） | `plans/pdf-ofd-export.md`（发布前全量门禁，见 `worm-print-acceptance` 技能） |
 | OFD 语料回归 / 结构审计 | `npm run ofd:lab`（`harnesses/ofd-lab/`） | `plans/pdf-ofd-export.md` §2 L4 档 |
-| 表格嵌套兼容验收 | `npm run test:table-compat`（`harnesses/table-compat/`） | `plans/table-compat.md`（发布前全量门禁，见 `worm-print-acceptance` 技能） |
+| 表格嵌套兼容验收 | 发布前全量门禁 `npm run test:table-compat -- --suite=all`（A1–A7 + D1–D4）；开发期快速自测 `npm run test:table-compat`（A1–A7）（`harnesses/table-compat/`） | `plans/table-compat.md`（发布前全量门禁，见 `worm-print-acceptance` 技能） |
 
 ## 新增测试能力 SOP
 

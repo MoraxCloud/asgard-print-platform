@@ -9,6 +9,10 @@
 
 ## 最近 7 天
 
+### 2026-12-28 08:16 (codebuddy) 将 designer 套件纳入发布前全量门禁
+- 发布前门禁统一改为 `npm run test:table-compat -- --suite=all`（table 档 A1–A7 + 设计师档 D1–D4，依赖 `npm run build` 生成的 canvas dist），默认 `npm run test:table-compat` 保留开发期 table 档快速自测语义；D1–D4 不再只是改动命中时的可选补充验证。
+- 同步真源：`.agents/skills/worm-print-acceptance/SKILL.md`（§0.1/§1，metadata 0.3.1）、`.agents/skills/releasing-official-version/SKILL.md`（Step 2/Quick Reference）、`testing/plans/table-compat.md`、`testing/harnesses/table-compat/README.md`、`testing/README.md`；全门禁重跑全绿，不升版本、不动标签、不发布。
+
 ### 2026-12-28 08:10 (codebuddy) 修复 table-compat 设计师档 D1/D2/D4 断言
 - 根因均为过时断言而非产品回归：D1 沿用「单次 mousedown 深层节点即写 nestedSelection」的旧假设，与现行就地层级模型（未进作用域钳制到顶层容器、逐层双击进入作用域后才可选中内部子元素）冲突；D2/D4 沿用旧模板结构（8 与 3/2/6），而真源 `template-loop-page-multi.json` 为 `ex-loop-grid → ex-loop-cell → 2 子元素` + `ex-layout-tags` 6 子元素 = 9，`template-container-multipage.json` 第 2 页为 `mp-list-loop → mp-list-cell → 2 子元素` = 3/3/6。
 - `testing/harnesses/table-compat/src/designer.mjs` 将 D1 改为覆盖钳制/逐层下钻/根祖先保持选中/mm 写回与撤销，D2/D4 按真源逐条核对路径集合与数量；同步 `testing/plans/table-compat.md` 新增 D1–D4 设计师档判据与 harness README。验收：`build canvas`、`--suite=designer`、`npm run test:table-compat`、`--suite=all`、`git diff --check` 均 EXIT=0；不升版本、不动标签。
@@ -98,19 +102,9 @@
 - 独立复核全绿：core 2077、canvas 937、根 build、`test:pagination` 18、`test:table-compat` A1–A7 无 SKIP、render 93、`verify:i18n` 14、`git diff --check`；真实 Chromium 出纸动物类别内容块中心与单元格内容区中心偏差 0.120mm（容差 0.5mm）。
 - 修复 worker 遗留：`table-cell-reset.spec.ts` 合并成行的格式损坏已恢复原多行写法。
 
-### 2026-12-21 11:50 (opencode) 单元格首个布局容器实施与验收
-- 通过 Orca/OpenCode 完成计划 `docs/superpowers/plans/2026-12-21-cell-first-layout-container.md` 的 Task 1–11 实施，主入口/次级入口、首层 `div` 0 继承几何、步骤条、右键菜单、图层行内编辑、空单元格原行为、i18n 与样式令牌均已落地；未提交 Git。
-- 验收报告：`docs/superpowers/verification/2026-12-21-cell-first-layout/REPORT.md`；worker 报告 core 2053、canvas 915、typecheck、table-compat A1–A7、tokens、根 build、verify:i18n、git diff --check 与真实 Chromium 21/21 全绿；修复后截图见同目录 `*-fixed.png`。
-- 收敛时未独立重跑全量命令；剩余边界：嵌套表格普通单元格分支仅保留代码未加浏览器用例；临时验收脚本已删除。
-
-### 2026-12-21 09:34 (codex) 单元格首个布局容器原型与进入态命名
-- 双击有布局容器的单元格后，用户可见的整体编辑态统一称「嵌套容器编辑区域」；需求与代码中的「独立作用域舞台」「当前作用域」继续作为实现术语和层级名称。
-- 完成第 3 轮交互原型与需求文档：`docs/superpowers/prototypes/2026-12-21-cell-first-layout-container.html`、`docs/superpowers/specs/2026-12-21-cell-first-layout-container-requirements.md`。修正表格单元格/布局容器允许多个同级区块（`cell`），仅禁止 `cell` 内部再嵌 `div`/`cell`；真实 Chromium 回归 33/33，700×600 作用域视图无横向溢出，未改业务代码。
-- 第 4 轮固化入口主次：方案 1「添加布局容器」为唯一主入口，方案 2「进入格内布局编辑」为次级入口，演示标签不反转按钮样式；取消「添加并进入」快捷项。真实 Chromium 回归 15/15，三种标签下主次与右键菜单标记稳定。
-- 第 5 轮明确空单元格保持原有行为：`collectLayerTree` 继续跳过空单元格，整页双击仍打开表达式编辑器；空单元格的格内布局从属性台/右键菜单进入，非空单元格保留图层树双击与行内编辑入口。真实 Chromium 回归 16/16。
-
 ## 更早会话
 
+- 2026-12-21（2 条）：单元格首个布局容器实施与验收、交互原型与「嵌套容器编辑区域」命名 → `sessions/2026-12-21-早期会话.md`
 - 2026-12-20（3 条）：属性台提示浮层宽度限幅、采样登记表动物类别单元格口径、图层嵌套选中高亮修复 → `sessions/2026-12-20-早期会话.md`
 - 2026-12-19（3 条）：图层 AI 提示词复制补齐表格单元格与 Tip 口径、单元格选中高亮 → `sessions/2026-12-19-早期会话.md`
 - 2026-12-18（2 条）：容器嵌套下钻/属性台统一容器组与子元素列表、流式容器拖拽与跨容器移动 → `sessions/2026-12-18-早期会话.md`

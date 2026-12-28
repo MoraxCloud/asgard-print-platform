@@ -9,13 +9,14 @@
 ## 运行
 
 ```bash
-npm run build -w @worm-print-platform/core
-npm run build -w @worm-print-platform/contract
-npm run build -w @worm-print-platform/canvas
-npm run test:table-compat                                           # 默认 table 档（A1–A7）
-node testing/harnesses/table-compat/src/cli.mjs --suite=designer    # 设计师档（D1–D4，真实 Chromium）
-node testing/harnesses/table-compat/src/cli.mjs --suite=all         # 两档全量
+npm run build                                                       # 含 core / contract / canvas dist，设计师档依赖 canvas dist
+npm run test:table-compat -- --suite=all                            # 发布前全量门禁：table 档 A1–A7 + 设计师档 D1–D4
+npm run test:table-compat                                           # 开发期快速自测：仅默认 table 档（A1–A7）
+node testing/harnesses/table-compat/src/cli.mjs --suite=designer    # 单独复现设计师档（D1–D4，真实 Chromium）
 ```
+
+- 发布前全量门禁固定执行 `npm run test:table-compat -- --suite=all`（A1–A7 + D1–D4，22 条全 PASS / 0 FAIL / 0 SKIP），设计师档不再是改动命中时才可选运行的补充验证。
+- `npm run test:table-compat` 保留快速开发语义，仅跑默认 table 档（A1–A7），不替代发布门禁。
 
 ## 目录
 

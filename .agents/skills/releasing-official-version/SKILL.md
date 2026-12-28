@@ -51,7 +51,7 @@ npm run build
 npm test                  # 串行跑全部 workspace，exit code 0 才算过
 npm run test:pagination   # 分页引擎与分页行为全量
 npm run export:lab        # PDF/OFD 双路径固定样例
-npm run test:table-compat # 表格嵌套兼容判据真源全部判据
+npm run test:table-compat -- --suite=all # 表格嵌套兼容全量：table 档 A1–A7 + 设计师档 D1–D4（依赖 npm run build 生成的 canvas dist）
 npm run ofd:lab           # OFD 语料回归（L4 发版档）
 npm run verify:i18n       # 文案键校验
 # L5 三端抽验离线时须在发布/验收报告写明「未覆盖 + 原因」
@@ -135,7 +135,7 @@ gh workflow run create-gitee-release.yml --repo worm-longliu/worm-print-platform
 | 步骤 | 命令/动作 |
 |---|---|
 | 版本对齐 | 见 version-carriers.md |
-| 验证 | 加载 `worm-print-acceptance`，跑 `build` + `npm test` + `test:pagination` + `export:lab` + `ofd:lab` + `test:table-compat` + `verify:i18n` + 四包 dry-run |
+| 验证 | 加载 `worm-print-acceptance`，跑 `build` + `npm test` + `test:pagination` + `export:lab` + `ofd:lab` + `test:table-compat -- --suite=all`（A1–A7 + D1–D4）+ `verify:i18n` + 四包 dry-run |
 | 打 tag | `git tag -a vX.Y.Z` + HTTPS token 双推 |
 | Release | `gh release create --verify-tag --notes-file` |
 | npm | `gh workflow run publish-npm.yml`（纯 OIDC） |
