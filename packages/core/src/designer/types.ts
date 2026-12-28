@@ -77,6 +77,12 @@ export interface TemplateData {
   customHeight?: number
   /** 页面（纸张）背景色；未设置时默认白色 */
   pageBackground?: string
+  /** 多页面模板页级可见性：false 时跳过该页不打印（渲染端忽略单页模板） */
+  visible?: boolean
+  /** 页级动态属性表达式（兼容存量模板；设计器已隐藏入口） */
+  dynamic?: Record<string, string>
+  /** 页级条件规则组：支持 pageBackground / watermark.*，多页模板另支持 visible */
+  rules?: DynamicRule[]
   /**
    * 分页安全设计余量（mm）：每页分页预算在内容区高度之外再预留的冗余，缺省 2。
    * 仅固定纸生效（连续纸不分页）；只影响换页判定，不改变物理裁切与元素落位。

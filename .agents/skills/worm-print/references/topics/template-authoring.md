@@ -46,6 +46,23 @@ description: 用于生成、校验和检测 worm-print-platform 打印模板 JSO
 - **能直用不嵌套文本**：能直接使用表格、单元格或裸元素（顶层 `text` / `longText`）解决的，严禁嵌套 `text` 元素。纯文本容器只包一个 `text` 时，改回该 `text` 本身（坐标与尺寸沿用容器或子元素对应值）。
 - **最小必要嵌套**：仅多选项循环（`div(dataSource) → cell → checkboxLabel`）、多控件组合（如勾选框 + 文本）或确需容器布局时，才允许最小必要嵌套；不得再为单个字段额外包一层 `cell` / `text`。选项循环因契约要求 `cell` 作为 `checkboxLabel` 的父级，属于允许的例外。
 
+### 禁用动态属性与规则替代（强制）
+
+- 新建或升级模板**不得写入 `dynamic` 属性表达式**：元素 `options.dynamic`、表格行 `tableRows[i].dynamic`、单元格 `cell.dynamic` 以及模板/页面级 `dynamic` 一律禁用。设计器已隐藏「② 动态绑定」JSON 与属性旁 `fx` 入口；`dynamic` 仅保留给存量模板渲染兼容，不主动批量改写历史模板。
+- 所有属性动态变更统一用声明式 `rules`（`when` + `set`）：`when` 可为结构化条件或表达式字符串，`set` 默认写字面值、以 `=` 开头的值按表达式求值；始终生效的属性映射写 `"when": "true"`，多条规则按数组顺序执行并支持 `stopOnMatch`、`enabled`。
+- 内容类动态仍用 `formatter` / `src` / `checked` / `dataSource` 表达式，不落进 `dynamic`。
+
+```jsonc
+// 禁止：
+"dynamic": { "color": "amount < 0 ? '#dc2626' : '#333333'", "visible": "urgent === true" }
+
+// 替代（始终生效的表达式映射 + 条件动作）：
+"rules": [
+  { "when": "true", "set": { "color": "=amount < 0 ? '#dc2626' : '#333333'" } },
+  { "when": { "field": "urgent", "op": "eq", "value": true }, "set": { "visible": true } }
+]
+```
+
 ## 工作流
 
 1. **确认场景与纸张**：无法判断时选最接近的常见场景，并在回复中说明假设。

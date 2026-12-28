@@ -3,12 +3,14 @@ import {
   type DynamicRule, type PrintBusinessField, type RuleConditionLeaf, type RuleConditionOperator,
 } from '@worm-print-platform/core/designer'
 
-export type RuleScope = 'text' | 'code' | 'image' | 'checkbox' | 'general' | 'table' | 'row' | 'cell' | 'mediaCell'
+export type RuleScope = 'text' | 'code' | 'image' | 'checkbox' | 'general' | 'table' | 'row' | 'cell' | 'mediaCell' | 'page'
 export interface RuleContext {
   scope: RuleScope
   binding?: string
   dataRow?: boolean
   nonFlow?: boolean
+  /** 多页模板：页级规则额外开放整页 visible */
+  multiPage?: boolean
   designData?: Record<string, unknown>
   values?: object
 }
@@ -37,10 +39,25 @@ const targets: RuleTarget[] = [
   { value: 'width', kind: 'number', initial: 40, min: 0, unit: 'mm' },
   { value: 'height', kind: 'number', initial: 8, min: 0, unit: 'mm' },
   { value: 'formatter', kind: 'text', initial: '—' },
+  // 页级目标：与 data-binder 的 applyPagePatch 及多页模板 isPageTemplateVisible 对齐
+  { value: 'pageBackground', kind: 'color', initial: '#fef3c7' },
+  { value: 'watermark.color', kind: 'color', initial: '#dc2626' },
+  { value: 'watermark.text', kind: 'text', initial: '' },
+  { value: 'watermark.visible', kind: 'bool', initial: false },
+  { value: 'watermark.opacity', kind: 'number', initial: 0.5, min: 0, max: 1 },
 ]
 
-export function targetsFor(scope: RuleScope) {
+const PAGE_TARGET_KEYS = new Set([
+  'pageBackground', 'watermark.color', 'watermark.text', 'watermark.visible', 'watermark.opacity',
+])
+
+export function targetsFor(scope: RuleScope, opts?: { multiPage?: boolean }) {
+  if (scope === 'page') {
+    const allowed = opts?.multiPage ? new Set(['visible', ...PAGE_TARGET_KEYS]) : PAGE_TARGET_KEYS
+    return targets.filter(({ value: key }) => allowed.has(key))
+  }
   return targets.filter(({ value: key }) => {
+    if (PAGE_TARGET_KEYS.has(key)) return false
     if (scope === 'row') return ROW_DYNAMIC_KEYS.has(key)
     if (scope === 'cell' || scope === 'mediaCell') {
       if (scope === 'mediaCell' && ['fontWeight', 'fontStyle', 'color', 'fontSize'].includes(key)) return false
@@ -57,10 +74,18 @@ export function targetsFor(scope: RuleScope) {
 export function defaultAction(key: string, values?: object) {
   const meta = targets.find(t => t.value === key)
   if (!meta) return ''
-  const current: unknown = values && Reflect.get(values, key)
+  const watermark = key.startsWith('watermark.') && values && typeof values === 'object'
+    ? Reflect.get(values, 'watermark')
+    : undefined
+  const current: unknown = watermark && typeof watermark === 'object'
+    ? Reflect.get(watermark, key.slice('watermark.'.length))
+    : values && Reflect.get(values, key)
   if (typeof current === 'number' && Number.isFinite(current)
     && ['width', 'height', 'fontSize'].includes(key) && current >= (meta.min ?? 0)) return current
   if (key === 'formatter' && typeof current === 'string' && current) return current
+  if (['pageBackground', 'watermark.color', 'watermark.text'].includes(key)
+    && typeof current === 'string' && current) return current
+  if (key === 'watermark.opacity' && typeof current === 'number' && Number.isFinite(current)) return current
   return meta.initial
 }
 
@@ -154,13 +179,22 @@ export interface RulePreset extends Pick<DynamicRule, 'when' | 'set'> { key: str
 
 export function rulePresets(context: RuleContext, fields: RuleField[]): RulePreset[] {
   const presets: RulePreset[] = []
-  const available = targetsFor(context.scope)
+  const available = targetsFor(context.scope, { multiPage: context.multiPage })
   const supports = (key: string) => available.some(t => t.value === key)
   const business = fields.filter(f => !f.key.startsWith('$'))
   const first = business[0] ?? { key: 'status', kind: 'unknown' }
   const numeric = business.find(f => f.kind === 'number')
   const flag = business.find(f => f.kind === 'boolean')
   const status = business.find(f => /(^|\.)(status|state|状态)$/i.test(f.key))
+  if (context.scope === 'page') {
+    const bg = { pageBackground: '#fef3c7' }
+    if (status) presets.push({ key: 'pageBg', when: conditionFor(status, 'eq'), set: bg })
+    // 写入模板数据的默认水印文字（打印内容，不随界面语言变化）
+    if (flag) presets.push({ key: 'watermark', when: conditionFor(flag), set: { 'watermark.text': '\u6c34\u5370', 'watermark.visible': true } })
+    if (supports('visible')) presets.push({ key: 'hidePage', when: conditionFor(first, 'empty'), set: { visible: false } })
+    presets.push({ key: 'custom', when: conditionFor(first), set: bg })
+    return presets
+  }
   const emphasis = supports('backgroundColor') ? { backgroundColor: '#fef3c7' }
     : supports('opacity') ? { opacity: 0.5 } : { visible: true }
   if (context.scope === 'row' && context.dataRow) {

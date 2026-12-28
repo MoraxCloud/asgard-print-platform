@@ -48,16 +48,32 @@ export interface ShellState {
   contentPaddingFold?: { readonly scope: string; readonly open: boolean }
   /** 展开中的字体下拉：整体重绘模型下必须外置，否则 repaint() 会让候选列表闪断 */
   fontOpen?: { id: string; query: string; highlighted: number } | null
-  /** 当前展开的 fx 表达式快捷绑定属性键（外置到 ShellState 避免 repaint 丢失展开态） */
-  openFxKey?: string | null
   /** 仅在新增或移动规则后的下一次绘制定位卡片。 */
-  revealRule?: { scope: string; index: number }
+  revealRule?: { scope: string; index: number; groupKey?: string; targetKey?: string }
+  /** 规则面板中当前选中的规则；groupKey/targetKey 用于与画布选区双向同步 */
+  selectedRule?: RuleSelection | null
+  /** 用户对规则元素分组展开/折叠的显式覆盖；未记录的分组按「画布选中即展开」处理 */
+  ruleGroupToggles?: Map<string, boolean>
+  /** 画布选区变化后的下一次绘制滚动到对应规则分组 */
+  revealRuleGroup?: string | null
   /** 容器循环预览下标（元素 id → 记录下标）；缺省 0，属性台与画布共用 */
   containerPreviewIndex?: Map<string, number>
   /** 作用域编辑态的短暂操作提示（约 2s 自动清除） */
   scopeNotice?: string | null
   /** 提示条内联动作（如非首次添加内容后的「编辑内容」） */
   scopeNoticeAction?: ScopeNoticeAction | null
+}
+
+/** 规则页签中被选中的规则定位信息（仅 UI 状态，不落模板数据）。 */
+export interface RuleSelection {
+  /** 元素分组 key（elementPathKey） */
+  groupKey: string
+  /** 分组内目标 key：元素自身为 'element'，表格行/单元格为 'row:i' / 'cell:r:c' */
+  targetKey: string
+  /** 规则在目标规则数组中的下标 */
+  index: number
+  /** 规则 id（用于重排后保持选中，缺失时按下标回退） */
+  ruleId?: string
 }
 
 /** 作用域提示条的内联动作按钮。 */

@@ -147,6 +147,17 @@
 选哪一族由使用者按自己的字体授权决定。**字重保持缺省 `normal`**：写 `bold` 而模板没挂对应字重的字体文件时，
 Chromium 会合成粗体，度量漂移会静默改分页。
 
+**禁用 `dynamic` 属性表达式（强制）**：MCP 生成或改写模板时，不得在元素 `options`、表格行 `tableRows[i]`、单元格 `cell` 或模板/页面级写 `dynamic`；该字段仅为存量模板渲染兼容，设计器已隐藏编辑入口。属性动态变更一律用 `rules`：`when` 支持结构化条件或表达式字符串（始终生效写 `"true"`），`set` 以 `=` 开头的字符串按表达式求值，其余按字面值；内容动态用 `formatter` / `src` / `checked` / `dataSource` 表达式。
+
+```jsonc
+"options": {
+  "rules": [
+    { "when": "true", "set": { "color": "=amount < 0 ? '#dc2626' : '#333333'" } },
+    { "when": { "field": "urgent", "op": "eq", "value": true }, "set": { "visible": true } }
+  ]
+}
+```
+
 ### 类型专属
 
 | 类型 | 字段 |

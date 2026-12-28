@@ -37,6 +37,17 @@
 
 连续纸 / 小票纸（`CONTINUOUS`、`THERMAL_*`）的 `height` 只是设计画布高度，**出纸高度按内容推导**。
 
+**禁用 `dynamic` 属性表达式（强制）**：新建/升级模板不得在元素 `options`、表格行 `tableRows[i]`、单元格 `cell` 或模板/页面级写 `dynamic`；`dynamic` 仅为存量模板兼容字段，设计器已隐藏对应入口。属性动态变更一律写 `rules`（`DynamicRule[]`）：`when` 支持结构化条件或表达式字符串（始终生效写 `"true"`），`set` 默认字面值、以 `=` 开头的字符串按表达式求值；内容动态用 `formatter` / `src` / `checked` / `dataSource` 表达式。
+
+```jsonc
+"options": {
+  "rules": [
+    { "when": "true", "set": { "color": "=amount < 0 ? '#dc2626' : '#333333'" } },
+    { "when": { "field": "urgent", "op": "eq", "value": true }, "set": { "visible": true } }
+  ]
+}
+```
+
 ## 3. 纸张预设（mm）
 
 | paperSize | 宽×高 | 说明 |

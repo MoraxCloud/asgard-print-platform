@@ -1,0 +1,14 @@
+[plugins."codex-app-tools@openai-bundled"]
+enabled = false
+
+[plugins."unified-computer-use@openai-bundled"]
+enabled = false
+
+[mcp_servers.node_repl]
+enabled = false
+
+[mcp_servers.ccr-retrieve]
+enabled = false
+
+[mcp_servers.magpie-memory]
+enabled = false

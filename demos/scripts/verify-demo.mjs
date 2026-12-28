@@ -213,7 +213,7 @@ const hasChartTab = gallery.tabs.some(t => /图表/.test(t))
 const generatedCards = SAMPLES.length + (hasChartTab ? CHART_SAMPLES.length : 0)
 const tabTotal = Number((gallery.tabs[0]?.match(/(\d+)/) || [])[1] || 0)
 const expectedCards = tabTotal || generatedCards
-const expectedTabs = hasChartTab ? 5 : 4
+const expectedTabs = hasChartTab ? 6 : 5
 check(`示例库卡片数=${expectedCards}（与宿主示例库同源）`, gallery.cards === expectedCards, `cards=${gallery.cards}`)
 check('每张卡片绘制版式缩略图', gallery.thumbs === expectedCards && gallery.firstThumb.els > 0,
   `thumb-page=${gallery.thumbs}·首页元素=${gallery.firstThumb.els}`)

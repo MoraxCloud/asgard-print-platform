@@ -6387,7 +6387,7 @@ export const SAMPLES = [
   {
     id: 'pagination-edge',
     name: '分页极限测试',
-    group: '单据',
+    group: '测试',
     desc: '5 页各验一类分页极限：组合整组同页/超预算移页、超高行×重复表头、堆叠簇并集扣高、keepWithNext 绑定对整体移页',
     paper: 'A4 纵向 × 5 页',
     fields: [
@@ -6788,7 +6788,7 @@ export const SAMPLES = [
   {
     id: 'text-wrap-follow',
     name: '文本换行与跟随示例',
-    group: '单据',
+    group: '测试',
     desc: '一份模板看懂文本出纸口径：保留换行符、关自动换行的单行溢出、长文本行高，以及表格下方元素按设计坐标分页',
     paper: 'A4 纵向 · 190mm 版心',
     fields: [],
@@ -9843,7 +9843,7 @@ export const SAMPLES = [
 {
     "id": "image-base64",
     "name": "Base64 图片验证",
-    "group": "标签",
+    "group": "测试",
     "desc": "图片 src 内联 base64（data:image/png;base64）的验证示例：上方图片把 base64 直接写进 src，下方图片由 printData.logo 经 {logo} 表达式注入。在画布、浏览器预览、服务端 PDF 三处肉眼确认图片是否渲染。",
     "paper": "A5 纵向 · 128mm 版心",
     "fields": [
@@ -11235,7 +11235,7 @@ export const SAMPLES = [
   {
     id: 'chart-label-demo',
     name: '数据标签示例',
-    group: '图表',
+    group: '测试',
     desc: '柱状图与饼图开启数据标签：演示 formatter 模板、字号与标签位置。',
     paper: 'A5 横向',
     fields: [
@@ -11311,7 +11311,7 @@ export const SAMPLES = [
   {
     id: 'font-test',
     name: '字体测试',
-    group: '字体',
+    group: '测试',
     desc: '同一句样例文本分别用在线字体（同源 @font-face）、本机离线字体（模板只声明族名、不传 files）、以及资源缺失后的回退渲染，用于对照字体是否真正生效。',
     paper: 'A4 纵向',
     fields: [],
@@ -11695,7 +11695,7 @@ if (unifiedFontSampleSource) {
   SAMPLES.push({
     id: 'unified-font-pagination',
     name: '统一字体分页导出',
-    group: '字体',
+    group: '测试',
     desc: 'A4 横向：以综合示例为基底，全部文字统一使用站点路径字体（/fonts/…），与明细图片路径风格一致；明细跨多页，演示在线字体加载、分页重复表头与 PDF 导出。',
     paper: 'A4 横向 · 277mm 版心',
     fields: JSON.parse(JSON.stringify(unifiedFontSampleSource.fields)),

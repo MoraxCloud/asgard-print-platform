@@ -413,6 +413,28 @@ def check_data_source_rules(report: Report, scope: str, node: Any, strict: bool)
                 check_data_source_rules(report, scope, child, strict)
 
 
+def check_dynamic_property_ban(report: Report, scope: str, node: Any, strict: bool, path: str = '', depth: int = 0) -> None:
+    """禁用 dynamic 属性表达式：strict 模板报 ERROR，存量模板报 WARN。"""
+    if depth > 20:
+        return
+    if isinstance(node, list):
+        for i, item in enumerate(node):
+            check_dynamic_property_ban(report, scope, item, strict, '{}[{}]'.format(path, i), depth + 1)
+        return
+    if not isinstance(node, dict):
+        return
+    if 'dynamic' in node and node['dynamic'] is not None:
+        message = ('禁止使用动态属性 {}：改用 rules（when + set，表达式值以 = 开头）与内容表达式 formatter/dataSource'.format(
+            (path + '.dynamic') if path else 'dynamic'))
+        if strict:
+            report.error(scope, message)
+        else:
+            report.warn(scope, message)
+    for key, value in node.items():
+        check_dynamic_property_ban(report, scope, value, strict,
+                                   '{}.{}'.format(path, key) if path else str(key), depth + 1)
+
+
 def check_page(report: Report, t: Dict[str, Any], label: str, strict: bool = False) -> None:
     if not isinstance(t, dict):
         report.error(label, '页面不是对象')
@@ -445,6 +467,7 @@ def check_page(report: Report, t: Dict[str, Any], label: str, strict: bool = Fal
     check_data_source_rules(report, label, t['elements'], strict)
     for zone in ('header', 'footer'):
         check_data_source_rules(report, '{} {}'.format(label, zone), (t.get(zone) or {}).get('elements') or [], strict)
+    check_dynamic_property_ban(report, label, t, strict)
 
     for i, el in enumerate(t['elements']):
         o = el.get('options', {})

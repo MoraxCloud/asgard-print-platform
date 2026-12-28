@@ -9,6 +9,18 @@
 
 ## 最近 7 天
 
+### 2026-12-28 17:35 (workbuddy) 规则页签顶部新增「页面规则」独立分组（页面级规则可视化配置）
+- 按用户选择在 `packages/canvas/src/shell/rules-tab.ts` 的 `renderRulesTab` 顶部插入 `renderPageRuleGroup`（`.rule-group-page`，默认折叠，整页作用域不渲染）；`rule-defaults.ts` 新增 `page` 作用域与页面目标 `pageBackground`、`watermark.color|text|visible|opacity`（多页模板额外开放整页 `visible`，与 `data-binder.ts` 的 `applyPagePatch` / `multi-template.ts` 的 `isPageTemplateVisible` 对齐），页面预设 `pageBg/watermark/hidePage`，写回 `store.updateTemplateData({ rules })`（多页仅写当前页 `pages[i].rules`）。
+- `dynamic-editor.ts` 页面级规则不套用元素分页后视觉白名单；`core/src/designer/types.ts` 的 `TemplateData` 补 `rules/visible/dynamic`；三语补 `propertyPanel.rulesPageGroup/rulesCodePage`、`dynamicEditor.pageRulesTitle`、5 个页面属性键与 3 个页面预设键，`locale-keys.json` 重建；`rules-tab.spec.ts` 新增 3 条页面规则用例并更新分组计数。验证：canvas 116 文件 1041 测试、typecheck、build、verify:i18n、test:tokens 与真实 Chromium（规则页签顶部 Page Rules 展开/新增写回 `templateData.rules`，无页面错误）全过。
+
+### 2026-12-28 17:00 (workbuddy) 属性台规则页签升级为按元素分组全量折叠面板与画布双向同步
+- `rules-tab.ts` 改为收集当前页/作用域全部元素（含嵌套子元素、表格行/单元格规则子目标）按元素分组折叠展示，默认全折叠、画布选中元素分组自动高亮展开并滚动定位；点击 `[data-rule-select]` 同步画布选区（顶层 `selectOne`、嵌套 `setNestedSelection`、行/格 `tableSelection`）。`dynamic-editor.ts` 增 `groupKey/targetKey/selectedRuleIndex/onSelectRule`，三语补 `propertyPanel.rulesSelectRule`，样式在 `core/src/styles/designer.css` 派生；验证 canvas 116 文件 1038 测试、typecheck、build、verify:i18n、test:tokens 与真实 Chromium 亮暗主题双向同步全过。
+
+### 2026-12-28 15:20 (workbuddy) 以 Vue3 demo 为基准清理测试验证类示例并同步自动演示核对
+- 从 `demos/apps/vue3/src/templates.js` 删除 6 个纯测试/验证类示例：`pagination-edge`、`text-wrap-follow`、`image-base64`、`font-test`、`unified-font-pagination`、`chart-label-demo`（29→23 个，另加图表库 1 个）；`npm run samples:demos` 同步四宿主同 MD5（8367b32c）。
+- 清理空「字体」分组（四宿主 GROUPS）与 `demo-fonts.js` 的 `FontMissing Demo` 族名；自动演示 `AUTO_SHOW_STEPS` 21 步与 21 条配音引用的 10 个示例全部保留，无需删步或改配音，`verify-auto-show.mjs` 47/47 通过、`auto-show-steps.test.mjs` + `generate-auto-show-voice.test.mjs` 全绿；`demos/templates/` 17 份契约/验收模板未动。
+- 证据：`demos/apps/vue3/src/templates.js`、`demos/apps/vue3/src/auto-show/steps.js`、`demos/apps/vue3/scripts/auto-show-steps.test.mjs`、`node demos/scripts/verify-auto-show.mjs http://localhost:9331/`。
+
 ### 2026-12-28 08:43 (codex) AGENTS.md 固化发布前 designer 门禁规范
 - 新增「发布前全量门禁铁律（强制）」：正式发版必须执行 `npm run test:table-compat -- --suite=all`（A1–A7 + 真实 Chromium D1–D4），发布验收报告与 GitHub Release 正文附命令、退出码、`PASS 22 / FAIL 0 / SKIP 0`、D1–D4/A1–A7 汇总与报告路径；v1.7.1 后下一次发版基线必须包含 `fdb8682` 与 `77dce51`。
 
@@ -94,23 +106,10 @@
 - 剩余缺口：Star 30→100、第 5 位真实贡献者、文章多平台发布（源码链接统一 Gitee）。
 - 压测口径澄清：`docs/print-benchmark-2026-11-21.md` 新增「产物边界（避免误读）」小节，明确 A/C 端只输出 HTML 页面、B 端输出 PDF 文件（含 Chromium 逐页排版与 PDF 合成），40 倍差距是产物不同而非服务端性能弱；文章正文/图注与 `docs/images/article/benchmark.svg` 同步改口径并重新导出 PNG。
 
-### 2026-12-22 23:25 (opencode) 动态规则引擎四轮委托测试与综合报告
-- 经 Orca 委托 OpenCode worker（共享 run `run_6a7d71a4c2df`）完成 4 轮测试：R1 基线 39 用例全绿；R2 单元对抗 41 组/373 断言；R3 集成既有 269 + 探针 18；R4 可用性契约 25 项 + 预设 31 项。每轮由主代理独立验收，未改源码，`git status` 始终干净。
-- 汇总 7 条 BUG 级问题：对象等值退化为 String() 误判、in/notIn 非数组双 false、表格 visible 绕过校验、extraAllowedKeys 屏蔽插件键、a[i] 下标不求值、缺 measuredRowHeights 整表静默消失、表格「+ 自定义」默认隐藏整表；安全面未发现原型污染或表达式逃逸。
-- 报告：`.superpowers/sdd/dynamic-rules-testing/final-test-report.md` 与 `final-improvement-report.md`（P0 3 / P1 16 / P2 21；单人使用专项 8 条；实施批次 B1–B4）。该目录 git-ignored，是否归档 docs/ 待用户确认。
-- 证据链：同目录 `round-1..4-report.md`；`packages/core/src/render/dynamic-rules.ts:360-366,488,504`；`packages/core/src/render/pagination-engine.ts:1146,1168`；`packages/contract/src/schema/element.ts:7-8`。
-
-### 2026-12-22 10:26 (Codex) 逻辑引擎场景预设与属性台交互
-- 规则编辑器按绑定、示例和作用域推荐预设，缺少字段时停用占位规则。行与单元格独立编辑，禁止多格互相覆盖。详见 `docs/guide/12-logic-engine.md`。全仓构建、core 2088 项、canvas 940 项与 Chromium 三语交互通过。
-### 2026-12-21 19:28 (grilling) 容器内容整体对齐经 OpenCode 实施与独立复核
-- grilling 收敛 Q1–Q9：复用 `verticalAlign` / `textAlign`、整块平移、画布同步偏移、单元格首层容器 0 高同口径继承、属性台控件与单元格提示、采样表 `animal-groups` 配 `"verticalAlign": "middle"`；规格与计划落盘 `docs/superpowers/specs/2026-12-21-container-content-alignment-requirements.md`、`docs/superpowers/plans/2026-12-21-container-content-alignment.md`。
-- 经 Orca 委托 OpenCode（`opencode/subq-savant-1.4-free`，dispatch `ctx_84be406cb431`）实施 Task 1–8；偏离计划：出纸嵌套在 td 内容区包装层内故不加 td padding 原点、高度继承增加“内容放得下”前置条件、宽度继承后 `relayoutDivRows` 重排、固定行高判据保守近似（全部行高为正或 static）、流式拖拽走重排仅防御性扣偏移。
-- 独立复核全绿：core 2077、canvas 937、根 build、`test:pagination` 18、`test:table-compat` A1–A7 无 SKIP、render 93、`verify:i18n` 14、`git diff --check`；真实 Chromium 出纸动物类别内容块中心与单元格内容区中心偏差 0.120mm（容差 0.5mm）。
-- 修复 worker 遗留：`table-cell-reset.spec.ts` 合并成行的格式损坏已恢复原多行写法。
-
 ## 更早会话
 
-- 2026-12-21（2 条）：单元格首个布局容器实施与验收、交互原型与「嵌套容器编辑区域」命名 → `sessions/2026-12-21-早期会话.md`
+- 2026-12-22（2 条）：逻辑引擎场景预设与属性台交互、动态规则引擎四轮委托测试与综合报告 → `sessions/2026-12-22-逻辑引擎场景预设与属性台交互.md`
+- 2026-12-21（3 条）：单元格首个布局容器实施与验收、交互原型与「嵌套容器编辑区域」命名、容器内容整体对齐经 OpenCode 实施与独立复核 → `sessions/2026-12-21-早期会话.md`
 - 2026-12-20（3 条）：属性台提示浮层宽度限幅、采样登记表动物类别单元格口径、图层嵌套选中高亮修复 → `sessions/2026-12-20-早期会话.md`
 - 2026-12-19（3 条）：图层 AI 提示词复制补齐表格单元格与 Tip 口径、单元格选中高亮 → `sessions/2026-12-19-早期会话.md`
 - 2026-12-18（2 条）：容器嵌套下钻/属性台统一容器组与子元素列表、流式容器拖拽与跨容器移动 → `sessions/2026-12-18-早期会话.md`

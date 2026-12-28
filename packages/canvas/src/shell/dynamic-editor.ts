@@ -1,9 +1,6 @@
 import { resolveDataSource, resolveTableRowDataRoot, safeEval } from '@worm-print-platform/core'
 import type { RuntimeElement } from '@worm-print-platform/core/designer'
 import {
-  isValidDynamicTargetKey,
-  t,
-  type DynamicOptionKey,
   type DynamicRule,
   type RuleCondition,
   assertDynamicOptionValue, assertSafeExpressionDepth, evaluateRuleCondition,
@@ -17,34 +14,6 @@ import {
 } from './rule-defaults.js'
 import { h, type El } from '../core/h.js'
 import { colorTrigger, tr, type ShellCtx } from './controls.js'
-
-export type DynamicRules = Partial<Record<DynamicOptionKey, string>> & Record<string, string | undefined>
-
-export function parseDynamicRules(source: string, elementType?: string): DynamicRules {
-  if (!source.trim()) return {}
-  let value: unknown
-  try {
-    value = JSON.parse(source)
-  } catch {
-    throw new Error(t('dynamicEditor.invalidJson'))
-  }
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error(t('dynamicEditor.invalidObject'))
-  }
-  for (const [key, expression] of Object.entries(value)) {
-    if (!isValidDynamicTargetKey(key, elementType)) {
-      throw new Error(t('dynamicEditor.unsupportedKey', { key }))
-    }
-    if (typeof expression !== 'string') {
-      throw new Error(t('dynamicEditor.expressionNotString', { key }))
-    }
-  }
-  return value as DynamicRules
-}
-
-export function stringifyDynamicRules(rules: DynamicRules | undefined): string {
-  return JSON.stringify(rules ?? {}, null, 2)
-}
 
 const RULE_OPERATORS: ReadonlyArray<{ value: RuleConditionOperator; labelKey: string }> = [
   { value: 'eq', labelKey: 'dynamicEditor.op.eq' },
@@ -71,78 +40,7 @@ export function designRowContext(el: RuntimeElement, ri: number, root: Record<st
   return { ...ctx, $rowIndex: 0, $rowCount: count, $isFirst: true, $isLast: count === 1 }
 }
 
-function previewEvalText(ctx: ShellCtx, expr: string, data: Record<string, unknown> | undefined): string {
-  if (!expr.trim()) return ''
-  try {
-    assertSafeExpressionDepth(expr)
-    const val = safeEval(expr, data ?? {})
-    const text = typeof val === 'object' ? JSON.stringify(val) : String(val)
-    return tr(ctx, 'dynamicEditor.currentVal', { val: text })
-  } catch (err) {
-    return tr(ctx, 'dynamicEditor.evalError', { msg: err instanceof Error ? err.message : String(err) })
-  }
-}
-
 let datalistSeq = 0
-
-/**
- * 属性旁路 fx 表达式快捷绑定控件（覆盖颜色、背景色、字号、字重、不透明度、圆角等）。
- */
-export function renderFxBindingButton(ctx: ShellCtx, opts: {
-  propKey: string
-  dynamic?: DynamicRules
-  designData?: Record<string, unknown>
-  onUpdateDynamic: (next: DynamicRules | undefined) => void
-}) {
-  const currentExpr = opts.dynamic?.[opts.propKey] ?? ''
-  const active = Boolean(currentExpr)
-  const isOpen = ctx.state.openFxKey === opts.propKey
-
-  const commit = (raw: string): void => {
-    const trimmed = raw.trim()
-    const next: Record<string, string | undefined> = { ...(opts.dynamic ?? {}) }
-    if (!trimmed) {
-      delete next[opts.propKey]
-    } else {
-      next[opts.propKey] = trimmed
-    }
-    opts.onUpdateDynamic(Object.keys(next).length > 0 ? (next as DynamicRules) : undefined)
-  }
-
-  return h('div', { class: 'pd-fx-wrap' }, [
-    h('button', {
-      type: 'button', text: 'fx', class: 'pd-button small pd-fx-btn' + (active ? ' active' : ''),
-      dataset: { fxProp: opts.propKey }, 'aria-expanded': String(isOpen),
-      title: active
-        ? tr(ctx, 'dynamicEditor.fxBound', { expr: currentExpr }) + '\n' + previewEvalText(ctx, currentExpr, opts.designData)
-        : tr(ctx, 'dynamicEditor.fxBind', { prop: targetLabel(ctx, opts.propKey) }),
-      onClick: () => {
-        ctx.state.openFxKey = isOpen ? null : opts.propKey
-        ctx.repaint()
-      },
-    }),
-    h('div', { class: 'pd-fx-popover', hidden: !isOpen }, [
-      h('input', {
-        type: 'text', class: 'pd-input pd-fx-input', dataset: { fxInput: opts.propKey },
-        value: currentExpr, placeholder: tr(ctx, 'dynamicEditor.exprPlaceholder'),
-        'aria-label': tr(ctx, 'dynamicEditor.exprPlaceholder'),
-        onChange: (ev: Event) => {
-          const expression = inputValue(ev).trim()
-          if (expression) {
-            try { assertSafeExpressionDepth(expression) } catch { return invalid(ev, tr(ctx, 'dynamicEditor.invalidValue')) }
-          }
-          commit(expression)
-        },
-        onInput: (ev: Event) => {
-          clearError(ev)
-          const input = ev.currentTarget as HTMLInputElement
-          if (input.nextElementSibling) input.nextElementSibling.textContent = previewEvalText(ctx, input.value, opts.designData)
-        },
-      }),
-      h('span', { class: 'pd-fx-preview', text: previewEvalText(ctx, currentExpr, opts.designData) }),
-    ]),
-  ])
-}
 
 function inputValue(ev: Event) {
   return (ev.currentTarget as HTMLInputElement | HTMLSelectElement).value
@@ -151,6 +49,13 @@ function inputValue(ev: Event) {
 export interface EditorOptions extends RuleContext {
   rules?: DynamicRule[]
   titleKey?: string
+  /** 规则所属元素分组 key 与目标 key，供规则面板与画布双向定位 */
+  groupKey?: string
+  targetKey?: string
+  /** 当前在规则面板中选中的规则下标 */
+  selectedRuleIndex?: number
+  /** 点击规则条目/卡片头时通知规则面板同步画布选区 */
+  onSelectRule?: (index: number, rule: DynamicRule) => void
   onUpdateRules: (next: DynamicRule[] | undefined) => void
 }
 
@@ -340,12 +245,16 @@ export function renderVisualRulesEditor(ctx: ShellCtx, opts: EditorOptions) {
   const list = opts.rules ?? []
   const fields = ruleFields(opts, ctx.host.fields)
   const presets = rulePresets(opts, fields)
-  const targets = targetsFor(opts.scope)
+  const targets = targetsFor(opts.scope, { multiPage: opts.multiPage })
   const datalistId = 'pd-rule-fields-' + ++datalistSeq
   const t = (key: string) => tr(ctx, 'dynamicEditor.' + key)
   const full = list.length >= MAX_RULES_PER_ELEMENT
   const save = (next: DynamicRule[]) => opts.onUpdateRules(next.length ? next : undefined)
-  const reveal = (index: number) => { ctx.state.revealRule = { scope: opts.scope, index } }
+  const reveal = (index: number) => {
+    ctx.state.revealRule = {
+      scope: opts.scope, index, groupKey: opts.groupKey, targetKey: opts.targetKey,
+    }
+  }
   const add = (preset: RulePreset) => {
     if (full) return
     reveal(list.length)
@@ -379,7 +288,8 @@ export function renderVisualRulesEditor(ctx: ShellCtx, opts: EditorOptions) {
     const state = sampleState(rule, opts.designData)
     const preview = rule.enabled === false ? 'disabled' : state
     const pageRule = state === 'afterPage'
-    const choices = pageRule ? targets.filter(t => isPostLayoutSafeKey(t.value, !!opts.nonFlow)) : targets
+    // 页面级规则由 data-binder 整页求值，不套用元素分页后的视觉属性白名单
+    const choices = pageRule && opts.scope !== 'page' ? targets.filter(t => isPostLayoutSafeKey(t.value, !!opts.nonFlow)) : targets
     const unused = choices.find(t => !Object.hasOwn(rule.set, t.value) && t.value !== 'visible')
       ?? choices.find(t => !Object.hasOwn(rule.set, t.value))
     const actionRows = actions.map(([key, val], i) => {
@@ -402,15 +312,34 @@ export function renderVisualRulesEditor(ctx: ShellCtx, opts: EditorOptions) {
         actionInput(ctx, meta, val, value => updateAction(i, key, value), opts.designData),
       ])
     })
-    return h('div', { class: 'pd-rule-card', dataset: { ruleIndex: String(idx) } }, [
+    const selected = opts.selectedRuleIndex === idx
+    const selectRule = () => opts.onSelectRule?.(idx, rule)
+    return h('div', {
+      class: `pd-rule-card${selected ? ' is-selected' : ''}`,
+      dataset: {
+        ruleIndex: String(idx), ...(opts.groupKey ? { ruleGroupKey: opts.groupKey } : {}),
+        ...(opts.targetKey ? { ruleTargetKey: opts.targetKey } : {}),
+        ...(rule.id ? { ruleId: rule.id } : {}),
+      },
+      onClick: (ev: Event) => {
+        if ((ev.target as Element).closest('input,select,textarea,button,label')) return
+        selectRule()
+      },
+    }, [
       h('div', { class: 'pd-rule-line pd-rule-head' }, [
         h('label', { class: 'pd-rule-toggle' }, [
           h('input', {
             type: 'checkbox', checked: rule.enabled !== false, class: 'pd-rule-enable', 'aria-label': t('enable'),
             onChange: (ev: Event) => patch({ enabled: (ev.currentTarget as HTMLInputElement).checked }),
           }),
-          h('span', { text: rule.name || tr(ctx, 'dynamicEditor.ruleNumber', { n: idx + 1 }) }),
         ]),
+        h('button', {
+          type: 'button', class: 'pd-rule-name-btn', 'data-rule-select': '',
+          'aria-pressed': selected ? 'true' : 'false',
+          title: tr(ctx, 'propertyPanel.rulesSelectRule'),
+          text: rule.name || tr(ctx, 'dynamicEditor.ruleNumber', { n: idx + 1 }),
+          onClick: selectRule,
+        }),
         h('span', { class: 'pd-rule-state ' + preview, text: t(preview), role: 'status' }),
         ...(list.length > 1 ? [
           button('pd-rule-up', t('up'), () => move(-1), '↑', idx === 0),
@@ -451,7 +380,14 @@ export function renderVisualRulesEditor(ctx: ShellCtx, opts: EditorOptions) {
     ])
   })
 
-  return h('div', { class: 'pd-field pd-visual-rules', dataset: { ruleScope: opts.scope } }, [
+  return h('div', {
+    class: 'pd-field pd-visual-rules',
+    dataset: {
+      ruleScope: opts.scope,
+      ...(opts.groupKey ? { ruleGroupKey: opts.groupKey } : {}),
+      ...(opts.targetKey ? { ruleTargetKey: opts.targetKey } : {}),
+    },
+  }, [
     h('datalist', { id: datalistId }, fields.map(f => h('option', { value: f.key, label: f.label }))),
     h('div', { class: 'pd-rule-line' }, [
       h('span', { class: 'pd-label', text: tr(ctx, opts.titleKey ?? 'dynamicEditor.visualTitle') }),

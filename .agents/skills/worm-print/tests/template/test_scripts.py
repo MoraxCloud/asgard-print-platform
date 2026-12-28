@@ -116,6 +116,50 @@ class ValidateTemplateTest(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stdout)
             self.assertNotIn('dataSourceVersion=2', r.stdout)
 
+    def test_dynamic_property_banned_and_rules_accepted(self):
+        """新规模板写 dynamic 报 ERROR，存量模板报 WARN；改用 rules 通过"""
+        base = {
+            'unit': 'mm', 'paperSize': 'A4', 'orientation': 'portrait',
+            'margins': {'top': 10, 'right': 10, 'bottom': 10, 'left': 10},
+            'elements': [
+                {'id': 'e1', 'type': 'text', 'options': {
+                    'left': 0, 'top': 0, 'width': 100, 'height': 10,
+                    'dynamic': {'color': "amount < 0 ? '#dc2626' : '#333333'"},
+                }},
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            legacy = os.path.join(tmp, 'legacy.template.json')
+            with open(legacy, 'w', encoding='utf-8') as f:
+                json.dump(base, f, ensure_ascii=False)
+            r = run('validate_template.py', legacy)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertIn('禁止使用动态属性 elements[0].options.dynamic', r.stdout)
+            self.assertIn('WARN', r.stdout)
+
+            strict_tpl = json.loads(json.dumps(base))
+            strict_tpl['dataSourceVersion'] = 2
+            strict_path = os.path.join(tmp, 'strict.template.json')
+            with open(strict_path, 'w', encoding='utf-8') as f:
+                json.dump(strict_tpl, f, ensure_ascii=False)
+            r = run('validate_template.py', strict_path)
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertIn('禁止使用动态属性 elements[0].options.dynamic', r.stdout)
+            self.assertIn('ERROR 1', r.stdout)
+
+            fixed = json.loads(json.dumps(strict_tpl))
+            opts = fixed['elements'][0]['options']
+            del opts['dynamic']
+            opts['rules'] = [
+                {'when': 'true', 'set': {'color': "=amount < 0 ? '#dc2626' : '#333333'"}},
+            ]
+            ok_path = os.path.join(tmp, 'rules.template.json')
+            with open(ok_path, 'w', encoding='utf-8') as f:
+                json.dump(fixed, f, ensure_ascii=False)
+            r = run('validate_template.py', ok_path)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertNotIn('禁止使用动态属性', r.stdout)
+
 
 class BuildTemplateTest(unittest.TestCase):
     def test_new_shorthand_options(self):

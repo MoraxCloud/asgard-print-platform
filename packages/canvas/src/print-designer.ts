@@ -66,6 +66,7 @@ import type { ContainerHost } from '@worm-print-platform/core'
 import { hydrateCodes } from './shell/code'
 import { renderLeftPanel, renderPageTabs, renderStatusBar, elementTypeLabel } from './shell/panels'
 import { renderPropertyPanel } from './shell/property-panel'
+import { activeRuleGroupKey } from './shell/rules-tab'
 import { disposeAllElementUI } from './shell/plugin-ui'
 import { abortTableColResize, renderTableContextMenu } from './shell/table'
 import type { TableMenuState } from './shell/table'
@@ -1258,6 +1259,9 @@ export class PrintDesignerElement extends HTMLElement {
       if (this.state.propTab !== 'rules') {
         // 有插件 UI 的元素默认激活「自定义属性」页签（Vue 3 轨 同口径）
         this.state.propTab = !selected ? 'page' : getPluginPropertyTab(selected) ? 'custom' : 'element'
+      } else {
+        const groupKey = activeRuleGroupKey(this.ctx)
+        if (groupKey) this.state.revealRuleGroup = groupKey
       }
     }
     const shell = this.root.querySelector<HTMLElement>('.designer-container')!
@@ -1344,18 +1348,28 @@ export class PrintDesignerElement extends HTMLElement {
     const reveal = this.state.revealRule
     if (reveal) {
       this.state.revealRule = undefined
-      const card = shell.querySelector<HTMLElement>(
-        `[data-rule-scope="${reveal.scope}"] [data-rule-index="${reveal.index}"]`,
-      )
-      const pane = card?.closest<HTMLElement>('.pd-tab-pane')
-      if (card && pane) {
-        // 只滚动属性台，避免嵌入宿主页面时带动整个窗口。
-        const box = card.getBoundingClientRect()
-        const view = pane.getBoundingClientRect()
-        if (box.top < view.top || box.height > view.height) pane.scrollTop += box.top - view.top
-        else if (box.bottom > view.bottom) pane.scrollTop += box.bottom - view.bottom
-      }
+      const container = reveal.groupKey
+        ? `.pd-visual-rules[data-rule-group-key="${reveal.groupKey}"]${reveal.targetKey ? `[data-rule-target-key="${reveal.targetKey}"]` : ''}`
+        : `[data-rule-scope="${reveal.scope}"]`
+      const card = shell.querySelector<HTMLElement>(`${container} [data-rule-index="${reveal.index}"]`)
+      this.scrollPaneTo(card)
     }
+    const revealGroup = this.state.revealRuleGroup
+    if (revealGroup) {
+      this.state.revealRuleGroup = undefined
+      const group = shell.querySelector<HTMLElement>(`.rule-group[data-rule-group-key="${revealGroup}"]`)
+      this.scrollPaneTo(group)
+    }
+  }
+
+  /** 只滚动属性台 pane，避免嵌入宿主页面时带动整个窗口。 */
+  private scrollPaneTo(node: HTMLElement | null): void {
+    const pane = node?.closest<HTMLElement>('.pd-tab-pane')
+    if (!node || !pane) return
+    const box = node.getBoundingClientRect()
+    const view = pane.getBoundingClientRect()
+    if (box.top < view.top || box.height > view.height) pane.scrollTop += box.top - view.top
+    else if (box.bottom > view.bottom) pane.scrollTop += box.bottom - view.bottom
   }
 
   /**

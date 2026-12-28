@@ -118,7 +118,9 @@ describe('属性台作用域', () => {
     expect(tabs).toEqual(['元素', '规则'])
     expect(tabs).not.toContain('页面')
     const rulesPane = host.querySelector<HTMLElement>('[data-pane="prop:rules"]')!
-    expect(rulesPane.querySelector('[data-rule-empty]')).not.toBeNull()
+    // 规则按当前作用域下全部元素分组展示，默认全部折叠，无展开态可写控件
+    expect(rulesPane.querySelectorAll('.rule-group')).toHaveLength(3)
+    expect(rulesPane.querySelector('.rule-group.is-open')).toBeNull()
     expect(rulesPane.querySelector('.pd-rule-add')).toBeNull()
   })
 

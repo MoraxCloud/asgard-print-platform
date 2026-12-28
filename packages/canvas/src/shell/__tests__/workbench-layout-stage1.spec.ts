@@ -83,19 +83,19 @@ describe('阶段 1 属性台分组顺序与标题', () => {
     }
   })
 
-  it('高级设置内部按定位与打印、动态绑定、危险操作三层排列', () => {
+  it('高级设置内部按定位与打印、危险操作两层排列', () => {
     const { host } = paintText()
     const advanced = groupNodes(host).find(g => groupTitle(g) === '高级设置')!
     const layers = Array.from(advanced.querySelectorAll<HTMLElement>('.adv-layer'))
     expect(layers.map(l => l.querySelector('h3.pd-divider')?.textContent?.trim())).toEqual([
-      '① 定位与打印', '② 动态绑定', '③ 危险操作',
+      '① 定位与打印', '② 危险操作',
     ])
-    expect(layers[2]!.querySelector('[data-prop-key="ad-delete"] .pd-button.danger')).not.toBeNull()
+    expect(layers[1]!.querySelector('[data-prop-key="ad-delete"] .pd-button.danger')).not.toBeNull()
     expect(layers[0]!.querySelector('[data-prop-key="ad-locked"]')).not.toBeNull()
     expect(layers[0]!.querySelector('[data-prop-key="ad-z-index"]')).not.toBeNull()
-    expect(layers[1]!.querySelector('[data-prop-key="ad-logic"]')).toBeNull()
-    expect(layers[1]!.querySelector('.pd-visual-rules')).toBeNull()
-    expect(layers[1]!.querySelector('[data-prop-key="ad-bindings"]')).not.toBeNull()
+    expect(layers[0]!.querySelector('[data-prop-key="ad-logic"]')).toBeNull()
+    expect(layers[0]!.querySelector('.pd-visual-rules')).toBeNull()
+    expect(layers[0]!.querySelector('[data-prop-key="ad-bindings"]')).toBeNull()
   })
 })
 
@@ -115,9 +115,10 @@ describe('阶段 1 不隐藏任何字段', () => {
       'ap-word-wrap', 'ap-keep-line-breaks', 'ap-rotate',
       'bb-border-style', 'bb-border-width', 'bb-border-color', 'bb-bg-color',
       'ad-locked', 'ad-fixed', 'ad-fixed-position', 'ad-z-index',
-      'ad-bindings', 'ad-delete',
+      'ad-delete',
     ]) expect(keys, `缺少字段 ${key}`).toContain(key)
     expect(keys).not.toContain('ad-logic')
+    expect(keys).not.toContain('ad-bindings')
     const pagination = groupNodes(host).find(g => groupTitle(g) === '分页配置')!
     expect(pagination.querySelectorAll('.pd-field').length).toBeGreaterThan(0)
   })

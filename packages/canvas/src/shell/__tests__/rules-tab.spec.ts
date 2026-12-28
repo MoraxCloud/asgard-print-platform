@@ -1,14 +1,15 @@
 // @vitest-environment happy-dom
-// 属性台页签收敛与独立「规则」页签：页签结构、目标解析与写回、空态、保留属性与搜索边界。
+// 属性台页签收敛与「规则」页签：按页面元素分组全量展示、默认折叠、画布与规则面板双向同步、写回与锁定。
 import { describe, expect, it } from 'vitest'
 import { DesignerStore } from '../../core/store'
 import { FormatToolbar } from '../../core/format'
 import { clear, render } from '../../core/h'
+import type { ElementPath } from '@worm-print-platform/core'
+import type { ElementType } from '@worm-print-platform/core/designer'
 import type { ShellCtx, ShellState } from '../controls'
 import { renderPropertyPanel } from '../property-panel'
 import { tableCellGroup, tableRowGroup } from '../table-props'
 import { searchProperties } from '@worm-print-platform/core/designer'
-import type { ElementType } from '@worm-print-platform/core/designer'
 
 function stubStorage() {
   const map = new Map<string, string>()
@@ -27,7 +28,9 @@ interface MountOptions {
   elementType?: string
   options?: Record<string, unknown>
   propTab?: ShellState['propTab']
-  props?: Record<string, unknown>
+  scopePath?: ElementPath
+  scopeRootPath?: ElementPath
+  drillPath?: ElementPath
 }
 
 function mount(options: MountOptions = {}) {
@@ -37,7 +40,6 @@ function mount(options: MountOptions = {}) {
     left: 10, top: 10, width: 60, height: 20, formatter: '{amount}', ...options.options,
   } as never)
   store.selectOne(el.id)
-  Object.assign(store.tableSelection ?? {}, {})
   const state: ShellState = {
     leftTab: 'elements', leftCollapsed: false, propTab: options.propTab ?? 'element',
     propCollapsed: false, openDd: null, collapsedGroups: new Set(), renamingPage: null,
@@ -49,34 +51,19 @@ function mount(options: MountOptions = {}) {
     repaint: () => { clear(host); render(renderPropertyPanel(ctx), host) },
     fire: () => {}, showHelp: true, isEdit: false,
     host: { fonts: [], designData: [{ amount: -50, status: 'OVERDUE' }] },
+    scopePath: options.scopePath, scopeRootPath: options.scopeRootPath, drillPath: options.drillPath,
   }
   render(renderPropertyPanel(ctx), host)
   const tabs = () => [...host.querySelectorAll<HTMLButtonElement>('.prop-tabs .pd-tab-bar .pd-tab')]
   const pane = (key: string) => host.querySelector<HTMLElement>(`[data-pane="prop:${key}"]`)!
-  return { store, el, state, host, ctx, tabs, pane, props: options.props }
+  const groups = () => [...pane('rules').querySelectorAll<HTMLElement>('.rule-group')]
+  const group = (key: string) => pane('rules').querySelector<HTMLElement>(`.rule-group[data-rule-group-key="${key}"]`)
+  return { store, el, state, host, ctx, tabs, pane, groups, group }
 }
 
 function makeTable(rows: Record<string, unknown>[], colWidths = [40, 40]) {
-  const store = new DesignerStore()
-  const el = store.addElement('table', {
-    left: 10, top: 10, width: 80, height: 40, tableColWidths: colWidths,
-    tableRows: rows,
-  } as never)
-  store.selectOne(el.id)
-  const state: ShellState = {
-    leftTab: 'elements', leftCollapsed: false, propTab: 'rules', propCollapsed: false,
-    openDd: null, collapsedGroups: new Set(), renamingPage: null,
-  }
-  const host = document.createElement('div')
-  document.body.replaceChildren(host)
-  const ctx: ShellCtx = {
-    store, format: new FormatToolbar(store), state,
-    repaint: () => { clear(host); render(renderPropertyPanel(ctx), host) },
-    fire: () => {}, showHelp: true, isEdit: false,
-    host: { fonts: [], designData: [{ items: [{ amount: -10, urgent: true }] }] },
-  }
-  render(renderPropertyPanel(ctx), host)
-  return { store, el, state, host, ctx, pane: (key: string) => host.querySelector<HTMLElement>(`[data-pane="prop:${key}"]`)! }
+  const m = mount({ elementType: 'table', propTab: 'rules', options: { tableColWidths: colWidths, tableRows: rows } })
+  return m
 }
 
 const FULL_NAMES = ['元素属性', '规则引擎', '页面属性']
@@ -92,12 +79,8 @@ describe('属性台页签结构与可访问性', () => {
     expect(tabs().map(b => b.getAttribute('aria-controls'))).toEqual([
       'pd-prop-pane-element', 'pd-prop-pane-rules', 'pd-prop-pane-page',
     ])
-    expect(hostTabBarCount()).toBe(1)
+    expect(document.querySelectorAll('.prop-tabs .pd-tab-bar').length).toBe(1)
   })
-
-  function hostTabBarCount() {
-    return document.querySelectorAll('.prop-tabs .pd-tab-bar').length
-  }
 
   it('点击规则页签切换 aria-selected 与 active，pane 常驻并仅切 display', () => {
     const { tabs, pane, state } = mount()
@@ -111,21 +94,6 @@ describe('属性台页签结构与可访问性', () => {
     expect(pane('rules').style.display).toBe('')
     expect(pane('page').style.display).toBe('none')
     expect(document.querySelectorAll('.prop-tabs .pd-tab-bar').length).toBe(1)
-  })
-
-  it('无选区时规则页签保持空态，不被无选区回落覆盖', () => {
-    const { store, tabs, pane, state, ctx } = mount({ propTab: 'page' })
-    store.resetSelection()
-    ctx.repaint()
-    expect(state.propTab).toBe('page')
-    expect(tabs().map(b => b.textContent)).toEqual(['元素', '规则', '页面'])
-    tabs()[1]!.click()
-    expect(state.propTab).toBe('rules')
-    store.emit(false)
-    ctx.repaint()
-    expect(state.propTab).toBe('rules')
-    expect(pane('rules').querySelector('[data-rule-empty]')).not.toBeNull()
-    expect(pane('rules').querySelector('.pd-rule-add')).toBeNull()
   })
 
   it('折叠再展开保留 st.propTab === "rules"', () => {
@@ -142,12 +110,13 @@ describe('属性台页签结构与可访问性', () => {
     expect(ctx).toBeTruthy()
   })
 
-  it('作用域作用域内隐藏页面页签，规则页签常驻', () => {
+  it('作用域内隐藏页面页签，规则页签常驻', () => {
     const store = new DesignerStore()
     const container = store.addElement('div', { left: 10, top: 10, width: 80, height: 40 })
     const child = store.addElement('text', { left: 1, top: 1, width: 20, height: 10, formatter: '{amount}' })
     container.options.children = [child]
-    store.setNestedSelection({ rootId: container.id, steps: [] })
+    const scopePath = { rootId: container.id, steps: [] }
+    store.setNestedSelection({ rootId: container.id, steps: [{ relation: 'children' as const, id: child.id }] })
     const state: ShellState = {
       leftTab: 'elements', leftCollapsed: false, propTab: 'rules', propCollapsed: false,
       openDd: null, collapsedGroups: new Set(), renamingPage: null,
@@ -157,127 +126,214 @@ describe('属性台页签结构与可访问性', () => {
     const ctx: ShellCtx = {
       store, format: new FormatToolbar(store), state, repaint: () => {},
       fire: () => {}, showHelp: true, isEdit: false, host: { fonts: [] },
-      scopePath: { rootId: container.id, steps: [] },
+      scopePath, scopeRootPath: scopePath, drillPath: scopePath,
     }
     render(renderPropertyPanel(ctx), host)
     expect([...host.querySelectorAll('.prop-tabs .pd-tab')].map(b => b.textContent)).toEqual(['元素', '规则'])
-    expect(host.querySelector('[data-pane="prop:rules"] [data-rule-empty]')).not.toBeNull()
+    expect(host.querySelector('[data-pane="prop:rules"] [data-rule-groups]')).not.toBeNull()
+    expect(host.querySelector('.rule-group-page')).toBeNull()
   })
 })
 
-describe('规则页签目标解析与写回', () => {
-  it('普通元素规则在规则页签写回 options.rules 并可撤销', () => {
-    const { store, el, tabs, pane, state } = mount({ propTab: 'rules' })
-    const rulesPane = pane('rules')
-    expect(rulesPane.querySelector('[data-rule-target]')).not.toBeNull()
-    expect(rulesPane.querySelector<HTMLButtonElement>('.pd-rule-add')).not.toBeNull()
-    rulesPane.querySelector<HTMLButtonElement>('.pd-rule-add')!.click()
-    expect(el.options.rules).toHaveLength(1)
-    expect(el.options.rules![0]!.when).toBeDefined()
-    expect(Object.keys(el.options.rules![0]!.set).length).toBeGreaterThan(0)
-    store.undo()
-    expect(store.elements[0]!.options.rules).toBeUndefined()
-    // 元素页签不再出现规则入口
-    expect(pane('element').querySelector('.pd-visual-rules')).toBeNull()
-    expect(pane('element').querySelector('[data-prop-key="ad-logic"]')).toBeNull()
-    // 切回元素再切规则时摘要与规则内容同步刷新
-    tabs()[0]!.click()
-    expect(state.propTab).toBe('element')
-    tabs()[1]!.click()
-    expect(pane('rules').querySelector('.pd-rule-card')).toBeNull()
+describe('规则页签按页面元素分组折叠展示', () => {
+  it('按页面全部元素分组展示（含无规则元素），默认仅画布选中元素分组展开并高亮', () => {
+    const { store, el, groups, group, pane, ctx } = mount({ propTab: 'rules' })
+    const second = store.addElement('text', {
+      left: 30, top: 10, width: 40, height: 10, formatter: '{status}',
+      rules: [{ id: 'r1', when: 'true', set: { visible: false }, stopOnMatch: false }],
+    } as never)
+    store.selectOne(el.id)
+    ctx.repaint()
+    expect(groups()).toHaveLength(3)
+    expect(pane('rules').querySelector('[data-rule-groups]')).not.toBeNull()
+    expect(pane('rules').querySelector('.rule-group-page')).not.toBeNull()
+    const firstGroup = group(`${el.id}`)!
+    const secondGroup = group(`${second.id}`)!
+    expect(firstGroup.classList.contains('is-active')).toBe(true)
+    expect(firstGroup.classList.contains('is-open')).toBe(true)
+    expect(firstGroup.querySelector('.rule-group-body')).not.toBeNull()
+    expect(firstGroup.querySelector('.rule-group-head')!.getAttribute('aria-expanded')).toBe('true')
+    expect(firstGroup.querySelector('.rule-group-count')!.textContent).toBe('0')
+    expect(secondGroup.classList.contains('is-active')).toBe(false)
+    expect(secondGroup.classList.contains('is-open')).toBe(false)
+    expect(secondGroup.querySelector('.rule-group-body')).toBeNull()
+    expect(secondGroup.querySelector('.rule-group-head')!.getAttribute('aria-expanded')).toBe('false')
+    expect(secondGroup.querySelector('.rule-group-count')!.textContent).toBe('1')
   })
 
-  it('整表（无单元格选区）在规则页签写回表格 options.rules', () => {
-    const { store, el, pane } = makeTable([{
-      type: 'data', id: 'r0', height: 10,
-      cells: [{ id: 'c0', formatter: '{amount}' }, { id: 'c1', formatter: '{status}' }],
-    }])
-    expect(pane('rules').querySelector('[data-rule-target] .rule-target-code')?.textContent).toBe('options.rules')
-    pane('rules').querySelector<HTMLButtonElement>('.pd-rule-add')!.click()
-    expect(el.options.rules).toHaveLength(1)
-    store.undo()
-    expect(store.elements[0]!.options.rules).toBeUndefined()
+  it('点击分组头可手动展开/折叠，且不改变画布选区', () => {
+    const { store, el, group, ctx } = mount({ propTab: 'rules' })
+    const second = store.addElement('text', { left: 30, top: 10, width: 40, height: 10, formatter: '{status}' })
+    store.selectOne(el.id)
+    ctx.repaint()
+    const key = `${second.id}`
+    expect(group(key)!.classList.contains('is-open')).toBe(false)
+    group(key)!.querySelector<HTMLButtonElement>('.rule-group-head')!.click()
+    expect(group(key)!.classList.contains('is-open')).toBe(true)
+    expect(group(key)!.querySelector('.rule-group-body')).not.toBeNull()
+    expect(store.selectedIds.has(second.id)).toBe(false)
+    group(key)!.querySelector<HTMLButtonElement>('.rule-group-head')!.click()
+    expect(group(key)!.querySelector('.rule-group-body')).toBeNull()
   })
 
-  it('单格选区写回 cell.rules；合并格按主格解析，并可撤销', () => {
-    const { store, el, pane, ctx } = makeTable([
-      { type: 'data', id: 'r0', height: 10, cells: [
-        { id: 'c0', rowspan: 2, formatter: '{amount}' }, { id: 'c1', formatter: '{status}' },
-      ] },
-      { type: 'data', id: 'r1', height: 10, cells: [{ id: 'c1m', merged: true }] },
+  it('画布选中元素时自动高亮并展开该元素对应规则，原分组自动折叠', () => {
+    const { store, el, group, ctx } = mount({ propTab: 'rules' })
+    const second = store.addElement('text', {
+      left: 30, top: 10, width: 40, height: 10, formatter: '{status}',
+      rules: [{ id: 'r1', when: 'true', set: { visible: false }, stopOnMatch: false }],
+    } as never)
+    store.selectOne(el.id)
+    ctx.repaint()
+    expect(group(`${el.id}`)!.classList.contains('is-open')).toBe(true)
+    expect(group(`${second.id}`)!.classList.contains('is-open')).toBe(false)
+    store.selectOne(second.id)
+    ctx.repaint()
+    expect(group(`${second.id}`)!.classList.contains('is-active')).toBe(true)
+    expect(group(`${second.id}`)!.classList.contains('is-open')).toBe(true)
+    expect(group(`${el.id}`)!.classList.contains('is-open')).toBe(false)
+    expect(group(`${second.id}`)!.querySelector('.pd-rule-card.is-selected')).not.toBeNull()
+    expect(group(`${second.id}`)!.querySelector('[data-rule-select]')!.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('点击规则列表中某条规则 → 画布自动选中该规则对应的元素', () => {
+    const { store, el, group, ctx } = mount({ propTab: 'rules' })
+    const second = store.addElement('text', {
+      left: 30, top: 10, width: 40, height: 10, formatter: '{status}',
+      rules: [{ id: 'r-second', when: 'true', set: { visible: false }, stopOnMatch: false }],
+    } as never)
+    store.selectOne(el.id)
+    ctx.repaint()
+    const secondKey = `${second.id}`
+    group(secondKey)!.querySelector<HTMLButtonElement>('.rule-group-head')!.click()
+    expect(store.selectedIds.has(el.id)).toBe(true)
+    const selectBtn = group(secondKey)!.querySelector<HTMLButtonElement>('[data-rule-select]')!
+    selectBtn.click()
+    expect([...store.selectedIds]).toEqual([second.id])
+    expect(group(secondKey)!.classList.contains('is-active')).toBe(true)
+    expect(group(secondKey)!.querySelector('.pd-rule-card.is-selected')).not.toBeNull()
+    expect(ctx.state.selectedRule?.groupKey).toBe(secondKey)
+  })
+
+  it('表格行/单元格规则归属表格分组，点击规则同步画布行/格选区', () => {
+    const { store, el, group, pane, ctx } = makeTable([
+      { type: 'data', id: 'r0', height: 10,
+        rules: [{ id: 'row-rule', when: 'true', set: { visible: true }, stopOnMatch: false }],
+        cells: [
+          { id: 'c0', formatter: '{amount}', rules: [{ id: 'cell-rule', when: 'true', set: { visible: false }, stopOnMatch: false }] },
+          { id: 'c1', formatter: '{status}' },
+        ] },
     ])
-    store.setTableSelection({ elementId: el.id, r1: 1, c1: 0, r2: 1, c2: 0 })
-    ctx.repaint()
-    expect(pane('rules').querySelector('[data-rule-target] .rule-target-code')?.textContent).toBe('cell.rules')
-    expect(pane('rules').querySelector('[data-rule-target] .rule-target-name')?.textContent).toContain('(1,1)')
-    pane('rules').querySelector<HTMLButtonElement>('.pd-rule-add')!.click()
-    expect(el.options.tableRows?.[0]?.cells[0]?.rules).toHaveLength(1)
-    expect(el.options.tableRows?.[1]?.cells[0]?.rules).toBeUndefined()
-    store.undo()
-    expect(store.elements[0]!.options.tableRows?.[0]?.cells[0]?.rules).toBeUndefined()
+    const key = `${el.id}`
+    expect(group(key)!.classList.contains('is-open')).toBe(true)
+    expect(group(key)!.querySelector('.rule-group-count')!.textContent).toBe('2')
+    const rowSub = group(key)!.querySelector<HTMLElement>('[data-rule-sub-target="row:0"]')!
+    const cellSub = group(key)!.querySelector<HTMLElement>('[data-rule-sub-target="cell:0:0"]')!
+    expect(rowSub).not.toBeNull()
+    expect(cellSub).not.toBeNull()
+    cellSub.querySelector<HTMLButtonElement>('[data-rule-select]')!.click()
+    expect([...store.selectedIds]).toEqual([el.id])
+    expect(store.tableSelection).toMatchObject({ elementId: el.id, r1: 0, c1: 0, r2: 0, c2: 0 })
+    expect(ctx.state.selectedRule?.targetKey).toBe('cell:0:0')
+    rowSub.querySelector<HTMLButtonElement>('[data-rule-select]')!.click()
+    expect(store.tableSelection).toMatchObject({ elementId: el.id, r1: 0, c1: 0, r2: 0, c2: 1 })
+    // 选中的行规则置顶，整表规则编辑器仍保留在同一元素分组内
+    expect(pane('rules').querySelector('.rule-target-code')?.textContent).toBe('tableRows[i].rules')
+    expect([...pane('rules').querySelectorAll('.rule-target-code')].map(n => n.textContent))
+      .toContain('options.rules')
   })
 
-  it('整行选区写回 tableRows[i].rules；表格行/单元格旧位置不再有规则编辑器', () => {
-    const { store, el, pane, ctx } = makeTable([{
+  it('作用域内嵌套子元素规则分组与画布 nestedSelection 双向同步', () => {
+    const store = new DesignerStore()
+    const container = store.addElement('div', { left: 10, top: 10, width: 80, height: 40 })
+    const child = store.addElement('text', {
+      left: 1, top: 1, width: 20, height: 10, formatter: '{amount}',
+      rules: [{ id: 'child-rule', when: 'true', set: { visible: false }, stopOnMatch: false }],
+    })
+    container.options.children = [child]
+    const scopePath = { rootId: container.id, steps: [] }
+    store.setNestedSelection(null)
+    const state: ShellState = {
+      leftTab: 'elements', leftCollapsed: false, propTab: 'rules', propCollapsed: false,
+      openDd: null, collapsedGroups: new Set(), renamingPage: null,
+    }
+    const host = document.createElement('div')
+    document.body.replaceChildren(host)
+    const ctx: ShellCtx = {
+      store, format: new FormatToolbar(store), state,
+      repaint: () => { clear(host); render(renderPropertyPanel(ctx), host) },
+      fire: () => {}, showHelp: true, isEdit: false, host: { fonts: [] },
+      scopePath, scopeRootPath: scopePath, drillPath: scopePath,
+    }
+    render(renderPropertyPanel(ctx), host)
+    const key = `${container.id}/children:${child.id}`
+    const g = host.querySelector<HTMLElement>(`.rule-group[data-rule-group-key="${key}"]`)!
+    expect(g).not.toBeNull()
+    expect(host.querySelector('.rule-group-page')).toBeNull()
+    g.querySelector<HTMLButtonElement>('.rule-group-head')!.click()
+    ctx.repaint()
+    host.querySelector<HTMLElement>(`.rule-group[data-rule-group-key="${key}"]`)!
+      .querySelector<HTMLButtonElement>('[data-rule-select]')!.click()
+    expect(store.nestedSelection).toEqual({ rootId: container.id, steps: [{ relation: 'children', id: child.id }] })
+    expect(host.querySelector<HTMLElement>(`.rule-group[data-rule-group-key="${key}"]`)!.classList.contains('is-active')).toBe(true)
+  })
+})
+
+describe('规则写回路径、撤销与锁定', () => {
+  it('元素分组内新增规则写回对应 options.rules 并可撤销，不影响其他元素', () => {
+    const { store, el, group, ctx } = mount({ propTab: 'rules' })
+    const second = store.addElement('text', { left: 30, top: 10, width: 40, height: 10, formatter: '{status}' })
+    store.selectOne(el.id)
+    ctx.repaint()
+    group(`${second.id}`)!.querySelector<HTMLButtonElement>('.rule-group-head')!.click()
+    group(`${second.id}`)!.querySelector<HTMLButtonElement>('.pd-rule-add')!.click()
+    expect(second.options.rules).toHaveLength(1)
+    expect(el.options.rules).toBeUndefined()
+    store.undo()
+    expect(store.elements.find(e => e.id === second.id)!.options.rules).toBeUndefined()
+    expect(group(`${el.id}`)!.querySelector('.pd-rule-add')).not.toBeNull()
+    expect(group(`${el.id}`)!.querySelector('[data-prop-key="ad-logic"]')).toBeNull()
+  })
+
+  it('表格整表、单元格与行子目标写回对应 rules 并可撤销', () => {
+    const { store, el, group, ctx } = makeTable([{
+      type: 'data', id: 'r0', height: 10,
+      cells: [
+        { id: 'c0', rowspan: 2, formatter: '{amount}' }, { id: 'c1', formatter: '{status}' },
+      ],
+    }, { type: 'data', id: 'r1', height: 10, cells: [{ id: 'c1m', merged: true }] }])
+    const key = `${el.id}`
+    group(key)!.querySelector<HTMLButtonElement>('.pd-rule-add')!.click()
+    expect(el.options.rules).toHaveLength(1)
+    store.undo()
+    expect(store.elements[0]!.options.rules).toBeUndefined()
+    // 为子目标先写入初始规则，再在面板中追加第二条，验证写回落点
+    const rows = store.elements[0]!.options.tableRows!
+    rows[0]!.cells[0]!.rules = [{ id: 'seed', when: 'true', set: { visible: false }, stopOnMatch: false }]
+    store.selectOne(el.id)
+    ctx.repaint()
+    const cellEditor = group(key)!.querySelector<HTMLElement>('[data-rule-sub-target="cell:0:0"] .pd-visual-rules')!
+    expect(cellEditor.dataset.ruleTargetKey).toBe('cell:0:0')
+    expect(cellEditor.querySelectorAll('.pd-rule-card')).toHaveLength(1)
+    cellEditor.querySelector<HTMLButtonElement>('.pd-rule-add')!.click()
+    expect(store.elements[0]!.options.tableRows?.[0]?.cells[0]?.rules).toHaveLength(2)
+    expect(store.elements[0]!.options.tableRows?.[1]?.cells[0]?.rules).toBeUndefined()
+    store.undo()
+    expect(store.elements[0]!.options.tableRows?.[0]?.cells[0]?.rules).toHaveLength(1)
+  })
+
+  it('表格行/单元格旧位置不再渲染规则编辑器', () => {
+    const { el, ctx } = makeTable([{
       type: 'data', id: 'r0', height: 10,
       cells: [{ id: 'c0', formatter: '{amount}' }, { id: 'c1', formatter: '{status}' }],
     }])
-    store.setTableSelection({ elementId: el.id, r1: 0, c1: 0, r2: 0, c2: 1 })
-    ctx.repaint()
-    expect(pane('rules').querySelector('[data-rule-target] .rule-target-code')?.textContent).toBe('tableRows[i].rules')
-    pane('rules').querySelector<HTMLButtonElement>('.pd-rule-add')!.click()
-    expect(el.options.tableRows?.[0]?.rules).toHaveLength(1)
-    store.undo()
-    expect(store.elements[0]!.options.tableRows?.[0]?.rules).toBeUndefined()
-
     const legacy = document.createElement('div')
     render(tableRowGroup(ctx as never, el), legacy)
     expect(legacy.querySelector('.pd-rule-add')).toBeNull()
     render(tableCellGroup(ctx as never, el), legacy)
     expect(legacy.querySelector('.pd-rule-add')).toBeNull()
   })
-})
 
-describe('规则页签不可写空态', () => {
-  function expectNoWritableControls(rulesPane: HTMLElement) {
-    expect(rulesPane.querySelector('[data-rule-empty]')).not.toBeNull()
-    expect(rulesPane.querySelector('[data-rule-target]')).toBeNull()
-    expect(rulesPane.querySelector('.pd-visual-rules')).toBeNull()
-    expect(rulesPane.querySelector('.pd-rule-add')).toBeNull()
-    expect(rulesPane.querySelector('.pd-rule-preset')).toBeNull()
-    expect(rulesPane.querySelectorAll('input,select,textarea,button').length).toBe(0)
-  }
-
-  it('多选元素为空态且不渲染可写控件', () => {
-    const { store, ctx, state } = mount({ propTab: 'rules' })
-    const second = store.addElement('text', { left: 30, top: 10, width: 20, height: 10 })
-    store.selectOne(store.elements[0]!.id)
-    store.selectOne(second.id, true)
-    ctx.repaint()
-    expect(state.propTab).toBe('rules')
-    expectNoWritableControls(document.querySelector('[data-pane="prop:rules"]')!)
-  })
-
-  it('跨行跨列多选单元格为空态', () => {
-    const { store, el, pane, ctx } = makeTable([
-      { type: 'data', id: 'r0', height: 10, cells: [{ id: 'a' }, { id: 'b' }] },
-      { type: 'data', id: 'r1', height: 10, cells: [{ id: 'c' }, { id: 'd' }] },
-    ])
-    store.setTableSelection({ elementId: el.id, r1: 0, c1: 0, r2: 1, c2: 1 })
-    ctx.repaint()
-    expectNoWritableControls(pane('rules'))
-  })
-
-  it('网格行选区为空态', () => {
-    const { store, el, pane, ctx } = makeTable([
-      { type: 'grid', id: 'g', height: 10, cells: [{ id: 'g0' }, { id: 'g1' }] },
-    ], [40, 40])
-    store.setTableSelection({ elementId: el.id, r1: 0, c1: 0, r2: 0, c2: 1 })
-    ctx.repaint()
-    expectNoWritableControls(pane('rules'))
-  })
-
-  it('作用域内锁定直接子元素：规则页签展示锁定原因且无可写控件、不写回', () => {
+  it('作用域内锁定直接子元素：分组展示锁定原因且控件禁用、不写回', () => {
     stubStorage()
     const store = new DesignerStore()
     const container = store.addElement('div', { left: 10, top: 10, width: 80, height: 40 })
@@ -303,9 +359,7 @@ describe('规则页签不可写空态', () => {
     render(renderPropertyPanel(ctx), host)
     const rulesPane = host.querySelector<HTMLElement>('[data-pane="prop:rules"]')!
     expect(rulesPane.querySelector('[data-locked-hint]')?.textContent).toContain('锁定')
-    expect(rulesPane.querySelector('[data-rule-content]')?.getAttribute('aria-disabled')).toBe('true')
-    expect(rulesPane.querySelector('.scope-child-locked')).not.toBeNull()
-    const controls = [...rulesPane.querySelectorAll('input,select,textarea,button')]
+    const controls = [...rulesPane.querySelectorAll('.rule-group-body input,.rule-group-body select,.rule-group-body textarea,.rule-group-body button')]
     expect(controls.length).toBeGreaterThan(0)
     for (const control of controls) {
       if (control instanceof HTMLButtonElement) expect(control.getAttribute('aria-disabled')).toBe('true')
@@ -316,16 +370,91 @@ describe('规则页签不可写空态', () => {
   })
 })
 
+describe('页面级规则分组', () => {
+  it('位于规则页签顶部、默认折叠，展开后可新增规则写回 templateData.rules 并可撤销', () => {
+    const { store, pane, ctx } = mount({ propTab: 'rules' })
+    ctx.host.designData = [{ amount: -50, status: 'OVERDUE', urgent: true }]
+    const first = pane('rules').querySelector<HTMLElement>('.rule-group')!
+    expect(first.classList.contains('rule-group-page')).toBe(true)
+    expect(first.classList.contains('is-open')).toBe(false)
+    expect(first.querySelector('.rule-group-name')!.textContent).toBe('页面规则')
+    expect(first.querySelector('.rule-group-head')!.getAttribute('aria-expanded')).toBe('false')
+    first.querySelector<HTMLButtonElement>('.rule-group-head')!.click()
+    const opened = pane('rules').querySelector<HTMLElement>('.rule-group-page')!
+    expect(opened.classList.contains('is-open')).toBe(true)
+    expect(opened.querySelector('.rule-target-code')!.textContent).toBe('rules')
+    expect(opened.querySelector('.pd-visual-rules')!.getAttribute('data-rule-scope')).toBe('page')
+    expect([...opened.querySelectorAll<HTMLOptionElement>('.pd-rule-preset option')].map(o => o.value))
+      .toEqual(['', 'pageBg', 'watermark'])
+    opened.querySelector<HTMLButtonElement>('.pd-rule-add')!.click()
+    ctx.repaint()
+    const afterAdd = pane('rules').querySelector<HTMLElement>('.rule-group-page')!
+    expect(store.templateData.rules).toHaveLength(1)
+    expect(store.templateData.rules![0]!.set).toEqual({ pageBackground: '#fef3c7' })
+    const targetValues = [...afterAdd.querySelectorAll<HTMLOptionElement>('.pd-rule-target option')].map(o => o.value)
+    expect(targetValues).toEqual(['pageBackground', 'watermark.color', 'watermark.text', 'watermark.visible', 'watermark.opacity'])
+    expect(targetValues).not.toContain('visible')
+    store.undo()
+    expect(store.templateData.rules).toBeUndefined()
+  })
+
+  it('点击页面规则卡片仅高亮规则，不改动画布选区', () => {
+    const { store, el, pane, ctx } = mount({ propTab: 'rules' })
+    store.updateTemplateData({
+      rules: [{ id: 'pr1', when: 'true', set: { 'watermark.text': '水印' }, stopOnMatch: false }],
+    })
+    ctx.repaint()
+    pane('rules').querySelector<HTMLButtonElement>('.rule-group-page .rule-group-head')!.click()
+    ctx.repaint()
+    const pageGroup = pane('rules').querySelector<HTMLElement>('.rule-group-page')!
+    expect(pageGroup.querySelector('.pd-rule-card.is-selected')).toBeNull()
+    pageGroup.querySelector<HTMLButtonElement>('[data-rule-select]')!.click()
+    expect([...store.selectedIds]).toEqual([el.id])
+    expect(store.tableSelection).toBeFalsy()
+    expect(ctx.state.selectedRule).toMatchObject({ groupKey: 'page', targetKey: 'page', index: 0, ruleId: 'pr1' })
+    expect(pane('rules').querySelector('.rule-group-page .pd-rule-card.is-selected')).not.toBeNull()
+  })
+
+  it('多页模板页面规则额外开放整页 visible 与隐藏整页预设，且只写回当前页', () => {
+    const { store, pane, ctx } = mount({ propTab: 'rules' })
+    ctx.host.designData = [{ amount: -50, status: 'OVERDUE', urgent: true }]
+    store.addPage()
+    ctx.repaint()
+    pane('rules').querySelector<HTMLButtonElement>('.rule-group-page .rule-group-head')!.click()
+    ctx.repaint()
+    const pageGroup = pane('rules').querySelector<HTMLElement>('.rule-group-page')!
+    expect(pageGroup.querySelector('.rule-target-code')!.textContent).toBe('pages[i].rules')
+    expect([...pageGroup.querySelectorAll<HTMLOptionElement>('.pd-rule-preset option')].map(o => o.value))
+      .toEqual(['', 'pageBg', 'watermark', 'hidePage'])
+    pageGroup.querySelector<HTMLButtonElement>('.pd-rule-add')!.click()
+    ctx.repaint()
+    const updated = pane('rules').querySelector<HTMLElement>('.rule-group-page')!
+    const values = [...updated.querySelectorAll<HTMLOptionElement>('.pd-rule-target option')].map(o => o.value)
+    expect(values[0]).toBe('visible')
+    expect(store.templateData.rules).toHaveLength(1)
+    expect(store.pages[0]!.rules).toBeUndefined()
+    // 页码条件在页面级仍可设置页面背景/水印（不套用元素分页后视觉白名单）
+    store.updateTemplateData({
+      rules: [{ id: 'pr-page', when: 'pageIndex === 1', set: { pageBackground: '#fef3c7' }, stopOnMatch: false }],
+    })
+    ctx.repaint()
+    const pageRule = pane('rules').querySelector<HTMLElement>('.rule-group-page')!
+    const pageValues = [...pageRule.querySelectorAll<HTMLOptionElement>('.pd-rule-target option')].map(o => o.value)
+    expect(pageValues).toContain('pageBackground')
+    expect(pageValues).toContain('watermark.visible')
+  })
+})
+
 describe('原属性位置与搜索保留', () => {
-  it('dynamic JSON、6 个 fx、printOn 与基础分组留在元素页签', () => {
-    const { pane, store, el } = mount({
+  it('dynamic JSON 与 fx 已隐藏，printOn 与基础分组留在元素页签', () => {
+    const { pane, el } = mount({
       options: { dynamic: { visible: 'urgent' }, repeatOnEveryPage: true, printOn: 'firstPage' },
     })
     const elementPane = pane('element')
-    expect(elementPane.querySelector<HTMLTextAreaElement>('[data-prop-key="ad-bindings"] textarea')?.value)
-      .toBe('{\n  "visible": "urgent"\n}')
+    expect(elementPane.querySelector('[data-prop-key="ad-bindings"]')).toBeNull()
     for (const key of ['color', 'backgroundColor', 'fontSize', 'fontWeight', 'opacity', 'borderRadius']) {
-      expect(elementPane.querySelector(`input[data-fx-input="${key}"]`)).not.toBeNull()
+      expect(elementPane.querySelector(`input[data-fx-input="${key}"]`)).toBeNull()
+      expect(elementPane.querySelector(`button[data-fx-prop="${key}"]`)).toBeNull()
     }
     expect(elementPane.querySelector('[data-prop-key="ad-print-on"]')).not.toBeNull()
     expect(elementPane.querySelector<HTMLSelectElement>('[data-prop-key="ad-print-on"] select')?.value).toBe('firstPage')
@@ -333,18 +462,14 @@ describe('原属性位置与搜索保留', () => {
       expect([...elementPane.querySelectorAll('.group-title')].some(n => n.textContent === title)).toBe(true)
     }
     expect(el.options.printOn).toBe('firstPage')
-    expect(store.elements).toHaveLength(1)
   })
 
   it('内容绑定按 BindingDescriptor：文本 1 个、流式列表 2 个独立入口', () => {
     const text = mount({ elementType: 'text' })
-    const textBindings = text.pane('element').querySelectorAll('.pd-expression-picker')
-    expect(textBindings).toHaveLength(1)
-
+    expect(text.pane('element').querySelectorAll('.pd-expression-picker')).toHaveLength(1)
     const flow = mount({ elementType: 'flowList', options: { dataSource: '{items}', formatter: '{items.name}' } })
-    const flowBindings = [...flow.pane('element').querySelectorAll('.pd-expression-picker input')]
-      .map(input => input.getAttribute('data-focus-key'))
-    expect(flowBindings).toEqual(['bind:options.dataSource', 'bind:options.formatter'])
+    expect([...flow.pane('element').querySelectorAll('.pd-expression-picker input')]
+      .map(input => input.getAttribute('data-focus-key'))).toEqual(['bind:options.dataSource', 'bind:options.formatter'])
   })
 
   it('页面页签保留纸张/边距/页眉页脚/水印等页面设置', () => {
@@ -356,12 +481,16 @@ describe('原属性位置与搜索保留', () => {
     expect(pagePane.querySelector('.pd-visual-rules')).toBeNull()
   })
 
-  it('属性搜索不再登记 ad-logic，ad-bindings 仍可命中', () => {
+  it('属性搜索不再登记 ad-logic 与 ad-bindings', () => {
     const all = searchProperties('')
     expect(all.itemKeys.has('ad-logic')).toBe(false)
-    expect(searchProperties('条件规则').itemKeys.has('ad-logic')).toBe(false)
-    expect(searchProperties('动态绑定').itemKeys.has('ad-bindings')).toBe(true)
-    expect(searchProperties('dynamic').itemKeys.has('ad-bindings')).toBe(true)
+    expect(all.itemKeys.has('ad-bindings')).toBe(false)
+    for (const word of ['条件规则', '场景', 'logic', 'rules', 'condition']) {
+      expect(searchProperties(word).itemKeys.has('ad-logic')).toBe(false)
+    }
+    for (const word of ['动态绑定', 'dynamic', '表达式', 'json', 'fx']) {
+      expect(searchProperties(word).itemKeys.has('ad-bindings')).toBe(false)
+    }
   })
 })
 
@@ -382,12 +511,10 @@ describe('真实 <print-designer> 默认落点与规则页签保持', () => {
     await frame()
     return { el, root: el.shadowRoot!, store: internal.store, internal }
   }
-  const tabsOf = (root: ShadowRoot) =>
-    [...root.querySelectorAll<HTMLButtonElement>('.prop-tabs .pd-tab')]
-  const tabByTitle = (root: ShadowRoot, title: string) =>
-    tabsOf(root).find(b => b.title === title)!
+  const tabsOf = (root: ShadowRoot) => [...root.querySelectorAll<HTMLButtonElement>('.prop-tabs .pd-tab')]
+  const tabByTitle = (root: ShadowRoot, title: string) => tabsOf(root).find(b => b.title === title)!
 
-  it('无选区默认页面、选中普通元素默认元素；主动切规则后清空/多选仍停规则', async () => {
+  it('无选区默认页面、选中普通元素默认元素；主动切规则后清空/多选仍停规则且显示全部分组', async () => {
     const { root, store } = await mountDesigner()
     expect(tabByTitle(root, '页面属性').getAttribute('aria-selected')).toBe('true')
 
@@ -399,26 +526,25 @@ describe('真实 <print-designer> 默认落点与规则页签保持', () => {
     tabByTitle(root, '规则引擎').click()
     await frame()
     expect(tabByTitle(root, '规则引擎').getAttribute('aria-selected')).toBe('true')
-    expect(root.querySelector('[data-pane="prop:rules"] [data-rule-target]')).not.toBeNull()
+    expect(root.querySelector('[data-pane="prop:rules"] .rule-group.is-active')).not.toBeNull()
 
-    // 清空选区：paintInternal 的无选区回落不得覆盖用户主动选择的规则页签
     store.resetSelection()
     store.emit(false)
     await frame()
     expect(tabByTitle(root, '规则引擎').getAttribute('aria-selected')).toBe('true')
-    expect(root.querySelector('[data-pane="prop:rules"] [data-rule-empty]')).not.toBeNull()
+    expect(root.querySelector('[data-pane="prop:rules"] [data-rule-groups]')).not.toBeNull()
+    expect(root.querySelector('[data-pane="prop:rules"] .rule-group.is-active')).toBeNull()
 
-    // 多选同样停留在规则空态
     const second = store.addElement('text', { left: 50, top: 10, width: 40, height: 10 })
     store.selectOne(first.id)
     store.selectOne(second.id, true)
     store.emit(false)
     await frame()
     expect(tabByTitle(root, '规则引擎').getAttribute('aria-selected')).toBe('true')
-    expect(root.querySelector('[data-pane="prop:rules"] [data-rule-empty]')).not.toBeNull()
+    expect(root.querySelectorAll('[data-pane="prop:rules"] .rule-group')).toHaveLength(3)
   })
 
-  it('真实设计器内切选区后规则页签不残留上一目标内容，折叠展开保留规则页签', async () => {
+  it('真实设计器内切选区后规则分组高亮同步且不残留旧写回，折叠展开保留规则页签', async () => {
     const { root, store, internal } = await mountDesigner()
     const first = store.addElement('text', { left: 10, top: 10, width: 40, height: 10, formatter: '{amount}' })
     const second = store.addElement('text', { left: 50, top: 10, width: 40, height: 10, formatter: '{status}' })
@@ -426,8 +552,7 @@ describe('真实 <print-designer> 默认落点与规则页签保持', () => {
     await frame()
     tabByTitle(root, '规则引擎').click()
     await frame()
-    const add = root.querySelector<HTMLButtonElement>('[data-pane="prop:rules"] .pd-rule-add')!
-    add.click()
+    root.querySelector<HTMLButtonElement>(`[data-pane="prop:rules"] .rule-group[data-rule-group-key="${first.id}"] .pd-rule-add`)!.click()
     await frame()
     expect(first.options.rules).toHaveLength(1)
     expect(second.options.rules).toBeUndefined()
@@ -435,7 +560,8 @@ describe('真实 <print-designer> 默认落点与规则页签保持', () => {
     store.selectOne(second.id)
     await frame()
     expect(tabByTitle(root, '规则引擎').getAttribute('aria-selected')).toBe('true')
-    expect(root.querySelector('[data-pane="prop:rules"] .pd-rule-card')).toBeNull()
+    expect(root.querySelector(`[data-pane="prop:rules"] .rule-group[data-rule-group-key="${second.id}"]`)!.classList.contains('is-active')).toBe(true)
+    expect(root.querySelector(`[data-pane="prop:rules"] .rule-group[data-rule-group-key="${first.id}"]`)!.classList.contains('is-open')).toBe(false)
     expect(second.options.rules).toBeUndefined()
 
     const st = internal.state
