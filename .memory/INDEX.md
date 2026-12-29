@@ -10,7 +10,7 @@
 ## 最近 7 天
 
 ### 2026-12-29 10:18 (workbuddy) 页面级关键元素显隐规则（Issue IL6DW0）
-- core 新增 `print/page-visibility.ts` 两阶段求值（物理页过滤/重排页码/保留表格切片与续页表头），设计器规则页签「页面规则」新增关键元素多选区块（and/or 缺失、示例与 JSON 预览、写入/撤销、不覆盖手工规则），contract 与 `validate_template.py` 补页面 schema/白名单；零可见页抛 `NO_PRINTABLE_PAGE`（服务端 422、客户端历史/协议同码、MCP 文案）；core 2209、canvas 1061、contract 205、mcp 111、client 35 与 Python 11 测试通过。
+- core 新增 `print/page-visibility.ts` 两阶段求值（物理页过滤/重排页码/保留表格切片与续页表头），设计器规则页签「页面规则」新增关键元素多选区块（and/or 缺失、示例与 JSON 预览、写入/撤销、不覆盖手工规则），contract 与 `validate_template.py` 补页面 schema/白名单；零可见页抛 `NO_PRINTABLE_PAGE`（服务端 422、客户端历史/协议同码、MCP 文案）；core 2209、canvas 1061、contract 205、mcp 111、client 35 与 Python 11 测试通过；Gitee Issue IL6DW0 已回复并关闭（评论 id 53430681）。
 
 ### 2026-12-28 17:35 (workbuddy) 规则页签顶部新增「页面规则」独立分组（页面级规则可视化配置）
 - 按用户选择在 `packages/canvas/src/shell/rules-tab.ts` 的 `renderRulesTab` 顶部插入 `renderPageRuleGroup`（`.rule-group-page`，默认折叠，整页作用域不渲染）；`rule-defaults.ts` 新增 `page` 作用域与页面目标 `pageBackground`、`watermark.color|text|visible|opacity`（多页模板额外开放整页 `visible`，与 `data-binder.ts` 的 `applyPagePatch` / `multi-template.ts` 的 `isPageTemplateVisible` 对齐），页面预设 `pageBg/watermark/hidePage`，写回 `store.updateTemplateData({ rules })`（多页仅写当前页 `pages[i].rules`）。
