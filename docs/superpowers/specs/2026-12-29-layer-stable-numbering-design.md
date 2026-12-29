@@ -68,7 +68,7 @@ export function ensureLayerNumbers(pages: TemplateData[]): void
 
 - `layerLabel()`（`packages/canvas/src/shell/panels.ts:258`）：自定义 `title` 优先；否则取 `layerTypeLabel(layer, ctx)`，若 `layer.options.layerNo` 为合法正整数，拼接 `tr(ctx, 'panels.layerNumbered', { name: typeLabel, n: layerNo })`。
 - 三语文案：`packages/core/src/i18n/messages/shell-zh.ts`、`shell-en.ts`、`shell-th.ts` 新增 `panels.layerNumbered`（中文「{name} {n}」，英文与泰文同构）。
-- 因 `scopePathLabel`（`panels.ts:307`）、`layerAiPrompt`（`panels.ts:320`）、`rules-tab.ts:92,196`、`scope-stage.ts:33,45`、`container-props.ts:54,79` 均复用 `layerLabel`，自动获得一致编号；`elementTypeLabel` / `layerTypeLabel` 单独调用处（纯类型名）保持原语义。
+- 统一显示入口 `layerLabel()` 供 `scopePathLabel`（`panels.ts:307`）、`layerAiPrompt`（`panels.ts:320`）、`rules-tab.ts:92,196`、`scope-stage.ts:33,45`、`container-props.ts:54,79` 复用。`scopePathLabel` 的容器节点（原 `elementDefinitions.k569/k570`）与 `tableLabelOf` 也改为走 `layerLabel`，使面包屑与图层面板编号一致；单元格位置仍用 `单元格(行,列)`。`elementTypeLabel` / `layerTypeLabel` 单独调用处（纯类型名，如提示文案）保持原语义。
 
 ### 5. 测试
 
