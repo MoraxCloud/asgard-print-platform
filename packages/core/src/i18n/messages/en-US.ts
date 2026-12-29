@@ -194,6 +194,7 @@ export const enUS: Partial<LocaleMessages> = {
   'service.printData.emptyArray': 'Batch print data must be a non-empty array of objects',
   'service.printData.tooMany': 'Batch printing supports at most {max} copies, got {count}',
   'service.printData.itemNotObject': 'Batch print data item {index} must be an object',
+  'service.noPrintablePage': 'No printable pages: required page key values are missing, so all pages are hidden',
   'service.printData.notObjectOrArray': 'printData must be an object or array',
 
   // canvas shell 英文（首版机翻草稿，未覆盖键默认中文回退）

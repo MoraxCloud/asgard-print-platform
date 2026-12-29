@@ -1,5 +1,6 @@
 export * from './units.js'
 export * from './errors.js'
+export * from './page-visibility.js'
 export * from './types.js'
 export * from './paper.js'
 export * from './pdf-spec.js'
