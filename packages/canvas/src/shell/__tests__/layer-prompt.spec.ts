@@ -109,6 +109,31 @@ async function flush(): Promise<void> {
 }
 
 describe('图层 AI 提示词复制', () => {
+  it('选中带编号的图层时提示词与面包屑使用相同编号，英文实例走英文译文', async () => {
+    const { setLocale } = await import('@worm-print-platform/core/i18n')
+    const store = new DesignerStore({
+      initialTemplate: { elements: [el('t1', 'text'), el('t2', 'text')] } as never,
+    })
+    store.templateData.name = '销售出库单'
+    store.selectOne('t2')
+    const { host } = mount(store)
+    host.querySelector<HTMLElement>('[data-test="copy-layer-prompt"]')!.click()
+    await flush()
+    expect(copied).toEqual(['模板名称：销售出库单\n图层 ID：t2\n图层名称：文本 2'])
+
+    setLocale('en')
+    try {
+      const enHost = mount(store).host
+      expect(Array.from(enHost.querySelectorAll('.layer-name')).map(n => n.textContent))
+        .toEqual(['Text 1', 'Text 2'])
+      enHost.querySelector<HTMLElement>('[data-test="copy-layer-prompt"]')!.click()
+      await flush()
+      expect(copied[1]).toContain('Layer name: Text 2')
+    } finally {
+      setLocale('zh')
+    }
+  })
+
   it('仅在选中行显示复制按钮，点击复制模板名称、图层 ID 与图层名', async () => {
     const store = makeStore('销售出库单')
     store.selectOne('div1')
@@ -199,7 +224,7 @@ describe('图层 AI 提示词复制', () => {
     expect(copied[0]).toContain('模板名称：销售出库单')
     expect(copied[0]).toContain('图层 ID：c01')
     expect(copied[0]).toContain('图层名称：单元格 (1,2)')
-    expect(copied[0]).toContain('图层路径：表格 › 单元格(1,2)')
+    expect(copied[0]).toContain('图层路径：表格 1 › 单元格(1,2)')
   })
 
   it('复制按钮的悬停提示走 data-tip，带出提示词内容且不残留原生 title', () => {

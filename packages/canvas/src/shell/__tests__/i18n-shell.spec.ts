@@ -92,7 +92,7 @@ describe('设计器 shell 文案国际化', () => {
 
   it('英文界面：图层名按元素类型取词，不冻结在模块加载时的语言', async () => {
     const root = await mountWithSelected('en-US', 'text')
-    expect([...root.querySelectorAll('.layer-name')].map(e => e.textContent?.trim())).toContain('Text')
+    expect([...root.querySelectorAll('.layer-name')].map(e => e.textContent?.trim())).toContain('Text 1')
   })
 
   it('英文界面：边框预设与单边选项按实例语言取词', async () => {

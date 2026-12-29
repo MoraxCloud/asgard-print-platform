@@ -66,7 +66,7 @@ describe('图层面板嵌套树', () => {
     const host = paint(makeCtx(makeStore()))
     const items = Array.from(host.querySelectorAll<HTMLElement>('.layer-item'))
     const labels = items.map(n => n.querySelector('.layer-name')?.textContent)
-    expect(labels).toEqual(['布局容器', '表格'])
+    expect(labels).toEqual(['布局容器 1', '表格 1'])
     expect(host.querySelectorAll('.layer-child').length).toBe(0)
   })
 
@@ -82,13 +82,35 @@ describe('图层面板嵌套树', () => {
     // 只展开 div：显示 cell，但 cell 仍折叠，cb 不出现
     const oneLevel = paint(makeCtx(makeStore(), [divKey]))
     expect(Array.from(oneLevel.querySelectorAll('.layer-name')).map(n => n.textContent))
-      .toEqual(['布局容器', '区块', '表格'])
+      .toEqual(['布局容器 1', '区块 1', '表格 1'])
     // 再展开 cell：显示 cb
     const cellKey = elementPathKey({ rootId: 'div1', steps: [{ relation: 'children', id: 'cell1' }] })
     const twoLevels = paint(makeCtx(makeStore(), [divKey, cellKey]))
     expect(Array.from(twoLevels.querySelectorAll('.layer-name')).map(n => n.textContent))
-      .toEqual(['布局容器', '区块', '复选框', '表格'])
+      .toEqual(['布局容器 1', '区块 1', '复选框 1', '表格 1'])
     expect(twoLevels.querySelectorAll('.layer-child').length).toBe(2)
+  })
+
+  it('同类未命名元素显示稳定编号，自定义 title 保持原名', () => {
+    const store = new DesignerStore({
+      initialTemplate: { elements: [el('t1', 'text'), el('t2', 'text'), el('t3', 'text', { title: '标题A' })] } as never,
+    })
+    const host = paint(makeCtx(store))
+    expect(Array.from(host.querySelectorAll('.layer-name')).map(n => n.textContent))
+      .toEqual(['文本 1', '文本 2', '标题A'])
+  })
+
+  it('嵌套子元素与表格单元格中间节点编号口径一致', () => {
+    const store = makeStore()
+    const divKey = elementPathKey({ rootId: 'div1', steps: [] })
+    const cellKey = elementPathKey({ rootId: 'div1', steps: [{ relation: 'children', id: 'cell1' }] })
+    const host = paint(makeCtx(store, [
+      divKey, cellKey,
+      elementPathKey({ rootId: 'table1', steps: [] }),
+      elementPathKey({ rootId: 'table1', steps: [{ relation: 'cell', row: 0, column: 1 }] }),
+    ]))
+    expect(Array.from(host.querySelectorAll('.layer-name')).map(n => n.textContent))
+      .toEqual(['布局容器 1', '区块 1', '复选框 1', '表格 1', '单元格 (1,2)', '文本 1'])
   })
 
   it('表格只展开有嵌套的单元格，显示「单元格 (行,列)」中间节点', () => {
