@@ -230,3 +230,22 @@ describe('issue #4 新增字段：首行缩进与图片缩放/锚点', () => {
     ])
   })
 })
+
+describe('表格插入行列分组搜索登记', () => {
+  it('table-structure 映射到 content 组，搜索插入行/插入列命中对应字段', () => {
+    expect(searchGroupOf('table-structure')).toBe('content')
+    const row = propertySearch('插入行')
+    expect(row.groups).toContain('content')
+    expect(row.keys.has('ct-table-insert-row')).toBe(true)
+    const col = propertySearch('插入列')
+    expect(col.groups).toContain('content')
+    expect(col.keys.has('ct-table-insert-col')).toBe(true)
+  })
+
+  it('面板搜索时分组与对应字段可见', () => {
+    const { host } = paint('table', '插入行')
+    expect(visibleGroups(host).some(g => g.includes('行与列'))).toBe(true)
+    expect(visibleItemKeys(host)).toContain('ct-table-insert-row')
+    expect(visibleItemKeys(host)).not.toContain('ct-table-insert-col')
+  })
+})

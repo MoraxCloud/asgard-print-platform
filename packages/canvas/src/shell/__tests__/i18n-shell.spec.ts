@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
-import { setLocale } from '@worm-print-platform/core/i18n'
+import { setLocale, translate } from '@worm-print-platform/core/i18n'
 import { definePrintDesigner, type PrintDesignerElement } from '../../index.js'
 import { customPropertyTabLabel } from '../../core/plugin.js'
 
@@ -233,6 +233,28 @@ describe('设计器 shell 文案国际化', () => {
     const { translate } = await import('@worm-print-platform/core/i18n')
     for (const locale of ['zh', 'en', 'th'] as const) {
       expect(translate(locale, 'panels.layerNumbered', { name: 'Text', n: 1 })).toBe('Text 1')
+    }
+  })
+})
+
+describe('表格属性面板「行与列」三语文案', () => {
+  const keys = [
+    'tableProps.rowColGroup', 'tableProps.insertRow', 'tableProps.insertCol',
+    'tableProps.insertRowFirstBefore', 'tableProps.insertRowFirstAfter', 'tableProps.insertRowLastAfter',
+    'tableProps.insertRowAbove', 'tableProps.insertRowBelow',
+    'tableProps.insertColFirstBefore', 'tableProps.insertColFirstAfter', 'tableProps.insertColLastAfter',
+    'tableProps.insertColLeft', 'tableProps.insertColRight',
+    'tableProps.insertUnavailable', 'table.insertUnavailable',
+  ]
+
+  it('中英泰三语键齐全且非空，英文与泰文不含中文', () => {
+    for (const locale of ['zh-CN', 'en-US', 'th-TH'] as const) {
+      for (const key of keys) {
+        const value = translate(locale, key)
+        expect(value, `${locale} 缺少 ${key}`).toBeTruthy()
+        expect(value).not.toBe(key)
+        if (locale !== 'zh-CN') expect(value, `${locale} ${key} 含中文`).not.toMatch(/[\u3400-\u9fff]/)
+      }
     }
   })
 })

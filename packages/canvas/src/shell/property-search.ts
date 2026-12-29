@@ -27,7 +27,7 @@ import type { ShellCtx } from './controls'
 const REGISTRY_GROUPS = new Set(PROPERTY_REGISTRY.map(g => g.group))
 
 /** Common 分组 key → 注册表分组 key（表格设置在 canvas 口径里挂在 content 组下） */
-const GROUP_ALIAS: Record<string, string> = { 'table-settings': 'content' }
+const GROUP_ALIAS: Record<string, string> = { 'table-settings': 'content', 'table-structure': 'content' }
 
 /** C 档默认隐藏字段声明：集中登记后各元素类型复用同一套门控与覆盖开关 */
 export interface DefaultHiddenField {

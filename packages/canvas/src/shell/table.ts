@@ -36,7 +36,7 @@ import JsBarcode from 'jsbarcode'
 import { browserCodeRenderer } from '@worm-print-platform/core/browser'
 import { PX_PER_MM } from '@worm-print-platform/core/designer'
 import type {
-  ElementOptions, TableCell, TableRow, TableRowType, TableSelection, RuntimeElement, TextFit,
+  ElementOptions, TableCell, TableInsertPosition, TableRow, TableRowType, TableSelection, RuntimeElement, TextFit,
 } from '@worm-print-platform/core/designer'
 import type { ElementPath } from '@worm-print-platform/core'
 import {
@@ -44,7 +44,7 @@ import {
   BARCODE_TEXT_FONT_SIZE_MODULES, DEFAULT_DEMO_DATA, barcodeAvailableBoxMm, barcodeQuietZoneModules, barcodeUnitsPerModule,
   canMergeReason, cellFitCapMm, cellFitWidthMm, cellImageBoxMm, clampResizedColumnWidth, cropStyleDeclarations, deleteCol, deleteRow,
   gridEditError, gridReplacesContent, previewGridRows, syncGridRows,
-  evaluateTemplate, findMainCell, insertCol, insertRow, layoutBarcodeSize, mergeCells, normalizeSelection,
+  evaluateTemplate, findMainCell, layoutBarcodeSize, mergeCells, normalizeSelection,
   resolveBarcodeDesignValue, resolveCellBorderCss, resolveCellTextFit, resolveDataSource,
   resolveShrinkMinFontSize, setRowTypeRange, splitCells, syncTableElementSize,
 } from '@worm-print-platform/core/designer'
@@ -56,6 +56,7 @@ import { SVG_NS_CONST, h } from '../core/h'
 import type { El } from '../core/h'
 import { cellLayoutRejectionReason } from './scope-reasons'
 import { nextMenuFocusIndex } from './menu-nav'
+import { applyTableInsert } from './table-actions'
 
 export interface TableFire { (action: string, arg?: unknown): void }
 
@@ -683,15 +684,6 @@ function openCellMenu(ctx: TableCtx, r: number, c: number, ev: MouseEvent) {
   document.addEventListener('mousedown', () => closeMenu(ctx.store, ctx.fire), { once: true })
 }
 
-/** 插入列前检查：新列复制相邻列宽，总列宽不得超过页面打印范围宽度 */
-function colWidthLimitError(colWidths: number[], index: number, maxW: number): string | null {
-  const totalW = colWidths.reduce((s, w) => s + w, 0) + (colWidths[index] ?? 0)
-  if (totalW > maxW) {
-    return trG( 'table.k460', { v0: Math.round(totalW * 10) / 10, v1: maxW })
-  }
-  return null
-}
-
 type MatrixAction =
   | 'insert-row-above' | 'insert-row-below' | 'delete-row'
   | 'insert-col-left' | 'insert-col-right' | 'delete-col'
@@ -728,27 +720,20 @@ function onMenuAction(ctx: TableCtx, name: MatrixAction, type?: TableRowType) {
   closeMenu(ctx.store, ctx.fire)
   const s = ctx.selection
   if (!s) return
+  const insertPosition = {
+    'insert-row-above': 'row-above',
+    'insert-row-below': 'row-below',
+    'insert-col-left': 'col-left',
+    'insert-col-right': 'col-right',
+  } as const
+  if (name in insertPosition) {
+    const pos: TableInsertPosition = insertPosition[name as keyof typeof insertPosition]
+    if (applyTableInsert(ctx, ctx.real, pos)) ctx.fire(`table-${name}`, { elementId: ctx.el.id })
+    return
+  }
   let run: ((rows: TableRow[], cols: number[]) => string | null) | null = null
   switch (name) {
-    case 'insert-row-above': run = rs => { insertRow(rs, s.r1, 'above'); return null }; break
-    case 'insert-row-below': run = rs => { insertRow(rs, s.r2, 'below'); return null }; break
     case 'delete-row': run = rs => deleteRow(rs, s.r1); break
-    case 'insert-col-left':
-      run = (rs, cw) => {
-        const err = colWidthLimitError(cw, s.c1, ctx.maxTableWidth)
-        if (err) return err
-        insertCol(rs, cw, s.c1, 'left')
-        return null
-      }
-      break
-    case 'insert-col-right':
-      run = (rs, cw) => {
-        const err = colWidthLimitError(cw, s.c2, ctx.maxTableWidth)
-        if (err) return err
-        insertCol(rs, cw, s.c2, 'right')
-        return null
-      }
-      break
     case 'delete-col': run = (rs, cw) => deleteCol(rs, cw, s.c1); break
     case 'merge': run = rs => { mergeCells(rs, s); return null }; break
     case 'split': run = rs => { splitCells(rs, s); return null }; break

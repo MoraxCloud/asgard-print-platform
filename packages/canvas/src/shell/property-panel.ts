@@ -47,7 +47,7 @@ import {
 } from './property-search'
 import { cropAnchorField } from './crop-anchor'
 import { group } from './prop-group'
-import { nestedTablePath, paginationGroup, tableCellGroup, tableDataSourceGroup, tableRowGroup, tableSettingsGroup } from './table-props'
+import { nestedTablePath, paginationGroup, tableCellGroup, tableDataSourceGroup, tableRowGroup, tableSettingsGroup, tableStructureGroup } from './table-props'
 import { containerChildrenGroup, isScopeDirectChild, lockedContainerChildrenPlaceholder, tableCellContainerGroups } from './container-props'
 import { watermarkSection } from './watermark'
 import { renderRulesTab } from './rules-tab'
@@ -855,6 +855,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
   }
   if (isTable) {
     // 作用域内嵌套表格只暴露列表数据源（行/列/单元格/分页等结构分组仍隐藏）
+    if (!scopePath) rows.push(tableStructureGroup(ctx, el))
     rows.push(scopePath ? tableDataSourceGroup(ctx, el) : tableSettingsGroup(ctx, el))
   }
   // 流式列表：列数与行高必须指定、跨列默认关、放不下只提示不写值（与 Vue 3 轨 FlowListGroup 逐项一致）

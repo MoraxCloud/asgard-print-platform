@@ -402,3 +402,52 @@ describe('单元格换行与断行口径', () => {
     expect(rule).not.toContain('break-all')
   })
 })
+
+describe('右键菜单四个插入动作复用 applyTableInsert', () => {
+  const insertCases: Array<{ index: number; event: string; axis: 'row' | 'col'; pos: number }> = [
+    { index: 3, event: 'table-insert-row-above', axis: 'row', pos: 0 },
+    { index: 4, event: 'table-insert-row-below', axis: 'row', pos: 1 },
+    { index: 7, event: 'table-insert-col-left', axis: 'col', pos: 0 },
+    { index: 8, event: 'table-insert-col-right', axis: 'col', pos: 2 },
+  ]
+
+  for (const c of insertCases) {
+    it(`${c.event} 插入结果与选区规则一致且仍触发原事件`, () => {
+      const store = makeStore()
+      store.templateData.margins = { top: 10, right: 0, bottom: 10, left: 0 }
+      const menu: TableMenuState = { visible: false, x: 0, y: 0 }
+      const id = store.elements[0]!.id
+      store.selectOne(id)
+      const host = openMenu(store, menu, id, 0, 0)
+      const items = Array.from(host.querySelector('.table-ctx-menu')!.children) as HTMLElement[]
+      items[c.index]!.dispatchEvent(mouse('click', { bubbles: true }))
+      const rows = store.elements[0]!.options.tableRows as TableRow[]
+      if (c.axis === 'row') {
+        expect(rows).toHaveLength(4)
+        expect(rows[c.pos]!.cells.every(cell => !cell.formatter)).toBe(true)
+        expect(store.elements[0]!.options.tableColWidths).toEqual([50, 50, 50])
+      } else {
+        expect(rows).toHaveLength(3)
+        expect(rows[0]!.cells).toHaveLength(4)
+        expect(store.elements[0]!.options.tableColWidths).toHaveLength(4)
+      }
+      expect(store.tableSelection).toBeNull()
+      expect(store.selectedIds.has(id)).toBe(true)
+    })
+  }
+
+  it('右键插入仍触发 table-insert-* 通知事件', () => {
+    const store = makeStore()
+    const fired: string[] = []
+    const fire = (a: string) => fired.push(a)
+    const menu: TableMenuState = { visible: false, x: 0, y: 0 }
+    paint(store, fire, menu)
+    const host0 = paint(store, fire, menu)
+    host0.querySelectorAll('td')[0]!.dispatchEvent(
+      mouse('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }))
+    const host = paint(store, fire, menu)
+    const items = Array.from(host.querySelector('.table-ctx-menu')!.children) as HTMLElement[]
+    items[3]!.dispatchEvent(mouse('click', { bubbles: true }))
+    expect(fired).toContain('table-insert-row-above')
+  })
+})

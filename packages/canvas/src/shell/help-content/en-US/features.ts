@@ -85,6 +85,7 @@ export default {
 <h3>Table Operations</h3>
 <ul>
   <li>Right-click a cell to open the table menu (the table is auto-selected); insert/delete rows and columns, merge/split cells, change row type</li>
+  <li><strong>Rows and columns in the table properties panel</strong>: with a table selected, insert before/after the first row, after the last row, and before/after the first column, after the last column without right-clicking; with a cell selected, you can also insert above/below the selected row and left/right of the selected column</li>
   <li>Drag-select multiple cells to merge; right-click any member cell to split</li>
   <li>Supports cell merge/split</li>
   <li>Border presets: all / outside / inside / none</li>

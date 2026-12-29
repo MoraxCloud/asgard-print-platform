@@ -300,3 +300,21 @@ describe('循环预览单表格选区与写回', () => {
     expect(tables()[0]!.querySelector('[data-element-path-key]')).not.toBeNull()
   })
 })
+
+describe('嵌套表格「行与列」分组', () => {
+  it('选中嵌套表格时分组可见，点击后原位写回并保持嵌套表格路径选中', () => {
+    const { store } = makeStore({ paginationMode: 'dynamic' })
+    store.setNestedSelection(TABLE_PATH)
+    const ctx = ctxOf(store)
+    const host = paintPanel(ctx)
+    expect(titles(host)).toContain('行与列')
+    const btn = [...host.querySelectorAll<HTMLElement>('[data-table-insert]')]
+      .find(b => b.dataset.tableInsert === 'row-last-after')!
+    expect(btn).toBeTruthy()
+    btn.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    const nested = store.resolvePath(TABLE_PATH)!.element
+    expect(nested.options.tableRows).toHaveLength(3)
+    expect(store.tableSelection).toBeNull()
+    expect(elementPathKey(store.nestedSelection!)).toBe(elementPathKey(TABLE_PATH))
+  })
+})

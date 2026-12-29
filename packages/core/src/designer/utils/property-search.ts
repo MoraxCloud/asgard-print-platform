@@ -212,6 +212,8 @@ export const PROPERTY_REGISTRY: PropertyGroupDef[] = [
       { key: 'ct-table-source', keywords: ['数据源', '列表字段'] },
       { key: 'ct-table-font', keywords: ['默认字号', '默认颜色', '默认内边距'] },
       { key: 'ct-table-cols', keywords: ['列宽', '表格列'] },
+      { key: 'ct-table-insert-row', keywords: ['插入行', '增加行', '添加行', '首行', 'insert row'] },
+      { key: 'ct-table-insert-col', keywords: ['插入列', '增加列', '添加列', '首列', 'insert column'] },
     ],
   },
   {

@@ -4,11 +4,10 @@
 // 矩阵/边框/合并等操作一律走 @worm-print-platform/core/designer 纯函数，
 // 历史与重绘统一经 store.updateElement 收口（Vue 3 轨 侧靠 Vue 响应式，这里必须显式 emit）。
 import { tr, trG } from './controls.js'
-import { collectNestedElements, normalizeDataSourceValue, resolveDivPaginationMode } from '@worm-print-platform/core'
-import type { ElementPath } from '@worm-print-platform/core'
+import { normalizeDataSourceValue, resolveDivPaginationMode } from '@worm-print-platform/core'
 import type {
   BorderPreset, ElementOptions, RuntimeElement, TableCell, TableCellBorder,
-  TableCellType, TextAlign, TextFit, TableRow, TableRowType,
+  TableCellType, TableInsertPosition, TextAlign, TextFit, TableRow, TableRowType,
 } from '@worm-print-platform/core/designer'
 import {
   gridEditError, gridReplacesContent, gridHints, gridSettings, resizeGridRows, syncGridRows,
@@ -25,6 +24,8 @@ import {
 import { h } from '../core/h'
 import type { El } from '../core/h'
 import type { DesignerStore } from '../core/store'
+import { applyTableInsert, commitTableOptions, nestedTablePath } from './table-actions'
+export { commitTableOptions, nestedTablePath } from './table-actions'
 import { colorTrigger, divider, fieldHelp, plainSelect, radioGroup, resetButton, stepper } from './controls'
 import type { ShellCtx } from './controls'
 import { renderFontSelect } from './font-select'
@@ -74,30 +75,6 @@ function selectRowPlain(label: string, value: string, options: { value: string; 
 }
 
 const hint = (text: string): El => h('p', { class: 'pd-hint', text })
-
-/** 从选区或对象身份反查嵌套表格 ElementPath；顶层表格返回 null */
-export function nestedTablePath(store: DesignerStore, el: RuntimeElement): ElementPath | null {
-  const sel = store.nestedSelection
-  if (sel && sel.steps.length > 0) {
-    const steps = [...sel.steps]
-    while (steps.length > 0 && steps[steps.length - 1]!.relation === 'cell') steps.pop()
-    const path: ElementPath = { rootId: sel.rootId, steps }
-    if (steps.length > 0 && store.resolvePath(path)?.element === el) return path
-  }
-  const found = collectNestedElements({ elements: store.elements as RuntimeElement[] })
-    .find(item => item.element === el)
-  return found?.path ?? null
-}
-
-/** 表格属性写回：嵌套表格经 ElementPath 原位写回并记历史，顶层表格保持 updateElement */
-export function commitTableOptions(
-  ctx: ShellCtx, el: RuntimeElement, patch: Partial<ElementOptions>, record = true,
-): boolean {
-  const s = ctx.store
-  const path = nestedTablePath(s, el)
-  if (!path) { s.updateElement(el.id, patch, record); return false }
-  return s.updateElementAtPath(path, patch, record, true)
-}
 
 /** 嵌套表格处于原子场景时的 i18n 提示（固定/非顶层容器，或普通非网格表格关闭分页） */
 function nestedTableAtomicHint(ctx: ShellCtx, el: RuntimeElement): El | '' {
@@ -352,6 +329,49 @@ export function tableDataSourceGroup(ctx: ShellCtx, el: RuntimeElement): El {
 }
 
 /** 表格设置：列表数据源、表格级默认样式、逐列列宽 */
+/** 插入位置按钮文案键：与 planTableInsert 的 10 个位置语义一一对应 */
+const INSERT_POSITION_KEYS: Record<TableInsertPosition, string> = {
+  'row-first-before': 'tableProps.insertRowFirstBefore',
+  'row-first-after': 'tableProps.insertRowFirstAfter',
+  'row-last-after': 'tableProps.insertRowLastAfter',
+  'row-above': 'tableProps.insertRowAbove',
+  'row-below': 'tableProps.insertRowBelow',
+  'col-first-before': 'tableProps.insertColFirstBefore',
+  'col-first-after': 'tableProps.insertColFirstAfter',
+  'col-last-after': 'tableProps.insertColLastAfter',
+  'col-left': 'tableProps.insertColLeft',
+  'col-right': 'tableProps.insertColRight',
+}
+
+/** 行与列：无需右键菜单即可插入首行/末行与首列/末列，有本表单元格选区时追加相对位置 */
+export function tableStructureGroup(ctx: ShellCtx, el: RuntimeElement): El {
+  const unavailable = !(el.options.tableRows ?? []).length || !(el.options.tableColWidths ?? []).length
+  const relative = ctx.store.tableSelection?.elementId === el.id
+  const insertBtn = (position: TableInsertPosition): El => h('button', {
+    class: 'pd-button small',
+    type: 'button',
+    ...(unavailable ? { disabled: true, title: tr(ctx, 'tableProps.insertUnavailable') } : {}),
+    dataset: { tableInsert: position },
+    onClick: () => applyTableInsert(ctx, el, position),
+    text: tr(ctx, INSERT_POSITION_KEYS[position]),
+  })
+  const insertField = (
+    labelKey: string, itemKey: string, absolute: TableInsertPosition[], relativePositions: TableInsertPosition[],
+  ): El => gateItem(ctx, itemKey, h('div', { class: 'pd-field' }, [
+    h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: tr(ctx, labelKey) })]),
+    h('div', { class: 'pd-button-group' }, absolute.map(insertBtn)),
+    ...(relative ? [h('div', { class: 'pd-button-group' }, relativePositions.map(insertBtn))] : []),
+  ]))
+  return group(ctx, 'table-structure', tr(ctx, 'tableProps.rowColGroup'), 'Grid', [
+    pdForm([
+      insertField('tableProps.insertRow', 'ct-table-insert-row',
+        ['row-first-before', 'row-first-after', 'row-last-after'], ['row-above', 'row-below']),
+      insertField('tableProps.insertCol', 'ct-table-insert-col',
+        ['col-first-before', 'col-first-after', 'col-last-after'], ['col-left', 'col-right']),
+    ]),
+  ])
+}
+
 export function tableSettingsGroup(ctx: ShellCtx, el: RuntimeElement): El {
   const s = ctx.store
   const o = el.options

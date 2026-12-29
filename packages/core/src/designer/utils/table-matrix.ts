@@ -6,6 +6,7 @@ import type {
   TableRow, TableRowType, TableCell, TableCellBorder, TableCellBorders, TableCellType, ElementOptions,
 } from '../types.js'
 import type { BorderSpecDisplay } from './element-border-edit.js'
+import { gridEditError, gridReplacesContent } from './table-grid.js'
 
 export interface CellRect { r1: number; c1: number; r2: number; c2: number }
 
@@ -207,6 +208,64 @@ function copyCellStyle(src: TableCell, dst: TableCell): void {
   dst.borders = src.borders ? deepClone(src.borders) : undefined
   dst.padding = src.padding
   dst.wordWrap = src.wordWrap
+}
+
+/** 表格属性面板与右键菜单共用的插入位置语义 */
+export type TableInsertPosition =
+  | 'row-first-before' | 'row-first-after' | 'row-last-after' | 'row-above' | 'row-below'
+  | 'col-first-before' | 'col-first-after' | 'col-last-after' | 'col-left' | 'col-right'
+
+export type TableInsertPlan =
+  | { ok: true; tableRows: TableRow[]; tableColWidths: number[]; replacesGridContent: boolean }
+  | { ok: false; error: string }
+
+/**
+ * 插入行列的纯函数试算：在深拷贝上映射位置、校验列宽上限与网格规则，
+ * 返回写回用的矩阵与替换确认标志；失败返回拒绝原因，入参始终不变。
+ */
+export function planTableInsert(
+  options: ElementOptions,
+  position: TableInsertPosition,
+  selection: CellRect | null,
+  maxTableWidth: number,
+): TableInsertPlan {
+  const srcRows = options.tableRows
+  const srcCols = options.tableColWidths
+  if (!srcRows?.length || !srcCols?.length) {
+    return { ok: false, error: tr('table.insertUnavailable') }
+  }
+  const rows = deepClone(srcRows)
+  const cols = deepClone(srcCols)
+  const isRow = position.startsWith('row-')
+  const isRelative = position === 'row-above' || position === 'row-below'
+    || position === 'col-left' || position === 'col-right'
+  let index: number
+  if (isRelative) {
+    if (!selection
+      || selection.r1 < 0 || selection.r1 > selection.r2 || selection.r2 >= rows.length
+      || selection.c1 < 0 || selection.c1 > selection.c2 || selection.c2 >= cols.length) {
+      return { ok: false, error: tr('table.k462') }
+    }
+    index = isRow
+      ? (position === 'row-above' ? selection.r1 : selection.r2)
+      : (position === 'col-left' ? selection.c1 : selection.c2)
+  } else {
+    index = position === 'row-last-after' ? rows.length - 1
+      : position === 'col-last-after' ? cols.length - 1 : 0
+  }
+  if (isRow) {
+    insertRow(rows, index, position === 'row-first-before' || position === 'row-above' ? 'above' : 'below')
+  } else {
+    const totalWidth = cols.reduce((s, w) => s + w, 0) + (cols[index] ?? 0)
+    if (totalWidth > maxTableWidth) {
+      return { ok: false, error: tr('table.k460', { v0: Math.round(totalWidth * 10) / 10, v1: maxTableWidth }) }
+    }
+    insertCol(rows, cols, index, position === 'col-first-before' || position === 'col-left' ? 'left' : 'right')
+  }
+  const draft = { ...options, tableRows: rows, tableColWidths: cols }
+  const error = gridEditError(draft)
+  if (error) return { ok: false, error }
+  return { ok: true, tableRows: rows, tableColWidths: cols, replacesGridContent: gridReplacesContent(draft) }
 }
 
 /** 插入行。index 为参照行，position 决定插在其上方或下方 */
