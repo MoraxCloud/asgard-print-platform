@@ -13,6 +13,10 @@ import { designRowContext, renderVisualRulesEditor } from './dynamic-editor'
 import type { EditorOptions } from './dynamic-editor'
 import { applyLockedControls, lockedHint } from './locked-controls'
 import { layerLabel, layerTypeLabel, scopePathLabel } from './panels'
+import {
+  buildPageKeyElementsRule, PAGE_KEY_ELEMENTS_RULE_ID, pageKeyElementFields,
+  pageKeyElementsPreview, parsePageKeyElementsRule, type PageKeyElementsMode, type RuleField,
+} from './rule-defaults'
 import { commitTableOptions } from './table-props'
 
 export interface RuleSubTarget {
@@ -328,6 +332,180 @@ function renderEditor(ctx: ShellCtx, group: RuleElementGroup, sub: RuleSubTarget
   })
 }
 
+function pageKeyElementsText(ctx: ShellCtx, key: string): string {
+  return tr(ctx, `dynamicEditor.pageKey.${key}`)
+}
+
+function keyElementFieldLabel(field: RuleField): string {
+  return field.label && field.label !== field.key ? `${field.label} (${field.key})` : field.key
+}
+
+/** 页面关键元素草稿：首次进入或切页时按当前页已有规则初始化 */
+function pageKeyElementsDraft(ctx: ShellCtx) {
+  const pageIndex = ctx.store.activePageIndex
+  const current = ctx.state.pageKeyElements
+  if (current && current.pageIndex === pageIndex) return current
+  const parsed = parsePageKeyElementsRule(ctx.store.templateData.rules)
+  const draft = {
+    pageIndex,
+    fields: parsed?.fields ?? [],
+    mode: parsed?.mode ?? ('all-missing' as PageKeyElementsMode),
+  }
+  ctx.state.pageKeyElements = draft
+  return draft
+}
+
+/** 页面规则分组内的「关键元素缺失隐藏页面」可视化配置区块 */
+function renderPageKeyElements(ctx: ShellCtx): El {
+  const s = ctx.store
+  const draft = pageKeyElementsDraft(ctx)
+  const candidates = pageKeyElementFields(s.templateData, ctx.host.designData?.[0], ctx.host.fields)
+  const candidateMap = new Map(candidates.map(field => [field.key, field]))
+  for (const key of draft.fields) {
+    if (!candidateMap.has(key)) candidateMap.set(key, { key, kind: 'unknown' })
+  }
+  const allCandidates = [...candidateMap.values()]
+  const selected = new Set(draft.fields)
+  const ordered = allCandidates.filter(field => selected.has(field.key)).map(field => field.key)
+  const ruleName = pageKeyElementsText(ctx, 'ruleName')
+  const previewRule = ordered.length
+    ? buildPageKeyElementsRule(ordered, draft.mode, ruleName)
+    : null
+  const preview = pageKeyElementsPreview(ordered, draft.mode, ctx.host.designData?.[0])
+  const previewText: Record<typeof preview, string> = {
+    noFields: pageKeyElementsText(ctx, 'noFields'),
+    noSample: pageKeyElementsText(ctx, 'noSample'),
+    hidden: pageKeyElementsText(ctx, 'hidden'),
+    kept: pageKeyElementsText(ctx, 'kept'),
+  }
+  const previewClass = preview === 'hidden' ? ' matched' : preview === 'kept' ? ' missed' : ''
+  const toggleField = (key: string, checked: boolean) => {
+    draft.fields = checked
+      ? [...new Set([...draft.fields, key])]
+      : draft.fields.filter(item => item !== key)
+    ctx.repaint()
+  }
+  const writeRule = () => {
+    if (!previewRule) return
+    const rules = s.templateData.rules ?? []
+    const index = rules.findIndex(rule => rule.id === PAGE_KEY_ELEMENTS_RULE_ID)
+    const next = index >= 0
+      ? rules.map((rule, i) => i === index ? previewRule : rule)
+      : [...rules, previewRule]
+    s.updateTemplateData({ rules: next })
+  }
+  const undo = () => {
+    ctx.state.pageKeyElements = null
+    s.undo()
+  }
+  const rows: El[] = [
+    h('div', { class: 'pd-rule-line' }, [
+      h('span', { class: 'pd-label', text: pageKeyElementsText(ctx, 'title') }),
+      h('span', {
+        class: `pd-rule-state pd-page-key-state${previewClass}`,
+        dataset: { pageKeyState: preview },
+        role: 'status',
+        text: previewText[preview],
+      }),
+    ]),
+  ]
+  if (s.pages.length > 1) {
+    rows.push(h('div', { class: 'pd-rule-line' }, [
+      h('span', { class: 'pd-label', text: pageKeyElementsText(ctx, 'page') }),
+      h('select', {
+        class: 'pd-select pd-page-key-page',
+        'aria-label': pageKeyElementsText(ctx, 'page'),
+        onChange: (ev: Event) => {
+          const index = Number((ev.currentTarget as HTMLSelectElement).value)
+          if (!Number.isInteger(index) || index === s.activePageIndex) return
+          ctx.state.pageKeyElements = null
+          s.switchPage(index)
+          ctx.repaint()
+        },
+      }, s.pages.map((page, index) => h('option', {
+        value: String(index),
+        selected: index === s.activePageIndex,
+        text: page.name || tr(ctx, 'panels.k162', { v0: index + 1 }),
+      }))),
+    ]))
+  }
+  rows.push(h('div', { class: 'pd-rule-line' }, [
+    h('span', { class: 'pd-label', text: pageKeyElementsText(ctx, 'fields') }),
+  ]))
+  rows.push(allCandidates.length
+    ? h('div', {
+        class: 'pd-key-elements-list',
+        role: 'group',
+        'aria-label': pageKeyElementsText(ctx, 'fields'),
+      }, allCandidates.map(field => h('label', {
+        class: 'pd-checkbox',
+        title: field.sample !== undefined ? `${field.key} · ${String(field.sample)}` : field.key,
+      }, [
+        h('input', {
+          type: 'checkbox',
+          class: 'pd-key-element-check',
+          value: field.key,
+          checked: selected.has(field.key),
+          onChange: (ev: Event) => toggleField(field.key, (ev.currentTarget as HTMLInputElement).checked),
+        }),
+        h('span', { text: keyElementFieldLabel(field) }),
+      ])))
+    : h('p', { class: 'pd-hint', text: pageKeyElementsText(ctx, 'noCandidates') }))
+  rows.push(h('div', { class: 'pd-rule-line' }, [
+    h('span', { class: 'pd-label', text: pageKeyElementsText(ctx, 'mode') }),
+    h('select', {
+      class: 'pd-select pd-page-key-mode',
+      'aria-label': pageKeyElementsText(ctx, 'mode'),
+      onChange: (ev: Event) => {
+        draft.mode = (ev.currentTarget as HTMLSelectElement).value === 'any-missing'
+          ? 'any-missing'
+          : 'all-missing'
+        ctx.repaint()
+      },
+    }, [
+      h('option', {
+        value: 'all-missing', selected: draft.mode === 'all-missing',
+        text: pageKeyElementsText(ctx, 'modeAll'),
+      }),
+      h('option', {
+        value: 'any-missing', selected: draft.mode === 'any-missing',
+        text: pageKeyElementsText(ctx, 'modeAny'),
+      }),
+    ]),
+  ]))
+  if (previewRule) {
+    rows.push(h('div', { class: 'pd-rule-line' }, [
+      h('span', { class: 'pd-label', text: pageKeyElementsText(ctx, 'json') }),
+    ]))
+    rows.push(h('pre', {
+      class: 'pd-key-elements-json',
+      dataset: { pageKeyJson: '' },
+      'aria-label': pageKeyElementsText(ctx, 'json'),
+      text: JSON.stringify(previewRule, null, 2),
+    }))
+  }
+  rows.push(h('div', { class: 'pd-rule-line' }, [
+    h('button', {
+      type: 'button',
+      class: 'pd-button primary small pd-page-key-write',
+      disabled: !previewRule,
+      text: pageKeyElementsText(ctx, 'write'),
+      onClick: writeRule,
+    }),
+    h('button', {
+      type: 'button',
+      class: 'pd-button small pd-page-key-undo',
+      disabled: !s.canUndo,
+      text: pageKeyElementsText(ctx, 'undo'),
+      onClick: undo,
+    }),
+  ]))
+  return h('div', {
+    class: 'pd-rule-card pd-page-key-elements',
+    dataset: { pageKeyElements: '' },
+  }, rows)
+}
+
 /** 页面级规则分组：整页层级顶部独立折叠面板，写回当前页 templateData.rules（多页模板按当前页写回） */
 function renderPageRuleGroup(ctx: ShellCtx): El {
   const t = ctx.store.templateData
@@ -380,6 +558,7 @@ function renderPageRuleGroup(ctx: ShellCtx): El {
     class: 'rule-group-body', id: 'pd-rule-group-page', dataset: { ruleGroupBody: key },
   }, [
     ruleSummary(ctx, name, type, pathLabel, code),
+    renderPageKeyElements(ctx),
     renderVisualRulesEditor(ctx, {
       ...editor,
       selectedRuleIndex: selectedRuleIndex(ctx, key, 'page', rules, null),

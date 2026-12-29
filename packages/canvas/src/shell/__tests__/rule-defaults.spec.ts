@@ -10,7 +10,9 @@ import { renderVisualRulesEditor } from '../dynamic-editor'
 import { renderPropertyPanel } from '../property-panel'
 import type { ShellCtx } from '../controls'
 import {
-  defaultAction, parseComparison, ruleFields, rulePresets, targetsFor, type RuleContext,
+  buildPageKeyElementsRule, defaultAction, pageKeyElementFields, pageKeyElementsPreview,
+  parseComparison, parsePageKeyElementsRule, ruleFields, rulePresets, targetsFor,
+  type RuleContext,
 } from '../rule-defaults'
 
 const data = { order: { code: '001', amount: -30 }, approved: true, status: 'PAID' }
@@ -174,5 +176,96 @@ describe('逻辑引擎场景与默认值', () => {
     expect(custom).toBeDefined()
     expect(custom!.set.visible).not.toBe(false)
     expect(custom!.set).toEqual({ visible: true })
+  })
+
+  it('页面作用域单页同样开放整页 visible 与隐藏整页预设', () => {
+    expect(targetsFor('page').map(t => t.value)).toEqual([
+      'visible', 'pageBackground', 'watermark.color', 'watermark.text', 'watermark.visible', 'watermark.opacity',
+    ])
+    expect(targetsFor('page', { multiPage: true }).map(t => t.value)).toEqual([
+      'visible', 'pageBackground', 'watermark.color', 'watermark.text', 'watermark.visible', 'watermark.opacity',
+    ])
+    const presets = rulePresets({ scope: 'page', designData: data }, ruleFields({ scope: 'page', designData: data }))
+    expect(presets.map(p => p.key)).toContain('hidePage')
+    expect(presets.find(p => p.key === 'hidePage')!.set).toEqual({ visible: false })
+  })
+
+  it('页面关键元素候选：提取三区/嵌套/表格纯 {path} 绑定，过滤系统字段与原型链，合并示例与宿主字段', () => {
+    const template = {
+      elements: [
+        { id: 'a', type: 'text', options: { formatter: '{prescNo}' } },
+        { id: 'b', type: 'text', options: { formatter: '总计：{ignored}' } },
+        {
+          id: 'div', type: 'div', options: {
+            children: [{ id: 'c', type: 'text', options: { formatter: '{inner.value}' } }],
+          },
+        },
+        {
+          id: 'tbl', type: 'table', options: {
+            dataSource: '{items}',
+            tableRows: [{ cells: [
+              { formatter: '{patient.name}' },
+              { formatter: '{__proto__.x}' },
+              { formatter: '{items[0].name}' },
+            ] }],
+          },
+        },
+        { id: 'img', type: 'image', options: { src: '{logo}' } },
+        { id: 'chk', type: 'checkboxLabel', options: { checked: '{approved}' } },
+        { id: 'bad', type: 'text', options: { formatter: '{constructor.name}' } },
+      ],
+      header: { elements: [{ id: 'hd', options: { formatter: '{pageIndex}' } }] },
+      footer: { elements: [{ id: 'ft', options: { formatter: '{printDate}' } }] },
+    }
+    const fields = pageKeyElementFields(
+      template,
+      { prescNo: 'P-1', amount: 12, order: { code: '001' } },
+      [{ fieldKey: 'weight', fieldType: 'number', fieldLabel: '重量', sortOrder: 1 }],
+    )
+    expect(fields.map(f => f.key)).toEqual([
+      'prescNo', 'inner.value', 'items', 'patient.name', 'logo', 'approved',
+      'amount', 'order.code', 'weight',
+    ])
+    expect(fields.find(f => f.key === 'prescNo')).toMatchObject({ kind: 'string', sample: 'P-1' })
+    expect(fields.find(f => f.key === 'weight')).toMatchObject({ label: '重量', kind: 'number' })
+  })
+
+  it('页面关键元素规则生成/解析与组合语义预览', () => {
+    const all = buildPageKeyElementsRule(['prescNo', 'patientName'], 'all-missing')
+    expect(all).toEqual({
+      id: 'page-key-elements',
+      enabled: true,
+      when: {
+        logic: 'and',
+        conditions: [
+          { field: 'prescNo', op: 'empty' },
+          { field: 'patientName', op: 'empty' },
+        ],
+      },
+      set: { visible: false },
+      stopOnMatch: false,
+    })
+    const any = buildPageKeyElementsRule(['prescNo', 'patientName'], 'any-missing', '关键元素缺失隐藏页面')
+    expect(any.when).toEqual({
+      logic: 'or',
+      conditions: [
+        { field: 'prescNo', op: 'empty' },
+        { field: 'patientName', op: 'empty' },
+      ],
+    })
+    expect(any.name).toBe('关键元素缺失隐藏页面')
+
+    expect(parsePageKeyElementsRule([{ when: 'true', set: { pageBackground: '#fff' } }, all]))
+      .toEqual({ fields: ['prescNo', 'patientName'], mode: 'all-missing' })
+    expect(parsePageKeyElementsRule([any])).toEqual({ fields: ['prescNo', 'patientName'], mode: 'any-missing' })
+    expect(parsePageKeyElementsRule([{ id: 'page-key-elements', when: { field: 'prescNo', op: 'notEmpty' }, set: { visible: false } }]))
+      .toBeUndefined()
+
+    expect(pageKeyElementsPreview([], 'all-missing', { prescNo: '' })).toBe('noFields')
+    expect(pageKeyElementsPreview(['prescNo'], 'all-missing', undefined)).toBe('noSample')
+    expect(pageKeyElementsPreview(['prescNo', 'patientName'], 'all-missing', { prescNo: '', patientName: '' })).toBe('hidden')
+    expect(pageKeyElementsPreview(['prescNo', 'patientName'], 'all-missing', { prescNo: 'P1', patientName: '' })).toBe('kept')
+    expect(pageKeyElementsPreview(['prescNo', 'patientName'], 'any-missing', { prescNo: 'P1', patientName: '' })).toBe('hidden')
+    expect(pageKeyElementsPreview(['prescNo', 'patientName'], 'any-missing', { prescNo: 'P1', patientName: '张三' })).toBe('kept')
   })
 })

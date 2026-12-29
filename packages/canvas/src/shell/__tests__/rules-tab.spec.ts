@@ -385,15 +385,14 @@ describe('页面级规则分组', () => {
     expect(opened.querySelector('.rule-target-code')!.textContent).toBe('rules')
     expect(opened.querySelector('.pd-visual-rules')!.getAttribute('data-rule-scope')).toBe('page')
     expect([...opened.querySelectorAll<HTMLOptionElement>('.pd-rule-preset option')].map(o => o.value))
-      .toEqual(['', 'pageBg', 'watermark'])
+      .toEqual(['', 'pageBg', 'watermark', 'hidePage'])
     opened.querySelector<HTMLButtonElement>('.pd-rule-add')!.click()
     ctx.repaint()
     const afterAdd = pane('rules').querySelector<HTMLElement>('.rule-group-page')!
     expect(store.templateData.rules).toHaveLength(1)
     expect(store.templateData.rules![0]!.set).toEqual({ pageBackground: '#fef3c7' })
     const targetValues = [...afterAdd.querySelectorAll<HTMLOptionElement>('.pd-rule-target option')].map(o => o.value)
-    expect(targetValues).toEqual(['pageBackground', 'watermark.color', 'watermark.text', 'watermark.visible', 'watermark.opacity'])
-    expect(targetValues).not.toContain('visible')
+    expect(targetValues).toEqual(['visible', 'pageBackground', 'watermark.color', 'watermark.text', 'watermark.visible', 'watermark.opacity'])
     store.undo()
     expect(store.templateData.rules).toBeUndefined()
   })
@@ -442,6 +441,122 @@ describe('页面级规则分组', () => {
     const pageValues = [...pageRule.querySelectorAll<HTMLOptionElement>('.pd-rule-target option')].map(o => o.value)
     expect(pageValues).toContain('pageBackground')
     expect(pageValues).toContain('watermark.visible')
+  })
+
+  it('关键元素区块：多选字段、组合模式与示例预览实时更新，写入不覆盖手工规则且可撤销', () => {
+    const { store, pane, ctx } = mount({ propTab: 'rules' })
+    ctx.host.designData = [{ amount: -50, prescNo: '', patientName: '' }]
+    store.updateTemplateData({
+      rules: [{ id: 'manual', when: 'true', set: { pageBackground: '#fef3c7' } }],
+    })
+    ctx.repaint()
+    pane('rules').querySelector<HTMLButtonElement>('.rule-group-page .rule-group-head')!.click()
+    ctx.repaint()
+    const section = () => pane('rules').querySelector<HTMLElement>('.rule-group-page [data-page-key-elements]')!
+    expect(section().querySelector('[data-page-key-state]')!.getAttribute('data-page-key-state')).toBe('noFields')
+    expect(section().querySelector<HTMLButtonElement>('.pd-page-key-write')!.disabled).toBe(true)
+    expect([...section().querySelectorAll<HTMLInputElement>('.pd-key-element-check')].map(c => c.value))
+      .toEqual(expect.arrayContaining(['amount', 'prescNo', 'patientName']))
+
+    const toggle = (key: string) => {
+      const input = section().querySelector<HTMLInputElement>(`.pd-key-element-check[value="${key}"]`)!
+      input.checked = !input.checked
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+      ctx.repaint()
+    }
+    toggle('amount')
+    toggle('prescNo')
+    expect(section().querySelector('[data-page-key-state]')!.getAttribute('data-page-key-state')).toBe('kept')
+    expect(section().querySelector('[data-page-key-json]')!.textContent).toContain('"logic": "and"')
+
+    const mode = section().querySelector<HTMLSelectElement>('.pd-page-key-mode')!
+    mode.value = 'any-missing'
+    mode.dispatchEvent(new Event('change', { bubbles: true }))
+    ctx.repaint()
+    expect(section().querySelector('[data-page-key-state]')!.getAttribute('data-page-key-state')).toBe('hidden')
+    expect(section().querySelector('[data-page-key-json]')!.textContent).toContain('"logic": "or"')
+
+    const write = section().querySelector<HTMLButtonElement>('.pd-page-key-write')!
+    expect(write.disabled).toBe(false)
+    write.click()
+    ctx.repaint()
+    expect(store.templateData.rules).toHaveLength(2)
+    expect(store.templateData.rules![0]).toEqual({ id: 'manual', when: 'true', set: { pageBackground: '#fef3c7' } })
+    expect(store.templateData.rules![1]).toMatchObject({
+      id: 'page-key-elements',
+      name: '关键元素缺失隐藏页面',
+      enabled: true,
+      when: {
+        logic: 'or',
+        conditions: [
+          { field: 'amount', op: 'empty' },
+          { field: 'prescNo', op: 'empty' },
+        ],
+      },
+      set: { visible: false },
+      stopOnMatch: false,
+    })
+    expect(store.templateData.rules![1]!.set).toEqual({ visible: false })
+
+    // 再次写入仅替换同 id 规则，不重复也不覆盖手工规则
+    section().querySelector<HTMLSelectElement>('.pd-page-key-mode')!.value = 'all-missing'
+    section().querySelector<HTMLSelectElement>('.pd-page-key-mode')!.dispatchEvent(new Event('change', { bubbles: true }))
+    ctx.repaint()
+    section().querySelector<HTMLButtonElement>('.pd-page-key-write')!.click()
+    ctx.repaint()
+    expect(store.templateData.rules).toHaveLength(2)
+    expect(store.templateData.rules![0]!.id).toBe('manual')
+    expect(store.templateData.rules![1]!.when).toMatchObject({ logic: 'and' })
+    // 写第二次后的撤销回到第一次写入；再撤销回到手工规则
+    section().querySelector<HTMLButtonElement>('.pd-page-key-undo')!.click()
+    ctx.repaint()
+    expect(store.templateData.rules).toHaveLength(2)
+    expect(store.templateData.rules![1]!.when).toMatchObject({ logic: 'or' })
+    section().querySelector<HTMLButtonElement>('.pd-page-key-undo')!.click()
+    ctx.repaint()
+    expect(store.templateData.rules).toEqual([{ id: 'manual', when: 'true', set: { pageBackground: '#fef3c7' } }])
+  })
+
+  it('多页模板关键元素区块面板可选页面，只写当前页规则，切页按各自页面规则回填草稿', () => {
+    const { store, pane, ctx } = mount({ propTab: 'rules' })
+    ctx.host.designData = [{ amount: -50 }]
+    store.addPage()
+    ctx.repaint()
+    pane('rules').querySelector<HTMLButtonElement>('.rule-group-page .rule-group-head')!.click()
+    ctx.repaint()
+    const section = () => pane('rules').querySelector<HTMLElement>('.rule-group-page [data-page-key-elements]')!
+    const pageSelect = section().querySelector<HTMLSelectElement>('.pd-page-key-page')!
+    expect([...pageSelect.options].map(o => o.value)).toEqual(['0', '1'])
+    expect(store.activePageIndex).toBe(1)
+
+    pageSelect.value = '0'
+    pageSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    ctx.repaint()
+    expect(store.activePageIndex).toBe(0)
+    const input = section().querySelector<HTMLInputElement>('.pd-key-element-check[value="amount"]')!
+    input.checked = true
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    ctx.repaint()
+    section().querySelector<HTMLButtonElement>('.pd-page-key-write')!.click()
+    ctx.repaint()
+    expect(store.pages[0]!.rules).toHaveLength(1)
+    expect(store.pages[0]!.rules![0]).toMatchObject({ id: 'page-key-elements', set: { visible: false } })
+    expect(store.pages[1]!.rules).toBeUndefined()
+
+    // 切到第 2 页：草稿清空，不显示第 1 页的已有勾选
+    let select = section().querySelector<HTMLSelectElement>('.pd-page-key-page')!
+    select.value = '1'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    ctx.repaint()
+    expect(store.activePageIndex).toBe(1)
+    expect(section().querySelector<HTMLInputElement>('.pd-key-element-check[value="amount"]')!.checked).toBe(false)
+    // 切回第 1 页：按当前页已有规则回填字段与判定模式
+    select = section().querySelector<HTMLSelectElement>('.pd-page-key-page')!
+    select.value = '0'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    ctx.repaint()
+    expect(section().querySelector<HTMLInputElement>('.pd-key-element-check[value="amount"]')!.checked).toBe(true)
+    expect(section().querySelector<HTMLSelectElement>('.pd-page-key-mode')!.value).toBe('all-missing')
   })
 })
 

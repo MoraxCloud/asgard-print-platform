@@ -1,6 +1,7 @@
-import { CELL_DYNAMIC_KEYS, ROW_DYNAMIC_KEYS } from '@worm-print-platform/core'
+import { CELL_DYNAMIC_KEYS, ROW_DYNAMIC_KEYS, compilePath } from '@worm-print-platform/core'
 import {
-  type DynamicRule, type PrintBusinessField, type RuleConditionLeaf, type RuleConditionOperator,
+  evaluateRuleCondition, type DynamicRule, type PrintBusinessField, type RuleCondition,
+  type RuleConditionLeaf, type RuleConditionOperator,
 } from '@worm-print-platform/core/designer'
 
 export type RuleScope = 'text' | 'code' | 'image' | 'checkbox' | 'general' | 'table' | 'row' | 'cell' | 'mediaCell' | 'page'
@@ -51,9 +52,10 @@ const PAGE_TARGET_KEYS = new Set([
   'pageBackground', 'watermark.color', 'watermark.text', 'watermark.visible', 'watermark.opacity',
 ])
 
-export function targetsFor(scope: RuleScope, opts?: { multiPage?: boolean }) {
+export function targetsFor(scope: RuleScope, _opts?: { multiPage?: boolean }) {
   if (scope === 'page') {
-    const allowed = opts?.multiPage ? new Set(['visible', ...PAGE_TARGET_KEYS]) : PAGE_TARGET_KEYS
+    // 单页与多页模板同一套页面目标：visible 支持整页显隐
+    const allowed = new Set(['visible', ...PAGE_TARGET_KEYS])
     return targets.filter(({ value: key }) => allowed.has(key))
   }
   return targets.filter(({ value: key }) => {
@@ -223,4 +225,143 @@ export function rulePresets(context: RuleContext, fields: RuleField[]): RulePres
   }
   presets.push({ key: 'custom', when: conditionFor(first), set: emphasis })
   return presets
+}
+
+export const PAGE_KEY_ELEMENTS_RULE_ID = 'page-key-elements'
+export type PageKeyElementsMode = 'all-missing' | 'any-missing'
+export interface PageKeyElementsRuleConfig {
+  fields: string[]
+  mode: PageKeyElementsMode
+}
+export type PageKeyElementsPreview = 'noFields' | 'noSample' | 'hidden' | 'kept'
+
+const PAGE_SYSTEM_FIELDS = new Set(['pageIndex', 'totalPages', 'printDate', 'printTime'])
+const KEY_ELEMENT_BINDING_KEYS = ['formatter', 'src', 'checked', 'dataSource'] as const
+
+export interface PageKeyElementTemplate {
+  elements?: readonly unknown[]
+  header?: { elements?: readonly unknown[] }
+  footer?: { elements?: readonly unknown[] }
+}
+
+/** 仅接受完整的纯 `{path}` 绑定（不含表达式组合、原型链、系统字段与数值下标）。 */
+export function keyElementBindingPath(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const trimmed = raw.trim()
+  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return undefined
+  const inner = trimmed.slice(1, -1).trim()
+  if (!inner || inner.includes('{') || inner.includes('}')) return undefined
+  const compiled = compilePath(inner)
+  if (!compiled.pure || compiled.hasIndex || !compiled.segments.length) return undefined
+  const first = compiled.segments[0]
+  if (!first || first.kind !== 'key') return undefined
+  if (first.key.startsWith('$') || PAGE_SYSTEM_FIELDS.has(first.key)) return undefined
+  if (!validField(compiled.canonical)) return undefined
+  return compiled.canonical
+}
+
+/**
+ * 当前页面关键元素候选：从三区/嵌套容器/表格单元格的纯 {path} 绑定提取，
+ * 再合并示例数据与宿主声明字段；候选顺序稳定（绑定顺序在前）。
+ */
+export function pageKeyElementFields(
+  template: PageKeyElementTemplate,
+  designData?: Record<string, unknown>,
+  declared: readonly PrintBusinessField[] = [],
+): RuleField[] {
+  const fields = new Map<string, RuleField>()
+  const addBinding = (raw: unknown) => {
+    const path = keyElementBindingPath(raw)
+    if (path && !fields.has(path)) fields.set(path, { key: path, kind: 'unknown' })
+  }
+  const walkElement = (raw: unknown) => {
+    if (!raw || typeof raw !== 'object') return
+    const el = raw as { options?: Record<string, unknown> }
+    const opts = el.options
+    if (!opts || typeof opts !== 'object') return
+    for (const key of KEY_ELEMENT_BINDING_KEYS) addBinding(opts[key])
+    const children = Array.isArray(opts.children) ? opts.children : []
+    children.forEach(walkElement)
+    const rows = Array.isArray(opts.tableRows) ? opts.tableRows : []
+    for (const row of rows) {
+      const cells = row && typeof row === 'object' && Array.isArray((row as { cells?: unknown[] }).cells)
+        ? (row as { cells: unknown[] }).cells
+        : []
+      for (const rawCell of cells) {
+        if (!rawCell || typeof rawCell !== 'object') continue
+        const cell = rawCell as Record<string, unknown>
+        for (const key of KEY_ELEMENT_BINDING_KEYS) addBinding(cell[key])
+        const cellChildren = Array.isArray(cell.children) ? cell.children : []
+        cellChildren.forEach(walkElement)
+      }
+    }
+  }
+  const roots = [
+    ...(template.elements ?? []),
+    ...(template.header?.elements ?? []),
+    ...(template.footer?.elements ?? []),
+  ]
+  roots.forEach(walkElement)
+  for (const field of ruleFields({ scope: 'page', designData }, declared)) {
+    const existing = fields.get(field.key)
+    fields.set(field.key, existing
+      ? { ...field, label: field.label ?? existing.label }
+      : field)
+  }
+  return [...fields.values()]
+}
+
+export function buildPageKeyElementsRule(
+  fieldKeys: readonly string[],
+  mode: PageKeyElementsMode,
+  name?: string,
+): DynamicRule {
+  return {
+    id: PAGE_KEY_ELEMENTS_RULE_ID,
+    ...(name ? { name } : {}),
+    enabled: true,
+    when: {
+      logic: mode === 'any-missing' ? 'or' : 'and',
+      conditions: [...new Set(fieldKeys)].map(field => ({ field, op: 'empty' as const })),
+    },
+    set: { visible: false },
+    stopOnMatch: false,
+  }
+}
+
+export function parsePageKeyElementsRule(
+  rules: readonly DynamicRule[] | undefined,
+): PageKeyElementsRuleConfig | undefined {
+  const rule = rules?.find(item => item && item.id === PAGE_KEY_ELEMENTS_RULE_ID)
+  if (!rule) return undefined
+  const fields: string[] = []
+  let mode: PageKeyElementsMode = 'all-missing'
+  const collect = (cond: RuleCondition): boolean => {
+    if (typeof cond === 'string' || !cond || typeof cond !== 'object') return false
+    if ('logic' in cond) {
+      if (cond.not) return false
+      if (cond.logic === 'or') mode = 'any-missing'
+      return cond.conditions.length > 0 && cond.conditions.every(collect)
+    }
+    if (cond.op !== 'empty' || !validField(cond.field)) return false
+    if (!fields.includes(cond.field)) fields.push(cond.field)
+    return true
+  }
+  if (!collect(rule.when) || !fields.length) return undefined
+  return { fields, mode }
+}
+
+export function pageKeyElementsPreview(
+  fieldKeys: readonly string[],
+  mode: PageKeyElementsMode,
+  designData?: Record<string, unknown>,
+): PageKeyElementsPreview {
+  if (!fieldKeys.length) return 'noFields'
+  if (!designData || typeof designData !== 'object' || !Object.keys(designData).length) return 'noSample'
+  try {
+    const rule = buildPageKeyElementsRule(fieldKeys, mode)
+    return evaluateRuleCondition(rule.when, designData) ? 'hidden' : 'kept'
+  } catch {
+    return 'kept'
+  }
 }

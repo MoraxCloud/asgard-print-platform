@@ -56,12 +56,21 @@ export interface ShellState {
   ruleGroupToggles?: Map<string, boolean>
   /** 画布选区变化后的下一次绘制滚动到对应规则分组 */
   revealRuleGroup?: string | null
+  /** 页面规则「关键元素」草稿：按 pageIndex 初始化，点击写入才落模板 rules */
+  pageKeyElements?: PageKeyElementsDraft | null
   /** 容器循环预览下标（元素 id → 记录下标）；缺省 0，属性台与画布共用 */
   containerPreviewIndex?: Map<string, number>
   /** 作用域编辑态的短暂操作提示（约 2s 自动清除） */
   scopeNotice?: string | null
   /** 提示条内联动作（如非首次添加内容后的「编辑内容」） */
   scopeNoticeAction?: ScopeNoticeAction | null
+}
+
+/** 页面规则「关键元素」草稿（仅 UI 状态，不落模板数据）。 */
+export interface PageKeyElementsDraft {
+  pageIndex: number
+  fields: string[]
+  mode: 'all-missing' | 'any-missing'
 }
 
 /** 规则页签中被选中的规则定位信息（仅 UI 状态，不落模板数据）。 */

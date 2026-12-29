@@ -1484,3 +1484,34 @@ textarea.pd-input,
   border-color: var(--pd-accent);
   box-shadow: inset 0 0 0 var(--pd-space-hairline) var(--pd-accent);
 }
+
+/* 页面规则「关键元素」配置区块：多选字段与规则 JSON 预览 */
+.pd-key-elements-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pd-space-4);
+  min-width: 0;
+}
+.pd-key-elements-list .pd-checkbox {
+  max-width: 100%;
+}
+.pd-key-elements-list .pd-checkbox span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pd-key-elements-json {
+  margin: 0;
+  padding: var(--pd-space-8);
+  border: var(--pd-border-width) solid var(--pd-border-soft);
+  border-radius: var(--pd-radius-sm);
+  background: var(--pd-field-bg);
+  color: var(--pd-text-regular);
+  font-family: monospace;
+  font-size: var(--pd-font-size-hint);
+  line-height: var(--pd-line-height-hint);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 160px;
+  overflow: auto;
+}
