@@ -12,6 +12,7 @@ import {
   millimetersToMicrometers,
   paperViewportPx,
   prepareDocument,
+  PrintFailure,
   renderPdf,
 } from '@worm-print-platform/core'
 import { loadExecutorBundle } from '@worm-print-platform/core/node'
@@ -298,7 +299,13 @@ export class PrintEngine {
       logger.info('打印完成', { jobId })
       return { jobId }
     } catch (err) {
-      const code = err instanceof ProtocolFailure ? err.code : 'PRINT_FAILED'
+      const code = err instanceof ProtocolFailure
+        ? err.code
+        : err instanceof PrintFailure && err.code === 'NO_PRINTABLE_PAGE'
+          ? 'NO_PRINTABLE_PAGE'
+          : err && typeof err === 'object' && (err as { code?: unknown }).code === 'NO_PRINTABLE_PAGE'
+            ? 'NO_PRINTABLE_PAGE'
+            : 'PRINT_FAILED'
       const message = err instanceof Error ? err.message : '打印失败'
       const record: JobRecord = {
         jobId,
@@ -317,7 +324,7 @@ export class PrintEngine {
       }
       history.append(record)
       this.emitSettled(record)
-      throw err instanceof ProtocolFailure ? err : new ProtocolFailure('PRINT_FAILED', message)
+      throw err instanceof ProtocolFailure ? err : new ProtocolFailure(code, message)
     } finally {
       if (pdfPath && !keepPdf) {
         try {

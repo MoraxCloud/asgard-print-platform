@@ -30,6 +30,7 @@
 - **字体在出图前会被内联**：服务先用 `fetch` 把模板 `fonts[].files[].url` 的字体字节抓下来，改写成 `data:` URL 再交给 Chromium（单文件上限 32 MB、单请求超时 5s、按 URL 做进程内缓存）。因此字体站**不必**允许跨源加载，但必须能被服务端自身访问到；抓取失败时保留原 URL 并打印 `[render] 字体无法内联，保留原 URL：…` 告警，此时才会退化成「跨源 @font-face + 系统字体兜底」。
 - **仍需注意的历史约束**：若关掉内联（或内联失败）而模板直接引用 http(s) 字体，容器加载模板 HTML 时的 origin 为 `null`，字体站点/CDN 必须返回 `Access-Control-Allow-Origin`（如 `*`），否则字体静默回退系统字体、出图与设计稿不一致。宿主静态站可在 nginx 加 `add_header Access-Control-Allow-Origin "*" always;`，OSS/CDN 同理开启跨域规则。
 - `printData`：业务数据，传对象渲染单份；传非空对象数组时按数组长度批量渲染，各份数据不同、份间自动分页，合并为同一个 PDF（最多 500 份）。空数组、超过上限或数组项不是对象时返回 `400 INVALID_REQUEST`。
+- 页面级规则命中且没有任何可输出的页面（全部页面被隐藏或 `visible:false`）时不生成 PDF，返回 `422 { "code": "NO_PRINTABLE_PAGE", "message": "..." }`（文案随服务语言）；批量中个别记录无可见页会跳过该份，全部记录均无可见页才返回该错误。
 - 限制：请求体上限 10MB，单请求 30s 超时。
 
 ## 本地开发

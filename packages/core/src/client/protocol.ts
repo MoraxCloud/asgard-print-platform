@@ -13,6 +13,7 @@ export type ServerErrorCode =
   | 'PRINTER_OFFLINE'
   | 'BUSY'
   | 'RENDER_TIMEOUT'
+  | 'NO_PRINTABLE_PAGE'
   | 'PRINT_FAILED'
   | 'SESSION_NOT_FOUND'
   | 'SESSION_DISCONNECTED'

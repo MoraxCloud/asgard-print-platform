@@ -38,7 +38,7 @@ describe('isRenderTimeoutCode', () => {
   })
 
   it('其他错误码不算超时', () => {
-    for (const code of ['RENDER_FAILED', 'PAGE_OUT_OF_RANGE', 'PDF_FAILED', '', 'render_timeout', undefined, null, 0]) {
+    for (const code of ['RENDER_FAILED', 'PAGE_OUT_OF_RANGE', 'NO_PRINTABLE_PAGE', 'PDF_FAILED', '', 'render_timeout', undefined, null, 0]) {
       expect(isRenderTimeoutCode(code)).toBe(false)
     }
   })

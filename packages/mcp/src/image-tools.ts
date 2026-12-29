@@ -63,6 +63,8 @@ function imageBridgeError(err: unknown): string {
       return `page 超出范围：${message}`
     case 'RENDER_TIMEOUT':
       return '渲染超时：模板可能过于复杂，请精简后重试。'
+    case 'NO_PRINTABLE_PAGE':
+      return `没有可打印的页面：${message}。请检查页面关键元素规则与传入的 printData 后重试。`
     case 'RENDER_FAILED':
       return `渲染失败：${message}`
     default:

@@ -8,6 +8,7 @@ import { MAX_BATCH_COPIES } from '@worm-print-platform/core'
 import { normalizeLocale, setLocale, t } from '@worm-print-platform/core/i18n'
 import type { RenderRequest, PrintTemplateData as TemplateData } from '@worm-print-platform/core'
 import { loadLocalePack } from './locale-pack.js'
+import { mapRenderError } from './http-errors.js'
 
 // 渲染服务的诊断语言：默认中文，可用 WORM_PRINT_LOCALE 覆盖；
 // WORM_PRINT_LOCALE_FILE 指定扁平键 JSON（绝对路径或相对进程 cwd），加载失败只告警、不阻塞启动。
@@ -105,8 +106,8 @@ app.post('/render/pdf', authMiddleware, async (req, res) => {
     if (timedOut) return
     clearTimeout(timer)
     console.error('Render failed:', error)
-    const message = error instanceof Error ? error.message : 'Unknown error'
-    res.status(500).json({ code: 'RENDER_FAILED', message })
+    const mapped = mapRenderError(error)
+    res.status(mapped.status).json(mapped.body)
   }
 })
 

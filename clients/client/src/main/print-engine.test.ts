@@ -238,6 +238,26 @@ describe('PrintEngine 打印前探活', () => {
     expect(records[0]?.probe?.status).toBe('unknown')
   })
 
+  it('页面规则全隐藏抛出的 NO_PRINTABLE_PAGE 转为协议错误并写入失败记录', async () => {
+    const { engine, records } = createEngine({ keep: false, dir: join(workDir, 'pdf') })
+    const page = {
+      paperSize: 'A4', orientation: 'portrait',
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
+      header: { height: 0, elements: [] }, footer: { height: 0, elements: [] }, elements: [],
+      visible: false,
+    }
+    await expect(engine.submit({ templateJson: page, print: { copies: 1 } })).rejects.toMatchObject({
+      code: 'NO_PRINTABLE_PAGE',
+      message: expect.stringContaining('没有可打印的页面'),
+    })
+    expect(records[0]).toMatchObject({
+      outcome: 'failed',
+      errorCode: 'NO_PRINTABLE_PAGE',
+      printerName: '测试打印机',
+    })
+    expect(printHtmlDocument).not.toHaveBeenCalled()
+  })
+
   it('resolve 抛 PRINTER_NOT_FOUND 时仍写失败记录且使用请求打印机名', async () => {
     const { engine, records } = createEngine(
       { keep: false, dir: join(workDir, 'pdf') },

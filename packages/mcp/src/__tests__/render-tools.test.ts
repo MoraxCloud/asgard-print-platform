@@ -144,6 +144,15 @@ describe('print_preview_template 错误映射', () => {
     expect(textOf(r)).toContain('渲染超时')
   })
 
+  it('NO_PRINTABLE_PAGE 映射为可行动文案', async () => {
+    const err = new Error('没有可打印的页面：页面关键元素值缺失，全部页面均被隐藏')
+    ;(err as Error & { code?: string }).code = 'NO_PRINTABLE_PAGE'
+    const r = await call(stubBridge({}, err), { templateJson: validTemplate })
+    expect(r.isError).toBe(true)
+    expect(textOf(r)).toContain('没有可打印的页面')
+    expect(textOf(r)).toContain('页面关键元素')
+  })
+
   it('未知错误原样透传 message', async () => {
     const r = await call(stubBridge({}, new Error('boom')), { templateJson: validTemplate })
     expect(textOf(r)).toContain('boom')
