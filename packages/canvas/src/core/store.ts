@@ -143,7 +143,6 @@ export function toRuntimePool(data: TemplateData): TemplateData {
       ...mk(data.footer?.elements ?? [], 'footer'),
     ],
   }
-  ensureLayerNumbers([rt])
   return rt
 }
 
@@ -175,7 +174,9 @@ function resolveInitialPages(initial?: TemplateData | MultiPageTemplateData): Te
   const list = Array.isArray((initial as MultiPageTemplateData).pages)
     ? (initial as MultiPageTemplateData).pages as TemplateData[]
     : [initial as TemplateData]
-  return list.length ? list.map(withDefaultName) : [withDefaultName(createDefaultTemplate(), 0)]
+  const pages = list.length ? list.map(withDefaultName) : [withDefaultName(createDefaultTemplate(), 0)]
+  ensureLayerNumbers(pages)
+  return pages
 }
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v))
