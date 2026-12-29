@@ -144,6 +144,104 @@ const dynamicRuleSchema = z.object({
   stopOnMatch: z.boolean().optional(),
 })
 
+/** 页面级规则允许写入的目标属性：与 data-binder 的 applyPagePatch / 页面可见性求值对齐 */
+export const PAGE_RULE_TARGET_KEYS = [
+  'visible',
+  'pageBackground',
+  'watermark.color',
+  'watermark.text',
+  'watermark.visible',
+  'watermark.opacity',
+] as const
+export type PageRuleTargetKey = (typeof PAGE_RULE_TARGET_KEYS)[number]
+const PAGE_RULE_TARGET_KEY_SET = new Set<string>(PAGE_RULE_TARGET_KEYS)
+
+function validatePageTargetLiteral(key: string, value: unknown): string | null {
+  if (key === 'visible' || key === 'watermark.visible') {
+    return typeof value === 'boolean' ? null : `属性类型错误：${key} 需要 boolean`
+  }
+  if (key === 'watermark.opacity') {
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
+      ? null
+      : `属性类型或范围错误：${key} 需要在 0~1 之间的有限数字`
+  }
+  if (key === 'watermark.text') {
+    return typeof value === 'string' ? null : `属性类型错误：${key} 需要 string`
+  }
+  if (key === 'pageBackground' || key === 'watermark.color') {
+    if (typeof value !== 'string') return `属性类型错误：${key} 需要 string`
+    if (!value.trim()) return `属性值不能为空：${key}`
+    try {
+      // 复用核心颜色安全校验（禁止 CSS 注入与 javascript: 等危险值）
+      assertDynamicOptionValue('color', value)
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err)
+    }
+    return null
+  }
+  return `不支持的页面规则目标属性：${key}`
+}
+
+function isRecordObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** 页面级 dynamic 表达式：仅允许页面目标键，键必须安全且值为字符串表达式 */
+const pageDynamicSchema = z.custom<Record<string, unknown>>(isRecordObject, {
+  message: 'dynamic 必须是对象',
+}).superRefine((record, ctx) => {
+  for (const [key, rawVal] of Object.entries(record)) {
+    if (!isSafeStaticDynamicKey(key) || !PAGE_RULE_TARGET_KEY_SET.has(key)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [key],
+        message: `不支持的页面动态目标属性：${key}`,
+      })
+      continue
+    }
+    if (typeof rawVal !== 'string') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [key],
+        message: `属性类型错误：${key} 需要 string 表达式`,
+      })
+    }
+  }
+}).transform(raw => raw as Record<string, string>)
+
+const pageRuleSetSchema = z.custom<Record<string, unknown>>(isRecordObject, {
+  message: '规则 set 必须是对象',
+}).superRefine((record, ctx) => {
+  for (const [key, rawVal] of Object.entries(record)) {
+    if (!isSafeStaticDynamicKey(key) || !PAGE_RULE_TARGET_KEY_SET.has(key)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [key],
+        message: `不支持的页面规则目标属性：${key}`,
+      })
+      continue
+    }
+    // 表达式（以 '=' 开头）推迟到运行期求值后再校验；字面量按页面目标类型与范围前置校验
+    if (typeof rawVal === 'string' && rawVal.startsWith('=')) continue
+    const message = validatePageTargetLiteral(key, rawVal)
+    if (message) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message })
+    }
+  }
+})
+
+/** 页面级声明式规则契约：条件树与元素规则同源，目标属性限定页面白名单 */
+export const pageRuleSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().optional(),
+  enabled: z.boolean().optional(),
+  when: ruleConditionSchema,
+  set: pageRuleSetSchema,
+  stopOnMatch: z.boolean().optional(),
+})
+
+export { pageDynamicSchema }
+
 /** Schema 静态递归深度上限：防深层 JSON 栈溢出，精确覆盖 tableCell → div(1) → div(2) → cell(3) → leaf(4) */
 export const MAX_NESTED_DEPTH = 4
 
