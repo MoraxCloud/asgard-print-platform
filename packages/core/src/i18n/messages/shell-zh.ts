@@ -225,6 +225,7 @@ export const shellZh = {
   'panels.k160': "组合 (Ctrl+G)",
   'panels.k161': "取消组合 (Ctrl+Shift+G)",
   'panels.layerCell': "单元格 ({row},{col})",
+  'panels.layerNumbered': "{name} {n}",
   'panels.expandLayer': "展开图层",
   'panels.collapseLayer': "折叠图层",
   'panels.copyLayerPrompt': "复制 AI 提示词",

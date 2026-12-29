@@ -225,6 +225,7 @@ export const shellTh: Record<string, string> = {
   'panels.k160': "จัดกลุ่ม (Ctrl+G)",
   'panels.k161': "ยกเลิกจัดกลุ่ม (Ctrl+Shift+G)",
   'panels.layerCell': "เซลล์ ({row},{col})",
+  'panels.layerNumbered': "{name} {n}",
   'panels.expandLayer': "ขยายเลเยอร์",
   'panels.collapseLayer': "ยุบเลเยอร์",
   'panels.copyLayerPrompt': "คัดลอกคำสั่ง AI",

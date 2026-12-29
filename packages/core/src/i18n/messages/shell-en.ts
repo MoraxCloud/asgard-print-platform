@@ -225,6 +225,7 @@ export const shellEn: Record<string, string> = {
   'panels.k160': "Group (Ctrl+G)",
   'panels.k161': "Ungroup (Ctrl+Shift+G)",
   'panels.layerCell': "Cell ({row},{col})",
+  'panels.layerNumbered': "{name} {n}",
   'panels.expandLayer': "Expand layer",
   'panels.collapseLayer': "Collapse layer",
   'panels.copyLayerPrompt': "Copy AI prompt",

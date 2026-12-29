@@ -217,7 +217,7 @@ describe('设计器 shell 文案国际化', () => {
   })
 
   it('图层树文案三语言齐全且非占位', () => {
-    const keys = ['panels.layerCell', 'panels.expandLayer', 'panels.collapseLayer']
+    const keys = ['panels.layerCell', 'panels.expandLayer', 'panels.collapseLayer', 'panels.layerNumbered']
     for (const lang of ['zh', 'en', 'th']) {
       const src = readFileSync(resolve(ROOT, `packages/core/src/i18n/messages/shell-${lang}.ts`), 'utf8')
       for (const key of keys) {
@@ -226,5 +226,13 @@ describe('设计器 shell 文案国际化', () => {
     }
     const zh = readFileSync(resolve(ROOT, 'packages/core/src/i18n/messages/shell-zh.ts'), 'utf8')
     expect(zh).toContain('"单元格 ({row},{col})"')
+    expect(zh).toContain("'panels.layerNumbered': \"{name} {n}\"")
+  })
+
+  it('编号文案三语按参数渲染，均包含类型名与序号', async () => {
+    const { translate } = await import('@worm-print-platform/core/i18n')
+    for (const locale of ['zh', 'en', 'th'] as const) {
+      expect(translate(locale, 'panels.layerNumbered', { name: 'Text', n: 1 })).toBe('Text 1')
+    }
   })
 })

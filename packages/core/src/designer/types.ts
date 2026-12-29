@@ -413,6 +413,8 @@ export interface ElementOptions {
   marginLeft?: number
   /** @deprecated 统一使用 formatter */
   title?: string
+  /** 设计态图层稳定编号（正整数，按元素类型号池分配；不参与渲染与出纸） */
+  layerNo?: number
   testData?: string
   /**
    * 无真实数据时的默认显示内容（#IKVLXT）：formatter 求值失败（缺字段）时整段回落到本值，

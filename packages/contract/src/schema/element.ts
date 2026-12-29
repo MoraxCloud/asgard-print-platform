@@ -232,6 +232,7 @@ const STRUCTURED_OVERRIDES: Record<string, z.ZodTypeAny> = {
   tableGridPrefixColumns: z.number().int().nonnegative(),
   tableGridCellsPerRecord: z.number().int().positive(),
   tableGridRowsPerPage: z.number().int().positive(),
+  layerNo: z.number().int().positive(),
   tablePagination: z.object({ enabled: z.boolean().optional() }).catchall(z.unknown()),
   tableColWidths: z.array(z.number().finite().nonnegative()),
   // tableRows 由 createElementOptionsSchema 按嵌套深度工厂提供
