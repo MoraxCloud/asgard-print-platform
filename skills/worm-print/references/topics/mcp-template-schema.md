@@ -158,6 +158,29 @@ Chromium 会合成粗体，度量漂移会静默改分页。
 }
 ```
 
+**页面级规则（缺关键元素整页隐藏）**：页面级字段写在单页模板顶层或 `pages[i]`，包含 `visible`（布尔）与 `rules`；不得写页面级 `dynamic`。页面 `rules` 目标仅允许 `visible`、`pageBackground`、`watermark.color`、`watermark.text`、`watermark.visible`、`watermark.opacity`。
+
+```jsonc
+"rules": [
+  {
+    "id": "page-key-elements",
+    "enabled": true,
+    "when": {
+      "logic": "and",                 // 全部缺失：and；任一缺失：or
+      "conditions": [
+        { "field": "prescNo", "op": "empty" },
+        { "field": "patientName", "op": "empty" }
+      ]
+    },
+    "set": { "visible": false },
+    "stopOnMatch": false
+  }
+]
+```
+
+- 隐藏页整页不出纸、无空白页；页码/总页数、页眉页脚与跨页表格切片只按最终可见页输出（表格不重新分页，保留续页表头）。全部页面隐藏时渲染/预览抛 `NO_PRINTABLE_PAGE`（`print_preview_template` / `print_compare_with_reference` 会映射为可行动文案）；批量跳过无可见页的份、全零才抛错。
+- 设计器入口：规则页签 → 页面规则 → 关键元素缺失隐藏页面（勾选字段与全部/任一缺失模式并在预览确认后写入）。
+
 ### 类型专属
 
 | 类型 | 字段 |

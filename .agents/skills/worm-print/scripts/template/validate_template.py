@@ -21,12 +21,16 @@
      每页固定应使用 fixed:true
   9. 嵌套容器：布局容器（overflow=hidden）内子项按自身宽高流式排布后是否超出可视区
  10. 数据源口径：dataSourceVersion=2 的模板要求所有 dataSource 为 {expr} 表达式、flowList 显式声明数据源
+ 11. 页面级规则：页面 visible 必须为布尔；页面 rules 目标仅允许
+     visible / pageBackground / watermark.color / watermark.text / watermark.visible / watermark.opacity，
+     字面值按类型、范围与安全颜色校验（= 表达式推迟到运行期）
 
 退出码：0 = 无 ERROR；1 = 存在 ERROR。
 """
 
 import json
 import math
+import re
 import sys
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -435,6 +439,121 @@ def check_dynamic_property_ban(report: Report, scope: str, node: Any, strict: bo
                                    '{}.{}'.format(path, key) if path else str(key), depth + 1)
 
 
+PAGE_RULE_TARGETS = {
+    'visible', 'pageBackground', 'watermark.color', 'watermark.text',
+    'watermark.visible', 'watermark.opacity',
+}
+RULE_OPERATORS = {
+    'eq', 'neq', 'gt', 'gte', 'lt', 'lte',
+    'in', 'notIn', 'contains', 'startsWith', 'endsWith',
+    'empty', 'notEmpty',
+}
+FORBIDDEN_SEGMENTS = {'__proto__', 'prototype', 'constructor'}
+UNSAFE_CSS_RE = re.compile(r'[;{}]|url\s*\(|expression\s*\(|javascript\s*:', re.I)
+SAFE_COLOR_RE = re.compile(
+    r'^(#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla)\(\s*[\d.\s,%/+-]+\s*\)|'
+    r'var\(--[a-zA-Z0-9_-]+\)|[a-zA-Z]{2,32})$')
+
+
+def _check_rule_condition(report: Report, scope: str, cond: Any, depth: int = 1) -> None:
+    if depth > 5:
+        report.error(scope, '页面规则条件嵌套深度超限（最多 5 层）')
+        return
+    if isinstance(cond, str):
+        if not cond.strip():
+            report.error(scope, '页面规则条件表达式不能为空')
+        return
+    if not isinstance(cond, dict):
+        report.error(scope, '页面规则 when 必须是表达式字符串或条件对象')
+        return
+    if 'logic' in cond:
+        if cond.get('logic') not in ('and', 'or'):
+            report.error(scope, '页面规则条件组 logic 只能是 and 或 or')
+        if 'not' in cond and not isinstance(cond.get('not'), bool):
+            report.error(scope, '页面规则条件组 not 必须是布尔值')
+        children = cond.get('conditions')
+        if not isinstance(children, list) or not children:
+            report.error(scope, '页面规则条件组 conditions 必须是非空数组')
+            return
+        for child in children:
+            _check_rule_condition(report, scope, child, depth + 1)
+        return
+    field = cond.get('field')
+    if not isinstance(field, str) or not field:
+        report.error(scope, '页面规则条件缺少 field')
+    elif any(not seg or seg in FORBIDDEN_SEGMENTS for seg in field.split('.')):
+        report.error(scope, '页面规则条件字段禁止引用原型链或空路径：{}'.format(field))
+    op = cond.get('op')
+    if op not in RULE_OPERATORS:
+        report.error(scope, '页面规则条件运算符非法：{}'.format(op))
+    elif op in ('in', 'notIn') and not isinstance(cond.get('value'), list):
+        report.error(scope, '页面规则条件运算符 {} 的比较值必须是数组'.format(op))
+
+
+def _check_page_target_literal(report: Report, scope: str, key: str, value: Any) -> None:
+    if key in ('visible', 'watermark.visible'):
+        if not isinstance(value, bool):
+            report.error(scope, '页面规则目标 {} 需要布尔值（当前 {!r}）'.format(key, value))
+        return
+    if key == 'watermark.opacity':
+        if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value) \
+                or value < 0 or value > 1:
+            report.error(scope, '页面规则目标 watermark.opacity 需要 0~1 的有限数字（当前 {!r}）'.format(value))
+        return
+    if key == 'watermark.text':
+        if not isinstance(value, str):
+            report.error(scope, '页面规则目标 watermark.text 需要字符串（当前 {!r}）'.format(value))
+        return
+    if key in ('pageBackground', 'watermark.color'):
+        if not isinstance(value, str) or not value.strip():
+            report.error(scope, '页面规则目标 {} 需要非空字符串（当前 {!r}）'.format(key, value))
+            return
+        trimmed = value.strip()
+        if UNSAFE_CSS_RE.search(trimmed) or not SAFE_COLOR_RE.match(trimmed):
+            report.error(scope, '页面规则目标 {} 颜色值不安全或非法：{}'.format(key, value[:60]))
+
+
+def check_page_rules(report: Report, scope: str, t: Dict[str, Any]) -> None:
+    """页面级 visible / rules 校验：目标仅限页面白名单，字面值按类型与范围校验。"""
+    if 'visible' in t and not isinstance(t.get('visible'), bool):
+        report.error(scope, '页面 visible 必须是布尔值')
+    rules = t.get('rules')
+    if rules is None:
+        return
+    if not isinstance(rules, list):
+        report.error(scope, '页面 rules 必须是数组')
+        return
+    if len(rules) > 50:
+        report.error(scope, '页面规则数量超限（{} > 50）'.format(len(rules)))
+    for i, rule in enumerate(rules):
+        item_scope = '{} 页面规则#{}'.format(scope, i + 1)
+        if not isinstance(rule, dict):
+            report.error(item_scope, '页面规则必须是对象')
+            continue
+        for key in ('id', 'name'):
+            if key in rule and not isinstance(rule.get(key), str):
+                report.error(item_scope, '页面规则 {} 必须是字符串'.format(key))
+        for key in ('enabled', 'stopOnMatch'):
+            if key in rule and not isinstance(rule.get(key), bool):
+                report.error(item_scope, '页面规则 {} 必须是布尔值'.format(key))
+        if 'when' not in rule:
+            report.error(item_scope, '页面规则缺少 when')
+        else:
+            _check_rule_condition(report, item_scope, rule.get('when'))
+        patch = rule.get('set')
+        if not isinstance(patch, dict):
+            report.error(item_scope, '页面规则 set 必须是对象')
+            continue
+        for key, value in patch.items():
+            if key not in PAGE_RULE_TARGETS:
+                report.error(item_scope, '页面规则不支持目标属性 {}（仅允许 {}）'.format(
+                    key, ' / '.join(sorted(PAGE_RULE_TARGETS))))
+                continue
+            if isinstance(value, str) and value.startswith('='):
+                continue
+            _check_page_target_literal(report, item_scope, key, value)
+
+
 def check_page(report: Report, t: Dict[str, Any], label: str, strict: bool = False) -> None:
     if not isinstance(t, dict):
         report.error(label, '页面不是对象')
@@ -468,6 +587,7 @@ def check_page(report: Report, t: Dict[str, Any], label: str, strict: bool = Fal
     for zone in ('header', 'footer'):
         check_data_source_rules(report, '{} {}'.format(label, zone), (t.get(zone) or {}).get('elements') or [], strict)
     check_dynamic_property_ban(report, label, t, strict)
+    check_page_rules(report, label, t)
 
     for i, el in enumerate(t['elements']):
         o = el.get('options', {})

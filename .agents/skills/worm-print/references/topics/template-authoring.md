@@ -63,6 +63,48 @@ description: 用于生成、校验和检测 worm-print-platform 打印模板 JSO
 ]
 ```
 
+### 页面级规则：缺少关键元素时整页隐藏（强制口径）
+
+- 页面级字段写在单页模板顶层，或多页模板的 `pages[i]`：`visible`（布尔）、`rules`（`DynamicRule[]`）；不得写页面级 `dynamic`。
+- 页面规则目标仅允许 `visible`、`pageBackground`、`watermark.color`、`watermark.text`、`watermark.visible`、`watermark.opacity`；动作字面值按类型、范围与安全颜色校验，以 `=` 开头按表达式求值。
+- 「关键元素全部缺失时隐藏」用 `logic: "and"` + `op: "empty"`，「任一缺失时隐藏」用 `logic: "or"`；固定 id 用 `page-key-elements`，便于设计器再次写入时原位替换而不覆盖手工规则：
+
+```jsonc
+{
+  "rules": [
+    {
+      "id": "page-key-elements",
+      "name": "关键元素缺失隐藏页面",
+      "enabled": true,
+      "when": {
+        "logic": "and",
+        "conditions": [
+          { "field": "prescNo", "op": "empty" },
+          { "field": "patientName", "op": "empty" }
+        ]
+      },
+      "set": { "visible": false },
+      "stopOnMatch": false
+    }
+  ]
+}
+```
+
+- 命中隐藏的物理页整页不出纸且不残留空白页；页眉页脚、页码/总页数与续页表格切片只按最终可见页输出（表格不重新分页，保留其余切片与表头重复）。依赖 `pageIndex` / `totalPages` 的规则在分页后按候选物理页求值、移除隐藏页后重排页码。
+- 全部页面都被隐藏时抛 `NO_PRINTABLE_PAGE`（服务端 422、客户端失败记录同码），不生成文档；批量中跳过无可见页的份，全部无可见页才抛错。无页面规则的存量模板行为不变；仅元素级隐藏仍保留空白页语义。
+
+```jsonc
+// 页面背景/水印动态规则（页面级目标）：
+{
+  "rules": [
+    { "when": { "field": "urgent", "op": "eq", "value": true },
+      "set": { "pageBackground": "#fff7ed", "watermark.text": "加急件", "watermark.visible": true } }
+  ]
+}
+```
+
+设计器入口：属性台「规则」页签 →「页面规则」→「关键元素缺失隐藏页面」，勾选关键元素/字段与组合模式即可写入，无需手改 JSON。
+
 ## 工作流
 
 1. **确认场景与纸张**：无法判断时选最接近的常见场景，并在回复中说明假设。
@@ -74,6 +116,7 @@ description: 用于生成、校验和检测 worm-print-platform 打印模板 JSO
    表格 `source` 若不是 `{...}` 会自动包成数据源表达式 `"{...}"`）。
 5. **校验**：`python3 scripts/template/validate_template.py <名称>.template.json`，修到 0 ERROR 再交付。
    ERROR 会给出可执行的修法（越界多少 mm、安全余量差多少、拼版最多几列）。
+   页面级 `visible` 与页面 `rules`（目标白名单、字面值类型/范围/安全颜色、条件树）也在脚本校验范围内；strict 模板写页面级 `dynamic` 仍报 ERROR，改用页面 `rules`。
    含 `dataSource` 表格或图片/固定元素时，再跑 `python3 scripts/template/detect_overlap.py <名称>.template.json`
    （自动读取同名 `.data.json`）：它会按数据展开表格，并模拟可分页元素被下推后的落位。
 6. **交付**：同时给出 `<名称>.template.json` 与 `<名称>.data.json`，并说明导入路径：

@@ -31,6 +31,8 @@
   "plugins": [{ "id": "@worm-print-platform/echarts", "version": "2" }],  // 可选：插件声明
   "dataSourceVersion": 2,          // 新建/升级模板显式声明；不写 = 历史模板兼容口径
   "watermark": {},                 // 可选
+  "visible": true,                 // 可选：页面级可见性（false 时整页不出纸）
+  "rules": [],                     // 可选：页面级声明式规则，目标限 visible/pageBackground/watermark.*
   "tiling": { /* 拼版配置，见 §6 */ }
 }
 ```
@@ -47,6 +49,33 @@
   ]
 }
 ```
+
+### 页面级规则（顶层 / 多页 `pages[i]`）
+
+页面规则目标属性仅允许 `visible`、`pageBackground`、`watermark.color`、`watermark.text`、`watermark.visible`、`watermark.opacity`；不允许写入元素属性、结构属性或原型链路径，也不得写页面级 `dynamic`。页面静态 `visible` 必须为布尔值。
+
+```jsonc
+"rules": [
+  {
+    "id": "page-key-elements",
+    "name": "关键元素缺失隐藏页面",
+    "enabled": true,
+    "when": {
+      "logic": "and",                       // 全部缺失用 and；任一缺失用 or
+      "conditions": [
+        { "field": "prescNo", "op": "empty" },
+        { "field": "patientName", "op": "empty" }
+      ]
+    },
+    "set": { "visible": false },
+    "stopOnMatch": false
+  }
+]
+```
+
+- 求值顺序：`visible` → 存量 `dynamic.visible` → `rules` 按序合并；支持 `enabled: false`、`stopOnMatch`、`=` 表达式值与 `pageIndex`/`totalPages` 两阶段求值（按候选物理页求值后移除隐藏页并重排页码）。
+- 隐藏页整页不出纸且不留空白页；页眉页脚、页码/总页数、跨页表格切片与表头重复只按最终可见页输出；表格不重新分页。仓库无目录（TOC）元素。
+- 全部页面均不可输出时抛 `NO_PRINTABLE_PAGE`（`services/render` 返回 422、桌面客户端失败记录同码），不生成文档；批量中跳过零可见页的份、全零才抛错。无页面规则的存量模板行为不变，元素级隐藏仍保留空白页。
 
 ## 3. 纸张预设（mm）
 

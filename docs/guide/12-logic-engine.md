@@ -16,6 +16,7 @@
 | 复选框 | 按布尔字段勾选 | 字段为真时勾选，未命中时保留原设置 |
 | 图片及普通元素 | 字段为空时隐藏、条件成立时半透明 | 透明度默认 0.5，可调范围为 0 到 1 |
 | 页眉、页脚、固定或重复元素 | 仅首页显示、仅末页显示 | 分页后判断，其他页隐藏 |
+| 页面规则 | 关键元素缺失隐藏页面、按状态设置页面底色、按布尔字段显示水印 | 关键元素多选并可切换「全部缺失 / 任一缺失」，无需手改 JSON |
 
 预设选项随元素类型、绑定字段、示例数据和宿主字段声明变化。预设只在添加时填入，切换示例数据不会重写已保存的条件。缺少实际字段时，使用占位字段的新规则默认停用，请填写实际字段再启用。
 
@@ -42,7 +43,38 @@
 - `when` 接受表达式、字段条件或含 `logic`、`conditions` 和可选 `not` 的条件组。组合方式为 `and` 或 `or`。命中 `stopOnMatch` 时停止后续规则。
 - `set` 默认写入字面值。字符串以 `=` 开头时，后面的内容按表达式求值。表达式支持 `CASE`、`IN`、`CONTAINS` 和受限的 `MATCH`，不能执行 JavaScript。匹配模式最多 64 个字符，输入最多 1024 个字符，不支持分组、分支、反向引用、花括号和多个可变重复段。
 - 表格数据行和单元格将 `rules` 写在相应的行或格对象上。行上下文有从零开始的 `$rowIndex`、`$rowCount`、`$isFirst` 和 `$isLast`。隐藏数据行会排除对应的汇总记录。隐藏单元格只清空内容和子元素，保留格框与行数据。
-- 页眉、页脚、固定或每页重复的元素可设置 `printOn`，例如 `lastPage`。涉及 `pageIndex` 或 `totalPages` 的条件在分页后处理，不能改变正文几何或隐藏流式正文。多页模板可用每个页面的 `dynamic.visible` 选择参与分页的模板页。
+- 页眉、页脚、固定或每页重复的元素可设置 `printOn`，例如 `lastPage`。涉及 `pageIndex` 或 `totalPages` 的条件在分页后处理，不能改变正文几何或隐藏流式正文。存量模板的页面级 `dynamic.visible` 仍兼容；新建或升级模板的页面显隐一律改用页面 `rules`（见下节）。
+
+## 页面级规则（关键元素缺失时整页隐藏）
+
+在属性台「规则」页签顶部的「页面规则」分组中展开「关键元素缺失隐藏页面」：勾选当前页面的关键元素/字段，选择「全部缺失时隐藏（且）」或「任一缺失时隐藏（或）」，示例预览会实时显示命中隐藏 / 保留 / 暂无示例 / 未选择字段，点击「写入页面规则」即把规则写回模板（多页模板写入当前 `pages[i].rules`，可撤销；再次写入只替换同 id 规则，不覆盖手工规则）。需要手写时结构如下：
+
+```json
+{
+  "rules": [
+    {
+      "id": "page-key-elements",
+      "name": "关键元素缺失隐藏页面",
+      "enabled": true,
+      "when": {
+        "logic": "and",
+        "conditions": [
+          { "field": "prescNo", "op": "empty" },
+          { "field": "patientName", "op": "empty" }
+        ]
+      },
+      "set": { "visible": false },
+      "stopOnMatch": false
+    }
+  ]
+}
+```
+
+- 页面规则位于单页模板顶层或 `pages[i]`；`when` 的条件树、`enabled`、`stopOnMatch` 与元素规则同源（复用 core 安全表达式/规则引擎，不使用 `eval` / `new Function`）。「全部缺失」对应 `logic: "and"`，「任一缺失」对应 `logic: "or"`，叶子条件为 `{ "field": "...", "op": "empty" }`。
+- 页面规则的目标属性仅允许 `visible`、`pageBackground`、`watermark.color`、`watermark.text`、`watermark.visible`、`watermark.opacity`；字面值按类型、范围与安全颜色校验，`=` 开头按表达式求值。页面静态 `visible: false` 同样可关闭整页；求值顺序为 `visible` → 存量 `dynamic.visible` → `rules` 按序合并。
+- **隐藏语义**：命中隐藏的物理页整页不出纸且不残留空白页。页眉页脚、页码与总页数只按最终可见页输出；跨页表格/流式列表不重新分页，被隐藏页丢弃自己的切片，其余页保留原切片与表头重复。依赖 `pageIndex` / `totalPages` 的页面规则先按候选物理页完整求值，再移除隐藏页并重排页码，不再二次迭代。仓库当前没有目录（TOC）元素。
+- **全部隐藏**：没有可打印页面时 `prepareDocument` / `renderPdf` 抛 `PrintFailure`（`code: "NO_PRINTABLE_PAGE"`），不生成文档；`render` 服务返回 HTTP 422 `{ "code": "NO_PRINTABLE_PAGE", "message": "..." }`；桌面客户端写入失败记录（`errorCode: "NO_PRINTABLE_PAGE"`）；MCP 预览/比对工具给出对应可行动文案。批量打印中个别记录无可见页会跳过该份，全部记录均无可见页才抛错；`copies` / `pageCount` 以实际输出为准。
+- **存量兼容**：无页面级规则的模板输出不变；仅元素级隐藏（如 `options.dynamic.visible: "false"`）仍保留原有空白页语义。
 
 ## 运算符与边界语义
 
@@ -84,6 +116,7 @@
 | 复选框 | `checkboxLabel.options.rules` | `visible`、`checked`、`color`、`backgroundColor`、`fontSize`、`fontWeight` |
 | 图片 / 形状 | `element.options.rules` | `visible`、`src`（仅图片）、`opacity`、`backgroundColor`、`borderRadius`、`borders.*` |
 | 页眉 / 页脚 / 固定 / 重复元素 | `element.options.rules` / `printOn` | 支持引用 `pageIndex` / `totalPages`；阶段二仅应用纯视觉属性及非正文流式区域显隐 |
+| 页面 | 单页顶层 / 多页 `pages[i]` 的 `rules`（及 `visible`） | `visible`、`pageBackground`、`watermark.color`、`watermark.text`、`watermark.visible`、`watermark.opacity` |
 
 ## 端到端最小可运行示例
 
@@ -131,4 +164,4 @@ const html = generateHtml(pages, bound)
 
 ## 排错
 
-检查字段类型和作用域。单元素最多 50 条规则，条件树最多 5 层，表达式语法树最多 32 层。调用核心绑定接口时，可查看绑定结果的 `_dynamicDiagnostics` 了解无效目标和表达式错误。直接调用分页引擎 `paginate` 时，若表格测量项未提供 `measuredRowHeights` 或长度短于渲染行，缺失行自动按设计行高（`row.height` / `options.rowHeight` / 缺省 `8mm`）兜底切片。
+检查字段类型和作用域。单元素（含页面）最多 50 条规则，条件树最多 5 层，表达式语法树最多 32 层。调用核心绑定接口时，可查看绑定结果的 `_dynamicDiagnostics` 了解无效目标和表达式错误；页面规则/表达式求值错误同样收集到诊断中，不会导致渲染崩溃。页面规则全部隐藏导致无纸可出时，检查业务数据是否缺少关键字段，或是否误把 `visible` 设为 `false`（错误码 `NO_PRINTABLE_PAGE`）。直接调用分页引擎 `paginate` 时，若表格测量项未提供 `measuredRowHeights` 或长度短于渲染行，缺失行自动按设计行高（`row.height` / `options.rowHeight` / 缺省 `8mm`）兜底切片。
