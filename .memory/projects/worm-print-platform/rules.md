@@ -40,3 +40,8 @@
 - 设计器隐藏 `dynamic` JSON 与全部属性旁 `fx` 快捷绑定入口（元素页高级设置收敛为「① 定位与打印」「② 危险操作」），属性搜索移除 `ad-bindings`；core 求值、契约校验与存量模板渲染兼容保留，不批量改写历史模板。
 - 新建/升级模板禁用 `dynamic` 属性表达式，改用 `rules`（始终生效用 `when: "true"`，表达式动作值以 `=` 开头）与内容表达式 `formatter` / `dataSource`；已在 `skills/worm-print` 核心铁律、模板编写/schema 参考及 `validate_template.py`（strict 报 ERROR、存量报 WARN）固化并同步镜像。
 - 证据：用户 2026-12-28 指示「动态属性先隐藏……使用规则引擎和表达式进行替代……在对应的技能中也增加相应的规则」；`packages/canvas/src/shell/property-panel.ts`、`skills/worm-print/SKILL.md`、`docs/guide/12-logic-engine.md`。
+
+### 2026-12-29 (workbuddy) 页面关键元素隐藏用页面 rules，全隐藏报 NO_PRINTABLE_PAGE
+- 新建/升级模板的页面级显隐与背景/水印动态一律写页面 `rules`（单页顶层 / 多页 `pages[i]`），目标仅允许 `visible`、`pageBackground`、`watermark.color`、`watermark.text`、`watermark.visible`、`watermark.opacity`；关键元素全部缺失用 `logic:"and"` + `op:"empty"`、任一缺失用 `logic:"or"`，固定规则 id `page-key-elements`。
+- 页面规则命中且全部页面不可输出时抛 `NO_PRINTABLE_PAGE`（服务端 422、客户端失败记录同码），不生成文档/不留空白页；批量跳过无可见页的份、全零才抛错；无页面规则存量模板与仅元素级隐藏的空白页语义保持不变。
+- 证据：`docs/guide/12-logic-engine.md`「页面级规则」节；`packages/core/src/print/page-visibility.ts`；`skills/worm-print/scripts/template/validate_template.py` 页面规则校验。

@@ -97,3 +97,9 @@
 - 用户选定方案 1：属性台页签栏保留默认两字短名等分排布，仅当某种语言文案放不下时允许横向滚动，不做省略号截断；推翻 `docs/superpowers/specs/2026-12-27-property-panel-rules-tab-requirements.md` 原「不把页签改成横向滚动条」决策。
 - 实现：`packages/core/src/styles/designer.css` 的 `.property-panel .pd-tab-bar` 改 `overflow-x: auto; overflow-y: hidden`，`.pd-tab` 改 `flex: 1 1 0; min-width: max-content`；跑 `npm run styles -w @worm-print-platform/canvas` 派生，规格 3.1 / 8.1 / 8.10 同步。
 - 证据：真实 Chromium 304px 下中/英/泰四页签均严格等分 71.5px、零裁剪、无滚动条；超长文案 `scrollWidth 391 > clientWidth 304`、`maxScroll 87` 可滚达全部页签；canvas 1042 测试、core 2193 测试、tokens 与 `git diff --check` 通过。
+
+### 2026-12-29 (workbuddy) 页面级关键元素显隐规则（Issue IL6DW0）
+- 沿用页面 `visible`/`dynamic`/`rules` 字段：页面规则目标白名单 `visible`/`pageBackground`/`watermark.color`/`watermark.text`/`watermark.visible`/`watermark.opacity`；设计器「规则 → 页面规则 → 关键元素缺失隐藏页面」从当前页纯 `{path}` 绑定提取候选、支持全部缺失(`and`)/任一缺失(`or`)多选、示例预览与 JSON 预览，写入固定 id `page-key-elements`（只替换同 id、不覆盖手工规则、支持撤销），单页与多页均开放 `visible`/`hidePage`。
+- core 新增 `print/page-visibility.ts` 两阶段求值（不依赖页码先过滤跳过测量；页码依赖保留候选物理页，分页后按 1 基 `pageIndex` + 候选物理页总数求值再移除隐藏页并重排页码，不再二次迭代）；过滤作用于物理 `PageLayout[]`，表格/flowList 不重新分页、保留其余切片与续页表头，页眉页脚/页码/总页数只按最终可见页输出；仓库无目录（TOC）元素。
+- 零可见页统一：单份/拼版单份、多页全零与批量全零抛 `PrintFailure('NO_PRINTABLE_PAGE')`（文案 `service.noPrintablePage` 三语）；批量/拼版跳过零页份，`copies`/`pageCount`/`copyPaperMm` 按实际输出；服务端 422 `NO_PRINTABLE_PAGE`、客户端协议与历史 `errorCode` 同码、MCP 预览/比对工具文案映射；contract 与 `validate_template.py` 补齐页面 schema/白名单/安全校验（strict 模板仍禁 `dynamic`）。无页面规则存量模板输出不变，仅元素级隐藏保持空白页语义。
+- 证据：`docs/superpowers/specs/2026-12-29-page-key-element-rules-design.md`、`docs/superpowers/plans/2026-12-29-page-key-element-rules.md`；core 2209/2209、canvas 1061/1061、contract 205/205、mcp 111/111、client 35/35、render `http-errors.test.ts` 2/2、Python 模板脚本 11/11。

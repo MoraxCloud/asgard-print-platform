@@ -9,6 +9,9 @@
 
 ## 最近 7 天
 
+### 2026-12-29 10:18 (workbuddy) 页面级关键元素显隐规则（Issue IL6DW0）
+- core 新增 `print/page-visibility.ts` 两阶段求值（物理页过滤/重排页码/保留表格切片与续页表头），设计器规则页签「页面规则」新增关键元素多选区块（and/or 缺失、示例与 JSON 预览、写入/撤销、不覆盖手工规则），contract 与 `validate_template.py` 补页面 schema/白名单；零可见页抛 `NO_PRINTABLE_PAGE`（服务端 422、客户端历史/协议同码、MCP 文案）；core 2209、canvas 1061、contract 205、mcp 111、client 35 与 Python 11 测试通过。
+
 ### 2026-12-28 17:35 (workbuddy) 规则页签顶部新增「页面规则」独立分组（页面级规则可视化配置）
 - 按用户选择在 `packages/canvas/src/shell/rules-tab.ts` 的 `renderRulesTab` 顶部插入 `renderPageRuleGroup`（`.rule-group-page`，默认折叠，整页作用域不渲染）；`rule-defaults.ts` 新增 `page` 作用域与页面目标 `pageBackground`、`watermark.color|text|visible|opacity`（多页模板额外开放整页 `visible`，与 `data-binder.ts` 的 `applyPagePatch` / `multi-template.ts` 的 `isPageTemplateVisible` 对齐），页面预设 `pageBg/watermark/hidePage`，写回 `store.updateTemplateData({ rules })`（多页仅写当前页 `pages[i].rules`）。
 - `dynamic-editor.ts` 页面级规则不套用元素分页后视觉白名单；`core/src/designer/types.ts` 的 `TemplateData` 补 `rules/visible/dynamic`；三语补 `propertyPanel.rulesPageGroup/rulesCodePage`、`dynamicEditor.pageRulesTitle`、5 个页面属性键与 3 个页面预设键，`locale-keys.json` 重建；`rules-tab.spec.ts` 新增 3 条页面规则用例并更新分组计数。验证：canvas 116 文件 1041 测试、typecheck、build、verify:i18n、test:tokens 与真实 Chromium（规则页签顶部 Page Rules 展开/新增写回 `templateData.rules`，无页面错误）全过。
@@ -85,29 +88,9 @@
 - 删除 `AGENTS.md`「验收清单」整节，验收收口到 `.agents/skills/worm-print-acceptance/SKILL.md`（新增发布前全量门禁 `build` / `npm test` / `test:pagination` / `export:lab` / `ofd:lab` / `test:table-compat` / `verify:i18n`），由 `releasing-official-version` 发布前强制加载；开发期不再强制测试矩阵。同步更新 `testing/README.md`、`pdf-ofd-export.md`、`export-lab` 说明与活跃 spec/plan 引用。
 - 评审校验后补齐门禁缺项 `ofd:lab`、统一「判据真源=plans / 门禁真源=acceptance 技能」口径、更新 export-lab 基线至 2026-12-24 22/22 PASS。
 
-### 2026-12-24 18:28 (workbuddy) v1.7.0 正式发版完成（双机分工）
-- 发布提交 `4ac3f41`、附注标签 `v1.7.0`（`f37832c`），GitHub 与 Gitee 双端 master/tag SHA 一致；补齐并移动 5 个插件标签（`plugins/echarts/v1.7.0` 等）指向发布提交，通过 `scripts/verify-marketplace-release.mjs --require-tags` 门禁。
-- CI 全绿：`publish-npm.yml` dry_run=true（51557837587）与 false（51558062586）发布七个正式包 1.7.0 并带 cache-buster 复查 registry；`deploy-pages.yml`（51558388288）、`create-gitee-release.yml`（51558424120）成功。GitHub HTTPS token 推送报 HTTP2 framing / Empty reply，改用已验证 SSH 双推。
-- 133-server `npm ci`、全量 `npm run build` 通过；`npm test` 仅 `services/render` 20 个浏览器集成测试因缺 libglib-2.0.so.0 失败（已知限制），其余工作区与根测试全绿。容器 cgroup pids.max=512，闲置终端累积占用 470/512 线程触发 vitest/esbuild `pthread_create` EAGAIN，关闭 102 个终端并设 `GOMAXPROCS=2`、`VITEST_MAX_THREADS=1` 后恢复；vitest 1.6.1 用 `--maxWorkers` 会与默认 minThreads 冲突，需走环境变量。
-- 六件安装包：133 `electron-builder --linux deb rpm AppImage` 三件 HTTP 回传逐件 SHA256 一致；本机 `pack:client` 因 GitHub Electron 二进制下载超时，改 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 补齐 mac/win 三件。`SHA256SUMS-v1.7.0.txt` 与六件串行上传 Release 并逐件确认 `state=uploaded`；README 13 处下载链接更新至 v1.7.0 并提交 `b3926cd` 双推。
-
-### 2026-12-24 15:45 (workbuddy) 1.7.0 发版准备与 133-server Linux 打包双机分工验证
-- 版本判定：自 v1.6.11 起新增声明式逻辑引擎公共 API（PR !2/!16）、表头按起始行续页重复（PR #7）与处方笺示例，按 SemVer 定 minor 1.7.0；68 处版本载体已对齐，CHANGELOG 新增 V1.7.0(2026-12-24) 条目，README 客户端下载链接保留 v1.6.11 待资产上传后更新。
-- 133-server 是已配对的 Orca 远程 Linux 容器（Debian 12 bookworm，ws://192.168.1.133:6768，uid=1000 无 sudo/docker.sock/gh），项目检出 `/worm-print-platform`，经 Gitee fetch 同步（origin HTTPS 在该容器不通）。
-- 免 sudo 环境落在挂载卷 `/worm-print-platform/.local-tools/`（已入 `.git/info/exclude`）：`env.sh` 提供 Node 24.24.0、xz 5.4.1、GNU ar 2.40、rpmbuild 4.18.0、LD_LIBRARY_PATH 与 npmmirror 镜像；Playwright Chromium 装在 `/home/orca/.cache/ms-playwright`（容器层）。
-- 133 实测全量 `npm run build` 通过、除 `services/render` 外全部 workspace 测试通过（render 20 个浏览器集成测试缺 libglib-2.0.so.0 等 GUI 库且无 sudo 无法 apt 安装）；`electron-builder --linux deb rpm AppImage` 产出 deb 110M / rpm 92M / AppImage 140M 三件。
-- 回传通道：本机 `192.168.1.169:8765` HTTP 接收脚本 `/Users/worm/.worm-print/receive-installer.py`（`OUT_DIR` 环境变量控制落盘目录），133 curl POST 三件安装包，SHA256 与本机逐件一致。
-- 18:30 一次性定时发布任务（`06dbb495-c624-4d22-9b51-b4c873256c73`）已切换为双机分工：133 同步 1.7.0 后跑全量构建/测试与 Linux 三件套并回传，本机只出 mac/win、汇总 SHA256SUMS 与上传 Release；本机不跑全量构建测试以省算力。
-
-### 2026-12-24 14:15 (workbuddy) GVP 第 6/7 条改造与申报评估
-- 核查 GVP 十条准入：Gitee Star 30、真实人类贡献者约 4 人未达标；MIT、689 次提交、38 个 Issue、262 篇文档、404 个测试文件达标；同赛道已入选 GVP 的 openprint 为 510 star。
-- 第 6 条：`demos/index.html` 顶部新增仓库入口栏，Gitee 红底按钮内嵌 Simple Icons 官方 Gitee SVG（内联无外链）并标注完整仓库路径，GitHub 列为次入口；Pages 为手动触发部署，需手动 Run Deploy Pages 生效。`README.md`「架构与分层」加入转存并改名的 `docs/images/worm-print-platform-architecture.png`；`/docs/articles/` 与 `/docs/images/article/` 已入 `.gitignore`，仅本地留存不入库。
-- 第 7 条：新增 `docs/articles/worm-print-platform-tech-intro.md`（本地不入库），全文 8 处外链均为 Gitee（仓库 / issues / raw 文档），零 GitHub 源码链接，含架构、三端压测与快速上手；配 5 张图（3 张真实界面截图 + 2 张自绘 SVG 转 PNG，位于 `docs/images/article/`）。
-- 剩余缺口：Star 30→100、第 5 位真实贡献者、文章多平台发布（源码链接统一 Gitee）。
-- 压测口径澄清：`docs/print-benchmark-2026-11-21.md` 新增「产物边界（避免误读）」小节，明确 A/C 端只输出 HTML 页面、B 端输出 PDF 文件（含 Chromium 逐页排版与 PDF 合成），40 倍差距是产物不同而非服务端性能弱；文章正文/图注与 `docs/images/article/benchmark.svg` 同步改口径并重新导出 PNG。
-
 ## 更早会话
 
+- 2026-12-24（3 条）：v1.7.0 正式发版完成、1.7.0 发版准备与 133-server Linux 打包双机分工验证、GVP 第 6/7 条改造与申报评估 → `sessions/2026-12-24-发版与GVP.md`
 - 2026-12-22（2 条）：逻辑引擎场景预设与属性台交互、动态规则引擎四轮委托测试与综合报告 → `sessions/2026-12-22-逻辑引擎场景预设与属性台交互.md`
 - 2026-12-21（3 条）：单元格首个布局容器实施与验收、交互原型与「嵌套容器编辑区域」命名、容器内容整体对齐经 OpenCode 实施与独立复核 → `sessions/2026-12-21-早期会话.md`
 - 2026-12-20（3 条）：属性台提示浮层宽度限幅、采样登记表动物类别单元格口径、图层嵌套选中高亮修复 → `sessions/2026-12-20-早期会话.md`

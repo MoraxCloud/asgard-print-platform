@@ -1,8 +1,9 @@
 # decisions 行偏移表
 
-> 正文约 99 行（2026-12-27 实测）。本文件由 `node scripts/memory.mjs entries .memory/projects/worm-print-platform/decisions.md` 生成后用 `align --write` 校正，禁手写 L 区间。
+> 正文约 105 行（2026-12-29 实测）。本文件由 `node scripts/memory.mjs entries .memory/projects/worm-print-platform/decisions.md` 生成后用 `align --write` 校正，禁手写 L 区间。
 
-- 2026-12-27 21:14 (codebuddy)：属性台页签允许超宽横向滚动（L96-99）——默认等分、超宽滚动不截断；推翻原「不横向滚动」决策
+- 2026-12-29 10:18 (workbuddy)：页面级关键元素显隐规则（Issue IL6DW0）（L101-105）——页面 rules/两阶段物理页过滤/NO_PRINTABLE_PAGE 三端映射与设计器关键元素区块
+- 2026-12-27 21:14 (codebuddy)：属性台页签允许超宽横向滚动（L96-100）——默认等分、超宽滚动不截断；推翻原「不横向滚动」决策
 - 2026-12-26 20:12 (claude)：字段全路径规范写入项目规范技能与对外技能（L91-95）——规范技能与对外技能同步全路径铁律
 - 2026-12-26 19:55 (claude)：表达式弹窗分组标题对齐普通字段样式并可复制字段名（L86-90）——分组标题与普通字段同构并加复制按钮
 - 2026-12-26 19:52 (claude)：表达式弹窗分组标题显示字段 key（L82-85）——双击插入 `{parentKey}`，按 fieldDisplay 展示
