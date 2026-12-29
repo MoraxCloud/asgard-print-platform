@@ -149,6 +149,23 @@ export function renderToolbar(ctx: ShellCtx, formatSection: unknown) {
         disabled: clipboardDisabled, danger: true, test: 'delete',
       }),
     ]),
+    (() => {
+      const showImport = ctx.showImportTemplate !== false
+      const showExport = ctx.showExportTemplate !== false
+      if (!showImport && !showExport) return ''
+      return h('div', { class: 'tb-ou tb-group', dataset: { unit: 'template-io' } }, [
+        showImport ? h('button', {
+          type: 'button', class: 'btn-secondary',
+          dataset: { test: 'import-template', tip: tr(ctx, 'toolbar.importTemplateTip') },
+          text: tr(ctx, 'toolbar.importTemplate'), onClick: () => ctx.fire('import-template'),
+        }) : '',
+        showExport ? h('button', {
+          type: 'button', class: 'btn-secondary',
+          dataset: { test: 'export-template', tip: tr(ctx, 'toolbar.exportTemplateTip') },
+          text: tr(ctx, 'toolbar.exportTemplate'), onClick: () => ctx.fire('export-template'),
+        }) : '',
+      ].filter(Boolean))
+    })(),
     renderMoreGroup(ctx),
     h('div', { class: 'tb-spacer' }),
     ctx.showHelp ? h('div', { class: 'tb-group' }, [

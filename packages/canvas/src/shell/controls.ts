@@ -105,9 +105,11 @@ export interface ShellCtx {
   fire: (action: string, arg?: unknown) => void
   /** 宿主能力开关 */
   showHelp: boolean
-  /** 工具栏「预览 / 保存」按钮显隐：缺省显示，显式 false 才隐藏（与布尔 attribute 的 'false' 判定同口径） */
+  /** 工具栏「预览 / 保存 / 模板导入导出」按钮显隐：缺省显示，显式 false 才隐藏（与布尔 attribute 的 'false' 判定同口径） */
   showPreview?: boolean
   showSave?: boolean
+  showImportTemplate?: boolean
+  showExportTemplate?: boolean
   isEdit: boolean
   /** 当前实例 locale 的翻译函数；由 print-designer 注入，缺省用全局 t */
   t?: import('@worm-print-platform/core/i18n').Translate

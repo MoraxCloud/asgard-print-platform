@@ -936,4 +936,12 @@ export const shellEn: Record<string, string> = {
   'propertyPanel.rulesEmptyGrid.desc': "Use a data row or a cell to configure conditional rules instead.",
   'propertyPanel.rulesEmptyTableMulti.title': "Rules support a single target only",
   'propertyPanel.rulesEmptyTableMulti.desc': "Select a single table row or cell before configuring rules to avoid overwriting other targets.",
+  'toolbar.importTemplate': "Import template",
+  'toolbar.exportTemplate': "Export template",
+  'toolbar.importTemplateTip': "Import a template from a local JSON file",
+  'toolbar.exportTemplateTip': "Export the current template as a JSON file",
+  'toolbarOverflow.templateIo': "Template files",
+  'templateIo.readFailed': "Failed to read the template file. Please try again.",
+  'templateIo.invalidJson': "The template file is not valid JSON.",
+  'templateIo.invalidStructure': "Invalid template structure: expected paperSize, margins and elements, or a non-empty pages array with complete pages.",
 };

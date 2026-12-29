@@ -25,6 +25,8 @@ export interface PrintDesignerExpose {
   getTemplateJson(): TemplateData | MultiPageTemplateData | undefined
   validateTemplate(): ReturnType<PrintDesignerElement['validateTemplate']>
   getGeometryWarnings(): string[]
+  exportTemplate(fileName?: string): string | undefined
+  importTemplate(file: File): Promise<TemplateData | MultiPageTemplateData | undefined>
 }
 
 /** 单页 / 多页模板都把元素放到第一页，与 Vue 3 轨的 initialElements 语义对齐 */
@@ -79,6 +81,10 @@ const component = defineComponent({
     showPreview: { type: Boolean, default: undefined },
     /** 是否展示工具栏「保存」按钮；不传时保持元素默认（展示） */
     showSave: { type: Boolean, default: undefined },
+    /** 是否展示工具栏「导入模板」按钮；不传时保持元素默认（展示） */
+    showImportTemplate: { type: Boolean, default: undefined },
+    /** 是否展示工具栏「导出模板」按钮；不传时保持元素默认（展示） */
+    showExportTemplate: { type: Boolean, default: undefined },
     /** 模板级字体声明，保存 / 导出时写入模板 JSON */
     fonts: {
       type: Array as PropType<readonly PrintFontDeclaration[]>,
@@ -138,6 +144,8 @@ const component = defineComponent({
       if (props.showHelp !== undefined) el.showHelp = props.showHelp
       if (props.showPreview !== undefined) el.showPreview = props.showPreview
       if (props.showSave !== undefined) el.showSave = props.showSave
+      if (props.showImportTemplate !== undefined) el.showImportTemplate = props.showImportTemplate
+      if (props.showExportTemplate !== undefined) el.showExportTemplate = props.showExportTemplate
       if (props.theme !== undefined) el.theme = props.theme
       if (props.themeConfig !== undefined) el.themeConfig = props.themeConfig
       if (props.lang !== undefined) el.lang = props.lang
@@ -174,6 +182,8 @@ const component = defineComponent({
     watch(() => props.showHelp, v => { const el = elRef.value; if (el && v !== undefined) el.showHelp = v })
     watch(() => props.showPreview, v => { const el = elRef.value; if (el && v !== undefined) el.showPreview = v })
     watch(() => props.showSave, v => { const el = elRef.value; if (el && v !== undefined) el.showSave = v })
+    watch(() => props.showImportTemplate, v => { const el = elRef.value; if (el && v !== undefined) el.showImportTemplate = v })
+    watch(() => props.showExportTemplate, v => { const el = elRef.value; if (el && v !== undefined) el.showExportTemplate = v })
     watch(() => props.theme, v => { const el = elRef.value; if (el && v !== undefined) el.theme = v })
     watch(() => props.themeConfig, v => { const el = elRef.value; if (el && v !== undefined) el.themeConfig = v })
     watch(() => props.lang, v => { const el = elRef.value; if (el && v !== undefined) el.lang = v })
@@ -189,6 +199,14 @@ const component = defineComponent({
       },
       getGeometryWarnings() {
         return elRef.value?.getGeometryWarnings() ?? []
+      },
+      exportTemplate(fileName?: string) {
+        return elRef.value?.exportTemplate(fileName)
+      },
+      importTemplate(file: File) {
+        return elRef.value
+          ? elRef.value.importTemplate(file)
+          : Promise.resolve(undefined)
       },
     }
     expose(api)

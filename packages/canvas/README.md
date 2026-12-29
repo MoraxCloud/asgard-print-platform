@@ -110,10 +110,10 @@ import type { TemplateData } from '@worm-print-platform/canvas/vue3'
 
 | 面 | 内容 |
 | --- | --- |
-| attribute | `template` · `fields` · `name` · `fonts` · `design-data` · `theme` · `theme-config` · `field-display`（另 `is-edit` / `show-help` / `show-preview` / `show-save` 四个布尔开关） |
-| property | `template` · `fields` · `fonts` · `designData` · `isEdit` · `showHelp` · `showPreview` · `showSave` · `theme` · `themeConfig` · `uploadImage` · `uploadDesignBackground` · `fieldDisplay` |
-| 方法 | `getTemplateJson()` · `loadTemplate()` · `save()` · `validateTemplate()` · `getGeometryWarnings()` |
-| 事件（`bubbles + composed`） | `save` / `preview` → 模板 JSON 字符串；`help` → 无载荷；`dblclick-element` → 元素 id；`dblclick-cell` → `{ elementId, r, c, cellId? }` |
+| attribute | `template` · `fields` · `name` · `fonts` · `design-data` · `theme` · `theme-config` · `field-display`（另 `is-edit` / `show-help` / `show-preview` / `show-save` / `show-import-template` / `show-export-template` 六个布尔开关） |
+| property | `template` · `fields` · `fonts` · `designData` · `isEdit` · `showHelp` · `showPreview` · `showSave` · `showImportTemplate` · `showExportTemplate` · `theme` · `themeConfig` · `uploadImage` · `uploadDesignBackground` · `fieldDisplay` |
+| 方法 | `getTemplateJson()` · `loadTemplate()` · `save()` · `validateTemplate()` · `getGeometryWarnings()` · `setLocale()` · `exportTemplate(fileName?)` · `importTemplate(file)` |
+| 事件（`bubbles + composed`） | `save` / `preview` / `template-import` / `template-export` → 模板 JSON 字符串；`help` → 无载荷；`dblclick-element` → 元素 id；`dblclick-cell` → `{ elementId, r, c, cellId? }` |
 
 `field-display`（property 名 `fieldDisplay`）取 `label`（只显示中文名）/ `key`（只显示字段 key）/ `both`（两者都显示，默认）。只影响素材台字段行与表达式弹窗「字段」页签；字段分组名始终显示，搜索、复制、双击插入与拖拽语义不变。只显示 key 时其字号、颜色与字族套用中文名样式。非法值静默回退 `both`。
 
@@ -162,6 +162,15 @@ el.fonts = [...el.fonts, { family: 'STHeiti', label: '黑体' }]
 Vue 3 门面同名 props：`theme="dark"` + `:theme-config="{ overrides: { ... } }"`。
 
 `showPreview` / `showSave` 控制工具栏「预览 / 保存」按钮显隐，默认显示，置 `false` 隐藏（Vue 3 门面同名 props）。隐藏只影响按钮出图：`save()` 方法、`save` / `preview` 事件照常可用，宿主可接管打印与预览业务逻辑。
+
+`showImportTemplate` / `showExportTemplate` 分别控制工具栏「导入模板 / 导出模板」按钮显隐，默认显示，写 `"false"` 或置 `false` 隐藏（Vue 3 门面同名 props）。两个按钮合并为低优先级可收纳单元 `.tb-ou[data-unit="template-io"]`，宽度不足时整体最先折叠进「更多」，「预览 / 保存」仍常驻；两者都隐藏时整单元不渲染。隐藏只影响按钮出图，文件级 API 仍照常可用：
+
+```ts
+el.exportTemplate('template.json')       // 拼版校验 + 格式化 JSON 下载；失败返回 undefined
+const data = await el.importTemplate(file) // 读文件 + 结构校验 + 载入画布；失败提示并返回 undefined
+```
+
+导出成功派发 `template-export`、导入成功派发 `template-import`，`detail` 均为模板 JSON 字符串（`bubbles + composed`）；宿主可直接用 API 返回值，不必重复实现模板文件读写与结构校验。
 
 ## 容器与嵌套编辑
 

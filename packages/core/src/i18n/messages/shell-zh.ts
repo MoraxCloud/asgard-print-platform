@@ -936,4 +936,12 @@ export const shellZh = {
   'propertyPanel.rulesEmptyGrid.desc': "请改用数据行或单元格配置条件规则。",
   'propertyPanel.rulesEmptyTableMulti.title': "规则仅支持单选目标",
   'propertyPanel.rulesEmptyTableMulti.desc': "请单选一个表格行或单元格后再配置规则，以免覆盖其他目标。",
+  'toolbar.importTemplate': "导入模板",
+  'toolbar.exportTemplate': "导出模板",
+  'toolbar.importTemplateTip': "从本地 JSON 文件导入模板",
+  'toolbar.exportTemplateTip': "将当前模板导出为 JSON 文件",
+  'toolbarOverflow.templateIo': "模板文件",
+  'templateIo.readFailed': "读取模板文件失败，请重试",
+  'templateIo.invalidJson': "模板文件不是有效的 JSON 文件",
+  'templateIo.invalidStructure': "模板文件结构不合法，需包含纸张尺寸、页边距与元素，或多页 pages 配置",
 };

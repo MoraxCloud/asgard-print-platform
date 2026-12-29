@@ -71,12 +71,12 @@ describe('print-common 工具栏收纳：分组标题跟随实例语言', () => 
 })
 
 describe('print-common 工具栏收纳：单元顺序与 P0 常驻', () => {
-  it('TOOLBAR_UNITS 按 clipboard → painter → arrange-view → border → color → align → style → font → zoom 排序，insert 置首', () => {
+  it('TOOLBAR_UNITS 按 template-io → clipboard → painter → arrange-view → border → color → align → style → font → zoom 排序，insert 置首', () => {
     expect(TOOLBAR_UNITS.map(u => u.id)).toEqual([
-      'insert', 'clipboard', 'painter', 'arrange-view',
+      'insert', 'template-io', 'clipboard', 'painter', 'arrange-view',
       'border', 'color', 'align', 'style', 'font', 'zoom',
     ])
-    expect(TOOLBAR_UNITS.map(u => u.order)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+    expect(TOOLBAR_UNITS.map(u => u.order)).toEqual([0, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9])
   })
 
   it('insert 与 zoom 标记为 P0，极端窄屏也不进入溢出菜单', () => {
@@ -194,7 +194,7 @@ describe('print-common 工具栏收纳：「更多」与内层下拉可并存', 
 
 describe('print-common 工具栏收纳：宽屏不收纳', () => {
   it('放得下时单元留在原位，收纳触发钮隐藏', () => {
-    const { host } = paint(1200)
+    const { host } = paint(1500)
     expect(movedIdsNow(host)).toEqual([])
     const more = host.querySelector<HTMLElement>('.tb-more-group')!
     expect(more.style.display).toBe('none')

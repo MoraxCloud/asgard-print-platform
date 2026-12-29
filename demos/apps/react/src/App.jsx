@@ -66,16 +66,6 @@ function deriveBatchData(base) {
 
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(() => resolve()))
 
-function downloadTemplateFile(json, name) {
-  const blob = new Blob([JSON.stringify(JSON.parse(json), null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  URL.revokeObjectURL(url)
-}
-
 /** 模板声明的字体（多页模板合并、按 family 去重）；宿主把 /fonts 从本站 public 直接提供，URL 原样可用 */
 function fontsOf(tpl) {
   const pages = Array.isArray(tpl && tpl.pages) ? tpl.pages : null
@@ -219,16 +209,6 @@ export default function App() {
   }, [syncDesigner])
 
   // ────────────────── 设计器事件（CustomEvent，载荷在 event.detail） ──────────────────
-  /** 宿主侧拼版校验：getTemplateJson() 是绕过保存按钮的旁路，消费它的链路需自己拦截非法拼版 */
-  const assertTilingValid = useCallback(() => {
-    const issues = designerRef.current?.validateTemplate?.() ?? []
-    if (issues.length) {
-      alert(issues[0].message)
-      return false
-    }
-    return true
-  }, [])
-
   // 事件必须 addEventListener 且在 cleanup 里 removeEventListener：
   // StrictMode dev 下 effect 双跑，不解绑会重复注册（同一次 @save 下载两份文件）。
   useEffect(() => {
@@ -239,8 +219,7 @@ export default function App() {
     el.uploadDesignBackground = uploadImage
 
     const onSave = (event) => {
-      if (!assertTilingValid()) return
-      downloadTemplateFile(event.detail, `template-${Date.now()}.json`)
+      if (!designerRef.current?.exportTemplate()) return
       console.log('[demo] @save 保存模板：', JSON.parse(event.detail))
     }
     const onPreview = (event) => {
@@ -265,7 +244,7 @@ export default function App() {
       el.removeEventListener('dblclick-element', onDblclickElement)
       el.removeEventListener('dblclick-cell', onDblclickCell)
     }
-  }, [assertTilingValid, openPreview])
+  }, [openPreview])
 
   // ────────────────── 顶栏：模板导入 / 导出 / 清空 ──────────────────
   /** 走导出插件链路：同一份模板与数据，按格式交给已注册插件生成文件并下载 */
@@ -288,47 +267,19 @@ export default function App() {
   }
 
   function onExportTemplate() {
-    if (!assertTilingValid()) return
-    const json = designerRef.current?.getTemplateJson?.()
-    if (!json) return
-    downloadTemplateFile(json, `template-${Date.now()}.json`)
+    designerRef.current?.exportTemplate()
   }
 
-  /** 轻量结构校验：接受单页模板，或多页面 wrapper（{ pages: [...] }，每页为完整单页模板） */
-  function isSingleTemplateLike(t) {
-    return typeof t.paperSize === 'string'
-      && !!t.margins && typeof t.margins === 'object'
-      && Array.isArray(t.elements)
-  }
-  function isTemplateLike(data) {
-    if (!data || typeof data !== 'object') return false
-    if (isSingleTemplateLike(data)) return true
-    return Array.isArray(data.pages) && data.pages.length > 0
-      && data.pages.every(p => p && typeof p === 'object' && isSingleTemplateLike(p))
-  }
-
-  function onImportTemplate(event) {
+  async function onImportTemplate(event) {
     const input = event.target
     const file = input.files?.[0]
     input.value = ''
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      try {
-        const data = JSON.parse(String(reader.result))
-        if (!isTemplateLike(data)) {
-          alert('模板文件结构不合法：缺少 paperSize / margins / elements 等关键字段')
-          return
-        }
-        setTemplateData(data)
-        setCurrentSample(null)
-        syncDesigner(fields, data)
-      } catch {
-        alert('模板文件读取失败，请确认是有效的 JSON 文件')
-      }
-    }
-    reader.onerror = () => alert('模板文件读取失败')
-    reader.readAsText(file)
+    if (!file || !designerRef.current) return
+    const data = await designerRef.current.importTemplate(file)
+    if (!data) return
+    setTemplateData(data)
+    setCurrentSample(null)
+    syncDesigner(fields, data)
   }
 
   /** 清空：恢复空白模板（字段树与打印数据保留，便于继续拖字段） */
@@ -508,7 +459,13 @@ export default function App() {
 
       <main className="demo-container">
         {/* 自定义元素：字符串开关走 attribute，对象/函数入参走 property（见上方注释） */}
-        <print-designer ref={designerRef} is-edit="true" show-help="true" />
+        <print-designer
+          ref={designerRef}
+          is-edit="true"
+          show-help="true"
+          show-import-template="false"
+          show-export-template="false"
+        />
       </main>
 
       {/* 设计器预览：由设计器自带「预览」触发（preview 事件），DOM 结构与 demo 的 PrintHtmlPreview 一致 */}

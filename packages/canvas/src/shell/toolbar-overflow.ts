@@ -23,9 +23,10 @@ export interface ToolbarUnitDef {
   pinned?: boolean
 }
 
-/** 收纳优先级链：P0 的 insert / zoom 留在行内，其余按 clipboard → ... → font 收纳 */
+/** 收纳优先级链：P0 的 insert / zoom 留在行内，其余按 template-io → clipboard → ... → font 收纳 */
 export const TOOLBAR_UNITS: ToolbarUnitDef[] = [
   { id: 'insert', order: 0, labelKey: 'toolbarOverflow.insert', pinned: true },
+  { id: 'template-io', order: -1, labelKey: 'toolbarOverflow.templateIo' },
   { id: 'clipboard', order: 1, labelKey: 'toolbarOverflow.k478' },
   { id: 'painter', order: 2, labelKey: 'toolbarOverflow.k479' },
   { id: 'arrange-view', order: 3, labelKey: 'toolbarOverflow.k481' },

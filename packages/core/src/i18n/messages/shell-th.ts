@@ -936,4 +936,12 @@ export const shellTh: Record<string, string> = {
   'propertyPanel.rulesEmptyGrid.desc': "ใช้แถวข้อมูลหรือเซลล์ในการตั้งค่ากฎเงื่อนไขแทน",
   'propertyPanel.rulesEmptyTableMulti.title': "กฎรองรับเป้าหมายเดียวเท่านั้น",
   'propertyPanel.rulesEmptyTableMulti.desc': "เลือกแถวตารางหรือเซลล์เพียงหนึ่งรายการก่อนตั้งค่ากฎ เพื่อไม่ให้ทับเป้าหมายอื่น",
+  'toolbar.importTemplate': "นำเข้าเทมเพลต",
+  'toolbar.exportTemplate': "ส่งออกเทมเพลต",
+  'toolbar.importTemplateTip': "นำเข้าเทมเพลตจากไฟล์ JSON ในเครื่อง",
+  'toolbar.exportTemplateTip': "ส่งออกเทมเพลตปัจจุบันเป็นไฟล์ JSON",
+  'toolbarOverflow.templateIo': "ไฟล์เทมเพลต",
+  'templateIo.readFailed': "อ่านไฟล์เทมเพลตไม่สำเร็จ กรุณาลองอีกครั้ง",
+  'templateIo.invalidJson': "ไฟล์เทมเพลตไม่ใช่ JSON ที่ถูกต้อง",
+  'templateIo.invalidStructure': "โครงสร้างเทมเพลตไม่ถูกต้อง ต้องมี paperSize, margins และ elements หรือ pages ที่ไม่ว่างและแต่ละหน้าครบถ้วน",
 };
