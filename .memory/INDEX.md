@@ -9,6 +9,9 @@
 
 ## 最近 7 天
 
+### 2026-12-29 11:55 (codex) Gitee Issue IL6SPA 验收关闭
+- 复核图层稳定编号实现（`8b3013a`、`ef04f0e`、`cc2565a`、`942b7ed`）在当前 `master`（`380e26b`）：定向 5 文件 77/77、canvas 全量 119 文件 1081/1081、`verify:i18n` 通过；回复 Gitee IL6SPA 验收结果（评论 id 53434169）并关闭 Issue（state=closed）；`tasks.md` 删除已关闭项，剩余 9 条未关闭 Issue。
+
 ### 2026-12-29 10:18 (workbuddy) 页面级关键元素显隐规则（Issue IL6DW0）
 - core 新增 `print/page-visibility.ts` 两阶段求值（物理页过滤/重排页码/保留表格切片与续页表头），设计器规则页签「页面规则」新增关键元素多选区块（and/or 缺失、示例与 JSON 预览、写入/撤销、不覆盖手工规则），contract 与 `validate_template.py` 补页面 schema/白名单；零可见页抛 `NO_PRINTABLE_PAGE`（服务端 422、客户端历史/协议同码、MCP 文案）；core 2209、canvas 1061、contract 205、mcp 111、client 35 与 Python 11 测试通过；Gitee Issue IL6DW0 已回复并关闭（评论 id 53430681）。
 
