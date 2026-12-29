@@ -9,6 +9,10 @@
 
 ## 最近 7 天
 
+### 2026-12-29 15:45 (codex) Gitee Issue IL5F7V 表格属性面板插入行列实施与验收
+- 设计文档 `docs/superpowers/specs/2026-12-29-table-props-insert-row-col-design.md` 与实施计划 `docs/superpowers/plans/2026-12-29-table-props-insert-row-col.md` 落盘（17 项全部完成）；core 新增 `planTableInsert`（`packages/core/src/designer/utils/table-matrix.ts`），canvas 新增共用执行器 `applyTableInsert`（`packages/canvas/src/shell/table-actions.ts`），属性面板新增 `table-structure`「行与列」分组并接入搜索、三语文案与帮助文档，右键四个插入动作复用同一执行器。
+- 验证：`npm test`（core 167 文件 2232、canvas 120 文件 1102 等全通过）、`npm run verify:i18n`（14/14）、`npm run test:table-compat -- --suite=designer`（D1–D4 PASS，报告 `testing/harnesses/table-compat/reports/table-compat-20261229-153906.md`）、`npm run build`、`git diff --check` 均退出码 0；提交 `565a03d`。
+
 ### 2026-12-29 11:55 (codex) Gitee Issue IL6SPA 验收关闭
 - 复核图层稳定编号实现（`8b3013a`、`ef04f0e`、`cc2565a`、`942b7ed`）在当前 `master`（`380e26b`）：定向 5 文件 77/77、canvas 全量 119 文件 1081/1081、`verify:i18n` 通过；回复 Gitee IL6SPA 验收结果（评论 id 53434169）并关闭 Issue（state=closed）；`tasks.md` 删除已关闭项，剩余 9 条未关闭 Issue。
 
