@@ -9,6 +9,13 @@
 
 ## 最近 7 天
 
+### 2026-12-30 11:10 (antigravity)
+- 同步 GitHub 上游：`git fetch upstream --tags` 将 `upstream/master` 从 `c168feb` 更新到 `985e3f7`（53 个提交，354 文件 +34598/-10074，新标签 `v1.7.1`/`plugins/echarts/v1.7.1`；5 个旧插件 tag 因远端移动未覆盖本地），合并进 `asgard-master`，合并提交 `3b0b2fb`「合并 upstream/master 同步上游 2026-12-30 更新」。无新增第三方依赖；本地 `getting-started.ts` 去品牌定制完整保留。
+- 冲突解决：`.gitignore` 保留双方规则（本地 `.idea/**`、`**/.mimosa/**`、`testing/**` + 上游 `.workbuddy-ai/`、`/generated-images/`）；`.memory/INDEX.md` 按时间整理并更新基准为 `≥2026-12-23`，删除上游重复归档 `sessions/2026-12-17-早期会话.md`、`2026-12-18-早期会话.md`，抢救本地 12-22（`13:15`）与 12-24（`11:10`）同步记录并入对应日期归档，将 `2026-12-25` 整天 4 条逐字下沉至 `sessions/2026-12-25-上游同步与处方循环示例.md`。
+- 上游主要变化：v1.7.1 正式发版；数据源表达式全路径与数值 Key（`dataSourceVersion: 2`）；设计器工作台布局重构与表格简化规则、属性台子元素按需显示与规则独立页签、页面级关键元素可见性（`NO_PRINTABLE_PAGE`）、图层稳定编号 `layerNo`、内置模板导入导出 API/工具栏按钮、表格属性面板插入行列（IL5F7V）；桌面客户端跨平台打印机探活；`table-compat` 设计师档 D1–D4 修复并纳入发布前全量门禁。
+- 验证全绿（退出码 0，工作区干净）：`npm run build`（16 包）；`npm test`（core 167/2232、canvas 120/1102、client 37/321、render 22/98 等全部工作区 + tokens 6 / chain 12 / memory 13）；`npm run test:pagination`（core 10/267 + render 6/18）；`npm run test:table-compat -- --suite=all`（D1–D4 + A1–A7 共 22 项 PASS，报告 `table-compat-20261230-110903.md`）；`npm run export:lab`（22/22，报告 `report-2026-12-30.md`）；`npm run verify:i18n`（1272 键）；`npm run test:demos`（23/23）；`npm run skills:sync:check` 全一致。
+- 尚未推送 origin（按推送授权规则等待用户批准）。
+
 ### 2026-12-29 15:45 (codex) Gitee Issue IL5F7V 表格属性面板插入行列实施与验收
 - 设计文档 `docs/superpowers/specs/2026-12-29-table-props-insert-row-col-design.md` 与实施计划 `docs/superpowers/plans/2026-12-29-table-props-insert-row-col.md` 落盘（17 项全部完成）；core 新增 `planTableInsert`（`packages/core/src/designer/utils/table-matrix.ts`），canvas 新增共用执行器 `applyTableInsert`（`packages/canvas/src/shell/table-actions.ts`），属性面板新增 `table-structure`「行与列」分组并接入搜索、三语文案与帮助文档，右键四个插入动作复用同一执行器。
 - 验证：`npm test`（core 167 文件 2232、canvas 120 文件 1102 等全通过）、`npm run verify:i18n`（14/14）、`npm run test:table-compat -- --suite=designer`（D1–D4 PASS，报告 `testing/harnesses/table-compat/reports/table-compat-20261229-153906.md`）、`npm run build`、`git diff --check` 均退出码 0；提交 `565a03d`。
