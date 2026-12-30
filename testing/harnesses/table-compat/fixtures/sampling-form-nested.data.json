@@ -1,163 +1,163 @@
 {
   "samples": [
     {
-      "earTag": "E1001",
+      "earTag": "E001",
       "sampleNo": "S001"
     },
     {
-      "earTag": "E1002",
+      "earTag": "E002",
       "sampleNo": "S002"
     },
     {
-      "earTag": "E1003",
+      "earTag": "E003",
       "sampleNo": "S003"
     },
     {
-      "earTag": "E1004",
+      "earTag": "E004",
       "sampleNo": "S004"
     },
     {
-      "earTag": "E1005",
+      "earTag": "E005",
       "sampleNo": "S005"
     },
     {
-      "earTag": "E1006",
+      "earTag": "E006",
       "sampleNo": "S006"
     },
     {
-      "earTag": "E1007",
+      "earTag": "E007",
       "sampleNo": "S007"
     },
     {
-      "earTag": "E1008",
+      "earTag": "E008",
       "sampleNo": "S008"
     },
     {
-      "earTag": "E1009",
+      "earTag": "E009",
       "sampleNo": "S009"
     },
     {
-      "earTag": "E1010",
+      "earTag": "E010",
       "sampleNo": "S010"
     },
     {
-      "earTag": "E1011",
+      "earTag": "E011",
       "sampleNo": "S011"
     },
     {
-      "earTag": "E1012",
+      "earTag": "E012",
       "sampleNo": "S012"
     },
     {
-      "earTag": "E1013",
+      "earTag": "E013",
       "sampleNo": "S013"
     },
     {
-      "earTag": "E1014",
+      "earTag": "E014",
       "sampleNo": "S014"
     },
     {
-      "earTag": "E1015",
+      "earTag": "E015",
       "sampleNo": "S015"
     },
     {
-      "earTag": "E1016",
+      "earTag": "E016",
       "sampleNo": "S016"
     },
     {
-      "earTag": "E1017",
+      "earTag": "E017",
       "sampleNo": "S017"
     },
     {
-      "earTag": "E1018",
+      "earTag": "E018",
       "sampleNo": "S018"
     },
     {
-      "earTag": "E1019",
+      "earTag": "E019",
       "sampleNo": "S019"
     },
     {
-      "earTag": "E1020",
+      "earTag": "E020",
       "sampleNo": "S020"
     },
     {
-      "earTag": "E1021",
+      "earTag": "E021",
       "sampleNo": "S021"
     },
     {
-      "earTag": "E1022",
+      "earTag": "E022",
       "sampleNo": "S022"
     },
     {
-      "earTag": "E1023",
+      "earTag": "E023",
       "sampleNo": "S023"
     },
     {
-      "earTag": "E1024",
+      "earTag": "E024",
       "sampleNo": "S024"
     },
     {
-      "earTag": "E1025",
+      "earTag": "E025",
       "sampleNo": "S025"
     },
     {
-      "earTag": "E1026",
+      "earTag": "E026",
       "sampleNo": "S026"
     },
     {
-      "earTag": "E1027",
+      "earTag": "E027",
       "sampleNo": "S027"
     },
     {
-      "earTag": "E1028",
+      "earTag": "E028",
       "sampleNo": "S028"
     },
     {
-      "earTag": "E1029",
+      "earTag": "E029",
       "sampleNo": "S029"
     },
     {
-      "earTag": "E1030",
+      "earTag": "E030",
       "sampleNo": "S030"
     },
     {
-      "earTag": "E1031",
+      "earTag": "E031",
       "sampleNo": "S031"
     },
     {
-      "earTag": "E1032",
+      "earTag": "E032",
       "sampleNo": "S032"
     },
     {
-      "earTag": "E1033",
+      "earTag": "E033",
       "sampleNo": "S033"
     },
     {
-      "earTag": "E1034",
+      "earTag": "E034",
       "sampleNo": "S034"
     },
     {
-      "earTag": "E1035",
+      "earTag": "E035",
       "sampleNo": "S035"
     },
     {
-      "earTag": "E1036",
+      "earTag": "E036",
       "sampleNo": "S036"
     },
     {
-      "earTag": "E1037",
+      "earTag": "E037",
       "sampleNo": "S037"
     },
     {
-      "earTag": "E1038",
+      "earTag": "E038",
       "sampleNo": "S038"
     },
     {
-      "earTag": "E1039",
+      "earTag": "E039",
       "sampleNo": "S039"
     },
     {
-      "earTag": "E1040",
+      "earTag": "E040",
       "sampleNo": "S040"
     }
   ],
@@ -200,40 +200,112 @@
     }
   ],
   "siteTypes": [
-    { "name": "种畜/禽场", "checked": false },
-    { "name": "商品代饲养场户", "checked": false },
-    { "name": "散养户", "checked": false },
-    { "name": "屠宰场", "checked": false },
-    { "name": "市场", "checked": false },
-    { "name": "其他", "checked": false }
+    {
+      "name": "种畜/禽场",
+      "checked": false
+    },
+    {
+      "name": "商品代饲养场户",
+      "checked": false
+    },
+    {
+      "name": "散养户",
+      "checked": false
+    },
+    {
+      "name": "屠宰场",
+      "checked": false
+    },
+    {
+      "name": "市场",
+      "checked": false
+    },
+    {
+      "name": "其他",
+      "checked": false
+    }
   ],
   "animalSources": [
-    { "name": "健康动物", "checked": false },
-    { "name": "发病动物", "checked": false }
+    {
+      "name": "健康动物",
+      "checked": false
+    },
+    {
+      "name": "发病动物",
+      "checked": false
+    }
   ],
   "animalTypesRow1": [
-    { "name": "种", "checked": false },
-    { "name": "蛋", "checked": false },
-    { "name": "肉", "checked": false }
+    {
+      "name": "种",
+      "checked": false
+    },
+    {
+      "name": "蛋",
+      "checked": false
+    },
+    {
+      "name": "肉",
+      "checked": false
+    }
   ],
   "animalTypesRow2": [
-    { "name": "猪", "checked": false },
-    { "name": "种猪", "checked": false },
-    { "name": "仔猪", "checked": false },
-    { "name": "育肥猪", "checked": false },
-    { "name": "商品猪", "checked": false }
+    {
+      "name": "猪",
+      "checked": false
+    },
+    {
+      "name": "种猪",
+      "checked": false
+    },
+    {
+      "name": "仔猪",
+      "checked": false
+    },
+    {
+      "name": "育肥猪",
+      "checked": false
+    },
+    {
+      "name": "商品猪",
+      "checked": false
+    }
   ],
   "animalTypesRow3": [
-    { "name": "鸡", "checked": false },
-    { "name": "鸭", "checked": false },
-    { "name": "鹅", "checked": false },
-    { "name": "鸽子", "checked": false },
-    { "name": "野鸟", "checked": false }
+    {
+      "name": "鸡",
+      "checked": false
+    },
+    {
+      "name": "鸭",
+      "checked": false
+    },
+    {
+      "name": "鹅",
+      "checked": false
+    },
+    {
+      "name": "鸽子",
+      "checked": false
+    },
+    {
+      "name": "野鸟",
+      "checked": false
+    }
   ],
   "animalTypesRow4": [
-    { "name": "奶牛", "checked": false },
-    { "name": "其他牛", "checked": false },
-    { "name": "羊", "checked": false }
+    {
+      "name": "奶牛",
+      "checked": false
+    },
+    {
+      "name": "其他牛",
+      "checked": false
+    },
+    {
+      "name": "羊",
+      "checked": false
+    }
   ],
   "herd": {
     "groupTotal": "120",

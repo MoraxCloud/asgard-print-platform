@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   PRINT_DESIGNER_ATTRIBUTES,
+  PRINT_DESIGNER_BOOLEAN_ATTRIBUTES,
   PRINT_DESIGNER_CONTRACT_VERSION,
   PRINT_DESIGNER_EVENT,
   PRINT_DESIGNER_EVENTS,
@@ -25,7 +26,7 @@ function create(): PrintDesignerElement {
 
 describe('宿主契约：声明面', () => {
   it('版本与标签固定，契约快照字段齐全', () => {
-    expect(PRINT_DESIGNER_CONTRACT_VERSION).toBe('1.4.0')
+    expect(PRINT_DESIGNER_CONTRACT_VERSION).toBe('1.5.0')
     expect(PRINT_DESIGNER_TAG).toBe('print-designer')
     const c = getHostContract()
     expect(c.version).toBe(PRINT_DESIGNER_CONTRACT_VERSION)
@@ -33,6 +34,15 @@ describe('宿主契约：声明面', () => {
     expect(PRINT_DESIGNER_PROPERTY_NAMES).toContain('fieldDisplay')
     expect(c.attributes).toContain('field-display')
     expect(c.properties).toContain('fieldDisplay')
+    expect(PRINT_DESIGNER_BOOLEAN_ATTRIBUTES).toContain('show-import-template')
+    expect(PRINT_DESIGNER_BOOLEAN_ATTRIBUTES).toContain('show-export-template')
+    expect(PRINT_DESIGNER_PROPERTY_NAMES).toContain('showImportTemplate')
+    expect(PRINT_DESIGNER_PROPERTY_NAMES).toContain('showExportTemplate')
+    expect(PRINT_DESIGNER_METHODS).toContain('exportTemplate')
+    expect(PRINT_DESIGNER_METHODS).toContain('importTemplate')
+    expect(PRINT_DESIGNER_EVENTS).toContain('template-import')
+    expect(PRINT_DESIGNER_EVENTS).toContain('template-export')
+    expect(c.booleanAttributes).toEqual(PRINT_DESIGNER_BOOLEAN_ATTRIBUTES)
     expect(c.attributes).toEqual(PRINT_DESIGNER_ATTRIBUTES)
     expect(c.methods).toEqual(PRINT_DESIGNER_METHODS)
     expect(c.events).toEqual(PRINT_DESIGNER_EVENTS)
@@ -145,6 +155,7 @@ describe('宿主契约：运行时对拍', () => {
     expect(PRINT_DESIGNER_EVENTS).toEqual([
       PRINT_DESIGNER_EVENT.save, PRINT_DESIGNER_EVENT.preview, PRINT_DESIGNER_EVENT.help,
       PRINT_DESIGNER_EVENT.dblclickElement, PRINT_DESIGNER_EVENT.dblclickCell,
+      PRINT_DESIGNER_EVENT.templateImport, PRINT_DESIGNER_EVENT.templateExport,
     ])
     expect(Object.isFrozen(PRINT_DESIGNER_EVENT)).toBe(true)
   })

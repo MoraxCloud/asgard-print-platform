@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { PaperSize } from '@worm-print-platform/core/designer'
-import { printElementDataSchema } from './element.js'
+import { MAX_RULES_PER_ELEMENT } from '@worm-print-platform/core/designer'
+import { pageDynamicSchema, pageRuleSchema, printElementDataSchema } from './element.js'
 
 export const paperSizeSchema = z.enum([
   'A4', 'A3', 'A5', 'Letter', 'Legal',
@@ -106,6 +107,12 @@ export function createTemplateDataSchema(elementSchema: z.ZodTypeAny = printElem
     customWidth: z.number().finite().positive().optional(),
     customHeight: z.number().finite().positive().optional(),
     pageBackground: z.string().optional(),
+    /** 页面级可见性开关（多页模板与页面关键元素规则共用；false 时整页不出纸） */
+    visible: z.boolean().optional(),
+    /** 页面级动态表达式（存量兼容字段；目标属性限定页面白名单） */
+    dynamic: pageDynamicSchema.optional(),
+    /** 页面级声明式规则（目标属性限定 visible/pageBackground/watermark.*） */
+    rules: z.array(pageRuleSchema).max(MAX_RULES_PER_ELEMENT).optional(),
     /** 分页安全设计余量（mm），缺省 2；只影响固定纸的换页预算 */
     safetyMargin: z.number().finite().nonnegative().optional(),
     watermark: watermarkSchema.optional(),
@@ -120,6 +127,7 @@ export function createTemplateDataSchema(elementSchema: z.ZodTypeAny = printElem
       rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]),
     }).catchall(z.unknown()).optional(),
     plugins: pluginsDeclarationSchema,
+    dataSourceVersion: z.literal(2).optional(),
   }).catchall(z.unknown())
 }
 
@@ -131,6 +139,7 @@ export function createMultiPageTemplateDataSchema(pageSchema: z.ZodTypeAny = tem
     version: z.literal(1).optional(),
     pages: z.array(pageSchema).min(1),
     plugins: pluginsDeclarationSchema,
+    dataSourceVersion: z.literal(2).optional(),
   }).catchall(z.unknown())
 }
 

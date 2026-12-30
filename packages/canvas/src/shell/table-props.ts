@@ -4,11 +4,10 @@
 // 矩阵/边框/合并等操作一律走 @worm-print-platform/core/designer 纯函数，
 // 历史与重绘统一经 store.updateElement 收口（Vue 3 轨 侧靠 Vue 响应式，这里必须显式 emit）。
 import { tr, trG } from './controls.js'
-import { collectNestedElements, resolveDivPaginationMode } from '@worm-print-platform/core'
-import type { ElementPath } from '@worm-print-platform/core'
+import { normalizeDataSourceValue, resolveDivPaginationMode } from '@worm-print-platform/core'
 import type {
   BorderPreset, ElementOptions, RuntimeElement, TableCell, TableCellBorder,
-  TableCellType, TextAlign, TextFit, TableRow, TableRowType,
+  TableCellType, TableInsertPosition, TextAlign, TextFit, TableRow, TableRowType,
 } from '@worm-print-platform/core/designer'
 import {
   gridEditError, gridReplacesContent, gridHints, gridSettings, resizeGridRows, syncGridRows,
@@ -23,9 +22,10 @@ import {
   CELL_BORDER_APPLY_HINT_KEY, CELL_BORDER_APPLY_HINT_MULTI_KEY, CELL_BORDER_APPLY_HINT_MIXED_KEY,
 } from '@worm-print-platform/core/designer'
 import { h } from '../core/h'
-import { designRowContext, renderVisualRulesEditor } from './dynamic-editor'
 import type { El } from '../core/h'
 import type { DesignerStore } from '../core/store'
+import { applyTableInsert, commitTableOptions, nestedTablePath } from './table-actions'
+export { commitTableOptions, nestedTablePath } from './table-actions'
 import { colorTrigger, divider, fieldHelp, plainSelect, radioGroup, resetButton, stepper } from './controls'
 import type { ShellCtx } from './controls'
 import { renderFontSelect } from './font-select'
@@ -75,30 +75,6 @@ function selectRowPlain(label: string, value: string, options: { value: string; 
 }
 
 const hint = (text: string): El => h('p', { class: 'pd-hint', text })
-
-/** 从选区或对象身份反查嵌套表格 ElementPath；顶层表格返回 null */
-export function nestedTablePath(store: DesignerStore, el: RuntimeElement): ElementPath | null {
-  const sel = store.nestedSelection
-  if (sel && sel.steps.length > 0) {
-    const steps = [...sel.steps]
-    while (steps.length > 0 && steps[steps.length - 1]!.relation === 'cell') steps.pop()
-    const path: ElementPath = { rootId: sel.rootId, steps }
-    if (steps.length > 0 && store.resolvePath(path)?.element === el) return path
-  }
-  const found = collectNestedElements({ elements: store.elements as RuntimeElement[] })
-    .find(item => item.element === el)
-  return found?.path ?? null
-}
-
-/** 表格属性写回：嵌套表格经 ElementPath 原位写回并记历史，顶层表格保持 updateElement */
-export function commitTableOptions(
-  ctx: ShellCtx, el: RuntimeElement, patch: Partial<ElementOptions>, record = true,
-): boolean {
-  const s = ctx.store
-  const path = nestedTablePath(s, el)
-  if (!path) { s.updateElement(el.id, patch, record); return false }
-  return s.updateElementAtPath(path, patch, record, true)
-}
 
 /** 嵌套表格处于原子场景时的 i18n 提示（固定/非顶层容器，或普通非网格表格关闭分页） */
 function nestedTableAtomicHint(ctx: ShellCtx, el: RuntimeElement): El | '' {
@@ -270,14 +246,6 @@ export function tableRowGroup(ctx: ShellCtx, el: RuntimeElement): El {
           commitRows(draft => { setFooterRepeat(draft, v) })
         }, tr(ctx, 'tableProps.k452'))
         : '',
-      multi || row.type === 'grid' ? '' : renderVisualRulesEditor(ctx, {
-        titleKey: 'dynamicEditor.rowRulesTitle',
-        scope: 'row', dataRow: row.type === 'data', values: row,
-        binding: row.cells.find(c => c.formatter?.startsWith('{'))?.formatter,
-        rules: row.rules,
-        designData: designRowContext(el, sel.r1, ctx.host.designData?.[0]),
-        onUpdateRules: rules => commit({ tableRows: rows.map(r => r === row ? { ...r, rules } : r) }),
-      }),
     ].filter(Boolean) as El[]),
   ])
 }
@@ -323,7 +291,87 @@ function gridFields(ctx: ShellCtx, el: RuntimeElement): El[] {
   ]
 }
 
+/** 列表数据源选择行：顶层表格与嵌套表格共用，统一通过表达式弹框选择全路径字段 */
+function tableDataSourceRow(ctx: ShellCtx, el: RuntimeElement): El {
+  const raw = typeof el.options.dataSource === 'string' ? el.options.dataSource : ''
+  const display = normalizeDataSourceValue(raw)
+  const open = () => ctx.fire('open-expression', {
+    elementId: el.id,
+    targetPath: 'options.dataSource',
+    value: display,
+    fieldOnly: true,
+    writePath: nestedTablePath(ctx.store, el) ?? undefined,
+  })
+  return gateItem(ctx, 'ct-table-source', h('div', { class: 'pd-field' }, [
+    h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: tr(ctx, 'tableProps.k350') })]),
+    h('div', { class: 'pd-expression-picker' }, [
+      h('input', {
+        class: 'pd-input', type: 'text', value: display,
+        dataset: { focusKey: 'table:options.dataSource' },
+        placeholder: tr(ctx, 'binding.k10'),
+        onChange: (ev: Event) => commitTableOptions(ctx, el, {
+          dataSource: normalizeDataSourceValue((ev.target as HTMLInputElement).value) || undefined,
+        }),
+        onDblclick: open,
+      }),
+      h('button', {
+        type: 'button', class: 'pd-button small', text: tr(ctx, 'binding.k12'), onClick: open,
+      }),
+    ]),
+  ]))
+}
+
+/** 作用域内嵌套表格只暴露列表数据源；行/列/单元格/分页等结构分组仍在作用域外提供 */
+export function tableDataSourceGroup(ctx: ShellCtx, el: RuntimeElement): El {
+  return group(ctx, 'table-settings', tr(ctx, 'tableProps.k349'), 'Grid', [
+    pdForm([tableDataSourceRow(ctx, el)]),
+  ])
+}
+
 /** 表格设置：列表数据源、表格级默认样式、逐列列宽 */
+/** 插入位置按钮文案键：与 planTableInsert 的 10 个位置语义一一对应 */
+const INSERT_POSITION_KEYS: Record<TableInsertPosition, string> = {
+  'row-first-before': 'tableProps.insertRowFirstBefore',
+  'row-first-after': 'tableProps.insertRowFirstAfter',
+  'row-last-after': 'tableProps.insertRowLastAfter',
+  'row-above': 'tableProps.insertRowAbove',
+  'row-below': 'tableProps.insertRowBelow',
+  'col-first-before': 'tableProps.insertColFirstBefore',
+  'col-first-after': 'tableProps.insertColFirstAfter',
+  'col-last-after': 'tableProps.insertColLastAfter',
+  'col-left': 'tableProps.insertColLeft',
+  'col-right': 'tableProps.insertColRight',
+}
+
+/** 行与列：无需右键菜单即可插入首行/末行与首列/末列，有本表单元格选区时追加相对位置 */
+export function tableStructureGroup(ctx: ShellCtx, el: RuntimeElement): El {
+  const unavailable = !(el.options.tableRows ?? []).length || !(el.options.tableColWidths ?? []).length
+  const relative = ctx.store.tableSelection?.elementId === el.id
+  const insertBtn = (position: TableInsertPosition): El => h('button', {
+    class: 'pd-button small',
+    type: 'button',
+    ...(unavailable ? { disabled: true, title: tr(ctx, 'tableProps.insertUnavailable') } : {}),
+    dataset: { tableInsert: position },
+    onClick: () => applyTableInsert(ctx, el, position),
+    text: tr(ctx, INSERT_POSITION_KEYS[position]),
+  })
+  const insertField = (
+    labelKey: string, itemKey: string, absolute: TableInsertPosition[], relativePositions: TableInsertPosition[],
+  ): El => gateItem(ctx, itemKey, h('div', { class: 'pd-field' }, [
+    h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: tr(ctx, labelKey) })]),
+    h('div', { class: 'pd-button-group' }, absolute.map(insertBtn)),
+    ...(relative ? [h('div', { class: 'pd-button-group' }, relativePositions.map(insertBtn))] : []),
+  ]))
+  return group(ctx, 'table-structure', tr(ctx, 'tableProps.rowColGroup'), 'Grid', [
+    pdForm([
+      insertField('tableProps.insertRow', 'ct-table-insert-row',
+        ['row-first-before', 'row-first-after', 'row-last-after'], ['row-above', 'row-below']),
+      insertField('tableProps.insertCol', 'ct-table-insert-col',
+        ['col-first-before', 'col-first-after', 'col-last-after'], ['col-left', 'col-right']),
+    ]),
+  ])
+}
+
 export function tableSettingsGroup(ctx: ShellCtx, el: RuntimeElement): El {
   const s = ctx.store
   const o = el.options
@@ -331,9 +379,6 @@ export function tableSettingsGroup(ctx: ShellCtx, el: RuntimeElement): El {
   const widths = o.tableColWidths ?? []
   /** 页面打印范围宽度（mm）：与 shell/table.ts 的列宽拖拽同一上限口径 */
   const maxTableWidth = s.paperSize.width - s.templateData.margins.left - s.templateData.margins.right
-  const listFields = s.fields
-    .filter(f => f.fieldType === 'list')
-    .map(f => ({ value: `{${f.fieldKey}}`, label: f.fieldLabel }))
 
   /** 表格级默认的出厂值就是新建表格时被写上的那组字面值：删键会让 matrixCellStyle 的判空跳过整条声明、
    *  落进 CSS 继承从而改变出纸，所以这三项必须写回字面值而非删键——与元素级同一条派生规则自动覆盖。 */
@@ -346,7 +391,7 @@ export function tableSettingsGroup(ctx: ShellCtx, el: RuntimeElement): El {
   return group(ctx, 'table-settings', tr(ctx, 'tableProps.k349'), 'Grid', [
     pdForm([
       ...gridFields(ctx, el),
-      selectRow(tr(ctx, 'tableProps.k350'), o.dataSource ?? '', listFields, (v) => commit({ dataSource: v || undefined }), true),
+      tableDataSourceRow(ctx, el),
       h('div', { class: 'pd-field' }, [
         h('span', { class: 'pd-label' }, [h('span', { class: 'pd-label-t', text: tr(ctx, 'tableProps.k351') }), tableReset('tableDefaultFontFamily')]),
         renderFontSelect({
@@ -893,14 +938,6 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
         hint(tr(ctx, gridCell ? 'grid.merge-invalid' : 'tableProps.k449')),
       ]),
 
-      // 单元格级可视化条件规则（如金额 < 0 标红 / 条件隐藏单元格内容）
-      gridCell ? '' : isMulti ? hint(tr(ctx, 'dynamicEditor.singleCell')) : renderVisualRulesEditor(ctx, {
-        titleKey: 'dynamicEditor.cellRulesTitle',
-        scope: isTextCell ? 'cell' : 'mediaCell', dataRow: rows[main.r]?.type === 'data',
-        binding: cell0.formatter, values: cell0, rules: cell0.rules,
-        designData: designRowContext(el, main.r, ctx.host.designData?.[0]),
-        onUpdateRules: next => write(c => { c.rules = next }),
-      }),
     ]),
   ])
 }

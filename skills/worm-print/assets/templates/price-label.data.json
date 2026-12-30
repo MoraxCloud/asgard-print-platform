@@ -1,13 +1,13 @@
 {
   "shop": {
-    "name": "鲜享生活超市"
+    "name": "示例机构（虚构）"
   },
   "product": {
     "name": "东北长粒香米",
     "spec": "5kg 装",
     "unit": "袋",
-    "price": 49.9,
-    "oldPrice": 59.9,
-    "barcode": "6901234567892"
+    "price": 0,
+    "oldPrice": 0,
+    "barcode": "0000000000000"
   }
 }

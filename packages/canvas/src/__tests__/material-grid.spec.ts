@@ -64,10 +64,12 @@ describe('print-designer 素材台两列栅格（对照 Vue 3 轨）', () => {
     expect(root.querySelector('[data-test="material-loopContainer"]')).toBeNull()
   })
 
-  it('素材顺序为表格后紧跟长文，且不再提供 HTML 素材入口', async () => {
+  it('素材按频度重排（文本/条形码/二维码/图片/表格前置），且不再提供 HTML 素材入口', async () => {
     const { root } = await mountDesigner()
     const labels = Array.from(root.querySelectorAll<HTMLElement>('.material-label')).map(node => node.textContent)
-    expect(labels.slice(labels.indexOf('表格'), labels.indexOf('表格') + 3)).toEqual(['表格', '长文', '流式列表'])
+    expect(labels.slice(0, 5)).toEqual(['文本', '条形码', '二维码', '图片', '表格'])
+    expect(labels.slice(labels.indexOf('表格'), labels.indexOf('表格') + 3)).toEqual(['表格', '横线', '竖线'])
+    expect(labels.slice(-3)).toEqual(['流式列表', '布局容器', '区块'])
     expect(labels).not.toContain('HTML')
     expect(root.querySelector('[data-test="material-html"]')).toBeNull()
     expect(root.querySelector('[data-test="material-div"]')).not.toBeNull()

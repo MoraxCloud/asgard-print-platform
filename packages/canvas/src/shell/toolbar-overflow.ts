@@ -19,10 +19,14 @@ export interface ToolbarUnitDef {
   order: number
   /** 面板内分组标题的语言包 key：渲染时按实例 locale 取词，避免模块级常量冻结语言 */
   labelKey: string
+  /** P0 主入口：保留行内，不参与溢出收纳 */
+  pinned?: boolean
 }
 
-/** 收纳优先级链：与 Vue 3 轨同链，但画布缩放刻意置于链尾（最后收纳、空间足够时优先显示） */
+/** 收纳优先级链：P0 的 insert / zoom 留在行内，其余按 template-io → clipboard → ... → font 收纳 */
 export const TOOLBAR_UNITS: ToolbarUnitDef[] = [
+  { id: 'insert', order: 0, labelKey: 'toolbarOverflow.insert', pinned: true },
+  { id: 'template-io', order: -1, labelKey: 'toolbarOverflow.templateIo' },
   { id: 'clipboard', order: 1, labelKey: 'toolbarOverflow.k478' },
   { id: 'painter', order: 2, labelKey: 'toolbarOverflow.k479' },
   { id: 'arrange-view', order: 3, labelKey: 'toolbarOverflow.k481' },
@@ -31,9 +35,12 @@ export const TOOLBAR_UNITS: ToolbarUnitDef[] = [
   { id: 'align', order: 6, labelKey: 'toolbarOverflow.k484' },
   { id: 'style', order: 7, labelKey: 'toolbarOverflow.k485' },
   { id: 'font', order: 8, labelKey: 'toolbarOverflow.k486' },
-  // 画布缩放（放大/缩小/百分比/缩放跟随）最后才收纳，空间允许时优先留在行内
-  { id: 'zoom', order: 9, labelKey: 'toolbarOverflow.k480' },
+  // 画布缩放（放大/缩小/百分比/缩放跟随）为 P0：不进入溢出菜单
+  { id: 'zoom', order: 9, labelKey: 'toolbarOverflow.k480', pinned: true },
 ]
+
+/** 不参与溢出收纳的 P0 单元集合 */
+const PINNED_UNIT_IDS = new Set(TOOLBAR_UNITS.filter(u => u.pinned).map(u => u.id))
 
 /**
  * 「更多」分组节点：触发钮 + 常驻面板（收起时 .is-hidden，不能用条件渲染，
@@ -127,19 +134,31 @@ export function applyToolbarOverflow(scope: ParentNode) {
     if (w > 0) widths.set(id, w)
   }
 
-  const units = TOOLBAR_UNITS.map((u) => ({ id: u.id, order: u.order, width: widths.get(u.id) ?? 0 }))
-  const pinned = units.reduce((sum, u) => sum - u.width - gap, natural)
+  let pinned = unitNodes.size
+    ? Array.from(unitNodes.values()).reduce((sum, el) => sum - el.offsetWidth - gap, natural)
+    : natural
+  // P0 单元虽不参与收纳，仍占行内宽度，需加回常驻预算
+  for (const [id, el] of unitNodes) {
+    if (PINNED_UNIT_IDS.has(id)) pinned += el.offsetWidth + gap
+  }
   const available = tb.clientWidth - padL - padR
+  const overflowUnits = TOOLBAR_UNITS
+    .filter(u => !PINNED_UNIT_IDS.has(u.id))
+    .map(u => ({ id: u.id, order: u.order, width: widths.get(u.id) ?? 0 }))
   const { movedIds, overflowRemains } = resolveToolbarOverflow({
     available,
     pinned,
     moreTriggerWidth: MORE_TRIGGER_WIDTH,
     gap,
-    units,
+    units: overflowUnits,
   })
 
   for (const unit of TOOLBAR_UNITS) {
     const item = tb.querySelector<HTMLElement>(`.tb-more-item[data-unit="${unit.id}"]`)
+    if (PINNED_UNIT_IDS.has(unit.id)) {
+      if (item) item.style.display = 'none'
+      continue
+    }
     const slot = tb.querySelector<HTMLElement>(`#tb-more-slot-${unit.id}`)
     const node = unitNodes.get(unit.id)
     if (!item || !slot || !node) continue

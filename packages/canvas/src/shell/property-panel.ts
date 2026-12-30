@@ -41,18 +41,17 @@ import { isRotationExcludedType, isFreeAngleEditable, codeObliqueNote } from '@w
 import { designBackgroundSection, safetyMarginSection, tilingSection } from './page-extras'
 import { bindingGroup } from './binding'
 import { renderFontSelect } from './font-select'
-import { gateItem, renderPropertySearch } from './property-search'
+import {
+  gateItem, isContentPaddingFoldExpanded, renderOverrideToggle, renderPropertySearch,
+  setContentPaddingFold,
+} from './property-search'
 import { cropAnchorField } from './crop-anchor'
 import { group } from './prop-group'
-import { nestedTablePath, paginationGroup, tableCellGroup, tableRowGroup, tableSettingsGroup } from './table-props'
+import { nestedTablePath, paginationGroup, tableCellGroup, tableDataSourceGroup, tableRowGroup, tableSettingsGroup, tableStructureGroup } from './table-props'
 import { containerChildrenGroup, isScopeDirectChild, lockedContainerChildrenPlaceholder, tableCellContainerGroups } from './container-props'
 import { watermarkSection } from './watermark'
-import {
-  parseDynamicRules,
-  renderFxBindingButton,
-  renderVisualRulesEditor,
-  stringifyDynamicRules,
-} from './dynamic-editor'
+import { renderRulesTab } from './rules-tab'
+import { applyLockedControls, lockedHint } from './locked-controls'
 import type { ShellCtx } from './controls'
 
 /** 数字属性行：label + 步进框（undefined 透传给 stepper → 留空显示占位，与 Vue 3 轨的 v-model 未设置态一致） */
@@ -104,7 +103,7 @@ function autoWidthWField(ctx: ShellCtx, o: ElementOptions, type: string, patch: 
 }
 
 /** 自动宽度开关行（§7.1/§7.4） */
-function autoWidthSwitch(ctx: ShellCtx, o: ElementOptions, type: string, patch: (p: Record<string, unknown>) => void): El {
+function autoWidthSwitch(ctx: ShellCtx, o: ElementOptions, type: string, patch: (p: Record<string, unknown>) => void, reset?: El): El {
   return gateItem(ctx, 'cb-auto-width', switchField(
     ctx,
     tr(ctx, 'propertyPanel.k361'),
@@ -118,7 +117,7 @@ function autoWidthSwitch(ctx: ShellCtx, o: ElementOptions, type: string, patch: 
         patch({ autoWidth: false })
       }
     },
-    undefined,
+    reset,
     tr(ctx, type === 'checkboxLabel' ? 'propertyTips.cb-auto-width' : 'propertyTips.tx-auto-width'),
   ))
 }
@@ -162,52 +161,6 @@ function switchField(_ctx: ShellCtx, label: string, checked: boolean, onCommit: 
   return tip ? fieldHelp(label, control, tip, reset) : field(label, control, undefined, reset)
 }
 
-/**
- * 锁定目标的属性台：除「锁定」开关外，输入原生禁用、按钮 aria-disabled 可聚焦并给出原因。
- * 在 El 描述树上改 props（渲染前），store 层仍会拒绝写入。
- */
-function applyLockedControls(node: El, ctx: ShellCtx): void {
-  const reason = tr(ctx, 'canvas.scopeLockedChild')
-  const lockControl = (control: Element): void => {
-    if (control.matches('[data-locked-toggle]')) return
-    if (control instanceof HTMLButtonElement) {
-      control.setAttribute('aria-disabled', 'true')
-      control.title = reason
-      control.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopImmediatePropagation() }, true)
-    } else if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement) {
-      control.disabled = true
-      control.title = reason
-    }
-  }
-  // selectField 等控件直接返回原生 DOM 节点（不是 El 描述），必须单独遍历
-  const walkDom = (root: Node): void => {
-    if (!(root instanceof Element)) return
-    lockControl(root)
-    for (const control of root.querySelectorAll('input,select,textarea,button')) lockControl(control)
-  }
-  const isEl = (value: unknown): value is El =>
-    !!value && typeof value === 'object' && 'tag' in value && 'props' in value && 'children' in value
-  const walk = (current: El): void => {
-    if (current.tag === 'input' || current.tag === 'select' || current.tag === 'textarea') {
-      const dataset = current.props.dataset as Record<string, string> | undefined
-      if (!(current.tag === 'input' && dataset?.lockedToggle !== undefined)) {
-        current.props.disabled = true
-        current.props.title = reason
-      }
-    } else if (current.tag === 'button') {
-      current.props['aria-disabled'] = 'true'
-      current.props.title = reason
-      current.props.onClick = () => ctx.fire('scope-notice', { key: 'canvas.scopeLockedChild' })
-    }
-    for (const child of current.children) {
-      if (Array.isArray(child)) child.forEach(item => { if (isEl(item)) walk(item); else if (item instanceof Node) walkDom(item) })
-      else if (isEl(child)) walk(child)
-      else if (child instanceof Node) walkDom(child)
-    }
-  }
-  walk(node)
-}
-
 /** 元素边框入口：档位、边位与文案与 Vue 3 轨的 BorderBgGroup.vue 逐项一致 */
 const ELEMENT_BORDER_PRESETS: { value: BorderPreset; labelKey: string }[] = [
   { value: 'all', labelKey: 'propertyPanel.k177' }, { value: 'outer', labelKey: 'propertyPanel.k178' },
@@ -227,7 +180,7 @@ function subtreeElementCount(el: RuntimeElement): number {
   return count
 }
 
-function containerGroups(ctx: ShellCtx, el: RuntimeElement, kind: 'div' | 'cell'): El {
+function containerGroups(ctx: ShellCtx, el: RuntimeElement, kind: 'div' | 'cell'): El | '' {
   const s = ctx.store
   const scope = ctx.scopePath ?? null
   const nested = s.nestedSelection && (!scope || isDirectChildElementPath(scope, s.nestedSelection))
@@ -235,6 +188,8 @@ function containerGroups(ctx: ShellCtx, el: RuntimeElement, kind: 'div' | 'cell'
     : null
   const path = nested && s.resolvePath(nested)?.element === el ? nested : { rootId: el.id, steps: [] }
   const children = Array.isArray(el.options.children) ? el.options.children as RuntimeElement[] : []
+  // 空容器不渲染「子元素」分组（列表与作用域进入占位都不展示）
+  if (children.length === 0) return ''
   const guard = (childPath: ElementPath, run: () => void) => {
     if (scope && !isDirectChildElementPath(scope, childPath)) return
     run()
@@ -407,7 +362,7 @@ function nestedTableCellChildrenGroup(ctx: ShellCtx, el: RuntimeElement, selecti
       if (!isScopeDirectChild(ctx, path)) return
       ctx.store.updateElementAtPath(path, { visible: child.options.visible === false ? undefined : false })
     },
-  })
+  }) || null
 }
 
 function elementPane(ctx: ShellCtx, el: RuntimeElement) {
@@ -484,10 +439,20 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
       text: tr(ctx, 'propertyTips.nested-table-active-preview'),
     }))
   }
-  /** 统一容器组的子元素区：按「数据 → 排布 → 盒模型/边框 → 子元素」顺序延后到边框组之后 */
-  let pendingContainerChildren: El | null = null
   // 内容绑定组置顶：作者最常改的一栏，先于位置/外观（与 Vue 3 轨 PropertyPanel 同序）
   if (!multiCellSelected) rows.push(bindingGroup(ctx, el))
+  // 「子元素」紧跟「内容」；仅容器实际有子元素时才渲染整组
+  if (type === 'div' || type === 'cell') {
+    const childrenGroup = containerGroups(ctx, el, type)
+    if (childrenGroup) rows.push(childrenGroup)
+  }
+  // 表格单元格选中态：单元格「子元素」同样紧跟「内容」，空单元格整组不渲染
+  if (cellSelected && !scopePath && !multiCellSelected) {
+    const cellChildren = nestedTablePath(s, el)
+      ? nestedTableCellChildrenGroup(ctx, el, s.tableSelection!)
+      : tableCellContainerGroups(ctx, el, s.tableSelection!)
+    if (cellChildren) rows.push(cellChildren)
+  }
   /** 落点派生自该元素类型的出厂值：未预置的键 ⇒ undefined ⇒ 写回即删键；预置了字面值的键
    *  （text 的 fontSize、longText 的 lineHeight、image 的 fit）⇒ 写回字面值。一条规则覆盖两种
    *  相反的正确行为。reset 一律挂在外层 field/fieldHelp 上，不挂进 radioGroup 等控件构造参数。 */
@@ -572,21 +537,50 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
               : '',
         h('h3', { class: 'pd-divider', text: tr(ctx, 'propertyPanel.k186') }),
         h('div', { class: 'margin-grid' }, [
-          gateItem(ctx, 'ps-margin-top', numField(ctx, tr(ctx, 'propertyPanel.k187'), o.marginTop, v => patch({ marginTop: v === 0 ? undefined : v }), {}, reset('marginTop', 'ps-margin-top'))),
-          gateItem(ctx, 'ps-margin-right', numField(ctx, tr(ctx, 'propertyPanel.k188'), o.marginRight, v => patch({ marginRight: v === 0 ? undefined : v }), {}, reset('marginRight', 'ps-margin-right'))),
-          gateItem(ctx, 'ps-margin-bottom', numField(ctx, tr(ctx, 'propertyPanel.k189'), o.marginBottom, v => patch({ marginBottom: v === 0 ? undefined : v }), {}, reset('marginBottom', 'ps-margin-bottom'))),
-          gateItem(ctx, 'ps-margin-left', numField(ctx, tr(ctx, 'propertyPanel.k190'), o.marginLeft, v => patch({ marginLeft: v === 0 ? undefined : v }), {}, reset('marginLeft', 'ps-margin-left'))),
+          gateItem(ctx, 'ps-margin-top', numField(ctx, tr(ctx, 'propertyPanel.k187'), o.marginTop, v => patch({ marginTop: v }), {}, reset('marginTop', 'ps-margin-top'))),
+          gateItem(ctx, 'ps-margin-right', numField(ctx, tr(ctx, 'propertyPanel.k188'), o.marginRight, v => patch({ marginRight: v }), {}, reset('marginRight', 'ps-margin-right'))),
+          gateItem(ctx, 'ps-margin-bottom', numField(ctx, tr(ctx, 'propertyPanel.k189'), o.marginBottom, v => patch({ marginBottom: v }), {}, reset('marginBottom', 'ps-margin-bottom'))),
+          gateItem(ctx, 'ps-margin-left', numField(ctx, tr(ctx, 'propertyPanel.k190'), o.marginLeft, v => patch({ marginLeft: v }), {}, reset('marginLeft', 'ps-margin-left'))),
         ]),
-        ...(showsContentPadding ? [
-          h('h3', { class: 'pd-divider', text: tr(ctx, 'propertyPanel.k355') }),
-          h('div', { class: 'margin-grid' }, [
-            gateItem(ctx, 'cp-top', numField(ctx, tr(ctx, 'propertyPanel.k356'), o.contentPaddingTop || undefined, v => patch({ contentPaddingTop: v === 0 ? undefined : v }), { min: 0, max: 100, step: 0.5 }, reset('contentPaddingTop', 'cp-top'))),
-            gateItem(ctx, 'cp-right', numField(ctx, tr(ctx, 'propertyPanel.k357'), o.contentPaddingRight || undefined, v => patch({ contentPaddingRight: v === 0 ? undefined : v }), { min: 0, max: 100, step: 0.5 }, reset('contentPaddingRight', 'cp-right'))),
-            gateItem(ctx, 'cp-bottom', numField(ctx, tr(ctx, 'propertyPanel.k358'), o.contentPaddingBottom || undefined, v => patch({ contentPaddingBottom: v === 0 ? undefined : v }), { min: 0, max: 100, step: 0.5 }, reset('contentPaddingBottom', 'cp-bottom'))),
-            gateItem(ctx, 'cp-left', numField(ctx, tr(ctx, 'propertyPanel.k359'), o.contentPaddingLeft || undefined, v => patch({ contentPaddingLeft: v === 0 ? undefined : v }), { min: 0, max: 100, step: 0.5 }, reset('contentPaddingLeft', 'cp-left'))),
-          ]),
-          h('p', { class: 'pd-hint', text: tr(ctx, 'propertyPanel.k360') }),
-        ] : []),
+        ...(showsContentPadding ? (() => {
+          const paddingTitle = tr(ctx, 'propertyPanel.contentPaddingDivider')
+          const paddingExpanded = isContentPaddingFoldExpanded(ctx)
+          const paddingTip = tr(ctx, paddingExpanded ? 'propertyGroup.foldCollapseTip' : 'propertyGroup.foldExpandTip', { v0: paddingTitle })
+          return [
+            h('div', {
+              class: `inline-fold${paddingExpanded ? ' is-expanded' : ''}`,
+              dataset: { foldKey: 'content-padding' },
+            }, [
+              h('div', { class: 'fold-head' }, [
+                h('h3', { class: 'pd-divider', text: paddingTitle }),
+                h('button', {
+                  type: 'button',
+                  class: 'collapse-toggle',
+                  'aria-expanded': paddingExpanded ? 'true' : 'false',
+                  'aria-label': paddingTip,
+                  dataset: { tip: paddingTip, test: 'fold-toggle-content-padding' },
+                  html: iconSvg('ChevronDown', 12, 'chev'),
+                  onClick: () => {
+                    setContentPaddingFold(ctx, !paddingExpanded)
+                    ctx.repaint()
+                  },
+                }),
+              ]),
+              h('div', {
+                class: 'fold-body',
+                style: paddingExpanded ? '' : { display: 'none' },
+              }, [
+                h('div', { class: 'margin-grid' }, [
+                  gateItem(ctx, 'cp-top', numField(ctx, tr(ctx, 'propertyPanel.k356'), o.contentPaddingTop || undefined, v => patch({ contentPaddingTop: v === 0 ? undefined : v }), { min: 0, max: 100, step: 0.5 }, reset('contentPaddingTop', 'cp-top'))),
+                  gateItem(ctx, 'cp-right', numField(ctx, tr(ctx, 'propertyPanel.k357'), o.contentPaddingRight || undefined, v => patch({ contentPaddingRight: v === 0 ? undefined : v }), { min: 0, max: 100, step: 0.5 }, reset('contentPaddingRight', 'cp-right'))),
+                  gateItem(ctx, 'cp-bottom', numField(ctx, tr(ctx, 'propertyPanel.k358'), o.contentPaddingBottom || undefined, v => patch({ contentPaddingBottom: v === 0 ? undefined : v }), { min: 0, max: 100, step: 0.5 }, reset('contentPaddingBottom', 'cp-bottom'))),
+                  gateItem(ctx, 'cp-left', numField(ctx, tr(ctx, 'propertyPanel.k359'), o.contentPaddingLeft || undefined, v => patch({ contentPaddingLeft: v === 0 ? undefined : v }), { min: 0, max: 100, step: 0.5 }, reset('contentPaddingLeft', 'cp-left'))),
+                ]),
+                h('p', { class: 'pd-hint', text: tr(ctx, 'propertyPanel.k360') }),
+              ]),
+            ]),
+          ]
+        })() : []),
       ]),
     ]))
   }
@@ -596,12 +590,12 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
    *  排除类型（表格/流式列表）都不出行；码类无 ≥385dpi 承诺时自由角度置灰、
    *  只留 90° 步进（契约五，出纸端同门槛会把斜角吸附成直角）；
    *  数值输入复用 stepper（± 按钮由 .pd-rotate-stepper 派生样式藏掉），两侧为 90° 步进按钮；
-   *  0 与未设同义（写 undefined 删键），归一口径与画布一致 */
-  const rotateCurrent = typeof o.rotate === 'number' && Number.isFinite(o.rotate) && o.rotate !== 0
+   *  显式 0 是有效自定义值（C 档自动显示），未设才写 undefined 删键；画布与出纸同口径 */
+  const rotateCurrent = typeof o.rotate === 'number' && Number.isFinite(o.rotate)
     ? normalizeRotationAngle(o.rotate)
     : undefined
   const rotateCommit = (v: number | undefined): void =>
-    patch({ rotate: v === undefined || v === 0 ? undefined : normalizeRotationAngle(v) })
+    patch({ rotate: v === undefined ? undefined : normalizeRotationAngle(v) })
   const angleEditable = isFreeAngleEditable(type, o)
   const rotateBlocked = isRotationExcludedType(type)
   const rotateRow = rotateBlocked ? '' : gateItem(ctx, 'ap-rotate', fieldHelp(tr(ctx, 'propertyPanel.k191'),
@@ -629,7 +623,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
 
   rows.push(group(ctx, 'appearance', tr(ctx, 'propertyPanel.k196'), 'Brush', [
     h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, isText ? [
-      autoWidthSwitch(ctx, o, type, patch),
+      autoWidthSwitch(ctx, o, type, patch, reset('autoWidth', 'cb-auto-width')),
       gateItem(ctx, 'ap-font-family', field(tr(ctx, 'propertyPanel.k197'), renderFontSelect({
         id: 'prop-font',
         state: ctx.state,
@@ -638,93 +632,60 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         placeholder: tr(ctx, 'propertyPanel.k198'),
         onChange: v => patch({ fontFamily: v }),
       }), undefined, reset('fontFamily', 'ap-font-family'))),
-      gateItem(ctx, 'ap-font-size', field(tr(ctx, 'propertyPanel.k199'), h('div', { style: { display: 'flex', alignItems: 'center' } }, [
-        stepper({ value: o.fontSize, min: 8, max: 72, onCommit: v => patch({ fontSize: v }) }),
-        renderFxBindingButton(ctx, {
-          propKey: 'fontSize',
-          dynamic: o.dynamic,
-          designData: ctx.host.designData?.[0],
-          onUpdateDynamic: next => patch({ dynamic: next }),
-        }),
-      ]), undefined, reset('fontSize', 'ap-font-size'))),
-      gateItem(ctx, 'ap-font-weight', field(tr(ctx, 'propertyPanel.k200'), h('div', { style: { display: 'flex', alignItems: 'center' } }, [
-        h('select', {
+      h('div', { class: 'margin-grid' }, [
+        gateItem(ctx, 'ap-font-size', field(tr(ctx, 'propertyPanel.k199'), stepper({ value: o.fontSize, min: 8, max: 72, onCommit: v => patch({ fontSize: v }) }), undefined, reset('fontSize', 'ap-font-size'))),
+        gateItem(ctx, 'ap-font-weight', field(tr(ctx, 'propertyPanel.k200'), h('select', {
           class: 'pd-input',
           onChange: (ev: Event) => patch({ fontWeight: (ev.target as HTMLSelectElement).value }),
         }, [
           { value: 'normal', label: tr(ctx, 'propertyPanel.k201') }, { value: 'bold', label: tr(ctx, 'propertyPanel.k202') },
           { value: 'bolder', label: tr(ctx, 'propertyPanel.k203') }, { value: 'lighter', label: tr(ctx, 'propertyPanel.k204') },
-        ].map(opt => h('option', { value: opt.value, selected: String(o.fontWeight ?? 'normal') === opt.value, text: opt.label }))),
-        renderFxBindingButton(ctx, {
-          propKey: 'fontWeight',
-          dynamic: o.dynamic,
-          designData: ctx.host.designData?.[0],
-          onUpdateDynamic: next => patch({ dynamic: next }),
-        }),
-      ]), undefined, reset('fontWeight', 'ap-font-weight'))),
+        ].map(opt => h('option', { value: opt.value, selected: String(o.fontWeight ?? 'normal') === opt.value, text: opt.label }))), undefined, reset('fontWeight', 'ap-font-weight'))),
+      ]),
+      h('div', { class: 'margin-grid' }, [
+        gateItem(ctx, 'ap-font-style', selectField(ctx, tr(ctx, 'propertyPanel.fontStyle'), String(o.fontStyle ?? 'normal'), [
+          { value: 'normal', label: tr(ctx, 'propertyPanel.fontStyleNormal') }, { value: 'italic', label: tr(ctx, 'propertyPanel.fontStyleItalic') },
+        ], v => patch({ fontStyle: v === 'italic' ? 'italic' : undefined }), undefined, reset('fontStyle', 'ap-font-style'))),
+        !autoMode ? gateItem(ctx, 'ap-text-fit', selectField(ctx, tr(ctx, 'propertyPanel.k220'), resolveElementTextFit(type, o), [
+          { value: 'clip', label: tr(ctx, 'propertyPanel.k221') }, { value: 'shrink', label: tr(ctx, 'propertyPanel.k222') },
+          // fixedHeight 类型（复选框等）高度钉死，autoHeight 会破坏几何夹取：不出该档（与 core resolveElementTextFit 同判据）
+          ...(getElementCapabilities(type).fixedHeight === true ? [] : [{ value: 'autoHeight', label: tr(ctx, 'propertyPanel.k223') }]),
+        ], v => patch({ textFit: v }), undefined, reset('textFit', 'ap-text-fit'))) : '',
+      ].filter(Boolean)),
+      !autoMode && o.textFit === 'shrink' ? gateItem(ctx, 'ap-shrink-min', field(tr(ctx, 'propertyPanel.k224'), stepper({
+        value: o.shrinkMinFontSize, min: 1, max: 72, step: 0.5, placeholder: tr(ctx, 'propertyPanel.k225'),
+        onCommit: v => patch({ shrinkMinFontSize: v || undefined }),
+      }), undefined, reset('shrinkMinFontSize', 'ap-shrink-min'))) : '',
+      type === 'longText' ? gateItem(ctx, 'ap-long-text-indent', fieldHelp(tr(ctx, 'propertyPanel.k226'), stepper({ value: o.longTextIndent, min: 0, max: 10, placeholder: tr(ctx, 'propertyPanel.k227'), onCommit: v => patch({ longTextIndent: v || undefined }) }), tr(ctx, 'propertyTips.ap-long-text-indent'), reset('longTextIndent', 'ap-long-text-indent'))) : '',
+      h('h3', { class: 'pd-divider', text: tr(ctx, 'propertyPanel.appearanceAlign') }),
       gateItem(ctx, 'ap-align', field(tr(ctx, 'propertyPanel.k205'), radioGroup('ta', [
         { value: 'left', label: tr(ctx, 'propertyPanel.k206') }, { value: 'center', label: tr(ctx, 'propertyPanel.k207') }, { value: 'right', label: tr(ctx, 'propertyPanel.k208') }, { value: 'justify', label: tr(ctx, 'propertyPanel.k209') },
       ], o.textAlign || 'left', v => patch({ textAlign: v })), undefined, reset('textAlign', 'ap-align'))),
       gateItem(ctx, 'ap-vertical-align', field(tr(ctx, 'propertyPanel.k210'), radioGroup('va', [
         { value: 'top', label: tr(ctx, 'propertyPanel.k211') }, { value: 'middle', label: tr(ctx, 'propertyPanel.k212') }, { value: 'bottom', label: tr(ctx, 'propertyPanel.k213') },
       ], o.verticalAlign || (type === 'checkboxLabel' ? 'middle' : 'top'), v => patch({ verticalAlign: v })), undefined, reset('verticalAlign', 'ap-vertical-align'))),
+      h('h3', { class: 'pd-divider', text: tr(ctx, 'propertyPanel.appearanceColorSpacing') }),
       h('div', { class: 'color-row' }, [
-        gateItem(ctx, 'ap-color', field(tr(ctx, 'propertyPanel.k214'), h('div', { style: { display: 'flex', alignItems: 'center' } }, [
-          colorTrigger(o.color, v => patch({ color: v }), tr(ctx, 'propertyPanel.k215')),
-          renderFxBindingButton(ctx, {
-            propKey: 'color',
-            dynamic: o.dynamic,
-            designData: ctx.host.designData?.[0],
-            onUpdateDynamic: next => patch({ dynamic: next }),
-          }),
-        ]), undefined, reset('color', 'ap-color'))),
-        gateItem(ctx, 'ap-bg-color', field(tr(ctx, 'propertyPanel.k216'), h('div', { style: { display: 'flex', alignItems: 'center' } }, [
-          colorTrigger(o.backgroundColor, v => patch({ backgroundColor: v }), tr(ctx, 'propertyPanel.k217')),
-          renderFxBindingButton(ctx, {
-            propKey: 'backgroundColor',
-            dynamic: o.dynamic,
-            designData: ctx.host.designData?.[0],
-            onUpdateDynamic: next => patch({ dynamic: next }),
-          }),
-        ]), undefined, reset('backgroundColor', 'ap-bg-color'))),
+        gateItem(ctx, 'ap-color', field(tr(ctx, 'propertyPanel.k214'), colorTrigger(o.color, v => patch({ color: v }), tr(ctx, 'propertyPanel.k215')), undefined, reset('color', 'ap-color'))),
+        gateItem(ctx, 'ap-bg-color', field(tr(ctx, 'propertyPanel.k216'), colorTrigger(o.backgroundColor, v => patch({ backgroundColor: v }), tr(ctx, 'propertyPanel.k217')), undefined, reset('backgroundColor', 'ap-bg-color'))),
       ]),
-      gateItem(ctx, 'ap-font-style', selectField(ctx, tr(ctx, 'propertyPanel.fontStyle'), String(o.fontStyle ?? 'normal'), [
-        { value: 'normal', label: tr(ctx, 'propertyPanel.fontStyleNormal') }, { value: 'italic', label: tr(ctx, 'propertyPanel.fontStyleItalic') },
-      ], v => patch({ fontStyle: v === 'italic' ? 'italic' : undefined }), undefined, reset('fontStyle', 'ap-font-style'))),
-      gateItem(ctx, 'ap-opacity', field(tr(ctx, 'propertyPanel.opacity'), h('div', { style: { display: 'flex', alignItems: 'center' } }, [
-        stepper({ value: o.opacity, min: 0, max: 1, step: 0.1, onCommit: v => patch({ opacity: v }) }),
-        renderFxBindingButton(ctx, {
-          propKey: 'opacity',
-          dynamic: o.dynamic,
-          designData: ctx.host.designData?.[0],
-          onUpdateDynamic: next => patch({ dynamic: next }),
-        }),
-      ]), undefined, reset('opacity', 'ap-opacity'))),
-      gateItem(ctx, 'ap-border-radius', field(tr(ctx, 'propertyPanel.borderRadius'), h('div', { style: { display: 'flex', alignItems: 'center' } }, [
-        stepper({ value: o.borderRadius, min: 0, max: 50, step: 0.5, onCommit: v => patch({ borderRadius: v || undefined }) }),
-        renderFxBindingButton(ctx, {
-          propKey: 'borderRadius',
-          dynamic: o.dynamic,
-          designData: ctx.host.designData?.[0],
-          onUpdateDynamic: next => patch({ dynamic: next }),
-        }),
-      ]), undefined, reset('borderRadius', 'ap-border-radius'))),
-      gateItem(ctx, 'ap-line-height', numField(ctx, tr(ctx, 'propertyPanel.k218'), o.lineHeight, v => patch({ lineHeight: v || undefined }), { min: 0, max: 100 }, reset('lineHeight', 'ap-line-height'))),
-      gateItem(ctx, 'ap-letter-spacing', numField(ctx, tr(ctx, 'propertyPanel.k219'), o.letterSpacing, v => patch({ letterSpacing: v || undefined }), { min: 0, max: 20, step: 0.5 }, reset('letterSpacing', 'ap-letter-spacing'))),
-      !autoMode ? gateItem(ctx, 'ap-text-fit', selectField(ctx, tr(ctx, 'propertyPanel.k220'), resolveElementTextFit(type, o), [
-        { value: 'clip', label: tr(ctx, 'propertyPanel.k221') }, { value: 'shrink', label: tr(ctx, 'propertyPanel.k222') },
-        // fixedHeight 类型（复选框等）高度钉死，autoHeight 会破坏几何夹取：不出该档（与 core resolveElementTextFit 同判据）
-        ...(getElementCapabilities(type).fixedHeight === true ? [] : [{ value: 'autoHeight', label: tr(ctx, 'propertyPanel.k223') }]),
-      ], v => patch({ textFit: v }), undefined, reset('textFit', 'ap-text-fit'))) : '',
-      !autoMode && o.textFit === 'shrink' ? gateItem(ctx, 'ap-shrink-min', field(tr(ctx, 'propertyPanel.k224'), stepper({
-        value: o.shrinkMinFontSize, min: 1, max: 72, step: 0.5, placeholder: tr(ctx, 'propertyPanel.k225'),
-        onCommit: v => patch({ shrinkMinFontSize: v || undefined }),
-      }), undefined, reset('shrinkMinFontSize', 'ap-shrink-min'))) : '',
-      type === 'longText' ? gateItem(ctx, 'ap-long-text-indent', fieldHelp(tr(ctx, 'propertyPanel.k226'), stepper({ value: o.longTextIndent, min: 0, max: 10, placeholder: tr(ctx, 'propertyPanel.k227'), onCommit: v => patch({ longTextIndent: v || undefined }) }), tr(ctx, 'propertyTips.ap-long-text-indent'), reset('longTextIndent', 'ap-long-text-indent'))) : '',
-      !autoMode ? gateItem(ctx, 'ap-word-wrap', switchField(ctx, tr(ctx, 'propertyPanel.k228'), o.wordWrap !== false, v => patch({ wordWrap: v ? undefined : false }), reset('wordWrap', 'ap-word-wrap'))) : '',
-      !autoMode ? gateItem(ctx, 'ap-keep-line-breaks', switchField(ctx, tr(ctx, 'propertyPanel.k229'), o.keepLineBreaks === true, v => patch({ keepLineBreaks: v ? true : undefined }), reset('keepLineBreaks', 'ap-keep-line-breaks'))) : '',
+      h('div', { class: 'margin-grid' }, [
+        gateItem(ctx, 'ap-line-height', numField(ctx, tr(ctx, 'propertyPanel.k218'), o.lineHeight, v => patch({ lineHeight: v || undefined }), { min: 0, max: 100 }, reset('lineHeight', 'ap-line-height'))),
+        gateItem(ctx, 'ap-letter-spacing', numField(ctx, tr(ctx, 'propertyPanel.k219'), o.letterSpacing, v => patch({ letterSpacing: v || undefined }), { min: 0, max: 20, step: 0.5 }, reset('letterSpacing', 'ap-letter-spacing'))),
+      ]),
+      h('div', { class: 'margin-grid' }, [
+        gateItem(ctx, 'ap-opacity', field(tr(ctx, 'propertyPanel.opacity'), stepper({ value: o.opacity, min: 0, max: 1, step: 0.1, onCommit: v => patch({ opacity: v }) }), undefined, reset('opacity', 'ap-opacity'))),
+        gateItem(ctx, 'ap-border-radius', field(tr(ctx, 'propertyPanel.borderRadius'), stepper({ value: o.borderRadius, min: 0, max: 50, step: 0.5, onCommit: v => patch({ borderRadius: v || undefined }) }), undefined, reset('borderRadius', 'ap-border-radius'))),
+      ]),
+      h('h3', { class: 'pd-divider', text: tr(ctx, 'propertyPanel.appearanceTextFlow') }),
+      h('div', { class: 'margin-grid' }, [
+        !autoMode ? gateItem(ctx, 'ap-word-wrap', switchField(ctx, tr(ctx, 'propertyPanel.k228'), o.wordWrap !== false, v => patch({ wordWrap: v }), reset('wordWrap', 'ap-word-wrap'))) : '',
+        !autoMode ? gateItem(ctx, 'ap-keep-line-breaks', switchField(ctx, tr(ctx, 'propertyPanel.k229'), o.keepLineBreaks === true, v => patch({ keepLineBreaks: v }), reset('keepLineBreaks', 'ap-keep-line-breaks'))) : '',
+      ].filter(Boolean)),
+      h('h3', { class: 'pd-divider', text: tr(ctx, 'propertyPanel.appearanceRotate') }),
       rotateRow,
       rotateNote,
+      rotateBlocked ? '' : renderOverrideToggle(ctx, 'appearance', 'ap-rotate'),
     ] : [
       // 平铺条件项：不能在这里套数组，common 的 h() 不摊平嵌套子节点（会让 paint 递归抛 TypeError）
       type === 'image' ? gateItem(ctx, 'ap-img-fit', selectField(ctx, tr(ctx, 'propertyPanel.k230'), String(o.fit ?? 'contain'), imageFitOptions(ctx.t ?? trG),
@@ -742,6 +703,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
       })) : '',
       rotateRow,
       rotateNote,
+      rotateBlocked ? '' : renderOverrideToggle(ctx, 'appearance', 'ap-rotate'),
       // 旋转行已覆盖全部可旋转的非文本类型，空态只剩不支持旋转的 flowList（表格走上方空 form）
       type === 'flowList' ? h('p', { class: 'pd-empty', text: tr(ctx, 'propertyPanel.k232') }) : '',
     ].filter(Boolean)),
@@ -890,13 +852,11 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
   if (cellSelected && !scopePath) {
     rows.push(tableRowGroup(ctx, el))
     rows.push(tableCellGroup(ctx, el))
-    const cellChildren = nestedTablePath(s, el)
-      ? nestedTableCellChildrenGroup(ctx, el, s.tableSelection!)
-      : tableCellContainerGroups(ctx, el, s.tableSelection!)
-    if (cellChildren) rows.push(cellChildren)
   }
-  if (isTable && !scopePath) {
-    rows.push(tableSettingsGroup(ctx, el))
+  if (isTable) {
+    // 作用域内嵌套表格只暴露列表数据源（行/列/单元格/分页等结构分组仍隐藏）
+    if (!scopePath) rows.push(tableStructureGroup(ctx, el))
+    rows.push(scopePath ? tableDataSourceGroup(ctx, el) : tableSettingsGroup(ctx, el))
   }
   // 流式列表：列数与行高必须指定、跨列默认关、放不下只提示不写值（与 Vue 3 轨 FlowListGroup 逐项一致）
   if (type === 'flowList') {
@@ -977,8 +937,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     const cols = typeof o.columns === 'number' && Number.isFinite(o.columns) ? Math.max(0, Math.floor(o.columns)) : 0
     const pagMode = o.paginationMode === 'dynamic' ? 'dynamic' : 'fixed'
     const overflowVal = o.overflow === 'visible' ? 'visible' : 'hidden'
-    // 统一容器组顺序：排布 → 子元素（盒模型/边框由下方公共分组承接）
-    const childrenGroup = containerGroups(ctx, el, 'div')
+    // 统一容器组顺序：排布 → 盒模型/边框（子元素组已紧随「内容」分组）
     rows.push(group(ctx, 'div-layout', tr(ctx, 'containerProps.divGroup'), 'Layers', [
       h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
         ...(scopePath ? [] : [
@@ -1042,14 +1001,12 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         ]),
       ].filter(Boolean)),
     ]))
-    pendingContainerChildren = childrenGroup
   }
 
   // 区块（cell）：内置最小布局块属性组
   if (type === 'cell') {
     const childLayout = o.childLayout === 'flow' ? 'flow' : 'absolute'
     const dir = o.direction === 'column' ? 'column' : 'row'
-    const childrenGroup = containerGroups(ctx, el, 'cell')
     rows.push(group(ctx, 'cell-layout', tr(ctx, 'containerProps.cellGroup'), 'Square', [
       h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
         ...(scopePath ? [] : [
@@ -1093,7 +1050,6 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
         })),
       ].filter(Boolean)),
     ]))
-    pendingContainerChildren = childrenGroup
   }
 
   /** 整圈四字段副本：预设与单边都在副本上改，再经 updateElement 收口（历史与重绘同一条路） */
@@ -1157,7 +1113,6 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
       gateItem(ctx, 'bb-bg-color', field(tr(ctx, 'propertyPanel.k287'), colorTrigger(o.backgroundColor, v => patch({ backgroundColor: v }), tr(ctx, 'propertyPanel.k288')), undefined, reset('backgroundColor', 'bb-bg-color'))),
     ]),
   ]))
-  if (pendingContainerChildren) rows.push(pendingContainerChildren)
 
   if (!isTable || !o.tableRows?.some(row => row.type === 'grid')) {
     if (!scopePath) rows.push(paginationGroup(ctx, el))
@@ -1165,66 +1120,42 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
 
   rows.push(group(ctx, 'advanced', tr(ctx, 'propertyPanel.k289'), 'Setting', [
     h('form', { class: 'pd-form', onSubmit: (ev: Event) => ev.preventDefault() }, [
-      h('div', { class: 'advanced-row' }, [
-        gateItem(ctx, 'ad-locked', switchField(ctx, tr(ctx, 'propertyPanel.k290'), !!o.locked, v => patch({ locked: v }), reset('locked', 'ad-locked'), undefined, false, { lockedToggle: '' })),
-        gateItem(ctx, 'ad-fixed', switchField(ctx, tr(ctx, 'propertyPanel.k291'), !!o.repeatOnEveryPage, v => patch({ repeatOnEveryPage: v }), reset('repeatOnEveryPage', 'ad-fixed'))),
-        gateItem(ctx, 'ad-fixed-position', switchField(ctx, tr(ctx, 'propertyPanel.k292'), !!o.fixed, v => patch({ fixed: v }), reset('fixed', 'ad-fixed-position'), tr(ctx, 'propertyTips.ad-fixed-position'))),
+      h('div', { class: 'adv-layer' }, [
+        h('h3', { class: 'pd-divider', text: tr(ctx, 'propertyPanel.advLayerPosition') }),
+        h('div', { class: 'advanced-row' }, [
+          gateItem(ctx, 'ad-locked', switchField(ctx, tr(ctx, 'propertyPanel.k290'), !!o.locked, v => patch({ locked: v }), reset('locked', 'ad-locked'), undefined, false, { lockedToggle: '' })),
+          gateItem(ctx, 'ad-fixed', switchField(ctx, tr(ctx, 'propertyPanel.k291'), !!o.repeatOnEveryPage, v => patch({ repeatOnEveryPage: v }), reset('repeatOnEveryPage', 'ad-fixed'))),
+          gateItem(ctx, 'ad-fixed-position', switchField(ctx, tr(ctx, 'propertyPanel.k292'), !!o.fixed, v => patch({ fixed: v }), reset('fixed', 'ad-fixed-position'), tr(ctx, 'propertyTips.ad-fixed-position'))),
+        ]),
+        gateItem(ctx, 'ad-z-index', numField(ctx, tr(ctx, 'propertyPanel.k293'), o.zIndex, v => patch({ zIndex: v }), { min: 0, max: 999 }, reset('zIndex', 'ad-z-index'))),
+        // 与出纸端 canHideOnPage 一致：仅页眉/页脚/固定定位/每页重复元素展示 printOn，避免正文流式元素设置后静默无效
+        (el.zone === 'header' || el.zone === 'footer' || o.fixed === true || o.repeatOnEveryPage === true)
+          ? gateItem(ctx, 'ad-print-on', selectField(ctx, tr(ctx, 'propertyPanel.printOn'), String(o.printOn ?? 'all'), [
+              { value: 'all', label: tr(ctx, 'propertyPanel.printOnAll') },
+              { value: 'firstPage', label: tr(ctx, 'propertyPanel.printOnFirst') },
+              { value: 'lastPage', label: tr(ctx, 'propertyPanel.printOnLast') },
+              { value: 'notFirstPage', label: tr(ctx, 'propertyPanel.printOnNotFirst') },
+              { value: 'oddPages', label: tr(ctx, 'propertyPanel.printOnOdd') },
+              { value: 'evenPages', label: tr(ctx, 'propertyPanel.printOnEven') },
+            ], v => patch({ printOn: v === 'all' ? undefined : (v as PrintOnMode) }), undefined, reset('printOn', 'ad-print-on')))
+          : '',
+      ].filter(Boolean)),
+      h('div', { class: 'adv-layer' }, [
+        h('h3', { class: 'pd-divider', text: tr(ctx, 'propertyPanel.advLayerDanger') }),
+        gateItem(ctx, 'ad-delete', h('div', { class: 'pd-field' }, [
+          h('button', {
+            type: 'button', class: 'pd-button danger',
+            text: (() => {
+              if (!scopeChild || !directPath) return tr(ctx, 'propertyPanel.k294')
+              const count = subtreeElementCount(el)
+              return count > 0
+                ? tr(ctx, 'canvas.scopeDeleteWithCount', { type: layerTypeLabel(el, ctx), count })
+                : tr(ctx, 'canvas.scopeDelete')
+            })(),
+            onClick: () => ctx.fire('delete'),
+          }),
+        ])),
       ]),
-      gateItem(ctx, 'ad-z-index', numField(ctx, tr(ctx, 'propertyPanel.k293'), o.zIndex, v => patch({ zIndex: v }), { min: 0, max: 999 }, reset('zIndex', 'ad-z-index'))),
-      // 与出纸端 canHideOnPage 一致：仅页眉/页脚/固定定位/每页重复元素展示 printOn，避免正文流式元素设置后静默无效
-      (el.zone === 'header' || el.zone === 'footer' || o.fixed === true || o.repeatOnEveryPage === true)
-        ? gateItem(ctx, 'ad-print-on', selectField(ctx, tr(ctx, 'propertyPanel.printOn'), String(o.printOn ?? 'all'), [
-            { value: 'all', label: tr(ctx, 'propertyPanel.printOnAll') },
-            { value: 'firstPage', label: tr(ctx, 'propertyPanel.printOnFirst') },
-            { value: 'lastPage', label: tr(ctx, 'propertyPanel.printOnLast') },
-            { value: 'notFirstPage', label: tr(ctx, 'propertyPanel.printOnNotFirst') },
-            { value: 'oddPages', label: tr(ctx, 'propertyPanel.printOnOdd') },
-            { value: 'evenPages', label: tr(ctx, 'propertyPanel.printOnEven') },
-          ], v => patch({ printOn: v === 'all' ? undefined : (v as PrintOnMode) }), undefined, reset('printOn', 'ad-print-on')))
-        : '',
-      gateItem(ctx, 'ad-logic', renderVisualRulesEditor(ctx, {
-        scope: type === 'checkboxLabel' ? 'checkbox' : type === 'image' ? 'image' : propertyGroup,
-        values: o,
-        binding: type === 'image' ? o.src : o.formatter,
-        nonFlow: !scopeChild && (el.zone === 'header' || el.zone === 'footer' || !!o.fixed || !!o.repeatOnEveryPage),
-        rules: o.rules,
-        designData: ctx.host.designData?.[0],
-        onUpdateRules: next => patch({ rules: next }),
-      })),
-      gateItem(ctx, 'ad-bindings', h('div', { class: 'pd-field' }, [
-        h('label', { class: 'pd-label', text: tr(ctx, 'dynamicEditor.bindings') }),
-        h('textarea', {
-          class: 'pd-input', rows: 4, spellcheck: false,
-          text: stringifyDynamicRules(o.dynamic),
-          onChange: (ev: Event) => {
-            const input = ev.target as HTMLTextAreaElement
-            try {
-              patch({ dynamic: parseDynamicRules(input.value, type) })
-              input.removeAttribute('data-invalid')
-              const error = input.parentElement?.querySelector('.dynamic-editor-error')
-              if (error) error.textContent = tr(ctx, 'dynamicEditor.hint')
-            } catch (error) {
-              input.setAttribute('data-invalid', 'true')
-              const hint = input.parentElement?.querySelector('.dynamic-editor-error')
-              if (hint) hint.textContent = error instanceof Error ? error.message : String(error)
-            }
-          },
-        }),
-        h('p', { class: 'pd-hint dynamic-editor-error', text: tr(ctx, 'dynamicEditor.hint') }),
-      ])),
-      gateItem(ctx, 'ad-delete', h('div', { class: 'pd-field' }, [
-        h('button', {
-          type: 'button', class: 'pd-button danger',
-          text: (() => {
-            if (!scopeChild || !directPath) return tr(ctx, 'propertyPanel.k294')
-            const count = subtreeElementCount(el)
-            return count > 0
-              ? tr(ctx, 'canvas.scopeDeleteWithCount', { type: layerTypeLabel(el, ctx), count })
-              : tr(ctx, 'canvas.scopeDelete')
-          })(),
-          onClick: () => ctx.fire('delete'),
-        }),
-      ])),
     ]),
   ], false, [
     h('button', {
@@ -1240,7 +1171,7 @@ function elementPane(ctx: ShellCtx, el: RuntimeElement) {
     class: `property-content${scopeChildLocked ? ' scope-child-locked' : ''}`,
     'aria-disabled': scopeChildLocked ? 'true' : 'false',
   }, [
-    scopeChildLocked ? h('p', { class: 'pd-hint scope-locked-hint', text: tr(ctx, 'canvas.scopeLockedChild') }) : '',
+    scopeChildLocked ? lockedHint(ctx) : '',
     ...rows,
   ] as never)
   if (scopeChildLocked) applyLockedControls(content, ctx)
@@ -1361,7 +1292,8 @@ function customPane(ctx: ShellCtx, el: RuntimeElement, custom: PluginPropertyTab
     }
   }
   return h('div', {
-    class: 'pd-tab-pane', role: 'tabpanel',
+    class: 'pd-tab-pane', role: 'tabpanel', id: 'pd-prop-pane-custom',
+    'aria-labelledby': 'pd-prop-tab-custom',
     // 滚动记账键：整树重建会换掉 pane 节点，paint 尾部按该键回写 scrollTop（见 print-designer.ts）
     dataset: { pane: 'prop:custom' },
     style: ctx.state.propTab === 'custom' ? '' : { display: 'none' },
@@ -1433,9 +1365,11 @@ export function renderPropertyPanel(ctx: ShellCtx) {
     : (isMulti ? null : (selectionEl ?? s.selectedElement))
   // 有插件 UI 且 hasProperties 通过时，页签表第一项为「自定义属性」（Vue 3 轨 同口径）
   const customTab = el ? getPluginPropertyTab(el) : undefined
-  const resolvedTab: 'element' | 'page' | 'custom' = scope
-    ? (st.propTab === 'custom' && customTab ? 'custom' : 'element')
-    : (isMulti || el ? (st.propTab === 'custom' && !customTab ? 'element' : st.propTab) : 'page')
+  const resolvedTab: 'element' | 'rules' | 'page' | 'custom' = st.propTab === 'rules'
+    ? 'rules'
+    : scope
+      ? (st.propTab === 'custom' && customTab ? 'custom' : 'element')
+      : (isMulti || el ? (st.propTab === 'custom' && !customTab ? 'element' : st.propTab) : 'page')
   if (st.propCollapsed) {
     const collapsedTabs: ['element' | 'page', string, string][] = scope
       ? [['element', tr(ctx, 'propertyPanel.k321'), '▦']]
@@ -1494,26 +1428,31 @@ export function renderPropertyPanel(ctx: ShellCtx) {
     ]),
     scopeBanner,
     h('div', { class: 'pd-tabs prop-tabs' }, [
-      h('div', { class: 'pd-tab-bar', role: 'tablist' }, [
+      h('div', {
+        class: 'pd-tab-bar', role: 'tablist', 'aria-label': tr(ctx, 'propertyPanel.propTabsLabel'),
+      }, ([
         ...(customTab
-          ? [h('button', {
-              type: 'button', class: `pd-tab${tab === 'custom' ? ' active' : ''}`,
-              text: customTab.label, onClick: () => { st.propTab = 'custom'; ctx.repaint() },
-            })]
+          ? [{ key: 'custom' as const, shortKey: 'propertyPanel.tabShort.custom', fullKey: 'propertyPanel.k328' }]
           : []),
-        h('button', {
-          type: 'button', class: `pd-tab${tab === 'element' ? ' active' : ''}`,
-          text: tr(ctx, 'propertyPanel.k325'), onClick: () => { st.propTab = 'element'; ctx.repaint() },
-        }),
-        ...(scope ? [] : [h('button', {
-          type: 'button', class: `pd-tab${tab === 'page' ? ' active' : ''}`,
-          text: tr(ctx, 'propertyPanel.k326'), onClick: () => { st.propTab = 'page'; ctx.repaint() },
-        })]),
-      ]),
+        { key: 'element' as const, shortKey: 'propertyPanel.tabShort.element', fullKey: 'propertyPanel.k325' },
+        { key: 'rules' as const, shortKey: 'propertyPanel.tabShort.rules', fullKey: 'propertyPanel.rulesTabLabel' },
+        ...(scope
+          ? []
+          : [{ key: 'page' as const, shortKey: 'propertyPanel.tabShort.page', fullKey: 'propertyPanel.k326' }]),
+      ]).map(item => h('button', {
+        type: 'button', class: `pd-tab${tab === item.key ? ' active' : ''}`,
+        role: 'tab', id: `pd-prop-tab-${item.key}`,
+        'aria-selected': String(tab === item.key),
+        'aria-controls': `pd-prop-pane-${item.key}`,
+        title: tr(ctx, item.fullKey), 'aria-label': tr(ctx, item.fullKey),
+        text: tr(ctx, item.shortKey),
+        onClick: () => { st.propTab = item.key; ctx.repaint() },
+      }))),
       // 页签同 Vue 3 轨的 v-show：节点常驻，切换只切 display
       customTab && el ? customPane(ctx, el, customTab) : '',
       h('div', {
-        class: 'pd-tab-pane', role: 'tabpanel',
+        class: 'pd-tab-pane', role: 'tabpanel', id: 'pd-prop-pane-element',
+        'aria-labelledby': 'pd-prop-tab-element',
         dataset: { pane: 'prop:element' },
         style: tab === 'element' ? '' : { display: 'none' },
       }, scope
@@ -1526,8 +1465,15 @@ export function renderPropertyPanel(ctx: ShellCtx) {
             // canvas：元素页签内先渲染 PropertySearch，再是 .property-content 分组们
             ? [renderPropertySearch(ctx), elementPane(ctx, el)]
             : [h('p', { class: 'pd-empty', text: tr(ctx, 'propertyPanel.k327') })]),
+      h('div', {
+        class: 'pd-tab-pane', role: 'tabpanel', id: 'pd-prop-pane-rules',
+        'aria-labelledby': 'pd-prop-tab-rules',
+        dataset: { pane: 'prop:rules' },
+        style: tab === 'rules' ? '' : { display: 'none' },
+      }, [renderRulesTab(ctx)]),
       ...(scope ? [] : [h('div', {
-        class: 'pd-tab-pane', role: 'tabpanel',
+        class: 'pd-tab-pane', role: 'tabpanel', id: 'pd-prop-pane-page',
+        'aria-labelledby': 'pd-prop-tab-page',
         dataset: { pane: 'prop:page' },
         style: tab === 'page' ? '' : { display: 'none' },
       }, [pagePane(ctx)])]),

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
 import type { ElementType } from '@worm-print-platform/core/designer'
-import { getTableCellBindings } from '@worm-print-platform/core/designer'
+import { buildPathIndex, getTableCellBindings } from '@worm-print-platform/core/designer'
 import { DesignerStore } from '../../core/store'
 import { FormatToolbar } from '../../core/format'
 import { render } from '../../core/h'
@@ -10,6 +10,7 @@ import { bindingGroup } from '../binding'
 import { tableSettingsGroup } from '../table-props'
 import { flowListCells } from '../flow-list'
 import { renderDesignElement } from '../elements'
+import { renderExpressionEditor } from '../expression-editor'
 
 function ctxOf(store: DesignerStore, overrides: Partial<ShellCtx> = {}): ShellCtx {
   const state: ShellState = {
@@ -52,7 +53,7 @@ describe('dataSource 表达式化（画布）', () => {
     expect(input3.value).toBe('goods-list')
   })
 
-  it('表格数据源下拉选项与回写统一为 {fieldKey}', () => {
+  it('表格数据源通过表达式弹框选择并规范化写回 {path}', () => {
     const store = new DesignerStore()
     store.fields = [
       { id: 'f1', fieldKey: 'goods', fieldLabel: '商品明细', fieldType: 'list', sortOrder: 1 },
@@ -61,15 +62,20 @@ describe('dataSource 表达式化（画布）', () => {
       left: 0, top: 0, width: 90, height: 20, dataSource: 'items',
       tableRows: [{ id: 'r0', type: 'data', height: 10, cells: [{ id: 'c0', formatter: '{name}' }] }],
     })
-    const ctx = ctxOf(store)
+    const fired: Array<{ type: string; detail: unknown }> = []
+    const ctx = ctxOf(store, { fire: (type, detail) => fired.push({ type, detail }) })
     const host = document.createElement('div')
     render(tableSettingsGroup(ctx, table), host)
-    const option = [...host.querySelectorAll<HTMLOptionElement>('option')]
-      .find(o => o.value === '{goods}')
-    expect(option).toBeTruthy()
-    const select = option!.closest('select')!
-    select.value = '{goods}'
-    select.dispatchEvent(new Event('change'))
+    expect(host.querySelector('select.pd-select')).toBeNull()
+    const input = host.querySelector<HTMLInputElement>('[data-focus-key="table:options.dataSource"]')!
+    expect(input.value).toBe('{items}')
+    host.querySelector<HTMLButtonElement>('.pd-expression-picker button')!.click()
+    expect(fired[0]!.type).toBe('open-expression')
+    expect((fired[0]!.detail as { targetPath: string; fieldOnly: boolean })).toMatchObject({
+      targetPath: 'options.dataSource', fieldOnly: true,
+    })
+    input.value = 'goods'
+    input.dispatchEvent(new Event('change'))
     expect(store.elements.find(e => e.id === table.id)!.options.dataSource).toBe('{goods}')
   })
 
@@ -125,5 +131,53 @@ describe('dataSource 表达式化（画布）', () => {
     const host = document.createElement('div')
     render(renderDesignElement(ctx, div, false, { rootId: div.id, steps: [] }, '0') as any, host)
     expect(host.textContent ?? '').toContain('O1-O1')
+  })
+
+  it('表达式弹窗字段项展示并插入相对全路径，不出现数值下标', () => {
+    const data = {
+      groups: [
+        { usage: '静脉输液', lines: [{ name: '葡萄糖' }, { name: '氨茶碱' }] },
+        { usage: '口服', lines: [{ name: '阿奇霉素' }] },
+      ],
+    }
+    const fields = [
+      { id: '1', fieldKey: 'groups', fieldLabel: '药品组', fieldType: 'list' as const, sortOrder: 1 },
+      { id: '2', fieldKey: 'groups.usage', fieldLabel: '用法', fieldType: 'string' as const, sortOrder: 2 },
+      { id: '3', fieldKey: 'groups.lines.name', fieldLabel: '药品名称', fieldType: 'string' as const, sortOrder: 3 },
+    ]
+    const host = document.createElement('div')
+    let applied = ''
+    render(renderExpressionEditor({
+      fields,
+      pathIndex: buildPathIndex(data, fields),
+      demoData: data,
+      onClose: () => {},
+      onApply: next => { applied = next.formatter ?? '' },
+    }, { elementId: 'el-1', targetPath: 'options.formatter', value: '' }), host)
+    const keys = [...host.querySelectorAll<HTMLElement>('.ee-field-item .ee-item-key')].map(e => e.textContent)
+    expect(keys).toContain('groups.usage')
+    expect(keys).toContain('groups.lines.name')
+    expect(keys.some(k => /\[[0-9]+\]/.test(k ?? ''))).toBe(false)
+    const row = [...host.querySelectorAll<HTMLElement>('.ee-field-item')]
+      .find(r => r.querySelector('.ee-item-key')?.textContent === 'groups.lines.name')!
+    row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    const confirm = [...host.querySelectorAll<HTMLButtonElement>('button')]
+      .find(b => b.textContent?.includes('确定'))!
+    confirm.click()
+    expect(applied).toBe('{groups.lines.name}')
+  })
+
+  it('流式列表提供数据源表达式选择入口', () => {
+    const store = new DesignerStore()
+    const flow = store.addElement('flowList' as ElementType, { formatter: '{name}' })
+    const fired: Array<{ type: string; detail: unknown }> = []
+    const ctx = ctxOf(store, { fire: (type, detail) => fired.push({ type, detail }) })
+    const host = document.createElement('div')
+    render(bindingGroup(ctx, flow) as any, host)
+    const input = host.querySelector<HTMLInputElement>('[data-focus-key="bind:options.dataSource"]')!
+    expect(input).not.toBeNull()
+    host.querySelector<HTMLButtonElement>('.pd-expression-picker button')!.click()
+    expect(fired.some(e => e.type === 'open-expression'
+      && (e.detail as { targetPath?: string })?.targetPath === 'options.dataSource')).toBe(true)
   })
 })

@@ -39,7 +39,10 @@ import { composeBatchHtml } from './batch-compose.js'
 import type { BatchCopyInput } from './batch-compose.js'
 import { composeTiledHtml } from './tile-compose.js'
 import { computeTileLayout } from './tiling.js'
-import { composeMultiPageDocument, isPageTemplateVisible, normalizeTemplate } from './multi-template.js'
+import { composeMultiPageDocument, normalizeTemplate } from './multi-template.js'
+import { evaluatePageVisibility } from './page-visibility.js'
+import { PrintFailure } from './errors.js'
+import { t as tr } from '../i18n/index.js'
 import type { MultiPageCopyInput } from './multi-template.js'
 
 /** 按 pageLayouts 去重聚合分页结构化诊断（兼容批量/多页/拼版等全部返回路径） */
@@ -79,6 +82,48 @@ function applyFontPreference(bound: TemplateData, job: PrintJob): void {
   bound.fonts = filterFontDeclarations(bound.fonts, job.installedFontFamilies ?? [])
 }
 
+/** 全隐藏业务错误：统一文案走 core/i18n */
+function noPrintablePageError(): PrintFailure {
+  return new PrintFailure('NO_PRINTABLE_PAGE', tr('service.noPrintablePage'))
+}
+
+/** 批量/多页份级错误包装：保留 PrintFailure 错误码并带份序上下文 */
+function wrapCopyFailure(err: unknown, index: number): Error {
+  const reason = err instanceof Error ? err.message : String(err)
+  const message = `第 ${index + 1} 份渲染失败：${reason}`
+  if (err instanceof PrintFailure) return new PrintFailure(err.code, message, err.cause ?? err)
+  return new Error(message)
+}
+
+/** 把页面可见性求值错误并入动态诊断（去重，不阻断渲染） */
+function recordVisibilityDiagnostics(target: TemplateData, errors: string[]): void {
+  if (errors.length === 0) return
+  const list = target._dynamicDiagnostics ?? (target._dynamicDiagnostics = [])
+  for (const message of errors) {
+    if (list.some(d => d.code === 'DYNAMIC_EVAL_FAILED' && d.message === message)) continue
+    list.push({ code: 'DYNAMIC_EVAL_FAILED', message })
+  }
+}
+
+/** 零页单份产物：供批量/多页跳过无可见页的份；单份/拼版路径由调用方抛 NO_PRINTABLE_PAGE */
+function zeroSinglePrepared(bound: TemplateData, job: PrintJob): SinglePrepared {
+  const continuous = isContinuousPaper(bound)
+  const heightEscape = escapeHeightMm({ paperHeightMm: job.paperHeightMm, override: job.paperOverride })
+  const outputPaper = getOutputPaperDimensions(bound)
+  const overrideForPaper = continuous && heightEscape
+    ? { ...job.paperOverride, height: heightEscape }
+    : job.paperOverride
+  const { paperMm, heightSource } = resolvePaperMm({
+    paperMm: { width: outputPaper.width, height: heightEscape ?? outputPaper.height },
+    continuous,
+    override: overrideForPaper,
+  })
+  return {
+    html: '', pageCount: 0, paperMm, continuous, heightSource, pageLayouts: [], copies: 0,
+    bound, diagnostics: bound._dynamicDiagnostics,
+  }
+}
+
 /** 单份准备的内部结构：对外文档 + 批量合并所需的中间件 */
 interface SinglePrepared extends PreparedDocument {
   bound: TemplateData
@@ -115,15 +160,16 @@ async function prepareWithSession(job: PrintJob, session: PrintSession): Promise
   if (pageTemplates.length > 1) {
     const normalized = normalizePrintData(job.printData)
     const rows = normalized.mode === 'batch' ? normalized.dataList : [normalized.data]
-    const copies: MultiPageCopyInput[] = []
+    const preparedCopies: MultiPageCopyInput[] = []
     for (let i = 0; i < rows.length; i++) {
       try {
-        copies.push(await prepareMultiCopy(job, session, rows[i]!))
+        preparedCopies.push(await prepareMultiCopy(job, session, rows[i]!))
       } catch (err) {
-        const reason = err instanceof Error ? err.message : String(err)
-        throw new Error(`第 ${i + 1} 份渲染失败：${reason}`)
+        throw wrapCopyFailure(err, i)
       }
     }
+    const copies = preparedCopies.filter(copy => copy.layoutsPerPage.some(layouts => layouts.length > 0))
+    if (copies.length === 0) throw noPrintablePageError()
     const doc = composeMultiPageDocument(copies)
     return {
       html: doc.html,
@@ -147,6 +193,7 @@ async function prepareWithSession(job: PrintJob, session: PrintSession): Promise
   const normalized = normalizePrintData(singleJob.printData)
   if (normalized.mode === 'single') {
     const single = await prepareSingleWithSession(singleJob, session, normalized.data)
+    if (single.pageLayouts.length === 0) throw noPrintablePageError()
     // 单份也走拼版：1 条数据 = 1 格 = 1 张
     if (template.tiling?.enabled === true) {
       return composeTiledPrepared(singleJob, [{
@@ -169,6 +216,8 @@ async function prepareWithSession(job: PrintJob, session: PrintSession): Promise
   for (let i = 0; i < normalized.dataList.length; i++) {
     try {
       const single = await prepareSingleWithSession(singleJob, session, normalized.dataList[i])
+      // 页面规则隐藏全部物理页：跳过该份，不产出空白页
+      if (single.pageLayouts.length === 0) continue
       copies.push({
         bound: single.bound,
         pageLayouts: single.pageLayouts,
@@ -181,10 +230,10 @@ async function prepareWithSession(job: PrintJob, session: PrintSession): Promise
         baseUrl: job.baseUrl,
       })
     } catch (err) {
-      const reason = err instanceof Error ? err.message : String(err)
-      throw new Error(`第 ${i + 1} 份渲染失败：${reason}`)
+      throw wrapCopyFailure(err, i)
     }
   }
+  if (copies.length === 0) throw noPrintablePageError()
   // 拼版：各份不再各自独占一张纸，而是按「列×行」铺进目标纸
   if (template.tiling?.enabled === true) {
     return composeTiledPrepared(singleJob, copies)
@@ -227,6 +276,7 @@ function toPreparedDocument(s: SinglePrepared): PreparedDocument {
  * 校验在合并之前完成，任一不合格立即抛错，不产出半成品文档。
  */
 function composeTiledPrepared(job: PrintJob, copies: BatchCopyInput[]): PreparedDocument {
+  if (copies.length === 0) throw noPrintablePageError()
   const bound = copies[0].bound
   // 目标纸先经 paperOverride 解析，再据此算行列——保证布局与物理纸始终一致
   const layout = computeTileLayout(bound, { paperOverride: job.paperOverride })
@@ -276,6 +326,11 @@ async function prepareSingleWithSession(
 ): Promise<SinglePrepared> {
   const bound = bindData(job.templateJson as TemplateData, data, job.baseUrl, job.fontBaseUrl)
   applyFontPreference(bound, job)
+  const phase1 = evaluatePageVisibility(bound, data)
+  if (!phase1.deferred) {
+    recordVisibilityDiagnostics(bound, phase1.errors)
+    if (!phase1.visible) return zeroSinglePrepared(bound, job)
+  }
   const continuous = isContinuousPaper(bound)
   const designPaper = getPaperDimensions(bound)
   const viewport = paperViewportPx(designPaper)
@@ -291,7 +346,23 @@ async function prepareSingleWithSession(
   applyTextFitSizes(bound, measurements.fits)
   const normalizedMeasurements = normalizeMeasurements(measurements.measurements, bound)
   compactDynamicLayout(bound, normalizedMeasurements)
-  const pageLayouts = paginate(bound, normalizedMeasurements)
+  let pageLayouts = paginate(bound, normalizedMeasurements)
+  // 第二阶段：存在页码依赖的页面可见性规则，按候选物理页的 1 基页码与候选总数求值，
+  // 移除隐藏页后重排 pageIndex，不再二次迭代；表格/flowList 切片保持原样。
+  if (phase1.deferred) {
+    const totalCandidatePages = pageLayouts.length
+    const visibleLayouts: PageLayout[] = []
+    for (let i = 0; i < pageLayouts.length; i++) {
+      const evalResult = evaluatePageVisibility(bound, data, {
+        pageIndex: i + 1, totalPages: totalCandidatePages,
+      })
+      recordVisibilityDiagnostics(bound, evalResult.errors)
+      if (!evalResult.visible) continue
+      visibleLayouts.push({ ...pageLayouts[i]!, pageIndex: visibleLayouts.length })
+    }
+    pageLayouts = visibleLayouts
+    if (pageLayouts.length === 0) return zeroSinglePrepared(bound, job)
+  }
   collectNestedTableRuntimeDiagnostics(bound, normalizedMeasurements, pageLayouts)
 
   // 最终 HTML：补齐测量趟看不到的码值（页眉/页脚中的真实页码）
@@ -359,40 +430,70 @@ async function prepareMultiCopy(
   if (allTemplates.length === 0) {
     throw new Error('打印模板为空，无法执行渲染')
   }
-  const visibleTemplates = allTemplates.filter(t => isPageTemplateVisible(t, data))
-  if (visibleTemplates.length === 0) {
-    console.warn('[print-pipeline] 所有页面模板均被动态规则隐藏，已回退为空白页输出')
-  }
-  const templates: TemplateData[] = visibleTemplates.length ? visibleTemplates : [{
-    ...allTemplates[0]!,
-    elements: [], header: { height: 0, elements: [] }, footer: { height: 0, elements: [] },
-    watermark: undefined, pageBackground: undefined, dynamic: undefined, rules: undefined,
-  }]
   const boundPages: TemplateData[] = []
   const layoutsPerPage: PageLayout[][] = []
   const codeRenderers: Array<CodeRenderer | undefined> = []
   const renderersPerPage: Array<ElementRenderers | undefined> = []
-  for (const t of templates) {
-    // 每页按自身纸型测量：横向页不能用首页纵向视口，否则 mm→px 换算错位
-    const viewport = paperViewportPx(getPaperDimensions(t))
-    const bound = bindData(t, data, job.baseUrl, job.fontBaseUrl)
+  const candidates: Array<{ templateIndex: number; bound: TemplateData; layouts: PageLayout[]; deferred: boolean }> = []
+
+  for (let ti = 0; ti < allTemplates.length; ti++) {
+    const template = allTemplates[ti]!
+    const bound = bindData(template, data, job.baseUrl, job.fontBaseUrl)
     applyFontPreference(bound, job)
+    // 与全部原始页面模板一一对齐：隐藏页保留绑定信息与空 layouts
+    boundPages.push(bound)
+    layoutsPerPage.push([])
+    codeRenderers.push(undefined)
+    renderersPerPage.push(undefined)
+
+    const phase1 = evaluatePageVisibility(bound, data)
+    if (!phase1.deferred) {
+      recordVisibilityDiagnostics(bound, phase1.errors)
+      if (!phase1.visible) continue
+    }
+
+    // 每页按自身纸型测量：横向页不能用首页纵向视口，否则 mm→px 换算错位
+    const viewport = paperViewportPx(getPaperDimensions(bound))
     const measurement = await buildHtmlWithAssets({ bound, job, session, data, pageLayouts: [], isMeasurementPass: true })
     const measurements = await session.measure(measurement.html, viewport)
     applyTextFitSizes(bound, measurements.fits)
     const normalizedMeasurements = normalizeMeasurements(measurements.measurements, bound)
     compactDynamicLayout(bound, normalizedMeasurements)
     const layouts = paginate(bound, normalizedMeasurements)
-    collectNestedTableRuntimeDiagnostics(bound, normalizedMeasurements, layouts)
     const final = await buildHtmlWithAssets({
       bound, job, session, data, pageLayouts: layouts, isMeasurementPass: false,
       codeBaseMap: measurement.codeMap, assetBaseMap: measurement.assetMap,
     })
-    boundPages.push(bound)
-    layoutsPerPage.push(layouts)
-    codeRenderers.push(final.codeRenderer)
-    renderersPerPage.push(final.renderers)
+    codeRenderers[ti] = final.codeRenderer
+    renderersPerPage[ti] = final.renderers
+    candidates.push({ templateIndex: ti, bound, layouts, deferred: phase1.deferred })
   }
+
+  // 第二阶段：候选物理页按跨模板的 1 基候选页码与候选总数重算，隐藏页移除后重排物理页序号
+  const totalCandidatePages = candidates.reduce((sum, c) => sum + c.layouts.length, 0)
+  let candidateOffset = 0
+  for (const candidate of candidates) {
+    if (candidate.deferred) {
+      const visibleLayouts: PageLayout[] = []
+      for (let i = 0; i < candidate.layouts.length; i++) {
+        const evalResult = evaluatePageVisibility(candidate.bound, data, {
+          pageIndex: candidateOffset + i + 1,
+          totalPages: totalCandidatePages,
+        })
+        recordVisibilityDiagnostics(candidate.bound, evalResult.errors)
+        if (evalResult.visible) {
+          visibleLayouts.push({ ...candidate.layouts[i]!, pageIndex: visibleLayouts.length })
+        }
+      }
+      layoutsPerPage[candidate.templateIndex] = visibleLayouts
+    } else {
+      layoutsPerPage[candidate.templateIndex] = candidate.layouts.map((layout, i) => ({
+        ...layout, pageIndex: i,
+      }))
+    }
+    candidateOffset += candidate.layouts.length
+  }
+
   return { boundPages, layoutsPerPage, data, codeRenderers, renderersPerPage, baseUrl: job.baseUrl }
 }
 

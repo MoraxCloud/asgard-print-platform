@@ -1,11 +1,11 @@
 # PDF / OFD 导出验收测试方案
 
 > 状态：规范层唯一真源（v1.1，2026-12-13 增补 A7 像素对照判据；v1.0，2026-12-13）。本文回答「测什么、怎么判、何时必须跑」；
-> 执行入口见文末「追溯与运行」。验收要求源自 AGENTS.md 验收清单第 5 条。
+> 执行入口见文末「追溯与运行」。验收要求源自 `.agents/skills/worm-print-acceptance/SKILL.md` 发布前全量门禁。
 
 ## 1. 范围与触发面
 
-改动命中以下任一路径，本文全部「门禁档」用例强制生效：
+以下路径为本文覆盖范围与发布前全量门禁关注面；改动命中时开发期按需自测，发布前由 `worm-print-acceptance` 执行全部门禁档用例：
 
 - `marketplace/plugins/export-pdf/`、`marketplace/plugins/export-ofd/`（含 `dist` 漂移）
 - `packages/core/src/render/`（转子 `css-builder`、`html-generator`、分页、`types.ts` 纸张/出纸尺寸）
@@ -118,7 +118,7 @@
 
 | 层 | 位置 |
 | --- | --- |
-| 强制入口 | `AGENTS.md` 验收清单第 5 条 |
+| 强制入口 | `.agents/skills/worm-print-acceptance/SKILL.md` 发布前全量门禁 |
 | 执行路由 | `.agents/skills/worm-print-acceptance/references/export.md` |
 | L2/L3 自动化 | `npm run export:lab`（`testing/harnesses/export-lab/`）；用例 ID 与本文件 §4.2 同构（`EXP-{样例}-{档}-{格式}`），报告落 `testing/harnesses/export-lab/reports/` |
 | L0/L1 既有用例 | `export-pdf`：`rotor.spec.ts`（矩阵数学）、`dom-probe.spec.ts`（探测回退）等 12 spec；`export-ofd` 对称 9 spec |

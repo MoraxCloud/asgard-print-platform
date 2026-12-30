@@ -289,8 +289,8 @@ npm run verify:i18n
 ```
 
 - `npm run test:pagination`：共享分页内核与表格/容器切片改动后必须全绿，不得只跑单个局部用例。
-- `npm run test:table-compat`：触及容器、嵌套渲染、元素路径与渲染管线后必须执行；判据以 `testing/plans/table-compat.md` 真源为准（A1–A6），不手写编号清单；harness 现有 A7 与真源不一致单独登记为文档债，不阻塞本设计。
-- `npm run export:lab`：涉及 `services/render` 出纸与 PDF/OFD 链路时按 AGENTS 验收清单执行；固定样例「健康体检报告 + 纵横混排」不得回归（`npm run test:export-lab` 只是 harness 自测，不作为产物验收替代）。
+- `npm run test:table-compat`：发布前全量门禁执行；判据以 `testing/plans/table-compat.md` 真源全部判据为准（含 A7）。
+- `npm run export:lab`：发布前全量门禁执行（`worm-print-acceptance`）；固定样例「健康体检报告 + 纵横混排」不得回归（`npm run test:export-lab` 只是 harness 自测，不作为产物验收替代）。
 - 设计器真实 Chromium 验收：1280×800 与 700×600 无横向溢出；嵌套表格在画布与预览位置一致。
 
 ## 11. 实施风险与缓解

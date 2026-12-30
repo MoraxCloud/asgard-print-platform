@@ -25,7 +25,7 @@
         "top": 3.0,
         "width": 71.2,
         "height": 5.0,
-        "formatter": "武汉示例检测技术服务有限公司",
+        "formatter": "示例检测机构（虚构）",
         "fontSize": 11,
         "fontFamily": "SimSun",
         "verticalAlign": "middle",
@@ -115,13 +115,13 @@
             "id": "h-r1",
             "type": "header",
             "height": 7.14,
-            "cells": [{"id":"h-r1-c1","formatter":"委托单位","align":"center"},{"id":"h-r1-c2","formatter":"武汉市示例生态养殖场","align":"center"},{"id":"h-r1-c3","formatter":"联系人","align":"center"},{"id":"h-r1-c4","formatter":"张伟","align":"center"}]
+            "cells": [{"id":"h-r1-c1","formatter":"委托单位","align":"center"},{"id":"h-r1-c2","formatter":"示例养殖场（虚构）","align":"center"},{"id":"h-r1-c3","formatter":"联系人","align":"center"},{"id":"h-r1-c4","formatter":"某先生","align":"center"}]
           },
           {
             "id": "h-r2",
             "type": "header",
             "height": 7.14,
-            "cells": [{"id":"h-r2-c1","formatter":"采样地址","align":"center"},{"id":"h-r2-c2","formatter":"武汉市江夏区示例大道88号","align":"center"},{"id":"h-r2-c3","formatter":"联系电话","align":"center"},{"id":"h-r2-c4","formatter":"13800001234","align":"center"}]
+            "cells": [{"id":"h-r2-c1","formatter":"采样地址","align":"center"},{"id":"h-r2-c2","formatter":"示例地址（虚构）","align":"center"},{"id":"h-r2-c3","formatter":"联系电话","align":"center"},{"id":"h-r2-c4","formatter":"000-00000000","align":"center"}]
           }
         ]
       },
@@ -452,7 +452,7 @@
             "id": "f-r3",
             "type": "header",
             "height": 6.34,
-            "cells": [{"id":"f-r3-c1","formatter":"采样单位","align":"center"},{"id":"f-r3-c2","formatter":"","align":"center"},{"id":"f-r3-c3","formatter":"采样人","align":"center"},{"id":"f-r3-c4","formatter":"","align":"center"},{"id":"f-r3-c5","formatter":"日期","align":"center"},{"id":"f-r3-c6","formatter":"2026.06.20","align":"center"}]
+            "cells": [{"id":"f-r3-c1","formatter":"采样单位","align":"center"},{"id":"f-r3-c2","formatter":"","align":"center"},{"id":"f-r3-c3","formatter":"采样人","align":"center"},{"id":"f-r3-c4","formatter":"","align":"center"},{"id":"f-r3-c5","formatter":"日期","align":"center"},{"id":"f-r3-c6","formatter":"XXXX.XX.XX","align":"center"}]
           },
           {
             "id": "f-r4",

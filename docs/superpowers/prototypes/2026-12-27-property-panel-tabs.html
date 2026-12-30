@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>属性台页签收敛与独立规则页签 · 交互草图</title>
+<style>
+body{margin:0}
+.pp-demo{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-size:12px;line-height:1.5;color:var(--foreground,var(--text-primary,#171717));display:flex;flex-direction:column;gap:14px;min-width:0}
+.pp-demo,.pp-demo *{box-sizing:border-box}
+.pp-demo button,.pp-demo input,.pp-demo select,.pp-demo textarea{font:inherit;color:inherit}
+.demo-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.demo-kicker{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted-foreground,var(--text-secondary,#86868b));margin-bottom:3px}
+.demo-title{font-size:20px;line-height:1.35;font-weight:650;letter-spacing:-.01em;margin:0}
+.demo-subtitle{margin:5px 0 0;font-size:12px;line-height:1.6;color:var(--muted-foreground,var(--text-secondary,#6b7280));max-width:720px}
+.demo-tool-btn{flex:none;height:30px;padding:0 11px;border:1px solid var(--border,#d9dde6);border-radius:7px;background:var(--card,var(--bg-secondary,#fff));color:var(--foreground,var(--text-primary,#2a2e37));font-size:11px;font-weight:600;cursor:pointer;transition:border-color .14s ease,background .14s ease}
+.demo-tool-btn:hover{border-color:var(--accent,#165DFF);background:var(--accent,#165DFF);color:var(--accent-foreground,#fff)}
+.demo-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px dashed var(--border,#d9dde6);border-radius:8px;background:var(--card,var(--bg-secondary,#fff))}
+.demo-controls-label{font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--muted-foreground,var(--text-secondary,#8b909c));flex:none}
+.demo-chips{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.demo-chip{height:26px;padding:0 10px;border:1px solid var(--border,#d9dde6);border-radius:999px;background:transparent;color:var(--foreground,var(--text-primary,#2a2e37));font-size:11px;cursor:pointer;transition:all .14s ease;white-space:nowrap}
+.demo-chip:hover{border-color:var(--accent,#165DFF);color:var(--accent,#165DFF)}
+.demo-chip[aria-pressed="true"]{border-color:var(--accent,#165DFF);background:var(--accent,#165DFF);color:var(--accent-foreground,#fff);font-weight:600}
+.demo-grid{display:grid;grid-template-columns:338px minmax(0,1fr);gap:16px;align-items:start}
+.demo-stage{min-width:0;padding:16px;border:1px solid #e5e7eb;border-radius:12px;background:#fff;color:#2a2e37}
+.stage-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;width:304px;margin-bottom:8px;font-size:11px;color:#6b7280}
+.stage-meta b{font-weight:600;color:#2a2e37;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stage-tag{flex:none;padding:1px 6px;border-radius:999px;background:#f3f4f6;font-size:10px;color:#6b7280}
+.pp-demo[data-theme="dark"] .demo-stage{background:#151820;border-color:#2c313b;color:#e6e8ee}
+.pp-demo[data-theme="dark"] .stage-meta{color:#9aa0ad}
+.pp-demo[data-theme="dark"] .stage-meta b{color:#e6e8ee}
+.pp-demo[data-theme="dark"] .stage-tag{background:#2b2f39;color:#9aa0ad}
+.panel-shell{width:304px}
+.demo-notes{display:flex;flex-direction:column;gap:12px;min-width:0}
+.note-card{padding:14px 16px;border:1px solid var(--border,#e5e7eb);border-radius:12px;background:var(--card,var(--bg-secondary,#fff));min-width:0}
+.note-title{display:flex;align-items:center;gap:7px;margin:0 0 10px;font-size:12px;font-weight:650;color:var(--foreground,var(--text-primary,#2a2e37));letter-spacing:.01em}
+.note-title:before{content:"";width:3px;height:11px;border-radius:2px;background:var(--accent,#165DFF);flex:none}
+.note-p{margin:7px 0 0;font-size:11.5px;line-height:1.6;color:var(--muted-foreground,var(--text-secondary,#6b7280))}
+.info-list{display:flex;flex-direction:column;gap:7px}
+.info-row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px;align-items:start;font-size:11.5px;line-height:1.55}
+.info-row dt{color:var(--muted-foreground,var(--text-secondary,#8b909c))}
+.info-row dd{margin:0;min-width:0;color:var(--foreground,var(--text-primary,#2a2e37));overflow-wrap:anywhere}
+.info-row dd b{font-weight:650}
+.info-row dd span:not(.info-badge){color:var(--muted-foreground,var(--text-secondary,#6b7280))}
+.info-badge{display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:999px;background:var(--accent,#165DFF);color:var(--accent-foreground,#fff);font-size:10px;font-weight:650;vertical-align:1px}
+.tab-legend{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.legend-item{display:flex;align-items:center;gap:7px;min-width:0;font-size:11px;color:var(--muted-foreground,var(--text-secondary,#6b7280))}
+.legend-chip{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:24px;padding:0 7px;border:1px solid var(--border,#d9dde6);border-bottom:2px solid var(--accent,#165DFF);border-radius:5px 5px 0 0;background:var(--muted,var(--bg-tertiary,#f3f4f6));color:var(--accent,#165DFF);font-size:11px;font-weight:650}
+.legend-item span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.boundary-table{width:100%;border-collapse:collapse;font-size:11px;line-height:1.5}
+.boundary-table th{padding:0 10px 6px 0;text-align:left;font-weight:650;font-size:10.5px;color:var(--muted-foreground,var(--text-secondary,#8b909c));border-bottom:1px solid var(--border,#e5e7eb)}
+.boundary-table th:last-child,.boundary-table td:last-child{padding-right:0}
+.boundary-table td{padding:7px 10px 7px 0;vertical-align:top;color:var(--foreground,var(--text-primary,#2a2e37));border-bottom:1px solid var(--border,#e5e7eb)}
+.boundary-table tr:last-child td{border-bottom:0;padding-bottom:0}
+.boundary-table td:first-child{color:var(--accent,#165DFF)}
+.tip-list{margin:0;padding-left:17px;display:flex;flex-direction:column;gap:5px;font-size:11.5px;line-height:1.6;color:var(--muted-foreground,var(--text-secondary,#6b7280))}
+.note-p code,.tip-list code{padding:1px 4px;border-radius:4px;background:var(--muted,var(--bg-tertiary,#f3f4f6));color:var(--foreground,var(--text-primary,#2a2e37));font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px}
+
+/* ===== 属性台：令牌与现网 designer.css / theme.css 同源，仅作用于草图内部 ===== */
+.pp-demo .property-panel{
+  --pd-accent:#165DFF;--pd-accent-2:#3D7BFF;--pd-accent-soft:rgba(22,93,255,.09);--pd-accent-06:rgba(22,93,255,.06);
+  --pd-text:#2a2e37;--pd-text-muted:#8b909c;--pd-text-faint:#b4b9c4;--pd-text-regular:#606266;
+  --pd-border:#d9dde6;--pd-border-soft:#e9ecf2;--pd-border-strong:#ebeef5;
+  --pd-surface:#fff;--pd-field-bg:#f4f6fa;--pd-sidebar-hover:#f0f3f9;--pd-input-bg:#fff;--pd-bg:#f3f5f9;--pd-fill-light:#f5f7fa;
+  --pd-danger:#e53e3e;--pd-danger-bg:#fef2f2;--pd-danger-border:#fecaca;--pd-success:#16a34a;
+  --pd-help-function-bg:#f0fdf4;--pd-help-function-ink:#166534;--pd-help-after-bg:#fff7ed;--pd-help-after-ink:#9a3412;
+  --pd-shadow-md:0 2px 8px rgba(23,32,60,.06),0 10px 28px rgba(23,32,60,.07);
+  width:304px;min-width:304px;height:840px;background:var(--pd-surface);border:1px solid var(--pd-border-soft);border-radius:10px;display:flex;flex-direction:column;overflow:hidden;color:var(--pd-text);box-shadow:0 1px 2px rgba(23,32,60,.05),0 14px 34px -20px rgba(23,32,60,.28)
+}
+.pp-demo[data-theme="dark"] .property-panel{
+  --pd-accent:#4C8DFF;--pd-accent-2:#6C9DFF;--pd-accent-soft:rgba(76,141,255,.16);--pd-accent-06:rgba(76,141,255,.1);
+  --pd-text:#e6e8ee;--pd-text-muted:#9aa0ad;--pd-text-faint:#6f7683;--pd-text-regular:#c9cdd8;
+  --pd-border:#3a3f4b;--pd-border-soft:#2d323c;--pd-border-strong:#363b46;
+  --pd-surface:#1f2229;--pd-field-bg:#252830;--pd-sidebar-hover:#2b2f39;--pd-input-bg:#262a33;--pd-bg:#181a20;--pd-fill-light:#2b2f39;
+  --pd-danger:#ff6b6b;--pd-danger-bg:#3a2226;--pd-danger-border:#6b3535;--pd-success:#4ade80;
+  --pd-help-function-bg:rgba(74,222,128,.12);--pd-help-function-ink:#4ade80;--pd-help-after-bg:rgba(251,146,60,.14);--pd-help-after-ink:#fdba74
+}
+.pp-demo .prop-head{display:flex;align-items:center;justify-content:space-between;height:42px;padding:0 12px;flex-shrink:0;border-bottom:1px solid var(--pd-border-soft)}
+.pp-demo .prop-title{font-size:12px;font-weight:600;color:var(--pd-text);letter-spacing:1.2px;display:inline-flex;align-items:center;gap:7px;margin:0}
+.pp-demo .prop-title:before{content:"";width:3px;height:12px;border-radius:2px;background:linear-gradient(180deg,var(--pd-accent-2),var(--pd-accent))}
+.pp-demo .collapse-btn{border:none;background:transparent;color:var(--pd-text-muted);font-size:14px;cursor:pointer;width:24px;height:24px;border-radius:5px;transition:all .14s ease}
+.pp-demo .collapse-btn:hover{color:var(--pd-text);background:var(--pd-sidebar-hover)}
+.pp-demo .prop-scope{display:flex;align-items:center;gap:6px;padding:6px 12px;border-bottom:1px solid var(--pd-border-soft);background:var(--pd-accent-soft);font-size:11px;color:var(--pd-text-muted);flex-shrink:0}
+.pp-demo .prop-scope-tag{flex:none;padding:1px 6px;border-radius:999px;background:var(--pd-accent);color:#fff;font-size:10px;line-height:16px}
+.pp-demo .prop-scope-path{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--pd-text)}
+.pp-demo .prop-scope-up{flex:none;width:20px;height:20px;padding:0;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--pd-text-muted);cursor:pointer;line-height:1}
+.pp-demo .prop-scope-up:hover{color:var(--pd-accent);background:var(--pd-accent-soft)}
+.pp-demo .pd-tabs{display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden}
+.pp-demo .pd-tab-bar{display:flex;gap:2px;padding:8px 8px 0;border-bottom:1px solid var(--pd-border-soft);flex-shrink:0}
+.pp-demo .pd-tab{flex:1 1 0;min-width:0;min-height:28px;padding:3px 4px;border:0;border-bottom:2px solid transparent;border-radius:5px 5px 0 0;background:transparent;color:var(--pd-text-regular);cursor:pointer;transition:color .14s ease,background .14s ease}
+.pp-demo .pd-tab:hover{color:var(--pd-text);background:var(--pd-sidebar-hover)}
+.pp-demo .pd-tab.active{color:var(--pd-accent);border-bottom-color:var(--pd-accent);background:transparent;font-weight:600}
+.pp-demo .pd-tab:focus-visible{outline:2px solid var(--pd-accent);outline-offset:1px}
+.pp-demo .pd-tab-pane{flex:1;min-height:0;overflow-y:auto;padding:8px 12px;scrollbar-width:thin;scrollbar-color:rgba(23,32,60,.18) transparent}
+.pp-demo .pd-tab-pane::-webkit-scrollbar{width:8px}
+.pp-demo .pd-tab-pane::-webkit-scrollbar-thumb{border-radius:999px;background:rgba(23,32,60,.16);border:2px solid transparent;background-clip:content-box}
+.pp-demo .property-search{padding:0 0 9px;background:transparent}
+.pp-demo .search-meta{display:flex;justify-content:space-between;gap:8px;margin-top:4px;font-size:10px;color:var(--pd-text-muted)}
+.pp-demo .property-group{border:1px solid var(--pd-border-soft);border-radius:8px;margin-bottom:8px;background:var(--pd-surface);overflow:hidden;transition:border-color .14s ease,box-shadow .14s ease}
+.pp-demo .property-group:last-child{margin-bottom:2px}
+.pp-demo .property-group.is-expanded{border-color:var(--pd-border-soft)}
+.pp-demo .group-header{display:flex;align-items:center;line-height:1;padding:7px 10px;cursor:pointer;user-select:none;background:var(--pd-field-bg);transition:background .14s ease}
+.pp-demo .group-header:hover{background:var(--pd-sidebar-hover)}
+.pp-demo .property-group.is-expanded .group-header{border-bottom:1px solid var(--pd-border-soft)}
+.pp-demo .group-icon{margin-right:6px;color:var(--pd-accent);flex:none;font-size:11px;width:12px;text-align:center}
+.pp-demo .group-title{flex:1;font-size:12px;font-weight:600;color:var(--pd-text);letter-spacing:.3px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-demo .collapse-toggle{flex:none;width:20px;height:20px;margin-left:4px;padding:0;border:1px solid var(--pd-border);border-radius:5px;background:var(--pd-surface);color:var(--pd-text-muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:all .14s ease}
+.pp-demo .collapse-toggle:hover{border-color:var(--pd-accent);color:var(--pd-accent);background:var(--pd-accent-soft)}
+.pp-demo .collapse-toggle svg{width:11px;height:11px;transition:transform .15s ease}
+.pp-demo .collapse-toggle[aria-expanded="false"] svg{transform:rotate(-90deg)}
+.pp-demo .group-content{padding:8px 12px;background:var(--pd-surface)}
+.pp-demo .pd-form{display:flex;flex-direction:column;gap:8px;font-size:12px;color:var(--pd-text)}
+.pp-demo .pd-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.pp-demo .pd-label{font-size:11px;color:var(--pd-text-muted);display:flex;align-items:center;position:relative;justify-content:space-between;gap:6px;min-height:15px}
+.pp-demo .pd-label-t{display:inline-flex;align-items:center;gap:4px;min-width:0}
+.pp-demo .pd-hint{margin:1px 0 4px;color:var(--pd-text-muted);font-size:11px;line-height:1.45}
+.pp-demo .pd-divider{margin:4px 0;font-size:11px;color:var(--pd-text-muted)}
+.pp-demo .pd-input,.pp-demo .pd-select,.pp-demo textarea.pd-input{width:100%;min-width:0;height:26px;min-height:26px;padding:3px 6px;border:1px solid var(--pd-border);border-radius:6px;background:var(--pd-input-bg);color:var(--pd-text);transition:border-color .14s ease,box-shadow .14s ease}
+.pp-demo textarea.pd-input{height:auto;min-height:54px;resize:vertical;line-height:1.45}
+.pp-demo .pd-input:hover,.pp-demo .pd-select:hover{border-color:var(--pd-text-faint)}
+.pp-demo .pd-input:focus,.pp-demo .pd-select:focus,.pp-demo textarea.pd-input:focus{outline:none;border-color:var(--pd-accent);box-shadow:0 0 0 2px rgba(22,93,255,.12)}
+.pp-demo .pd-mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px}
+.pp-demo .pd-stepper{display:flex;align-items:center;width:100%}
+.pp-demo .pd-step-btn{width:26px;height:26px;flex-shrink:0;border:1px solid var(--pd-border);background:var(--pd-field-bg);color:var(--pd-text);font-size:14px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.pp-demo .pd-step-btn:hover{background:var(--pd-sidebar-hover);border-color:var(--pd-text-faint)}
+.pp-demo .pd-step-minus{border-radius:6px 0 0 6px;border-right:none}
+.pp-demo .pd-step-plus{border-radius:0 6px 6px 0;border-left:none}
+.pp-demo .pd-step-input.pd-input{border-radius:0;flex:1;text-align:center;-moz-appearance:textfield}
+.pp-demo .pd-step-input.pd-input::-webkit-outer-spin-button,.pp-demo .pd-step-input.pd-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.pp-demo .pd-switch{appearance:none;width:32px;height:18px;margin:0;border:1px solid #dcdfe6;border-radius:999px;background:#dcdfe6;position:relative;cursor:pointer;transition:background .2s,border-color .2s;flex:none}
+.pp-demo .pd-switch:checked{background:var(--pd-accent);border-color:var(--pd-accent)}
+.pp-demo .pd-switch:after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .2s}
+.pp-demo .pd-switch:checked:after{transform:translate(14px)}
+.pp-demo .switch-row{display:flex;align-items:center;gap:14px}
+.pp-demo .pd-radio-group{display:flex;flex-wrap:wrap;gap:6px}
+.pp-demo .pd-radio{display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:0 7px;border:1px solid var(--pd-border);border-radius:6px;background:var(--pd-input-bg);cursor:pointer}
+.pp-demo .pd-radio:has(input:checked){color:var(--pd-accent);border-color:var(--pd-accent);background:var(--pd-accent-06)}
+.pp-demo .pd-radio input{accent-color:var(--pd-accent);width:12px;height:12px}
+.pp-demo .pd-button{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:26px;padding:3px 8px;border:1px solid var(--pd-border);border-radius:6px;background:var(--pd-field-bg);color:var(--pd-text);cursor:pointer;transition:background .14s ease,border-color .14s ease,color .14s ease}
+.pp-demo .pd-button:hover{background:var(--pd-sidebar-hover);border-color:var(--pd-text-faint)}
+.pp-demo .pd-button.small{min-height:22px;padding:1px 6px;font-size:11px}
+.pp-demo .pd-button.danger{background:#f56c6c;border-color:#f56c6c;color:#fff;width:100%}
+.pp-demo .pd-button.danger:hover{background:#e15c5c;border-color:#e15c5c}
+.pp-demo .pd-expression-picker{display:flex;align-items:center;gap:4px;width:100%}
+.pp-demo .pd-expression-picker>.pd-input{flex:1 1 0;min-width:0;color:var(--pd-accent)}
+.pp-demo .pd-expression-picker>.pd-button.small{flex:none}
+.pp-demo .preset-color-trigger{display:flex;align-items:center;width:100%;min-height:26px;padding:1px;border:1px solid var(--pd-border);border-radius:6px;background:var(--pd-surface);cursor:pointer}
+.pp-demo .pd-swatch{display:block;width:100%;height:20px;border-radius:4px;border:1px solid rgba(0,0,0,.08)}
+.pp-demo .pd-swatch.is-empty{background:linear-gradient(45deg,#e9ecef 25%,transparent 25%,transparent 75%,#e9ecef 75%,#e9ecef),linear-gradient(45deg,#e9ecef 25%,transparent 25%,transparent 75%,#e9ecef 75%,#e9ecef);background-size:8px 8px;background-position:0 0,4px 4px;background-color:#fff}
+.pp-demo .position-grid,.pp-demo .margin-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pp-demo .pd-fx-btn{flex:none;width:24px;height:24px;padding:0;border:1px solid var(--pd-border);border-radius:5px;background:var(--pd-field-bg);color:var(--pd-text-muted);font-size:10px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.pp-demo .pd-fx-btn:hover,.pp-demo .pd-fx-btn.active{border-color:var(--pd-accent);color:var(--pd-accent);background:var(--pd-accent-soft)}
+.pp-demo .pd-fx-wrap{display:flex;align-items:center;gap:4px;min-width:0}
+.pp-demo .pd-fx-wrap>.pd-stepper,.pp-demo .pd-fx-wrap>.pd-input,.pp-demo .pd-fx-wrap>.pd-select{flex:1 1 0;min-width:0}
+.pp-demo .adv-layer{display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px dashed var(--pd-border-soft)}
+.pp-demo .adv-layer:first-child{padding-top:0;border-top:none}
+.pp-demo .adv-label{font-size:10px;font-weight:650;color:var(--pd-text-muted);letter-spacing:.4px}
+.pp-demo .plugin-note{padding:7px 8px;border:1px dashed var(--pd-border);border-radius:6px;background:var(--pd-field-bg);font-size:10.5px;color:var(--pd-text-muted);line-height:1.5}
+.pp-demo .pd-empty{padding:20px 6px;text-align:center;color:var(--pd-text-muted)}
+.pp-demo .pd-empty b{display:block;margin-bottom:5px;color:var(--pd-text);font-size:12px}
+.pp-demo .pd-empty p{margin:0 0 10px;font-size:11px;line-height:1.55}
+
+/* ===== 规则页签 ===== */
+.pp-demo .rule-target{display:flex;flex-direction:column;gap:6px;padding:8px;margin-bottom:8px;border:1px solid var(--pd-border-soft);border-radius:8px;background:var(--pd-field-bg)}
+.pp-demo .rule-target-top{display:flex;align-items:center;gap:6px;min-width:0}
+.pp-demo .rule-target-badge{flex:none;padding:1px 6px;border-radius:999px;background:var(--pd-accent-soft);color:var(--pd-accent);font-size:10px;font-weight:650}
+.pp-demo .rule-target-path{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px;color:var(--pd-text-muted)}
+.pp-demo .rule-target-main{display:flex;align-items:center;gap:7px;min-width:0}
+.pp-demo .rule-target-icon{flex:none;width:24px;height:24px;border-radius:6px;background:var(--pd-surface);border:1px solid var(--pd-border-soft);color:var(--pd-accent);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.pp-demo .rule-target-copy{flex:1;min-width:0}
+.pp-demo .rule-target-name{display:block;font-size:12px;font-weight:600;color:var(--pd-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-demo .rule-target-type{display:block;font-size:10.5px;color:var(--pd-text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-demo .rule-target-code{flex:none;padding:1px 5px;border-radius:4px;background:var(--pd-surface);border:1px solid var(--pd-border-soft);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9.5px;color:var(--pd-text-muted)}
+.pp-demo .pd-visual-rules{display:flex;flex-direction:column;gap:8px;min-width:0}
+.pp-demo .pd-rule-line{display:flex;align-items:center;min-width:0;gap:4px}
+.pp-demo .pd-rule-line>.pd-label{margin-right:auto;color:var(--pd-text-regular);font-weight:500}
+.pp-demo .pd-rule-line>.pd-select,.pp-demo .pd-rule-line>.pd-input{flex:1 1 0;min-width:0}
+.pp-demo .pd-rule-line .pd-button.small{flex:none;min-width:22px;min-height:22px;padding:2px 6px;font-size:10.5px;line-height:1.2}
+.pp-demo .pd-rule-add,.pp-demo .pd-rule-add-cond,.pp-demo .pd-rule-add-action{color:var(--pd-accent);background:var(--pd-accent-soft);border-color:transparent}
+.pp-demo .pd-rule-add:hover,.pp-demo .pd-rule-add-cond:hover,.pp-demo .pd-rule-add-action:hover{border-color:var(--pd-accent)}
+.pp-demo .pd-rule-card{display:flex;flex-direction:column;gap:6px;min-width:0;padding:8px;border:1px solid var(--pd-border);border-radius:8px;background:var(--pd-surface);color:var(--pd-text)}
+.pp-demo .pd-rule-card:focus-within{border-color:var(--pd-accent)}
+.pp-demo .pd-rule-head{display:flex;align-items:center;gap:4px;min-width:0;padding-bottom:6px;border-bottom:1px solid var(--pd-border-soft)}
+.pp-demo .pd-rule-toggle{display:inline-flex;align-items:center;gap:4px;min-width:0;font-size:11px;cursor:pointer}
+.pp-demo .pd-rule-toggle input{margin:0;accent-color:var(--pd-accent);width:12px;height:12px;flex:none}
+.pp-demo .pd-rule-head .pd-rule-toggle{flex:1 1 auto;font-size:11.5px;font-weight:600;color:var(--pd-text)}
+.pp-demo .pd-rule-head .pd-rule-toggle span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-demo .pd-rule-state{flex:none;padding:1px 6px;border-radius:999px;background:var(--pd-fill-light);color:var(--pd-text-muted);font-size:9.5px;line-height:16px;white-space:nowrap}
+.pp-demo .pd-rule-state.matched{background:var(--pd-help-function-bg);color:var(--pd-help-function-ink)}
+.pp-demo .pd-rule-state.afterPage{background:var(--pd-help-after-bg);color:var(--pd-help-after-ink)}
+.pp-demo .pd-rule-state.invalidValue{color:var(--pd-danger);background:var(--pd-danger-bg)}
+.pp-demo .pd-rule-icon-btn{flex:none;width:20px;height:20px;padding:0;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--pd-text-muted);cursor:pointer;line-height:1;font-size:11px;display:inline-flex;align-items:center;justify-content:center}
+.pp-demo .pd-rule-icon-btn:hover{color:var(--pd-accent);background:var(--pd-accent-soft);border-color:var(--pd-border-soft)}
+.pp-demo .pd-rule-icon-btn.del:hover,.pp-demo .pd-rule-cond-del:hover{color:var(--pd-danger);background:var(--pd-danger-bg)}
+.pp-demo .pd-rule-icon-btn:disabled{opacity:.35;cursor:not-allowed}
+.pp-demo .pd-rule-cond-row{display:grid;grid-template-columns:minmax(0,1fr) 70px minmax(0,.9fr) 18px;gap:4px;align-items:center}
+.pp-demo .pd-rule-cond-row .pd-input,.pp-demo .pd-rule-cond-row .pd-select{height:24px;min-height:24px;padding:2px 5px;font-size:10.5px}
+.pp-demo .pd-rule-cond-del{width:18px;height:24px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--pd-text-muted);cursor:pointer;line-height:1}
+.pp-demo .pd-rule-action-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) 18px;gap:4px;align-items:center;padding-top:6px;border-top:1px dashed var(--pd-border-soft)}
+.pp-demo .pd-rule-action-row .pd-input,.pp-demo .pd-rule-action-row .pd-select{height:24px;min-height:24px;padding:2px 5px;font-size:10.5px}
+.pp-demo .rule-action-color{display:flex;align-items:center;gap:5px;min-width:0;height:24px;padding:2px 6px;border:1px solid var(--pd-border);border-radius:6px;background:var(--pd-input-bg);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;overflow:hidden}
+.pp-demo .rule-swatch{flex:none;width:14px;height:14px;border-radius:4px;border:1px solid rgba(0,0,0,.15)}
+.pp-demo .rule-action-color span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-demo .rule-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:1px;padding-top:6px;border-top:1px dashed var(--pd-border-soft)}
+.pp-demo .rule-footer .pd-rule-toggle{font-size:10.5px;color:var(--pd-text-muted)}
+.pp-demo .rule-add-row{margin-bottom:8px}
+.pp-demo .rule-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:38px 16px 30px;text-align:center;border:1px dashed var(--pd-border);border-radius:8px;background:var(--pd-field-bg)}
+.pp-demo .rule-empty-icon{width:36px;height:36px;margin-bottom:10px;border-radius:10px;background:var(--pd-surface);border:1px solid var(--pd-border-soft);color:var(--pd-text-muted);display:inline-flex;align-items:center;justify-content:center;font-size:17px}
+.pp-demo .rule-empty b{font-size:12px;color:var(--pd-text);margin-bottom:5px}
+.pp-demo .rule-empty p{margin:0 0 12px;font-size:11px;line-height:1.6;color:var(--pd-text-muted);max-width:230px}
+.pp-demo .pd-tabs-hint{margin-top:8px;padding-top:7px;border-top:1px dashed var(--pd-border-soft);font-size:10px;line-height:1.5;color:var(--pd-text-muted)}
+@media (max-width:760px){
+  .demo-grid{grid-template-columns:1fr}
+  .demo-stage{width:338px;max-width:100%}
+  .panel-shell{max-width:100%}
+  .pp-demo .property-panel{max-width:100%}
+}
+</style>
+</head>
+<body>
+<div class="pp-demo" id="ppDemo" data-theme="light">
+  <header class="demo-head">
+    <div>
+      <div class="demo-kicker">属性台原型 · 2026-12-27</div>
+      <h1 class="demo-title">属性台页签收敛与独立「规则」页签</h1>
+      <p class="demo-subtitle">304px 实宽交互草图。点击属性台内的页签切换内容，或通过下方「演示选区」查看内置文本、插件图表、表格单元格、流式列表、多选与未选中时的规则状态。</p>
+    </div>
+    <button class="demo-tool-btn" id="themeBtn" type="button" aria-pressed="false">暗色预览</button>
+  </header>
+
+  <div class="demo-controls" role="group" aria-label="演示选区">
+    <span class="demo-controls-label">演示选区</span>
+    <div class="demo-chips" id="scenarioChips"></div>
+  </div>
+
+  <main class="demo-grid">
+    <section class="demo-stage" aria-label="属性台交互预览">
+      <div class="stage-meta">
+        <b id="stageTitle">内置文本 · amountText</b>
+        <span class="stage-tag">304px</span>
+      </div>
+      <div class="panel-shell">
+        <div class="property-panel" id="panel" aria-label="属性台"></div>
+      </div>
+    </section>
+
+    <aside class="demo-notes">
+      <section class="note-card" id="currentInfo"></section>
+
+      <section class="note-card">
+        <h2 class="note-title">页签可见名与完整名称</h2>
+        <div class="tab-legend">
+          <div class="legend-item"><span class="legend-chip">元素</span><span>完整名「元素属性」</span></div>
+          <div class="legend-item"><span class="legend-chip">规则</span><span>完整名「规则引擎」</span></div>
+          <div class="legend-item"><span class="legend-chip">页面</span><span>完整名「页面属性」</span></div>
+          <div class="legend-item"><span class="legend-chip">自定义</span><span>插件 UI 时出现</span></div>
+        </div>
+        <p class="note-p">页签可见名收敛为两字，完整名称保留在 <code>title</code> 与 <code>aria-label</code>。插件元素顺序为「自定义 | 元素 | 规则 | 页面」，内置元素为「元素 | 规则 | 页面」；四个页签在 304px 内并排，不换行、不横向滚动。</p>
+      </section>
+
+      <section class="note-card">
+        <h2 class="note-title">本次迁移边界</h2>
+        <table class="boundary-table">
+          <thead><tr><th>迁入「规则」页签</th><th>留在原位置</th></tr></thead>
+          <tbody>
+            <tr><td>元素 / 整表 options.rules</td><td>dynamic 属性表达式 JSON</td></tr>
+            <tr><td>表格行 rules</td><td>fontSize / fontWeight / color / backgroundColor / opacity / borderRadius 的 fx 绑定</td></tr>
+            <tr><td>表格单元格 cell.rules</td><td>按 BindingDescriptor 展示的内容绑定与表达式弹窗</td></tr>
+            <tr><td>完整条件、动作、预设、命中状态</td><td>printOn、位置尺寸、样式、边框、布局、嵌套、页面属性</td></tr>
+          </tbody>
+        </table>
+        <p class="note-p">布局与嵌套本次不单独设页签；规则入口不再出现在元素、表格行或单元格的普通属性区。</p>
+        <p class="note-p">内容绑定由 <code>BindingDescriptor</code> 驱动：文本等单内容元素只有 1 个 <code>options.formatter</code> 入口；流式列表同时声明 <code>options.dataSource</code> 与 <code>options.formatter</code>，才显示 2 个独立入口。</p>
+      </section>
+
+      <section class="note-card">
+        <h2 class="note-title">可以这样检查草图</h2>
+        <ol class="tip-list">
+          <li>依次进入「元素」「规则」「页面」「自定义」，确认 304px 下的文字与间距；插件选区会多出「自定义」。</li>
+          <li>「内置文本」的内容组只有 1 个表达式入口；切换到「流式列表」查看「数据源」与「单元模板」2 个独立入口。</li>
+          <li>在「元素」页签搜索 <code>规则</code>，结果应为空；动态绑定、<code>fx</code> 与内容表达式仍可搜索到。</li>
+          <li>在「规则」页签启停、上移、删除或用预设添加规则，确认作用对象摘要和卡片信息清楚。</li>
+          <li>切换至「表格单元格」「多选」「未选中」，查看规则目标跟随与空态提示。</li>
+        </ol>
+      </section>
+    </aside>
+  </main>
+</div>
+<script>
+(function(){
+  'use strict';
+  const ROOT = document.getElementById('ppDemo');
+  const panelEl = document.getElementById('panel');
+  const chipsEl = document.getElementById('scenarioChips');
+  const currentInfoEl = document.getElementById('currentInfo');
+  const stageTitleEl = document.getElementById('stageTitle');
+  const themeBtn = document.getElementById('themeBtn');
+  const SCENARIO_ORDER = ['text', 'plugin', 'cell', 'flow', 'multi', 'none'];
+  const TAB_LABEL = { element: '元素', rules: '规则', page: '页面', custom: '自定义' };
+  const TAB_NAME = { element: '元素属性', rules: '规则引擎', page: '页面属性', custom: '自定义属性' };
+  const CHEV = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const OPERATORS = [['eq', '等于 (=)'], ['neq', '不等于 (!=)'], ['gt', '大于 (>)'], ['gte', '大于等于 (>=)'], ['lt', '小于 (<)'], ['lte', '小于等于 (<=)'], ['in', '属于列表 (in)'], ['notIn', '不属于列表 (notIn)'], ['contains', '包含'], ['startsWith', '开头为'], ['endsWith', '结尾为'], ['empty', '为空'], ['notEmpty', '非空']];
+  const WEIGHT_OPTIONS = [['normal', '常规'], ['bold', '粗体'], ['bolder', '更粗']];
+  const VISIBLE_OPTIONS = [['true', '显示'], ['false', '隐藏']];
+  const DYNAMIC_JSON = JSON.stringify({ color: "={order.totalAmount < 0 ? '#DC2626' : '#111827'}" }, null, 2);
+  let idSeq = 1;
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const stripHtml = html => String(html || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  const optionsHtml = (options, selected) => options.map(opt => {
+    const pair = Array.isArray(opt) ? opt : [opt, opt];
+    return `<option value="${esc(pair[0])}"${String(pair[0]) === String(selected) ? ' selected' : ''}>${esc(pair[1])}</option>`;
+  }).join('');
+
+  function input(value, opts = {}) {
+    return `<input class="pd-input${opts.cls ? ' ' + opts.cls : ''}" type="${opts.type || 'text'}" value="${esc(value)}"${opts.placeholder ? ` placeholder="${esc(opts.placeholder)}"` : ''}${opts.aria ? ` aria-label="${esc(opts.aria)}"` : ''}${opts.list ? ` list="${esc(opts.list)}"` : ''} autocomplete="off">`;
+  }
+  function select(options, selected, opts = {}) {
+    return `<select class="pd-select${opts.cls ? ' ' + opts.cls : ''}"${opts.aria ? ` aria-label="${esc(opts.aria)}"` : ''}${opts.data ? ' ' + opts.data : ''}>${optionsHtml(options, selected)}</select>`;
+  }
+  function stepper(value, aria) {
+    return `<div class="pd-stepper"><button class="pd-step-btn pd-step-minus" type="button" tabindex="-1" aria-hidden="true">−</button><input class="pd-input pd-step-input" type="number" value="${esc(value)}" aria-label="${esc(aria)}"><button class="pd-step-btn pd-step-plus" type="button" tabindex="-1" aria-hidden="true">+</button></div>`;
+  }
+  function field(label, control, hint) {
+    return `<div class="pd-field"><span class="pd-label"><span class="pd-label-t">${esc(label)}</span></span>${control}${hint ? `<p class="pd-hint">${esc(hint)}</p>` : ''}</div>`;
+  }
+  function fxField(label, control, fxName) {
+    return `<div class="pd-field"><span class="pd-label"><span class="pd-label-t">${esc(label)}</span></span><div class="pd-fx-wrap">${control}<button class="pd-fx-btn" type="button" title="快捷绑定表达式（fx）：${esc(fxName)}" aria-label="为${esc(label)}快捷绑定表达式">fx</button></div></div>`;
+  }
+  function expressionPicker(value, btnLabel, aria) {
+    return `<div class="pd-expression-picker"><input class="pd-input pd-mono" type="text" value="${esc(value)}" title="${esc(value)}" aria-label="${esc(aria || '表达式')}" autocomplete="off"><button class="pd-button small" type="button">${esc(btnLabel)}</button></div>`;
+  }
+  function colorTrigger(color) {
+    const empty = !color || color === 'transparent';
+    return `<button class="preset-color-trigger" type="button" title="选择颜色" aria-label="选择颜色"><span class="pd-swatch${empty ? ' is-empty' : ''}"${empty ? '' : ` style="background:${esc(color)}"`}></span></button>`;
+  }
+  const switchHtml = (checked, aria) => `<input class="pd-switch" type="checkbox"${checked ? ' checked' : ''}${aria ? ` aria-label="${esc(aria)}"` : ''}>`;
+  const group = (id, icon, title, defaultOpen, keywords, body) => ({ id, icon, title, defaultOpen, keywords, body });
+
+  function positionGroup() {
+    return group('position', '•', '位置与尺寸', true, 'x y w h mm 毫米 位置 尺寸', `<div class="pd-form"><div class="position-grid">
+      ${field('X (mm)', stepper('12', 'X'))}
+      ${field('Y (mm)', stepper('8', 'Y'))}
+      ${field('W (mm)', stepper('138', 'W'))}
+      ${field('H (mm)', stepper('9', 'H'))}
+    </div></div>`);
+  }
+  function paginationGroup() {
+    return group('pagination', '≡', '分页配置', false, '分页 重复 同页 流式', `<div class="pd-form">
+      ${field('参与分页', switchHtml(true, '参与分页'))}
+      ${field('与下元素同页', switchHtml(false, '与下元素同页'))}
+    </div>`);
+  }
+  function dynamicAdvanced(extra = '') {
+    return group('advanced', '⚙', '高级设置', true, '定位 打印 printOn 动态绑定 dynamic JSON 属性表达式', `<div class="pd-form">
+      <div class="adv-label">① 定位与打印</div>
+      <div class="pd-field"><span class="pd-label"><span class="pd-label-t">每页重复 / 每页固定</span></span><div class="switch-row">${switchHtml(true, '每页重复')}${switchHtml(true, '每页固定')}</div></div>
+      ${field('打印条件 (printOn)', input('{order.needPrint}', { cls: 'pd-mono', aria: '打印条件' }), 'printOn 属于基础元素属性，保留在元素页签。')}
+      <div class="adv-layer">
+        <div class="adv-label">② 动态绑定</div>
+        ${field('属性表达式（JSON）', `<textarea class="pd-input pd-mono" rows="3" aria-label="属性表达式 JSON">${esc(DYNAMIC_JSON)}</textarea>`, 'dynamic 属性表达式与 fx 继续留在高级设置。')}
+      </div>
+      ${extra}
+    </div>`);
+  }
+
+  function textGroups() {
+    return [
+      group('binding', '≡', '内容绑定', true, '内容 formatter 表达式 字段 弹窗', `<div class="pd-form">
+        ${field('内容', expressionPicker('{order.totalAmount}', '选择字段', '内容表达式'), '文本元素只提供一个内容绑定，字段、格式化函数与表达式弹窗都从这一个入口完成。')}
+      </div>`),
+      positionGroup(),
+      group('style', '◧', '样式', true, '字体 字号 粗细 颜色 背景色 不透明度 圆角 fx fontSize fontWeight color backgroundColor opacity borderRadius', `<div class="pd-form">
+        ${field('字体', select([['SimSun', '宋体'], ['Microsoft YaHei', '微软雅黑'], ['SimHei', '黑体']], 'SimSun'))}
+        <div class="margin-grid">
+          ${fxField('字体大小 (pt)', stepper('14', '字体大小'), 'fontSize')}
+          ${fxField('字体粗细', select(WEIGHT_OPTIONS, 'bold'), 'fontWeight')}
+        </div>
+        <div class="margin-grid">
+          ${fxField('文字颜色', colorTrigger('#333333'), 'color')}
+          ${fxField('背景色', colorTrigger('transparent'), 'backgroundColor')}
+        </div>
+        <div class="margin-grid">
+          ${fxField('不透明度 (%)', stepper('100', '不透明度'), 'opacity')}
+          ${fxField('圆角 (pt)', stepper('0', '圆角'), 'borderRadius')}
+        </div>
+      </div>`),
+      group('border', '□', '边框与背景', false, '边框 线型 宽度 颜色', `<div class="pd-form">
+        ${field('线型', select([['solid', '实线'], ['dashed', '虚线'], ['dotted', '点线']], 'solid'))}
+        <div class="margin-grid">
+          ${field('边框宽度 (pt)', stepper('0.5', '边框宽度'))}
+          ${field('边框颜色', colorTrigger('#333333'))}
+        </div>
+      </div>`),
+      paginationGroup(),
+      dynamicAdvanced(`<div class="adv-layer"><div class="adv-label">③ 危险操作</div><button class="pd-button danger" type="button">删除元素</button></div>`)
+    ];
+  }
+
+  function pluginGroups() {
+    return [
+      positionGroup(),
+      group('style', '◧', '样式', true, '不透明度 背景色 圆角 fx opacity backgroundColor borderRadius', `<div class="pd-form">
+        <div class="margin-grid">
+          ${fxField('不透明度 (%)', stepper('100', '不透明度'), 'opacity')}
+          ${fxField('圆角 (pt)', stepper('8', '圆角'), 'borderRadius')}
+        </div>
+        ${fxField('背景色', colorTrigger('transparent'), 'backgroundColor')}
+        <p class="pd-hint">插件专属配置位于「自定义」页签，这里的 fx 属于基础元素属性。</p>
+      </div>`),
+      paginationGroup(),
+      dynamicAdvanced(`<div class="adv-layer"><div class="adv-label">③ 危险操作</div><button class="pd-button danger" type="button">删除元素</button></div>`)
+    ];
+  }
+
+  function cellGroups() {
+    return [
+      group('cell-content', '≡', '单元格内容', true, '内容 formatter 占位 表达式 字段', `<div class="pd-form">
+        ${field('内容', expressionPicker('{items.amount}', '选择字段', '单元格内容'), '单元格内容只绑定一个 formatter 字段，不在同组重复拆分表达式入口。')}
+        ${field('空值占位', input('—', { aria: '空值占位' }))}
+      </div>`),
+      group('cell-style', '◧', '文字样式', true, '字号 颜色 背景色 fx 对齐 fontSize color backgroundColor', `<div class="pd-form">
+        <div class="margin-grid">
+          ${fxField('字号 (pt)', stepper('10', '字号'), 'fontSize')}
+          ${fxField('文字颜色', colorTrigger('#333333'), 'color')}
+        </div>
+        ${fxField('背景色', colorTrigger('transparent'), 'backgroundColor')}
+        <div class="pd-field"><span class="pd-label"><span class="pd-label-t">水平对齐</span></span><div class="pd-radio-group"><label class="pd-radio"><input type="radio" name="cellAlign"><span>左</span></label><label class="pd-radio"><input type="radio" name="cellAlign" checked><span>中</span></label><label class="pd-radio"><input type="radio" name="cellAlign"><span>右</span></label></div></div>
+      </div>`),
+      group('cell-border', '□', '边框', false, '边框 线型 宽度 颜色', `<div class="pd-form">
+        ${field('线型', select([['solid', '实线'], ['dashed', '虚线'], ['none', '无']], 'solid'))}
+        ${field('边框宽度 (pt)', stepper('0.5', '边框宽度'))}
+      </div>`),
+      dynamicAdvanced('')
+    ];
+  }
+
+  function multiGroups() {
+    return [
+      group('multi-common', '◧', '共同属性', true, '多选 位置 尺寸 不透明度 背景色 圆角', `<div class="pd-form">
+        <div class="position-grid">${field('W (mm)', stepper('138', 'W'))}${field('H (mm)', stepper('9', 'H'))}</div>
+        <div class="margin-grid">
+          ${fxField('不透明度 (%)', stepper('100', '不透明度'), 'opacity')}
+          ${fxField('圆角 (pt)', stepper('0', '圆角'), 'borderRadius')}
+        </div>
+      </div>`),
+      paginationGroup()
+    ];
+  }
+
+  function flowGroups() {
+    return [
+      group('binding', '≡', '内容绑定', true, '数据源 单元模板 dataSource formatter 表达式 字段 flowList', `<div class="pd-form">
+        ${field('数据源', expressionPicker('{drugs}', '选择数据', '数据源'), '独立数据源绑定（options.dataSource），仅列表/容器类元素声明。')}
+        ${field('单元模板', expressionPicker('{drugs.name} {drugs.spec}', '编辑表达式', '单元模板'), '独立内容模板绑定（options.formatter），与数据源分开配置。')}
+      </div>`),
+      group('flow-layout', '▦', '列表布局', true, '列数 行高 列间距 跨列 固定 动态 分页', `<div class="pd-form">
+        <div class="position-grid">
+          ${field('每行列数', stepper('4', '每行列数'))}
+          ${field('行高 (mm)', stepper('8', '行高'))}
+        </div>
+        <div class="position-grid">
+          ${field('列间距 (mm)', stepper('4', '列间距'))}
+          ${field('布局模式', select([['fixed', '固定流式'], ['dynamic', '动态分页']], 'fixed'))}
+        </div>
+        ${field('自动跨列', switchHtml(false, '自动跨列'))}
+      </div>`),
+      paginationGroup(),
+      dynamicAdvanced('')
+    ];
+  }
+
+  const textRules = [
+    { id: 'text-neg', name: '金额为负时标红', enabled: true, logic: 'and', conditions: [{ field: 'order.totalAmount', op: 'lt', value: '0' }], actions: [{ key: 'color', value: '#DC2626' }, { key: 'fontWeight', value: 'bold' }], stopOnMatch: true, preview: 'matched' },
+    { id: 'text-zero', name: '金额为零时置灰', enabled: false, logic: 'and', conditions: [{ field: 'order.totalAmount', op: 'eq', value: '0' }], actions: [{ key: 'color', value: '#9CA3AF' }], stopOnMatch: false, preview: 'matched' }
+  ];
+  const pluginRules = [
+    { id: 'plugin-empty', name: '无数据时隐藏图表', enabled: true, logic: 'and', conditions: [{ field: 'items.length', op: 'eq', value: '0' }], actions: [{ key: 'visible', value: 'false' }], stopOnMatch: true, preview: 'matched' }
+  ];
+  const cellRules = [
+    { id: 'cell-neg', name: '金额为负时标红', enabled: true, logic: 'and', conditions: [{ field: 'amount', op: 'lt', value: '0' }], actions: [{ key: 'color', value: '#DC2626' }, { key: 'backgroundColor', value: '#FEF2F2' }], stopOnMatch: true, preview: 'matched' },
+    { id: 'cell-empty', name: '空值时置灰', enabled: false, logic: 'and', conditions: [{ field: 'amount', op: 'eq', value: 'null' }], actions: [{ key: 'color', value: '#9CA3AF' }], stopOnMatch: false, preview: 'matched' }
+  ];
+  const flowRules = [
+    { id: 'flow-empty', name: '数据为空时隐藏列表', enabled: true, logic: 'and', conditions: [{ field: 'drugs.length', op: 'eq', value: '0' }], actions: [{ key: 'visible', value: 'false' }], stopOnMatch: true, preview: 'matched' }
+  ];
+
+  const SCENARIOS = {
+    text: {
+      key: 'text', label: '内置文本', defaultTab: 'element', tabs: ['element', 'rules', 'page'],
+      stageTitle: '内置文本 · amountText', selection: '文本元素 · amountText', path: '页眉 › 金额（amountText）',
+      ruleTarget: { icon: 'T', name: '金额文本 · amountText', type: '文本元素', path: '页眉 › 金额（amountText）', code: 'options.rules' },
+      actionOptions: [['color', '文字颜色'], ['backgroundColor', '背景色'], ['fontWeight', '字体粗细'], ['fontSize', '字体大小'], ['visible', '可见性']],
+      conditionFields: [['order.totalAmount', '订单金额'], ['order.status', '订单状态'], ['order.customer', '客户名称']],
+      groups: textGroups, rules: textRules,
+      presets: [
+        { key: 'neg', label: '金额为负时标红', rule: { name: '金额为负时标红', enabled: true, logic: 'and', conditions: [{ field: 'order.totalAmount', op: 'lt', value: '0' }], actions: [{ key: 'color', value: '#DC2626' }], stopOnMatch: false, preview: 'matched' } },
+        { key: 'zero', label: '金额为零时置灰', rule: { name: '金额为零时置灰', enabled: true, logic: 'and', conditions: [{ field: 'order.totalAmount', op: 'eq', value: '0' }], actions: [{ key: 'color', value: '#9CA3AF' }], stopOnMatch: false, preview: 'matched' } }
+      ]
+    },
+    plugin: {
+      key: 'plugin', label: '插件图表', defaultTab: 'custom', tabs: ['custom', 'element', 'rules', 'page'],
+      stageTitle: '插件图表 · salesChart', selection: '插件元素 · 柱状图 salesChart', path: '正文 › 月度销售（salesChart）',
+      ruleTarget: { icon: '▥', name: '柱状图插件 · salesChart', type: '插件元素', path: '正文 › 月度销售（salesChart）', code: 'options.rules' },
+      actionOptions: [['visible', '可见性'], ['opacity', '不透明度']],
+      conditionFields: [['items.length', '数据条数'], ['order.status', '订单状态']],
+      groups: pluginGroups, rules: pluginRules,
+      presets: [
+        { key: 'empty', label: '无数据时隐藏图表', rule: { name: '无数据时隐藏图表', enabled: true, logic: 'and', conditions: [{ field: 'items.length', op: 'eq', value: '0' }], actions: [{ key: 'visible', value: 'false' }], stopOnMatch: true, preview: 'matched' } },
+        { key: 'many', label: '数据较多时降低不透明度', rule: { name: '数据较多时降低不透明度', enabled: true, logic: 'and', conditions: [{ field: 'items.length', op: 'gt', value: '20' }], actions: [{ key: 'opacity', value: '0.6' }], stopOnMatch: false, preview: 'missed' } }
+      ]
+    },
+    cell: {
+      key: 'cell', label: '表格单元格', defaultTab: 'rules', tabs: ['element', 'rules'],
+      stageTitle: '表格单元格 (2,3)', selection: '表格单元格 · 行 2 / 列 3', path: '销售明细表 › 行 2 › 单元格 (2,3)', scope: '表格 › 单元格(2,3)',
+      ruleTarget: { icon: '▦', name: '单元格 (2,3)', type: '表格单元格 · 行 2 / 列 3', path: '销售明细表 › 行 2 › 单元格 (2,3)', code: 'cell.rules' },
+      actionOptions: [['color', '文字颜色'], ['backgroundColor', '背景色'], ['fontWeight', '字体粗细'], ['fontSize', '字号']],
+      conditionFields: [['amount', '金额'], ['items.status', '状态']],
+      groups: cellGroups, rules: cellRules,
+      presets: [
+        { key: 'neg', label: '金额为负时标红', rule: { name: '金额为负时标红', enabled: true, logic: 'and', conditions: [{ field: 'amount', op: 'lt', value: '0' }], actions: [{ key: 'color', value: '#DC2626' }, { key: 'backgroundColor', value: '#FEF2F2' }], stopOnMatch: true, preview: 'matched' } },
+        { key: 'empty', label: '空值时置灰', rule: { name: '空值时置灰', enabled: true, logic: 'and', conditions: [{ field: 'amount', op: 'eq', value: 'null' }], actions: [{ key: 'color', value: '#9CA3AF' }], stopOnMatch: false, preview: 'matched' } }
+      ]
+    },
+    flow: {
+      key: 'flow', label: '流式列表', defaultTab: 'element', tabs: ['element', 'rules', 'page'],
+      stageTitle: '流式列表 · flowList', selection: '流式列表 · 药品列表', path: '正文 › 药品列表（flowList）',
+      ruleTarget: { icon: '▤', name: '药品列表 · flowList', type: '流式列表', path: '正文 › 药品列表（flowList）', code: 'options.rules' },
+      actionOptions: [['visible', '可见性'], ['opacity', '不透明度'], ['fontSize', '字体大小']],
+      conditionFields: [['drugs.length', '数据条数'], ['order.status', '订单状态']],
+      groups: flowGroups, rules: flowRules,
+      presets: [
+        { key: 'empty', label: '数据为空时隐藏列表', rule: { name: '数据为空时隐藏列表', enabled: true, logic: 'and', conditions: [{ field: 'drugs.length', op: 'eq', value: '0' }], actions: [{ key: 'visible', value: 'false' }], stopOnMatch: true, preview: 'matched' } }
+      ]
+    },
+    multi: {
+      key: 'multi', label: '多选', defaultTab: 'rules', tabs: ['element', 'rules', 'page'],
+      stageTitle: '多选 3 个元素', selection: '多选 · 3 个元素', path: '画布多选（3 个元素）',
+      ruleTarget: null, actionOptions: [], conditionFields: [], groups: multiGroups, rules: [], presets: []
+    },
+    none: {
+      key: 'none', label: '未选中', defaultTab: 'page', tabs: ['element', 'rules', 'page'],
+      stageTitle: '未选中元素', selection: '未选中元素', path: '画布无选区',
+      ruleTarget: null, actionOptions: [], conditionFields: [], groups: () => [], rules: [], presets: []
+    }
+  };
+
+  const state = { scenario: 'text', tab: 'element', theme: 'light', search: '', openGroups: {}, focusSearch: false };
+
+  function initOpenGroups() {
+    state.openGroups = {};
+    SCENARIOS[state.scenario].groups().forEach(g => { state.openGroups[g.id] = g.defaultOpen; });
+  }
+
+  const RULE_STATES = {
+    matched: { cls: 'matched', text: '示例命中' },
+    missed: { cls: '', text: '示例未命中' },
+    afterPage: { cls: 'afterPage', text: '分页后判断' },
+    noSample: { cls: '', text: '无示例数据' },
+    invalidValue: { cls: 'invalidValue', text: '表达式无效' }
+  };
+
+  function renderGroup(g, open) {
+    const label = `${open ? '收起' : '展开'}「${esc(g.title)}」`;
+    return `<div class="property-group${open ? ' is-expanded' : ''}" data-group="${esc(g.id)}">
+      <div class="group-header" data-group-toggle="${esc(g.id)}">
+        <span class="group-icon">${g.icon}</span>
+        <span class="group-title">${esc(g.title)}</span>
+        <button class="collapse-toggle" type="button" aria-expanded="${open}" title="${label}" aria-label="${label}">${CHEV}</button>
+      </div>
+      <div class="group-content"${open ? '' : ' style="display:none"'}>${g.body}</div>
+    </div>`;
+  }
+
+  function renderElementPane(sc) {
+    const allGroups = sc.groups();
+    if (!allGroups.length) {
+      const multi = sc.key === 'multi';
+      return `<div class="pd-empty"><b>${multi ? '多选状态' : '未选中元素'}</b><p>${multi ? '当前多选 3 个元素，仅展示共同可编辑属性。请单项选择后编辑独有属性。' : '在画布中选择元素后，可在这里编辑位置、尺寸、样式与高级属性。'}</p></div>`;
+    }
+    const term = state.search.trim().toLowerCase();
+    const matched = allGroups.filter(g => !term || `${g.title} ${g.keywords} ${stripHtml(g.body)}`.toLowerCase().includes(term));
+    const searchHtml = `<div class="property-search"><input class="pd-input" type="search" placeholder="搜索属性..." aria-label="搜索属性" data-search value="${esc(state.search)}" autocomplete="off">${term ? `<div class="search-meta"><span>匹配 ${matched.length} 项</span><span>当前页签：元素</span></div>` : ''}</div>`;
+    const multiBanner = sc.key === 'multi'
+      ? `<div class="pd-hint" style="margin:0 0 8px;padding:6px 8px;border:1px solid var(--pd-border-soft);border-radius:6px;background:var(--pd-field-bg)">当前多选 3 个元素，仅展示共同可编辑属性。</div>`
+      : '';
+    if (!matched.length) {
+      return multiBanner + searchHtml + `<div class="pd-empty"><b>未找到属性</b><p>当前页签内没有与「${esc(state.search)}」匹配的属性，请调整关键词或切换页签。</p></div>`;
+    }
+    return multiBanner + searchHtml + matched.map(g => renderGroup(g, term ? true : (state.openGroups[g.id] ?? g.defaultOpen))).join('');
+  }
+
+  function ruleState(rule) {
+    if (rule.enabled === false) return { cls: '', text: '已停用' };
+    return RULE_STATES[rule.preview] || { cls: '', text: '待配置' };
+  }
+
+  function renderConditionRow(sc, rule, cond, condIndex) {
+    const listId = `rule-fields-${sc.key}`;
+    const del = rule.conditions.length > 1
+      ? `<button class="pd-rule-cond-del" type="button" data-action="delete-condition" data-rule-id="${esc(rule.id)}" data-index="${condIndex}" title="删除条件" aria-label="删除条件">×</button>`
+      : '<span></span>';
+    return `<div class="pd-rule-cond-row">
+      <input class="pd-input pd-rule-field pd-mono" type="text" value="${esc(cond.field)}" title="${esc(cond.field)}" list="${listId}" data-rule-id="${esc(rule.id)}" data-cond-index="${condIndex}" data-bind="cond-field" aria-label="条件字段" autocomplete="off">
+      <select class="pd-select pd-rule-op" data-rule-id="${esc(rule.id)}" data-cond-index="${condIndex}" data-bind="cond-op" aria-label="运算符">${optionsHtml(OPERATORS, cond.op)}</select>
+      <input class="pd-input pd-rule-value pd-mono" type="text" value="${esc(cond.value)}" title="${esc(cond.value)}" data-rule-id="${esc(rule.id)}" data-cond-index="${condIndex}" data-bind="cond-value" aria-label="条件值" autocomplete="off">
+      ${del}
+    </div>`;
+  }
+
+  function renderActionValue(action, actionIndex, rule) {
+    const attrs = `data-rule-id="${esc(rule.id)}" data-action-index="${actionIndex}" data-bind="action-value"`;
+    if (action.key === 'color' || action.key === 'backgroundColor') {
+      const color = action.value || (action.key === 'color' ? '#DC2626' : '#FEF2F2');
+      return `<span class="rule-action-color" title="${esc(color)}"><span class="rule-swatch" style="background:${esc(color)}"></span><span>${esc(String(color).toUpperCase())}</span></span>`;
+    }
+    if (action.key === 'fontWeight') {
+      return `<select class="pd-select" ${attrs} aria-label="字体粗细">${optionsHtml(WEIGHT_OPTIONS, action.value || 'bold')}</select>`;
+    }
+    if (action.key === 'visible') {
+      return `<select class="pd-select" ${attrs} aria-label="可见性">${optionsHtml(VISIBLE_OPTIONS, String(action.value ?? 'false'))}</select>`;
+    }
+    return `<input class="pd-input pd-mono" type="text" ${attrs} value="${esc(action.value ?? '')}" title="${esc(action.value ?? '')}" aria-label="动作值" autocomplete="off">`;
+  }
+
+  function renderActionRow(sc, rule, action, actionIndex) {
+    const choices = sc.actionOptions.slice();
+    if (!choices.some(([key]) => key === action.key)) choices.push([action.key, action.key]);
+    const del = rule.actions.length > 1
+      ? `<button class="pd-rule-cond-del" type="button" data-action="delete-action" data-rule-id="${esc(rule.id)}" data-index="${actionIndex}" title="删除动作" aria-label="删除动作">×</button>`
+      : '<span></span>';
+    return `<div class="pd-rule-action-row">
+      <select class="pd-select pd-rule-target" data-rule-id="${esc(rule.id)}" data-action-index="${actionIndex}" data-bind="action-key" aria-label="动作属性">${optionsHtml(choices, action.key)}</select>
+      ${renderActionValue(action, actionIndex, rule)}
+      ${del}
+    </div>`;
+  }
+
+  function renderRuleCard(sc, rule, index) {
+    const total = sc.rules.length;
+    const st = ruleState(rule);
+    const logicHtml = rule.conditions.length > 1
+      ? `<select class="pd-select pd-rule-logic" data-rule-logic="${esc(rule.id)}" aria-label="条件组合">${optionsHtml([['and', '满足全部'], ['or', '满足任一']], rule.logic || 'and')}</select>`
+      : '';
+    return `<div class="pd-rule-card" data-rule-card="${esc(rule.id)}">
+      <div class="pd-rule-head">
+        <label class="pd-rule-toggle" title="启用或停用规则">
+          <input type="checkbox" data-rule-enable="${esc(rule.id)}"${rule.enabled !== false ? ' checked' : ''}>
+          <span>${esc(rule.name || `规则 ${index + 1}`)}</span>
+        </label>
+        <span class="pd-rule-state ${st.cls}" role="status">${esc(st.text)}</span>
+        <button class="pd-rule-icon-btn" type="button" data-action="move-rule" data-rule-id="${esc(rule.id)}" data-dir="-1" title="上移" aria-label="上移规则"${index === 0 ? ' disabled' : ''}>↑</button>
+        <button class="pd-rule-icon-btn" type="button" data-action="move-rule" data-rule-id="${esc(rule.id)}" data-dir="1" title="下移" aria-label="下移规则"${index === total - 1 ? ' disabled' : ''}>↓</button>
+        <button class="pd-rule-icon-btn del" type="button" data-action="delete-rule" data-rule-id="${esc(rule.id)}" title="删除规则" aria-label="删除规则">×</button>
+      </div>
+      <div class="pd-rule-line">
+        <span class="pd-label">当</span>
+        ${logicHtml}
+        <button class="pd-button small pd-rule-add-cond" type="button" data-action="add-condition" data-rule-id="${esc(rule.id)}" title="添加条件">＋ 条件</button>
+      </div>
+      ${rule.conditions.map((cond, ci) => renderConditionRow(sc, rule, cond, ci)).join('')}
+      <div class="pd-rule-line" style="padding-top:6px;border-top:1px dashed var(--pd-border-soft)">
+        <span class="pd-label">则设置</span>
+        <button class="pd-button small pd-rule-add-action" type="button" data-action="add-action" data-rule-id="${esc(rule.id)}" title="添加动作">＋ 动作</button>
+      </div>
+      ${rule.actions.map((action, ai) => renderActionRow(sc, rule, action, ai)).join('')}
+      <div class="rule-footer">
+        <label class="pd-rule-toggle" title="命中后不再继续判断后续规则">
+          <input type="checkbox" data-rule-stop="${esc(rule.id)}"${rule.stopOnMatch ? ' checked' : ''}>
+          <span>命中后停止判断</span>
+        </label>
+      </div>
+    </div>`;
+  }
+
+  function renderRulesPane(sc) {
+    if (!sc.ruleTarget) {
+      const multi = sc.key === 'multi';
+      return `<div class="rule-empty">
+        <div class="rule-empty-icon">${multi ? '≠' : '◎'}</div>
+        <b>${multi ? '规则仅支持单选目标' : '尚未选择可配置规则的对象'}</b>
+        <p>${multi ? '当前多选了 3 个元素。请先单选一个元素、表格行或单元格后再配置规则。' : '规则目标跟随当前选区。请先在画布中选择元素、表格行或单元格。'}</p>
+        <button class="pd-button small" type="button" data-action="demo-text">${multi ? '查看单选示例' : '选择一个文本元素'}</button>
+      </div>`;
+    }
+    const target = sc.ruleTarget;
+    const targetHtml = `<div class="rule-target">
+      <div class="rule-target-top"><span class="rule-target-badge">作用对象</span><span class="rule-target-path" title="${esc(target.path)}">${esc(target.path)}</span></div>
+      <div class="rule-target-main">
+        <span class="rule-target-icon">${esc(target.icon)}</span>
+        <span class="rule-target-copy"><span class="rule-target-name">${esc(target.name)}</span><span class="rule-target-type">${esc(target.type)}</span></span>
+        <span class="rule-target-code">${esc(target.code)}</span>
+      </div>
+    </div>`;
+    const datalist = `<datalist id="rule-fields-${sc.key}">${sc.conditionFields.map(([value, label]) => `<option value="${esc(value)}">${esc(label)}</option>`).join('')}</datalist>`;
+    const presetSelect = `<select class="pd-select pd-rule-preset" data-rule-preset aria-label="选择预设规则" title="选择预设规则"><option value="">选择预设...</option>${sc.presets.map(p => `<option value="${esc(p.key)}">${esc(p.label)}</option>`).join('')}</select>`;
+    const toolbar = `<div class="pd-rule-line rule-add-row">${presetSelect}<button class="pd-button small pd-rule-add" type="button" data-action="add-custom" title="添加自定义规则">＋ 自定义</button></div>`;
+    const cards = sc.rules.length
+      ? `<div class="pd-visual-rules">${sc.rules.map((rule, index) => renderRuleCard(sc, rule, index)).join('')}</div>`
+      : `<div class="pd-empty"><b>还没有条件规则</b><p>从上方选择预设，或添加一条自定义规则。</p></div>`;
+    return targetHtml + datalist + toolbar + cards;
+  }
+
+  function renderPagePane() {
+    return `<div class="pd-form">
+      <div class="position-grid">
+        ${field('纸张尺寸', select([['A4', 'A4'], ['A5', 'A5'], ['B5', 'B5']], 'A4'))}
+        ${field('方向', select([['portrait', '纵向'], ['landscape', '横向']], 'portrait'))}
+      </div>
+      <h3 class="pd-divider">页边距 (mm)</h3>
+      <div class="margin-grid">
+        ${field('上', stepper('12', '上边距'))}
+        ${field('右', stepper('10', '右边距'))}
+        ${field('下', stepper('12', '下边距'))}
+        ${field('左', stepper('10', '左边距'))}
+      </div>
+      <div class="pd-field"><span class="pd-label"><span class="pd-label-t">页眉 / 页脚</span></span><div class="switch-row">${switchHtml(true, '显示页眉')}${switchHtml(true, '显示页脚')}</div></div>
+      ${field('水印文字', input('样张', { placeholder: '可选', aria: '水印文字' }))}
+      ${field('拼版', select([['none', '无'], ['2up', '2 合 1'], ['4up', '4 合 1']], 'none'))}
+    </div>`;
+  }
+
+  function renderCustomPane(sc) {
+    if (sc.key !== 'plugin') return `<div class="pd-empty"><b>无自定义属性</b><p>只有提供自定义属性界面的插件元素才显示这个页签。</p></div>`;
+    return `<div class="pd-form">
+      <div class="adv-label">图表数据</div>
+      ${field('图表类型', select([['bar', '柱状图'], ['line', '折线图'], ['pie', '饼图']], 'bar'))}
+      ${field('数据源', expressionPicker('{items}', '选择数据', '数据源'))}
+      ${field('分类字段', expressionPicker('{items.name}', '绑定', '分类字段'))}
+      ${field('数值字段', expressionPicker('{items.amount}', '绑定', '数值字段'))}
+      <div class="adv-layer">
+        <div class="adv-label">图表外观</div>
+        ${field('图表标题', input('月度销售', { aria: '图表标题' }))}
+        <div class="pd-field"><span class="pd-label"><span class="pd-label-t">显示图例</span></span>${switchHtml(true, '显示图例')}</div>
+      </div>
+    </div>`;
+  }
+
+  function renderPanelHtml(sc) {
+    if (!sc.tabs.includes(state.tab)) state.tab = sc.defaultTab;
+    const tabs = sc.tabs.map(tab => `<button class="pd-tab${tab === state.tab ? ' active' : ''}" type="button" role="tab" id="tab-${tab}" aria-selected="${tab === state.tab}" aria-controls="pane-${tab}" title="${TAB_NAME[tab]}" aria-label="${TAB_NAME[tab]}" data-tab="${tab}">${TAB_LABEL[tab]}</button>`).join('');
+    const content = state.tab === 'element' ? renderElementPane(sc) : state.tab === 'rules' ? renderRulesPane(sc) : state.tab === 'page' ? renderPagePane(sc) : renderCustomPane(sc);
+    return `<div class="prop-head"><span class="prop-title">属性台</span><button class="collapse-btn" type="button" title="收起属性台" aria-label="收起属性台">»</button></div>
+      ${sc.scope ? `<div class="prop-scope"><span class="prop-scope-tag">作用域</span><span class="prop-scope-path" title="${esc(sc.scope)}">${esc(sc.scope)}</span><button class="prop-scope-up" type="button" title="返回上一层" aria-label="返回上一层">↑</button></div>` : ''}
+      <div class="pd-tabs prop-tabs">
+        <div class="pd-tab-bar" role="tablist" aria-label="属性台页签">${tabs}</div>
+        <div class="pd-tab-pane" role="tabpanel" id="pane-${state.tab}" aria-labelledby="tab-${state.tab}">${content}</div>
+      </div>`;
+  }
+
+  function currentTabNote(sc) {
+    if (sc.key === 'none' && state.tab === 'page') return '当前无选区，默认落点保持为「页面」；点击「规则」可查看无目标空态。';
+    if (state.tab === 'element') {
+      if (sc.key === 'multi') return '多选状态只展示共同属性；规则页签需单选目标。';
+      if (sc.key === 'none') return '未选中元素时展示空态；不会写入任何对象。';
+      return '元素页签保留 dynamic、fx 与内容表达式，不再出现条件规则入口。';
+    }
+    if (state.tab === 'rules') {
+      return sc.ruleTarget ? '规则目标跟随当前选区；顶部明确显示作用对象与写回字段。' : '当前规则目标不可编辑，页签显示空态且不提供可写控件。';
+    }
+    if (state.tab === 'page') return '页面属性保持原样，不混入元素级规则。';
+    if (state.tab === 'custom') return '插件 renderProperty 原貌；仅页签可见名缩短为「自定义」。';
+    return '';
+  }
+
+  function renderCurrentInfo(sc) {
+    const ruleStatus = sc.ruleTarget
+      ? `可编辑 · 写回 ${sc.ruleTarget.code}`
+      : (sc.key === 'multi' ? '不可写 · 多选不支持批量规则' : '不可写 · 未选中目标');
+    return `<h2 class="note-title">当前预览状态</h2>
+      <dl class="info-list">
+        <div class="info-row"><dt>演示选区</dt><dd><b>${esc(sc.selection)}</b><br><span>${esc(sc.path)}</span></dd></div>
+        <div class="info-row"><dt>当前页签</dt><dd><span class="info-badge">${TAB_LABEL[state.tab]}</span> <span>${TAB_NAME[state.tab]}</span></dd></div>
+        <div class="info-row"><dt>规则目标</dt><dd>${sc.ruleTarget ? `${esc(sc.ruleTarget.name)} <span>· ${esc(sc.ruleTarget.code)}</span>` : '<span>无（不可写入）</span>'}</dd></div>
+        <div class="info-row"><dt>规则状态</dt><dd>${esc(ruleStatus)}</dd></div>
+        <div class="info-row"><dt>交互说明</dt><dd>${esc(currentTabNote(sc))}</dd></div>
+      </dl>`;
+  }
+
+  function renderChips() {
+    chipsEl.innerHTML = SCENARIO_ORDER.map(key => `<button class="demo-chip" type="button" data-scenario="${key}" aria-pressed="${key === state.scenario}">${esc(SCENARIOS[key].label)}</button>`).join('');
+  }
+
+  function updateThemeBtn() {
+    const dark = state.theme === 'dark';
+    ROOT.dataset.theme = state.theme;
+    themeBtn.setAttribute('aria-pressed', String(dark));
+    themeBtn.textContent = dark ? '亮色预览' : '暗色预览';
+  }
+
+  function applyPendingFocus() {
+    if (!state.focusSearch) return;
+    state.focusSearch = false;
+    requestAnimationFrame(() => {
+      const input = panelEl.querySelector('[data-search]');
+      if (!input) return;
+      const pos = input.value.length;
+      input.focus();
+      try { input.setSelectionRange(pos, pos); } catch (e) {}
+    });
+  }
+
+  function renderAll(resetScroll = true) {
+    const sc = SCENARIOS[state.scenario];
+    if (!sc.tabs.includes(state.tab)) state.tab = sc.defaultTab;
+    renderChips();
+    stageTitleEl.textContent = sc.stageTitle;
+    panelEl.innerHTML = renderPanelHtml(sc);
+    currentInfoEl.innerHTML = renderCurrentInfo(sc);
+    if (resetScroll) {
+      const pane = panelEl.querySelector('.pd-tab-pane');
+      if (pane) pane.scrollTop = 0;
+    }
+    applyPendingFocus();
+  }
+
+  function rerenderPanel(opts = {}) {
+    const sc = SCENARIOS[state.scenario];
+    const pane = panelEl.querySelector('.pd-tab-pane');
+    const top = opts.preserveScroll !== false && pane ? pane.scrollTop : 0;
+    panelEl.innerHTML = renderPanelHtml(sc);
+    currentInfoEl.innerHTML = renderCurrentInfo(sc);
+    const nextPane = panelEl.querySelector('.pd-tab-pane');
+    if (nextPane) nextPane.scrollTop = top;
+    if (opts.focusSelector) {
+      const target = panelEl.querySelector(opts.focusSelector);
+      if (target) target.focus();
+    }
+    applyPendingFocus();
+  }
+
+  const ACTION_DEFAULTS = { color: '#DC2626', backgroundColor: '#FEF2F2', fontWeight: 'bold', visible: 'false', fontSize: '12', opacity: '0.6' };
+
+  function addCondition(sc, rule) {
+    const field = (sc.conditionFields.find(([key]) => !rule.conditions.some(c => c.field === key)) || sc.conditionFields[0])?.[0] || 'field';
+    rule.conditions.push({ field, op: 'eq', value: '' });
+  }
+
+  function addAction(sc, rule) {
+    const choice = sc.actionOptions.find(([key]) => !rule.actions.some(a => a.key === key));
+    if (!choice) return;
+    rule.actions.push({ key: choice[0], value: ACTION_DEFAULTS[choice[0]] ?? '' });
+  }
+
+  function createCustomRule(sc) {
+    const key = sc.actionOptions[0]?.[0] || 'color';
+    return {
+      id: `rule-${Date.now().toString(36)}-${idSeq++}`,
+      name: `规则 ${sc.rules.length + 1}`,
+      enabled: true,
+      logic: 'and',
+      conditions: [{ field: sc.conditionFields[0]?.[0] || 'field', op: 'eq', value: '' }],
+      actions: [{ key, value: ACTION_DEFAULTS[key] ?? '' }],
+      stopOnMatch: false,
+      preview: 'noSample'
+    };
+  }
+
+  function cloneRule(template) {
+    const next = JSON.parse(JSON.stringify(template));
+    next.id = `rule-${Date.now().toString(36)}-${idSeq++}`;
+    return next;
+  }
+
+  function scrollPanelToBottom() {
+    requestAnimationFrame(() => {
+      const pane = panelEl.querySelector('.pd-tab-pane');
+      if (pane) pane.scrollTop = pane.scrollHeight;
+    });
+  }
+
+  function applyScenario(key, tab) {
+    const sc = SCENARIOS[key];
+    if (!sc) return;
+    state.scenario = key;
+    state.tab = tab && sc.tabs.includes(tab) ? tab : sc.defaultTab;
+    state.search = '';
+    initOpenGroups();
+    renderAll(true);
+  }
+
+  function updateBoundControl(target) {
+    const sc = SCENARIOS[state.scenario];
+    const rule = sc.rules.find(r => r.id === target.dataset.ruleId);
+    if (!rule) return false;
+    const bind = target.dataset.bind;
+    if (bind && bind.startsWith('cond-')) {
+      const cond = rule.conditions[Number(target.dataset.condIndex)];
+      if (!cond) return false;
+      if (bind === 'cond-field') cond.field = target.value;
+      else if (bind === 'cond-op') cond.op = target.value;
+      else if (bind === 'cond-value') cond.value = target.value;
+      return false;
+    }
+    if (bind && bind.startsWith('action-')) {
+      const action = rule.actions[Number(target.dataset.actionIndex)];
+      if (!action) return false;
+      if (bind === 'action-key') {
+        action.key = target.value;
+        action.value = ACTION_DEFAULTS[action.key] ?? '';
+        return true;
+      }
+      if (bind === 'action-value') {
+        action.value = target.value;
+        return false;
+      }
+    }
+    return false;
+  }
+
+  function handlePanelClick(ev) {
+    const tab = ev.target.closest('[data-tab]');
+    if (tab) {
+      const next = tab.dataset.tab;
+      const sc = SCENARIOS[state.scenario];
+      if (!sc.tabs.includes(next) || next === state.tab) return;
+      state.tab = next;
+      state.search = '';
+      renderAll(true);
+      return;
+    }
+
+    const actionEl = ev.target.closest('[data-action]');
+    if (actionEl) {
+      const action = actionEl.dataset.action;
+      const sc = SCENARIOS[state.scenario];
+      if (action === 'demo-text') {
+        applyScenario('text', 'rules');
+        return;
+      }
+      if (action === 'add-custom') {
+        sc.rules.push(createCustomRule(sc));
+        rerenderPanel({ preserveScroll: true });
+        scrollPanelToBottom();
+        return;
+      }
+      const rule = sc.rules.find(r => r.id === actionEl.dataset.ruleId);
+      if (!rule) return;
+      const index = actionEl.dataset.index !== undefined ? Number(actionEl.dataset.index) : -1;
+      const dir = Number(actionEl.dataset.dir || 0);
+      if (action === 'delete-rule') {
+        sc.rules = sc.rules.filter(r => r !== rule);
+        rerenderPanel({ preserveScroll: true });
+        return;
+      }
+      if (action === 'move-rule') {
+        const from = sc.rules.indexOf(rule);
+        const to = from + dir;
+        if (to < 0 || to >= sc.rules.length) return;
+        sc.rules.splice(from, 1);
+        sc.rules.splice(to, 0, rule);
+        rerenderPanel({ preserveScroll: true });
+        return;
+      }
+      if (action === 'add-condition') {
+        addCondition(sc, rule);
+        rerenderPanel({ preserveScroll: true });
+        return;
+      }
+      if (action === 'delete-condition') {
+        if (rule.conditions.length > 1) rule.conditions.splice(index, 1);
+        rerenderPanel({ preserveScroll: true });
+        return;
+      }
+      if (action === 'add-action') {
+        addAction(sc, rule);
+        rerenderPanel({ preserveScroll: true });
+        return;
+      }
+      if (action === 'delete-action') {
+        if (rule.actions.length > 1) rule.actions.splice(index, 1);
+        rerenderPanel({ preserveScroll: true });
+        return;
+      }
+      return;
+    }
+
+    const groupHeader = ev.target.closest('[data-group-toggle]');
+    if (groupHeader) {
+      const id = groupHeader.dataset.groupToggle;
+      if (state.search.trim()) return;
+      state.openGroups[id] = !state.openGroups[id];
+      rerenderPanel({ preserveScroll: true, focusSelector: `.group-header[data-group-toggle="${id}"] .collapse-toggle` });
+    }
+  }
+
+  function handlePanelChange(ev) {
+    const target = ev.target;
+    const sc = SCENARIOS[state.scenario];
+    if (target.matches('[data-rule-enable]')) {
+      const rule = sc.rules.find(r => r.id === target.dataset.ruleEnable);
+      if (!rule) return;
+      rule.enabled = target.checked;
+      rerenderPanel({ preserveScroll: true, focusSelector: `[data-rule-enable="${rule.id}"]` });
+      return;
+    }
+    if (target.matches('[data-rule-stop]')) {
+      const rule = sc.rules.find(r => r.id === target.dataset.ruleStop);
+      if (rule) rule.stopOnMatch = target.checked;
+      return;
+    }
+    if (target.matches('[data-rule-preset]')) {
+      const preset = sc.presets.find(p => p.key === target.value);
+      if (!preset) return;
+      sc.rules.push(cloneRule(preset.rule));
+      rerenderPanel({ preserveScroll: true });
+      scrollPanelToBottom();
+      return;
+    }
+    if (target.matches('[data-rule-logic]')) {
+      const rule = sc.rules.find(r => r.id === target.dataset.ruleLogic);
+      if (rule) rule.logic = target.value === 'or' ? 'or' : 'and';
+      return;
+    }
+    if (target.matches('[data-bind]')) {
+      if (updateBoundControl(target)) rerenderPanel({ preserveScroll: true });
+    }
+  }
+
+  function handlePanelInput(ev) {
+    const target = ev.target;
+    if (target.matches('[data-search]')) {
+      state.search = target.value;
+      state.focusSearch = true;
+      rerenderPanel({ preserveScroll: false });
+      return;
+    }
+    if (target.matches('[data-bind]')) updateBoundControl(target);
+  }
+
+  chipsEl.addEventListener('click', ev => {
+    const chip = ev.target.closest('[data-scenario]');
+    if (!chip) return;
+    const key = chip.dataset.scenario;
+    if (!SCENARIOS[key] || key === state.scenario) return;
+    applyScenario(key);
+  });
+  themeBtn.addEventListener('click', () => {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    updateThemeBtn();
+  });
+  panelEl.addEventListener('click', handlePanelClick);
+  panelEl.addEventListener('change', handlePanelChange);
+  panelEl.addEventListener('input', handlePanelInput);
+
+  updateThemeBtn();
+  initOpenGroups();
+  renderAll(true);
+})();
+</script>
+</body>
+</html>

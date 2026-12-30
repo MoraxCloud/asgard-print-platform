@@ -11,6 +11,7 @@ import {
   scaleTableMatrix, syncGridRows, syncTableElementSize, useAlign, useGroup, isZoneAllowedType, zoneFromPaperPoint,
 } from '@worm-print-platform/core/designer'
 import { createDefaultTemplate } from './default-template'
+import { ensureLayerNumbers } from './layer-numbering'
 import {
   computeDesignSlotsFor,
   measureDesignItemSize,
@@ -50,6 +51,11 @@ function isElementLike(value: unknown): value is RuntimeElement {
 /** 粘贴副本递归重生成 id（嵌套子树共享同一套 id 空间） */
 function regenerateSubtreeIds(el: RuntimeElement): void {
   walkElementSubtree(el, (child) => { child.id = generateId() })
+}
+
+/** 剪贴板副本不携带原图层编号：粘贴后由 ensureLayerNumbers 分配独立新号 */
+function stripSubtreeLayerNumbers(el: RuntimeElement): void {
+  walkElementSubtree(el, (child) => { delete child.options.layerNo })
 }
 
 function collectSubtreeGroupCounts(el: RuntimeElement, counts: Map<string, number>): void {
@@ -125,7 +131,7 @@ export function toRuntimePool(data: TemplateData): TemplateData {
       if ((e.printElementType?.type ?? (e as { type?: string }).type) === 'table') syncTableElementSize(options)
       return { id: e.id || generateId(), zone, options, printElementType: { ...e.printElementType } }
     })
-  return {
+  const rt: TemplateData = {
     ...data,
     margins: { ...data.margins },
     header: { height: data.header?.height ?? 10, elements: [] },
@@ -137,6 +143,7 @@ export function toRuntimePool(data: TemplateData): TemplateData {
       ...mk(data.footer?.elements ?? [], 'footer'),
     ],
   }
+  return rt
 }
 
 /** 单页运行时池序列化回三区模板 JSON（按 zone 拆回，补 id/type） */
@@ -167,7 +174,9 @@ function resolveInitialPages(initial?: TemplateData | MultiPageTemplateData): Te
   const list = Array.isArray((initial as MultiPageTemplateData).pages)
     ? (initial as MultiPageTemplateData).pages as TemplateData[]
     : [initial as TemplateData]
-  return list.length ? list.map(withDefaultName) : [withDefaultName(createDefaultTemplate(), 0)]
+  const pages = list.length ? list.map(withDefaultName) : [withDefaultName(createDefaultTemplate(), 0)]
+  ensureLayerNumbers(pages)
+  return pages
 }
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v))
@@ -245,9 +254,12 @@ export class DesignerStore {
     return () => this.listeners.delete(fn)
   }
 
-  /** 结构性变更后调用：通知视图重渲染并置 dirty */
+  /** 结构性变更后调用：补齐稳定编号、通知视图重渲染并置 dirty */
   emit(markDirty = true) {
-    if (markDirty) this.dirty = true
+    if (markDirty) {
+      this.dirty = true
+      ensureLayerNumbers(this.pages)
+    }
     for (const fn of [...this.listeners]) fn()
   }
 
@@ -1746,6 +1758,7 @@ export class DesignerStore {
       this.clipboard = clone(this.selectedElements)
       this.clipboardPath = null
     }
+    for (const el of this.clipboard) stripSubtreeLayerNumbers(el)
     this.emit(false)
   }
 
@@ -1968,6 +1981,7 @@ export class DesignerStore {
 
   // ─── 序列化 ───
   getTemplateJson(): string {
+    ensureLayerNumbers(this.pages)
     const pages = this.pages.map(serializePage)
     // 多页 wrapper 与 Vue 3 轨同形：`{ version: 1, pages }`，单页直接导出页对象
     const single = pages.length === 1 ? pages[0] : { version: 1, pages }

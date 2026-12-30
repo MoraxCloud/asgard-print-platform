@@ -521,7 +521,7 @@
 
 **实现口径：**
 - `export-xlsx` 递归遍历 `div.children` / `table` 的 `tableRows[].cells[].children` 时，识别嵌套表格的网格行、数据行、小计/表脚/汇总与循环项上下文，确保 Excel 导出不丢嵌套表格文本；保持单元格坐标与现有导出结构兼容。
-- 全量验收按 `AGENTS.md` 与 `testing/plans/table-compat.md` 真源执行：`table-compat` 引用真源编号不手写 A1–A7；`export:lab` 核验固定样例「健康体检报告 + 纵横混排」双路径逐页比对；嵌套表格三端（浏览器预览 / `services/render` / `client`）同构结果一致。
+- 全量验收按 `.agents/skills/worm-print-acceptance/SKILL.md` 发布前全量门禁与 `testing/plans/table-compat.md` 真源执行：`table-compat` 判据真源全部判据一条不漏（含 A7）；`export:lab` 核验固定样例「健康体检报告 + 纵横混排」双路径逐页比对；嵌套表格三端（浏览器预览 / `services/render` / `client`）同构结果一致。
 - 若发现任务间接口命名漂移或遗漏，先修正实施代码与对应任务测试，不修改本计划或设计文档中的已确认行为口径（除非另开评审）。
 
 - [ ] **Step 1: 写失败测试**：为 `export-xlsx` 新增嵌套表格 + 循环项提取用例（包含表头/数据/小计/汇总文本与多组实例），断言导出坐标与文本齐全；运行 `npm test -w @worm-print-platform/plugin-export-xlsx` 确认失败。
@@ -540,5 +540,5 @@
   npm run export:lab
   npm run verify:i18n
   ```
-  要求全部通过；`table-compat` 判据以 `testing/plans/table-compat.md` A1–A6 为准（harness A7 差异记录为文档债，不静默跳过；如 harness 因本改动误报按判据定位修复）。
+  要求全部通过；`table-compat` 判据以 `testing/plans/table-compat.md` 真源全部判据为准（含 A7；如 harness 因本改动误报按判据定位修复）。
 - [ ] **Step 4: 真实浏览器与三端复核**：运行 `services/render` 集成测试与 `demos/apps/vue3` 真实预览，核验嵌套表格多页、重复表头/小计/汇总、容器外框、尾随元素、画布属性编辑与循环/分页预览；记录命令与关键断言结果。最后检查 `git diff` 仅含本任务相关文件（不提交 Git）。

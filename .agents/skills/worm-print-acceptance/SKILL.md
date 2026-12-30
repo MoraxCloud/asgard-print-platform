@@ -1,9 +1,9 @@
 ---
 name: worm-print-acceptance
-description: Use when 在 worm-print-platform 完成一处改动、准备提交/合并/发版前要验收，或改动命中分页、服务端渲染与字体、设计器交互、插件与交付链路中任一面。提供按变更面组织的必跑命令矩阵、断言强度自检（识别假绿）、证据留存规范与失败分层排查路径。关键词：验收、自测、回归、提交前检查、test:pagination、假绿、断言强度、出图字体、续页留白、PDF 字节校验、PR 交付。
+description: Use when worm-print-platform 准备发布正式版或发版前需要全量兜底验收（由 releasing-official-version 强制加载）；开发期不强制加载。提供发布前全量必跑矩阵、断言强度自检（识别假绿）、证据留存规范与失败分层排查路径。关键词：发布验收、全量回归、发版门禁、test:pagination、export:lab、table-compat、假绿、断言强度、出图字体、续页留白、PDF 字节校验。
 metadata:
-  version: "0.2.0"
-  updated: "2026-12-13"
+  version: "0.3.2"
+  updated: "2026-12-28"
 ---
 
 # worm-print-platform 验收
@@ -12,9 +12,26 @@ metadata:
 
 ## 0. 开始前
 
-- 读根 `AGENTS.md` 验收清单，两者冲突时以 `AGENTS.md` 为准。
-- 判定改动面：一个改动可能同时命中多个面（如改分页引擎又改渲染服务），取**并集**全跑。
+- 本文件是发布前验收门禁与执行矩阵的唯一真源，判据内容以 `testing/plans/*.md` 为准；开发期不强制加载，开发完成后由 `releasing-official-version` 强制加载并在发版前执行全量门禁。
+- 判定改动面：一个改动可能同时命中多个面（如改分页引擎又改渲染服务），取**并集**全跑；发布兜底执行下方「发布前全量门禁」。
 - 先复现：能复现的故障，修之前先留失败证据；不能复现的，缩到最小样本再动手。
+
+## 0.1 发布前全量门禁（发版前必跑，任一红阻断发布）
+
+```bash
+npm run build
+npm test                  # 串行跑全部 workspace
+npm run test:pagination   # 分页引擎与分页行为全量
+npm run export:lab        # PDF/OFD 双路径固定样例
+npm run test:table-compat -- --suite=all # 表格嵌套兼容全量（table 档 A1–A7 + 设计师档 D1–D4，依赖 npm run build 生成的 canvas dist）
+npm run ofd:lab           # OFD 语料回归（L4 发版档）
+npm run verify:i18n       # 文案键校验
+```
+
+- 分页：`npm run test:pagination` 不含 core 全量，须同时有 `npm test` 覆盖 core。
+- PDF/OFD：`npm run export:lab` 固定样例「健康体检报告 + 纵横混排」缺一不可，双路径（浏览器打印引擎 vs 直接导出）逐页比对页尺寸、文字旋转方向、文本退化与页脚连续性；`npm run ofd:lab` 覆盖 L4 语料回归；L5 三端抽验离线时必须在报告写明未覆盖与原因；不得只跑插件单元用例结案。
+- 表格嵌套与设计器交互：必须使用 `npm run test:table-compat -- --suite=all`，以 `testing/plans/table-compat.md` 为判据真源，同时覆盖 table 档 A1–A7 与设计师档 D1–D4（真实 Chromium 挂载 `<print-designer>`）；默认 `npm run test:table-compat` 仅用于开发期 table 档快速自测，不得作为发布前门禁。设计师档依赖前一步 `npm run build` 生成的 `packages/canvas/dist/canvas.js`，全部判据一条不漏，SKIP 须写明原因；不得只跑包内单元用例结案。
+- 证据：命令、退出码、关键输出行与产物路径写入交付/发布说明。
 
 ## 1. 改动面 → 必跑矩阵
 
@@ -25,10 +42,12 @@ metadata:
 | 分页引擎及任何分页行为（`packages/core/src/render/pagination-engine*`、`html-generator*`、表格切片、尾元素落位、表脚、连续纸、多页模板） | `npm run test:pagination` **和** `npm test -w @worm-print-platform/core` | 两组全绿；分组见 `references/pagination.md` |
 | `packages/core` 其他模块 | `npm test -w @worm-print-platform/core` + `npm run i18n:check -w @worm-print-platform/core` | 全绿；新增文案不缺键 |
 | `services/render`（PDF/截图、字体、代理路由） | `npm test -w @worm-print-platform/render` + `npx tsc --noEmit`（在 `services/render` 下） | 全绿；字体相关必须做 PDF 字节校验，见 `references/render-service.md` |
-| `packages/canvas` / 设计器交互 | `npm test -w @worm-print-platform/canvas` + `npm run typecheck -w @worm-print-platform/canvas` | 全绿 + 浏览器实测交互 |
+| `packages/canvas` / 设计器交互 | `npm test -w @worm-print-platform/canvas` + `npm run typecheck -w @worm-print-platform/canvas` + `npm run test:table-compat -- --suite=all`（设计师档 D1–D4，依赖 `npm run build` 生成的 canvas dist） | 全绿；D1–D4 全部 PASS，真实浏览器实测就地层级与嵌套路径 |
 | `packages/plugin-kit`、`packages/contract` | 对应 `npm test -w <包名>` | 全绿 |
 | `marketplace/plugins/*` | 对应包 `npm test -w <包名>` + `npm run build` | 全绿，dist 由 src 生成 |
-| PDF、OFD 导出链路（export-pdf、export-ofd 插件、core 转子与导出参数组装、render 出纸） | `npm test -w <插件包>` **和** `npm run export:lab`（判据与矩阵真源：`testing/plans/pdf-ofd-export.md`；路由见 `references/export.md`） | harness 退出码 0（全矩阵：两固定样例 × 旋转档 × PDF、OFD × 双路径逐页比对全绿）；不得只跑插件单元用例结案 |
+| PDF、OFD 导出链路（export-pdf、export-ofd 插件、core 转子与导出参数组装、render 出纸） | `npm test -w <插件包>` **和** `npm run export:lab` **和** `npm run ofd:lab`（判据与矩阵真源：`testing/plans/pdf-ofd-export.md`；路由见 `references/export.md`） | harness 退出码 0（全矩阵：两固定样例 × 旋转档 × PDF、OFD × 双路径逐页比对全绿；L4 语料回归全绿；L5 离线写明未覆盖与原因）；不得只跑插件单元用例结案 |
+| 表格嵌套兼容（`packages/core/src/render/*`、`packages/core/src/designer/plugins/{table,cell}.ts`、`element-path.ts`、`packages/canvas/src/core/store.ts`）与设计师档嵌套交互 | `npm run test:table-compat -- --suite=all`（判据真源：`testing/plans/table-compat.md`，table 档 A1–A7 + 设计师档 D1–D4） | 两档全部判据一条不漏，D1–D4 不得降级为可选；SKIP 须写明原因；不得只跑包内单元用例结案 |
+| 数据源表达式与字段全路径（`core/render/path.ts`、`core/designer/utils/path-index.ts`、`plugin-kit` 表达式弹窗、`contract` 的 `dataSourceVersion` 校验） | `npm test -w @worm-print-platform/core` + `npm test -w @worm-print-platform/plugin-kit` + `npm test -w @worm-print-platform/contract` + `npm test -w @worm-print-platform/canvas`（浏览器验收跑 `demos/scripts/verify-fullpath-scenarios.mjs`） | 全绿；弹窗候选无 `[n]` 下标路径；新规模板全路径出纸与基线逐字一致 |
 | 仅文档 / 技能 | `npm run verify:i18n`（若动 i18n）、链接核验、受影响包不回归 | 无坏链，无包被误改 |
 
 注意两条常被忽略的边界：
@@ -65,6 +84,7 @@ metadata:
 - 命令与退出码；测试汇总行（文件数/用例数）。
 - 分页：`renderTop` 等几何数值及推导式。
 - 服务端：PDF 响应字节数、解压流中的字体名、`FontFile2` 是否存在。
+- 表格与设计器：`npm run test:table-compat -- --suite=all` 的退出码、`PASS 22 / FAIL 0 / SKIP 0`、D1–D4 与 A1–A7 汇总及本次报告路径；发布说明与 Release 正文须附该证据。
 - 交付：远端 ref sha（`gh api` 查得，不是本地推测）、推送回执行。
 
 禁止用「已验证」「应该没问题」代替以上任一项。

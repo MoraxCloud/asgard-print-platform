@@ -515,6 +515,40 @@ function validateContainerSemantics(template: TemplateInput, issues: OptionIssue
   })
 }
 
+/** 模板顶层或页面带 dataSourceVersion=2 即进入新数据口径 */
+function isDataSourceV2(input: unknown): boolean {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return false
+  const root = input as Record<string, unknown>
+  if (root.dataSourceVersion === 2) return true
+  return Array.isArray(root.pages) && root.pages.some(p =>
+    !!p && typeof p === 'object' && (p as Record<string, unknown>).dataSourceVersion === 2)
+}
+
+/** 新规模板：所有显式 dataSource 必须是 {expr} 表达式；流式列表必须显式声明 dataSource */
+function scanStrictDataSource(input: unknown, issues: OptionIssue[]) {
+  forEachElement(input, '', (element, path) => {
+    const type = String(element.type ?? (element.printElementType as { type?: string } | undefined)?.type ?? '')
+    const opts = element.options as Record<string, unknown> | undefined
+    if (!opts) return
+    const raw = opts.dataSource
+    if (raw === undefined || raw === null || raw === '') {
+      if (type === 'flowList') {
+        issues.push({
+          path: `${path}.options.dataSource`, level: 'error',
+          message: 'dataSourceVersion=2 要求流式列表显式声明 {expr} 数据源',
+        })
+      }
+      return
+    }
+    if (typeof raw !== 'string' || !/^\{[^}]+\}$/.test(raw.trim())) {
+      issues.push({
+        path: `${path}.options.dataSource`, level: 'error',
+        message: 'dataSourceVersion=2 要求数据源统一为 {expr} 表达式',
+      })
+    }
+  })
+}
+
 export function validateTemplateJson(input: unknown): ValidationResult {
   const isMultiPage = !Array.isArray(input) && !!input
     && Array.isArray((input as MultiPageTemplateData).pages)
@@ -566,6 +600,7 @@ export function validateTemplateJson(input: unknown): ValidationResult {
     }
   })
   scanTypeMismatch(input, '', issues)
+  if (isDataSourceV2(input)) scanStrictDataSource(input, issues)
   if (mode === 'legacy') scanUnknownTypes(input, allowed, issues)
   else scanPluginDeclarations(list, issues)
 

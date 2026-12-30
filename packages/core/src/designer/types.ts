@@ -77,6 +77,12 @@ export interface TemplateData {
   customHeight?: number
   /** 页面（纸张）背景色；未设置时默认白色 */
   pageBackground?: string
+  /** 多页面模板页级可见性：false 时跳过该页不打印（渲染端忽略单页模板） */
+  visible?: boolean
+  /** 页级动态属性表达式（兼容存量模板；设计器已隐藏入口） */
+  dynamic?: Record<string, string>
+  /** 页级条件规则组：支持 pageBackground / watermark.*，多页模板另支持 visible */
+  rules?: DynamicRule[]
   /**
    * 分页安全设计余量（mm）：每页分页预算在内容区高度之外再预留的冗余，缺省 2。
    * 仅固定纸生效（连续纸不分页）；只影响换页判定，不改变物理裁切与元素落位。
@@ -93,6 +99,11 @@ export interface TemplateData {
    * 写了 = strict 按注册态强校验，缺插件或版本不符直接报错而非静默出空纸。
    */
   plugins?: TemplatePluginDeclaration[]
+  /**
+   * 数据源口径代际标记（可选）：2 = 新规模板，要求 div/table/flowList 的 dataSource 统一为 {expr} 表达式，
+   * 表达式弹窗字段候选为不带下标的相对全路径（固定引用特定分组/行可手写 [n] 语法）；不写 = 历史模板，保留裸 key 与隐式推断兼容。
+   */
+  dataSourceVersion?: 2
 }
 
 /**
@@ -105,6 +116,8 @@ export interface MultiPageTemplateData {
   pages: TemplateData[]
   /** 多页 wrapper 顶层的插件清单（与单页语义一致，见 §3.4） */
   plugins?: TemplatePluginDeclaration[]
+  /** 多页 wrapper 顶层的数据源口径代际标记（与单页语义一致） */
+  dataSourceVersion?: 2
 }
 
 /** 模板元素引用（用于 TemplateData 各区域） */
@@ -400,6 +413,8 @@ export interface ElementOptions {
   marginLeft?: number
   /** @deprecated 统一使用 formatter */
   title?: string
+  /** 设计态图层稳定编号（正整数，按元素类型号池分配；不参与渲染与出纸） */
+  layerNo?: number
   testData?: string
   /**
    * 无真实数据时的默认显示内容（#IKVLXT）：formatter 求值失败（缺字段）时整段回落到本值，

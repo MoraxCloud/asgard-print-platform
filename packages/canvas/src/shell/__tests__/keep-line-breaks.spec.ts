@@ -100,14 +100,14 @@ describe('本包 外观组的「保留换行符」行', () => {
     }
   })
 
-  it('勾选写 keepLineBreaks=true，取消回到未设；不动 wordWrap', () => {
+  it('勾选写 keepLineBreaks=true，取消写显式 false；不动 wordWrap', () => {
     const { element, host, ctx } = paint('text')
     flip(ctx, host, '保留换行符', true)
     expect(element.options.keepLineBreaks).toBe(true)
     expect(element.options.wordWrap).toBeUndefined()
     expect(rowOf(host, '保留换行符').querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(true)
     flip(ctx, host, '保留换行符', false)
-    expect(element.options.keepLineBreaks).toBeUndefined()
+    expect(element.options.keepLineBreaks).toBe(false)
   })
 
   it('「恢复默认值」出厂未设→开后点亮，点一下清回未设并回灰', () => {

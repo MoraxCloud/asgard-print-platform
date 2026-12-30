@@ -163,6 +163,10 @@ export const BUILTIN_ELEMENT_CAPABILITIES: Readonly<Record<string, ElementCapabi
     rotationExcluded: true,
     defaultTextFit: 'clip',
     bindings: [{
+      targetPath: 'options.dataSource', label: '数据源', labelKey: 'containerProps.dataSource',
+      dataSource: 'main', dataSourcePath: true, clearable: true,
+      placeholder: '{drugs}',
+    }, {
       targetPath: 'options.formatter', label: '单元模板', dataSource: 'main',
       placeholder: '{drugs.name} {drugs.spec}',
     }],

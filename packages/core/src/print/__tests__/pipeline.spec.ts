@@ -325,7 +325,9 @@ describe('多页面模板', () => {
     const result = await prepareDocument({ templateJson: tpl, printData: [
       { cover: false, hideBody: false }, { cover: false, hideBody: true },
     ] }, runtime)
-    expect(result.pageCount).toBe(3)
+    // 第 2 份全部页面隐藏：整份跳过，不产出空白页；仅保留第 1 份的 2 页
+    expect(result.pageCount).toBe(2)
+    expect(result.copies).toBe(1)
     expect(result.html).not.toContain('封面专属')
   })
 

@@ -1,6 +1,6 @@
 # export-lab：PDF / OFD 导出验收 harness
 
-AGENTS.md 验收清单第 5 条的自动化执行入口。判据规范（唯一真源）：
+`.agents/skills/worm-print-acceptance/SKILL.md` 发布前全量门禁的自动化执行入口。判据规范（唯一真源）：
 `testing/plans/pdf-ofd-export.md`。
 
 ## 运行
@@ -33,10 +33,10 @@ npm run export:lab -- --report my-name --keep-artifacts
 - printData：`fixtures/*.data.json`（混排抽自 vue3 示例库；体检报告用官方配套数据）
 - 字体：复用 `testing/harnesses/ofd-lab` 的 `normalizeTemplateFontsForOffline` 与 `/fonts → demos/assets/fonts` 映射，全离线可复现
 
-## 当前基线（2026-12-13）
+## 当前基线（2026-12-24）
 
-- PDF 轨 9/9 全绿（含 90/180/270 全部旋转档，双路径对照一致）。
-- OFD 轨 4/9：5 例失败均为结构审计 A2「非正 DeltaX 字符叠绘」——180/270° 旋转档全挂（90° 正常），另体检报告**基线**也中 1 条（单字「如」宽度测量回退为 0）。属真实产品缺陷，已登记 tasks.md，不放宽判据。
+- 主矩阵 22/22 PASS（含门禁档 12 与发版档 S-CONT/S-TILE，PDF/OFD 双路径对照一致；报告 `reports/report-2026-12-24.md`）。
+- A7 像素对照仍为报告附录、暂不计入退出码（分阶段接入，噪声基线建立期）。
 
 ## 已知边界
 

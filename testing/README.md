@@ -2,7 +2,7 @@
 
 本目录是「保障项目整体稳定」的独立测试模块，与代码级单元/集成测试（各 workspace `npm test`）分离：这里的能力跨包、跨端，以真实浏览器产物为对象做黑盒验收，后续独立演进。
 
-**给 Agent 的一句话**：用户说「给 X 增加测试 / 把 X 纳入验收」时，按本文《新增测试能力 SOP》执行，产出 `plans/<主题>.md` + `harnesses/<名称>/` + 四处登记，缺一不可。
+**给 Agent 的一句话**：用户说「给 X 增加测试 / 把 X 纳入验收」时，按本文《新增测试能力 SOP》执行，产出 `plans/<主题>.md` + `harnesses/<名称>/` + 登记，缺一不可。
 
 ## 三层结构（增补能力必须落位）
 
@@ -16,9 +16,9 @@
 
 | 能力 | 入口 | 规范 |
 | --- | --- | --- |
-| PDF / OFD 导出双路径验收 | `npm run export:lab`（`harnesses/export-lab/`） | `plans/pdf-ofd-export.md`（AGENTS.md 验收清单第 5 条强制） |
+| PDF / OFD 导出双路径验收 | `npm run export:lab`（`harnesses/export-lab/`） | `plans/pdf-ofd-export.md`（发布前全量门禁，见 `worm-print-acceptance` 技能） |
 | OFD 语料回归 / 结构审计 | `npm run ofd:lab`（`harnesses/ofd-lab/`） | `plans/pdf-ofd-export.md` §2 L4 档 |
-| 表格嵌套兼容验收 | `npm run test:table-compat`（`harnesses/table-compat/`） | `plans/table-compat.md`（AGENTS.md 验收清单第 6 条强制） |
+| 表格嵌套兼容验收 | 发布前全量门禁 `npm run test:table-compat -- --suite=all`（A1–A7 + D1–D4）；开发期快速自测 `npm run test:table-compat`（A1–A7）（`harnesses/table-compat/`） | `plans/table-compat.md`（发布前全量门禁，见 `worm-print-acceptance` 技能） |
 
 ## 新增测试能力 SOP
 
@@ -71,12 +71,11 @@ harnesses/<名称>/
 - 脚本名用 `<主题>:lab` 或 `test:<面>`，值为 `node testing/harnesses/<名称>/src/cli.mjs`。
 - `.gitignore` 增 `testing/harnesses/<名称>/out/`。
 
-### 第 5 步：四处登记（少一处即未完成）
+### 第 5 步：登记（少一处即未完成）
 
-1. 根 `AGENTS.md` 验收清单：新增强制条目或并入既有条目（写清触发面、命令、判据真源路径、不得以更弱的测试结案）。
-2. `.agents/skills/worm-print-acceptance/SKILL.md` 第 1 节矩阵：加「改动面 → 必跑 → 判据」行。
-3. `.agents/skills/worm-print-acceptance/references/<面>.md`：路由文件（只写触发面、必跑命令、已知缺口；细节指向 `plans/`，不重复判据）。
-4. `tasks.md`：登记遗留失败/缺口（若有），依据指向 harness 报告路径。
+1. `.agents/skills/worm-print-acceptance/SKILL.md`：在 §1 改动面矩阵新增「改动面 → 必跑 → 判据」行（写清触发面、命令、判据真源路径、不得以更弱的测试结案）；若该能力纳入发布前全量兜底，再在 §0.1 补对应命令。
+2. `.agents/skills/worm-print-acceptance/references/<面>.md`：路由文件（只写触发面、必跑命令、已知缺口；细节指向 `plans/`，不重复判据）。
+3. `tasks.md`：登记遗留失败/缺口（若有），依据指向 harness 报告路径。
 
 若该能力还需对外发布到技能真源（`skills/<name>/`），同步更新对应 reference；`worm-print-acceptance` 目前仅存在于 `.agents/skills/`，可直接编辑。
 
@@ -94,7 +93,7 @@ harnesses/<名称>/
 
 ## 通用约定
 
-- 门禁档（提交前必跑）与发版档（全矩阵）在每个 plan 的 §4/§6 里显式区分。
+- 开发期按需自测与发布前全量门禁在每个 plan 的 §4/§6 里显式区分。
 - 「未覆盖」必须写明原因（链路离线、需真机、需人工目视），不得默认通过。
 - 历史 verification 报告是一次性快照，路径迁移时只修失效链接，不改写其结论。
 - 修复类任务关闭前必须重跑对应 harness 全矩阵，以退出码为准。

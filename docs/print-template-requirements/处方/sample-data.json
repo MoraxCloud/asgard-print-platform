@@ -1,0 +1,84 @@
+{
+  "qrContent": "FAKE-QR-CODE-0000",
+  "hospitalName": "示例医院（虚构）",
+  "prescriptionType": "示例",
+  "prescNo": "示例处方号-0000",
+  "issuedAt": "XXXX-XX-XX",
+  "outpatientNo": "示例门诊号-0000",
+  "patientName": "某先生",
+  "sex": "示例",
+  "age": "XX",
+  "idCard": "XXXXXXXXXXXXXXXXXX",
+  "department": "示例科室",
+  "feeType": "示例",
+  "diagnosis": "示例诊断（虚构）",
+  "groups": [
+    {
+      "usage": "示例用法一",
+      "frequency": "每日X次",
+      "courseDays": 0,
+      "lines": [
+        {
+          "name": "×××示例药①",
+          "spec": "示例规格",
+          "pack": 0,
+          "packUnit": "X瓶",
+          "dispenseQty": 0,
+          "dispenseUnit": "瓶"
+        },
+        {
+          "name": "×××示例药②",
+          "spec": "示例规格",
+          "pack": 0,
+          "packUnit": "X支",
+          "dispenseQty": 0,
+          "dispenseUnit": "支"
+        },
+        {
+          "name": "×××示例药③",
+          "spec": "示例规格",
+          "pack": 0,
+          "packUnit": "X支",
+          "dispenseQty": 0,
+          "dispenseUnit": "支"
+        }
+      ]
+    },
+    {
+      "usage": "示例用法二",
+      "frequency": "每日X次",
+      "courseDays": 0,
+      "lines": [
+        {
+          "name": "×××示例药④",
+          "spec": "示例规格",
+          "pack": 0,
+          "packUnit": "X盒",
+          "dispenseQty": 0,
+          "dispenseUnit": "盒"
+        }
+      ]
+    },
+    {
+      "usage": "示例用法三",
+      "frequency": "每日X次",
+      "courseDays": 0,
+      "lines": [
+        {
+          "name": "×××示例药⑤",
+          "spec": "示例规格",
+          "pack": 0,
+          "packUnit": "X盒",
+          "dispenseQty": 0,
+          "dispenseUnit": "片"
+        }
+      ]
+    }
+  ],
+  "amount": "0.00",
+  "doctor": "某先生",
+  "reviewer": "",
+  "checker": "",
+  "dispenser": "",
+  "issuer": ""
+}

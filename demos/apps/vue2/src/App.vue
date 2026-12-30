@@ -88,7 +88,7 @@ export default {
       hostLinks: HOST_LINKS,
       currentHost: CURRENT_HOST,
       samples: [...SAMPLES, ...CHART_SAMPLES],
-      groups: ['全部', '单据', '标签', '小票', '图表', '字体'],
+      groups: ['全部', '单据', '标签', '小票', '图表', '测试'],
       // 设计器数据源
       fields: [],
       templateData: createDefaultTemplate(),
@@ -294,28 +294,9 @@ export default {
       this.syncDesigner()
     },
     // ────────────────── 设计器事件（CustomEvent，载荷在 event.detail） ──────────────────
-    /** 宿主侧拼版校验：getTemplateJson() 是绕过保存按钮的旁路，消费它的链路需自己拦截非法拼版 */
-    assertTilingValid() {
-      const issues = (this.$refs.designer && this.$refs.designer.validateTemplate()) || []
-      if (issues.length) {
-        alert(issues[0].message)
-        return false
-      }
-      return true
-    },
-    downloadTemplateFile(json, name) {
-      const blob = new Blob([JSON.stringify(JSON.parse(json), null, 2)], { type: 'application/json' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = name
-      a.click()
-      URL.revokeObjectURL(url)
-    },
-    /** @save：设计器保存按钮触发，宿主在此持久化。demo 仅下载 JSON 并打印到控制台 */
+    /** @save：设计器保存按钮触发，宿主在此持久化。demo 复用 canvas 的导出 API 下载 JSON 并打印到控制台 */
     onSave(event) {
-      if (!this.assertTilingValid()) return
-      this.downloadTemplateFile(event.detail, `template-${Date.now()}.json`)
+      if (!(this.$refs.designer && this.$refs.designer.exportTemplate())) return
       console.log('[demo] @save 保存模板：', JSON.parse(event.detail))
     },
     /** @preview：设计器预览按钮触发，detail 已带模板 JSON，直接渲染免保存预览 */
@@ -355,45 +336,18 @@ export default {
     },
     // ────────────────── 顶栏：模板导入 / 导出 / 清空 ──────────────────
     onExportTemplate() {
-      if (!this.assertTilingValid()) return
-      const json = this.$refs.designer.getTemplateJson()
-      if (!json) return
-      this.downloadTemplateFile(json, `template-${Date.now()}.json`)
+      if (this.$refs.designer) this.$refs.designer.exportTemplate()
     },
-    /** 轻量结构校验：接受单页模板，或多页面 wrapper（{ pages: [...] }，每页为完整单页模板） */
-    isSingleTemplateLike(t) {
-      return typeof t.paperSize === 'string'
-        && !!t.margins && typeof t.margins === 'object'
-        && Array.isArray(t.elements)
-    },
-    isTemplateLike(data) {
-      if (!data || typeof data !== 'object') return false
-      if (this.isSingleTemplateLike(data)) return true
-      return Array.isArray(data.pages) && data.pages.length > 0
-        && data.pages.every(p => p && typeof p === 'object' && this.isSingleTemplateLike(p))
-    },
-    onImportTemplate(event) {
+    async onImportTemplate(event) {
       const input = event.target
       const file = input.files && input.files[0]
       input.value = ''
-      if (!file) return
-      const reader = new FileReader()
-      reader.onload = () => {
-        try {
-          const data = JSON.parse(String(reader.result))
-          if (!this.isTemplateLike(data)) {
-            alert('模板文件结构不合法：缺少 paperSize / margins / elements 等关键字段')
-            return
-          }
-          this.templateData = data
-          this.currentSample = null
-          this.syncDesigner()
-        } catch {
-          alert('模板文件读取失败，请确认是有效的 JSON 文件')
-        }
-      }
-      reader.onerror = () => alert('模板文件读取失败')
-      reader.readAsText(file)
+      if (!file || !this.$refs.designer) return
+      const data = await this.$refs.designer.importTemplate(file)
+      if (!data) return
+      this.templateData = data
+      this.currentSample = null
+      this.syncDesigner()
     },
     /** 清空：恢复空白模板（字段树与打印数据保留，便于继续拖字段） */
     onClearTemplate() {
@@ -724,6 +678,8 @@ export default {
         ref="designer"
         is-edit="true"
         show-help="true"
+        show-import-template="false"
+        show-export-template="false"
         @save="onSave"
         @preview="onPreview"
         @help="onHelp"

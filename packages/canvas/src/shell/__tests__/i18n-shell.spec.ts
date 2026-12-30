@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
-import { setLocale } from '@worm-print-platform/core/i18n'
+import { setLocale, translate } from '@worm-print-platform/core/i18n'
 import { definePrintDesigner, type PrintDesignerElement } from '../../index.js'
 import { customPropertyTabLabel } from '../../core/plugin.js'
 
@@ -92,7 +92,7 @@ describe('设计器 shell 文案国际化', () => {
 
   it('英文界面：图层名按元素类型取词，不冻结在模块加载时的语言', async () => {
     const root = await mountWithSelected('en-US', 'text')
-    expect([...root.querySelectorAll('.layer-name')].map(e => e.textContent?.trim())).toContain('Text')
+    expect([...root.querySelectorAll('.layer-name')].map(e => e.textContent?.trim())).toContain('Text 1')
   })
 
   it('英文界面：边框预设与单边选项按实例语言取词', async () => {
@@ -217,7 +217,7 @@ describe('设计器 shell 文案国际化', () => {
   })
 
   it('图层树文案三语言齐全且非占位', () => {
-    const keys = ['panels.layerCell', 'panels.expandLayer', 'panels.collapseLayer']
+    const keys = ['panels.layerCell', 'panels.expandLayer', 'panels.collapseLayer', 'panels.layerNumbered']
     for (const lang of ['zh', 'en', 'th']) {
       const src = readFileSync(resolve(ROOT, `packages/core/src/i18n/messages/shell-${lang}.ts`), 'utf8')
       for (const key of keys) {
@@ -226,5 +226,35 @@ describe('设计器 shell 文案国际化', () => {
     }
     const zh = readFileSync(resolve(ROOT, 'packages/core/src/i18n/messages/shell-zh.ts'), 'utf8')
     expect(zh).toContain('"单元格 ({row},{col})"')
+    expect(zh).toContain("'panels.layerNumbered': \"{name} {n}\"")
+  })
+
+  it('编号文案三语按参数渲染，均包含类型名与序号', async () => {
+    const { translate } = await import('@worm-print-platform/core/i18n')
+    for (const locale of ['zh', 'en', 'th'] as const) {
+      expect(translate(locale, 'panels.layerNumbered', { name: 'Text', n: 1 })).toBe('Text 1')
+    }
+  })
+})
+
+describe('表格属性面板「行与列」三语文案', () => {
+  const keys = [
+    'tableProps.rowColGroup', 'tableProps.insertRow', 'tableProps.insertCol',
+    'tableProps.insertRowFirstBefore', 'tableProps.insertRowFirstAfter', 'tableProps.insertRowLastAfter',
+    'tableProps.insertRowAbove', 'tableProps.insertRowBelow',
+    'tableProps.insertColFirstBefore', 'tableProps.insertColFirstAfter', 'tableProps.insertColLastAfter',
+    'tableProps.insertColLeft', 'tableProps.insertColRight',
+    'tableProps.insertUnavailable', 'table.insertUnavailable',
+  ]
+
+  it('中英泰三语键齐全且非空，英文与泰文不含中文', () => {
+    for (const locale of ['zh-CN', 'en-US', 'th-TH'] as const) {
+      for (const key of keys) {
+        const value = translate(locale, key)
+        expect(value, `${locale} 缺少 ${key}`).toBeTruthy()
+        expect(value).not.toBe(key)
+        if (locale !== 'zh-CN') expect(value, `${locale} ${key} 含中文`).not.toMatch(/[\u3400-\u9fff]/)
+      }
+    }
   })
 })

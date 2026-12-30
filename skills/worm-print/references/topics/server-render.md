@@ -23,7 +23,7 @@
 - `templateJson` 必填，单页须含 `paperSize`、`orientation`、`margins`，或多页 `{ pages:[...] }`，否则 400。即 `getTemplateJson()` 的产物，直接透传，不要自行裁剪。
 - `printData` 兼容单对象与对象数组（数组=一次多份，每份独立分页，上限 500）。
 - `baseUrl` 把相对路径图片拼成渲染进程可访问的绝对地址；`fontBaseUrl` 是相对路径字体基址，缺省回落 `baseUrl`（二者同域），传空串表示不拼接。
-- 错误响应体：`{code, message}`，code 取值 `UNAUTHORIZED(401)`、`INVALID_REQUEST(400)`、`RENDER_TIMEOUT(504)`、`RENDER_FAILED(500)`。
+- 错误响应体：`{code, message}`，code 取值 `UNAUTHORIZED(401)`、`INVALID_REQUEST(400)`、`NO_PRINTABLE_PAGE(422)`（页面规则/可见性导致全部页面不可输出，不生成 PDF；批量中个别记录无可见页会跳过该份，全零才返回该码）、`RENDER_TIMEOUT(504)`、`RENDER_FAILED(500)`。
 - 限制：请求体 10MB，单请求 30s 超时（服务端内部）。宿主后端的 HTTP 读取超时应 **≥ 30s**（两遍渲染较慢，实践中设 40s）。
 
 鉴权：请求头 `x-render-key`（大小写不敏感，HTTP 头标准）必须等于服务端环境变量 `RENDER_API_KEY`（默认 `dev-render-key`）。**密钥只能存在于宿主后端/代理层，绝不进前端 bundle。**

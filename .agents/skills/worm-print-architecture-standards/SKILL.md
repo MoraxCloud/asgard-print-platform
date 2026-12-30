@@ -1,6 +1,6 @@
 ---
 name: worm-print-architecture-standards
-description: Use when 在 worm-print-platform 新增包/模块/子路径、跨包改动、调整依赖、设计插件，或评审分层与包边界。覆盖 core → plugin-kit → canvas → 宿主、echarts 兼容镜像、render/client 私有包、canvas 内部结构、公共导出、样式/i18n 单一真源与变更影响矩阵。关键词：架构、分层、包边界、依赖方向、monorepo、插件架构、变更影响、公共导出。
+description: Use when 在 worm-print-platform 新增包/模块/子路径、跨包改动、调整依赖、设计插件，或评审分层与包边界。覆盖 core → plugin-kit → canvas → 宿主、echarts 兼容镜像、render/client 私有包、canvas 内部结构、公共导出、样式/i18n 单一真源、模板字段表达式全路径与变更影响矩阵。关键词：架构、分层、包边界、依赖方向、monorepo、插件架构、变更影响、公共导出、全路径表达式、dataSourceVersion。
 metadata:
   version: "0.1.0"
   updated: "2026-12-08"
@@ -229,6 +229,15 @@ host-contract ← print-designer → shell/* → core/*
 
 ### ARC-29 改模板模型/字段
 
+**强制伴随规范 · 模板数据源与字段表达式全路径**（改模板、数据绑定、表达式或弹窗时逐条执行，细则见 `docs/superpowers/specs/2026-12-25-datasource-expression-fullpath-requirements.md` 与 `2026-12-26-datasource-fullpath-decisions.md`）：
+
+- **代际标记**：新建/升级模板顶层显式声明 `dataSourceVersion: 2`；未带标记的历史模板保持零迁移兼容，不批量改写存量模板。
+- **数据源表达式**：布局容器、表格、流式列表的 `dataSource` 一律写 `{expr}`（如 `"{goods}"`、`"{groups.lines}"`），不写裸 key；`flowList` 必须显式声明数据源，不依赖 `fields[0]` 或「数据中第一个数组」兜底；`dataSourceVersion: 2` 下 `contract` 强校验，非 `{expr}` 报错。
+- **字段绑定全路径**：所有绑定表达式（`formatter` / `src` / `checked` / 表格单元格等）一律使用完整路径；根级字段 `{prescNo}` 本身即全路径。循环/嵌套作用域优先用不带写死下标的相对全路径（如 `{groups.usage}`、`{groups.lines.name}`），随当前循环项求值；只有确需固定引用某一分组/行时才用 `[n]` 数值 Key（如 `{groups[1].usage}`）；严禁 `{usage}`、`{name}` 等脱离当前项语义的裸短字段。聚合按列表全路径写（如 `{SUM(goods.amount)}`）。
+- **弹窗候选**：表达式弹窗字段索引只展示、插入、复制不带下标的相对全路径（`buildPathIndex` 从示例数据采样推导，不依赖宿主 `fields` 声明，宿主旧声明中的 `[n]` 归一化）；求值仍保留 `[n]` 语法供手写固定引用。
+- **统一解析与同构**：路径编译/读取统一用 `packages/core/src/render/path.ts`（`compilePath` / `readCompiledPath` 等），禁止各端自行字符串切分；求值与循环上下文在 `core` 同构维护，浏览器预览、`render` 服务端与 `client` 三端一致。
+- **对外同步**：该规范同时写入对外主技能 `skills/worm-print`（`SKILL.md` 核心铁律与 `references/topics/template-authoring.md` / `template-schema.md`），改规范时两边同步。
+
 | 影响面 | 动作 |
 | --- | --- |
 | `core/designer/types.ts` | 同步 `core` 类型导出 |
@@ -335,5 +344,6 @@ npm run verify:i18n                             # 改语言包/产物时
 - [ ] 样式/图标改的是 `core/src/styles` 源，不是派生产物
 - [ ] 文案走 i18n，没有硬编码
 - [ ] 模板模型/插件契约变更已同步 contract/render/client/MCP/文档
+- [ ] 新建/升级模板已声明 `dataSourceVersion: 2`，`dataSource` 与字段绑定均为全路径表达式（循环用相对全路径，无裸短字段与隐式推断）
 - [ ] 构建顺序、根 scripts、publish 列表已同步
 - [ ] 相关 build/test/强制回归全部通过

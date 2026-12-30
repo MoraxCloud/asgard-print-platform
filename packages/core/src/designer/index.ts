@@ -81,7 +81,8 @@ export * from './utils/default-config.js'
 export * from './utils/table-matrix.js'
 export * from './utils/table-header-repeat.js'
 export * from './utils/table-grid.js'
-export { previewGridRows } from '../render/data-binder.js'
+export { previewGridRows, resolveListSource } from '../render/data-binder.js'
+export type { ListSourceResult } from '../render/data-binder.js'
 export {
   isPureDataSourcePath,
   parseDataSource,
@@ -95,6 +96,11 @@ export {
   resolveTableRowDataRoot,
 } from '../render/data-source.js'
 export type { DataSourceKind, DataSourceTarget, DataSourceResolution, TableRowContextTable } from '../render/data-source.js'
+export {
+  compilePath, isPurePath, readCompiledPath, readPathWithFallback, patchCompiledPath,
+} from '../render/path.js'
+export type { PathSegment, CompiledPath, PathReadResult } from '../render/path.js'
+export * from './utils/path-index.js'
 export * from './utils/element-border-edit.js'
 // 预览查看缩放的纯逻辑：canvas 的预览组件、无框架外壳的 UMD 命名空间与四个宿主复刻预览层同源
 export * from './utils/preview-zoom.js'

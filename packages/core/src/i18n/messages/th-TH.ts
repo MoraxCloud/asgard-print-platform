@@ -194,6 +194,7 @@ export const thTH: Partial<LocaleMessages> = {
   'service.printData.emptyArray': 'ข้อมูลการพิมพ์เป็นชุดต้องเป็นอาร์เรย์อ็อบเจกต์ที่ไม่ว่างเปล่า',
   'service.printData.tooMany': 'การพิมพ์เป็นชุดรองรับได้มากสุด {max} ชุด ได้ {count} ชุด',
   'service.printData.itemNotObject': 'รายการข้อมูลการพิมพ์ชุดที่ {index} ต้องเป็นอ็อบเจกต์',
+  'service.noPrintablePage': 'ไม่มีหน้าที่พิมพ์ได้: ค่าองค์ประกอบสำคัญของหน้าขาดหาย หน้าทั้งหมดจึงถูกซ่อน',
   'service.printData.notObjectOrArray': 'printData ต้องเป็นอ็อบเจกต์หรืออาร์เรย์',
 
   ...shellTh,

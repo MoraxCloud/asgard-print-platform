@@ -27,7 +27,7 @@ const check = (name, pass, detail = '') => {
 const browser = await chromium.launch(process.env.CHROMIUM_PATH
   ? { executablePath: process.env.CHROMIUM_PATH }
   : {})
-const page = await browser.newPage({ viewport: { width: 1600, height: 950 } })
+const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, locale: 'zh-CN' })
 const errors = []
 page.on('pageerror', e => errors.push(String(e)))
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
@@ -115,15 +115,15 @@ async function previewOnce(timeout = 30000) {
       text: doc.body.innerText.replace(/\s+/g, ' '),
       pageTexts: pages.map(p => p.innerText.replace(/\s+/g, ' ')),
       tables: doc.querySelectorAll('table, .print-table').length,
-      chartImages: [...doc.querySelectorAll('img[src^="data:image/svg"]')]
-        .filter(img => img.getAttribute('src').includes('preserveAspectRatio')).length,
+      // 图表插件 SSR 与内联 SVG 图片统一按 data:image/svg 计数（不再依赖 preserveAspectRatio 字面量）
+      chartImages: doc.querySelectorAll('img[src^="data:image/svg"]').length,
       svgImages: doc.querySelectorAll('img[src^="data:image/svg"]').length,
       chartSvgText: [...doc.querySelectorAll('img[src^="data:image/svg"]')].map(img => {
         const src = img.getAttribute('src') || ''
         const m = /^data:image\/svg\+xml([^,]*),(.*)$/.exec(src)
         if (!m) return ''
         try { return m[1].includes('base64') ? atob(m[2]) : decodeURIComponent(m[2]) } catch { return '' }
-      }).join(''),
+      }).join('') + [...doc.querySelectorAll('svg')].map(svg => svg.textContent ?? '').join(''),
       spans: /rowspan|colspan/.test(doc.body.innerHTML) ? 1 : 0,
       subtitle: document.querySelector('.preview-subtitle')?.textContent.trim() ?? '',
     }
@@ -181,14 +181,20 @@ try {
     pages.map(p => p.name).join('/') === '封面与总检结论/一般检查/血常规/生化检验/尿常规与影像检查',
     pages.map(p => p.name).join('/'))
   check('体检报告：业务字段树注入设计器', applied.fieldCount >= 20, `字段 ${applied.fieldCount} 个`)
-  const chartsInTemplate = pages.reduce((n, p) => n + (p.elements ?? []).filter(e =>
-    (e.type || e.printElementType?.type) === 'image' && String(e.options?.src ?? '').startsWith('data:image/svg')).length, 0)
-  check('体检报告：模板含 3 个内联 SVG 图表元素（未被屏蔽类型剥离）', chartsInTemplate === 3, `图表元素 ${chartsInTemplate} 个`)
+  const chartsInTemplate = pages.reduce((n, p) => n + (p.elements ?? []).filter(e => {
+    const type = e.type || e.printElementType?.type
+    return (type === 'image' && String(e.options?.src ?? '').startsWith('data:image/svg'))
+      || /Chart$/.test(String(type ?? ''))
+  }).length, 0)
+  check('体检报告：模板含 3 个图表元素（1 内联 SVG + 2 插件图表）', chartsInTemplate === 3, `图表元素 ${chartsInTemplate} 个`)
   await page.evaluate(() => document.querySelector('print-designer').store.switchPage(2)) // 第 3 页「血常规」
   await page.waitForTimeout(350)
-  const canvasCharts = await page.evaluate(() =>
-    [...document.querySelector('print-designer').shadowRoot.querySelectorAll('.print-image img')]
-      .filter(img => img.getAttribute('src')?.includes('preserveAspectRatio')).length)
+  const canvasCharts = await page.evaluate(() => {
+    const root = document.querySelector('print-designer').shadowRoot
+    return root.querySelectorAll('.echarts-canvas-element svg').length
+      + [...root.querySelectorAll('.print-image img')]
+        .filter(img => img.getAttribute('src')?.startsWith('data:image/svg')).length
+  })
   check('体检报告：切换页签后画布显示该检验项目的图表', canvasCharts >= 1, `画布图表 ${canvasCharts} 个`)
 
   const pv = await previewOnce()
@@ -215,7 +221,7 @@ try {
   await page.locator('.demo-batch-switch input').check()
   await page.waitForTimeout(200)
   const batched = await previewOnce()
-  check('体检报告：批量 2 份（张明远 / 陈国平）合并出纸',
+  check('体检报告：批量 2 份（某先生）合并出纸',
     batched.pageCount >= pv.pageCount * 2 && batched.text.includes('陈国平'),
     `单份 ${pv.pageCount} 页 → 批量 ${batched.pageCount} 页`)
   await page.locator('.demo-batch-switch input').uncheck()
@@ -234,8 +240,9 @@ try {
   check('数据标签示例：场景执行', false, String(e).slice(0, 200))
 }
 
-// ── 3. 旁路 API 与事件：保存导出前的设计器契约 ──
+// ── 3. 旁路 API 与事件：保存导出前的设计器契约（显式重载多页模板，独立于上一场景） ──
 try {
+  await applySample(HEALTH.name)
   const api = await page.evaluate(() => {
     const el = document.querySelector('print-designer')
     el.store?.switchPage?.(0)
@@ -254,6 +261,10 @@ try {
     api.methods && api.pages === 5 && api.before > 0 && api.after === api.before && api.jsonLen > 1000,
     `页数 ${api.pages}·元素 ${api.before}→${api.after}·JSON ${api.jsonLen} 字符`)
   const dl = page.waitForEvent('download', { timeout: 8000 }).catch(() => null)
+  // 宽视口下「导出模板」被收纳进「更多」菜单：若不可见先展开收纳组
+  const exportVisible = await page.evaluate(() => [...document.querySelectorAll('button')]
+    .some(b => b.textContent.includes('导出模板') && b.getBoundingClientRect().width > 0))
+  if (!exportVisible) await clickByText('更多')
   await clickByText('导出模板')
   const download = await dl
   check('导出模板走 save 旁路并触发下载', !!download, download ? await download.suggestedFilename() : '无下载事件')

@@ -1,91 +1,469 @@
 {
   "supplier": {
-    "name": "鑫达五金有限公司",
-    "phone": "0571-88776655",
-    "address": "杭州市萧山区经济开发区88号"
+    "name": "示例机构（虚构）",
+    "phone": "000-00000000",
+    "address": "示例地址（虚构）"
   },
   "receiver": {
-    "name": "李四",
-    "phone": "13912345678",
-    "address": "杭州市余杭区文一西路998号"
+    "name": "某先生",
+    "phone": "000-00000000",
+    "address": "示例地址（虚构）"
   },
   "order": {
-    "no": "PO20260801001-B01",
-    "date": "2026-08-01",
-    "total": 1933
+    "no": "示例订单号-0001",
+    "date": "XXXX-XX-XX",
+    "total": 0
   },
   "goods": [
     {
       "name": "碳钢螺丝 M8",
       "spec": "M14×10",
       "unit": "个",
-      "qty": 100,
-      "price": 0.5,
-      "amount": 50,
-      "remark": "A级"
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": "示例备注（虚构）"
     },
     {
       "name": "不锈钢螺母 M10",
       "spec": "M16×11",
       "unit": "套",
-      "qty": 117,
-      "price": 0.75,
-      "amount": 87.75,
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
       "remark": ""
     },
     {
       "name": "弹簧垫圈 M12",
       "spec": "M6×12",
       "unit": "盒",
-      "qty": 134,
-      "price": 1,
-      "amount": 134,
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
       "remark": ""
     },
     {
       "name": "六角螺栓 M14",
       "spec": "M5×13",
       "unit": "支",
-      "qty": 151,
-      "price": 1.25,
-      "amount": 188.75,
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
       "remark": ""
     },
     {
       "name": "内六角螺钉 M16",
       "spec": "M20×14",
       "unit": "袋",
-      "qty": 168,
-      "price": 1.5,
-      "amount": 252,
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
       "remark": ""
     },
     {
       "name": "平垫圈 M6",
       "spec": "M4×15",
       "unit": "件",
-      "qty": 185,
-      "price": 1.75,
-      "amount": 323.75,
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
       "remark": ""
     },
     {
       "name": "自攻螺钉 M5",
       "spec": "M3×16",
       "unit": "根",
-      "qty": 202,
-      "price": 2,
-      "amount": 404,
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
       "remark": ""
     },
     {
       "name": "双头螺柱 M20",
       "spec": "M8×17",
       "unit": "包",
-      "qty": 219,
-      "price": 2.25,
-      "amount": 492.75,
-      "remark": "A级"
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": "示例备注（虚构）"
+    },
+    {
+      "name": "紧定螺钉 M4",
+      "spec": "M10×18",
+      "unit": "只",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "十字盘头钉 M3",
+      "spec": "M12×19",
+      "unit": "组",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "碳钢螺丝 M8",
+      "spec": "M14×20",
+      "unit": "个",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "不锈钢螺母 M10",
+      "spec": "M16×21",
+      "unit": "套",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "弹簧垫圈 M12",
+      "spec": "M6×22",
+      "unit": "盒",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "六角螺栓 M14",
+      "spec": "M5×23",
+      "unit": "支",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "内六角螺钉 M16",
+      "spec": "M20×24",
+      "unit": "袋",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": "示例备注（虚构）"
+    },
+    {
+      "name": "平垫圈 M6",
+      "spec": "M4×25",
+      "unit": "件",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "自攻螺钉 M5",
+      "spec": "M3×26",
+      "unit": "根",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "双头螺柱 M20",
+      "spec": "M8×27",
+      "unit": "包",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "紧定螺钉 M4",
+      "spec": "M10×28",
+      "unit": "只",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "十字盘头钉 M3",
+      "spec": "M12×29",
+      "unit": "组",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "碳钢螺丝 M8",
+      "spec": "M14×30",
+      "unit": "个",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "不锈钢螺母 M10",
+      "spec": "M16×31",
+      "unit": "套",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": "示例备注（虚构）"
+    },
+    {
+      "name": "弹簧垫圈 M12",
+      "spec": "M6×32",
+      "unit": "盒",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "六角螺栓 M14",
+      "spec": "M5×33",
+      "unit": "支",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "内六角螺钉 M16",
+      "spec": "M20×34",
+      "unit": "袋",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "平垫圈 M6",
+      "spec": "M4×35",
+      "unit": "件",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "自攻螺钉 M5",
+      "spec": "M3×36",
+      "unit": "根",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "双头螺柱 M20",
+      "spec": "M8×37",
+      "unit": "包",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "紧定螺钉 M4",
+      "spec": "M10×38",
+      "unit": "只",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": "示例备注（虚构）"
+    },
+    {
+      "name": "十字盘头钉 M3",
+      "spec": "M12×39",
+      "unit": "组",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "碳钢螺丝 M8",
+      "spec": "M14×40",
+      "unit": "个",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "不锈钢螺母 M10",
+      "spec": "M16×41",
+      "unit": "套",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "弹簧垫圈 M12",
+      "spec": "M6×42",
+      "unit": "盒",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "六角螺栓 M14",
+      "spec": "M5×43",
+      "unit": "支",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "内六角螺钉 M16",
+      "spec": "M20×44",
+      "unit": "袋",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "平垫圈 M6",
+      "spec": "M4×45",
+      "unit": "件",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": "示例备注（虚构）"
+    },
+    {
+      "name": "自攻螺钉 M5",
+      "spec": "M3×46",
+      "unit": "根",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "双头螺柱 M20",
+      "spec": "M8×47",
+      "unit": "包",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "紧定螺钉 M4",
+      "spec": "M10×48",
+      "unit": "只",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "十字盘头钉 M3",
+      "spec": "M12×49",
+      "unit": "组",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "碳钢螺丝 M8",
+      "spec": "M14×10",
+      "unit": "个",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "不锈钢螺母 M10",
+      "spec": "M16×11",
+      "unit": "套",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "弹簧垫圈 M12",
+      "spec": "M6×12",
+      "unit": "盒",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": "示例备注（虚构）"
+    },
+    {
+      "name": "六角螺栓 M14",
+      "spec": "M5×13",
+      "unit": "支",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "内六角螺钉 M16",
+      "spec": "M20×14",
+      "unit": "袋",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "平垫圈 M6",
+      "spec": "M4×15",
+      "unit": "件",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "自攻螺钉 M5",
+      "spec": "M3×16",
+      "unit": "根",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "双头螺柱 M20",
+      "spec": "M8×17",
+      "unit": "包",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "紧定螺钉 M4",
+      "spec": "M10×18",
+      "unit": "只",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": ""
+    },
+    {
+      "name": "十字盘头钉 M3",
+      "spec": "M12×19",
+      "unit": "组",
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": "示例备注（虚构）"
     }
   ]
 }

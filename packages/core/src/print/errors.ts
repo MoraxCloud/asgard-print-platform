@@ -1,6 +1,7 @@
 /** core 统一失败分类；各端只做映射，不新增协议码 */
 export type PrintFailureCode =
   | 'INVALID_PAPER'
+  | 'NO_PRINTABLE_PAGE'
   | 'MEASURE_FAILED'
   | 'RENDER_TIMEOUT'
   | 'PDF_FAILED'

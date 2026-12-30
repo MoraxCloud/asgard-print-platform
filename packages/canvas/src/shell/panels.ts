@@ -11,6 +11,7 @@ import { CANVAS_VERSION } from '../version'
 import {
   BUILTIN_ELEMENT_DEFINITIONS, getElementLayerIcon, getMaterialElementDefinitions,
 } from '../core/element-definitions'
+import type { ElementDefinition } from '../core/element-definitions'
 import type { ShellCtx } from './controls'
 
 /**
@@ -92,6 +93,30 @@ const ELEMENT_LABEL_KEYS: Record<string, string> = {
   funnelChart: 'echarts.series.typeNames.funnel', gaugeChart: 'echarts.series.typeNames.gauge',
 }
 
+/** 素材台按频度排序：高频常用前置，容器/循环/复选框后置；未列入的插件与自定义素材保持注册顺序置末 */
+const MATERIAL_FREQUENCY_ORDER = [
+  'text', 'barcode', 'qrcode', 'image', 'table', 'hline', 'vline',
+  'longText', 'rect', 'oval', 'checkboxLabel', 'flowList', 'div', 'cell',
+]
+const MATERIAL_RANK = new Map(MATERIAL_FREQUENCY_ORDER.map((type, index) => [type, index]))
+
+export function orderedMaterialDefinitions(): ElementDefinition[] {
+  return getMaterialElementDefinitions()
+    .map((def, index) => ({ def, index }))
+    .sort((a, b) =>
+      (MATERIAL_RANK.get(a.def.type) ?? MATERIAL_FREQUENCY_ORDER.length)
+      - (MATERIAL_RANK.get(b.def.type) ?? MATERIAL_FREQUENCY_ORDER.length)
+      || a.index - b.index)
+    .map(entry => entry.def)
+}
+
+/** 素材译文：内置类型与插件类型都按 type 取当前实例语言，未登记时回落定义自带 label */
+export function materialLabel(ctx: ShellCtx, item: Pick<ElementDefinition, 'type' | 'label'>): string {
+  const key = ELEMENT_LABEL_KEYS[item.type]
+  const candidate = key ? tr(ctx, key) : undefined
+  return candidate && candidate !== key ? candidate : item.label
+}
+
 /** 素材台分组标题的英文映射（group 来自 core 插件描述符，中文常量） */
 // 插件元素分组标题 → 语言包 key（group 来自插件描述符，按英文 type 识别避免中文字面量）
 const MATERIAL_GROUP_BY_TYPE: Record<string, string> = {
@@ -129,11 +154,11 @@ function materialCard(ctx: ShellCtx, type: string, label: string, icon: string, 
   ])
 }
 
-/** 素材台：统一注册表（内置 + 自定义覆盖 + 插件项）按注册顺序出卡，group 出分组标题 */
+/** 素材台：统一注册表（内置 + 自定义覆盖 + 插件项）按频度顺序出卡，group 出分组标题 */
 function elementsPane(ctx: ShellCtx): unknown[] {
   const cards: unknown[] = []
   let prevGroup: string | undefined
-  for (const item of getMaterialElementDefinitions()) {
+  for (const item of orderedMaterialDefinitions()) {
     const group = (item as { group?: string }).group
     // 与 Vue 3 轨 LeftPanel 的 groupStart 同判据：首个同组项前渲染分组标题
     if (group && group !== prevGroup) {
@@ -141,12 +166,7 @@ function elementsPane(ctx: ShellCtx): unknown[] {
       cards.push(h('div', { class: 'material-group-title', text: groupKey ? tr(ctx, groupKey) : group }))
     }
     if (group) prevGroup = group
-    // 内置类型与图表插件都按 type → 语言包 key 取译文（key 映射见 ELEMENT_LABEL_KEYS）
-    // 插件语言包未注册时 t(key) 会返回 key 本身，此时回退到定义自带的 label，避免素材台显示裸 key
-    const labelKey = ELEMENT_LABEL_KEYS[item.type]
-    const candidate = labelKey ? tr(ctx, labelKey) : undefined
-    const translated = candidate && candidate !== labelKey ? candidate : undefined
-    cards.push(materialCard(ctx, item.type, item.label, item.icon, translated))
+    cards.push(materialCard(ctx, item.type, item.label, item.icon, materialLabel(ctx, item)))
   }
   return [h('div', { class: 'panel-title', text: tr(ctx, 'panels.k146') }), ...cards]
 }
@@ -234,10 +254,14 @@ export function layerTypeLabel(layer: RuntimeElement, ctx: ShellCtx): string {
   return elementTypeLabel(ctx, layer.printElementType.type)
 }
 
-/** 图层名：自定义 title 优先；否则回落到类型名。 */
+/** 图层名：自定义 title 优先；否则按类型名与稳定编号拼接。 */
 export function layerLabel(layer: RuntimeElement, ctx: ShellCtx): string {
   if (layer.options.title) return layer.options.title
-  return layerTypeLabel(layer, ctx)
+  const typeLabel = layerTypeLabel(layer, ctx)
+  const no = layer.options.layerNo
+  return typeof no === 'number' && Number.isInteger(no) && no > 0
+    ? tr(ctx, 'panels.layerNumbered', { name: typeLabel, n: no })
+    : typeLabel
 }
 
 // ─── 作用域路径标签（属性台/容器属性的面包屑文本） ───
@@ -248,8 +272,7 @@ function isContainerType(type: string): type is 'div' | 'cell' {
   return type === 'div' || type === 'cell'
 }
 function tableLabelOf(ctx: ShellCtx, table: RuntimeElement | undefined): string {
-  const title = (table?.options as unknown as Record<string, unknown> | undefined)?.title
-  return typeof title === 'string' && title.trim() ? title : tr(ctx, 'cellCanvas.k11')
+  return table ? layerLabel(table, ctx) : tr(ctx, 'cellCanvas.k11')
 }
 
 /** 作用域路径的可读标签：容器/表格/单元格面包屑，末级叶子再补元素名。 */
@@ -259,7 +282,7 @@ export function scopePathLabel(ctx: ShellCtx, path: ElementPath): string {
   const root = store.resolvePath({ rootId: path.rootId, steps: [] })?.element
   const rootType = elementTypeOf(root)
   if (isContainerType(rootType)) {
-    labels.push(tr(ctx, rootType === 'div' ? 'elementDefinitions.k569' : 'elementDefinitions.k570'))
+    labels.push(root ? layerLabel(root, ctx) : tr(ctx, rootType === 'div' ? 'elementDefinitions.k569' : 'elementDefinitions.k570'))
   }
   for (let i = 0; i < path.steps.length; i++) {
     const step = path.steps[i]!
@@ -273,7 +296,7 @@ export function scopePathLabel(ctx: ShellCtx, path: ElementPath): string {
     const el = store.resolvePath(prefix)?.element
     const type = elementTypeOf(el)
     if (isContainerType(type)) {
-      labels.push(tr(ctx, type === 'div' ? 'elementDefinitions.k569' : 'elementDefinitions.k570'))
+      labels.push(el ? layerLabel(el, ctx) : tr(ctx, type === 'div' ? 'elementDefinitions.k569' : 'elementDefinitions.k570'))
     }
   }
   const target = store.resolvePath(path)?.element

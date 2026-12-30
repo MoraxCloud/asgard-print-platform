@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// 设计器嵌套表格：真实渲染、路径选择/单元格选区、双击写回、循环多实例与列宽保持。
+// 设计器嵌套表格：真实渲染、路径选择/单元格选区、双击写回、循环单表格预览与列宽保持。
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { elementPathKey } from '@worm-print-platform/core'
 import type { ElementPath } from '@worm-print-platform/core'
@@ -289,8 +289,8 @@ describe('嵌套表格选择与单元格交互', () => {
   })
 })
 
-describe('容器循环预览下的嵌套表格多实例', () => {
-  it('dataSource 多项循环时渲染多个表格实例且各自绑定当前项数据，不报错', async () => {
+describe('容器循环预览下的嵌套表格单实例', () => {
+  it('dataSource 多项循环时只渲染当前预览组的一张表格，切换预览项后换组', async () => {
     const { root, store, el } = await mountDesigner()
     await loadAndPaint(store, templateWithDivTable({
       dataSource: '{groups}',
@@ -316,12 +316,25 @@ describe('容器循环预览下的嵌套表格多实例', () => {
     store.emit()
     await frame()
     await frame()
-    const tables = root.querySelectorAll('[data-el-id="nested-table"] table')
-    expect(tables.length).toBe(2)
+    let tables = root.querySelectorAll('[data-el-id="nested-table"] table')
+    expect(tables.length).toBe(1)
     expect(tables[0]!.textContent).toContain('A1')
-    expect(tables[1]!.textContent).toContain('B1')
+    expect(tables[0]!.textContent).not.toContain('B1')
     for (const node of root.querySelectorAll<HTMLElement>('[data-el-id="nested-table"]')) {
       expect(node.style.width).toBe('70mm')
     }
+
+    const designer = el as unknown as {
+      state: { containerPreviewIndex?: Map<string, number> }
+      repaint(): void
+    }
+    designer.state.containerPreviewIndex = new Map([['outer-div', 1]])
+    designer.repaint()
+    await frame()
+    await frame()
+    tables = root.querySelectorAll('[data-el-id="nested-table"] table')
+    expect(tables.length).toBe(1)
+    expect(tables[0]!.textContent).toContain('B1')
+    expect(tables[0]!.textContent).not.toContain('A1')
   })
 })

@@ -205,6 +205,7 @@ export const zhCN = {
   'service.printData.emptyArray': '批量打印数据必须是非空对象数组',
   'service.printData.tooMany': '批量打印最多支持 {max} 份，当前 {count} 份',
   'service.printData.itemNotObject': '批量打印数据第 {index} 项必须是对象',
+  'service.noPrintablePage': '没有可打印的页面：页面关键元素值缺失，全部页面均被隐藏',
   'service.printData.notObjectOrArray': 'printData 必须是对象或数组',
 
   // canvas shell UI 文案（由 Task 7 语义化脚本派生）

@@ -137,6 +137,7 @@ await client.print(templateJson, data, { paperSize: { width: 58000, height: 1800
 | `UNAUTHORIZED` | 客户端 | 安全开关开启后 token/Origin 校验失败 |
 | `PRINTER_NOT_FOUND` | 客户端 | 指定打印机不存在 |
 | `PRINTER_OFFLINE` | 客户端 | 打印机离线/不可用 |
+| `NO_PRINTABLE_PAGE` | 客户端 | 页面级规则/可见性导致全部页面不可输出（不触发出纸并写入失败任务记录） |
 | `BUSY` | 客户端 | 已有任务打印中（客户端串行，不排队）→ 宿主延时重试 |
 | `RENDER_TIMEOUT` | 客户端 | 模板渲染超时（默认 30s） |
 | `PRINT_FAILED` | 客户端 | 系统打印接口返回失败 |

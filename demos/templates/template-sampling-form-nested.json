@@ -28,7 +28,7 @@
         "verticalAlign": "middle",
         "width": 71.2,
         "height": 5,
-        "formatter": "武汉示例检测技术服务有限公司",
+        "formatter": "示例检测机构（虚构）",
         "textAlign": "right"
       },
       "printElementType": {
@@ -132,7 +132,7 @@
               },
               {
                 "id": "h-r1-c2",
-                "formatter": "武汉市示例生态养殖场",
+                "formatter": "示例养殖场（虚构）",
                 "align": "center"
               },
               {
@@ -142,7 +142,7 @@
               },
               {
                 "id": "h-r1-c4",
-                "formatter": "张伟",
+                "formatter": "某先生",
                 "align": "center"
               }
             ]
@@ -159,29 +159,11 @@
               },
               {
                 "id": "h-r2-c2",
-                "formatter": "",
+                "formatter": "示例地址（虚构）",
                 "align": "center",
-                "children": [
-                  {
-                    "id": "h-r2-c2-t",
-                    "type": "text",
-                    "options": {
-                      "left": 0,
-                      "top": 0,
-                      "fontFamily": "SimSun",
-                      "fontSize": 10,
-                      "verticalAlign": "middle",
-                      "width": 94.4,
-                      "height": 7.14,
-                      "formatter": "武汉市江夏区示例大道88号",
-                      "textAlign": "center"
-                    },
-                    "printElementType": {
-                      "type": "text",
-                      "title": "文本"
-                    }
-                  }
-                ]
+                "fontFamily": "SimSun",
+                "fontSize": 10,
+                "valign": "middle"
               },
               {
                 "id": "h-r2-c3",
@@ -190,7 +172,7 @@
               },
               {
                 "id": "h-r2-c4",
-                "formatter": "13800001234",
+                "formatter": "000-00000000",
                 "align": "center"
               }
             ]
@@ -867,29 +849,12 @@
               },
               {
                 "id": "cb-r1-c6",
-                "formatter": "",
+                "formatter": "{herd.groupTotal}",
                 "align": "center",
-                "children": [
-                  {
-                    "id": "cb-r1-c6-t",
-                    "type": "text",
-                    "options": {
-                      "left": 0,
-                      "top": 0,
-                      "fontFamily": "SimSun",
-                      "fontSize": 10,
-                      "verticalAlign": "middle",
-                      "width": 17.8,
-                      "height": 7.14,
-                      "formatter": "{herd.groupTotal}",
-                      "textAlign": "center"
-                    },
-                    "printElementType": {
-                      "type": "text",
-                      "title": "文本"
-                    }
-                  }
-                ]
+                "fontFamily": "SimSun",
+                "fontSize": 10,
+                "valign": "middle",
+                "textFit": "clip"
               }
             ]
           },
@@ -921,29 +886,12 @@
               },
               {
                 "id": "cb-r2-c6",
-                "formatter": "",
+                "formatter": "{herd.transferTotal}",
                 "align": "center",
-                "children": [
-                  {
-                    "id": "cb-r2-c6-t",
-                    "type": "text",
-                    "options": {
-                      "left": 0,
-                      "top": 0,
-                      "fontFamily": "SimSun",
-                      "fontSize": 10,
-                      "verticalAlign": "middle",
-                      "width": 17.8,
-                      "height": 7.14,
-                      "formatter": "{herd.transferTotal}",
-                      "textAlign": "center"
-                    },
-                    "printElementType": {
-                      "type": "text",
-                      "title": "文本"
-                    }
-                  }
-                ]
+                "fontFamily": "SimSun",
+                "fontSize": 10,
+                "valign": "middle",
+                "textFit": "clip"
               }
             ]
           },
@@ -975,29 +923,12 @@
               },
               {
                 "id": "cb-r3-c6",
-                "formatter": "",
+                "formatter": "{herd.sampleTotal}",
                 "align": "center",
-                "children": [
-                  {
-                    "id": "cb-r3-c6-t",
-                    "type": "text",
-                    "options": {
-                      "left": 0,
-                      "top": 0,
-                      "fontFamily": "SimSun",
-                      "fontSize": 10,
-                      "verticalAlign": "middle",
-                      "width": 17.8,
-                      "height": 7.14,
-                      "formatter": "{herd.sampleTotal}",
-                      "textAlign": "center"
-                    },
-                    "printElementType": {
-                      "type": "text",
-                      "title": "文本"
-                    }
-                  }
-                ]
+                "fontFamily": "SimSun",
+                "fontSize": 10,
+                "valign": "middle",
+                "textFit": "clip"
               }
             ]
           }
@@ -1862,30 +1793,12 @@
               },
               {
                 "id": "f-r2-c2",
-                "formatter": "",
+                "formatter": "{clinical}",
                 "colspan": 5,
                 "align": "left",
-                "children": [
-                  {
-                    "id": "f-r2-t",
-                    "type": "text",
-                    "options": {
-                      "left": 0,
-                      "top": 0,
-                      "fontFamily": "SimSun",
-                      "fontSize": 10,
-                      "verticalAlign": "middle",
-                      "width": 158.3,
-                      "height": 7.14,
-                      "formatter": "{clinical}",
-                      "align": "left"
-                    },
-                    "printElementType": {
-                      "type": "text",
-                      "title": "文本"
-                    }
-                  }
-                ]
+                "fontFamily": "SimSun",
+                "fontSize": 10,
+                "valign": "middle"
               },
               {
                 "id": "f-r2-c3",
@@ -1917,29 +1830,11 @@
               },
               {
                 "id": "f-r3-c2",
-                "formatter": "",
+                "formatter": "{sampling.unit}",
                 "align": "center",
-                "children": [
-                  {
-                    "id": "f-r3-unit",
-                    "type": "text",
-                    "options": {
-                      "left": 0,
-                      "top": 0,
-                      "fontFamily": "SimSun",
-                      "fontSize": 8,
-                      "verticalAlign": "middle",
-                      "width": 51,
-                      "height": 6.34,
-                      "formatter": "{sampling.unit}",
-                      "textAlign": "center"
-                    },
-                    "printElementType": {
-                      "type": "text",
-                      "title": "文本"
-                    }
-                  }
-                ]
+                "fontFamily": "SimSun",
+                "fontSize": 8,
+                "valign": "middle"
               },
               {
                 "id": "f-r3-c3",
@@ -1948,29 +1843,11 @@
               },
               {
                 "id": "f-r3-c4",
-                "formatter": "",
+                "formatter": "{sampling.person}",
                 "align": "center",
-                "children": [
-                  {
-                    "id": "f-r3-person",
-                    "type": "text",
-                    "options": {
-                      "left": 0,
-                      "top": 0,
-                      "fontFamily": "SimSun",
-                      "fontSize": 10,
-                      "verticalAlign": "middle",
-                      "width": 24.6,
-                      "height": 6.34,
-                      "formatter": "{sampling.person}",
-                      "textAlign": "center"
-                    },
-                    "printElementType": {
-                      "type": "text",
-                      "title": "文本"
-                    }
-                  }
-                ]
+                "fontFamily": "SimSun",
+                "fontSize": 10,
+                "valign": "middle"
               },
               {
                 "id": "f-r3-c5",
@@ -1979,29 +1856,11 @@
               },
               {
                 "id": "f-r3-c6",
-                "formatter": "",
+                "formatter": "{sampling.date}",
                 "align": "center",
-                "children": [
-                  {
-                    "id": "f-r3-date",
-                    "type": "text",
-                    "options": {
-                      "left": 0,
-                      "top": 0,
-                      "fontFamily": "SimSun",
-                      "fontSize": 10,
-                      "verticalAlign": "middle",
-                      "width": 25,
-                      "height": 6.34,
-                      "formatter": "{sampling.date}",
-                      "textAlign": "center"
-                    },
-                    "printElementType": {
-                      "type": "text",
-                      "title": "文本"
-                    }
-                  }
-                ]
+                "fontFamily": "SimSun",
+                "fontSize": 10,
+                "valign": "middle"
               }
             ]
           },
@@ -2017,65 +1876,12 @@
               },
               {
                 "id": "f-r4-c2",
-                "formatter": "",
+                "formatter": "1、采样单位（采样人）负责采集样品的真实有效性。\n2、家禽需填写采样栏、圈或笼舍号。\n3、家畜需填写耳标号。",
                 "colspan": 5,
                 "align": "left",
-                "children": [
-                  {
-                    "id": "f-r4-note1",
-                    "type": "text",
-                    "options": {
-                      "left": 0.8,
-                      "top": 0.8,
-                      "fontFamily": "SimSun",
-                      "fontSize": 9,
-                      "verticalAlign": "middle",
-                      "width": 156,
-                      "height": 5.2,
-                      "formatter": "1、采样单位（采样人）负责采集样品的真实有效性。"
-                    },
-                    "printElementType": {
-                      "type": "text",
-                      "title": "文本"
-                    }
-                  },
-                  {
-                    "id": "f-r4-note2",
-                    "type": "text",
-                    "options": {
-                      "left": 0.8,
-                      "top": 6.5,
-                      "fontFamily": "SimSun",
-                      "fontSize": 9,
-                      "verticalAlign": "middle",
-                      "width": 156,
-                      "height": 5.2,
-                      "formatter": "2、家禽需填写采样栏、圈或笼舍号。"
-                    },
-                    "printElementType": {
-                      "type": "text",
-                      "title": "文本"
-                    }
-                  },
-                  {
-                    "id": "f-r4-note3",
-                    "type": "text",
-                    "options": {
-                      "left": 0.8,
-                      "top": 12.200000000000001,
-                      "fontFamily": "SimSun",
-                      "fontSize": 9,
-                      "verticalAlign": "middle",
-                      "width": 156,
-                      "height": 5.2,
-                      "formatter": "3、家畜需填写耳标号。"
-                    },
-                    "printElementType": {
-                      "type": "text",
-                      "title": "文本"
-                    }
-                  }
-                ]
+                "fontFamily": "SimSun",
+                "fontSize": 9,
+                "valign": "top"
               },
               {
                 "id": "f-r4-c3",
@@ -2103,44 +1909,22 @@
       }
     },
     {
-      "id": "table-no-layout",
-      "type": "cell",
+      "id": "table-no",
+      "type": "text",
       "options": {
         "left": 15.86,
         "top": 281.9,
+        "fontFamily": "SimSun",
+        "fontSize": 10,
+        "verticalAlign": "middle",
         "width": 176.01,
         "height": 4,
-        "childLayout": "absolute",
-        "direction": "row",
-        "gapX": 0.5,
-        "gapY": 0.5,
-        "padding": 0,
-        "autoWidth": false,
-        "children": [
-          {
-            "id": "table-no",
-            "type": "text",
-            "options": {
-              "left": 0,
-              "top": 0,
-              "fontFamily": "SimSun",
-              "fontSize": 10,
-              "verticalAlign": "middle",
-              "width": 176.01,
-              "height": 4,
-              "formatter": "表号：ZYMK-D1046",
-              "textAlign": "right"
-            },
-            "printElementType": {
-              "type": "text",
-              "title": "文本"
-            }
-          }
-        ]
+        "formatter": "表号：ZYMK-D1046",
+        "textAlign": "right"
       },
       "printElementType": {
-        "type": "cell",
-        "title": "区块"
+        "type": "text",
+        "title": "文本"
       }
     }
   ],

@@ -155,6 +155,18 @@ describe('classifyRenderError', () => {
     expect((caught as Error).message).toContain('未完成')
   })
 
+  it('NO_PRINTABLE_PAGE 原样透传为 bridge 的 NO_PRINTABLE_PAGE', async () => {
+    const { classifyRenderError } = await import('./template-renderer.js')
+    let caught: unknown
+    try {
+      classifyRenderError(withCode('NO_PRINTABLE_PAGE'))
+    } catch (e) {
+      caught = e
+    }
+    expect(codeOf(caught)).toBe('NO_PRINTABLE_PAGE')
+    expect((caught as Error).message).toContain('NO_PRINTABLE_PAGE')
+  })
+
   it('非超时错误码保持 RENDER_FAILED', async () => {
     const { classifyRenderError } = await import('./template-renderer.js')
     let caught: unknown

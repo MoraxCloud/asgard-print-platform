@@ -120,6 +120,47 @@ describe('表格单元格作用域真实入口', () => {
     expect(root.querySelector(`.scope-stage [data-element-path-key="${elementPathKey(nestedPath)}"]`)).toBeNull()
   })
 
+  it('整页单击单元格内嵌套子元素：直接选中所属单元格而非整表根', async () => {
+    const { root, el, store, cellPath, table, nested } = await mountCellFixture()
+    const node = root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${nested.id}"]`)!
+    mouseDownOn(node, 600)
+    await settle()
+
+    expect(internals(el).drillPath).toBeNull()
+    expect(root.querySelector('.scope-stage')).toBeNull()
+    expect(elementPathKey(store.nestedSelection!)).toBe(elementPathKey(cellPath))
+    expect(store.selectedTableCell).toEqual({ tableId: table.id, row: 0, column: 0 })
+    expect(store.tableSelection).toEqual({ elementId: table.id, r1: 0, c1: 0, r2: 0, c2: 0 })
+    expect([...store.selectedIds]).toEqual([table.id])
+    const tds = root.querySelectorAll<HTMLElement>(`.canvas-area [data-el-id="${table.id}"] td`)
+    expect(tds[0]!.classList.contains('cell-selected')).toBe(true)
+    expect(root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${table.id}"]`)!.classList.contains('selected')).toBe(false)
+  })
+
+  it('整页选中带布局容器的单元格后，单击同表普通单元格可直接切换选区', async () => {
+    const { root, el, store, cellPath, table, nested } = await mountCellFixture()
+    mouseDownOn(root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${nested.id}"]`)!, 600)
+    await settle()
+    expect(elementPathKey(store.nestedSelection!)).toBe(elementPathKey(cellPath))
+
+    // 同一格空白处：保持只选中当前格，不冲掉 cell-only 选区
+    mouseDownOn(root.querySelectorAll<HTMLElement>(`.canvas-area [data-el-id="${table.id}"] td`)[0]!, 700)
+    await settle()
+    expect(elementPathKey(store.nestedSelection!)).toBe(elementPathKey(cellPath))
+    expect(root.querySelector<HTMLElement>(`.canvas-area [data-el-id="${table.id}"]`)!.classList.contains('selected')).toBe(false)
+
+    // 同表普通单元格：首击即切换选区，不触发表达式弹窗
+    mouseDownOn(root.querySelectorAll<HTMLElement>(`.canvas-area [data-el-id="${table.id}"] td`)[1]!, 800)
+    await settle()
+    expect(internals(el).drillPath).toBeNull()
+    expect(store.nestedSelection).toBeNull()
+    expect(store.tableSelection).toEqual({ elementId: table.id, r1: 0, c1: 1, r2: 0, c2: 1 })
+    expect(root.querySelector('.pd-dialog-overlay')).toBeNull()
+    const tds = root.querySelectorAll<HTMLElement>(`.canvas-area [data-el-id="${table.id}"] td`)
+    expect(tds[0]!.classList.contains('cell-selected')).toBe(false)
+    expect(tds[1]!.classList.contains('cell-selected')).toBe(true)
+  })
+
   it('选中含嵌套子元素的单元格后，属性台按钮可进入作用域', async () => {
     const { root, el, store, cellPath } = await mountCellFixture()
     store.setNestedSelection(cellPath)

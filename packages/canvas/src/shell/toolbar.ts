@@ -3,9 +3,14 @@
 //  .tb-spacer / .tb-menu / .tb-menu-label / .tb-menu-grid / .tb-menu-row / .btn-primary|secondary）。
 import { tr } from './controls.js'
 import { h } from '../core/h'
+import { iconSvg } from '../core/icons'
 import { dropdown, tbIconBtn } from './controls'
+import { materialLabel, orderedMaterialDefinitions } from './panels'
 import { renderMoreGroup } from './toolbar-overflow'
 import type { ShellCtx } from './controls'
+
+/** 下拉中的「常用元素」段取频度排序前 6 项；其余内置与插件素材归「更多与插件」 */
+const FREQUENT_MATERIAL_COUNT = 6
 
 export function renderToolbar(ctx: ShellCtx, formatSection: unknown) {
   const s = ctx.store
@@ -64,6 +69,38 @@ export function renderToolbar(ctx: ShellCtx, formatSection: unknown) {
     }, [h('span', { class: 'dot' }), label])
   }
 
+  /** 元素插入主入口：复用素材注册表（内置 + 插件同权），与左栏素材台并存 */
+  const materials = orderedMaterialDefinitions()
+  const insertItem = (item: typeof materials[number]) => {
+    const label = materialLabel(ctx, item)
+    return h('button', {
+      type: 'button',
+      class: 'tb-btn tb-menu-row',
+      draggable: true,
+      dataset: { test: `insert-${item.type}`, tip: label },
+      onDragstart: (ev: Event) => {
+        const dt = (ev as DragEvent).dataTransfer
+        dt?.setData('elementType', item.type)
+        if (dt) dt.effectAllowed = 'all'
+      },
+      onClick: () => {
+        ctx.state.openDd = null
+        ctx.fire('material-activate', { type: item.type })
+      },
+    }, [
+      h('span', { class: 'insert-icon', html: iconSvg(item.icon, 14) || iconSvg('Shapes', 14) }),
+      h('span', { text: label }),
+    ])
+  }
+  const insertPanel = [
+    h('div', { class: 'tb-menu', dataset: { test: 'insert-panel' } }, [
+      h('div', { class: 'tb-menu-label', text: tr(ctx, 'toolbar.insertFrequent') }),
+      h('div', { class: 'tb-menu-rows' }, materials.slice(0, FREQUENT_MATERIAL_COUNT).map(insertItem)),
+      h('div', { class: 'tb-menu-label', text: tr(ctx, 'toolbar.insertMore') }),
+      h('div', { class: 'tb-menu-rows' }, materials.slice(FREQUENT_MATERIAL_COUNT).map(insertItem)),
+    ]),
+  ]
+
   return h('div', { class: 'designer-toolbar' }, [
     h('div', { class: 'tb-group tb-brand' }, [
       h('span', {
@@ -79,6 +116,12 @@ export function renderToolbar(ctx: ShellCtx, formatSection: unknown) {
     h('div', { class: 'tb-group' }, [
       tbIconBtn(ctx, 'Undo2', 'undo', { tip: tr(ctx, 'toolbar.k517'), disabled: !s.canUndo }),
       tbIconBtn(ctx, 'Redo2', 'redo', { tip: tr(ctx, 'toolbar.k518'), disabled: !s.canRedo }),
+    ]),
+    h('div', { class: 'tb-ou tb-group', dataset: { unit: 'insert' } }, [
+      dropdown(ctx, 'insert', {
+        icon: 'Shapes', text: tr(ctx, 'toolbar.insertLabel'),
+        tip: tr(ctx, 'toolbar.insertTip'), testId: 'insert-dd',
+      }, insertPanel),
     ]),
     formatSection,
     h('div', { class: 'tb-ou tb-group', dataset: { unit: 'arrange-view' } }, [
@@ -106,6 +149,23 @@ export function renderToolbar(ctx: ShellCtx, formatSection: unknown) {
         disabled: clipboardDisabled, danger: true, test: 'delete',
       }),
     ]),
+    (() => {
+      const showImport = ctx.showImportTemplate !== false
+      const showExport = ctx.showExportTemplate !== false
+      if (!showImport && !showExport) return ''
+      return h('div', { class: 'tb-ou tb-group', dataset: { unit: 'template-io' } }, [
+        showImport ? h('button', {
+          type: 'button', class: 'btn-secondary',
+          dataset: { test: 'import-template', tip: tr(ctx, 'toolbar.importTemplateTip') },
+          text: tr(ctx, 'toolbar.importTemplate'), onClick: () => ctx.fire('import-template'),
+        }) : '',
+        showExport ? h('button', {
+          type: 'button', class: 'btn-secondary',
+          dataset: { test: 'export-template', tip: tr(ctx, 'toolbar.exportTemplateTip') },
+          text: tr(ctx, 'toolbar.exportTemplate'), onClick: () => ctx.fire('export-template'),
+        }) : '',
+      ].filter(Boolean))
+    })(),
     renderMoreGroup(ctx),
     h('div', { class: 'tb-spacer' }),
     ctx.showHelp ? h('div', { class: 'tb-group' }, [

@@ -261,3 +261,32 @@ describe('元素四向外边距契约', () => {
     expect(r.issues.some(i => i.level === 'error' && i.path === 'elements[0].options.marginTop')).toBe(true)
   })
 })
+
+describe('dataSourceVersion=2 数据源表达式严格口径', () => {
+  const div = (dataSource: string) => ({
+    id: 'd1', type: 'div',
+    options: { left: 0, top: 0, width: 80, height: 20, dataSource, children: [] },
+    printElementType: { type: 'div' },
+  })
+
+  it('历史模板裸 key 不报 error，新规模板裸 key 报 error', () => {
+    expect(validateTemplateJson({ ...base, elements: [div('groups')] }).ok).toBe(true)
+    const r = validateTemplateJson({ ...base, dataSourceVersion: 2, elements: [div('groups')] })
+    expect(r.ok).toBe(false)
+    expect(r.issues.some(i => i.level === 'error' && i.path === 'elements[0].options.dataSource')).toBe(true)
+  })
+
+  it('新规模板表达式数据源通过校验，流式列表缺 dataSource 报错', () => {
+    expect(validateTemplateJson({ ...base, dataSourceVersion: 2, elements: [div('{groups[0].lines}')] }).ok).toBe(true)
+    const flow = {
+      id: 'fl', type: 'flowList',
+      options: { left: 0, top: 0, width: 80, height: 20, formatter: '{name}' },
+      printElementType: { type: 'flowList' },
+    }
+    expect(validateTemplateJson({ ...base, dataSourceVersion: 2, elements: [flow] }).ok).toBe(false)
+    expect(validateTemplateJson({
+      ...base, dataSourceVersion: 2,
+      elements: [{ ...flow, options: { ...flow.options, dataSource: '{groups[0].lines}' } }],
+    }).ok).toBe(true)
+  })
+})

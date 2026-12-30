@@ -1,14 +1,164 @@
 {
   "samples": [
-    { "earTag": "E1001", "sampleNo": "S001" },
-    { "earTag": "E1002", "sampleNo": "S002" },
-    { "earTag": "E1003", "sampleNo": "S003" },
-    { "earTag": "E1004", "sampleNo": "S004" },
-    { "earTag": "E1005", "sampleNo": "S005" },
-    { "earTag": "E1006", "sampleNo": "S006" },
-    { "earTag": "E1007", "sampleNo": "S007" },
-    { "earTag": "E1008", "sampleNo": "S008" },
-    { "earTag": "E1009", "sampleNo": "S009" },
-    { "earTag": "E1010", "sampleNo": "S010" }
+    {
+      "earTag": "E001",
+      "sampleNo": "S001"
+    },
+    {
+      "earTag": "E002",
+      "sampleNo": "S002"
+    },
+    {
+      "earTag": "E003",
+      "sampleNo": "S003"
+    },
+    {
+      "earTag": "E004",
+      "sampleNo": "S004"
+    },
+    {
+      "earTag": "E005",
+      "sampleNo": "S005"
+    },
+    {
+      "earTag": "E006",
+      "sampleNo": "S006"
+    },
+    {
+      "earTag": "E007",
+      "sampleNo": "S007"
+    },
+    {
+      "earTag": "E008",
+      "sampleNo": "S008"
+    },
+    {
+      "earTag": "E009",
+      "sampleNo": "S009"
+    },
+    {
+      "earTag": "E010",
+      "sampleNo": "S010"
+    },
+    {
+      "earTag": "E011",
+      "sampleNo": "S011"
+    },
+    {
+      "earTag": "E012",
+      "sampleNo": "S012"
+    },
+    {
+      "earTag": "E013",
+      "sampleNo": "S013"
+    },
+    {
+      "earTag": "E014",
+      "sampleNo": "S014"
+    },
+    {
+      "earTag": "E015",
+      "sampleNo": "S015"
+    },
+    {
+      "earTag": "E016",
+      "sampleNo": "S016"
+    },
+    {
+      "earTag": "E017",
+      "sampleNo": "S017"
+    },
+    {
+      "earTag": "E018",
+      "sampleNo": "S018"
+    },
+    {
+      "earTag": "E019",
+      "sampleNo": "S019"
+    },
+    {
+      "earTag": "E020",
+      "sampleNo": "S020"
+    },
+    {
+      "earTag": "E021",
+      "sampleNo": "S021"
+    },
+    {
+      "earTag": "E022",
+      "sampleNo": "S022"
+    },
+    {
+      "earTag": "E023",
+      "sampleNo": "S023"
+    },
+    {
+      "earTag": "E024",
+      "sampleNo": "S024"
+    },
+    {
+      "earTag": "E025",
+      "sampleNo": "S025"
+    },
+    {
+      "earTag": "E026",
+      "sampleNo": "S026"
+    },
+    {
+      "earTag": "E027",
+      "sampleNo": "S027"
+    },
+    {
+      "earTag": "E028",
+      "sampleNo": "S028"
+    },
+    {
+      "earTag": "E029",
+      "sampleNo": "S029"
+    },
+    {
+      "earTag": "E030",
+      "sampleNo": "S030"
+    },
+    {
+      "earTag": "E031",
+      "sampleNo": "S031"
+    },
+    {
+      "earTag": "E032",
+      "sampleNo": "S032"
+    },
+    {
+      "earTag": "E033",
+      "sampleNo": "S033"
+    },
+    {
+      "earTag": "E034",
+      "sampleNo": "S034"
+    },
+    {
+      "earTag": "E035",
+      "sampleNo": "S035"
+    },
+    {
+      "earTag": "E036",
+      "sampleNo": "S036"
+    },
+    {
+      "earTag": "E037",
+      "sampleNo": "S037"
+    },
+    {
+      "earTag": "E038",
+      "sampleNo": "S038"
+    },
+    {
+      "earTag": "E039",
+      "sampleNo": "S039"
+    },
+    {
+      "earTag": "E040",
+      "sampleNo": "S040"
+    }
   ]
 }

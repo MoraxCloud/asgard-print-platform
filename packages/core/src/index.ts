@@ -87,6 +87,10 @@ export {
 } from './render/data-source.js'
 export type { DataSourceKind, DataSourceTarget, DataSourceResolution, TableRowContextTable } from './render/data-source.js'
 export {
+  compilePath, isPurePath, readCompiledPath, readPathWithFallback, patchCompiledPath,
+} from './render/path.js'
+export type { PathSegment, CompiledPath, PathReadResult } from './render/path.js'
+export {
   DYNAMIC_OPTION_KEYS,
   isDynamicOptionKey,
   isValidDynamicTargetKey,

@@ -212,6 +212,8 @@ export const PROPERTY_REGISTRY: PropertyGroupDef[] = [
       { key: 'ct-table-source', keywords: ['数据源', '列表字段'] },
       { key: 'ct-table-font', keywords: ['默认字号', '默认颜色', '默认内边距'] },
       { key: 'ct-table-cols', keywords: ['列宽', '表格列'] },
+      { key: 'ct-table-insert-row', keywords: ['插入行', '增加行', '添加行', '首行', 'insert row'] },
+      { key: 'ct-table-insert-col', keywords: ['插入列', '增加列', '添加列', '首列', 'insert column'] },
     ],
   },
   {
@@ -249,8 +251,6 @@ export const PROPERTY_REGISTRY: PropertyGroupDef[] = [
       { key: 'ad-fixed', keywords: ['每页重复', 'repeat'] },
       { key: 'ad-fixed-position', keywords: ['固定', '每页固定', 'fixed'] },
       { key: 'ad-z-index', keywords: ['层级', 'zindex'] },
-      { key: 'ad-logic', keywords: ['逻辑引擎', '条件规则', '场景', '显隐', 'logic', 'rules', 'condition'] },
-      { key: 'ad-bindings', keywords: ['逻辑引擎', '动态绑定', '表达式', 'dynamic', 'json', 'fx'] },
       { key: 'ad-print-on', keywords: ['首页', '末页', '奇偶页', 'printOn'] },
       { key: 'ad-delete', keywords: ['删除'] },
     ],

@@ -8,7 +8,7 @@ import SampleThumb from '../SampleThumb'
 
 const SAMPLE_LIBRARY = [...SAMPLES, ...CHART_SAMPLES]
 const sampleMatcher = createSampleMatcher(SAMPLE_LIBRARY)
-const GROUPS = ['全部', '单据', '标签', '小票', '图表', '字体']
+const GROUPS = ['全部', '单据', '标签', '小票', '图表', '测试']
 const countOf = group => (group === '全部' ? SAMPLE_LIBRARY.length : SAMPLE_LIBRARY.filter(s => s.group === group).length)
 
 export default function TemplateGalleryDialog({ visible, currentSample, onClose, onApply }) {

@@ -15,8 +15,8 @@ import type { DesignerStore } from '../core/store'
 export interface ShellState {
   leftTab: 'elements' | 'fields' | 'layers'
   leftCollapsed: boolean
-  /** 属性台页签：有插件 UI 时 'custom' 为「自定义属性」 */
-  propTab: 'element' | 'page' | 'custom'
+  /** 属性台页签：有插件 UI 时 'custom' 为「自定义属性」，'rules' 为「规则引擎」 */
+  propTab: 'element' | 'rules' | 'page' | 'custom'
   propCollapsed: boolean
   /** 打开的下拉面板 id（同一时刻只允许一个） */
   openDd: string | null
@@ -42,18 +42,47 @@ export interface ShellState {
   renameText?: string
   /** 属性台搜索关键字（门控分组与字段，对应 Vue 3 轨 PropertyPanel 的 searchText） */
   propSearch?: string
+  /** C 档「覆盖默认」开关态（按选中集隔离，仅 UI 状态、不写模板） */
+  propOverrides?: { readonly scope: string; readonly keys: Set<string> }
+  /** B 档内容内边距行内折叠态（按选中集隔离，仅 UI 状态、不写模板） */
+  contentPaddingFold?: { readonly scope: string; readonly open: boolean }
   /** 展开中的字体下拉：整体重绘模型下必须外置，否则 repaint() 会让候选列表闪断 */
   fontOpen?: { id: string; query: string; highlighted: number } | null
-  /** 当前展开的 fx 表达式快捷绑定属性键（外置到 ShellState 避免 repaint 丢失展开态） */
-  openFxKey?: string | null
   /** 仅在新增或移动规则后的下一次绘制定位卡片。 */
-  revealRule?: { scope: string; index: number }
+  revealRule?: { scope: string; index: number; groupKey?: string; targetKey?: string }
+  /** 规则面板中当前选中的规则；groupKey/targetKey 用于与画布选区双向同步 */
+  selectedRule?: RuleSelection | null
+  /** 用户对规则元素分组展开/折叠的显式覆盖；未记录的分组按「画布选中即展开」处理 */
+  ruleGroupToggles?: Map<string, boolean>
+  /** 画布选区变化后的下一次绘制滚动到对应规则分组 */
+  revealRuleGroup?: string | null
+  /** 页面规则「关键元素」草稿：按 pageIndex 初始化，点击写入才落模板 rules */
+  pageKeyElements?: PageKeyElementsDraft | null
   /** 容器循环预览下标（元素 id → 记录下标）；缺省 0，属性台与画布共用 */
   containerPreviewIndex?: Map<string, number>
   /** 作用域编辑态的短暂操作提示（约 2s 自动清除） */
   scopeNotice?: string | null
   /** 提示条内联动作（如非首次添加内容后的「编辑内容」） */
   scopeNoticeAction?: ScopeNoticeAction | null
+}
+
+/** 页面规则「关键元素」草稿（仅 UI 状态，不落模板数据）。 */
+export interface PageKeyElementsDraft {
+  pageIndex: number
+  fields: string[]
+  mode: 'all-missing' | 'any-missing'
+}
+
+/** 规则页签中被选中的规则定位信息（仅 UI 状态，不落模板数据）。 */
+export interface RuleSelection {
+  /** 元素分组 key（elementPathKey） */
+  groupKey: string
+  /** 分组内目标 key：元素自身为 'element'，表格行/单元格为 'row:i' / 'cell:r:c' */
+  targetKey: string
+  /** 规则在目标规则数组中的下标 */
+  index: number
+  /** 规则 id（用于重排后保持选中，缺失时按下标回退） */
+  ruleId?: string
 }
 
 /** 作用域提示条的内联动作按钮。 */
@@ -76,9 +105,11 @@ export interface ShellCtx {
   fire: (action: string, arg?: unknown) => void
   /** 宿主能力开关 */
   showHelp: boolean
-  /** 工具栏「预览 / 保存」按钮显隐：缺省显示，显式 false 才隐藏（与布尔 attribute 的 'false' 判定同口径） */
+  /** 工具栏「预览 / 保存 / 模板导入导出」按钮显隐：缺省显示，显式 false 才隐藏（与布尔 attribute 的 'false' 判定同口径） */
   showPreview?: boolean
   showSave?: boolean
+  showImportTemplate?: boolean
+  showExportTemplate?: boolean
   isEdit: boolean
   /** 当前实例 locale 的翻译函数；由 print-designer 注入，缺省用全局 t */
   t?: import('@worm-print-platform/core/i18n').Translate

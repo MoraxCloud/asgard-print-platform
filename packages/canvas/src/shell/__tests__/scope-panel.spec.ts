@@ -113,10 +113,15 @@ describe('属性台作用域', () => {
     expect(pane.querySelector('[data-scope-overview-up]')).toBeNull()
     expect(pane.querySelector('[data-scope-overview-exit]')).toBeNull()
     expect(pane.querySelector('[data-scope-overview-reset]')).toBeNull()
-    // 页面页签隐藏
+    // 页面页签隐藏，元素与规则保留
     const tabs = [...host.querySelectorAll('.pd-tab')].map(n => n.textContent)
-    expect(tabs).toContain('元素属性')
-    expect(tabs).not.toContain('页面属性')
+    expect(tabs).toEqual(['元素', '规则'])
+    expect(tabs).not.toContain('页面')
+    const rulesPane = host.querySelector<HTMLElement>('[data-pane="prop:rules"]')!
+    // 规则按当前作用域下全部元素分组展示，默认全部折叠，无展开态可写控件
+    expect(rulesPane.querySelectorAll('.rule-group')).toHaveLength(3)
+    expect(rulesPane.querySelector('.rule-group.is-open')).toBeNull()
+    expect(rulesPane.querySelector('.pd-rule-add')).toBeNull()
   })
 
   it('当前作用域是布局容器时，属性台直接提供排布方向、列数与间距调整', () => {
@@ -317,8 +322,11 @@ describe('属性台作用域', () => {
     expect(store.resolvePath(innerPath)!.element.options.height).toBe(9)
   })
 
-  it('舞台直接子节点为表格时隐藏行/列/单元格/表格设置/分页等结构分组', () => {
+  it('舞台直接子节点为表格时隐藏行/列/单元格/分页等结构分组，保留列表数据源设置', () => {
     const store = new DesignerStore()
+    store.fields = [
+      { id: 'f1', fieldKey: 'groups.lines', fieldLabel: '药品行', fieldType: 'list', sortOrder: 1 },
+    ]
     const table = store.addElement('table' as ElementType, {
       left: 10, top: 10,
       tableColWidths: [40],
@@ -332,8 +340,19 @@ describe('属性台作用域', () => {
     const scope: ElementPath = { rootId: 'root', steps: [] }
     const tablePath: ElementPath = { rootId: 'root', steps: [{ relation: 'children', id: table.id }] }
     store.setNestedSelection(tablePath)
-    const host = paint(ctxOf(store, scope, scope))
-    expect(groupByTitle(host, '表格设置')).toBeNull()
+    const fired: Array<{ type: string; detail: unknown }> = []
+    const host = paint(ctxOf(store, scope, scope, fired))
+    const settings = groupByTitle(host, '表格设置')
+    expect(settings).not.toBeNull()
+    const input = settings!.querySelector<HTMLInputElement>('[data-focus-key="table:options.dataSource"]')!
+    expect(input).not.toBeNull()
+    const picker = settings!.querySelector<HTMLButtonElement>('.pd-expression-picker button')!
+    picker.click()
+    expect(fired.some(e => e.type === 'open-expression'
+      && (e.detail as { targetPath?: string })?.targetPath === 'options.dataSource')).toBe(true)
+    input.value = '{groups.lines}'
+    input.dispatchEvent(new Event('change'))
+    expect(store.resolvePath(tablePath)!.element.options.dataSource).toBe('{groups.lines}')
     expect(groupByTitle(host, '行属性')).toBeNull()
     expect(groupByTitle(host, '分页')).toBeNull()
     // 表格自身仍可编辑位置尺寸

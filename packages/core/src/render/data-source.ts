@@ -5,6 +5,8 @@
 // - 循环项上下文：合并父数据与当前项，并对纯路径做不可变深补丁。
 import { getByPath } from '../utils.js'
 import { safeEval } from './expression-eval.js'
+import { compilePath, patchCompiledPath, readCompiledPath } from './path.js'
+import type { PathSegment } from './path.js'
 
 export type DataSourceKind = 'empty' | 'pure-path' | 'legacy-key' | 'expression'
 
@@ -13,8 +15,8 @@ export interface DataSourceTarget {
   kind: DataSourceKind
   /** 规范化纯路径（无花括号）；legacy-key 也保留 trim 后原值 */
   path?: string
-  /** 路径段；仅合法纯路径或含点裸 key 具备 */
-  segments?: string[]
+  /** 编译后的路径段；仅合法纯路径具备 */
+  segments?: PathSegment[]
   /** 复杂表达式正文（已去花括号） */
   expression?: string
 }
@@ -26,13 +28,9 @@ export interface DataSourceResolution {
   via?: 'flat' | 'path' | 'evaluated'
 }
 
-const IDENT_SEGMENT = /^[A-Za-z_$一-鿿][A-Za-z0-9_$一-鿿]*$/
-
-/** 合法纯路径：标识符段以点连接（与词法标识符规则一致，含中文与 $）。 */
+/** 合法纯路径：标识符段以点连接，支持 [n] 数值下标（含中文与 $）。 */
 export function isPureDataSourcePath(value: string): boolean {
-  const trimmed = value.trim()
-  if (!trimmed) return false
-  return trimmed.split('.').every(seg => IDENT_SEGMENT.test(seg))
+  return compilePath(value).pure
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -47,23 +45,27 @@ export function parseDataSource(raw: unknown): DataSourceTarget {
   if (trimmed.length >= 2 && trimmed.startsWith('{') && trimmed.endsWith('}')) {
     const inner = trimmed.slice(1, -1).trim()
     if (!inner) return { raw: trimmed, kind: 'empty' }
-    if (isPureDataSourcePath(inner)) {
-      return { raw: trimmed, kind: 'pure-path', path: inner, segments: inner.split('.') }
+    const compiled = compilePath(inner)
+    if (compiled.pure) {
+      return { raw: trimmed, kind: 'pure-path', path: compiled.canonical, segments: compiled.segments }
     }
     return { raw: trimmed, kind: 'expression', expression: inner }
   }
-  if (isPureDataSourcePath(trimmed)) {
-    return { raw: trimmed, kind: 'legacy-key', path: trimmed, segments: trimmed.split('.') }
+  const compiled = compilePath(trimmed)
+  if (compiled.pure) {
+    return { raw: trimmed, kind: 'legacy-key', path: compiled.canonical, segments: compiled.segments }
   }
   return { raw: trimmed, kind: 'legacy-key', path: trimmed }
 }
 
-function resolvePurePath(scope: Record<string, unknown>, path: string): { value: unknown; via: 'flat' | 'path' } {
-  // getByPath 本身扁平 key 优先；这里显式记录来源，供循环上下文保留历史别名。
-  if (typeof scope === 'object' && scope !== null && path in scope) {
+function resolvePurePath(scope: Record<string, unknown>, target: DataSourceTarget): { value: unknown; via: 'flat' | 'path' } {
+  const path = target.path!
+  // 扁平含点 key 优先；记录来源供循环上下文保留历史别名。
+  if (!path.includes('[') && path.includes('.') && Object.prototype.hasOwnProperty.call(scope, path)) {
     return { value: getByPath(scope, path), via: 'flat' }
   }
-  return { value: getByPath(scope, path), via: 'path' }
+  const compiled = compilePath(path)
+  return { value: readCompiledPath(scope, compiled).value, via: 'path' }
 }
 
 /** 解析 dataSource 并返回取值结果；表达式异常按未命中处理。 */
@@ -71,13 +73,16 @@ export function resolveDataSource(raw: unknown, scope: Record<string, unknown>):
   const target = parseDataSource(raw)
   if (target.kind === 'empty') return { found: false, value: undefined, target }
   if (target.kind === 'pure-path') {
-    const { value, via } = resolvePurePath(scope, target.path!)
+    const { value, via } = resolvePurePath(scope, target)
     return { found: value !== undefined, value, target, via }
   }
   if (target.kind === 'legacy-key') {
     const key = target.path!
     const via = typeof scope === 'object' && scope !== null && key in scope ? 'flat' : 'path'
-    const value = getByPath(scope, key)
+    const compiled = compilePath(key)
+    const value = via === 'flat' || !compiled.pure
+      ? getByPath(scope, key)
+      : readCompiledPath(scope, compiled).value
     return { found: value !== undefined, value, target, via }
   }
   try {
@@ -121,33 +126,8 @@ export function formatDataSourceDisplay(raw: unknown): string {
   return normalizeDataSourceValue(raw)
 }
 
-function deepPatchFromParent(
-  parent: Record<string, unknown>,
-  segments: readonly string[],
-  item: unknown,
-): Record<string, unknown> {
-  // 只克隆路径上的祖先对象；绝不修改 parent / item 原对象。
-  const rootCopy: Record<string, unknown> = { ...parent }
-  if (segments.length === 0) return rootCopy
-  let source: unknown = parent
-  let target: Record<string, unknown> = rootCopy
-  for (let i = 0; i < segments.length; i++) {
-    const seg = segments[i]!
-    const existing: unknown = isRecord(source) ? source[seg] : undefined
-    if (i === segments.length - 1) {
-      target[seg] = item
-      break
-    }
-    const nextCopy: Record<string, unknown> = isRecord(existing) ? { ...existing } : {}
-    target[seg] = nextCopy
-    target = nextCopy
-    source = existing
-  }
-  return rootCopy
-}
-
 /**
- * 构造循环项上下文：父上下文 + 当前项字段 + 路径深补丁。
+ * 构造循环项上下文：父上下文 + 当前项字段 + 路径深补丁（含 [n] 数值下标）。
  * 示例：路径 departments.orders 会把 parent.departments 克隆后将其 orders 指向当前项，
  * 从而 {departments.name} 与 {departments.orders.no} 同时可取。
  */
@@ -164,8 +144,10 @@ export function buildLoopItemContext(
 
   const hasSegments = target.segments !== undefined && target.segments.length > 0
   if (hasSegments) {
-    const patched = deepPatchFromParent(parentScope, target.segments!, item)
-    base[target.segments![0]!] = patched[target.segments![0]!]
+    const patched = patchCompiledPath(parentScope, target.segments!, item)
+    const first = target.segments![0]!
+    const rootKey = first.kind === 'index' ? String(first.index) : first.key
+    base[rootKey] = patched[rootKey]
   }
   // 历史别名：裸 key 始终写回原 key；花括号纯路径若父上下文存在同名扁平 key，也同步覆盖。
   if (target.kind === 'legacy-key' && target.path) {

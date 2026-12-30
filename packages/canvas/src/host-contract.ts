@@ -16,7 +16,7 @@ import type { FieldDisplayMode } from '@worm-print-platform/plugin-kit/expressio
 import type { CustomLocaleMessages } from '@worm-print-platform/core/i18n'
 
 /** 宿主契约版本；每次改动可观察面必须同步升号 */
-export const PRINT_DESIGNER_CONTRACT_VERSION = '1.4.0'
+export const PRINT_DESIGNER_CONTRACT_VERSION = '1.5.0'
 
 /** 自定义元素标签名 */
 export const PRINT_DESIGNER_TAG = 'print-designer' as const
@@ -28,7 +28,9 @@ export const PRINT_DESIGNER_ATTRIBUTES = [
 export type PrintDesignerAttribute = typeof PRINT_DESIGNER_ATTRIBUTES[number]
 
 /** 只走 property 的开关（不进 observedAttributes，写 setAttribute 只影响样式/语义） */
-export const PRINT_DESIGNER_BOOLEAN_ATTRIBUTES = ['is-edit', 'show-help', 'show-preview', 'show-save'] as const
+export const PRINT_DESIGNER_BOOLEAN_ATTRIBUTES = [
+  'is-edit', 'show-help', 'show-preview', 'show-save', 'show-import-template', 'show-export-template',
+] as const
 export type PrintDesignerBooleanAttribute = typeof PRINT_DESIGNER_BOOLEAN_ATTRIBUTES[number]
 
 /** 设计态示例数据的数组信封（data[0] 为数据根对象） */
@@ -54,6 +56,10 @@ export interface PrintDesignerProperties {
   showPreview: boolean
   /** 是否显示工具栏「保存」按钮（同时写 show-save attribute）；默认显示，隐藏不影响 save() 方法与 save 事件 */
   showSave: boolean
+  /** 是否显示工具栏「导入模板」按钮（同时写 show-import-template attribute）；默认显示，隐藏不影响 importTemplate() */
+  showImportTemplate: boolean
+  /** 是否显示工具栏「导出模板」按钮（同时写 show-export-template attribute）；默认显示，隐藏不影响 exportTemplate() */
+  showExportTemplate: boolean
   /** 主题预设：auto 跟随系统 prefers-color-scheme，light/dark 强制；默认 auto */
   theme?: PrintDesignerThemeMode
   /** 主题色值覆盖；一旦传入优先于预设/系统/CSS 令牌，只作用于设计器外壳，画布纸张与元素不受影响 */
@@ -87,6 +93,10 @@ export interface PrintDesignerMethods {
   getGeometryWarnings(): string[]
   /** 切换当前设计器实例的界面语言并即时重绘 */
   setLocale(locale: string): void
+  /** 拼版校验后导出当前模板 JSON 文件；校验失败返回 undefined */
+  exportTemplate(fileName?: string): string | undefined
+  /** 读取并校验本地模板 JSON 文件、载入画布；失败提示并返回 undefined */
+  importTemplate(file: File): Promise<TemplateData | MultiPageTemplateData | undefined>
 }
 
 /** 事件 detail 联合：宿主按事件名即可推出载荷类型，不必再猜 */
@@ -106,6 +116,10 @@ export interface PrintDesignerEventMap {
     c: number
     cellId?: string
   }
+  /** 模板导入成功；detail 为载入后的模板 JSON 字符串 */
+  'template-import': string
+  /** 模板导出成功；detail 为导出的模板 JSON 字符串 */
+  'template-export': string
 }
 
 export type PrintDesignerEventName = keyof PrintDesignerEventMap
@@ -182,10 +196,12 @@ export interface PrintDesignerHostContract {
 
 export const PRINT_DESIGNER_METHODS: readonly (keyof PrintDesignerMethods)[] = [
   'getTemplateJson', 'loadTemplate', 'save', 'validateTemplate', 'getGeometryWarnings', 'setLocale',
+  'exportTemplate', 'importTemplate',
 ]
 
 export const PRINT_DESIGNER_PROPERTY_NAMES: readonly (keyof PrintDesignerProperties)[] = [
   'template', 'fields', 'fonts', 'designData', 'isEdit', 'showHelp', 'showPreview', 'showSave',
+  'showImportTemplate', 'showExportTemplate',
   'theme', 'themeConfig', 'uploadImage', 'uploadDesignBackground', 'fieldDisplay', 'lang', 'messages',
 ]
 
@@ -196,11 +212,14 @@ export const PRINT_DESIGNER_EVENT = Object.freeze({
   help: 'help',
   dblclickElement: 'dblclick-element',
   dblclickCell: 'dblclick-cell',
+  templateImport: 'template-import',
+  templateExport: 'template-export',
 } as const satisfies Record<string, PrintDesignerEventName>)
 
 export const PRINT_DESIGNER_EVENTS: readonly PrintDesignerEventName[] = [
   PRINT_DESIGNER_EVENT.save, PRINT_DESIGNER_EVENT.preview, PRINT_DESIGNER_EVENT.help,
   PRINT_DESIGNER_EVENT.dblclickElement, PRINT_DESIGNER_EVENT.dblclickCell,
+  PRINT_DESIGNER_EVENT.templateImport, PRINT_DESIGNER_EVENT.templateExport,
 ]
 
 /** 返回机器可读的契约快照；宿主可在挂载前判断版本是否兼容 */

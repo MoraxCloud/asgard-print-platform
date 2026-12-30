@@ -83,6 +83,154 @@ class ValidateTemplateTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn('pagination.pageable=false', r.stdout)
 
+    def test_v2_data_source_and_flow_list_rules(self):
+        """dataSourceVersion=2：dataSource 必须为 {expr}，flowList 必须显式声明数据源"""
+        base = {
+            'unit': 'mm', 'paperSize': 'A4', 'orientation': 'portrait',
+            'margins': {'top': 10, 'right': 10, 'bottom': 10, 'left': 10},
+            'dataSourceVersion': 2,
+            'elements': [
+                {'id': 'd1', 'type': 'div', 'printElementType': {'type': 'div', 'title': '容器'},
+                 'options': {'left': 0, 'top': 0, 'width': 100, 'height': 20, 'dataSource': 'groups'}},
+                {'id': 'f1', 'type': 'flowList', 'printElementType': {'type': 'flowList', 'title': '流式列表'},
+                 'options': {'left': 0, 'top': 30, 'width': 100, 'height': 20,
+                             'flowColumns': 2, 'formatter': '{drugs.name}'}},
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'bad.template.json')
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(base, f, ensure_ascii=False)
+            r = run('validate_template.py', path)
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertIn('dataSourceVersion=2 要求数据源写为 {expr} 表达式', r.stdout)
+            self.assertIn('dataSourceVersion=2 要求流式列表显式声明 {expr} 数据源', r.stdout)
+
+            fixed = json.loads(json.dumps(base))
+            fixed['elements'][0]['options']['dataSource'] = '{groups}'
+            fixed['elements'][1]['options']['dataSource'] = '{drugs}'
+            ok_path = os.path.join(tmp, 'ok.template.json')
+            with open(ok_path, 'w', encoding='utf-8') as f:
+                json.dump(fixed, f, ensure_ascii=False)
+            r = run('validate_template.py', ok_path)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertNotIn('dataSourceVersion=2', r.stdout)
+
+    def test_dynamic_property_banned_and_rules_accepted(self):
+        """新规模板写 dynamic 报 ERROR，存量模板报 WARN；改用 rules 通过"""
+        base = {
+            'unit': 'mm', 'paperSize': 'A4', 'orientation': 'portrait',
+            'margins': {'top': 10, 'right': 10, 'bottom': 10, 'left': 10},
+            'elements': [
+                {'id': 'e1', 'type': 'text', 'options': {
+                    'left': 0, 'top': 0, 'width': 100, 'height': 10,
+                    'dynamic': {'color': "amount < 0 ? '#dc2626' : '#333333'"},
+                }},
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            legacy = os.path.join(tmp, 'legacy.template.json')
+            with open(legacy, 'w', encoding='utf-8') as f:
+                json.dump(base, f, ensure_ascii=False)
+            r = run('validate_template.py', legacy)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertIn('禁止使用动态属性 elements[0].options.dynamic', r.stdout)
+            self.assertIn('WARN', r.stdout)
+
+            strict_tpl = json.loads(json.dumps(base))
+            strict_tpl['dataSourceVersion'] = 2
+            strict_path = os.path.join(tmp, 'strict.template.json')
+            with open(strict_path, 'w', encoding='utf-8') as f:
+                json.dump(strict_tpl, f, ensure_ascii=False)
+            r = run('validate_template.py', strict_path)
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertIn('禁止使用动态属性 elements[0].options.dynamic', r.stdout)
+            self.assertIn('ERROR 1', r.stdout)
+
+            fixed = json.loads(json.dumps(strict_tpl))
+            opts = fixed['elements'][0]['options']
+            del opts['dynamic']
+            opts['rules'] = [
+                {'when': 'true', 'set': {'color': "=amount < 0 ? '#dc2626' : '#333333'"}},
+            ]
+            ok_path = os.path.join(tmp, 'rules.template.json')
+            with open(ok_path, 'w', encoding='utf-8') as f:
+                json.dump(fixed, f, ensure_ascii=False)
+            r = run('validate_template.py', ok_path)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertNotIn('禁止使用动态属性', r.stdout)
+
+    def test_page_rules_validated(self):
+        """页面 visible/rules 契约：合法关键元素规则通过，非法目标/类型/条件报 ERROR"""
+        base = {
+            'unit': 'mm', 'paperSize': 'A4', 'orientation': 'portrait',
+            'margins': {'top': 10, 'right': 10, 'bottom': 10, 'left': 10},
+            'elements': [
+                {'id': 'e1', 'type': 'text', 'options': {
+                    'left': 0, 'top': 0, 'width': 100, 'height': 10, 'formatter': '{prescNo}',
+                }},
+            ],
+        }
+        good = json.loads(json.dumps(base))
+        good['visible'] = True
+        good['rules'] = [
+            {
+                'id': 'page-key-elements',
+                'enabled': True,
+                'when': {'logic': 'and', 'conditions': [
+                    {'field': 'prescNo', 'op': 'empty'},
+                    {'field': 'patientName', 'op': 'empty'},
+                ]},
+                'set': {'visible': False},
+            },
+            {
+                'when': 'amount < 0',
+                'set': {
+                    'pageBackground': '=urgent ? "#fff7ed" : "#ffffff"',
+                    'watermark.color': '#dc2626',
+                    'watermark.text': '草稿',
+                    'watermark.visible': True,
+                    'watermark.opacity': 0.35,
+                },
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            good_path = os.path.join(tmp, 'good.template.json')
+            with open(good_path, 'w', encoding='utf-8') as f:
+                json.dump(good, f, ensure_ascii=False)
+            r = run('validate_template.py', good_path)
+            self.assertEqual(r.returncode, 0, r.stdout)
+
+            bad_cases = [
+                ({'rules': [{'when': 'true', 'set': {'color': '#000'}}]}, '页面规则不支持目标属性 color'),
+                ({'rules': [{'when': 'true', 'set': {'visible': 'yes'}}]}, 'visible 需要布尔值'),
+                ({'rules': [{'when': 'true', 'set': {'watermark.opacity': 2}}]}, 'watermark.opacity 需要 0~1'),
+                ({'rules': [{'when': 'true', 'set': {'pageBackground': 'red; url(x)'}}]}, '颜色值不安全或非法'),
+                ({'rules': [{'when': {'field': '__proto__.x', 'op': 'eq', 'value': 1},
+                            'set': {'visible': False}}]}, '禁止引用原型链'),
+                ({'rules': [{'when': {'logic': 'and', 'conditions': []},
+                            'set': {'visible': False}}]}, 'conditions 必须是非空数组'),
+                ({'visible': 'false'}, '页面 visible 必须是布尔值'),
+            ]
+            for idx, (patch, message) in enumerate(bad_cases):
+                bad = json.loads(json.dumps(base))
+                bad.update(patch)
+                bad_path = os.path.join(tmp, 'bad-{}.template.json'.format(idx))
+                with open(bad_path, 'w', encoding='utf-8') as f:
+                    json.dump(bad, f, ensure_ascii=False)
+                r = run('validate_template.py', bad_path)
+                self.assertEqual(r.returncode, 1, '{}: {}'.format(message, r.stdout))
+                self.assertIn(message, r.stdout)
+
+            multi = {'version': 1, 'pages': [good, json.loads(json.dumps(good))]}
+            multi['pages'][1]['name'] = '第二页'
+            multi['pages'][1]['rules'] = [{'when': 'hide', 'set': {'visible': False}}]
+            multi_path = os.path.join(tmp, 'multi.template.json')
+            with open(multi_path, 'w', encoding='utf-8') as f:
+                json.dump(multi, f, ensure_ascii=False)
+            r = run('validate_template.py', multi_path)
+            self.assertEqual(r.returncode, 0, r.stdout)
+
 
 class BuildTemplateTest(unittest.TestCase):
     def test_new_shorthand_options(self):
@@ -110,6 +258,8 @@ class BuildTemplateTest(unittest.TestCase):
             with open(out, encoding='utf-8') as f:
                 tpl = json.load(f)
         image, text, table = tpl['elements']
+        self.assertEqual(tpl['dataSourceVersion'], 2)
+        self.assertEqual(table['options']['dataSource'], '{x}')
         self.assertEqual(image['options']['pagination'], {'pageable': False})
         self.assertTrue(text['options']['fixed'])
         self.assertEqual(text['options']['contentPaddingLeft'], 2)

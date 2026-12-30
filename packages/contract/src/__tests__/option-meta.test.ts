@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { createDefaultOptions } from '@worm-print-platform/core/designer'
 import type { ElementType } from '@worm-print-platform/core/designer'
 import { OPTION_META, OPTION_KEYS, DEPRECATED_OPTION_KEYS } from '../option-meta.js'
+import { elementOptionsSchema } from '../schema/element.js'
 
 const ALL_TYPES: ElementType[] = [
   'text', 'image', 'longText', 'table', 'flowList', 'hline', 'vline', 'rect', 'oval',
@@ -55,5 +56,14 @@ describe('OPTION_META', () => {
     expect(OPTION_META.tableMode.deprecated).toBe(true)
     expect(OPTION_META.fields.deprecated).toBe(true)
     expect([...DEPRECATED_OPTION_KEYS].sort()).toEqual(['fields', 'tableMode', 'title'])
+  })
+
+  it('layerNo 登记为正整数计数键且按正整数校验', () => {
+    expect(OPTION_META.layerNo).toEqual({ kind: 'count', min: 1 })
+    const base = { left: 0, top: 0, width: 10, height: 5 }
+    expect(elementOptionsSchema.safeParse({ ...base, layerNo: 2 }).success).toBe(true)
+    expect(elementOptionsSchema.safeParse(base).success).toBe(true)
+    expect(elementOptionsSchema.safeParse({ ...base, layerNo: 0 }).success).toBe(false)
+    expect(elementOptionsSchema.safeParse({ ...base, layerNo: 1.5 }).success).toBe(false)
   })
 })

@@ -203,7 +203,16 @@ npm run pack:client:dir
 > 已知缺口：`print` 中的 `color` 与 `pageRanges` 会被校验通过，但 PDF→系统打印链路未应用这两个参数。
 宿主用 `@worm-print-platform/core/browser` 的 `renderHtmlPages` 在浏览器页内完成两遍渲染后提交，纸张/方向/边距/连续纸高度已固化进 HTML，`print` 字段只允许 `printerName`、`copies`、`paperName`、`color`、`pageRanges`、`duplexMode`；传 `paperSize`/`margins`/`landscape` 返回 `INVALID_REQUEST`。HTML 载荷上限 20MB。
 
-错误码：`INVALID_REQUEST`、`UNAUTHORIZED`、`PRINTER_NOT_FOUND`、`PRINTER_OFFLINE`、`PRINT_FAILED`、`BUSY`、`RENDER_TIMEOUT`、`INTERNAL`。
+错误码：`INVALID_REQUEST`、`UNAUTHORIZED`、`PRINTER_NOT_FOUND`、`PRINTER_OFFLINE`、`NO_PRINTABLE_PAGE`、`PRINT_FAILED`、`BUSY`、`RENDER_TIMEOUT`、`INTERNAL`。页面关键元素规则导致全部页面不可输出时返回 `NO_PRINTABLE_PAGE`，不触发出纸并写入失败任务记录（`errorCode: 'NO_PRINTABLE_PAGE'`）。
+
+### 打印机探活
+
+`printers.list` 与每次打印前共用同一探活入口（`src/main/printer-probe.ts`），总预算 1500ms、网络端口 TCP 超时 800ms；`PrinterInfo.status` 与任务记录 `probe.status` 统一为 `idle / printing / offline / error / unknown`（旧记录无 `probe` 字段，设置页「任务记录」的「探活」列显示 `—`）。
+
+- Windows：固定 PowerShell 脚本只读 `Win32_Printer` + `Win32_TCPIPPrinterPort`，结合 `WorkOffline` / `PrinterStatus` / CIM 离线位与 TCP 端口可达性判定，不拼接打印机名。
+- macOS / Linux：通过 CUPS IPP `CUPS-Get-Printers`（`0x4002`，二进制响应，locale 无关）读 `printer-state` / `printer-state-reasons` / `printer-is-accepting-jobs` / `device-uri`，网络 URI 再做 TCP 探测；`dnssd://` 队列尝试 `ippfind` 解析，解析失败按 `unknown` 放行；无明确离线原因但 `printer-is-accepting-jobs: false` 判 `error`（不拦截打印）。
+- 降级规则：命令缺失、拒绝、超时、解析失败或状态不明一律 `unknown`；**仅明确 `offline` 才拦截打印**，返回 `PRINTER_OFFLINE`，文案固定为 `打印机未连接：<打印机名称>`（无名称时为 `打印机未连接`）；出纸回调里的 offline/unavailable/not available 也统一映射为该错误码与文案。
+- 探活发生在渲染与出纸前；失败与 `PRINTER_NOT_FOUND` 都写入 `jobs.jsonl`，探测上下文记在 `probe` 字段（`status/source/reason/detail`），可在任务记录表悬停查看。
 
 ## 安全
 

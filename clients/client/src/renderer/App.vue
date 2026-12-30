@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, type Ref } from 'vue'
 import type { AppConfig } from '../main/config.js'
 import type { PrinterInfo } from '@worm-print-platform/core/client'
 import type { JobRecord } from '../main/job-history.js'
+import { printerProbeLabel, printerProbeTitle } from '../shared/printer-probe'
 import type { LogEntry } from '../main/logger.js'
 import type { McpState } from '../preload/preload.api.js'
 import {
@@ -421,6 +422,7 @@ function fmtCreatedAt(ms: number): string {
           <col style="width: 44px" />
           <col style="width: 116px" />
           <col style="width: 74px" />
+          <col style="width: 54px" />
           <col />
           <col style="width: 64px" />
         </colgroup>
@@ -429,6 +431,7 @@ function fmtCreatedAt(ms: number): string {
             <th>时间</th><th>模板</th><th>打印机</th><th class="num">份数</th>
             <th class="num">宽×高(μm)</th>
             <th class="num" title="纸高来源：配置=任务显式指定，推导=按渲染内容高度推导">纸高来源</th>
+            <th class="num">探活</th>
             <th>结果</th><th>PDF</th>
           </tr>
         </thead>
@@ -442,6 +445,7 @@ function fmtCreatedAt(ms: number): string {
               {{ j.paperMicrometers.width }}×{{ j.paperMicrometers.height }}
             </td>
             <td class="num">{{ j.paperHeightSource === 'derived' ? '推导' : '配置' }}</td>
+            <td class="num" :title="printerProbeTitle(j.probe)">{{ printerProbeLabel(j.probe?.status) }}</td>
             <td
               class="result-cell"
               :class="{ danger: j.outcome === 'failed' }"

@@ -65,6 +65,8 @@
         ref="designerRef"
         is-edit="true"
         show-help="true"
+        show-import-template="false"
+        show-export-template="false"
         :show-preview="showPreview"
         @save="onSave"
         @preview="onPreview"
@@ -513,30 +515,9 @@ function applySample(sample) {
 }
 
 // ────────────────── 设计器事件（CustomEvent，载荷在 event.detail） ──────────────────
-/** 宿主侧拼版校验：getTemplateJson() 是绕过保存按钮的旁路，消费它的链路需自己拦截非法拼版 */
-function assertTilingValid() {
-  const issues = designerRef.value?.validateTemplate?.() ?? []
-  if (issues.length) {
-    alert(issues[0].message)
-    return false
-  }
-  return true
-}
-
-function downloadTemplateFile(json, name) {
-  const blob = new Blob([JSON.stringify(JSON.parse(json), null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  URL.revokeObjectURL(url)
-}
-
-/** @save：设计器保存按钮触发，宿主在此持久化。demo 仅下载 JSON 并打印到控制台 */
+/** @save：设计器保存按钮触发，宿主在此持久化。demo 复用 canvas 的导出 API 下载 JSON 并打印到控制台 */
 function onSave(event) {
-  if (!assertTilingValid()) return
-  downloadTemplateFile(event.detail, `template-${Date.now()}.json`)
+  if (!designerRef.value?.exportTemplate()) return
   console.log('[demo] @save 保存模板：', JSON.parse(event.detail))
 }
 
@@ -564,10 +545,7 @@ function onDblclickCell(event) {
 const fileInputRef = ref(null)
 
 function onExportTemplate() {
-  if (!assertTilingValid()) return
-  const json = designerRef.value?.getTemplateJson?.()
-  if (!json) return
-  downloadTemplateFile(json, `template-${Date.now()}.json`)
+  designerRef.value?.exportTemplate()
 }
 
 /** 导出插件链路：同一份模板与数据，按格式交给已注册插件生成文件并下载 */
@@ -590,41 +568,16 @@ async function onExportFile(format) {
   }
 }
 
-/** 轻量结构校验：接受单页模板，或多页面 wrapper（{ pages: [...] }，每页为完整单页模板） */
-function isSingleTemplateLike(t) {
-  return typeof t.paperSize === 'string'
-    && !!t.margins && typeof t.margins === 'object'
-    && Array.isArray(t.elements)
-}
-function isTemplateLike(data) {
-  if (!data || typeof data !== 'object') return false
-  if (isSingleTemplateLike(data)) return true
-  return Array.isArray(data.pages) && data.pages.length > 0
-    && data.pages.every(p => p && typeof p === 'object' && isSingleTemplateLike(p))
-}
-
-function onImportTemplate(event) {
+async function onImportTemplate(event) {
   const input = event.target
   const file = input.files?.[0]
   input.value = ''
   if (!file) return
-  const reader = new FileReader()
-  reader.onload = () => {
-    try {
-      const data = JSON.parse(String(reader.result))
-      if (!isTemplateLike(data)) {
-        alert('模板文件结构不合法：缺少 paperSize / margins / elements 等关键字段')
-        return
-      }
-      templateData.value = data
-      currentSample.value = null
-      syncDesigner()
-    } catch {
-      alert('模板文件读取失败，请确认是有效的 JSON 文件')
-    }
-  }
-  reader.onerror = () => alert('模板文件读取失败')
-  reader.readAsText(file)
+  const data = await designerRef.value?.importTemplate(file)
+  if (!data) return
+  templateData.value = data
+  currentSample.value = null
+  syncDesigner()
 }
 
 /** 清空：恢复空白模板（字段树与打印数据保留，便于继续拖字段） */
@@ -731,7 +684,7 @@ const autoShow = useAutoShow({
 const galleryVisible = ref(false)
 const galleryMask = ref(null)
 let disposeSampleTip = null
-const GROUPS = ['全部', '单据', '标签', '小票', '图表', '字体']
+const GROUPS = ['全部', '单据', '标签', '小票', '图表', '测试']
 const activeGroup = ref('全部')
 const searchQuery = ref('')
 const selectedId = ref('')

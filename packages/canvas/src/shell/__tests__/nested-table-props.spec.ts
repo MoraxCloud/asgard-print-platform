@@ -249,8 +249,8 @@ describe('嵌套表格原子场景提示', () => {
   })
 })
 
-describe('循环预览活动实例与选区隔离', () => {
-  it('点击非活动实例切换活动键并隔离单元格选区与路径键，双击写回模板路径', async () => {
+describe('循环预览单表格选区与写回', () => {
+  it('只展示一张嵌套表格，单元格选区与双击写回仍走模板路径', async () => {
     const { root, store, el } = await mountDesigner()
     await loadAndPaint(store, templateWithLoopTable())
     store.fields = []
@@ -264,33 +264,19 @@ describe('循环预览活动实例与选区隔离', () => {
     await frame()
     await frame()
     const tables = () => [...root.querySelectorAll<HTMLElement>('[data-el-id="nested-table"]')]
-    expect(tables()).toHaveLength(2)
-    const firstCell = () => root.querySelector<HTMLElement>('[data-element-path-key="outer-div/children:nested-table/cell:1:0"]')!
-    expect(firstCell()).not.toBeNull()
-    // 默认活动实例为第 1 项，点击第 2 个实例切换活动键
-    const secondTd = tables()[1]!.querySelector<HTMLElement>('tbody tr:nth-child(2) td:first-child')!
-    click(secondTd)
-    await frame()
-    await frame()
-    expect(store.activePreviewBlockKey).toContain('#1')
-    expect(tables()[0]!.querySelector('[data-element-path-key]')).toBeNull()
-    expect(tables()[1]!.querySelector('[data-element-path-key]')).not.toBeNull()
-    expect(tables()[0]!.querySelector('.cell-selected')).toBeNull()
-    expect(tables()[1]!.querySelector('.cell-selected')).toBeNull()
+    expect(tables()).toHaveLength(1)
+    const cell = () => tables()[0]!.querySelector<HTMLElement>('[data-element-path-key="outer-div/children:nested-table/cell:1:0"]')!
+    expect(cell()).not.toBeNull()
 
-    // 在第 2 个实例上选单元格：仅活动实例高亮，previewKey 记录活动键
-    click(tables()[1]!.querySelector<HTMLElement>('tbody tr:nth-child(2) td:first-child')!)
+    click(cell())
     await frame()
     await frame()
     expect(elementPathKey(store.nestedSelection!)).toBe('outer-div/children:nested-table/cell:1:0')
-    expect(store.tableSelection?.previewKey).toBe(store.activePreviewBlockKey)
-    expect(tables()[0]!.querySelector('.cell-selected')).toBeNull()
-    expect(tables()[1]!.querySelector('.cell-selected')).not.toBeNull()
+    expect(tables()[0]!.querySelector('.cell-selected')).not.toBeNull()
 
-    // 双击活动实例的单元格编辑：写回模板路径
-    const activeCell = tables()[1]!.querySelector<HTMLElement>('[data-element-path-key="outer-div/children:nested-table/cell:1:0"]')!
-    click(activeCell, 20, 20, 2000)
-    click(activeCell, 20, 20, 2050)
+    // 双击唯一展示实例的单元格编辑：写回模板路径
+    click(cell(), 20, 20, 2000)
+    click(cell(), 20, 20, 2050)
     await frame()
     await frame()
     const textarea = root.querySelector<HTMLTextAreaElement>('.ee-textarea')
@@ -306,14 +292,29 @@ describe('循环预览活动实例与选区隔离', () => {
     expect(store.getTemplateJson()).toContain('{edited}')
     expect(store.getTemplateJson()).not.toContain('__previewInstance')
 
-    // 撤销后活动键与选区自洽，默认回到第 1 个实例
     store.undo()
     await frame()
     await frame()
-    expect(store.activePreviewBlockKey).toBeNull()
     expect(store.tableSelection).toBeNull()
     expect((store.resolvePath(TABLE_PATH)!.element.options.tableRows![1]!.cells[0] as { formatter?: string }).formatter).toBe('{title}')
     expect(tables()[0]!.querySelector('[data-element-path-key]')).not.toBeNull()
-    expect(tables()[1]!.querySelector('[data-element-path-key]')).toBeNull()
+  })
+})
+
+describe('嵌套表格「行与列」分组', () => {
+  it('选中嵌套表格时分组可见，点击后原位写回并保持嵌套表格路径选中', () => {
+    const { store } = makeStore({ paginationMode: 'dynamic' })
+    store.setNestedSelection(TABLE_PATH)
+    const ctx = ctxOf(store)
+    const host = paintPanel(ctx)
+    expect(titles(host)).toContain('行与列')
+    const btn = [...host.querySelectorAll<HTMLElement>('[data-table-insert]')]
+      .find(b => b.dataset.tableInsert === 'row-last-after')!
+    expect(btn).toBeTruthy()
+    btn.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    const nested = store.resolvePath(TABLE_PATH)!.element
+    expect(nested.options.tableRows).toHaveLength(3)
+    expect(store.tableSelection).toBeNull()
+    expect(elementPathKey(store.nestedSelection!)).toBe(elementPathKey(TABLE_PATH))
   })
 })

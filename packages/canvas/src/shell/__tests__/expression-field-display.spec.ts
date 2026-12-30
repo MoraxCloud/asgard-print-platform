@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// 表达式弹窗字段行的宿主显示模式：label / key / both（默认 both）。
-// 变量 / 函数页签、复制按钮、分组名与插入语义不受影响。
+// 表达式弹窗字段行与分组标题的宿主显示模式：label / key / both（默认 both）。
+// 变量 / 函数页签、复制按钮与插入语义不受影响。
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, it, expect } from 'vitest'
@@ -85,8 +85,47 @@ describe('表达式弹窗字段显示模式', () => {
   })
 
   it('key 模式复制按钮提示仍指向中文名', () => {
-    const btn = mount('key').querySelector('.ee-copy-btn')!
+    const btn = mount('key').querySelector('.ee-field-item .ee-copy-btn')!
     expect(btn.getAttribute('data-tip')).toBe('复制字段名「客户名称」')
+  })
+
+  it('分组标题与普通字段同构：显示 label + key 并带复制按钮', () => {
+    const host = mount()
+    const group = host.querySelector<HTMLElement>('.ee-field-group')!
+    expect(group.querySelector('.ee-item-label')?.textContent).toBe('客户信息')
+    const key = group.querySelector('.ee-item-key')
+    expect(key?.textContent).toBe('customer')
+    expect(key?.classList.contains('is-primary')).toBe(false)
+    expect(group.querySelector('.ee-copy-btn')).toBeTruthy()
+  })
+
+  it('分组标题在 key 模式只显示 key，在 label 模式不显示 key', () => {
+    const keyHost = mount('key')
+    const keyGroup = keyHost.querySelector<HTMLElement>('.ee-field-group')!
+    expect(keyGroup.querySelector('.ee-item-label')).toBeNull()
+    expect(keyGroup.querySelector('.ee-item-key.is-primary')?.textContent).toBe('customer')
+
+    const labelHost = mount('label')
+    const labelGroup = labelHost.querySelector<HTMLElement>('.ee-field-group')!
+    expect(labelGroup.querySelector('.ee-item-label')?.textContent).toBe('客户信息')
+    expect(labelGroup.querySelector('.ee-item-key')).toBeNull()
+  })
+
+  it('分组无中文名时与普通字段一致：label 与 key 均回落为 key', () => {
+    const rawFields: PrintBusinessField[] = [
+      { id: '0', fieldKey: 'raw', fieldLabel: '', fieldType: 'string', sortOrder: 0 },
+      { id: '1', fieldKey: 'raw.x', fieldLabel: '', fieldType: 'string', sortOrder: 1 },
+    ]
+    const host = document.createElement('div')
+    render(renderExpressionEditor({
+      fields: rawFields,
+      onClose: () => {},
+      onApply: () => {},
+    }, { elementId: 'el-1', targetPath: 'options.formatter', value: '' }), host)
+    const group = host.querySelector<HTMLElement>('.ee-field-group')!
+    expect(group.querySelector('.ee-item-label')?.textContent).toBe('raw')
+    expect(group.querySelector('.ee-item-key')?.textContent).toBe('raw')
+    expect(group.querySelector('.ee-copy-btn')?.getAttribute('data-tip')).toBe('复制字段名「raw」')
   })
 
   it('key 模式的字号与颜色套用中文名样式', () => {

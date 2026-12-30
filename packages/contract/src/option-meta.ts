@@ -76,6 +76,7 @@ export const OPTION_META: Record<OptionKey, Meta> = {
   printerDpi: { kind: 'count', min: 1 },
   rotate: { kind: 'count', min: 0, max: 360 },
   zIndex: { kind: 'count' },
+  layerNo: { kind: 'count', min: 1 },
   opacity: { kind: 'count', min: 0, max: 1 },
   borderRadius: { kind: 'mm', min: 0 },
   fontStyle: { kind: 'enum', enum: ['normal', 'italic'] },

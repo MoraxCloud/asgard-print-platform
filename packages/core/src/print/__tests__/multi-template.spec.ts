@@ -210,6 +210,34 @@ describe('composeMultiPageDocument', () => {
     ])
   })
 
+  it('隐藏模板空 layouts：跳过空页但 mt-i CSS 仍按原始模板输出，页码只数可见页', () => {
+    const landscape = { ...makePage('明细', [el('d', 30)]), orientation: 'landscape' } as TemplateData
+    const hiddenCover: TemplateData = { ...cover, elements: [] as TemplateData['elements'] }
+    const doc = composeMultiPageDocument([{
+      boundPages: [hiddenCover, landscape, content],
+      layoutsPerPage: [[], pageOf(landscape), []],
+      data: { d: 'D', 'cover-title': 'C', 'row-1': 1 },
+    }])
+    expect(doc.pageCount).toBe(1)
+    expect(doc.pageLayouts).toHaveLength(1)
+    expect(doc.pageLayouts[0].pageIndex).toBe(0)
+    expect(doc.pagePaperMm).toEqual([{ width: 297, height: 210 }])
+    expect(doc.html.match(/<section class="print-page/g)).toHaveLength(1)
+    expect(doc.html).toContain('class="print-page mt-1"')
+    expect(doc.html).toContain('.mt-0.print-page {')
+    expect(doc.html).toContain('.mt-2.print-page {')
+    expect(doc.html).not.toContain('>1/3</div>')
+    expect(doc.html).toContain('>1/1</div>')
+  })
+
+  it('全部份都无可见页时抛 NO_PRINTABLE_PAGE', () => {
+    expect(() => composeMultiPageDocument([{
+      boundPages: [cover, content],
+      layoutsPerPage: [[], []],
+      data: {},
+    }])).toThrowError(expect.objectContaining({ code: 'NO_PRINTABLE_PAGE' }))
+  })
+
   it('批量多份时 pagePaperMm 跨份按物理页连续展开', () => {
     const landscape = { ...makePage('明细', [el('d', 30)]), orientation: 'landscape' } as TemplateData
     const input = {

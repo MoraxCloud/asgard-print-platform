@@ -56,7 +56,7 @@ vibe_images/
 .workbuddy/
 .idea/**
 **/.mimosa/**
-
+.workbuddy-ai/
 # 本地 MCP 连接配置（含 Bearer 令牌），不入库
 opencode.json
 
@@ -87,3 +87,6 @@ testing/harnesses/ofd-lab/render-ofd/target/
 # 记忆检索派生索引，可随时由 npm run memory:index 重建
 .memory/.index/
 testing/**
+
+# 本地生成的直播封面等配图，不入库
+/generated-images/

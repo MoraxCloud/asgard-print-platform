@@ -30,7 +30,7 @@ const PREVIEW_HOST_DIR = join(tmpdir(), 'worm-print-client-preview')
 const PREVIEW_TIMEOUT_MS = 20_000
 
 /** bridge 进程内错误码：不进 WS 协议帧，只供 print_preview_template 层映射可行动文案 */
-type RenderBridgeErrorCode = 'RENDER_TIMEOUT' | 'RENDER_FAILED' | 'PAGE_OUT_OF_RANGE'
+type RenderBridgeErrorCode = 'RENDER_TIMEOUT' | 'RENDER_FAILED' | 'PAGE_OUT_OF_RANGE' | 'NO_PRINTABLE_PAGE'
 
 function bridgeError(code: RenderBridgeErrorCode, message: string): Error {
   const err = new Error(message)
@@ -48,6 +48,9 @@ export function classifyRenderError(err: unknown): never {
   const message = err instanceof Error ? err.message : String(err)
   if (isRenderTimeoutCode(code)) {
     throw bridgeError('RENDER_TIMEOUT', `渲染超过 ${PREVIEW_TIMEOUT_MS / 1000}s 未完成（模板可能过于复杂）`)
+  }
+  if (code === 'NO_PRINTABLE_PAGE') {
+    throw bridgeError('NO_PRINTABLE_PAGE', message)
   }
   throw bridgeError('RENDER_FAILED', message)
 }

@@ -42,6 +42,23 @@ describe('JobHistoryStore', () => {
     expect(list[1]!.errorCode).toBe('PRINT_FAILED')
   })
 
+  it('带探活字段的记录 append 后完整回读', () => {
+    const store = new JobHistoryStore(join(dir, 'probe.jsonl'))
+    store.append({
+      ...makeRec('j-probe'),
+      outcome: 'failed',
+      errorCode: 'PRINTER_OFFLINE',
+      errorMessage: '打印机未连接：热敏-80',
+      probe: { status: 'offline', source: 'cups', reason: 'cups-offline-report', detail: 'stopped' },
+    })
+    expect(store.list()[0]?.probe).toEqual({
+      status: 'offline',
+      source: 'cups',
+      reason: 'cups-offline-report',
+      detail: 'stopped',
+    })
+  })
+
   it('超过上限环形裁剪，只保留最新 limit 条（按写入顺序）', () => {
     const file = join(dir, 'jobs.jsonl')
     const store = new JobHistoryStore(file, 3)

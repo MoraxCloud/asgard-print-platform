@@ -29,5 +29,19 @@
 
 ### 2026-12-19 21:38 (opencode) 提交即双端推送
 - 用户明确要求：只要代码提交并推送，就必须同时推送到 Gitee 与 GitHub 两个仓库，不得只推一端。
-- 远端对应：Gitee = `origin`（`git@gitee.com:liulong_oschina/worm-print-platform.git`）；GitHub = `github`（`git@github.com:worm-longliu/worm-print-platform.git`）；两端均为 SSH。
+- 远端对应：Gitee = `gitee`（`git@gitee.com:liulong_oschina/worm-print-platform.git`）；GitHub = `origin`（`git@github.com:worm-longliu/worm-print-platform.git`）；两端均为 SSH。
 - 证据：用户 2026-12-19 会话指示；`git remote -v`。
+
+### 2026-12-26 08:25 (workbuddy) 表达式全路径铁律
+- 新建/升级模板的数据源（`dataSource`）与字段绑定表达式、表达式弹窗展示/插入/复制的 key 一律为全路径 `{...}`；严禁循环/嵌套作用域裸短字段与隐式数据源推断；循环优先相对全路径（`{groups.lines.name}`），固定取某组/项才用 `[n]`（`{groups[1].usage}`）；路径解析统一走 `core` 的 `packages/core/src/render/path.ts`；新建/升级模板显式声明 `dataSourceVersion: 2`；历史无标记模板零迁移、不批量改写。
+- 证据：`AGENTS.md` 第三节「表达式全路径铁律（强制）」；`docs/superpowers/specs/2026-12-25-datasource-expression-fullpath-requirements.md`（R1–R4）与 `docs/superpowers/specs/2026-12-26-datasource-fullpath-decisions.md`（D1–D5、D7）；用户 2026-12-26 会话明确指示升级为项目铁律。
+
+### 2026-12-28 16:35 (workbuddy) 禁用动态属性，统一用规则引擎替代
+- 设计器隐藏 `dynamic` JSON 与全部属性旁 `fx` 快捷绑定入口（元素页高级设置收敛为「① 定位与打印」「② 危险操作」），属性搜索移除 `ad-bindings`；core 求值、契约校验与存量模板渲染兼容保留，不批量改写历史模板。
+- 新建/升级模板禁用 `dynamic` 属性表达式，改用 `rules`（始终生效用 `when: "true"`，表达式动作值以 `=` 开头）与内容表达式 `formatter` / `dataSource`；已在 `skills/worm-print` 核心铁律、模板编写/schema 参考及 `validate_template.py`（strict 报 ERROR、存量报 WARN）固化并同步镜像。
+- 证据：用户 2026-12-28 指示「动态属性先隐藏……使用规则引擎和表达式进行替代……在对应的技能中也增加相应的规则」；`packages/canvas/src/shell/property-panel.ts`、`skills/worm-print/SKILL.md`、`docs/guide/12-logic-engine.md`。
+
+### 2026-12-29 (workbuddy) 页面关键元素隐藏用页面 rules，全隐藏报 NO_PRINTABLE_PAGE
+- 新建/升级模板的页面级显隐与背景/水印动态一律写页面 `rules`（单页顶层 / 多页 `pages[i]`），目标仅允许 `visible`、`pageBackground`、`watermark.color`、`watermark.text`、`watermark.visible`、`watermark.opacity`；关键元素全部缺失用 `logic:"and"` + `op:"empty"`、任一缺失用 `logic:"or"`，固定规则 id `page-key-elements`。
+- 页面规则命中且全部页面不可输出时抛 `NO_PRINTABLE_PAGE`（服务端 422、客户端失败记录同码），不生成文档/不留空白页；批量跳过无可见页的份、全零才抛错；无页面规则存量模板与仅元素级隐藏的空白页语义保持不变。
+- 证据：`docs/guide/12-logic-engine.md`「页面级规则」节；`packages/core/src/print/page-visibility.ts`；`skills/worm-print/scripts/template/validate_template.py` 页面规则校验。

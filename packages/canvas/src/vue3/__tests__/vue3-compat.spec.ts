@@ -54,6 +54,8 @@ interface HostState {
   showHelp?: boolean
   showPreview?: boolean
   showSave?: boolean
+  showImportTemplate?: boolean
+  showExportTemplate?: boolean
 }
 
 const apps: App[] = []
@@ -84,6 +86,8 @@ function mount(initial: HostState = {}) {
     showHelp: state.showHelp,
     showPreview: state.showPreview,
     showSave: state.showSave,
+    showImportTemplate: state.showImportTemplate,
+    showExportTemplate: state.showExportTemplate,
     onSave: (json: string) => { saved.push(json) },
     onPreview: () => { previewHits.push(1) },
   }) as any
@@ -188,6 +192,47 @@ describe('PrintDesigner 门面：showPreview / showSave 显隐', () => {
     await frame()
     expect(el.getAttribute('show-preview')).toBe('true')
     expect(btn(el, '.btn-secondary', '预览')).toBeTruthy()
+  })
+})
+
+describe('PrintDesigner 门面：模板导入导出开关与 API', () => {
+  const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+
+  it('showImportTemplate/showExportTemplate 为 false 时写布尔 attribute 且工具栏按钮隐藏', async () => {
+    const { el } = mount({ showImportTemplate: false, showExportTemplate: false })
+    await frame()
+    expect(el.getAttribute('show-import-template')).toBe('false')
+    expect(el.getAttribute('show-export-template')).toBe('false')
+    expect(el.shadowRoot?.querySelector('.tb-ou[data-unit="template-io"]')).toBeNull()
+  })
+
+  it('props 变化同步到元素对应 attribute', async () => {
+    const { el, state } = mount({ showImportTemplate: false })
+    await frame()
+    expect(el.getAttribute('show-import-template')).toBe('false')
+    expect(el.hasAttribute('show-export-template')).toBe(false)
+    state.showImportTemplate = true
+    state.showExportTemplate = false
+    await nextTick()
+    await frame()
+    expect(el.getAttribute('show-import-template')).toBe('true')
+    expect(el.getAttribute('show-export-template')).toBe('false')
+  })
+
+  it('expose 的 exportTemplate / importTemplate 委托到内部元素', async () => {
+    const { el, apiRef } = mount()
+    const api = apiRef.value
+    expect(typeof api!.exportTemplate).toBe('function')
+    expect(typeof api!.importTemplate).toBe('function')
+    const exportSpy = vi.spyOn(el, 'exportTemplate').mockReturnValue('{}')
+    const importSpy = vi.spyOn(el, 'importTemplate').mockResolvedValue(undefined)
+    const file = new File(['{}'], 'template.json', { type: 'application/json' })
+
+    expect(api!.exportTemplate('demo.json')).toBe('{}')
+    await api!.importTemplate(file)
+
+    expect(exportSpy).toHaveBeenCalledWith('demo.json')
+    expect(importSpy).toHaveBeenCalledWith(file)
   })
 })
 

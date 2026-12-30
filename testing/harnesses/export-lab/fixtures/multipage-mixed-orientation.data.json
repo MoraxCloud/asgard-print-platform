@@ -1,17 +1,17 @@
 {
   "customer": {
-    "name": "杭州云栖智造有限公司",
-    "phone": "0571-8899 6677",
-    "address": "浙江省杭州市余杭区文一西路 969 号 3 幢 5 层"
+    "name": "示例机构（虚构）",
+    "phone": "000-00000000",
+    "address": "示例地址（虚构）"
   },
   "order": {
-    "no": "SO2026111700286",
-    "date": "2026-11-17",
-    "status": "待发货"
+    "no": "示例订单号-0000",
+    "date": "XXXX-XX-XX",
+    "status": "示例状态"
   },
   "totals": {
-    "qty": 109,
-    "amount": 1193.9
+    "qty": 0,
+    "amount": 0
   },
   "items": [
     {
@@ -19,19 +19,19 @@
       "name": "光敏树脂 3D 打印件",
       "spec": "白色 SLA",
       "unit": "件",
-      "qty": 2,
-      "price": 12.5,
-      "amount": 25,
-      "remark": "手板"
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": "示例备注（虚构）"
     },
     {
       "seq": 2,
       "name": "铝合金 CNC 外壳",
       "spec": "6061-T6 阳极氧化",
       "unit": "件",
-      "qty": 3,
-      "price": 8.75,
-      "amount": 26.25,
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
       "remark": ""
     },
     {
@@ -39,9 +39,9 @@
       "name": "不锈钢内六角螺丝",
       "spec": "M3×8",
       "unit": "包",
-      "qty": 5,
-      "price": 4.2,
-      "amount": 21,
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
       "remark": ""
     },
     {
@@ -49,9 +49,9 @@
       "name": "亚克力透明面板",
       "spec": "3mm",
       "unit": "件",
-      "qty": 2,
-      "price": 15,
-      "amount": 30,
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
       "remark": ""
     },
     {
@@ -59,9 +59,9 @@
       "name": "硅胶密封圈",
       "spec": "φ25×2",
       "unit": "个",
-      "qty": 4,
-      "price": 9.9,
-      "amount": 39.6,
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
       "remark": ""
     },
     {
@@ -69,9 +69,9 @@
       "name": "黄铜六角铜柱",
       "spec": "M3×10",
       "unit": "包",
-      "qty": 6,
-      "price": 3.5,
-      "amount": 21,
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
       "remark": ""
     },
     {
@@ -79,9 +79,9 @@
       "name": "微型直线导轨",
       "spec": "MGN12×200",
       "unit": "套",
-      "qty": 1,
-      "price": 22.8,
-      "amount": 22.8,
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
       "remark": ""
     },
     {
@@ -89,9 +89,9 @@
       "name": "步进电机驱动器",
       "spec": "TMC2209",
       "unit": "个",
-      "qty": 8,
-      "price": 1.25,
-      "amount": 10,
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
       "remark": ""
     },
     {
@@ -99,9 +99,9 @@
       "name": "磁吸门碰",
       "spec": "中号",
       "unit": "件",
-      "qty": 3,
-      "price": 6.6,
-      "amount": 19.8,
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
       "remark": ""
     },
     {
@@ -109,9 +109,9 @@
       "name": "工业级开关电源",
       "spec": "24V 5A",
       "unit": "台",
-      "qty": 10,
-      "price": 18.4,
-      "amount": 184,
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
       "remark": ""
     },
     {
@@ -119,9 +119,9 @@
       "name": "热缩管套装",
       "spec": "2:1 阻燃",
       "unit": "盒",
-      "qty": 11,
-      "price": 2.35,
-      "amount": 25.85,
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
       "remark": ""
     },
     {
@@ -129,9 +129,9 @@
       "name": "硅胶耐高温线",
       "spec": "18AWG 红",
       "unit": "卷",
-      "qty": 12,
-      "price": 7.8,
-      "amount": 93.6,
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
       "remark": ""
     },
     {
@@ -139,9 +139,9 @@
       "name": "铝型材角件",
       "spec": "2020",
       "unit": "件",
-      "qty": 13,
-      "price": 5.5,
-      "amount": 71.5,
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
       "remark": ""
     },
     {
@@ -149,19 +149,19 @@
       "name": "精密滚珠丝杆",
       "spec": "SFU1605",
       "unit": "套",
-      "qty": 14,
-      "price": 30.25,
-      "amount": 423.5,
-      "remark": "含螺母座"
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
+      "remark": "示例备注（虚构）"
     },
     {
       "seq": 15,
       "name": "防静电台垫",
       "spec": "1.2×0.8m",
       "unit": "张",
-      "qty": 15,
-      "price": 12,
-      "amount": 180,
+      "qty": 0,
+      "price": 0,
+      "amount": 0,
       "remark": ""
     }
   ],

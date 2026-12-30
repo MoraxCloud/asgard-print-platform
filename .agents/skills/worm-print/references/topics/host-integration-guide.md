@@ -280,7 +280,7 @@ async function printSilent(rendered) {
 ## 6. printData 组装规则（后端最易错处）
 
 - printData 结构必须与字段树 `fieldKey` 严格对应：`orderNo` → `printData.orderNo`；`goods.name` → `printData.goods[i].name`。
-- 明细表格：`fieldType:'list'` 字段（如 `goods`）在 printData 中必须是**数组**；表格行 `dataSource` 指向该字段名；明细列表达式写完整路径 `{goods.name}`。
+- 明细表格：`fieldType:'list'` 字段（如 `goods`）在 printData 中必须是**数组**；表格行 `dataSource` 写 `{goods}` 数据源表达式；明细列表达式写不带下标的相对全路径 `{goods.name}`；新建/升级模板顶层声明 `dataSourceVersion: 2`（历史无标记模板保持兼容）。`fields` 的 `fieldKey` 也不写数组下标（用 `goods.name`，不要 `goods[0].name`）。
 - 无点且作为前缀的字段记录（如 `goods` 与 `goods.name`）用于字段树分组，需一并返回。
 - 图片字段给可访问 URL；相对路径配合 `baseUrl`。
 - 一次打印多份：传对象数组，每份独立分页。

@@ -1,0 +1,660 @@
+{
+  "unit": "mm",
+  "paperSize": "A5",
+  "orientation": "portrait",
+  "margins": {
+    "top": 8,
+    "right": 8,
+    "bottom": 8,
+    "left": 8
+  },
+  "header": {
+    "height": 64,
+    "elements": [
+      {
+        "id": "h-qr",
+        "type": "qrcode",
+        "options": {
+          "left": 0,
+          "top": 0,
+          "width": 22,
+          "height": 22,
+          "formatter": "{qrContent}",
+          "qrQuietZone": 0,
+          "fit": "contain"
+        },
+        "printElementType": {
+          "type": "qrcode",
+          "title": "二维码"
+        }
+      },
+      {
+        "id": "h-hospital",
+        "type": "text",
+        "options": {
+          "left": 28,
+          "top": 0.4,
+          "width": 68,
+          "height": 6.5,
+          "formatter": "{hospitalName}",
+          "fontFamily": "SimSun",
+          "fontSize": 15,
+          "color": "#111111",
+          "wordWrap": false,
+          "fontWeight": "bold",
+          "textAlign": "center",
+          "verticalAlign": "middle"
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "h-title",
+        "type": "text",
+        "options": {
+          "left": 28,
+          "top": 6.4,
+          "width": 68,
+          "height": 9.5,
+          "formatter": "处方笺",
+          "fontFamily": "SimSun",
+          "fontSize": 20,
+          "color": "#111111",
+          "wordWrap": false,
+          "fontWeight": "bold",
+          "textAlign": "center",
+          "verticalAlign": "middle"
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "h-type",
+        "type": "text",
+        "options": {
+          "left": 112,
+          "top": 2,
+          "width": 20,
+          "height": 16,
+          "formatter": "{prescriptionType}",
+          "fontFamily": "SimSun",
+          "fontSize": 12,
+          "color": "#111111",
+          "wordWrap": false,
+          "fontWeight": "bold",
+          "textAlign": "center",
+          "verticalAlign": "middle",
+          "borderWidth": 1,
+          "borderStyle": "solid",
+          "borderColor": "#111111",
+          "textFit": "shrink",
+          "shrinkMinFontSize": 6
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "h-no",
+        "type": "text",
+        "options": {
+          "left": 0,
+          "top": 24.5,
+          "width": 54,
+          "height": 5.5,
+          "formatter": "处方编号：{prescNo}",
+          "fontFamily": "SimSun",
+          "fontSize": 9,
+          "color": "#111111",
+          "wordWrap": false
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "h-date",
+        "type": "text",
+        "options": {
+          "left": 54,
+          "top": 24.5,
+          "width": 50,
+          "height": 5.5,
+          "formatter": "开具时间：{issuedAt}",
+          "fontFamily": "SimSun",
+          "fontSize": 9,
+          "color": "#111111",
+          "wordWrap": false
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "h-valid",
+        "type": "text",
+        "options": {
+          "left": 104,
+          "top": 24.5,
+          "width": 28,
+          "height": 5.5,
+          "formatter": "当日有效",
+          "fontFamily": "SimSun",
+          "fontSize": 9,
+          "color": "#111111",
+          "wordWrap": false,
+          "textAlign": "right"
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "h-rule-1",
+        "type": "hline",
+        "options": {
+          "left": 0,
+          "top": 31,
+          "width": 132,
+          "height": 1,
+          "borderWidth": 0.75,
+          "borderColor": "#111111"
+        },
+        "printElementType": {
+          "type": "hline",
+          "title": "横线"
+        }
+      },
+      {
+        "id": "h-outpatient",
+        "type": "text",
+        "options": {
+          "left": 0,
+          "top": 32.5,
+          "width": 43,
+          "height": 5.5,
+          "formatter": "门诊编号：{outpatientNo}",
+          "fontFamily": "SimSun",
+          "fontSize": 9.5,
+          "color": "#111111",
+          "wordWrap": false
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "h-name",
+        "type": "text",
+        "options": {
+          "left": 43,
+          "top": 32.5,
+          "width": 39,
+          "height": 5.5,
+          "formatter": "姓名：{patientName}",
+          "fontFamily": "SimSun",
+          "fontSize": 9.5,
+          "color": "#111111",
+          "wordWrap": false
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "h-sex",
+        "type": "text",
+        "options": {
+          "left": 82,
+          "top": 32.5,
+          "width": 22,
+          "height": 5.5,
+          "formatter": "性别：{sex}",
+          "fontFamily": "SimSun",
+          "fontSize": 9.5,
+          "color": "#111111",
+          "wordWrap": false
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "h-age",
+        "type": "text",
+        "options": {
+          "left": 104,
+          "top": 32.5,
+          "width": 28,
+          "height": 5.5,
+          "formatter": "年龄：{age}岁",
+          "fontFamily": "SimSun",
+          "fontSize": 9.5,
+          "color": "#111111",
+          "wordWrap": false
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "h-idcard",
+        "type": "text",
+        "options": {
+          "left": 0,
+          "top": 38.5,
+          "width": 58,
+          "height": 5.5,
+          "formatter": "身份证号：{idCard}",
+          "fontFamily": "SimSun",
+          "fontSize": 9.5,
+          "color": "#111111",
+          "wordWrap": false
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "h-department",
+        "type": "text",
+        "options": {
+          "left": 58,
+          "top": 38.5,
+          "width": 40,
+          "height": 5.5,
+          "formatter": "科别：{department}",
+          "fontFamily": "SimSun",
+          "fontSize": 9.5,
+          "color": "#111111",
+          "wordWrap": false
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "h-fee",
+        "type": "text",
+        "options": {
+          "left": 98,
+          "top": 38.5,
+          "width": 34,
+          "height": 5.5,
+          "formatter": "费别：{feeType}",
+          "fontFamily": "SimSun",
+          "fontSize": 9.5,
+          "color": "#111111",
+          "wordWrap": false
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "h-diagnosis",
+        "type": "text",
+        "options": {
+          "left": 0,
+          "top": 44.5,
+          "width": 132,
+          "height": 5.5,
+          "formatter": "临床诊断：{diagnosis}",
+          "fontFamily": "SimSun",
+          "fontSize": 9.5,
+          "color": "#111111",
+          "wordWrap": false
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "h-rule-2",
+        "type": "hline",
+        "options": {
+          "left": 0,
+          "top": 51.5,
+          "width": 132,
+          "height": 1,
+          "borderWidth": 0.75,
+          "borderColor": "#111111"
+        },
+        "printElementType": {
+          "type": "hline",
+          "title": "横线"
+        }
+      },
+      {
+        "id": "h-rp",
+        "type": "text",
+        "options": {
+          "left": 0,
+          "top": 52.5,
+          "width": 24,
+          "height": 10.5,
+          "formatter": "Rp",
+          "fontFamily": "Times New Roman",
+          "fontSize": 22,
+          "color": "#111111",
+          "wordWrap": false,
+          "fontWeight": "bold",
+          "verticalAlign": "middle"
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      }
+    ]
+  },
+  "footer": {
+    "height": 21.2,
+    "elements": [
+      {
+        "id": "f-amount",
+        "type": "text",
+        "options": {
+          "left": 0,
+          "top": 1.5,
+          "width": 62,
+          "height": 5.5,
+          "formatter": "金额：{amount}",
+          "fontFamily": "SimSun",
+          "fontSize": 9.5,
+          "color": "#111111",
+          "wordWrap": false,
+          "printOn": "lastPage"
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "f-doctor",
+        "type": "text",
+        "options": {
+          "left": 100,
+          "top": 1.5,
+          "width": 32,
+          "height": 5.5,
+          "formatter": "医师：{doctor}",
+          "fontFamily": "SimSun",
+          "fontSize": 9.5,
+          "color": "#111111",
+          "wordWrap": false,
+          "printOn": "lastPage"
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "f-rule-2",
+        "type": "hline",
+        "options": {
+          "left": 0,
+          "top": 8,
+          "width": 132,
+          "height": 1,
+          "borderWidth": 0.75,
+          "borderColor": "#111111",
+          "printOn": "lastPage"
+        },
+        "printElementType": {
+          "type": "hline",
+          "title": "横线"
+        }
+      },
+      {
+        "id": "f-reviewer",
+        "type": "text",
+        "options": {
+          "left": 0,
+          "top": 9.5,
+          "width": 30,
+          "height": 5.5,
+          "formatter": "审核：{reviewer}",
+          "fontFamily": "SimSun",
+          "fontSize": 9,
+          "color": "#111111",
+          "wordWrap": false,
+          "printOn": "lastPage"
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "f-checker",
+        "type": "text",
+        "options": {
+          "left": 34,
+          "top": 9.5,
+          "width": 30,
+          "height": 5.5,
+          "formatter": "核对：{checker}",
+          "fontFamily": "SimSun",
+          "fontSize": 9,
+          "color": "#111111",
+          "wordWrap": false,
+          "printOn": "lastPage"
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "f-dispenser",
+        "type": "text",
+        "options": {
+          "left": 68,
+          "top": 9.5,
+          "width": 30,
+          "height": 5.5,
+          "formatter": "调配：{dispenser}",
+          "fontFamily": "SimSun",
+          "fontSize": 9,
+          "color": "#111111",
+          "wordWrap": false,
+          "printOn": "lastPage"
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "f-issuer",
+        "type": "text",
+        "options": {
+          "left": 102,
+          "top": 9.5,
+          "width": 30,
+          "height": 5.5,
+          "formatter": "发药：{issuer}",
+          "fontFamily": "SimSun",
+          "fontSize": 9,
+          "color": "#111111",
+          "wordWrap": false,
+          "printOn": "lastPage"
+        },
+        "printElementType": {
+          "type": "text",
+          "title": "文本"
+        }
+      },
+      {
+        "id": "f-rule-3",
+        "type": "hline",
+        "options": {
+          "left": 0,
+          "top": 16.5,
+          "width": 132,
+          "height": 1,
+          "borderWidth": 0.75,
+          "borderColor": "#111111",
+          "printOn": "lastPage"
+        },
+        "printElementType": {
+          "type": "hline",
+          "title": "横线"
+        }
+      }
+    ]
+  },
+  "elements": [
+    {
+      "id": "rx-groups",
+      "type": "div",
+      "options": {
+        "left": 0,
+        "top": 0,
+        "width": 132,
+        "height": 15.956250000000011,
+        "dataSource": "groups",
+        "direction": "column",
+        "paginationMode": "dynamic",
+        "gapY": 3,
+        "children": [
+          {
+            "id": "rx-lines",
+            "type": "table",
+            "options": {
+              "left": 0,
+              "top": 0,
+              "width": 132,
+              "height": 13.8,
+              "dataSource": "{groups.lines}",
+              "tableColWidths": [
+                100,
+                12,
+                20
+              ],
+              "tableDefaultFontSize": 9.5,
+              "tableDefaultFontFamily": "SimSun",
+              "tableDefaultColor": "#111111",
+              "tableDefaultPadding": 0.8,
+              "tablePagination": {
+                "enabled": false
+              },
+              "tableRows": [
+                {
+                  "id": "rx-data-row",
+                  "type": "data",
+                  "height": 8.3,
+                  "cells": [
+                    {
+                      "id": "rx-drug",
+                      "formatter": "{groups.lines.name} 【{groups.lines.spec}】× {groups.lines.packUnit}",
+                      "align": "left",
+                      "valign": "middle",
+                      "padding": 0.6,
+                      "wordWrap": true
+                    },
+                    {
+                      "id": "rx-qty",
+                      "formatter": "{dispenseQty}{dispenseUnit}",
+                      "align": "right",
+                      "valign": "middle",
+                      "padding": 0.8,
+                      "wordWrap": false,
+                      "textFit": "clip"
+                    },
+                    {
+                      "id": "rx-days",
+                      "formatter": "× {courseDays}天",
+                      "align": "center",
+                      "valign": "middle",
+                      "mergeSameValue": true,
+                      "borders": {
+                        "left": {
+                          "width": 0.75,
+                          "style": "solid",
+                          "color": "#111111"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "rx-usage-row",
+                  "type": "footer",
+                  "height": 5.5,
+                  "cells": [
+                    {
+                      "id": "rx-usage",
+                      "formatter": "用法：{usage}　{frequency}",
+                      "colspan": 2,
+                      "align": "center",
+                      "valign": "middle",
+                      "padding": 0.5
+                    },
+                    {
+                      "id": "rx-usage-merged",
+                      "formatter": "",
+                      "merged": true
+                    },
+                    {
+                      "id": "rx-usage-days",
+                      "formatter": "",
+                      "padding": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            "printElementType": {
+              "type": "table",
+              "title": "表格"
+            }
+          }
+        ]
+      },
+      "printElementType": {
+        "type": "div",
+        "title": "布局容器"
+      }
+    },
+    {
+      "id": "el-1798205935893-w9yybr",
+      "type": "text",
+      "options": {
+        "left": 46.10729166666667,
+        "top": 19.334167877833046,
+        "width": 42.3,
+        "height": 5.3,
+        "formatter": "以下空白",
+        "exampleValue": "示例文本",
+        "fontSize": 12,
+        "textAlign": "left"
+      },
+      "printElementType": {
+        "type": "text",
+        "title": "文本"
+      }
+    }
+  ],
+  "guides": [],
+  "name": "页面 1"
+}

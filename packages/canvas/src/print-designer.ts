@@ -5,6 +5,7 @@ import {
   calcMultiResizeRects, calcResizeRect, computeFitScale, computeAdsorb, computeResizeAdsorb, computeUnionRect,
   findMainCell, FIT_SCALE_MIN_PERCENT, generateId, getPaperDimensions, getZoneRects, MIN_SCALE_PERCENT,
   mmToPx, nextWheelScale, pxToMm, resolveElementBoxes, scaleTableMatrix,
+  buildPathIndex, DEFAULT_DEMO_DATA,
 } from '@worm-print-platform/core/designer'
 import {
   buildFontFaceCss,
@@ -65,6 +66,7 @@ import type { ContainerHost } from '@worm-print-platform/core'
 import { hydrateCodes } from './shell/code'
 import { renderLeftPanel, renderPageTabs, renderStatusBar, elementTypeLabel } from './shell/panels'
 import { renderPropertyPanel } from './shell/property-panel'
+import { activeRuleGroupKey } from './shell/rules-tab'
 import { disposeAllElementUI } from './shell/plugin-ui'
 import { abortTableColResize, renderTableContextMenu } from './shell/table'
 import type { TableMenuState } from './shell/table'
@@ -118,7 +120,7 @@ function cssTransformScale(transform: string): number {
  * 必须用 fixed 浮层（与 Vue 3 轨的 useHoverTip 消费方一一对应）。
  */
 const HOVER_TIP_CONTAINERS = '.page-tabs, .field-tree-panel, .layer-panel, .pd-dialog-overlay'
-const PROPERTY_FIXED_TIP_SELECTOR = '.pd-help[data-tip], .pd-reset-btn[data-tip]'
+const PROPERTY_FIXED_TIP_SELECTOR = '.pd-help[data-tip], .pd-reset-btn[data-tip], .collapse-toggle[data-tip], .c-fallback button[data-tip]'
 
 function isFixedPropertyTip(tip: HTMLElement | null): tip is HTMLElement {
   return !!tip && tip.matches(PROPERTY_FIXED_TIP_SELECTOR) && !!tip.closest('.property-panel')
@@ -248,6 +250,22 @@ const SCOPE_BASELINE_LAYOUT_KEYS = ['direction', 'columns', 'gapX', 'gapY', 'wra
 /** 只把有限数值写入基线：未设置与 0 是两个状态，不归并 */
 function finiteOrUndefined(v: unknown): number | undefined {
   return typeof v === 'number' && Number.isFinite(v) ? v : undefined
+}
+
+/** 模板文件结构校验：单页需要 paperSize / margins / elements，多页 wrapper 的每页也须完整 */
+function isSingleTemplateLike(value: unknown): value is TemplateData {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const t = value as Record<string, unknown>
+  return typeof t.paperSize === 'string'
+    && !!t.margins && typeof t.margins === 'object' && !Array.isArray(t.margins)
+    && Array.isArray(t.elements)
+}
+
+function isTemplateLike(value: unknown): value is TemplateData | MultiPageTemplateData {
+  if (isSingleTemplateLike(value)) return true
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const pages = (value as Record<string, unknown>).pages
+  return Array.isArray(pages) && pages.length > 0 && pages.every(isSingleTemplateLike)
 }
 
 export class PrintDesignerElement extends HTMLElement {
@@ -419,6 +437,16 @@ export class PrintDesignerElement extends HTMLElement {
   /** 工具栏「保存」按钮显隐；默认显示，隐藏只影响按钮出图，save() 与 save 事件不受影响 */
   set showSave(v: boolean) {
     this.setAttribute('show-save', String(v))
+    this.repaint()
+  }
+  /** 工具栏「导入模板」按钮显隐；默认显示，隐藏只影响按钮出图，importTemplate() 不受影响 */
+  set showImportTemplate(v: boolean) {
+    this.setAttribute('show-import-template', String(v))
+    this.repaint()
+  }
+  /** 工具栏「导出模板」按钮显隐；默认显示，隐藏只影响按钮出图，exportTemplate() 不受影响 */
+  set showExportTemplate(v: boolean) {
+    this.setAttribute('show-export-template', String(v))
     this.repaint()
   }
 
@@ -837,6 +865,78 @@ export class PrintDesignerElement extends HTMLElement {
     this.repaint()
     this.dispatchEvent(new CustomEvent(PRINT_DESIGNER_EVENT.save, { detail: text, bubbles: true, composed: true }))
   }
+  /** 拼版校验后导出当前模板 JSON 文件；校验失败返回 undefined */
+  exportTemplate(fileName?: string): string | undefined {
+    const issues = this.validateTemplate()
+    if (issues.length) {
+      window.alert(issues[0].message)
+      this.state.propTab = 'page'
+      this.repaint()
+      return undefined
+    }
+    const text = JSON.stringify(JSON.parse(this.getTemplateJson()), null, 2)
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = fileName ?? `template-${Date.now()}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+    this.dispatchEvent(new CustomEvent(PRINT_DESIGNER_EVENT.templateExport, {
+      detail: text, bubbles: true, composed: true,
+    }))
+    return text
+  }
+  /** 读取并校验本地模板 JSON 文件、载入画布；失败提示并返回 undefined */
+  importTemplate(file: File): Promise<TemplateData | MultiPageTemplateData | undefined> {
+    const t = this.ctx.t ?? globalT
+    return new Promise(resolve => {
+      const reader = new FileReader()
+      reader.onload = () => {
+        let parsed: unknown
+        try {
+          parsed = JSON.parse(String(reader.result))
+        } catch {
+          window.alert(t('templateIo.invalidJson'))
+          resolve(undefined)
+          return
+        }
+        if (!isTemplateLike(parsed)) {
+          window.alert(t('templateIo.invalidStructure'))
+          resolve(undefined)
+          return
+        }
+        this.applyTemplate(parsed)
+        const json = this.getTemplateJson()
+        this.dispatchEvent(new CustomEvent(PRINT_DESIGNER_EVENT.templateImport, {
+          detail: json, bubbles: true, composed: true,
+        }))
+        resolve(JSON.parse(json) as TemplateData | MultiPageTemplateData)
+      }
+      reader.onerror = () => {
+        window.alert(t('templateIo.readFailed'))
+        resolve(undefined)
+      }
+      reader.readAsText(file)
+    })
+  }
+  /** 内置「导入模板」按钮的文件选择入口：隐藏 input 常驻 shadow root，选中后统一走 importTemplate */
+  private pickTemplateFile(): void {
+    let input = this.root.querySelector<HTMLInputElement>('input[data-test="template-file-input"]')
+    if (!input) {
+      input = document.createElement('input')
+      input.type = 'file'
+      input.accept = 'application/json,.json'
+      input.dataset.test = 'template-file-input'
+      input.style.display = 'none'
+      input.addEventListener('change', () => {
+        const file = input!.files?.[0]
+        input!.value = ''
+        if (file) void this.importTemplate(file)
+      })
+      this.root.appendChild(input)
+    }
+    input.click()
+  }
   /** 拼版配置校验：getTemplateJson 是旁路，宿主导出/另存时需自行调用拦截 */
   validateTemplate() {
     const t = this.store.templateData
@@ -885,8 +985,12 @@ export class PrintDesignerElement extends HTMLElement {
     if (this.exprMountedFor === this.exprTarget) return
     stale.forEach(n => n.remove())
     const target = this.exprTarget
+    const fields = [...(target.fields ?? this.store.fields)]
+    const dataRoot = this.designData?.[0] ?? DEFAULT_DEMO_DATA
     render(renderExpressionEditor({
-      fields: [...(target.fields ?? this.store.fields)],
+      fields,
+      pathIndex: buildPathIndex(dataRoot, fields),
+      demoData: dataRoot,
       fieldDisplay: this.state.fieldDisplay,
       t: this.ctx.t,
       onClose: () => this.closeExpression(),
@@ -941,7 +1045,7 @@ export class PrintDesignerElement extends HTMLElement {
       ? nestedEl
       : this.store.elements.find(e => e.id === target.elementId)
     let value = next.formatter ?? ''
-    if (path === 'options.dataSource' && String(targetEl?.printElementType?.type ?? '') === 'div') {
+    if (path === 'options.dataSource') {
       value = normalizeDataSourceValue(value)
     }
     if (path.startsWith('options.')) {
@@ -951,7 +1055,7 @@ export class PrintDesignerElement extends HTMLElement {
         return
       }
       const patch: Record<string, unknown> = { [path.slice('options.'.length)]: value || undefined }
-      if (next.title !== undefined) patch.title = next.title
+      if (next.title !== undefined && path !== 'options.dataSource') patch.title = next.title
       if (nestedPath && nestedEl?.id === target.elementId) {
         this.store.updateElementAtPath(nestedPath, patch as never)
       } else {
@@ -1190,6 +1294,8 @@ export class PrintDesignerElement extends HTMLElement {
       showHelp: this.getAttribute('show-help') !== 'false',
       showPreview: this.getAttribute('show-preview') !== 'false',
       showSave: this.getAttribute('show-save') !== 'false',
+      showImportTemplate: this.getAttribute('show-import-template') !== 'false',
+      showExportTemplate: this.getAttribute('show-export-template') !== 'false',
       isEdit: this.getAttribute('is-edit') === 'true',
       t: createTranslator(this.lang, this._messages),
       lang: this.lang,
@@ -1248,8 +1354,15 @@ export class PrintDesignerElement extends HTMLElement {
     if (selKey !== this.lastSelKey) {
       this.lastSelKey = selKey
       const selected = this.store.selectedElement
-      // 有插件 UI 的元素默认激活「自定义属性」页签（Vue 3 轨 同口径）
-      this.state.propTab = !selected ? 'page' : getPluginPropertyTab(selected) ? 'custom' : 'element'
+      // 用户主动停留在「规则」页签时不因选区变化（含无选区/多选）强制回落，
+      // 规则页签按当前选区实时解析目标或显示空态；其余情况维持默认落点
+      if (this.state.propTab !== 'rules') {
+        // 有插件 UI 的元素默认激活「自定义属性」页签（Vue 3 轨 同口径）
+        this.state.propTab = !selected ? 'page' : getPluginPropertyTab(selected) ? 'custom' : 'element'
+      } else {
+        const groupKey = activeRuleGroupKey(this.ctx)
+        if (groupKey) this.state.revealRuleGroup = groupKey
+      }
     }
     const shell = this.root.querySelector<HTMLElement>('.designer-container')!
     // Vue 3 轨的 PrintDesigner 根节点：格式刷激活时挂 `.format-painting`，画布区光标变十字（派生 CSS 自带该规则）
@@ -1302,7 +1415,7 @@ export class PrintDesignerElement extends HTMLElement {
     if (this.tableMenu.visible) focusMenu('.table-ctx-menu')
     hydrateCodes(this.root, this.store.elements, this.designData)
     // 属性台搜索：门控在分组构建时已生效，这里再重放一次，覆盖重绘与输入两条路径
-    applyPropertySearch(this.root, this.state.propSearch)
+    applyPropertySearch(this.root, this.state.propSearch, this.ctx)
     this.applyShrinkFit()
     // 整树重建换掉了滚动容器 .canvas-area，滚动位置归零会跳顶、标尺错位；
     // 按最近一次滚动值恢复，随后的 measureRuler 在恢复后的矩形上实测（见 onScroll）
@@ -1335,18 +1448,28 @@ export class PrintDesignerElement extends HTMLElement {
     const reveal = this.state.revealRule
     if (reveal) {
       this.state.revealRule = undefined
-      const card = shell.querySelector<HTMLElement>(
-        `[data-rule-scope="${reveal.scope}"] [data-rule-index="${reveal.index}"]`,
-      )
-      const pane = card?.closest<HTMLElement>('.pd-tab-pane')
-      if (card && pane) {
-        // 只滚动属性台，避免嵌入宿主页面时带动整个窗口。
-        const box = card.getBoundingClientRect()
-        const view = pane.getBoundingClientRect()
-        if (box.top < view.top || box.height > view.height) pane.scrollTop += box.top - view.top
-        else if (box.bottom > view.bottom) pane.scrollTop += box.bottom - view.bottom
-      }
+      const container = reveal.groupKey
+        ? `.pd-visual-rules[data-rule-group-key="${reveal.groupKey}"]${reveal.targetKey ? `[data-rule-target-key="${reveal.targetKey}"]` : ''}`
+        : `[data-rule-scope="${reveal.scope}"]`
+      const card = shell.querySelector<HTMLElement>(`${container} [data-rule-index="${reveal.index}"]`)
+      this.scrollPaneTo(card)
     }
+    const revealGroup = this.state.revealRuleGroup
+    if (revealGroup) {
+      this.state.revealRuleGroup = undefined
+      const group = shell.querySelector<HTMLElement>(`.rule-group[data-rule-group-key="${revealGroup}"]`)
+      this.scrollPaneTo(group)
+    }
+  }
+
+  /** 只滚动属性台 pane，避免嵌入宿主页面时带动整个窗口。 */
+  private scrollPaneTo(node: HTMLElement | null): void {
+    const pane = node?.closest<HTMLElement>('.pd-tab-pane')
+    if (!node || !pane) return
+    const box = node.getBoundingClientRect()
+    const view = pane.getBoundingClientRect()
+    if (box.top < view.top || box.height > view.height) pane.scrollTop += box.top - view.top
+    else if (box.bottom > view.bottom) pane.scrollTop += box.bottom - view.bottom
   }
 
   /**
@@ -1595,6 +1718,8 @@ export class PrintDesignerElement extends HTMLElement {
           detail: this.getTemplateJson(), bubbles: true, composed: true,
         })); break
       case 'save': this.save(); break
+      case 'import-template': this.pickTemplateFile(); break
+      case 'export-template': this.exportTemplate(); break
       case 'help':
         // Vue 3 轨：@help="helpVisible = true"。本包额外保留向外派发（宿主可监听），顺序是先派再开
         this.dispatchEvent(new CustomEvent(PRINT_DESIGNER_EVENT.help, { bubbles: true, composed: true }))
@@ -1610,7 +1735,8 @@ export class PrintDesignerElement extends HTMLElement {
         const path = a.pathKey ? parseElementPathKey(a.pathKey) : undefined
         if (path && path.steps.length > 0) {
           a.event.stopPropagation()
-          // 未进入作用域：按所属单元格累计双击，两次点击即使命中不同深层子节点也能进入同一格。
+          // 未进入作用域：命中单元格内嵌套子元素时直接选中所属单元格；其余深层点击仍只选顶层容器。
+          // 双击按所属单元格累计，两次点击即使命中不同深层子节点也能进入同一格。
           if (!this.drillPath) {
             const cellPath = this.owningTableCellScope(path)
             if (a.event.button === 0 && cellPath
@@ -1618,6 +1744,12 @@ export class PrintDesignerElement extends HTMLElement {
               this.enterTableCellScopeAtPath(cellPath)
               break
             }
+            if (cellPath) {
+              this.store.setNestedSelection(cellPath)
+              break
+            }
+            this.store.selectOne(path.rootId)
+            break
           }
           if (this.drillPath) {
             // 舞台激活：只允许当前层直接子节点；祖先/作用域自身/外部视为空白
@@ -1649,37 +1781,6 @@ export class PrintDesignerElement extends HTMLElement {
             }
             break
           }
-          // 整页层级：点击深层只选顶层容器（既有行为）
-          const clamped = this.clampToDrillLevel(path)
-          if (!clamped) {
-            this.store.selectOne(path.rootId)
-            break
-          }
-          this.store.setNestedSelection(clamped)
-          const clampedKey = elementPathKey(clamped)
-          if (a.event.button === 0 && this.isDoubleTap(`path:${clampedKey}`, a.event)) {
-            const el = this.store.resolvePath(clamped)?.element
-            const type = String(el?.printElementType?.type ?? '')
-            if (el && (type === 'div' || type === 'cell')) this.openContainerScope(clamped)
-            else this.dblEditElementAtPath(clamped)
-            break
-          }
-          // 流式父容器：坐标不跟手，改为顺序拖拽（松手按落点重排 children）
-          const flowParent = this.flowParentOf(clamped)
-          if (flowParent) {
-            this.flowDrag = {
-              path: clamped,
-              containerPath: flowParent,
-              startX: a.event.clientX,
-              startY: a.event.clientY,
-              index: -1,
-              moved: false,
-            }
-            break
-          }
-          // 嵌套子元素同样支持拖动（容器本地坐标，按 path 写回）；拖的是当前层目标而不是被点中的深层节点
-          this.beginDrag({ event: a.event, id: clamped.steps.length ? (this.store.resolvePath(clamped)?.element.id ?? a.id) : a.id, path: clamped, pathKey: clampedKey })
-          break
         }
         if (this.drillPath) break
         if (a.event.button === 0 && this.isDoubleTap(`el:${a.id}`, a.event)) {

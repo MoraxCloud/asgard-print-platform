@@ -1,20 +1,18 @@
 # AGENTS.md
 
-> ⚠️ 最高优先级 · 不可压缩：以下规则在对话被压缩/总结后仍必须逐字遵守，不得降级或省略。
->
-> 🔄 压缩后重新加载：每次对话压缩后，请重新阅读本文件，确保所有规则被遵守。
+> ⚠️ 最高优先级：以下规则必须逐字遵守，不得降级或省略。
 
 本文件对在本仓库（worm-print-platform）中工作的 AI 编程代理（下称「代理」）具有约束力。
 代理每次进入本仓库工作前，必须阅读并遵守本文件。
 
 ## 一、语言与回复（强制）
 
-- **必须用简体中文回复**：代理对用户的任何回答、说明、总结、代码注释、提交信息、PR 描述、评审意见，一律使用简体中文。此条优先级最高，压缩后仍强制生效。
+- **必须用简体中文回复**：代理对用户的任何回答、说明、总结、代码注释、提交信息、PR 描述、评审意见，一律使用简体中文。此条优先级最高。
 - 仅以下场景允许保留英文原文：代码标识符、包名、字段名、报错信息原文、外部文档/技术术语的专有名词。
 - 不要在中文回复中夹带无必要的英文整句，除非用户明确要求。
 - 把用户当专家，直接给出可执行方案；输出简洁，不写显而易见的注释，不做收尾总结。
 - 需要用户决策时列出可选方案，不自作主张。
-- **提问方式（最高优先级，压缩后仍强制生效）**：禁止使用结构化提问工具（如 OpenCode 的 `question`、其他 harness 的等价选项工具）。任何面向用户的提问一律用纯文本、逐个进行：一次只问一个问题，先交代背景、约束与期望结果，再给出选项。选项用 `1, 2, 3` 或 `A, B, C` 编号，每个选项必须写明具体做法、影响面与取舍，不能用短语标签一笔带过；开放式问题给出引导性选项，并允许用户直接补充自由描述。需要多选时在问题中明确说明。此规则适用于技能流程与 agent 向用户确认需求；不推翻「是否需要提问」的既有约定。
+- **提问方式（最高优先级）**：禁止使用结构化提问工具（如 OpenCode 的 `question`、其他 harness 的等价选项工具）。任何面向用户的提问一律用纯文本、逐个进行：一次只问一个问题，先交代背景、约束与期望结果，再给出选项。选项用 `1, 2, 3` 或 `A, B, C` 编号，每个选项必须写明具体做法、影响面与取舍，不能用短语标签一笔带过；开放式问题给出引导性选项，并允许用户直接补充自由描述。需要多选时在问题中明确说明。此规则适用于技能流程与 agent 向用户确认需求；不推翻「是否需要提问」的既有约定。
 
 ## 二、文件写入规范
 
@@ -30,6 +28,9 @@
 - **插件同权铁律（强制）**：新增设计器元素或扩展必须通过 `core/designer`（`defineElementPlugin`）与 `plugin-kit`（`defineElementUI`）双层注册表接入，严禁在 `canvas` 核心/外壳硬编码具体插件元素的分支逻辑。
 - **单一真源与禁改派生产物铁律（强制）**：严禁直接手改任何派生产物或兼容镜像（包括 `packages/echarts/dist`、`packages/canvas/src/styles/designer.css`、`packages/canvas/src/core/icons.ts` 以及各包 `dist/`）。改 ECharts 只能改 `marketplace/plugins/echarts/src`；改样式/图标只能改 `packages/core/src/styles/*` 并运行派生脚本；界面与插件文案必须走 `core/i18n`，禁止硬编码中英文。
 - **安全与同构铁律（强制）**：模板表达式求值与渲染管线严禁引入 `eval`、`new Function` 或未经净化的危险 HTML 注入；渲染与分页规则必须在 `core` 同构维护，确保浏览器预览、`render` 服务端与 `client` 客户端三端产出一致，禁止在单端写死破坏同构的私有渲染补丁。
+- **表达式全路径铁律（强制）**：新建或升级的模板中，数据源（`dataSource`）与字段绑定表达式以及表达式弹窗展示、插入、复制的字段 key，一律使用完整路径并以 `{...}` 表达式确认（根级字段如 `{prescNo}` 本身即全路径）；严禁在循环或嵌套作用域中使用 `{usage}`、`{name}` 等脱离当前项语义的裸短字段，严禁依赖隐式数据源推断（如 `fields[0]`、第一个数组兜底）。循环遍历优先用不带写死下标的相对全路径（如 `{groups.lines.name}`，随当前循环项求值）；确需固定引用特定分组/行时才用 `[n]` 数值 Key（如 `{groups[1].usage}`），避免把循环写死成只出某一组。路径编译与解析统一使用 `core` 的 `packages/core/src/render/path.ts`（`compilePath` / `readCompiledPath` 等），禁止各端自行字符串切分另写解析。新建/升级的模板必须显式声明 `dataSourceVersion: 2` 并通过 contract 严格校验（所有 `dataSource` 为 `{expr}`、`flowList` 显式声明）；未带 `dataSourceVersion: 2` 的历史模板保持零迁移兼容，严禁顺手批量改写存量模板。细则与裁决见 `docs/superpowers/specs/2026-12-25-datasource-expression-fullpath-requirements.md` 与 `docs/superpowers/specs/2026-12-26-datasource-fullpath-decisions.md`。
+- **表格简化铁律（强制）**：表格中绑定单个字段或内容很简单的单元格，严禁使用任何容器嵌套，直接写单元格 `formatter`（及 cell 级字体、对齐、换行样式）表达；能直接用表格、单元格、裸文本元素解决的版式，严禁再套容器或嵌套 `text` 元素。仅多控件组合、数据源选项循环等确需布局时才允许最小化嵌套（如选项循环必须保留 `div → cell → checkboxLabel` 的契约结构），不得为单个字段或简单内容套壳。细则见 `.agents/skills/worm-print/references/topics/template-authoring.md`。
+- **发布前全量门禁铁律（强制）**：正式发版前必须执行 `npm run build`、`npm test`、`npm run test:pagination`、`npm run export:lab`、`npm run test:table-compat -- --suite=all`、`npm run ofd:lab`、`npm run verify:i18n`；任一命令非零退出即阻断发布，SKIP 须写明原因并经负责人确认。`test:table-compat` 必须使用 `--suite=all`，同时覆盖 table 档 A1–A7 与真实 Chromium 设计师档 D1–D4；默认 `npm run test:table-compat` 仅用于开发期 A1–A7 快速自测，不得替代发布前门禁。发布验收报告与 GitHub Release 正文必须附 designer 门禁证据：命令、退出码、`PASS 22 / FAIL 0 / SKIP 0`、D1–D4 与 A1–A7 汇总及本次报告路径，不得只写“已通过”。v1.7.1 后的下一次正式发版，发布基线必须包含 `fdb8682a3e64087c283048d58656f24edc245b1d`（designer D1/D2/D4 修复）与 `77dce51fac0cc20ac3f54664e569720e19da92d8`（designer 纳入全量门禁），不得在缺失这两笔提交的分支上发版。细则见 `.agents/skills/worm-print-acceptance/SKILL.md`、`.agents/skills/releasing-official-version/SKILL.md` 与 `testing/plans/table-compat.md`。
 - **最小实现**：只写需求必需代码，不做超出需求的扩展，不为一次性代码提前抽象；每行改动都应能追溯到用户请求。
 - **外科手术式修改**：控制行为与影响面，不混入无关重构；新增、修改和直接相关调用链必须符合当前规范。
 - **存量问题边界**：本次触碰到的无用 import、无用变量、过期命名应清理；无关存量问题不默默重构，先提示风险并建议单独处理。
@@ -92,7 +93,7 @@
 
 | 技能 | 触发场景 |
 | --- | --- |
-| `worm-print-acceptance` | 任何改动提交前/合并前验收；命中分页、服务端渲染与字体、设计器交互、交付链路时必加载 |
+| `worm-print-acceptance` | 发布前全量验收兜底（由 `releasing-official-version` 强制加载）：按完整矩阵执行验证与证据留存；开发期不强制加载 |
 | `releasing-official-version` | 发布正式版、打 tag、npm 发布、GitHub/Gitee Release 与 Pages |
 | `making-douyin-videos` | 抖音讲解视频、口播剧本、字幕、封面与发布文案（与代码交付无关的图片工作不适用） |
 
@@ -125,24 +126,3 @@
 5. `decisions.md` / `pitfalls.md` 正文只追加；超尺寸后禁整读整写，经 `*-INDEX.md` 行偏移取段。
 6. `*-INDEX.md` 的 `L` 区间一律由 CLI 生成或校正，禁手写。
 7. 全文协议见 `docs/memory.md`。
-
-## 九、上下文压缩策略（强制）
-
-本项适用于所有加载 bili（billion-context）压缩工具的会话；压缩阈值配置在 `~/.config/billion-context/billion-context.json`（仅 `deepseek-flash` 模型级：增长 250k token、用量 85%、紧急 95%，全局与 dsh/OpenCode 不受影响）。
-
-1. **分析阶段禁止压缩**：需求分析、需求核对、方案设计、评审讨论阶段禁止调用任何上下文压缩工具（如 `acp_compress` / `compress`），即使收到 bili 的压缩提醒也不得执行。纯读文件、搜索、调查代码、静态分析不属于实施阶段。
-2. **实施阶段的判定**：只有开始写文件/修改代码、生成代码产物或执行构建/测试后，才视为进入实施阶段。
-3. **允许压缩的条件**：实施阶段且满足以下任一条件时才可压缩——可折叠历史增长 ≥ 250k token，或上下文用量 ≥ 85%；满足条件不代表必须立即压缩。
-4. **溢出兜底**：上下文用量接近 95% 或即将超窗时，允许紧急压缩以避免溢出；这是安全兜底，不适用于分析阶段的主动压缩。
-5. **需求落盘与保留（强制）**：进入实施前，先将已确认的需求、约束与验收标准写入 spec/plan 等文件；后续任何压缩都必须保留这些约束与验收标准，不得丢失。压缩后可经 `decompress` / `search_context` 恢复原文。
-
-## 验收清单
-
-执行验收前加载 `.agents/skills/worm-print-acceptance/SKILL.md`（按改动面选必跑矩阵、断言强度自检与失败分层）。
-
-1. 代码检查：`git diff` 审查命名、包边界、类型约定、是否外科手术式修改。
-2. 构建验证：`npm run build`；必要时按改动范围运行对应 workspace 的构建或测试。
-3. 运行验证：运行与改动直接相关的测试；涉及渲染管线时执行 `npm run test -w @worm-print-platform/render`；涉及客户端或 SDK 时运行对应 workspace 测试。
-4. 分页强制回归：改动 `packages/core/src/render/pagination-engine.ts`，或任何影响分页的行为（表格切片、尾元素落位、表脚/小计、连续纸、多页模板）时，必须执行 `npm run test:pagination` 并全绿；不得只跑单个局部用例。该脚本不含 core 全量，分页改动还要跑 `npm test -w @worm-print-platform/core`。
-5. PDF/OFD 导出强制回归：改动涉及 PDF 导出或 OFD 导出链路（`marketplace/plugins/export-pdf`、`marketplace/plugins/export-ofd`、core 转子/导出参数组装、`services/render` 出纸）时，必须执行 `npm run export:lab`（`testing/harnesses/export-lab/`，判据与矩阵的唯一真源为 `testing/plans/pdf-ofd-export.md`）并全绿：固定样例「健康体检报告 + 纵横混排」缺一不可，双路径（浏览器打印引擎 vs 直接导出）逐页比对页尺寸、文字旋转方向、文本退化与页脚连续性；不得只跑插件单元用例结案。
-6. 表格嵌套兼容强制回归：改动涉及表格单元格容器、嵌套元素渲染、容器插件或元素路径（`packages/core/src/render/*`、`packages/core/src/designer/plugins/{table,cell}.ts`、`element-path.ts`、`packages/canvas/src/core/store.ts`）时，必须执行 `npm run test:table-compat`（`testing/harnesses/table-compat/`，判据唯一真源 `testing/plans/table-compat.md`）并全绿：A1–A6 一条不漏，SKIP 须写明原因；不得只跑包内单元用例结案。

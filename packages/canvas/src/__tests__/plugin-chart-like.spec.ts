@@ -239,7 +239,8 @@ describe('第三方图表插件：设计器链路', () => {
     const { root, store } = await mountDesigner({ designData: HOST_DATA, fields: HOST_FIELDS })
     const chart = addChart(store)
     await frame()
-    expect(propTabs(root).map(tab => tab.textContent)).toEqual(['自定义属性', '元素属性', '页面属性'])
+    expect(propTabs(root).map(tab => tab.textContent)).toEqual(['自定义', '元素', '规则', '页面'])
+    expect(propTabs(root).map(tab => tab.title)).toEqual(['自定义属性', '元素属性', '规则引擎', '页面属性'])
     const select = root.querySelector<HTMLSelectElement>('.acme-data-source')!
     expect(Array.from(select.options).map(o => o.value)).toEqual(['trend', 'title'])
     select.value = 'title'
@@ -252,26 +253,6 @@ describe('第三方图表插件：设计器链路', () => {
     root.querySelector<HTMLButtonElement>('.acme-rename')!.click()
     await frame()
     expect(store.getTemplateJson()).toBe(before)
-  })
-
-  it('插件可请求字段表达式弹框并写回原始 key', async () => {
-    registerChartPlugin()
-    const { root, store } = await mountDesigner({ designData: HOST_DATA, fields: HOST_FIELDS })
-    const chart = addChart(store)
-    await frame()
-    root.querySelector<HTMLButtonElement>('.acme-expression')!.click()
-    await frame()
-    const overlay = root.querySelector<HTMLElement>('.pd-dialog-overlay')!
-    expect(overlay).toBeTruthy()
-    expect(overlay.querySelectorAll('.ee-nav-tab')).toHaveLength(1)
-    const field = [...overlay.querySelectorAll<HTMLElement>('.ee-field-item')]
-      .find(item => item.textContent?.includes('trend'))!
-    field.click()
-    const confirm = [...overlay.querySelectorAll<HTMLButtonElement>('.pd-dialog-footer .pd-button')]
-      .find(button => button.textContent === '确定')!
-    confirm.click()
-    await frame()
-    expect(store.elements.find(element => element.id === chart.id)!.options.dataSource).toBe('trend')
   })
 
   it('插件注销后素材卡消失、实例被 dispose、样式节点回收', async () => {

@@ -68,7 +68,7 @@
 //   内部状态是闭包对象 state（activeTab/searchText/expression/binding），配一个 repaint(root) 做显式重绘
 //   （页签高亮、搜索占位、列表、文本域、预览）；换 target 就重新调用本函数拿新 DOM，无需 update 接口。
 import { DEFAULT_DEMO_DATA, copyTextToClipboard, evaluateTemplate, filterGroups, groupFields } from '@worm-print-platform/core/designer'
-import type { PrintBusinessField } from '@worm-print-platform/core/designer'
+import type { PathIndex, PrintBusinessField } from '@worm-print-platform/core/designer'
 import { t as globalT } from '@worm-print-platform/core/i18n'
 import type { Translate } from '@worm-print-platform/core/i18n'
 
@@ -118,6 +118,8 @@ export interface ExpressionEditorOptions {
   demoData?: Record<string, any>
   /** 字段行显示模式；缺省 / 非法值按 both（中文名 + key） */
   fieldDisplay?: FieldDisplayMode
+  /** 相对全路径候选索引；提供时优先于 fields，供表达式弹窗展示与插入 */
+  pathIndex?: PathIndex
   /** 当前 locale 的翻译函数；缺省用全局 t */
   t?: Translate
   /** 关闭弹窗 */
@@ -237,7 +239,7 @@ const chineseKeyHint = (key: string): string =>
   `字段「${key}」含中文，请用 {${key}} 引用（函数参数内写 ${key}）；中文可直接在 {} 中使用，无需 data['...'] 方括号`
 
 /** 单一 {字段} 形式才回写 binding/title（对应 Vue 3 轨 拖字段时 formatter + title 同源） */
-function pureFieldBinding(expr: string, fields: PrintBusinessField[]): PrintBusinessField | null {
+function pureFieldBinding(expr: string, fields: readonly PrintBusinessField[]): PrintBusinessField | null {
   const matched = /^\{\s*([^{}]+?)\s*\}$/.exec(expr.trim())
   if (!matched) return null
   const key = matched[1] ?? ''
@@ -362,6 +364,8 @@ export function renderExpressionEditor(opts: ExpressionEditorOptions, target: Ex
     updateKeyHint(root)
   }
 
+  const selectableFields = opts.pathIndex?.fields ?? opts.fields ?? []
+
   const listItems = (): unknown[] => {
     if (state.activeTab === 'variable') {
       return matchKeyword(getSystemVariables(), state.searchText).map(sv => h('div', {
@@ -385,14 +389,16 @@ export function renderExpressionEditor(opts: ExpressionEditorOptions, target: Ex
         }, [itemInfo(fn.label, `${fn.name}()`)])),
       ]))
     }
-    const groups = filterGroups(groupFields(opts.fields ?? []), state.searchText)
+    const groups = filterGroups(opts.pathIndex?.groups ?? groupFields(opts.fields ?? []), state.searchText)
     if (!groups.length) return [h('p', { class: 'pd-empty', text: tr('expression.k27') })]
     const nodes: unknown[] = []
     for (const group of groups) {
       if (group.key) {
         const parentKey = group.key
+        const groupLabel = group.label || parentKey
         nodes.push(h('div', {
-          class: `ee-field-group${group.isList ? ' is-list' : ''}`,
+          class: `ee-list-item ee-field-group${group.isList ? ' is-list' : ''}`,
+          style: { paddingLeft: '10px' },
           onDblclick: (ev: Event) => {
             ev.stopPropagation()
             const root = scope(ev)
@@ -406,7 +412,8 @@ export function renderExpressionEditor(opts: ExpressionEditorOptions, target: Ex
           },
         }, [
           h('span', { class: 'ee-field-group-icon', text: group.isList ? '📋' : '📁' }),
-          h('span', { text: group.label }),
+          itemInfo(groupLabel, parentKey, fieldDisplay),
+          fieldCopyButton(parentKey, groupLabel),
         ]))
       }
       for (const field of group.fields) {
@@ -438,20 +445,7 @@ export function renderExpressionEditor(opts: ExpressionEditorOptions, target: Ex
           },
         }, [
           itemInfo(field.fieldLabel || field.fieldKey, field.fieldKey, fieldDisplay),
-          // 字段右侧复制按钮：复制字段中文名（对齐 canvas ExpressionEditor 的 .ee-copy-btn）
-          h('button', {
-            type: 'button',
-            class: `ee-copy-btn${state.copiedFieldKey === field.fieldKey ? ' is-copied' : ''}`,
-            // 提示浮层由 print-designer 的 hover-tip 委托承担（容器白名单含 .pd-dialog-overlay）
-            'data-tip': state.copiedFieldKey === field.fieldKey ? tr('expression.k28') : `复制字段名「${field.fieldLabel}」`,
-            'aria-label': `复制字段名 ${field.fieldLabel}`,
-            html: iconSvg(state.copiedFieldKey === field.fieldKey ? 'Check' : 'Copy', 13),
-            onClick: (ev: Event) => {
-              ev.stopPropagation()
-              copyFieldName(ev, field)
-            },
-            onDblclick: (ev: Event) => ev.stopPropagation(),
-          }),
+          fieldCopyButton(field.fieldKey, field.fieldLabel || field.fieldKey),
         ]))
       }
     }
@@ -479,15 +473,30 @@ export function renderExpressionEditor(opts: ExpressionEditorOptions, target: Ex
     updateKeyHint(root)
   }
 
-  /** 单击字段右侧复制按钮：复制字段中文名，图标变对勾 1.2s 后复原（整体重绘模型，状态外置在 state） */
-  function copyFieldName(ev: Event, field: PrintBusinessField) {
+  /** 字段/分组行右侧复制按钮：复制字段中文名（空标签回落 key），点击与双击不冒泡触发插入 */
+  const fieldCopyButton = (key: string, label: string) => h('button', {
+    type: 'button',
+    class: `ee-copy-btn${state.copiedFieldKey === key ? ' is-copied' : ''}`,
+    // 提示浮层由 print-designer 的 hover-tip 委托承担（容器白名单含 .pd-dialog-overlay）
+    'data-tip': state.copiedFieldKey === key ? tr('expression.k28') : `复制字段名「${label}」`,
+    'aria-label': `复制字段名 ${label}`,
+    html: iconSvg(state.copiedFieldKey === key ? 'Check' : 'Copy', 13),
+    onClick: (ev: Event) => {
+      ev.stopPropagation()
+      copyFieldName(ev, key, label)
+    },
+    onDblclick: (ev: Event) => ev.stopPropagation(),
+  })
+
+  /** 单击复制按钮：复制字段中文名，图标变对勾 1.2s 后复原（整体重绘模型，状态外置在 state） */
+  function copyFieldName(ev: Event, key: string, label: string) {
     const root = scope(ev)
-    copyTextToClipboard(field.fieldLabel || field.fieldKey).then((ok) => {
+    copyTextToClipboard(label || key).then((ok) => {
       if (!ok) return
-      state.copiedFieldKey = field.fieldKey
+      state.copiedFieldKey = key
       repaint(root)
       setTimeout(() => {
-        if (state.copiedFieldKey !== field.fieldKey) return
+        if (state.copiedFieldKey !== key) return
         state.copiedFieldKey = ''
         repaint(root)
       }, 1200)
@@ -531,7 +540,7 @@ export function renderExpressionEditor(opts: ExpressionEditorOptions, target: Ex
       opts.onClose()
       return
     }
-    const field = pureFieldBinding(formatter, opts.fields ?? [])
+    const field = pureFieldBinding(formatter, selectableFields)
     opts.onApply(field ? { formatter, binding: field.fieldKey, title: field.fieldLabel } : { formatter })
     opts.onClose()
   }

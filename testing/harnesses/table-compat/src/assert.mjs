@@ -1,4 +1,4 @@
-// 判据实现：A1–A6。每条都对应 testing/plans/table-compat.md 的可度量判据。
+// 判据实现：A1–A7。每条都对应 testing/plans/table-compat.md 的可度量判据。
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { ROOT, render, findElement, independentCellCapacity } from './harness.mjs'

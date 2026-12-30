@@ -66,6 +66,30 @@ describe('统一容器属性组', () => {
     expect(row).not.toBeNull()
   })
 
+  it('表格单元格：子元素分组紧跟内容分组', () => {
+    const store = new DesignerStore()
+    const table = store.addElement('table' as ElementType, { left: 10, top: 10 })
+    const cellPath: ElementPath = { rootId: table.id, steps: [{ relation: 'cell', row: 0, column: 0 }] }
+    store.addNestedElement(cellPath, { type: 'div' })!
+    store.setTableSelection({ elementId: table.id, r1: 0, c1: 0, r2: 0, c2: 0 })
+    const host = paint(ctxOf(store))
+    const titles = [...host.querySelectorAll('.property-group')]
+      .map(g => g.querySelector('.group-title')?.textContent ?? '')
+    const contentIndex = titles.indexOf('内容')
+    expect(contentIndex).toBeGreaterThanOrEqual(0)
+    expect(titles.indexOf('子元素')).toBe(contentIndex + 1)
+  })
+
+  it('表格空单元格隐藏子元素分组', () => {
+    const store = new DesignerStore()
+    const table = store.addElement('table' as ElementType, { left: 10, top: 10 })
+    store.setTableSelection({ elementId: table.id, r1: 0, c1: 0, r2: 0, c2: 0 })
+    const host = paint(ctxOf(store))
+    const titles = [...host.querySelectorAll('.property-group')]
+      .map(g => g.querySelector('.group-title')?.textContent ?? '')
+    expect(titles).not.toContain('子元素')
+  })
+
   it('div 布局分组：对齐控件读写 verticalAlign / textAlign，并支持清回缺省', () => {
     const store = new DesignerStore()
     const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 100, height: 40 })
@@ -119,6 +143,50 @@ describe('统一容器属性组', () => {
     right.checked = true
     right.dispatchEvent(new Event('change'))
     expect(div.options.textAlign).toBe('right')
+  })
+
+  it('空容器隐藏子元素分组与空态', () => {
+    const store = new DesignerStore()
+    const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 100, height: 40 })
+    store.selectOne(div.id)
+    const host = paint(ctxOf(store))
+    const titles = [...host.querySelectorAll('.property-group')]
+      .map(g => g.querySelector('.group-title')?.textContent ?? '')
+    expect(titles).not.toContain('子元素')
+    expect(host.querySelector('.container-child-list')).toBeNull()
+    expect(host.textContent ?? '').not.toContain('暂无子元素')
+  })
+
+  it('子元素分组紧跟内容分组', () => {
+    const store = new DesignerStore()
+    const div = store.addElement('div' as ElementType, { left: 10, top: 10, width: 100, height: 40 })
+    const root: ElementPath = { rootId: div.id, steps: [] }
+    store.addNestedElement(root, { type: 'cell' as never })
+    store.selectOne(div.id)
+    const host = paint(ctxOf(store))
+    const titles = [...host.querySelectorAll('.property-group')]
+      .map(g => g.querySelector('.group-title')?.textContent ?? '')
+    const contentIndex = titles.indexOf('内容')
+    expect(contentIndex).toBeGreaterThanOrEqual(0)
+    expect(titles.indexOf('子元素')).toBe(contentIndex + 1)
+  })
+
+  it('作用域内空子容器不渲染子元素进入占位', () => {
+    const store = new DesignerStore()
+    const box = store.addElement('div' as ElementType, { left: 0, top: 0, width: 200, height: 100 })
+    const boxPath: ElementPath = { rootId: box.id, steps: [] }
+    const empty = store.addNestedElement(boxPath, { type: 'div' as never })!
+    const emptyPath: ElementPath = { rootId: box.id, steps: [{ relation: 'children', id: empty.id }] }
+    store.setNestedSelection(emptyPath)
+    const ctx = ctxOf(store)
+    ctx.scopePath = boxPath
+    ctx.scopeRootPath = boxPath
+    const host = paint(ctx)
+    expect(host.querySelector('[data-scope-enter]')).toBeNull()
+    const titles = [...host.querySelectorAll('.property-group')]
+      .map(g => g.querySelector('.group-title')?.textContent ?? '')
+    expect(titles).not.toContain('子元素')
+    expect(host.textContent ?? '').not.toContain('进入该容器后才能编辑其内部子元素')
   })
 
   it('cell 只有 flow 排布显示对齐控件，absolute 不显示', () => {

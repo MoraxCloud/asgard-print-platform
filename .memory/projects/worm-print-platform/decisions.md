@@ -65,3 +65,41 @@
 - 生效范围：`div` 各排布模式吃 `verticalAlign`（固定列位不吃水平），`cell` 仅 `flow` 生效；`cell absolute` 两轴均不参与。单元格内首层 `div` 的 0 宽高在出纸端解析为单元格内容区尺寸（固定行高才解析高，自适应行高退回 auto），与画布 `resolveInheritedNestedBox` 同口径；画布槽位同步偏移、拖拽写回扣偏移。
 - 属性台：容器布局分组与作用域布局编辑器新增两轴对齐控件；单元格自带对齐区在单元格有布局容器且无直接文本时置灰并提示转去容器属性台；采样登记表 `animal-groups` 配 `verticalAlign: middle` 并补真实 Chromium 几何断言。
 - 证据：`docs/superpowers/specs/2026-12-21-container-content-alignment-requirements.md`、`docs/superpowers/plans/2026-12-21-container-content-alignment.md`；Orca 委托 OpenCode 实施 dispatch `ctx_84be406cb431`（model `opencode/subq-savant-1.4-free`）。
+
+### 2026-12-25 11:38 (openclaw) table-compat 判据真源补齐 A7，编号不再手写
+- 容器嵌套示例 A7（一页多个 / 跨页分页 / 多页模板，3 个真实模板样例）补入 `testing/plans/table-compat.md` 第 3、4、6、8 节；`AGENTS.md` 验收清单第 6 条改为「判据真源中全部判据一条不漏」，`testing/harnesses/table-compat/README.md` 与 `src/assert.mjs` 注释同步去掉 A1–A6 硬编码。
+- 影响面仅文档与注释，harness 断言逻辑未改。
+
+### 2026-12-25 11:45 (openclaw) 测试规则迁出 AGENTS.md，收口为发布前全量门禁
+- `AGENTS.md` 删除「验收清单」整节，`worm-print-acceptance` 索引改为发布前由 `releasing-official-version` 强制加载；开发期不再强制测试矩阵。
+- `.agents/skills/worm-print-acceptance/SKILL.md` 升为验收唯一真源（并入分页、export:lab、table-compat 判据，新增发布前全量门禁）；`releasing-official-version` Step 2 与 Quick Reference 强制加载并执行全量门禁；`testing/README.md`、`testing/plans/pdf-ofd-export.md`、export-lab README/cli、multi-agent-requirements 同步改引用。
+
+### 2026-12-26 19:50 (claude) 表达式弹窗候选改为只保留相对全路径
+- 用户指出弹窗内大量带下标路径（如 `groups[0].lines[0].name`）是错误写法；按项目「循环优先相对全路径、仅固定引用才用 `[n]`」铁律修订 D3。
+- `packages/core/src/designer/utils/path-index.ts` 的 `buildPathIndex` 不再按下标展开，改为数组采样前若干元素合并推导相对全路径（不依赖宿主 `fields` 声明，旧声明中的 `[n]` 归一化）；渲染/求值仍保留 `[n]` 语法供手写固定引用。同步更新 `types.ts`/`expression-editor.ts` 注释、`path-index.spec.ts`、`datasource-expression.spec.ts`、`verify-fullpath-scenarios.mjs` 判据；裁决追加到 `docs/superpowers/specs/2026-12-26-datasource-fullpath-decisions.md` D8。
+- 证据：`npm run build -w @worm-print-platform/core`、`plugin-kit`、`canvas` 通过；`path-index.spec.ts` 4/4、`datasource-expression.spec.ts` 7/7 通过（用户指示编译完成即停，未跑全量测试）。
+
+### 2026-12-26 19:52 (claude) 表达式弹窗分组标题显示字段 key
+- 对应 `tasks.md`「表达式编辑器的字段当中是分组的字段，没有字段的 key」：`plugin-kit/src/expression-editor.ts` 分组标题（容器字段，双击插入 `{parentKey}`）增加 key 显示，遵循 `fieldDisplay`（both 显示中文名+key、key 仅 key、label 不显示 key；中文名空或与 key 相同时回落/去重为 key）。
+- 样式新增 `.ee-field-group-label` / `.ee-field-group-key(.is-primary)` 于 `core/src/styles/designer.css` 并跑 `canvas` `styles` 派生；`expression-field-display.spec.ts` 补 3 条分组断言（10/10）、`expression-field-groups.test.ts` 4/4、`plugin-kit`/`canvas` 构建通过。
+
+### 2026-12-26 19:55 (claude) 表达式弹窗分组标题对齐普通字段样式并可复制字段名
+- 分组标题 DOM 改为 `.ee-list-item.ee-field-group` + 分组图标 + `itemInfo(label, key, fieldDisplay)` + 右侧 `.ee-copy-btn`，与普通字段行同构；移除上一版专用的 `.ee-field-group-label/.ee-field-group-key` 样式与 `is-list` 整行着色，分组布局与 `.ee-field-item` 一致（`.ee-field-info` 同为 flex:1）。
+- 抽取 `fieldCopyButton(key,label)` 供普通字段与分组复用，`copyFieldName(ev,key,label)` 复制 `label || key`、高亮按 key 匹配；分组复制不冒泡触发插入。
+- 验证：`expression-field-display.spec.ts`、`expression-copy.spec.ts`、`datasource-expression.spec.ts` 共 22/22，`expression-field-groups.test.ts` 4/4；`plugin-kit`/`canvas` 构建通过。
+
+### 2026-12-26 20:12 (claude) 字段全路径规范写入项目规范技能与对外技能
+- 项目规范：`.agents/skills/worm-print-architecture-standards/SKILL.md` 在 ARC-29 增加「模板数据源与字段表达式全路径」强制条文（`dataSourceVersion: 2`、`dataSource` 写 `{expr}`、循环相对全路径、固定引用 `[n]`、禁裸短字段与隐式推断、弹窗候选只给相对全路径、`core/render/path.ts` 统一解析、历史模板兼容）并补评审清单；`worm-print-acceptance` 改动面矩阵增加全路径验收行。
+- 对外技能 `skills/worm-print`：`SKILL.md` 核心铁律加第 7 条；`template-authoring.md` 新增全路径规范节并修正简写示例；`template-schema.md`/`mcp-template-schema.md` 顶层加 `dataSourceVersion`、改写 flowList/表格 dataSource 与 §7 表达式（禁裸短字段）；`template-layout-recipes.md`/`mcp-layout-recipes.md`/`integration-api.md`/`host-integration-guide.md`/`mcp.md` 同步；`build_template.py` 自动输出 `dataSourceVersion: 2` 并把 `source`/`dataSource` 归一化为 `{expr}`（flowList 简写支持 `dataSource`）；`validate_template.py` 对 v2 强制校验 `dataSource` 为 `{expr}` 且 flowList 显式声明（含单测）。
+- 验证：`python3 -m unittest discover -s tests/template` 9/9；`npm run skills:sync` 后 `npm run test:skills-sync` 13/13、`npm test -w @worm-print-platform/skills` 38/38。
+
+### 2026-12-27 21:14 (codebuddy) 属性台页签允许超宽横向滚动
+- 用户选定方案 1：属性台页签栏保留默认两字短名等分排布，仅当某种语言文案放不下时允许横向滚动，不做省略号截断；推翻 `docs/superpowers/specs/2026-12-27-property-panel-rules-tab-requirements.md` 原「不把页签改成横向滚动条」决策。
+- 实现：`packages/core/src/styles/designer.css` 的 `.property-panel .pd-tab-bar` 改 `overflow-x: auto; overflow-y: hidden`，`.pd-tab` 改 `flex: 1 1 0; min-width: max-content`；跑 `npm run styles -w @worm-print-platform/canvas` 派生，规格 3.1 / 8.1 / 8.10 同步。
+- 证据：真实 Chromium 304px 下中/英/泰四页签均严格等分 71.5px、零裁剪、无滚动条；超长文案 `scrollWidth 391 > clientWidth 304`、`maxScroll 87` 可滚达全部页签；canvas 1042 测试、core 2193 测试、tokens 与 `git diff --check` 通过。
+
+### 2026-12-29 (workbuddy) 页面级关键元素显隐规则（Issue IL6DW0）
+- 沿用页面 `visible`/`dynamic`/`rules` 字段：页面规则目标白名单 `visible`/`pageBackground`/`watermark.color`/`watermark.text`/`watermark.visible`/`watermark.opacity`；设计器「规则 → 页面规则 → 关键元素缺失隐藏页面」从当前页纯 `{path}` 绑定提取候选、支持全部缺失(`and`)/任一缺失(`or`)多选、示例预览与 JSON 预览，写入固定 id `page-key-elements`（只替换同 id、不覆盖手工规则、支持撤销），单页与多页均开放 `visible`/`hidePage`。
+- core 新增 `print/page-visibility.ts` 两阶段求值（不依赖页码先过滤跳过测量；页码依赖保留候选物理页，分页后按 1 基 `pageIndex` + 候选物理页总数求值再移除隐藏页并重排页码，不再二次迭代）；过滤作用于物理 `PageLayout[]`，表格/flowList 不重新分页、保留其余切片与续页表头，页眉页脚/页码/总页数只按最终可见页输出；仓库无目录（TOC）元素。
+- 零可见页统一：单份/拼版单份、多页全零与批量全零抛 `PrintFailure('NO_PRINTABLE_PAGE')`（文案 `service.noPrintablePage` 三语）；批量/拼版跳过零页份，`copies`/`pageCount`/`copyPaperMm` 按实际输出；服务端 422 `NO_PRINTABLE_PAGE`、客户端协议与历史 `errorCode` 同码、MCP 预览/比对工具文案映射；contract 与 `validate_template.py` 补齐页面 schema/白名单/安全校验（strict 模板仍禁 `dynamic`）。无页面规则存量模板输出不变，仅元素级隐藏保持空白页语义。
+- 证据：`docs/superpowers/specs/2026-12-29-page-key-element-rules-design.md`、`docs/superpowers/plans/2026-12-29-page-key-element-rules.md`；core 2209/2209、canvas 1061/1061、contract 205/205、mcp 111/111、client 35/35、render `http-errors.test.ts` 2/2、Python 模板脚本 11/11。

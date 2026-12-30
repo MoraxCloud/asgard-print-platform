@@ -20,8 +20,8 @@ import {
 } from '../render/css-builder.js'
 import { buildFontFaceCss, normalizeFontQuery } from './fonts.js'
 import type { PrintFontDeclaration } from './fonts.js'
-import { safeEval } from '../render/expression-eval.js'
-import { assertSafeExpressionDepth, evaluateDynamicRules } from '../render/dynamic-rules.js'
+import { evaluatePageVisibility, type PageVisibilityContext } from './page-visibility.js'
+import { PrintFailure } from './errors.js'
 
 /** 页面名用于错误上下文：`第 N 页「封面」` */
 function pageLabel(p: TemplateData, index: number): string {
@@ -77,28 +77,13 @@ export function isMultiPageTemplate(
   return Array.isArray((templateJson as MultiPageTemplateData).pages)
 }
 
-/** 评估多页面模板单页是否可见（支持静态 visible、page.dynamic.visible 与 page.rules） */
+/** 评估页面模板是否可见（支持静态 visible、page.dynamic.visible 与 page.rules，可选页码上下文） */
 export function isPageTemplateVisible(
   page: TemplateData,
   data: Record<string, any> = {},
+  ctx?: PageVisibilityContext,
 ): boolean {
-  let visible = page.visible !== false
-  const dynVis = page.dynamic?.visible
-  if (typeof dynVis === 'string' && dynVis.trim()) {
-    try {
-      assertSafeExpressionDepth(dynVis)
-      visible = Boolean(safeEval(dynVis, data))
-    } catch {
-      // 表达式错误保留当前可见性
-    }
-  }
-  if (Array.isArray(page.rules) && page.rules.length > 0) {
-    const { patches } = evaluateDynamicRules(page.rules, data)
-    for (const p of patches) {
-      if (p.key === 'visible') visible = Boolean(p.value)
-    }
-  }
-  return visible
+  return evaluatePageVisibility(page, data, ctx).visible
 }
 
 /**
@@ -166,10 +151,17 @@ export function composeMultiPageDocument(
   if (copies.length === 0) {
     throw new Error(tr('diagnostic.multiTemplate.emptyData'))
   }
-  const templates = copies[0]!.boundPages
+  // 无可见物理页的份不输出；全部份都无可见页时按业务错误终止
+  const effectiveCopies = copies.filter(copy =>
+    copy.layoutsPerPage.some(layouts => layouts.length > 0))
+  if (effectiveCopies.length === 0) {
+    throw new PrintFailure('NO_PRINTABLE_PAGE', tr('service.noPrintablePage'))
+  }
+  const templates = effectiveCopies[0]!.boundPages
 
   // 命名纸张规则按页绑定：同一纸型可在同一份文档内横纵向混排。
   // 每页模板输出一条命名 @page mt-N + 把该页 .print-page 绑定到该命名页。
+  // CSS 仍按全部原始页面模板输出，隐藏模板保留绑定信息与空 layouts，保证跨份 mt-i 作用域稳定。
   const css =
     buildFontFaceCss(mergeFontDeclarations(templates)) +
     [
@@ -179,15 +171,16 @@ export function composeMultiPageDocument(
         `.mt-${i}.print-page { page: mt-${i}; }`,
         buildPageGeometryCss(t, `.mt-${i}`),
       ]),
-      ...(copies.length > 1 ? [COPY_BREAK_CSS] : []),
+      ...(effectiveCopies.length > 1 ? [COPY_BREAK_CSS] : []),
     ].join('\n\n')
 
-  // 份内全局页码：每份从 0 基页号重新累计，{pageIndex}/{totalPages} 份内生效
-  const bodyInner = copies
+  // 份内全局页码：每份从 0 基页号重新累计，{pageIndex}/{totalPages} 份内生效；隐藏模板不占页号
+  const bodyInner = effectiveCopies
     .map((copy) => {
       const totalPages = copy.layoutsPerPage.reduce((s, ls) => s + ls.length, 0)
       let offset = 0
       const fragments = copy.layoutsPerPage.map((layouts, i) => {
+        if (layouts.length === 0) return ''
         const html = renderFinalPages(
           copy.boundPages[i]!,
           layouts,
@@ -201,14 +194,14 @@ export function composeMultiPageDocument(
         )
         offset += layouts.length
         return html
-      })
+      }).filter(Boolean)
       const pages = fragments.join('\n')
       // 批量时份间包 .print-copy 隔离；单份直接作为文档主体
-      return copies.length > 1 ? `<section class="print-copy">\n${pages}\n</section>` : pages
+      return effectiveCopies.length > 1 ? `<section class="print-copy">\n${pages}\n</section>` : pages
     })
     .join('\n')
 
-  const pageCount = copies.reduce(
+  const pageCount = effectiveCopies.reduce(
     (sum, c) => sum + c.layoutsPerPage.reduce((s, ls) => s + ls.length, 0),
     0,
   )
@@ -217,8 +210,9 @@ export function composeMultiPageDocument(
   const pageLayouts: PageLayout[] = []
   const pagePaperMm: MultiPageDocument['pagePaperMm'] = []
   let g = 0
-  for (const c of copies) {
+  for (const c of effectiveCopies) {
     for (const [i, ls] of c.layoutsPerPage.entries()) {
+      if (ls.length === 0) continue
       const paper = getOutputPaperDimensions(c.boundPages[i]!)
       for (const p of ls) {
         pageLayouts.push({ ...p, pageIndex: g++ })

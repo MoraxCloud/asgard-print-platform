@@ -8,7 +8,7 @@ import { pinDocumentBase, sampleIdFromPath, syncSampleUrl } from './sample-url.j
 import { initGallery, openGallery } from './gallery.js'
 import { initPrintDialog, openPrintDialog } from './print-dialog.js'
 import { createPreviewZoom, renderInBrowser, writeHtmlToFrame } from './browser-render.js'
-import { setVisible, setNotice, downloadJson, nextFrame } from './ui.js'
+import { setVisible, setNotice, nextFrame } from './ui.js'
 import { initTopbarOverflow } from './topbar-overflow.js'
 import { createTemplateSession } from './mcp-session.js'
 
@@ -153,20 +153,9 @@ function applySample(sample) {
 }
 
 // ────────────────── 设计器事件（CustomEvent，jQuery 包装后载荷在 originalEvent.detail） ──────────────────
-/** 宿主侧拼版校验：getTemplateJson() 是绕过保存按钮的旁路，消费它的链路需自己拦截非法拼版 */
-function assertTilingValid() {
-  const issues = designer()?.validateTemplate?.() ?? []
-  if (issues.length) {
-    alert(issues[0].message)
-    return false
-  }
-  return true
-}
-
-/** @save：设计器保存按钮触发，宿主在此持久化。demo 仅下载 JSON 并打印到控制台 */
+/** @save：设计器保存按钮触发，宿主在此持久化。demo 复用 canvas 的导出 API 下载 JSON 并打印到控制台 */
 function onSave(event) {
-  if (!assertTilingValid()) return
-  downloadJson(event.detail, `template-${Date.now()}.json`)
+  if (!designer()?.exportTemplate()) return
   console.log('[demo] @save 保存模板：', JSON.parse(event.detail))
 }
 
@@ -182,48 +171,20 @@ function currentTemplateJson() {
 
 // ────────────────── 顶栏：模板导出 / 导入 / 清空 ──────────────────
 function onExportTemplate() {
-  if (!assertTilingValid()) return
-  const json = designer()?.getTemplateJson?.()
-  if (!json) return
-  downloadJson(json, `template-${Date.now()}.json`)
+  designer()?.exportTemplate()
 }
 
-/** 轻量结构校验：接受单页模板，或多页面 wrapper（{ pages: [...] }，每页为完整单页模板） */
-function isSingleTemplateLike(t) {
-  return typeof t.paperSize === 'string'
-    && !!t.margins && typeof t.margins === 'object'
-    && Array.isArray(t.elements)
-}
-function isTemplateLike(data) {
-  if (!data || typeof data !== 'object') return false
-  if (isSingleTemplateLike(data)) return true
-  return Array.isArray(data.pages) && data.pages.length > 0
-    && data.pages.every(p => p && typeof p === 'object' && isSingleTemplateLike(p))
-}
-
-function onImportTemplate() {
+async function onImportTemplate() {
   const input = document.getElementById('template-file-input')
   const file = input.files?.[0]
   input.value = ''
-  if (!file) return
-  const reader = new FileReader()
-  reader.onload = () => {
-    try {
-      const data = JSON.parse(String(reader.result))
-      if (!isTemplateLike(data)) {
-        alert('模板文件结构不合法：缺少 paperSize / margins / elements 等关键字段')
-        return
-      }
-      state.templateData = data
-      state.currentSample = null
-      $('#badge-biz').text('空白模板')
-      syncDesigner()
-    } catch {
-      alert('模板文件读取失败，请确认是有效的 JSON 文件')
-    }
-  }
-  reader.onerror = () => alert('模板文件读取失败')
-  reader.readAsText(file)
+  if (!file || !designer()) return
+  const data = await designer().importTemplate(file)
+  if (!data) return
+  state.templateData = data
+  state.currentSample = null
+  $('#badge-biz').text('空白模板')
+  syncDesigner()
 }
 
 /** 清空：恢复空白模板（字段树与打印数据保留，便于继续拖字段） */
@@ -419,7 +380,7 @@ function onApplyCustom() {
 // ────────────────── 设计器挂载与顶栏事件绑定 ──────────────────
 function mountDesigner() {
   // 字符串开关写在 attribute 上；元素默认 display:inline，由 demo-ui.css 给它块级 100% 宽高
-  $('#host').html('<print-designer id="designer" is-edit="true" show-help="true"></print-designer>')
+  $('#host').html('<print-designer id="designer" is-edit="true" show-help="true" show-import-template="false" show-export-template="false"></print-designer>')
   const el = designer()
   // 显示配置在元素挂载后立即写回一次
   applyDisplayConfig()

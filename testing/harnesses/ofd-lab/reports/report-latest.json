@@ -1,6 +1,6 @@
 {
   "approach": "A_PRIME",
-  "timestamp": "2026-12-14T03:48:14.485Z",
+  "timestamp": "2026-12-27T13:34:44.117Z",
   "readerOnly": false,
   "dpi": 144,
   "totals": {
@@ -15,12 +15,12 @@
       "id": "template-comprehensive-showcase",
       "category": "real",
       "title": "真实1：综合示例",
-      "ofdMs": 1376,
-      "pdfMs": 488,
+      "ofdMs": 1225,
+      "pdfMs": 406,
       "warningsCount": 0,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 9759608,
+        "fileSizeBytes": 9746399,
         "stats": {
           "pageCount": 2,
           "textCount": 85,
@@ -33,8 +33,8 @@
         "issues": []
       },
       "textDiff": {
-        "ofdCharCount": 596,
-        "pdfCharCount": 596,
+        "ofdCharCount": 474,
+        "pdfCharCount": 474,
         "missingInOfd": 0,
         "extraInOfd": 0,
         "missingChars": [],
@@ -43,15 +43,15 @@
       "geometryDiff": {
         "matchedCount": 85,
         "totalPdfLines": 138,
-        "medianCenterDistMm": 0.572,
+        "medianCenterDistMm": 0.571,
         "p95CenterDistMm": 0.952
       },
       "pixelDiff": {
         "pageDiffs": [
-          2.437,
-          0.882
+          2.121,
+          0.724
         ],
-        "avgDiffPercent": 1.659
+        "avgDiffPercent": 1.422
       },
       "pass": true
     },
@@ -59,12 +59,12 @@
       "id": "template-dot-matrix-triplicate",
       "category": "real",
       "title": "真实2：针式三联单",
-      "ofdMs": 172,
-      "pdfMs": 98,
+      "ofdMs": 153,
+      "pdfMs": 87,
       "warningsCount": 0,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1128663,
+        "fileSizeBytes": 1128643,
         "stats": {
           "pageCount": 3,
           "textCount": 36,
@@ -77,8 +77,8 @@
         "issues": []
       },
       "textDiff": {
-        "ofdCharCount": 228,
-        "pdfCharCount": 228,
+        "ofdCharCount": 224,
+        "pdfCharCount": 224,
         "missingInOfd": 0,
         "extraInOfd": 0,
         "missingChars": [],
@@ -88,15 +88,15 @@
         "matchedCount": 36,
         "totalPdfLines": 58,
         "medianCenterDistMm": 0.667,
-        "p95CenterDistMm": 16.204
+        "p95CenterDistMm": 13.286
       },
       "pixelDiff": {
         "pageDiffs": [
-          0.47,
+          0.458,
           0.019,
           0.077
         ],
-        "avgDiffPercent": 0.189
+        "avgDiffPercent": 0.185
       },
       "pass": true
     },
@@ -104,15 +104,15 @@
       "id": "template-multipage-mixed-orientation",
       "category": "real",
       "title": "真实3：多页混排",
-      "ofdMs": 141,
-      "pdfMs": 102,
+      "ofdMs": 123,
+      "pdfMs": 98,
       "warningsCount": 0,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1128410,
+        "fileSizeBytes": 1127749,
         "stats": {
           "pageCount": 3,
-          "textCount": 100,
+          "textCount": 93,
           "pathStrokeCount": 2,
           "pathFillCount": 19,
           "imageCount": 0,
@@ -122,26 +122,26 @@
         "issues": []
       },
       "textDiff": {
-        "ofdCharCount": 796,
-        "pdfCharCount": 796,
+        "ofdCharCount": 644,
+        "pdfCharCount": 644,
         "missingInOfd": 0,
         "extraInOfd": 0,
         "missingChars": [],
         "recall": 1
       },
       "geometryDiff": {
-        "matchedCount": 100,
-        "totalPdfLines": 177,
+        "matchedCount": 93,
+        "totalPdfLines": 163,
         "medianCenterDistMm": 0.572,
         "p95CenterDistMm": 0.898
       },
       "pixelDiff": {
         "pageDiffs": [
-          0.127,
-          0.271,
+          0.122,
+          0.176,
           0.064
         ],
-        "avgDiffPercent": 0.154
+        "avgDiffPercent": 0.121
       },
       "pass": true
     },
@@ -149,12 +149,12 @@
       "id": "template-pagination-edge",
       "category": "real",
       "title": "真实4：分页边界",
-      "ofdMs": 159,
-      "pdfMs": 149,
+      "ofdMs": 199,
+      "pdfMs": 115,
       "warningsCount": 4,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1133711,
+        "fileSizeBytes": 1132771,
         "stats": {
           "pageCount": 7,
           "textCount": 93,
@@ -208,8 +208,8 @@
         ]
       },
       "textDiff": {
-        "ofdCharCount": 887,
-        "pdfCharCount": 883,
+        "ofdCharCount": 733,
+        "pdfCharCount": 729,
         "missingInOfd": 0,
         "extraInOfd": 4,
         "missingChars": [],
@@ -219,19 +219,19 @@
         "matchedCount": 91,
         "totalPdfLines": 153,
         "medianCenterDistMm": 0.578,
-        "p95CenterDistMm": 0.671
+        "p95CenterDistMm": 1.575
       },
       "pixelDiff": {
         "pageDiffs": [
-          0.326,
+          0.279,
           0.292,
-          0.128,
-          0.037,
+          0.119,
+          0.026,
           0.191,
           0.251,
           0.034
         ],
-        "avgDiffPercent": 0.18
+        "avgDiffPercent": 0.17
       },
       "pass": true
     },
@@ -239,15 +239,15 @@
       "id": "template-payment-request",
       "category": "real",
       "title": "真实5：付款申请单",
-      "ofdMs": 135,
-      "pdfMs": 94,
+      "ofdMs": 134,
+      "pdfMs": 95,
       "warningsCount": 0,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1127266,
+        "fileSizeBytes": 1126930,
         "stats": {
           "pageCount": 2,
-          "textCount": 70,
+          "textCount": 63,
           "pathStrokeCount": 80,
           "pathFillCount": 16,
           "imageCount": 0,
@@ -257,25 +257,25 @@
         "issues": []
       },
       "textDiff": {
-        "ofdCharCount": 336,
-        "pdfCharCount": 336,
+        "ofdCharCount": 276,
+        "pdfCharCount": 276,
         "missingInOfd": 0,
         "extraInOfd": 0,
         "missingChars": [],
         "recall": 1
       },
       "geometryDiff": {
-        "matchedCount": 64,
-        "totalPdfLines": 100,
+        "matchedCount": 57,
+        "totalPdfLines": 86,
         "medianCenterDistMm": 0.572,
         "p95CenterDistMm": 0.96
       },
       "pixelDiff": {
         "pageDiffs": [
-          0.344,
-          0.343
+          0.314,
+          0.303
         ],
-        "avgDiffPercent": 0.344
+        "avgDiffPercent": 0.308
       },
       "pass": true
     },
@@ -283,17 +283,17 @@
       "id": "template-purchase-receipt",
       "category": "real",
       "title": "真实6：采购收货单",
-      "ofdMs": 137,
-      "pdfMs": 85,
+      "ofdMs": 124,
+      "pdfMs": 82,
       "warningsCount": 2,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1125737,
+        "fileSizeBytes": 1125948,
         "stats": {
           "pageCount": 2,
-          "textCount": 29,
-          "pathStrokeCount": 65,
-          "pathFillCount": 4,
+          "textCount": 32,
+          "pathStrokeCount": 74,
+          "pathFillCount": 14,
           "imageCount": 0,
           "errorCount": 0,
           "warningCount": 0
@@ -301,25 +301,25 @@
         "issues": []
       },
       "textDiff": {
-        "ofdCharCount": 106,
-        "pdfCharCount": 106,
+        "ofdCharCount": 99,
+        "pdfCharCount": 99,
         "missingInOfd": 0,
         "extraInOfd": 0,
         "missingChars": [],
         "recall": 1
       },
       "geometryDiff": {
-        "matchedCount": 27,
-        "totalPdfLines": 42,
+        "matchedCount": 30,
+        "totalPdfLines": 48,
         "medianCenterDistMm": 0.578,
-        "p95CenterDistMm": 7.945
+        "p95CenterDistMm": 7.947
       },
       "pixelDiff": {
         "pageDiffs": [
-          0.304,
-          0.387
+          0.291,
+          0.324
         ],
-        "avgDiffPercent": 0.346
+        "avgDiffPercent": 0.307
       },
       "pass": true
     },
@@ -327,12 +327,12 @@
       "id": "template-sampling-form",
       "category": "real",
       "title": "真实7：采样登记表",
-      "ofdMs": 143,
-      "pdfMs": 124,
+      "ofdMs": 127,
+      "pdfMs": 115,
       "warningsCount": 2,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1130006,
+        "fileSizeBytes": 1129938,
         "stats": {
           "pageCount": 1,
           "textCount": 129,
@@ -487,8 +487,8 @@
         ]
       },
       "textDiff": {
-        "ofdCharCount": 491,
-        "pdfCharCount": 458,
+        "ofdCharCount": 483,
+        "pdfCharCount": 450,
         "missingInOfd": 0,
         "extraInOfd": 33,
         "missingChars": [],
@@ -502,9 +502,9 @@
       },
       "pixelDiff": {
         "pageDiffs": [
-          0.604
+          0.579
         ],
-        "avgDiffPercent": 0.604
+        "avgDiffPercent": 0.579
       },
       "pass": true
     },
@@ -512,12 +512,12 @@
       "id": "template-unified-font-pagination",
       "category": "real",
       "title": "真实8：统一字体分页",
-      "ofdMs": 198,
-      "pdfMs": 165,
+      "ofdMs": 149,
+      "pdfMs": 112,
       "warningsCount": 3,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1148470,
+        "fileSizeBytes": 1135238,
         "stats": {
           "pageCount": 2,
           "textCount": 85,
@@ -530,8 +530,8 @@
         "issues": []
       },
       "textDiff": {
-        "ofdCharCount": 612,
-        "pdfCharCount": 612,
+        "ofdCharCount": 490,
+        "pdfCharCount": 490,
         "missingInOfd": 0,
         "extraInOfd": 0,
         "missingChars": [],
@@ -540,15 +540,15 @@
       "geometryDiff": {
         "matchedCount": 85,
         "totalPdfLines": 138,
-        "medianCenterDistMm": 0.572,
+        "medianCenterDistMm": 0.571,
         "p95CenterDistMm": 0.952
       },
       "pixelDiff": {
         "pageDiffs": [
-          0.709,
-          0.882
+          0.564,
+          0.724
         ],
-        "avgDiffPercent": 0.795
+        "avgDiffPercent": 0.644
       },
       "pass": true
     },
@@ -556,38 +556,28 @@
       "id": "template-health-report",
       "category": "real",
       "title": "真实9：健康体检报告",
-      "ofdMs": 142,
-      "pdfMs": 121,
-      "warningsCount": 3,
+      "ofdMs": 131,
+      "pdfMs": 92,
+      "warningsCount": 1,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1128347,
+        "fileSizeBytes": 1127423,
         "stats": {
           "pageCount": 2,
-          "textCount": 101,
+          "textCount": 97,
           "pathStrokeCount": 2,
           "pathFillCount": 8,
           "imageCount": 0,
           "errorCount": 0,
-          "warningCount": 4
+          "warningCount": 2
         },
         "issues": [
           {
             "code": "A4",
             "severity": "warning",
-            "message": "第 2 页 TextObject ID=80 存在字体 cmap 缺失字形：²",
+            "message": "第 2 页 TextObject ID=102 存在字体 cmap 缺失字形：↑",
             "pageIdx": 1,
-            "id": 80,
-            "missing": [
-              "²"
-            ]
-          },
-          {
-            "code": "A4",
-            "severity": "warning",
-            "message": "第 2 页 TextObject ID=82 存在字体 cmap 缺失字形：↑",
-            "pageIdx": 1,
-            "id": 82,
+            "id": 102,
             "missing": [
               "↑"
             ]
@@ -601,39 +591,29 @@
             "missing": [
               "↑"
             ]
-          },
-          {
-            "code": "A4",
-            "severity": "warning",
-            "message": "第 2 页 TextObject ID=110 存在字体 cmap 缺失字形：↑",
-            "pageIdx": 1,
-            "id": 110,
-            "missing": [
-              "↑"
-            ]
           }
         ]
       },
       "textDiff": {
-        "ofdCharCount": 716,
-        "pdfCharCount": 712,
+        "ofdCharCount": 654,
+        "pdfCharCount": 652,
         "missingInOfd": 0,
-        "extraInOfd": 4,
+        "extraInOfd": 2,
         "missingChars": [],
         "recall": 1
       },
       "geometryDiff": {
-        "matchedCount": 98,
-        "totalPdfLines": 162,
+        "matchedCount": 97,
+        "totalPdfLines": 159,
         "medianCenterDistMm": 0.612,
         "p95CenterDistMm": 83.502
       },
       "pixelDiff": {
         "pageDiffs": [
-          0.324,
-          0.531
+          0.267,
+          0.63
         ],
-        "avgDiffPercent": 0.427
+        "avgDiffPercent": 0.449
       },
       "pass": true
     },
@@ -641,8 +621,8 @@
       "id": "synth-cjk-wrap-surrogate",
       "category": "synthetic",
       "title": "合成1：中英混排自动换行与代理对码点",
-      "ofdMs": 124,
-      "pdfMs": 75,
+      "ofdMs": 108,
+      "pdfMs": 70,
       "warningsCount": 0,
       "audit": {
         "ok": true,
@@ -684,12 +664,12 @@
       "id": "synth-table-multipage-dashed",
       "category": "synthetic",
       "title": "合成2：跨页表格与虚线/实线边框",
-      "ofdMs": 128,
-      "pdfMs": 65,
+      "ofdMs": 113,
+      "pdfMs": 60,
       "warningsCount": 0,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1128721,
+        "fileSizeBytes": 1128723,
         "stats": {
           "pageCount": 2,
           "textCount": 95,
@@ -728,12 +708,12 @@
       "id": "synth-barcode-qrcode",
       "category": "synthetic",
       "title": "合成3：条码与二维码 SVG 矢量化（检验 C 闭合）",
-      "ofdMs": 128,
-      "pdfMs": 56,
+      "ofdMs": 111,
+      "pdfMs": 44,
       "warningsCount": 0,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1128129,
+        "fileSizeBytes": 1126061,
         "stats": {
           "pageCount": 1,
           "textCount": 2,
@@ -761,9 +741,9 @@
       },
       "pixelDiff": {
         "pageDiffs": [
-          0.229
+          0.161
         ],
-        "avgDiffPercent": 0.229
+        "avgDiffPercent": 0.161
       },
       "pass": true
     },
@@ -771,12 +751,12 @@
       "id": "synth-svg-path-arcs",
       "category": "synthetic",
       "title": "合成4：SVG 复杂路径（圆弧/贝塞尔/闭合）",
-      "ofdMs": 114,
-      "pdfMs": 40,
+      "ofdMs": 101,
+      "pdfMs": 37,
       "warningsCount": 0,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1123282,
+        "fileSizeBytes": 1123347,
         "stats": {
           "pageCount": 1,
           "textCount": 1,
@@ -804,9 +784,9 @@
       },
       "pixelDiff": {
         "pageDiffs": [
-          0.058
+          0.098
         ],
-        "avgDiffPercent": 0.058
+        "avgDiffPercent": 0.098
       },
       "pass": true
     },
@@ -814,12 +794,12 @@
       "id": "synth-images-opacity",
       "category": "synthetic",
       "title": "合成5：PNG 图片与透明度 Alpha",
-      "ofdMs": 118,
-      "pdfMs": 41,
+      "ofdMs": 102,
+      "pdfMs": 38,
       "warningsCount": 0,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1123441,
+        "fileSizeBytes": 1123455,
         "stats": {
           "pageCount": 1,
           "textCount": 1,
@@ -857,8 +837,8 @@
       "id": "synth-rotation-watermark",
       "category": "synthetic",
       "title": "合成6：旋转元素 90/180/270 与水印",
-      "ofdMs": 115,
-      "pdfMs": 40,
+      "ofdMs": 103,
+      "pdfMs": 37,
       "warningsCount": 0,
       "audit": {
         "ok": true,
@@ -900,12 +880,12 @@
       "id": "synth-rounded-dashed-card",
       "category": "synthetic",
       "title": "合成7：圆角卡片与点虚线边框",
-      "ofdMs": 113,
-      "pdfMs": 40,
+      "ofdMs": 102,
+      "pdfMs": 37,
       "warningsCount": 0,
       "audit": {
         "ok": true,
-        "fileSizeBytes": 1123236,
+        "fileSizeBytes": 1123300,
         "stats": {
           "pageCount": 1,
           "textCount": 1,
@@ -933,9 +913,9 @@
       },
       "pixelDiff": {
         "pageDiffs": [
-          0.093
+          0.107
         ],
-        "avgDiffPercent": 0.093
+        "avgDiffPercent": 0.107
       },
       "pass": true
     },
@@ -943,7 +923,7 @@
       "id": "synth-mixed-paper",
       "category": "synthetic",
       "title": "合成8：多页混纸型宿主分页",
-      "ofdMs": 132,
+      "ofdMs": 106,
       "pdfMs": 0,
       "warningsCount": 0,
       "audit": {

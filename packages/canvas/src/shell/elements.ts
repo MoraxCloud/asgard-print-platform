@@ -26,6 +26,8 @@ import {
   resolveCheckboxSvgSpec,
   resolveContainerScope,
   resolveTableRowDataRoot,
+  resolveListSource,
+  buildLoopItemContext,
   resolveDesignChecked,
   CHECKBOX_LABEL_DEFAULT_VERTICAL_ALIGN,
 } from '@worm-print-platform/core/designer'
@@ -537,7 +539,7 @@ function bindPreviewSubtree(
   active = false,
 ): RuntimeElement {
   const clone = JSON.parse(JSON.stringify(el)) as RuntimeElement
-  const walk = (node: RuntimeElement) => {
+  const walk = (node: RuntimeElement, scopeData: Record<string, unknown>) => {
     const marker = node as unknown as Record<string, unknown>
     // 非活动实例整棵子树标记静态预览，避免命中落到动态实例（R7）；活动实例保留模板路径键交互
     marker[PREVIEW_INSTANCE_FLAG] = !active
@@ -545,26 +547,49 @@ function bindPreviewSubtree(
     const o = node.options as unknown as Record<string, unknown>
     for (const key of ['formatter', 'src'] as const) {
       const raw = o[key]
-      if (typeof raw === 'string' && raw.includes('{')) o[key] = evaluateTemplate(raw, data)
+      if (typeof raw === 'string' && raw.includes('{')) o[key] = evaluateTemplate(raw, scopeData)
     }
     if (typeof o.checked === 'string') {
-      try { o.checked = Boolean(safeEval(o.checked, data)) } catch { /* 预览求值失败保留原文 */ }
+      try { o.checked = Boolean(safeEval(o.checked, scopeData)) } catch { /* 预览求值失败保留原文 */ }
     }
     const children = o.children
-    if (Array.isArray(children)) for (const child of children) if (child && typeof child === 'object') walk(child as RuntimeElement)
-    const rows = o.tableRows as Array<{ cells?: Array<Record<string, unknown>> }> | undefined
-    for (const row of rows ?? []) {
+    if (Array.isArray(children)) for (const child of children) if (child && typeof child === 'object') walk(child as RuntimeElement, scopeData)
+    const rows = o.tableRows as Array<{ type?: string; cells?: Array<Record<string, unknown>> }> | undefined
+    if (!Array.isArray(rows) || rows.length === 0) return
+    // 与出纸 bindTableData 同口径：明细 data 行切到表格自身 dataSource 首条样例上下文，小计/汇总带 rows 聚合源
+    const mode = rows.some(r => r.type === 'grid') ? 'dynamic' : String(o.tableMode ?? 'dynamic')
+    const source = resolveListSource(o, scopeData)
+    const ctxSource = source.rawSource ?? source.key
+    const summaryRows = ctxSource
+      ? source.list.map(item => buildLoopItemContext({}, ctxSource, item))
+      : source.list
+    for (const row of rows) {
+      let rowScope = scopeData
+      if (mode === 'dynamic' && row.type === 'data' && source.list.length > 0) {
+        const item = source.list[0]!
+        rowScope = {
+          ...(ctxSource ? buildLoopItemContext(scopeData, ctxSource, item) : { ...scopeData, ...item }),
+          $rowIndex: 0, $rowCount: source.list.length, $isFirst: true, $isLast: source.list.length === 1,
+        }
+      } else if (mode === 'dynamic' && (row.type === 'subtotal' || row.type === 'summary')) {
+        rowScope = { ...scopeData, rows: summaryRows }
+      }
+      // 显式声明的明细列表为空时保留原占位表达式，避免被外层同名字段污染；未声明数据源时维持外层作用域兼容
+      const hasExplicitSource = typeof o.dataSource === 'string' && o.dataSource.trim().length > 0
+      const keepDataTemplate = mode === 'dynamic' && row.type === 'data' && hasExplicitSource && source.list.length === 0
       for (const cell of row.cells ?? []) {
-        for (const key of ['formatter', 'src'] as const) {
-          const raw = cell[key]
-          if (typeof raw === 'string' && raw.includes('{')) cell[key] = evaluateTemplate(raw, data)
+        if (!keepDataTemplate) {
+          for (const key of ['formatter', 'src'] as const) {
+            const raw = cell[key]
+            if (typeof raw === 'string' && raw.includes('{')) cell[key] = evaluateTemplate(raw, rowScope)
+          }
         }
         const nested = cell.children
-        if (Array.isArray(nested)) for (const child of nested) if (child && typeof child === 'object') walk(child as RuntimeElement)
+        if (Array.isArray(nested)) for (const child of nested) if (child && typeof child === 'object') walk(child as RuntimeElement, rowScope)
       }
     }
   }
-  walk(clone)
+  walk(clone, data)
   return clone
 }
 
@@ -587,22 +612,19 @@ function previewLoopChildren(ctx: ShellCtx, el: RuntimeElement, path: ElementPat
   )
   const array = resolution.ownSource?.value
   if (!Array.isArray(array) || array.length === 0) return list
-  // 循环项含嵌套表格时渲染每个循环项的表格实例：仅活动实例带模板路径键并可交互，其余静态预览
+  // 循环项含嵌套表格时只渲染当前预览组的一张表格：画布展示一个样例即可，组数多时不铺满多张
   if (list.some(child => String(child.printElementType?.type ?? '') === 'table')) {
+    const requested = ctx.state.containerPreviewIndex?.get(el.id) ?? 0
+    const index = Math.min(Math.max(0, Number.isFinite(requested) ? Math.trunc(requested) : 0), array.length - 1)
     const template = { elements: ctx.store.templateData.elements as RuntimeElement[] }
-    const keys = array.map((_, index) => previewInstanceKey(path, index))
-    const activeKey = keys.includes(ctx.store.activePreviewBlockKey ?? '')
-      ? ctx.store.activePreviewBlockKey!
-      : keys[0]
-    return array.flatMap((_, index) => {
-      const scoped = resolveContainerScope(
-        template,
-        path,
-        designRoot,
-        id => id === el.id ? index : (ctx.state.containerPreviewIndex?.get(id) ?? 0),
-      )
-      return list.map(child => bindPreviewSubtree(child, scoped.scope, keys[index], keys[index] === activeKey))
-    })
+    const scoped = resolveContainerScope(
+      template,
+      path,
+      designRoot,
+      id => id === el.id ? index : (ctx.state.containerPreviewIndex?.get(id) ?? 0),
+    )
+    const key = previewInstanceKey(path, index)
+    return list.map(child => bindPreviewSubtree(child, scoped.scope, key, true))
   }
   return list.map(child => bindPreviewSubtree(child, resolution.scope))
 }

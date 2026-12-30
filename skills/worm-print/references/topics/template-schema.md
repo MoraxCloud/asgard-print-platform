@@ -29,12 +29,53 @@
   "outputRotation": 0,             // 可选：整页旋转出纸 0/90/180/270，仅固定纸生效
   "fonts": [],                     // 可选：模板字体声明（与宿主 fonts prop 同一份）
   "plugins": [{ "id": "@worm-print-platform/echarts", "version": "2" }],  // 可选：插件声明
+  "dataSourceVersion": 2,          // 新建/升级模板显式声明；不写 = 历史模板兼容口径
   "watermark": {},                 // 可选
+  "visible": true,                 // 可选：页面级可见性（false 时整页不出纸）
+  "rules": [],                     // 可选：页面级声明式规则，目标限 visible/pageBackground/watermark.*
   "tiling": { /* 拼版配置，见 §6 */ }
 }
 ```
 
 连续纸 / 小票纸（`CONTINUOUS`、`THERMAL_*`）的 `height` 只是设计画布高度，**出纸高度按内容推导**。
+
+**禁用 `dynamic` 属性表达式（强制）**：新建/升级模板不得在元素 `options`、表格行 `tableRows[i]`、单元格 `cell` 或模板/页面级写 `dynamic`；`dynamic` 仅为存量模板兼容字段，设计器已隐藏对应入口。属性动态变更一律写 `rules`（`DynamicRule[]`）：`when` 支持结构化条件或表达式字符串（始终生效写 `"true"`），`set` 默认字面值、以 `=` 开头的字符串按表达式求值；内容动态用 `formatter` / `src` / `checked` / `dataSource` 表达式。
+
+```jsonc
+"options": {
+  "rules": [
+    { "when": "true", "set": { "color": "=amount < 0 ? '#dc2626' : '#333333'" } },
+    { "when": { "field": "urgent", "op": "eq", "value": true }, "set": { "visible": true } }
+  ]
+}
+```
+
+### 页面级规则（顶层 / 多页 `pages[i]`）
+
+页面规则目标属性仅允许 `visible`、`pageBackground`、`watermark.color`、`watermark.text`、`watermark.visible`、`watermark.opacity`；不允许写入元素属性、结构属性或原型链路径，也不得写页面级 `dynamic`。页面静态 `visible` 必须为布尔值。
+
+```jsonc
+"rules": [
+  {
+    "id": "page-key-elements",
+    "name": "关键元素缺失隐藏页面",
+    "enabled": true,
+    "when": {
+      "logic": "and",                       // 全部缺失用 and；任一缺失用 or
+      "conditions": [
+        { "field": "prescNo", "op": "empty" },
+        { "field": "patientName", "op": "empty" }
+      ]
+    },
+    "set": { "visible": false },
+    "stopOnMatch": false
+  }
+]
+```
+
+- 求值顺序：`visible` → 存量 `dynamic.visible` → `rules` 按序合并；支持 `enabled: false`、`stopOnMatch`、`=` 表达式值与 `pageIndex`/`totalPages` 两阶段求值（按候选物理页求值后移除隐藏页并重排页码）。
+- 隐藏页整页不出纸且不留空白页；页眉页脚、页码/总页数、跨页表格切片与表头重复只按最终可见页输出；表格不重新分页。仓库无目录（TOC）元素。
+- 全部页面均不可输出时抛 `NO_PRINTABLE_PAGE`（`services/render` 返回 422、桌面客户端失败记录同码），不生成文档；批量中跳过零可见页的份、全零才抛错。无页面规则的存量模板行为不变，元素级隐藏仍保留空白页。
 
 ## 3. 纸张预设（mm）
 
@@ -129,7 +170,7 @@ Chromium 会合成粗体，度量漂移会静默改分页。
 | `qrcode` | `qrCodeLevel`（`L`/`M`/`Q`/`H`）、`qrQuietZone`（静区白边，单位「模块」，0~8，缺省 0＝不留白边、码面等比铺满元素框）、`fit`（缺省 `contain`）、`maxWidth`/`maxHeight` |
 | `image` | `src`、`fit`（`contain`/`cover`/`fill`/`none`/`scale-down`，缺省 `contain`；属性台里 `cover` 显示为「剪裁（等比铺满后裁边）」）、`objectPosition`（裁剪锚点，**建议写 `<x>% <y>%`**，如 `50% 0%` 取图顶端；缺省不输出＝`50% 50%` 居中）、`fitScale`（剪裁放大比例，100~400 的百分数，**仅 `fit: 'cover'` 消费**：铺满后把画面再推大这么多才有可裁的边，`transform-origin` 取的就是同一条 `objectPosition`；100 与缺省同形、不要写出来）、`maxWidth`/`maxHeight` |
 | `longText` | `longTextIndent`（首行缩进，单位 **em**＝「N 个字符宽」，随字号走；仅 `longText` 消费，写在 `text` 上不生效） |
-| `flowList` | `flowColumns`（每行列数，**必须显式给**，1~12，缺省 4）、`flowRowHeight`（行高 mm，**最小高**语义，3~100，缺省 8）、`flowGapX`（单元横向间距 mm，0~50，缺省 4）、`flowAutoSpan`（内容过长时跨列，**缺省 false**）、`flowMaxSpan`（最多跨几列，**钳到 `flowColumns`**）、`flowLayoutMode`（`fixed`/`dynamic`，**缺省 fixed**；dynamic 高度随内容撑开并按真实文本行续页）、`flowPaddingTop/Right/Bottom/Left`（四边内边距 mm，**仅 dynamic 生效**）、`formatter`（**单元模板 = 一条完整表达式**，对数组每项求值一次，列表路径写在里面：`{drugs.name} {drugs.spec}`；只写行内字段 `{name} {spec}` 也行，此时按数据里第一个数组兜底）、`dataSource`（**可选覆盖**，属性台不提供该行；显式给出时优先于表达式检出）。排布规则：整单元占位换行（当前行列位不够就把整单元挪到下一行行首，绝不切词）；`fixed` 一框一页不续页，超出框高按 `textFit` 三档（缺省 `clip`）处理；**跨列只在出纸生效**，画布永远是一列一格。要「剂量成列」需单元本身等长 |
+| `flowList` | `flowColumns`（每行列数，**必须显式给**，1~12，缺省 4）、`flowRowHeight`（行高 mm，**最小高**语义，3~100，缺省 8）、`flowGapX`（单元横向间距 mm，0~50，缺省 4）、`flowAutoSpan`（内容过长时跨列，**缺省 false**）、`flowMaxSpan`（最多跨几列，**钳到 `flowColumns`**）、`flowLayoutMode`（`fixed`/`dynamic`，**缺省 fixed**；dynamic 高度随内容撑开并按真实文本行续页）、`flowPaddingTop/Right/Bottom/Left`（四边内边距 mm，**仅 dynamic 生效**）、`formatter`（**单元模板 = 一条完整表达式**，对数组每项求值一次，列表路径用相对全路径写在里面：`{drugs.name} {drugs.spec}`）、`dataSource`（**必须显式声明**的 `{expr}` 数据源表达式，如 `"{drugs}"`；新规模板不省略、不靠 formatter 推断或数据里第一个数组兜底，历史无 `dataSourceVersion` 模板仍兼容旧写法）。排布规则：整单元占位换行（当前行列位不够就把整单元挪到下一行行首，绝不切词）；`fixed` 一框一页不续页，超出框高按 `textFit` 三档（缺省 `clip`）处理；**跨列只在出纸生效**，画布永远是一列一格。要「剂量成列」需单元本身等长 |
 | `hline`/`vline` | `borderWidth` + `borderColor`（元素高度常取 0.2） |
 | `checkboxLabel` | `formatter`（标签文字，空＝纯方框且元素盒就是方框）、`checked`（布尔或表达式）、`checkedStyle`（`check`/`cross`/`fill`）、`checkedColor`、`checkedLineWidth`、`checkedPadding`、`checkboxRadius`、`labelPosition`（`left`/`right`）、`labelGap`、`checkboxSizeMode`（`height`/`fontSize`）、`checkboxSize`（显式 mm，优先级最高）、`boxBorderWidth/Style/Color`、`boxBackgroundColor`。元素自身的边框/背景/内边距走 `borderWidth`/`backgroundColor`/`contentPadding*`，与方框样式互不混用 |
 
@@ -176,7 +217,7 @@ Chromium 会合成粗体，度量漂移会静默改分页。
     "tableColWidths": [40, 20, 20, 20, 14, 14],   // 列宽 mm，和 == width
     "tableDefaultFontSize": 8,
     "tableDefaultPadding": 1,
-    "dataSource": "goods",                        // 明细行迭代的数组路径
+    "dataSource": "{goods}",                      // 数据源表达式（新规模板）；历史模板可写裸 key "goods"
     "tableRows": [
       { "id": "r1", "type": "header",   "height": 8, "repeatOnPage": true, "cells": [...] },
       { "id": "r2", "type": "data",     "height": 8, "cells": [...] },
@@ -197,6 +238,7 @@ Chromium 会合成粗体，度量漂移会静默改分页。
   `fontSize`、`fontWeight`、`fontFamily`、`color`、`backgroundColor`、`padding`、`textFit`、`shrinkMinFontSize`、`wordWrap`、`borders`（`{top,right,bottom,left}`，
   每边 `{width(pt), style, color}`）、`colspan`、`rowspan`、`mergeSameValue`（data 行相邻同值纵向合并）
 - 单元格图片：`fit`、`objectPosition`、`fitScale`、`maxWidth`、`maxHeight`；单元格条码另支持 `barcodeType` / `barWidth`（2~8） / `barQuietZone`（静区白边 0~20，缺省 10） / `barHeight`（条区高度 mm，不含文字，缺省按 30 模块） / `printerDpi` / `showBarcodeText` / `barFontSize`
+- **表格简化（强制）**：单元格只绑定单个字段或内容很简单时，严禁使用容器嵌套或嵌套 `text`，直接写 `formatter` 及 cell 级字体/对齐/换行样式；能用表格、单元格、裸文本元素直接表达的版式不再套壳。仅多控件组合、数据源选项循环等确需布局时保留契约要求的最小嵌套（如 `div(dataSource) → cell → checkboxLabel`）。
 
 ### 网格行（tableGrid）
 
@@ -242,13 +284,19 @@ Chromium 会合成粗体，度量漂移会静默改分页。
 
 ## 7. 表达式
 
-- 字段：`{order.no}`、`{goods.0.name}`；data 行内直接写 `{name}`（相对当前行）
+- **字段全路径（新建/升级模板强制）**：
+  - 绑定表达式一律写完整路径：根级字段 `{order.no}`、`{prescNo}` 本身即全路径；数组路径不写下标（不写 `{goods.0.name}` 或 `{goods[].name}`）。
+  - 循环/嵌套优先用**不带写死下标的相对全路径**：表格 data 行内写 `{goods.name}`、`{MONEY(goods.amount)}`；flowList 单元写 `{drugs.name}`；多层嵌套写 `{groups.usage}`、`{groups.lines.name}`，随当前循环项求值。
+  - 只有确需固定引用某一分组/某一行时才用 `[n]` 数值 Key：`{groups[1].usage}`；不要把循环写死成 `[0]`。
+  - 聚合用列表全路径：`{SUM(goods.amount)}`、`{MONEY(SUM(goods.amount))}`。
+  - 严禁 `{name}`、`{usage}` 等脱离当前项语义的裸短字段；不依赖 `fields[0]` 或数据里第一个数组隐式推断数据源。
+  - `dataSource` 一律写 `{expr}`（如 `"{goods}"`）；流式列表显式声明数据源；新建/升级模板顶层声明 `dataSourceVersion: 2`，历史模板保持兼容、不批量改写。
 - 函数：`MONEY`（千分位两位小数）、`FORMAT`、`UPPER`（金额大写）、`DATE(v,'YYYY-MM-DD')`、
   `IF(cond,a,b)`、`IFEMPTY(v,def)`、`CONCAT`、`SUBSTR`、`LEN`、`NOW`、`PAD`、`REPLACE`、`JSON`
-- 四则：`ADD(a,b,…)`、`SUB(a,b,…)`、`MUL(a,b,…)`、`DIV(a,b)`；也可直接写运算符 `{qty * price}`
+- 四则：`ADD(a,b,…)`、`SUB(a,b,…)`、`MUL(a,b,…)`、`DIV(a,b)`；也可直接写运算符 `{goods.qty * goods.price}`
 - 修约：`ROUND(n,d)` 四舍五入、`ROUNDUP/CEIL` 进一、`ROUNDDOWN/FLOOR` 去尾、`ROUNDBANK` 四舍六入五成双；
   `d` 缺省 2，负数修约到整十/整百（`-2` → 百位）
-- 聚合（表格汇总行）：`SUM(field)`、`AVG`、`COUNT`、`MIN`、`MAX`
+- 聚合（表格汇总行）：`SUM(goods.amount)`、`AVG`、`COUNT`、`MIN`、`MAX`
 - 系统变量：`{pageIndex}`、`{totalPages}`、`{printDate}`、`{printTime}`
 - 文本与表达式可混排：`'金额大写：{UPPER(order.total)} 元'`
 

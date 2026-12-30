@@ -66,4 +66,14 @@ describe('searchProperties', () => {
     expect(searchProperties('换行符').itemKeys.has('ap-keep-line-breaks')).toBe(true)
     expect(searchProperties('换行符').itemKeys.has('ap-word-wrap')).toBe(false)
   })
+  it('ad-logic 与 ad-bindings 均已退出元素搜索', () => {
+    expect(searchProperties('').itemKeys.has('ad-logic')).toBe(false)
+    expect(searchProperties('').itemKeys.has('ad-bindings')).toBe(false)
+    for (const word of ['条件规则', '场景', 'logic', 'rules', 'condition']) {
+      expect(searchProperties(word).itemKeys.has('ad-logic'), `不应命中已迁出的 ad-logic：${word}`).toBe(false)
+    }
+    for (const word of ['动态绑定', 'dynamic', '表达式', 'json', 'fx']) {
+      expect(searchProperties(word).itemKeys.has('ad-bindings'), `不应命中已隐藏的 ad-bindings：${word}`).toBe(false)
+    }
+  })
 })

@@ -12,7 +12,7 @@ metadata:
 
 把「多个独立视角共同想清楚要做什么」限定在需求讨论阶段。实施、代码评审、合入前盲审都不在本技能范围内；实施一律由主 Agent 内联完成。
 
-与 superpowers 冲突时，以本技能与 `AGENTS.md`（语言、编码原则、包边界、验收清单）为准；design/plan 的位置与结构仍以 `superpowers:brainstorming` / `superpowers:writing-plans` 为准。
+与 superpowers 冲突时，以本技能与 `AGENTS.md`（语言、编码原则、包边界）及 `.agents/skills/worm-print-acceptance/SKILL.md`（发布前验收）为准；design/plan 的位置与结构仍以 `superpowers:brainstorming` / `superpowers:writing-plans` 为准。
 
 ## 何时使用
 

@@ -72,7 +72,7 @@ describe('工具栏显隐：showPreview / showSave', () => {
     el.showSave = false
     await frame()
     expect(root.querySelector('.designer-toolbar .btn-primary')).toBeNull()
-    expect(root.querySelector('.designer-toolbar .btn-secondary')).toBeNull()
+    expect(previewBtn(root)).toBeUndefined()
   })
 
   it('挂载前声明式 attribute 同样生效', async () => {

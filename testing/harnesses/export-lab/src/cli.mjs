@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * export-lab：PDF/OFD 导出验收 harness（AGENTS.md 验收清单第 5 条的执行入口）。
+ * export-lab：PDF/OFD 导出验收 harness（worm-print-acceptance 发布前全量门禁的执行入口）。
  * 固定两样例 × 旋转矩阵 × 双路径（插件直接导出 vs 浏览器打印引擎），逐页客观断言。
  * 判据规范：testing/plans/pdf-ofd-export.md
  * 用法：npm run export:lab -- [--corpus mix|health|cont|tile] [--rot R0,L90,...] [--format pdf,ofd]

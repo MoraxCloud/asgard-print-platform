@@ -76,7 +76,7 @@ TYPE_ALIAS = {
         'maxHeight': 'maxHeight',
     },
     'table': {
-        'source': 'dataSource',  # 明细行迭代的数据数组路径，如 goods
+        'source': 'dataSource',  # 明细行迭代的数据数组路径，如 "{goods}"（裸 key 会自动包成 {expr}）
         'cols': None,            # 特殊处理：列宽数组 → tableColWidths
         'rows': None,            # 特殊处理：行定义 → tableRows
         'size': 'tableDefaultFontSize',
@@ -92,6 +92,7 @@ TYPE_ALIAS = {
         'allowSpan': 'tableGridAllowSpan',               # 仅 cellsPerRecord=1
     },
     'flowList': {
+        'dataSource': 'dataSource',  # 数据源表达式，如 "{drugs}"（新规模板必须显式声明）
         'columns': 'flowColumns',
         'rowHeight': 'flowRowHeight',
         'gapX': 'flowGapX',
@@ -235,6 +236,18 @@ def parse_border(value: Any) -> Dict[str, Any]:
     raise BuildError('border 必须是 [宽,色]、[宽,样式,色] 或 {width,style,color}')
 
 
+def normalize_data_source(value: Any) -> Any:
+    """数据源统一为 {expr} 表达式：裸路径自动包花括号，已带花括号原样保留。"""
+    if not isinstance(value, str):
+        return value
+    path = value.strip()
+    if not path:
+        return value
+    if path.startswith('{') and path.endswith('}'):
+        return value
+    return '{%s}' % path
+
+
 def build_options(spec: Dict[str, Any], etype: str) -> Dict[str, Any]:
     """把元素简写编译成原生 ElementOptions"""
     options: Dict[str, Any] = parse_box(spec)
@@ -248,6 +261,8 @@ def build_options(spec: Dict[str, Any], etype: str) -> Dict[str, Any]:
             continue
         if key not in alias:
             continue
+        if alias[key] == 'dataSource':
+            value = normalize_data_source(value)
         options[alias[key]] = value
 
     options.update(parse_border(spec.get('border')))
@@ -474,6 +489,8 @@ def build_template(spec: Dict[str, Any]) -> Dict[str, Any]:
         'header': {'height': float(spec.get('header', 0)), 'elements': []},
         'footer': {'height': float(spec.get('footer', 0)), 'elements': []},
         'elements': [],
+        # 脚本产出一律按新规模板口径：数据源与字段绑定写全路径表达式
+        'dataSourceVersion': 2,
     }
     if custom_w is not None:
         template['customWidth'] = float(custom_w)
@@ -533,7 +550,7 @@ def main() -> int:
     # 多页面：{pages:[scene,...]} 逐个编译
     try:
         if 'pages' in spec:
-            result = {'pages': [build_template(p) for p in spec['pages']]}
+            result = {'dataSourceVersion': 2, 'pages': [build_template(p) for p in spec['pages']]}
         else:
             result = build_template(spec)
     except BuildError as e:

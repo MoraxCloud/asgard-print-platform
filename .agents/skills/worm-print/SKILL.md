@@ -15,6 +15,9 @@ description: worm-print-platform 统一官方主技能：基于开源仓库地�
 4. **插件同权与更新源优先级**：插件统一通过注册表（`import` 即注册）或市场 CLI 接入，禁止在核心/宿主硬编码插件分支；安装与更新严格遵循 **`npm → Gitee → GitHub`** 顺序。
 5. **安全与同构**：严禁生成 `eval` / `new Function` / 未净化危险 HTML；打印预览与输出必须复用 `core` 同构管线。
 6. **禁止虚假验收**：严禁以静态类型检查冒充真实打印验收；验收结果必须如实区分「已验证项」与「环境受限未验证项」。
+7. **字段全路径铁律**：新建/升级模板顶层必须声明 `dataSourceVersion: 2`；布局容器、表格、流式列表的 `dataSource` 一律写 `{expr}`（如 `"{goods}"`、`"{groups.lines}"`，流式列表显式声明）；所有字段绑定表达式一律写完整路径（根级字段 `{order.no}` 本身即全路径；循环/嵌套优先用不带写死下标的相对全路径如 `{groups.lines.name}`，确需固定某组/行才用 `[n]` 如 `{groups[1].usage}`），严禁 `{name}`、`{usage}` 等裸短字段、写死下标循环与 `fields[0]`/首个数组隐式推断；历史无标记模板保持兼容，不批量改写。
+8. **表格简化铁律**：表格中绑定单个字段或内容很简单的单元格，严禁使用任何容器嵌套，直接写单元格 `formatter`（及 cell 级字体、对齐、换行样式）表达；能直接用表格、单元格、裸文本元素解决的版式，严禁再套容器或嵌套 `text` 元素。仅多控件组合、数据源选项循环等确需布局时才允许最小化嵌套（如选项循环必须保留 `div → cell → checkboxLabel` 的契约结构），不得为单个字段或简单内容套壳。
+9. **禁用动态属性铁律**：新建或升级模板严禁写入 `dynamic` 属性表达式（含元素 `options.dynamic`、表格行/单元格 `dynamic`、模板/页面级 `dynamic`）；设计器已隐藏 `dynamic` JSON 与 `fx` 入口，该字段仅作存量模板渲染兼容。所有条件动作必须用声明式 `rules`（`when` + `set`，以 `=` 开头的值按表达式求值；始终生效用 `when: "true"`），内容类动态用 `formatter` / `src` / `checked` / `dataSource` 表达式。页面缺关键元素时整页隐藏用页面 `rules`（目标限 `visible` / `pageBackground` / `watermark.*`；全部缺失 `logic:"and"`、任一缺失 `logic:"or"`，条件 `op:"empty"`），全页面隐藏时抛 `NO_PRINTABLE_PAGE` 且不残留空白页。历史模板中的 `dynamic` 保持零迁移兼容，不主动批量改写。
 
 ## 二、五阶段自动接入状态机
 
@@ -57,7 +60,7 @@ description: worm-print-platform 统一官方主技能：基于开源仓库地�
 | 插件更新判断与按框架安装（`npm → Gitee → GitHub`） | `references/topics/plugin-update-flow.md` |
 | 宿主挂载 MCP 实时画布 | `references/topics/mcp-host-integration.md` |
 | MCP 模板生成、校验、视觉回读与条码/针打专题 | `references/topics/mcp.md`（再按需读 `mcp-*.md`） |
-| 打印模板 JSON 生成、校验与叠压检测（含表格网格行、图片定位、体检报告） | `references/topics/template-authoring.md`（再按需读 `template-schema.md` / `template-layout-recipes.md`） |
+| 打印模板 JSON 生成、校验与叠压检测（含字段全路径规范、表格网格行、图片定位、体检报告） | `references/topics/template-authoring.md`（再按需读 `template-schema.md` / `template-layout-recipes.md`） |
 | 国际化语言包生成、校验与三端注入 | `references/topics/i18n.md` |
 | 只读安全体检与报告输出 | `references/topics/security.md`（再按需读 `security-*.md`） |
 | 新增插件编写独立文档规范 | `references/topics/plugin-authoring-guide.md` |

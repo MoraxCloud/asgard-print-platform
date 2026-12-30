@@ -66,6 +66,18 @@ describe('表达式弹窗字段行复制按钮（common）', () => {
     expect(host.querySelector<HTMLTextAreaElement>('.ee-textarea')!.value).toBe('')
   })
 
+  it('分组标题右侧同样有复制按钮，单击复制分组中文名', async () => {
+    const writeText = stubClipboard()
+    const host = mountEditor()
+    const btn = host.querySelector<HTMLElement>('.ee-field-group .ee-copy-btn')!
+    expect(btn.getAttribute('data-tip')).toBe('复制字段名「客户信息」')
+    btn.click()
+    await flush()
+    expect(writeText).toHaveBeenCalledWith('客户信息')
+    expect(host.querySelector('.ee-field-group .ee-copy-btn')?.classList.contains('is-copied')).toBe(true)
+    expect(host.querySelector<HTMLTextAreaElement>('.ee-textarea')!.value).toBe('')
+  })
+
   it('复制按钮的提示挂 data-tip（不残留原生 title），复制后变「已复制」', async () => {
     stubClipboard()
     const host = mountEditor()

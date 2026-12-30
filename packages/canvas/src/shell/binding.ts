@@ -159,16 +159,22 @@ export function bindingGroup(ctx: ShellCtx, el: RuntimeElement): El | '' {
   return group(ctx, 'binding', tr(ctx, 'binding.k9'), 'Document', [
     ...descriptors.map(d => field(
       d.labelKey ? tr(ctx, d.labelKey) : d.label,
-      h('input', {
-        class: 'pd-input',
-        type: 'text',
-        dataset: { focusKey: `bind:${d.targetPath}` },
-        value: displayValue(d),
-        placeholder: d.placeholder || tr(ctx, 'binding.k10'),
-        // Vue 3 轨用 @input 实时写回；本包整体重绘会打断输入，改为 change（提交时机不同，结果一致）
-        onChange: (ev: Event) => writeBindingValue(ctx.store, el, d.targetPath, commitValue(d, (ev.target as HTMLInputElement).value)),
-        onDblclick: () => openEditor(d),
-      }),
+      h('div', { class: 'pd-expression-picker' }, [
+        h('input', {
+          class: 'pd-input',
+          type: 'text',
+          dataset: { focusKey: `bind:${d.targetPath}` },
+          value: displayValue(d),
+          placeholder: d.placeholder || tr(ctx, 'binding.k10'),
+          // Vue 3 轨用 @input 实时写回；本包整体重绘会打断输入，改为 change（提交时机不同，结果一致）
+          onChange: (ev: Event) => writeBindingValue(ctx.store, el, d.targetPath, commitValue(d, (ev.target as HTMLInputElement).value)),
+          onDblclick: () => openEditor(d),
+        }),
+        h('button', {
+          type: 'button', class: 'pd-button small', text: tr(ctx, 'binding.k12'),
+          onClick: () => openEditor(d),
+        }),
+      ]),
       undefined,
       d.clearable
         ? h('button', {

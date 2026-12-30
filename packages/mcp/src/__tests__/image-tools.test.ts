@@ -371,6 +371,16 @@ describe('print_compare_with_reference', () => {
     expect(firstText(r)).toContain('渲染超时')
   })
 
+  it('NO_PRINTABLE_PAGE 映射为可行动文案', async () => {
+    const err = Object.assign(new Error('没有可打印的页面'), { code: 'NO_PRINTABLE_PAGE' })
+    const r = await compareTool(tools(stubReader(), stubRender(err))).handler({
+      templateJson: validTemplate,
+      referenceImagePath: '/tmp/ref.png',
+    })
+    expect(r.isError).toBe(true)
+    expect(firstText(r)).toContain('没有可打印的页面')
+  })
+
   it('输出带容差与近似的毫米偏差（模板有纸张尺寸时）', async () => {
     const r = await compareTool().handler({
       templateJson: validTemplate,
