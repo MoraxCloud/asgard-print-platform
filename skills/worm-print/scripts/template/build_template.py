@@ -147,6 +147,7 @@ CELL_ALIAS = {
     'rowspan': 'rowspan',
     'borders': 'borders',
     'mergeSameValue': 'mergeSameValue',
+    'mergeSameValueMode': 'mergeSameValueMode',
     'gridMaxSpan': 'gridMaxSpan',
     'fit': 'fit',
     'anchor': 'objectPosition',
@@ -360,8 +361,11 @@ def build_table(spec: Dict[str, Any], counters: Dict[str, int]) -> Dict[str, Any
                 span = int(c.get('colspan', 1) or 1)
                 if (c.get('colspan') or c.get('rowspan')) and col + span > prefix:
                     raise BuildError('第 {} 行是 grid 行：colspan/rowspan 只能落在前缀列（{} 列）内'.format(r_index + 1, prefix))
-                if c.get('mergeSameValue') and col >= prefix:
-                    raise BuildError('第 {} 行是 grid 行：mergeSameValue 只能用于前缀列'.format(r_index + 1))
+                if (c.get('mergeSameValue') or c.get('mergeSameValueMode') is not None) and col >= prefix:
+                    raise BuildError('第 {} 行是 grid 行：mergeSameValue/mergeSameValueMode 只能用于前缀列'.format(r_index + 1))
+            mode = c.get('mergeSameValueMode')
+            if mode is not None and mode not in ('merge', 'hideDuplicate'):
+                raise BuildError('第 {} 行单元格 mergeSameValueMode 非法（仅支持 merge / hideDuplicate）：{}'.format(r_index + 1, mode))
             counters['cell'] += 1
             cell: Dict[str, Any] = {'id': 'c{}'.format(counters['cell'])}
             for key, value in c.items():

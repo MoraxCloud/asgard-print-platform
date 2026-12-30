@@ -265,6 +265,7 @@ export function createTableCellSchema(depth: number): z.ZodTypeAny {
     merged: z.boolean().optional(),
     gridMaxSpan: z.number().int().positive().optional(),
     mergeSameValue: z.boolean().optional(),
+    mergeSameValueMode: z.enum(['merge', 'hideDuplicate']).optional(),
     // 单元格容器模式：子树按本行上下文绑定后渲染于内容区原点
     children,
   }).catchall(z.unknown())

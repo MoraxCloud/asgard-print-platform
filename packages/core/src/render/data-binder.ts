@@ -539,7 +539,9 @@ export function previewGridRows(opts: GridOptions & { dataSource?: string }, dat
     const source = templates[0]!.cells[gridColumn(c, prefix, group)]!
     return {
       ...source, id: templates[i]!.cells[c]!.id,
-      formatter: rows.length ? value.content : source.formatter,
+      formatter: overlay?.hiddenContent.has(`${i}:${c}`)
+        ? ''
+        : (rows.length ? value.content : source.formatter),
       padding: value.padding, wordWrap: false, textFit: 'clip' as const,
       colspan: value.colspan, rowspan: overlay?.rowspan.get(`${i}:${c}`) ?? value.rowspan,
       merged: value.merged || !!overlay?.merged.has(`${i}:${c}`),
@@ -756,6 +758,9 @@ function makeRenderRow(
       merged: cell.merged === true,
       // 「按值合并」声明必须带到渲染行：归并在渲染区间（每片）计算，渲染端据此决定列是否参与
       ...(cell.mergeSameValue === true ? { mergeSameValue: true } : {}),
+      ...(cell.mergeSameValue === true && cell.mergeSameValueMode === 'hideDuplicate'
+        ? { mergeSameValueMode: 'hideDuplicate' as const }
+        : {}),
       align: cell.align,
       valign: cell.valign,
       fontSize: cell.fontSize,

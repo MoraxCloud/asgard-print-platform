@@ -36,7 +36,7 @@ import JsBarcode from 'jsbarcode'
 import { browserCodeRenderer } from '@worm-print-platform/core/browser'
 import { PX_PER_MM } from '@worm-print-platform/core/designer'
 import type {
-  ElementOptions, TableCell, TableInsertPosition, TableRow, TableRowType, TableSelection, RuntimeElement, TextFit,
+  ElementOptions, MergeSameValueMode, TableCell, TableInsertPosition, TableRow, TableRowType, TableSelection, RuntimeElement, TextFit,
 } from '@worm-print-platform/core/designer'
 import type { ElementPath } from '@worm-print-platform/core'
 import {
@@ -758,17 +758,30 @@ function canSplitSelection(ctx: TableCtx): boolean {
   return false
 }
 
-/** 按值合并 toggle：主格当前值取反批写整个选区（纯属性写入，走 updateElement 记历史，不走 executeMatrix） */
-function toggleMergeSameValue(ctx: TableCtx): void {
+/** 读取单元格当前生效的按值合并模式；未开启返回 null */
+function cellMergeSameValueMode(cell: TableCell | undefined): MergeSameValueMode | null {
+  if (cell?.mergeSameValue !== true) return null
+  return cell.mergeSameValueMode === 'hideDuplicate' ? 'hideDuplicate' : 'merge'
+}
+
+/** 按值合并/仅首行显示 toggle：同模式再次点击关闭并清模式，异模式直接切换（纯属性写入，不走 executeMatrix） */
+function toggleMergeSameValue(ctx: TableCtx, targetMode: MergeSameValueMode): void {
   const s = ctx.selection
   if (!s) return
   const main = findMainCell(ctx.rows, s.r1, s.c1)
   ctx.store.recordHistory()
-  const next = !ctx.rows[main.r]?.cells[main.c]?.mergeSameValue
+  const turnOff = cellMergeSameValueMode(ctx.rows[main.r]?.cells[main.c]) === targetMode
   for (let r = s.r1; r <= s.r2; r++) {
     for (let c = s.c1; c <= s.c2; c++) {
       const cell = ctx.rows[r]?.cells[c]
-      if (cell && !cell.merged) { cell.mergeSameValue = next }
+      if (!cell || cell.merged) continue
+      if (turnOff) {
+        cell.mergeSameValue = false
+        cell.mergeSameValueMode = undefined
+      } else {
+        cell.mergeSameValue = true
+        cell.mergeSameValueMode = targetMode === 'hideDuplicate' ? 'hideDuplicate' : undefined
+      }
     }
   }
   if (ctx.path && ctx.path.steps.length > 0) {
@@ -937,14 +950,24 @@ export function renderTableContextMenu(
     MENU_DIVIDER(),
     menuItem(tr(ctx, 'table.k473'), () => onMenuAction(ctx, 'merge'), { disabled: !!mergeReason, title: mergeReason || '' }),
     menuItem(tr(ctx, 'table.k474'), () => onMenuAction(ctx, 'split'), { disabled: !canSplitSelection(ctx) }),
-    menuItem(tr(ctx, 'table.k475'), () => toggleMergeSameValue(ctx), {
+    menuItem(tr(ctx, 'table.k475'), () => toggleMergeSameValue(ctx, 'merge'), {
       disabled: !!mergeSameValueDisabledReason(ctx),
       title: mergeSameValueDisabledReason(ctx) || '',
       active: (() => {
         const s = ctx.selection
         if (!s) return false
         const main = findMainCell(ctx.rows, s.r1, s.c1)
-        return ctx.rows[main.r]?.cells[main.c]?.mergeSameValue === true
+        return cellMergeSameValueMode(ctx.rows[main.r]?.cells[main.c]) === 'merge'
+      })(),
+    }),
+    menuItem(tr(ctx, 'table.mergeSameValueHideDuplicate'), () => toggleMergeSameValue(ctx, 'hideDuplicate'), {
+      disabled: !!mergeSameValueDisabledReason(ctx),
+      title: mergeSameValueDisabledReason(ctx) || '',
+      active: (() => {
+        const s = ctx.selection
+        if (!s) return false
+        const main = findMainCell(ctx.rows, s.r1, s.c1)
+        return cellMergeSameValueMode(ctx.rows[main.r]?.cells[main.c]) === 'hideDuplicate'
       })(),
     }),
     MENU_DIVIDER(),

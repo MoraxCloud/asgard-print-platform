@@ -182,4 +182,27 @@ describe('网格编辑与结构校验', () => {
     rows[1]!.cells[0]!.colspan = 2
     expect(gridError(o)).toBe('grid.prefix-merge-overflow')
   })
+
+  it('previewGridRows 在 hideDuplicate 模式下保留格框并置空后续同值预览，循环区禁止 mergeSameValueMode', () => {
+    const o = table(3)
+    for (const r of o.tableRows) {
+      if (r.type === 'grid') {
+        r.cells[0]!.mergeSameValue = true
+        r.cells[0]!.mergeSameValueMode = 'hideDuplicate'
+      }
+    }
+    expect(gridError(o)).toBeUndefined()
+    const preview = previewGridRows(o, { label: '标签', items: items(3) })!
+    expect(preview[0]![0]!.formatter).toBe('标签')
+    expect(preview[1]![0]!.formatter).toBe('')
+    expect(preview[2]![0]!.formatter).toBe('')
+    expect(preview[1]![0]!.merged).toBe(false)
+    expect(preview[0]![0]!.rowspan).toBe(1)
+
+    const bad = table(2)
+    for (const r of bad.tableRows) {
+      if (r.type === 'grid') r.cells[1]!.mergeSameValueMode = 'hideDuplicate'
+    }
+    expect(gridError(bad)).toBe('grid.merge-invalid')
+  })
 })

@@ -207,7 +207,14 @@ def check_table(report: Report, scope: str, options: Dict[str, Any]) -> None:
         if r.get('type') not in ROW_TYPES:
             report.error(scope, '表格第 {} 行类型 {} 非法'.format(i + 1, r.get('type')))
         for c in r.get('cells', []):
-            check_expressions(report, '{} 行{}'.format(scope, i + 1), c.get('formatter'))
+            cell_scope = '{} 行{}'.format(scope, i + 1)
+            check_expressions(report, cell_scope, c.get('formatter'))
+            mode = c.get('mergeSameValueMode')
+            if mode is not None:
+                if mode not in ('merge', 'hideDuplicate'):
+                    report.error(cell_scope, 'mergeSameValueMode 非法（仅支持 merge / hideDuplicate）：{}'.format(mode))
+                elif not c.get('mergeSameValue'):
+                    report.warn(cell_scope, '声明了 mergeSameValueMode 但未启用 mergeSameValue: true（该模式不会生效）')
     check_table_grid(report, scope, options, rows, len(cols))
     # 只有声明了 dataSource 才要求可迭代行；纯 header 行的表格是常见的「栅格排版」用法（单据抬头），不算问题
     if options.get('dataSource') and not any(r.get('type') in ('data', 'grid') for r in rows):
@@ -250,8 +257,8 @@ def check_table_grid(report: Report, scope: str, options: Dict[str, Any], rows: 
             span = int(c.get('colspan') or 1)
             if (c.get('colspan') or c.get('rowspan')) and ci + span > prefix:
                 report.error(scope, 'grid 行的 colspan/rowspan 只能落在前缀列内')
-            if c.get('mergeSameValue') and ci >= prefix:
-                report.error(scope, 'grid 行的 mergeSameValue 只能用于前缀列')
+            if (c.get('mergeSameValue') or c.get('mergeSameValueMode') is not None) and ci >= prefix:
+                report.error(scope, 'grid 行的 mergeSameValue/mergeSameValueMode 只能用于前缀列')
             if c.get('gridMaxSpan') is not None:
                 if not options.get('tableGridAllowSpan') or group != 1 or (c.get('cellType') or 'text') != 'text':
                     report.warn(scope, 'gridMaxSpan 只在 tableGridAllowSpan=true、每记录 1 格且文本单元格时生效')

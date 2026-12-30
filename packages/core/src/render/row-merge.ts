@@ -6,25 +6,31 @@
 // 前页只剩表头、后页越界裁掉明细（且不置 overflow）。按片归并后，跨页的段在页界处自然断开、
 // 续页首行重放该值（Word / Excel 同口径），分页与行组切片完全不受影响。
 
-import type { RenderRow } from './types.js'
+import type { MergeSameValueMode, RenderCell, RenderRow } from './types.js'
 
-/** 归并覆盖层：只描述「本渲染区间」内的 rowspan 与占位，不篡改共享的 _renderRows */
+/** 归并覆盖层：只描述「本渲染区间」内的 rowspan、占位与内容隐藏，不篡改共享的 _renderRows */
 export interface MergeOverlay {
   /** `${row}:${col}` → 该格跨越的行数（>1） */
   rowspan: Map<string, number>
   /** 被上方主格覆盖的占位格坐标 `${row}:${col}` */
   merged: Set<string>
+  /** 保留 `<td>` 与边框、仅置空内容的后续同值格坐标 `${row}:${col}` */
+  hiddenContent: Set<string>
 }
 
 const cellKey = (row: number, col: number): string => `${row}:${col}`
 
+const resolveMergeMode = (cell: RenderCell): MergeSameValueMode =>
+  cell.mergeSameValueMode === 'hideDuplicate' ? 'hideDuplicate' : 'merge'
+
 /**
- * 计算 [start, end) 区间内的按值归并覆盖层；无归并时返回 undefined（渲染路径逐字不变）。
+ * 计算 [start, end) 区间内的按值归并覆盖层；无归并且无隐藏时返回 undefined（渲染路径逐字不变）。
  *
  * 规则（每列独立）：
  * - 参与列 = 区间内任一 `data` 行声明了 `mergeSameValue` 的列；表头/小计/汇总行不参与；
  * - 该列在区间内任一行带 `rawFormatter`（引用页码，绑定阶段拿不到最终文本）→ 整列跳过；
- * - 相邻 data 行 `content` 全等、去空白后非空、两侧都声明 `mergeSameValue` → 延长合并段；
+ * - 相邻 data 行 `content` 全等、去空白后非空、两侧都声明 `mergeSameValue` 且模式一致 → 延长归并段；
+ * - `'merge'` 模式写 `rowspan`/`merged`，`'hideDuplicate'` 模式不合并单元格，只把后续格加入 `hiddenContent`；
  * - 横向合并的占位格（`merged` 的既有格子）是段边界：不当作主格，也不并入他段。
  */
 export function buildMergeOverlay(
@@ -44,7 +50,7 @@ export function buildMergeOverlay(
   }
   if (cols.size === 0) return undefined
 
-  const overlay: MergeOverlay = { rowspan: new Map(), merged: new Set() }
+  const overlay: MergeOverlay = { rowspan: new Map(), merged: new Set(), hiddenContent: new Set() }
   for (const col of cols) {
     // 页码列整列跳过：含页码的表达式保留原文延迟求值，此处拿到的是表达式而非最终文本
     let skip = false
@@ -56,18 +62,24 @@ export function buildMergeOverlay(
     let r = start
     while (r < end) {
       if (!isHead(rows[r], col)) { r++; continue }
-      const value = rows[r]!.cells[col]!.content
+      const headCell = rows[r]!.cells[col]!
+      const value = headCell.content
+      const mode = resolveMergeMode(headCell)
       let last = r
-      while (last + 1 < end && isSameValue(rows[last + 1], col, value)) last++
+      while (last + 1 < end && isSameValue(rows[last + 1], col, value, mode)) last++
       if (last > r) {
-        overlay.rowspan.set(cellKey(r, col), last - r + 1)
-        for (let k = r + 1; k <= last; k++) overlay.merged.add(cellKey(k, col))
+        if (mode === 'hideDuplicate') {
+          for (let k = r + 1; k <= last; k++) overlay.hiddenContent.add(cellKey(k, col))
+        } else {
+          overlay.rowspan.set(cellKey(r, col), last - r + 1)
+          for (let k = r + 1; k <= last; k++) overlay.merged.add(cellKey(k, col))
+        }
       }
       r = last + 1
     }
   }
 
-  return overlay.rowspan.size > 0 ? overlay : undefined
+  return overlay.rowspan.size > 0 || overlay.hiddenContent.size > 0 ? overlay : undefined
 }
 
 /** 可作归并主格：data 行、非占位格、声明了 mergeSameValue、文本去空白后非空 */
@@ -78,10 +90,11 @@ function isHead(row: RenderRow | undefined, col: number): boolean {
   return (cell.content ?? '').trim() !== ''
 }
 
-/** 可并入当前段的下一行：同为 data 行、同列声明合并、非占位格、文本全等 */
-function isSameValue(row: RenderRow | undefined, col: number, value: string): boolean {
+/** 可并入当前段的下一行：同为 data 行、同列声明合并且模式一致、非占位格、文本全等 */
+function isSameValue(row: RenderRow | undefined, col: number, value: string, mode: MergeSameValueMode): boolean {
   if (!row || row.type !== 'data') return false
   const cell = row.cells[col]
   if (!cell || cell.merged || cell.mergeSameValue !== true) return false
+  if (resolveMergeMode(cell) !== mode) return false
   return cell.content === value
 }

@@ -54,7 +54,7 @@ export function gridError(o: GridOptions, draft = false): GridCode | undefined {
     for (const [i, cell] of row.cells.entries()) {
       const span = cell.colspan ?? 1
       if ((cell.rowspan ?? 1) !== 1 || !Number.isInteger(span) || span < 1
-        || Boolean(cell.merged) !== (i < covered) || (i >= prefix && (span > 1 || cell.mergeSameValue))) {
+        || Boolean(cell.merged) !== (i < covered) || (i >= prefix && (span > 1 || cell.mergeSameValue || cell.mergeSameValueMode !== undefined))) {
         return 'grid.merge-invalid'
       }
       if (span > 1) {

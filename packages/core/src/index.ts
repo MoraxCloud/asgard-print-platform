@@ -225,6 +225,7 @@ export type {
   MeasuredElement,
   RenderRow,
   RenderCell,
+  MergeSameValueMode,
   RenderRequest,
   MultiPageTemplateData,
   CodeRenderer,
