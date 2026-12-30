@@ -45,3 +45,8 @@
 - 新建/升级模板的页面级显隐与背景/水印动态一律写页面 `rules`（单页顶层 / 多页 `pages[i]`），目标仅允许 `visible`、`pageBackground`、`watermark.color`、`watermark.text`、`watermark.visible`、`watermark.opacity`；关键元素全部缺失用 `logic:"and"` + `op:"empty"`、任一缺失用 `logic:"or"`，固定规则 id `page-key-elements`。
 - 页面规则命中且全部页面不可输出时抛 `NO_PRINTABLE_PAGE`（服务端 422、客户端失败记录同码），不生成文档/不留空白页；批量跳过无可见页的份、全零才抛错；无页面规则存量模板与仅元素级隐藏的空白页语义保持不变。
 - 证据：`docs/guide/12-logic-engine.md`「页面级规则」节；`packages/core/src/print/page-visibility.ts`；`skills/worm-print/scripts/template/validate_template.py` 页面规则校验。
+
+### 2026-12-30 (opencode) Superpowers 产物目录规范与初始化提示词
+- 新产物统一落 `docs/superpowers/YYYY-MM-DD-<feature>/`（design `YYYY-MM-DD-<topic>-design.md`、plan `YYYY-MM-DD-<feature>-plan.md`、过程件短名同目录），SDD workspace 按该目录解析，废弃 `.superpowers/sdd/` 与目录内自忽略 `.gitignore`；日期目录只保留最近 7 天，更早归档到 `docs/superpowers/history/`；`plans/`、`specs/`、`evolution/`、`history/` 不参与归档，既有平铺目录视为历史遗留不迁移。
+- superpowers 插件更新后若产物位置被改回上游默认，按 `docs/superpowers/superpowers-plugin-init-prompt.md` 的提示词重新规定产物落点。
+- 证据：`AGENTS.md` 第九节；`docs/superpowers/superpowers-plugin-init-prompt.md`；`/Users/worm/worm-skills/plugins/worm-superpowers-output/skills/superpowers-output-layout/SKILL.md`。

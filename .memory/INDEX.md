@@ -9,6 +9,9 @@
 
 ## 最近 7 天
 
+### 2026-12-30 (opencode) AGENTS.md 新增 Superpowers 产物规范与初始化提示词存档
+- `AGENTS.md` 新增「九、Superpowers 产物规范（强制）」：产物统一落 `docs/superpowers/YYYY-MM-DD-<feature>/`、固定命名、SDD workspace 规则、7 天保留归档，并指向新建的 `docs/superpowers/superpowers-plugin-init-prompt.md` 作为插件更新后重新规定产物落点的提示词。
+
 ### 2026-12-29 15:45 (codex) Gitee Issue IL5F7V 表格属性面板插入行列实施与验收
 - 设计文档 `docs/superpowers/specs/2026-12-29-table-props-insert-row-col-design.md` 与实施计划 `docs/superpowers/plans/2026-12-29-table-props-insert-row-col.md` 落盘（17 项全部完成）；core 新增 `planTableInsert`（`packages/core/src/designer/utils/table-matrix.ts`），canvas 新增共用执行器 `applyTableInsert`（`packages/canvas/src/shell/table-actions.ts`），属性面板新增 `table-structure`「行与列」分组并接入搜索、三语文案与帮助文档，右键四个插入动作复用同一执行器。
 - 验证：`npm test`（core 167 文件 2232、canvas 120 文件 1102 等全通过）、`npm run verify:i18n`（14/14）、`npm run test:table-compat -- --suite=designer`（D1–D4 PASS，报告 `testing/harnesses/table-compat/reports/table-compat-20261229-153906.md`）、`npm run build`、`git diff --check` 均退出码 0；提交 `565a03d`。

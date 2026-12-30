@@ -17,7 +17,7 @@
 ## 二、文件写入规范
 
 - 字符编码必须为 UTF-8，无 BOM。
-- 单次写入不超过 500 行；大文件拆分为多次小操作。
+- 单次写入不超过 3000 行；大文件拆分为多次小操作。
 
 ## 三、编码原则
 
@@ -126,3 +126,11 @@
 5. `decisions.md` / `pitfalls.md` 正文只追加；超尺寸后禁整读整写，经 `*-INDEX.md` 行偏移取段。
 6. `*-INDEX.md` 的 `L` 区间一律由 CLI 生成或校正，禁手写。
 7. 全文协议见 `docs/memory.md`。
+
+## 九、Superpowers 产物规范（强制）
+
+- **唯一落点**：一个功能一个目录 `docs/superpowers/YYYY-MM-DD-<feature>/`（日期为功能开始日期），design、plan、ledger、brief、report、review diff、测试日志与 assets 全部放该目录，随 plan 一起提交。
+- **命名**：design 用 `YYYY-MM-DD-<topic>-design.md`，plan 用 `YYYY-MM-DD-<feature>-plan.md`；过程件用短名 `progress.md`、`task-<N>-brief.md`、`task-<N>-tests.log`、`review-<base7>..<head7>.diff`。
+- **SDD workspace**：plan 直接位于日期功能目录时该目录即 workspace，否则回退 `docs/superpowers/<plan-basename>/`；废弃 `.superpowers/sdd/`，且 `docs/superpowers/` 下不得生成自忽略 `.gitignore`。
+- **7 天保留**：只保留今天往前 7 天（含今天，截止今天 − 6 天）的日期目录，更早的归档到 `docs/superpowers/history/<同名目录>/`；`plans/`、`specs/`、`evolution/`、`history/` 不参与归档。本仓既有 `docs/superpowers/specs/` 与 `docs/superpowers/plans/` 视为历史遗留，不批量迁移，新产物一律走日期功能目录。
+- **插件更新后兜底**：superpowers 插件更新后若产物位置被改回上游默认，按 `docs/superpowers/superpowers-plugin-init-prompt.md` 中的提示词重新规定产物落点。
