@@ -1,0 +1,8 @@
+
+> @worm-print-platform/demo-jquery@1.6.7 sync
+> node scripts/sync-assets.mjs
+
+[sync] node_modules/@worm-print-platform/canvas/dist/canvas.js → public/vendor/worm-print-canvas.js
+[sync] node_modules/@worm-print-platform/canvas/dist/canvas.css → public/vendor/worm-print-canvas.css
+[sync] node_modules/@worm-print-platform/echarts/dist/echarts.js → public/vendor/worm-print-echarts.js
+[sync] node_modules/jquery/dist/jquery.min.js → public/vendor/jquery.min.js

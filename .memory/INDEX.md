@@ -11,9 +11,10 @@
 
 ### 2026-12-30 (opencode) AGENTS.md 新增 Superpowers 产物规范与初始化提示词存档
 - `AGENTS.md` 新增「九、Superpowers 产物规范（强制）」：产物统一落 `docs/superpowers/YYYY-MM-DD-<feature>/`、固定命名、SDD workspace 规则、7 天保留归档，并指向新建的 `docs/superpowers/superpowers-plugin-init-prompt.md` 作为插件更新后重新规定产物落点的提示词。
+- 完成全仓产物位置调整：`specs/`、`plans/`、`verification/`、`prototypes/` 归并进 `docs/superpowers/YYYY-MM-DD-<feature>/`（超期移入 `history/`），`.superpowers/sdd/` 过程件迁入对应历史功能目录，全仓旧路径引用同步更新；`superpowers_doc_output.py check` 通过。
 
 ### 2026-12-29 15:45 (codex) Gitee Issue IL5F7V 表格属性面板插入行列实施与验收
-- 设计文档 `docs/superpowers/specs/2026-12-29-table-props-insert-row-col-design.md` 与实施计划 `docs/superpowers/plans/2026-12-29-table-props-insert-row-col.md` 落盘（17 项全部完成）；core 新增 `planTableInsert`（`packages/core/src/designer/utils/table-matrix.ts`），canvas 新增共用执行器 `applyTableInsert`（`packages/canvas/src/shell/table-actions.ts`），属性面板新增 `table-structure`「行与列」分组并接入搜索、三语文案与帮助文档，右键四个插入动作复用同一执行器。
+- 设计文档 `docs/superpowers/2026-12-29-table-props-insert-row-col/2026-12-29-table-props-insert-row-col-design.md` 与实施计划 `docs/superpowers/2026-12-29-table-props-insert-row-col/2026-12-29-table-props-insert-row-col-plan.md` 落盘（17 项全部完成）；core 新增 `planTableInsert`（`packages/core/src/designer/utils/table-matrix.ts`），canvas 新增共用执行器 `applyTableInsert`（`packages/canvas/src/shell/table-actions.ts`），属性面板新增 `table-structure`「行与列」分组并接入搜索、三语文案与帮助文档，右键四个插入动作复用同一执行器。
 - 验证：`npm test`（core 167 文件 2232、canvas 120 文件 1102 等全通过）、`npm run verify:i18n`（14/14）、`npm run test:table-compat -- --suite=designer`（D1–D4 PASS，报告 `testing/harnesses/table-compat/reports/table-compat-20261229-153906.md`）、`npm run build`、`git diff --check` 均退出码 0；提交 `565a03d`。
 - Gitee 验收已回复（评论 id 53441793，HTTP 201）并关闭 Issue（PATCH HTTP 200，state=closed；关闭列表与评论列表均确认）；当前 `master` 为 `d405651` 并已推送 Gitee / GitHub 双远端。
 
@@ -55,7 +56,7 @@
 - 六件客户端安装包：本机 mac/win 三件（npmmirror 镜像）、133-server Linux 三件（原生 env.sh，HTTP 回传逐件 SHA256 一致），`SHA256SUMS-v1.7.1.txt` 与六件串行上传 Release 且逐件 `state=uploaded`；README 下载链接提交 `92b14f4` 双推，README 14 处更新到 v1.7.1。可选 `--suite=designer` 套件 3 项旧预期失败（D1/D2/D4），非发布门禁。
 
 ### 2026-12-27 21:14 (codebuddy) 属性台规则独立页签与页签超宽滚动
-- 按 `docs/superpowers/specs/2026-12-27-property-panel-rules-tab-requirements.md` 落地：属性台页签收敛为「元素|规则|页面」（插件首位「自定义」、作用域隐藏「页面」），条件规则 `rules` 从元素高级设置与表格行/单元格迁入独立「规则」页签，复用 `renderVisualRulesEditor` 与 store 写回路径；新增 `rules-tab.ts`、`locked-controls.ts`、`rules-tab.spec.ts`，清理 `ad-logic` 搜索登记与三语 i18n，更新 `docs/guide/12-logic-engine.md`。
+- 按 `docs/superpowers/2026-12-27-property-panel-rules-tab/2026-12-27-property-panel-rules-tab-requirements.md` 落地：属性台页签收敛为「元素|规则|页面」（插件首位「自定义」、作用域隐藏「页面」），条件规则 `rules` 从元素高级设置与表格行/单元格迁入独立「规则」页签，复用 `renderVisualRulesEditor` 与 store 写回路径；新增 `rules-tab.ts`、`locked-controls.ts`、`rules-tab.spec.ts`，清理 `ad-logic` 搜索登记与三语 i18n，更新 `docs/guide/12-logic-engine.md`。
 - 用户选定页签超宽时允许横向滚动：`.pd-tab-bar` `overflow-x: auto` + `.pd-tab` `flex: 1 1 0; min-width: max-content`，默认等分、超宽滚动不截断；同步规格 3.1/8.1/8.10。验证：canvas 116 文件 1042 测试、core 164 文件 2193 测试、verify:i18n、tokens 与真实 Chromium 三语布局全过。
 
 ### 2026-12-27 19:57 (codebuddy) 回复并关闭打印机探活相关远端 Issue
@@ -67,7 +68,7 @@
 - 修正 README 的 CUPS-Get-Printers(`0x4002`) 与计划文档的状态码/枚举说明、State80 用例改为 State8；补独立单测覆盖 acceptingJobs 与枚举边界。验证：client test/typecheck/build、diff-check、memory:check 全过。
 
 ### 2026-12-27 19:28 (codebuddy) 桌面客户端打印机探活
-- 按 `docs/superpowers/plans/2026-12-27-printer-liveness.md` 分 5 个 TDD Task 落地（提交 `4c7d105`/`ef5041a`/`937b525`/`39c7654` + 设置页/文档），未推送远端。
+- 按 `docs/superpowers/2026-12-27-printer-liveness/2026-12-27-printer-liveness-plan.md` 分 5 个 TDD Task 落地（提交 `4c7d105`/`ef5041a`/`937b525`/`39c7654` + 设置页/文档），未推送远端。
 - `printer-probe.ts` + `cups-ipp.ts`：Windows 固定 PowerShell 查 CIM、macOS/Linux 走 CUPS IPP 二进制解析与网络 URI TCP 探测、`dnssd://` 用 `ippfind`；预算 1500ms/800ms，仅明确 offline 拦截并回 `PRINTER_OFFLINE`（`打印机未连接：<名称>`），其余降级 `unknown` 放行。
 - `PrinterService.list` 一次探活合并；`PrintEngine.runJob` 渲染前探活并写 `JobRecord.probe`；设置页新增「探活」列、`describePrintFailure` 统一离线文案。验证：client typecheck/317 测试/三环境 build、`memory:check` 全过。
 
@@ -87,11 +88,11 @@
 - 证据：`packages/canvas/src/shell/container-props.ts`、`packages/core/src/styles/designer.css`（末尾「属性台『子元素』区」段）、`packages/core/src/styles/icon-manifest.json`；`node scripts/check-design-tokens.mjs` 通过；canvas 全量 1016/1016、`container-props.spec.ts` + `scope-panel.spec.ts` 22/22；真实 Chromium 1440×900 在 `localhost:9331/sampling-form-nested/` 验收悬浮、键盘焦点、隐藏、长名称省略、空态、暗色、表格单元格子元素与作用域锁定占位。
 
 ### 2026-12-26 08:02 (workbuddy) 数据源表达式全路径与数值 Key 实施完成
-- 分支 `feat/datasource-fullpath-expression` 落地：core 新增 `path.ts`（编译 [n] 下标、双上下文求值、不可变结构共享补丁）与 `path-index.ts`（全路径+数值 Key 候选、上限防膨胀）；弹窗与三类元素数据源入口统一表达式弹框；模板级 `dataSourceVersion: 2` 实现历史兼容与新规严格校验。裁决记录见 `docs/superpowers/specs/2026-12-26-datasource-fullpath-decisions.md`。
+- 分支 `feat/datasource-fullpath-expression` 落地：core 新增 `path.ts`（编译 [n] 下标、双上下文求值、不可变结构共享补丁）与 `path-index.ts`（全路径+数值 Key 候选、上限防膨胀）；弹窗与三类元素数据源入口统一表达式弹框；模板级 `dataSourceVersion: 2` 实现历史兼容与新规严格校验。裁决记录见 `docs/superpowers/2026-12-25-datasource-expression-fullpath/2026-12-26-datasource-fullpath-decisions.md`。
 - 全量验收通过：`npm test`、`test:pagination`、`test:table-compat`、`verify:i18n`；内置浏览器两轮全模板 87/87（相对路径）与 80/80（完整路径+数值 Key）全 PASS；新增 `demos/scripts/verify-fullpath-scenarios.mjs`。分支已提交待人工复测合入。
 
 ### 2026-12-25 22:05 (workbuddy) 数据源表达式化需求原型记录落盘
-- 新建 `docs/superpowers/specs/2026-12-25-datasource-expression-fullpath-requirements.md`：R1 三类元素数据源统一表达式确认、R2 数组分组显示数值 Key、R3 表达式弹窗字段全是全路径、R4 兼容历史模板且新模板按新规执行；含处方 `groups → lines` 两层数组交互原型、验收标准与开放问题，不限定技术方案，供其他 Agent 独立求解。
+- 新建 `docs/superpowers/2026-12-25-datasource-expression-fullpath/2026-12-25-datasource-expression-fullpath-requirements.md`：R1 三类元素数据源统一表达式确认、R2 数组分组显示数值 Key、R3 表达式弹窗字段全是全路径、R4 兼容历史模板且新模板按新规执行；含处方 `groups → lines` 两层数组交互原型、验收标准与开放问题，不限定技术方案，供其他 Agent 独立求解。
 - 用户已确认「全路径」落点为表达式弹窗字段选择，并要求支持多层嵌套与数组嵌套数组；未提交 Git。
 
 ### 2026-12-25 11:45 (openclaw) table-compat 补齐 A7 真源与测试规则迁出 AGENTS.md

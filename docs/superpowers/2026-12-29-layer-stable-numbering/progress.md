@@ -1,4 +1,4 @@
-# SDD ledger — plan: docs/superpowers/plans/2026-12-29-layer-stable-numbering.md
+# SDD ledger — plan: docs/superpowers/2026-12-29-layer-stable-numbering/2026-12-29-layer-stable-numbering-plan.md
 
 Pre-flight: Task 1 产出 `OPTION_META.layerNo` 与 `panels.layerNumbered`；Task 2 产出 `ensureLayerNumbers(pages: TemplateData[])`；Task 3 消费 `layerNo` 与 `panels.layerNumbered`；接口签名一致，无冲突。
 Pre-flight: 分支策略按仓库 AGENTS.md「默认在 master 分支直接开发」，不另建分支。

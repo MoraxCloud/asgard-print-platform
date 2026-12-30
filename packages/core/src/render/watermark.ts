@@ -6,7 +6,7 @@
 // 严禁改回 CSS 平铺背景（background-repeat）：Chromium 打印/PDF 后端会把它编译成
 // PDF 平铺图案（tiling pattern, PatternType 1），而出纸链路的 RIP（CUPS 过滤器/驱动
 // 光栅化）会忽略图案矩阵，把水印放大约 3.1 倍（300dpi÷96px）、错位、铺乱。
-// 根因与实测数据见 docs/superpowers/specs/2026-09-13-watermark-explicit-tiles-design.md。
+// 根因与实测数据见 2026-09-13 水印显式瓦片设计文档。
 
 import type { WatermarkOptions } from '../designer/types.js'
 import { MM_PER_PX, PX_PER_MM } from '../unit-system.js'

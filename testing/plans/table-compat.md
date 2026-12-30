@@ -1,7 +1,7 @@
 # 表格兼容验收规范（table-compat）
 
 > 本文件是本能力的判据真源；`testing/harnesses/table-compat/` 只做实现。
-> 证据目录：`docs/superpowers/verification/<日期>-container-nesting/`。
+> 证据目录：`docs/superpowers/<日期>-container-nesting/`（早于 7 天的归档到 `docs/superpowers/history/`）。
 
 ## 1. 范围与触发面
 
@@ -99,7 +99,7 @@ node testing/harnesses/table-compat/src/cli.mjs --suite=designer    # 单独复�
 
 - 输出 `reports/table-compat-<时间戳>.json` 与 `.md`：每条判据的状态、指标、耗时。
 - 失败时保留对应样例的 `out/<case>/template.json` 与 `page-*.html`。
-- 证据提交到 `docs/superpowers/verification/<日期>-container-nesting/`，报告中记录命令、退出码与结论。
+- 证据提交到 `docs/superpowers/<日期>-container-nesting/`，报告中记录命令、退出码与结论。
 
 ## 8. 追溯表
 

@@ -1,5 +1,5 @@
 // 元素级旋转口径单点（rotation.ts）的判据：AABB 几何对照数字与验证件 summary.json 同源
-// （docs/superpowers/specs/2026-10-27-element-rotation-design.md 第三节）
+// （2026-10-27 元素旋转设计文档第三节）
 import { describe, expect, it } from 'vitest'
 import {
   CODE_ROTATION_MIN_DPI,

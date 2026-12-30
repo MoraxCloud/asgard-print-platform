@@ -1,0 +1,23 @@
+
+> @worm-print-platform/demo-react@1.6.7 build
+> vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 799 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.52 kB │ gzip:   0.39 kB
+dist/assets/index-BmzJkwzM.css     16.41 kB │ gzip:   3.58 kB
+dist/assets/index-67_aijdx.js   2,119.06 kB │ gzip: 616.03 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 4.97s
+
+> @worm-print-platform/demo-react@1.6.7 postbuild
+> node ../../scripts/gen-sample-entries.mjs . dist/index.html dist
+
+[gen-sample-entries] 23 个入口已写入 /Users/worm/worm-print-platform/demos/apps/react/dist

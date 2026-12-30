@@ -21,7 +21,7 @@ npm test -w @worm-print-platform/plugin-export-ofd
 ```
 
 - harness 覆盖：固定样例「健康体检报告 + 纵横混排」× 旋转档（基线/横页90/180/270/纵页90）× PDF/OFD × 双路径（插件直接导出 vs 浏览器打印引擎 `page.pdf`），逐页断言页尺寸、文字旋转方向、文本退化、页脚连续与结构审计。
-- 报告落 `testing/harnesses/export-lab/reports/`；每次验收提交把结论表拷入 `docs/superpowers/verification/<日期>-<主题>/`（六段式见既有 REPORT.md 先例）。
+- 报告落 `testing/harnesses/export-lab/reports/`；每次验收提交把结论表拷入 `docs/superpowers/<日期>-<主题>/`（早于 7 天的归档到 `docs/superpowers/history/`；六段式见既有 REPORT.md 先例）。
 - 矩阵细节、判据（A1~A6）、准入准出见 test-plan §4/§6，此处不重复。
 
 ## 已知缺口（不得视为已覆盖）

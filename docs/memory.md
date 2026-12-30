@@ -1,7 +1,7 @@
 # 项目记忆协议
 
 > `.memory/` 是本仓 AI 编程代理的项目知识库：跨会话记住规则、决策、踩坑、会话轨迹与「业务词 → 代码坐标」。事实源是 `.memory/**/*.md`，SQLite FTS5 索引（`.memory/.index/memory.db`）只是派生数据，可随时重建。
-> 设计来源：`docs/superpowers/2026-12-05-memory-system/2026-12-05-memory-system-design.md`。
+> 设计来源：`docs/superpowers/history/2026-12-05-memory-system/2026-12-05-memory-system-design.md`。
 
 ## 目录结构
 

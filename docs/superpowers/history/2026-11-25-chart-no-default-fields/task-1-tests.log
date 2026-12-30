@@ -1,0 +1,9 @@
+npm warn Unknown project config "playwright_skip_browser_download". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+ RUN  v4.1.12 /Users/worm/worm-print-platform/marketplace/plugins/echarts
+
+
+ Test Files  14 passed (14)
+      Tests  116 passed (116)
+   Start at  09:53:26
+   Duration  2.97s (transform 1.79s, setup 1.04s, import 7.14s, tests 2.24s, environment 736ms)

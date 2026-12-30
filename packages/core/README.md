@@ -72,7 +72,7 @@ import { resolvePaperMm, PaperSize } from '@worm-print-platform/core/designer'
 - `cell`：统一区块容器，支持多元素承载、`dataSource` 循环、嵌套与流式排布；子元素按 `direction` / `columns` / `wrap` / `gapX` / `gapY` 排布，循环容量由 `itemWidth` / `itemHeight` / `gapX` / `gapY` 决定。
 - 区块子元素可放叶子元素或一个区块（嵌套深度上限 2 层），表格单元格内可放叶子元素或一个区块；禁止容器内嵌 `table` / `flowList` / `html` / `pageNumber` 与第三方插件元素。
 - 容器能力经 `defineElementPlugin` 注册；内置容器由 `ensureBuiltinContainerPlugins()` 注册，需在 `bindData` 前调用，容器绑定（循环项、布局子元素）才会执行。
-- 规格：[区块统一容器设计](../docs/superpowers/specs/2026-12-16-cell-unified-container-design.md)。
+- 规格：[区块统一容器设计](../docs/superpowers/history/2026-12-16-cell-unified-container/2026-12-16-cell-unified-container-design.md)。
 
 ## 目录结构
 

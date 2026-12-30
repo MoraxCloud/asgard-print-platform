@@ -229,7 +229,7 @@ host-contract ← print-designer → shell/* → core/*
 
 ### ARC-29 改模板模型/字段
 
-**强制伴随规范 · 模板数据源与字段表达式全路径**（改模板、数据绑定、表达式或弹窗时逐条执行，细则见 `docs/superpowers/specs/2026-12-25-datasource-expression-fullpath-requirements.md` 与 `2026-12-26-datasource-fullpath-decisions.md`）：
+**强制伴随规范 · 模板数据源与字段表达式全路径**（改模板、数据绑定、表达式或弹窗时逐条执行，细则见 `docs/superpowers/2026-12-25-datasource-expression-fullpath/2026-12-25-datasource-expression-fullpath-requirements.md` 与 `2026-12-26-datasource-fullpath-decisions.md`）：
 
 - **代际标记**：新建/升级模板顶层显式声明 `dataSourceVersion: 2`；未带标记的历史模板保持零迁移兼容，不批量改写存量模板。
 - **数据源表达式**：布局容器、表格、流式列表的 `dataSource` 一律写 `{expr}`（如 `"{goods}"`、`"{groups.lines}"`），不写裸 key；`flowList` 必须显式声明数据源，不依赖 `fields[0]` 或「数据中第一个数组」兜底；`dataSourceVersion: 2` 下 `contract` 强校验，非 `{expr}` 报错。

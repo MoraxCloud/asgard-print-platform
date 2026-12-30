@@ -7,7 +7,7 @@
       "date": "2026-12-08",
       "change": "v4：技能改为需求阶段专用；角色新增 perspectives（values/architecture/adversarial），席位改为视角×角色两层；删除评审链路相关角色用途说明",
       "reason": "与 worm-base-ai multi-agent-requirements v2.0.0 对齐：只做需求讨论，不做代码评审与实施",
-      "evidence": "docs/superpowers/specs/2026-12-08-multi-agent-requirements-skill-design.md"
+      "evidence": "docs/superpowers/history/2026-12-08-multi-agent-requirements-skill/2026-12-08-multi-agent-requirements-skill-design.md"
     },
     {
       "date": "2026-12-07",

@@ -141,8 +141,8 @@ $ORCA orchestration worker-start \
 
 | 文件 | 路径 |
 |------|------|
-| design | `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`（遵循 brainstorming） |
-| plan | `docs/superpowers/plans/YYYY-MM-DD-<feature>-plan.md`（遵循 writing-plans） |
+| design | `docs/superpowers/YYYY-MM-DD-<feature>/YYYY-MM-DD-<topic>-design.md`（遵循 brainstorming） |
+| plan | `docs/superpowers/YYYY-MM-DD-<feature>/YYYY-MM-DD-<feature>-plan.md`（遵循 writing-plans） |
 | ledger | `docs/superpowers/<YYYY-MM-DD>-<feature>/ledger.md` |
 | 席位任务单与回执 | `docs/superpowers/<YYYY-MM-DD>-<feature>/seats/<phase>-<seat>.md` |
 | P4 待审清单 | `docs/superpowers/evolution/pending.md` |

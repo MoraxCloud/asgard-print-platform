@@ -112,7 +112,7 @@
 
 ## 7. 证据规范
 
-每轮执行在 `docs/superpowers/verification/<日期>-<主题>/` 留：命令与退出码、逐用例结果表（模板见 `2026-12-13-export-rotation-regression/SUMMARY.md`）、产物指标 JSON；产物字节放临时目录不入库。A7 判红用例的 diff 三联图与两侧单页 PNG 必须拷入证据目录（`out/` 会被清理，截图是事后定位的唯一依据）。
+每轮执行在 `docs/superpowers/<日期>-<主题>/` 留：命令与退出码、逐用例结果表（模板见 `docs/superpowers/history/2026-12-13-export-rotation-regression/SUMMARY.md`）、产物指标 JSON；产物字节放临时目录不入库。A7 判红用例的 diff 三联图与两侧单页 PNG 必须拷入证据目录（`out/` 会被清理，截图是事后定位的唯一依据）。
 
 ## 8. 追溯与运行
 
