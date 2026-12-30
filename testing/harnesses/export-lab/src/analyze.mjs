@@ -1,6 +1,6 @@
 /**
  * 产物指标抽取（node 侧）：pdf-lib 读页尺寸，pdfjs legacy 读文字 transform/条数。
- * 移植自 docs/superpowers/verification/2026-12-13-export-rotation-regression/run.mjs（已验证可用）。
+ * 移植自 docs/superpowers/history/2026-12-13-export-rotation-regression/run.mjs（已验证可用）。
  */
 import fs from 'node:fs'
 import path from 'node:path'

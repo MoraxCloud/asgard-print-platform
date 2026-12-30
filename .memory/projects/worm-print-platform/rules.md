@@ -34,7 +34,7 @@
 
 ### 2026-12-26 08:25 (workbuddy) 表达式全路径铁律
 - 新建/升级模板的数据源（`dataSource`）与字段绑定表达式、表达式弹窗展示/插入/复制的 key 一律为全路径 `{...}`；严禁循环/嵌套作用域裸短字段与隐式数据源推断；循环优先相对全路径（`{groups.lines.name}`），固定取某组/项才用 `[n]`（`{groups[1].usage}`）；路径解析统一走 `core` 的 `packages/core/src/render/path.ts`；新建/升级模板显式声明 `dataSourceVersion: 2`；历史无标记模板零迁移、不批量改写。
-- 证据：`AGENTS.md` 第三节「表达式全路径铁律（强制）」；`docs/superpowers/specs/2026-12-25-datasource-expression-fullpath-requirements.md`（R1–R4）与 `docs/superpowers/specs/2026-12-26-datasource-fullpath-decisions.md`（D1–D5、D7）；用户 2026-12-26 会话明确指示升级为项目铁律。
+- 证据：`AGENTS.md` 第三节「表达式全路径铁律（强制）」；`docs/superpowers/2026-12-25-datasource-expression-fullpath/2026-12-25-datasource-expression-fullpath-requirements.md`（R1–R4）与 `docs/superpowers/2026-12-25-datasource-expression-fullpath/2026-12-26-datasource-fullpath-decisions.md`（D1–D5、D7）；用户 2026-12-26 会话明确指示升级为项目铁律。
 
 ### 2026-12-28 16:35 (workbuddy) 禁用动态属性，统一用规则引擎替代
 - 设计器隐藏 `dynamic` JSON 与全部属性旁 `fx` 快捷绑定入口（元素页高级设置收敛为「① 定位与打印」「② 危险操作」），属性搜索移除 `ad-bindings`；core 求值、契约校验与存量模板渲染兼容保留，不批量改写历史模板。
@@ -45,3 +45,8 @@
 - 新建/升级模板的页面级显隐与背景/水印动态一律写页面 `rules`（单页顶层 / 多页 `pages[i]`），目标仅允许 `visible`、`pageBackground`、`watermark.color`、`watermark.text`、`watermark.visible`、`watermark.opacity`；关键元素全部缺失用 `logic:"and"` + `op:"empty"`、任一缺失用 `logic:"or"`，固定规则 id `page-key-elements`。
 - 页面规则命中且全部页面不可输出时抛 `NO_PRINTABLE_PAGE`（服务端 422、客户端失败记录同码），不生成文档/不留空白页；批量跳过无可见页的份、全零才抛错；无页面规则存量模板与仅元素级隐藏的空白页语义保持不变。
 - 证据：`docs/guide/12-logic-engine.md`「页面级规则」节；`packages/core/src/print/page-visibility.ts`；`skills/worm-print/scripts/template/validate_template.py` 页面规则校验。
+
+### 2026-12-30 (opencode) Superpowers 产物目录规范与初始化提示词
+- 新产物统一落 `docs/superpowers/YYYY-MM-DD-<feature>/`（design `YYYY-MM-DD-<topic>-design.md`、plan `YYYY-MM-DD-<feature>-plan.md`、过程件短名同目录），SDD workspace 按该目录解析，废弃 `.superpowers/sdd/` 与目录内自忽略 `.gitignore`；日期目录只保留最近 7 天，更早归档到 `docs/superpowers/history/`；`plans/`、`specs/`、`evolution/`、`history/` 不参与归档。本仓既有平铺 `specs/`、`plans/`、`verification/`、`prototypes/` 与 `.superpowers/sdd/` 已迁移归并到对应日期功能目录（超期的在 `docs/superpowers/history/`）。
+- superpowers 插件更新后若产物位置被改回上游默认，按 `docs/superpowers/superpowers-plugin-init-prompt.md` 的提示词重新规定产物落点。
+- 证据：`AGENTS.md` 第九节；`docs/superpowers/superpowers-plugin-init-prompt.md`；`/Users/worm/worm-skills/plugins/worm-superpowers-output/skills/superpowers-output-layout/SKILL.md`。

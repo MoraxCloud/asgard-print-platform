@@ -204,7 +204,7 @@ description: 用于生成、校验和检测 worm-print-platform 打印模板 JSO
 - 行顺序固定 `header* → grid* → footer*`；`data` 行与 `grid` 行不要混用。
 - `fixed` 模式（缺省）：每行 grid 都是模板，行数＝每页行数；`dynamic` 模式：只能 1 行模板，每页行数由 `rowsPerPage` 给。
 - `prefixColumns` 是左侧不循环的前缀列；`cellsPerRecord` 是每条记录占几列；两者之和不得超过列数，循环区最好整除。
-- grid 区不允许 `colspan`/`rowspan`/`mergeSameValue`（前缀列除外）；`repeatOnPage` 在 grid 行会被忽略，要每页重复用 footer 行或整表 `repeat`。
+- grid 区不允许 `colspan`/`rowspan`/`mergeSameValue`/`mergeSameValueMode`（前缀列除外）；`repeatOnPage` 在 grid 行会被忽略，要每页重复用 footer 行或整表 `repeat`。
 - `allowSpan` + 单元格 `gridMaxSpan` 只在「每记录 1 格、文本单元格」时生效。
 - 成品参考：`assets/templates/table-grid-sampling.template.json`。
 

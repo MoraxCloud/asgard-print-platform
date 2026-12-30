@@ -1,5 +1,7 @@
 // web/src/components/print/types.ts
 // 打印模块全部类型定义，零外部依赖
+import type { MergeSameValueMode } from '../render/types.js'
+export type { MergeSameValueMode }
 
 // ─── 新模板数据模型（PRD 3.2 节） ───
 
@@ -264,6 +266,12 @@ export interface TableCell {
    * 表达式的列不参与）。与静态合并不同，归并产生的占位格不写入模板 JSON。
    */
   mergeSameValue?: boolean
+  /**
+   * 按值合并显示模式（仅 `mergeSameValue === true` 时生效）：
+   * - `'merge'`（缺省）：纵向 `rowspan` 合并单元格，隐藏内部横线；
+   * - `'hideDuplicate'`：保留全部 `<td>` 与四边边框，后续同值格整格置空。
+   */
+  mergeSameValueMode?: MergeSameValueMode
   /** 内部标记：单元格被动态规则隐藏内容但保留格框 */
   _hiddenContent?: boolean
   align?: TextAlign

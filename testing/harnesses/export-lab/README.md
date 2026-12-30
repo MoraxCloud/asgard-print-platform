@@ -25,7 +25,7 @@ npm run export:lab -- --report my-name --keep-artifacts
 3. 浏览器打印轨：同一 HTML 经 `/__print/<case>.html` 同源路由回吐，`emulateMedia print` + `page.pdf({preferCSSPageSize:true})`；
 4. node 侧 pdf-lib（页尺寸/`/Rotate`）+ pdfjs `getTextContent`（transform 方向 class、文本条数）逐页断言；OFD 走 `testing/harnesses/ofd-lab` 的 `readAndAuditOfd` 结构审计。
 
-旋转档通过深拷贝模板注入 `pages[i].outputRotation`（与设计器 UI「内容旋转角度」写同一字段，等价性已由 `docs/superpowers/verification/2026-12-13-export-rotation-regression/run.mjs` 证明）。
+旋转档通过深拷贝模板注入 `pages[i].outputRotation`（与设计器 UI「内容旋转角度」写同一字段，等价性已由 `docs/superpowers/history/2026-12-13-export-rotation-regression/run.mjs` 证明）。
 
 ## 资产
 

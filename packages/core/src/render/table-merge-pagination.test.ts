@@ -142,3 +142,67 @@ describe('按值合并 × 空数据', () => {
     expect(html).toContain('品名')
   })
 })
+
+describe('hideDuplicate 模式 × 分页（40 行明细，保留边框、续页首行重放）', () => {
+  function buildHide(count: number, extraCellProps: Record<string, any> = {}, unitValue = '01组') {
+    const border = { width: 0.75, style: 'solid', color: '#333333' }
+    const borders = { top: border, right: border, bottom: border, left: border }
+    const rows = [
+      { id: 'r1', type: 'header', height: 10, repeatOnPage: true, cells: [cell({ formatter: '品名', borders }), cell({ formatter: '数量', borders }), cell({ formatter: '组别', borders })] },
+      {
+        id: 'r2', type: 'data', height: 10,
+        cells: [
+          cell({ formatter: '{name}', borders }),
+          cell({ formatter: '{qty}', borders }),
+          cell({ formatter: '{unit}', borders, mergeSameValue: true, mergeSameValueMode: 'hideDuplicate', ...extraCellProps }),
+        ],
+      },
+    ]
+    const t = makeTemplate({
+      tableMode: 'dynamic', tableColWidths: [70, 40, 40], tableRows: rows,
+      fields: [{ text: 'items', dataSource: 'items' }],
+    })
+    const items = Array.from({ length: count }, (_, i) => ({ name: `货品${i + 1}`, qty: 1, unit: unitValue }))
+    const bound = bindData(t, { items })
+    const renderRows: any[] = bound.elements[0]!.options._renderRows
+    const measured = new Map<string, MeasuredElement>([['tbl-1', {
+      id: 'tbl-1',
+      measuredHeight: renderRows.length * 10,
+      measuredRowHeights: renderRows.map(() => 10),
+      repeatHeaderHeight: 10,
+    }]])
+    const pages = paginate(bound, measured)
+    const html = generateHtml(bound, pages, {})
+    const pageHtmls = html.split('<section class="print-page"').slice(1)
+    return { renderRows, pages, html, pageHtmls }
+  }
+
+  it('切片与未开启一致；无 rowspan；全部 td 与四边边框保留；每页仅首行重放组别', () => {
+    const base = build(false, 40)
+    const hidden = buildHide(40)
+    expect(hidden.pages.map(p => p.sections.map((s: any) => [s.startRow, s.endRow])))
+      .toEqual(base.pages.map(p => p.sections.map((s: any) => [s.startRow, s.endRow])))
+    expect(hidden.html).not.toContain('rowspan=')
+    // 首页 1 表头 + 26 数据 = 27 行；次页 1 重复表头 + 14 数据 = 15 行；每行 3 个 td
+    expect((hidden.html.match(/<tr/g) ?? []).length).toBe(42)
+    expect((hidden.html.match(/<td/g) ?? []).length).toBe(42 * 3)
+    for (const page of hidden.pageHtmls) {
+      expect((page.match(/>01组</g) ?? []).length).toBe(1)
+    }
+    // 后续同值格为空 <td> 但保留四边边框样式
+    expect(hidden.pageHtmls[0]!).toMatch(/<td style="[^"]*border-top:0\.75pt solid #333333[^"]*border-bottom:0\.75pt solid #333333[^"]*"><\/td>/)
+  })
+
+  it('非文本格（图片）与带 children 的格在 hideDuplicate 下整格置空且保留边框', () => {
+    const imgRes = buildHide(3, { cellType: 'image', formatter: '{unit}' }, 'https://example.com/a.png')
+    expect((imgRes.html.match(/<img /g) ?? []).length).toBe(1)
+    expect((imgRes.html.match(/<td/g) ?? []).length).toBe(4 * 3)
+    expect(imgRes.html).toMatch(/<td style="[^"]*border-top:0\.75pt solid #333333[^"]*"><\/td>/)
+
+    const childRes = buildHide(3, {
+      children: [{ id: 'ch-1', type: 'text', options: { left: 0, top: 0, width: 10, height: 5, formatter: 'SUBMARK' } }],
+    }, '01组')
+    expect((childRes.html.match(/SUBMARK/g) ?? []).length).toBe(1)
+    expect((childRes.html.match(/<td/g) ?? []).length).toBe(4 * 3)
+  })
+})

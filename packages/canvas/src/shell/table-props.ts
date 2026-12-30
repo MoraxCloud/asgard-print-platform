@@ -6,7 +6,7 @@
 import { tr, trG } from './controls.js'
 import { normalizeDataSourceValue, resolveDivPaginationMode } from '@worm-print-platform/core'
 import type {
-  BorderPreset, ElementOptions, RuntimeElement, TableCell, TableCellBorder,
+  BorderPreset, ElementOptions, MergeSameValueMode, RuntimeElement, TableCell, TableCellBorder,
   TableCellType, TableInsertPosition, TextAlign, TextFit, TableRow, TableRowType,
 } from '@worm-print-platform/core/designer'
 import {
@@ -622,6 +622,28 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
     if (rows[r]?.type !== 'data') { mergeSameValueEnabled = false; break }
   }
   const mergeSameValueReason = mergeSameValueEnabled ? '' : tr(ctx, 'tableProps.k373')
+  const mergeSameValueOn = isMulti
+    ? groupDraft.values.mergeSameValue === true
+    : cell0.mergeSameValue === true
+  const mergeSameValueMode: MergeSameValueMode =
+    (isMulti ? groupDraft.values.mergeSameValueMode : cell0.mergeSameValueMode) === 'hideDuplicate'
+      ? 'hideDuplicate'
+      : 'merge'
+  const mergeSameValueReset = resetButton({
+    target: {
+      ...(cell0.mergeSameValue !== undefined || cell0.mergeSameValueMode !== undefined
+        ? { mergeSameValue: true }
+        : {}),
+    },
+    base: {},
+    propKey: 'mergeSameValue',
+    tipOverride: tr(ctx, 'tableProps.k374'),
+    force: isMulti,
+    write: () => write(
+      c => { c.mergeSameValue = undefined; c.mergeSameValueMode = undefined },
+      { mergeSameValue: undefined, mergeSameValueMode: undefined },
+    ),
+  })
   let canSplit = false
   let hasNestedChildren = false
   let hasLayoutContainer = false
@@ -932,10 +954,48 @@ export function tableCellGroup(ctx: ShellCtx, el: RuntimeElement): El {
           }),
         ]),
         h('div', { class: 'merge-card-divider' }),
-        switchRow(tr(ctx, 'tableProps.k448'), isMulti ? groupDraft.values.mergeSameValue === true : cell0.mergeSameValue === true,
-          v => writeField('mergeSameValue', v), mergeSameValueReason || undefined,
-          mergeSameValueEnabled ? cellReset('mergeSameValue') : undefined, !mergeSameValueEnabled),
-        hint(tr(ctx, gridCell ? 'grid.merge-invalid' : 'tableProps.k449')),
+        switchRow(
+          tr(ctx, 'tableProps.k448'),
+          mergeSameValueOn,
+          v => write(
+            c => {
+              c.mergeSameValue = v
+              if (!v) c.mergeSameValueMode = undefined
+            },
+            v ? { mergeSameValue: true } : { mergeSameValue: false, mergeSameValueMode: undefined },
+          ),
+          mergeSameValueReason || undefined,
+          mergeSameValueEnabled ? mergeSameValueReset : undefined,
+          !mergeSameValueEnabled,
+        ),
+        mergeSameValueEnabled && mergeSameValueOn
+          ? h('div', { class: 'pd-field' }, [
+              h('span', { class: 'pd-label', text: tr(ctx, 'tableProps.mergeSameValueMode') }),
+              radioGroup(
+                'cell-merge-same-value-mode',
+                [
+                  { value: 'merge', label: tr(ctx, 'tableProps.mergeSameValueModeMerge') },
+                  { value: 'hideDuplicate', label: tr(ctx, 'tableProps.mergeSameValueModeHideDuplicate') },
+                ],
+                mergeSameValueMode,
+                v => {
+                  const mode: MergeSameValueMode | undefined = v === 'hideDuplicate' ? 'hideDuplicate' : undefined
+                  write(
+                    c => { c.mergeSameValue = true; c.mergeSameValueMode = mode },
+                    { mergeSameValue: true, mergeSameValueMode: mode },
+                  )
+                },
+              ),
+            ])
+          : '',
+        hint(tr(
+          ctx,
+          gridCell
+            ? 'grid.merge-invalid'
+            : (mergeSameValueEnabled && mergeSameValueOn && mergeSameValueMode === 'hideDuplicate'
+              ? 'tableProps.mergeSameValueHideHint'
+              : 'tableProps.k449'),
+        )),
       ]),
 
     ]),

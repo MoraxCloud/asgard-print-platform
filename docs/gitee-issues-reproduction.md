@@ -87,7 +87,7 @@
 **代码证据**
 - `packages/canvas/src/shell/panels.ts:128-138` 分组 header 无按钮。
 - `marketplace/plugins/data-preview/src/index.ts:1-4` 明确「只提供触发 API，不自动往设计器字段树挂按钮」。
-- 设计文档 `docs/superpowers/specs/2026-11-19-data-preview-design.md:3-6` 明确「未采用 FieldActionUI 贡献点与 canvas 字段树按钮方案；该贡献点及挂载点已全部移除」。
+- 设计文档 `docs/superpowers/history/2026-11-19-data-preview/2026-11-19-data-preview-design.md:3-6` 明确「未采用 FieldActionUI 贡献点与 canvas 字段树按钮方案；该贡献点及挂载点已全部移除」。
 - 弹窗能力齐备：`data-preview/src/ui.ts:103-172`（`groupKey` 分组、总览 + 子 tab、表单/表格、跳转、Esc/遮罩关闭）；`types.ts:51-67` 支持 `groupKey`；但明确不分页（`README.md:36`）。
 - demo 改为宿主顶部入口：`demos/apps/vue3/src/App.vue:49,414-424`（「数据源预览」按钮）。
 - 文档漂移：`marketplace/plugins/data-preview/README.md:3,23`、`marketplace.json:21` 仍写「字段树父节点增加按钮 / import 即注册」，与实现矛盾。
@@ -109,7 +109,7 @@
 - 设计器侧公开：`packages/core/src/index.ts:8-30` `TemplateEngine.registerFunction()`；`:17-19`；设计器单例 `src/designer/utils/engine.ts:1-5` 经 `designer/index.ts:67` 导出。
 - 出纸侧缺口：`packages/core/src/render/expression-eval.ts:30-49` `RenderEngine` 类与 `engine` 单例均为模块内私有；主入口 `index.ts:54` 只导出 `evaluateTemplate / safeEval`。三条出纸链路（浏览器预览 / 服务端 PDF / 客户端静默打印）均无法注册。
 - 设计器函数列表硬编码：`plugin-kit/src/expression-editor.ts:106-116,136-173`，无 `customFunctions` 注入点。
-- 文档缺失：`core/README.md:74` 仅目录注释；自定义函数被列为「非目标 / 后续项」（`docs/superpowers/specs/2026-11-19-data-preview-design.md:14,140`）。
+- 文档缺失：`core/README.md:74` 仅目录注释；自定义函数被列为「非目标 / 后续项」（`docs/superpowers/history/2026-11-19-data-preview/2026-11-19-data-preview-design.md:14,140`）。
 
 **结论**：🟡 部分实现——用户真实诉求（打印结果脱敏）不成立。
 

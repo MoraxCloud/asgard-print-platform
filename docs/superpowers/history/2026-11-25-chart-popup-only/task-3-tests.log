@@ -1,0 +1,20 @@
+npm warn Unknown project config "playwright_skip_browser_download". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+ RUN  v4.1.12 /Users/worm/worm-print-platform/marketplace/plugins/echarts
+
+
+ Test Files  14 passed (14)
+      Tests  112 passed (112)
+   Start at  10:12:30
+   Duration  2.77s (transform 1.62s, setup 1.02s, import 6.61s, tests 2.11s, environment 668ms)
+
+npm warn Unknown project config "playwright_skip_browser_download". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+ RUN  v1.6.1 /Users/worm/worm-print-platform/packages/canvas
+
+ ✓ src/__tests__/plugin-chart-like.spec.ts  (9 tests) 891ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  10:12:33
+   Duration  2.14s (transform 523ms, setup 123ms, collect 645ms, tests 891ms, environment 246ms, prepare 77ms)

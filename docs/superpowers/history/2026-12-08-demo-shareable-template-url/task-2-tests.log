@@ -1,0 +1,13 @@
+npm warn Unknown project config "playwright_skip_browser_download". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> worm-print-platform@1.6.7 samples:demos
+> node demos/scripts/sync-demo-samples.mjs
+
+已同步 demos/apps/vue2/src/templates.js
+已同步 demos/apps/react/src/templates.js
+已同步 demos/apps/jquery/src/templates.js
+✓ 四份 src/templates.js 同 MD5：0fe46117
+已同步 demos/apps/vue2/src/sample-url.js
+已同步 demos/apps/react/src/sample-url.js
+已同步 demos/apps/jquery/src/sample-url.js
+✓ 四份 src/sample-url.js 同 MD5：d32739a0

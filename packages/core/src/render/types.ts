@@ -177,6 +177,9 @@ export interface RenderCellBorders {
   left?: RenderCellBorder
 }
 
+/** 按值合并显示模式：merge = 纵向 rowspan 合并；hideDuplicate = 保留边框、后续同值格置空 */
+export type MergeSameValueMode = 'merge' | 'hideDuplicate'
+
 /** 绑定后的单元格：content 已是最终文本（小计行 content 为占位值，真实值按每页数据渲染时求值） */
 export interface RenderCell {
   /** 网格中同时引用记录字段与页码时，保留该格所属记录。 */
@@ -225,6 +228,12 @@ export interface RenderCell {
    * 归并按渲染区间（一片 table-slice）计算，跨页在页界处断开、续页首行重放该值。
    */
   mergeSameValue?: boolean
+  /**
+   * 按值合并显示模式（仅 `mergeSameValue === true` 时生效）：
+   * - `'merge'`（缺省）：纵向 `rowspan` 合并单元格，隐藏内部横线；
+   * - `'hideDuplicate'`：保留全部 `<td>` 与四边边框，后续同值格整格置空。
+   */
+  mergeSameValueMode?: MergeSameValueMode
   /** 内部标记：单元格被动态规则隐藏内容但保留格框 */
   _hiddenContent?: boolean
   align?: string

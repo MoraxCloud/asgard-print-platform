@@ -1,0 +1,28 @@
+
+> @worm-print-platform/demo-vue3@1.6.7 prebuild
+> node scripts/sync-plugin.mjs
+
+[sync-plugin] 已同步图表插件副本：4 个文件 + 语言资源
+
+> @worm-print-platform/demo-vue3@1.6.7 build
+> vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 788 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.52 kB │ gzip:   0.39 kB
+dist/assets/index-DPZBO5W4.css     20.42 kB │ gzip:   4.49 kB
+dist/assets/index-z2JE0IFC.js   2,068.59 kB │ gzip: 606.13 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 5.30s
+
+> @worm-print-platform/demo-vue3@1.6.7 postbuild
+> node ../../scripts/gen-sample-entries.mjs . dist/index.html dist
+
+[gen-sample-entries] 23 个入口已写入 /Users/worm/worm-print-platform/demos/apps/vue3/dist

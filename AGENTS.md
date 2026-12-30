@@ -17,7 +17,7 @@
 ## 二、文件写入规范
 
 - 字符编码必须为 UTF-8，无 BOM。
-- 单次写入不超过 500 行；大文件拆分为多次小操作。
+- 单次写入不超过 3000 行；大文件拆分为多次小操作。
 
 ## 三、编码原则
 
@@ -28,7 +28,7 @@
 - **插件同权铁律（强制）**：新增设计器元素或扩展必须通过 `core/designer`（`defineElementPlugin`）与 `plugin-kit`（`defineElementUI`）双层注册表接入，严禁在 `canvas` 核心/外壳硬编码具体插件元素的分支逻辑。
 - **单一真源与禁改派生产物铁律（强制）**：严禁直接手改任何派生产物或兼容镜像（包括 `packages/echarts/dist`、`packages/canvas/src/styles/designer.css`、`packages/canvas/src/core/icons.ts` 以及各包 `dist/`）。改 ECharts 只能改 `marketplace/plugins/echarts/src`；改样式/图标只能改 `packages/core/src/styles/*` 并运行派生脚本；界面与插件文案必须走 `core/i18n`，禁止硬编码中英文。
 - **安全与同构铁律（强制）**：模板表达式求值与渲染管线严禁引入 `eval`、`new Function` 或未经净化的危险 HTML 注入；渲染与分页规则必须在 `core` 同构维护，确保浏览器预览、`render` 服务端与 `client` 客户端三端产出一致，禁止在单端写死破坏同构的私有渲染补丁。
-- **表达式全路径铁律（强制）**：新建或升级的模板中，数据源（`dataSource`）与字段绑定表达式以及表达式弹窗展示、插入、复制的字段 key，一律使用完整路径并以 `{...}` 表达式确认（根级字段如 `{prescNo}` 本身即全路径）；严禁在循环或嵌套作用域中使用 `{usage}`、`{name}` 等脱离当前项语义的裸短字段，严禁依赖隐式数据源推断（如 `fields[0]`、第一个数组兜底）。循环遍历优先用不带写死下标的相对全路径（如 `{groups.lines.name}`，随当前循环项求值）；确需固定引用特定分组/行时才用 `[n]` 数值 Key（如 `{groups[1].usage}`），避免把循环写死成只出某一组。路径编译与解析统一使用 `core` 的 `packages/core/src/render/path.ts`（`compilePath` / `readCompiledPath` 等），禁止各端自行字符串切分另写解析。新建/升级的模板必须显式声明 `dataSourceVersion: 2` 并通过 contract 严格校验（所有 `dataSource` 为 `{expr}`、`flowList` 显式声明）；未带 `dataSourceVersion: 2` 的历史模板保持零迁移兼容，严禁顺手批量改写存量模板。细则与裁决见 `docs/superpowers/specs/2026-12-25-datasource-expression-fullpath-requirements.md` 与 `docs/superpowers/specs/2026-12-26-datasource-fullpath-decisions.md`。
+- **表达式全路径铁律（强制）**：新建或升级的模板中，数据源（`dataSource`）与字段绑定表达式以及表达式弹窗展示、插入、复制的字段 key，一律使用完整路径并以 `{...}` 表达式确认（根级字段如 `{prescNo}` 本身即全路径）；严禁在循环或嵌套作用域中使用 `{usage}`、`{name}` 等脱离当前项语义的裸短字段，严禁依赖隐式数据源推断（如 `fields[0]`、第一个数组兜底）。循环遍历优先用不带写死下标的相对全路径（如 `{groups.lines.name}`，随当前循环项求值）；确需固定引用特定分组/行时才用 `[n]` 数值 Key（如 `{groups[1].usage}`），避免把循环写死成只出某一组。路径编译与解析统一使用 `core` 的 `packages/core/src/render/path.ts`（`compilePath` / `readCompiledPath` 等），禁止各端自行字符串切分另写解析。新建/升级的模板必须显式声明 `dataSourceVersion: 2` 并通过 contract 严格校验（所有 `dataSource` 为 `{expr}`、`flowList` 显式声明）；未带 `dataSourceVersion: 2` 的历史模板保持零迁移兼容，严禁顺手批量改写存量模板。细则与裁决见 `docs/superpowers/2026-12-25-datasource-expression-fullpath/2026-12-25-datasource-expression-fullpath-requirements.md` 与 `docs/superpowers/2026-12-25-datasource-expression-fullpath/2026-12-26-datasource-fullpath-decisions.md`。
 - **表格简化铁律（强制）**：表格中绑定单个字段或内容很简单的单元格，严禁使用任何容器嵌套，直接写单元格 `formatter`（及 cell 级字体、对齐、换行样式）表达；能直接用表格、单元格、裸文本元素解决的版式，严禁再套容器或嵌套 `text` 元素。仅多控件组合、数据源选项循环等确需布局时才允许最小化嵌套（如选项循环必须保留 `div → cell → checkboxLabel` 的契约结构），不得为单个字段或简单内容套壳。细则见 `.agents/skills/worm-print/references/topics/template-authoring.md`。
 - **发布前全量门禁铁律（强制）**：正式发版前必须执行 `npm run build`、`npm test`、`npm run test:pagination`、`npm run export:lab`、`npm run test:table-compat -- --suite=all`、`npm run ofd:lab`、`npm run verify:i18n`；任一命令非零退出即阻断发布，SKIP 须写明原因并经负责人确认。`test:table-compat` 必须使用 `--suite=all`，同时覆盖 table 档 A1–A7 与真实 Chromium 设计师档 D1–D4；默认 `npm run test:table-compat` 仅用于开发期 A1–A7 快速自测，不得替代发布前门禁。发布验收报告与 GitHub Release 正文必须附 designer 门禁证据：命令、退出码、`PASS 22 / FAIL 0 / SKIP 0`、D1–D4 与 A1–A7 汇总及本次报告路径，不得只写“已通过”。v1.7.1 后的下一次正式发版，发布基线必须包含 `fdb8682a3e64087c283048d58656f24edc245b1d`（designer D1/D2/D4 修复）与 `77dce51fac0cc20ac3f54664e569720e19da92d8`（designer 纳入全量门禁），不得在缺失这两笔提交的分支上发版。细则见 `.agents/skills/worm-print-acceptance/SKILL.md`、`.agents/skills/releasing-official-version/SKILL.md` 与 `testing/plans/table-compat.md`。
 - **最小实现**：只写需求必需代码，不做超出需求的扩展，不为一次性代码提前抽象；每行改动都应能追溯到用户请求。
@@ -126,3 +126,11 @@
 5. `decisions.md` / `pitfalls.md` 正文只追加；超尺寸后禁整读整写，经 `*-INDEX.md` 行偏移取段。
 6. `*-INDEX.md` 的 `L` 区间一律由 CLI 生成或校正，禁手写。
 7. 全文协议见 `docs/memory.md`。
+
+## 九、Superpowers 产物规范（强制）
+
+- **唯一落点**：一个功能一个目录 `docs/superpowers/YYYY-MM-DD-<feature>/`（日期为功能开始日期），design、plan、ledger、brief、report、review diff、测试日志与 assets 全部放该目录，随 plan 一起提交。
+- **命名**：design 用 `YYYY-MM-DD-<topic>-design.md`，plan 用 `YYYY-MM-DD-<feature>-plan.md`；过程件用短名 `progress.md`、`task-<N>-brief.md`、`task-<N>-tests.log`、`review-<base7>..<head7>.diff`。
+- **SDD workspace**：plan 直接位于日期功能目录时该目录即 workspace，否则回退 `docs/superpowers/<plan-basename>/`；废弃 `.superpowers/sdd/`，且 `docs/superpowers/` 下不得生成自忽略 `.gitignore`。
+- **7 天保留**：只保留今天往前 7 天（含今天，截止今天 − 6 天）的日期目录，更早的归档到 `docs/superpowers/history/<同名目录>/`（`history/` 不参与归档）；本仓历史产物已全部按规范归档至 `history/`，新产物一律走日期功能目录。
+- **插件更新后兜底**：superpowers 插件更新后若产物位置被改回上游默认，按 `docs/superpowers/superpowers-plugin-init-prompt.md` 中的提示词重新规定产物落点。

@@ -236,7 +236,7 @@ Chromium 会合成粗体，度量漂移会静默改分页。
 - 表格级缺省：`tableDefaultFontSize`、`tableDefaultFontFamily`、`tableDefaultColor`、`tableDefaultPadding`、`tableDefaultBorders`（四边可分别缺省）
 - 单元格常用字段：`formatter`、`cellType`（`text`/`barcode`/`qrcode`/`image`）、`align`（`left`/`center`/`right`/`justify`，`justify` = 撑满列宽含末行，渲染端成对输出 `text-align:justify;text-align-last:justify`）、`valign`、
   `fontSize`、`fontWeight`、`fontFamily`、`color`、`backgroundColor`、`padding`、`textFit`、`shrinkMinFontSize`、`wordWrap`、`borders`（`{top,right,bottom,left}`，
-  每边 `{width(pt), style, color}`）、`colspan`、`rowspan`、`mergeSameValue`（data 行相邻同值纵向合并）
+  每边 `{width(pt), style, color}`）、`colspan`、`rowspan`、`mergeSameValue`（data 行相邻同值纵向合并）、`mergeSameValueMode`（`'merge'` 缺省纵向合并 / `'hideDuplicate'` 保留四边边框仅首行显示，跨页续页首行重放）
 - 单元格图片：`fit`、`objectPosition`、`fitScale`、`maxWidth`、`maxHeight`；单元格条码另支持 `barcodeType` / `barWidth`（2~8） / `barQuietZone`（静区白边 0~20，缺省 10） / `barHeight`（条区高度 mm，不含文字，缺省按 30 模块） / `printerDpi` / `showBarcodeText` / `barFontSize`
 - **表格简化（强制）**：单元格只绑定单个字段或内容很简单时，严禁使用容器嵌套或嵌套 `text`，直接写 `formatter` 及 cell 级字体/对齐/换行样式；能用表格、单元格、裸文本元素直接表达的版式不再套壳。仅多控件组合、数据源选项循环等确需布局时保留契约要求的最小嵌套（如 `div(dataSource) → cell → checkboxLabel`）。
 
@@ -257,7 +257,7 @@ Chromium 会合成粗体，度量漂移会静默改分页。
 
 - 行顺序固定 `header* → grid* → footer*`；`data` 行与 `grid` 行不要混用。
 - `fixed` 模式：每行 grid 都是模板，行数＝每页行数；`dynamic` 模式：只能 1 行 grid 模板，每页行数由 `tableGridRowsPerPage` 给。
-- 前缀区（`i < prefixColumns`）允许合并与 `mergeSameValue`；循环区不允许 `colspan`/`rowspan`/`mergeSameValue`。
+- 前缀区（`i < prefixColumns`）允许合并与 `mergeSameValue` / `mergeSameValueMode`；循环区不允许 `colspan`/`rowspan`/`mergeSameValue`/`mergeSameValueMode`。
 - `gridMaxSpan` 只在 `tableGridAllowSpan:true`、`cellsPerRecord:1`、文本单元格时生效。
 - `repeatOnPage` 在 grid 行无效；要每页重复用 footer 行或整表 `repeatOnEveryPage`。
 
