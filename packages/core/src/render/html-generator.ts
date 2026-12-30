@@ -1379,6 +1379,10 @@ function renderMatrixRows(
           : Math.max(1, Math.min(cell.rowspan ?? 1, rowLimit - r)))
         const ec = mergedSpan === undefined ? cell : { ...cell, rowspan: mergedSpan }
         const span = `${rowspan > 1 ? ` rowspan="${rowspan}"` : ''}${cell.colspan > 1 ? ` colspan="${cell.colspan}"` : ''}`
+        // hideDuplicate 命中后续同值格：保留 <td> 与边框/底色，整格置空（含文本、码图、图片与 children）
+        if (merge?.hiddenContent.has(`${r}:${ci}`)) {
+          return `<td${span} style="${matrixCellStyle(cell, opts, ctx?.fonts)}"></td>`
+        }
         const colIndex = ci
         let inner: string
         const grid = opts._gridBlank && row.type === 'data'

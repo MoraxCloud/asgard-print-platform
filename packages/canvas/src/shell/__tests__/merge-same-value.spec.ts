@@ -50,24 +50,87 @@ function paintPanel(store: DesignerStore, el: RuntimeElement) {
     fire: () => {}, showHelp: true, isEdit: false, host: {},
   }
   ctx.repaint()
+  store.subscribe(() => ctx.repaint())
   document.body.replaceChildren(host)
   return { host, ctx }
 }
 
 describe('壳层单元格台「按值合并」开关', () => {
-  it('数据行勾选写入 mergeSameValue', () => {
+  it('数据行勾选写入 mergeSameValue，展开显示方式并支持切换、关闭与重置清理两字段', () => {
     const store = makeStore(['data'])
     const el = store.elements[0] as RuntimeElement
     store.setTableSelection({ elementId: el.id, r1: 0, c1: 0, r2: 0, c2: 0 })
     const { host } = paintPanel(store, el)
     const box = rowOf(host, '按值合并')!.querySelector('input[type="checkbox"]') as HTMLInputElement
     expect(box.disabled).toBe(false)
+    expect(rowOf(host, '显示方式')).toBeUndefined()
+    // 开启 → 默认纵向合并，出现条件单选行
     box.checked = true
     box.dispatchEvent(new Event('change'))
-    expect((el.options.tableRows![0].cells[0] as TableCell).mergeSameValue).toBe(true)
+    const cell = () => el.options.tableRows![0].cells[0] as TableCell
+    expect(cell().mergeSameValue).toBe(true)
+    expect(cell().mergeSameValueMode).toBeUndefined()
+    expect(rowOf(host, '显示方式')).toBeDefined()
+    // 切换为「仅首行显示」
+    const hideRadio = rowOf(host, '显示方式')!.querySelector('input[value="hideDuplicate"]') as HTMLInputElement
+    hideRadio.checked = true
+    hideRadio.dispatchEvent(new Event('change'))
+    expect(cell().mergeSameValueMode).toBe('hideDuplicate')
+    expect(host.textContent).toContain('保留网格线')
+    // 切回「纵向合并」清空 mode 字段
+    const mergeRadio = rowOf(host, '显示方式')!.querySelector('input[value="merge"]') as HTMLInputElement
+    mergeRadio.checked = true
+    mergeRadio.dispatchEvent(new Event('change'))
+    expect(cell().mergeSameValueMode).toBeUndefined()
+    // 再切回「仅首行显示」后关闭开关 → 同时清 mode 并收起条件行
+    const hideRadio2 = rowOf(host, '显示方式')!.querySelector('input[value="hideDuplicate"]') as HTMLInputElement
+    hideRadio2.checked = true
+    hideRadio2.dispatchEvent(new Event('change'))
+    const box2 = rowOf(host, '按值合并')!.querySelector('input[type="checkbox"]') as HTMLInputElement
+    box2.checked = false
+    box2.dispatchEvent(new Event('change'))
+    expect(cell().mergeSameValue).toBe(false)
+    expect(cell().mergeSameValueMode).toBeUndefined()
+    expect(rowOf(host, '显示方式')).toBeUndefined()
+    // 重置按钮一键清空两个字段
+    const box3 = rowOf(host, '按值合并')!.querySelector('input[type="checkbox"]') as HTMLInputElement
+    box3.checked = true
+    box3.dispatchEvent(new Event('change'))
+    const hideRadio3 = rowOf(host, '显示方式')!.querySelector('input[value="hideDuplicate"]') as HTMLInputElement
+    hideRadio3.checked = true
+    hideRadio3.dispatchEvent(new Event('change'))
+    const resetBtn = rowOf(host, '按值合并')!.querySelector('.pd-reset-btn') as HTMLButtonElement
+    resetBtn.click()
+    expect(cell().mergeSameValue).toBeUndefined()
+    expect(cell().mergeSameValueMode).toBeUndefined()
   })
 
-  it('header 行禁用：checkbox 置灰，label 带理由', () => {
+  it('多选单元格批写：支持同时写入 hideDuplicate 与关闭时清空', () => {
+    const store = makeStore(['data', 'data'])
+    const el = store.elements[0] as RuntimeElement
+    store.setTableSelection({ elementId: el.id, r1: 0, c1: 0, r2: 1, c2: 0 })
+    const { host } = paintPanel(store, el)
+    const box = rowOf(host, '按值合并')!.querySelector('input[type="checkbox"]') as HTMLInputElement
+    box.checked = true
+    box.dispatchEvent(new Event('change'))
+    const hideRadio = rowOf(host, '显示方式')!.querySelector('input[value="hideDuplicate"]') as HTMLInputElement
+    hideRadio.checked = true
+    hideRadio.dispatchEvent(new Event('change'))
+    for (const r of [0, 1]) {
+      const c = el.options.tableRows![r].cells[0] as TableCell
+      expect(c.mergeSameValue).toBe(true)
+      expect(c.mergeSameValueMode).toBe('hideDuplicate')
+    }
+    const resetBtn = rowOf(host, '按值合并')!.querySelector('.pd-reset-btn') as HTMLButtonElement
+    resetBtn.click()
+    for (const r of [0, 1]) {
+      const c = el.options.tableRows![r].cells[0] as TableCell
+      expect(c.mergeSameValue).toBeUndefined()
+      expect(c.mergeSameValueMode).toBeUndefined()
+    }
+  })
+
+  it('header 行禁用：checkbox 置灰，label 带理由，不展开模式行', () => {
     const store = makeStore(['header'])
     const el = store.elements[0] as RuntimeElement
     store.setTableSelection({ elementId: el.id, r1: 0, c1: 0, r2: 0, c2: 0 })
@@ -77,6 +140,7 @@ describe('壳层单元格台「按值合并」开关', () => {
     // 禁用拦截的是用户交互（浏览器不派发 change），程序化 dispatch 不受控
     expect(box.disabled).toBe(true)
     expect(field.querySelector('.pd-label')!.getAttribute('title')).toBe('仅数据行（明细行）支持按值合并')
+    expect(rowOf(host, '显示方式')).toBeUndefined()
   })
 })
 
@@ -105,27 +169,46 @@ describe('壳层表格右键菜单「按值合并」', () => {
     Array.from(host.querySelectorAll<HTMLElement>('.table-ctx-menu .menu-item'))
       .find(i => i.textContent?.trim() === text)!
 
-  it('数据行 toggle 写入模型并高亮；header 行置灰且不落盘', () => {
+  it('数据行右键两项互斥切换并支持二次点击关闭；header 行双项置灰且不落盘', () => {
     const store = makeStore(['header', 'data'])
     const menu: TableMenuState = { visible: false, x: 0, y: 0 }
-    // header 行：置灰 + 理由，点击不改模型
+    const cell = (r: number) => store.elements[0].options.tableRows![r].cells[0] as TableCell
+    // header 行：两项均置灰 + 理由，点击不改模型
     let host = openMenu(store, menu, 0, 0)
-    let item = menuItem(host, '按值合并')
-    expect(item.className).toContain('disabled')
-    expect(item.getAttribute('title')).toBe('仅数据行（明细行）支持按值合并')
-    item.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    expect((store.elements[0].options.tableRows![0].cells[0] as TableCell).mergeSameValue).toBeUndefined()
-    // data 行：toggle 开 → 模型写入
+    let mergeItem = menuItem(host, '按值合并')
+    let hideItem = menuItem(host, '同值仅首行显示')
+    expect(mergeItem.className).toContain('disabled')
+    expect(mergeItem.getAttribute('title')).toBe('仅数据行（明细行）支持按值合并')
+    expect(hideItem.className).toContain('disabled')
+    expect(hideItem.getAttribute('title')).toBe('仅数据行（明细行）支持按值合并')
+    mergeItem.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    hideItem.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(cell(0).mergeSameValue).toBeUndefined()
+    expect(cell(0).mergeSameValueMode).toBeUndefined()
+    // data 行：点「按值合并」→ merge 高亮，hide 不高亮
     host = openMenu(store, menu, 1, 0)
-    item = menuItem(host, '按值合并')
-    expect(item.className).not.toContain('disabled')
-    item.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    expect((store.elements[0].options.tableRows![1].cells[0] as TableCell).mergeSameValue).toBe(true)
-    // 再次打开：active 高亮；再点关
+    mergeItem = menuItem(host, '按值合并')
+    expect(mergeItem.className).not.toContain('disabled')
+    mergeItem.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(cell(1).mergeSameValue).toBe(true)
+    expect(cell(1).mergeSameValueMode).toBeUndefined()
     host = openMenu(store, menu, 1, 0)
-    item = menuItem(host, '按值合并')
-    expect(item.className).toContain('active')
-    item.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    expect((store.elements[0].options.tableRows![1].cells[0] as TableCell).mergeSameValue).toBe(false)
+    mergeItem = menuItem(host, '按值合并')
+    hideItem = menuItem(host, '同值仅首行显示')
+    expect(mergeItem.className).toContain('active')
+    expect(hideItem.className).not.toContain('active')
+    // 互斥切换：点「同值仅首行显示」→ 切至 hideDuplicate，merge 取消高亮
+    hideItem.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(cell(1).mergeSameValue).toBe(true)
+    expect(cell(1).mergeSameValueMode).toBe('hideDuplicate')
+    host = openMenu(store, menu, 1, 0)
+    mergeItem = menuItem(host, '按值合并')
+    hideItem = menuItem(host, '同值仅首行显示')
+    expect(mergeItem.className).not.toContain('active')
+    expect(hideItem.className).toContain('active')
+    // 二次点击当前项 → 关闭并清两字段
+    hideItem.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(cell(1).mergeSameValue).toBe(false)
+    expect(cell(1).mergeSameValueMode).toBeUndefined()
   })
 })

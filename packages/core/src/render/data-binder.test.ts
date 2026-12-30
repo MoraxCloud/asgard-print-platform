@@ -184,6 +184,19 @@ describe('bindTableData 数据行按值合并', () => {
     // 声明照常透传：是否跳过由渲染期按 rawFormatter 判定
     expect(dataRows[0].cells[0].mergeSameValue).toBe(true)
   })
+
+  it('mergeSameValueMode 仅在开启 mergeSameValue 且为 hideDuplicate 时透传', () => {
+    const rows = dynamicRows()
+    ;(rows[1]!.cells[0] as any).mergeSameValue = true
+    ;(rows[1]!.cells[0] as any).mergeSameValueMode = 'hideDuplicate'
+    ;(rows[1]!.cells[1] as any).mergeSameValue = false
+    ;(rows[1]!.cells[1] as any).mergeSameValueMode = 'hideDuplicate'
+    const t = makeTemplate({ tableMode: 'dynamic', tableRows: rows, fields: [{ text: 'items', dataSource: 'items' }] })
+    const bound = bindData(t, { items: [{ name: '01组', qty: 1 }, { name: '01组', qty: 2 }] })
+    const dataRows = bound.elements[0]!.options._renderRows.slice(1, 3)
+    expect(dataRows.map((r: any) => r.cells[0].mergeSameValueMode)).toEqual(['hideDuplicate', 'hideDuplicate'])
+    expect(dataRows[0].cells[1].mergeSameValueMode).toBeUndefined()
+  })
 })
 
 describe('bindTableData 静态模式', () => {

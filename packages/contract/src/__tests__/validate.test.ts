@@ -190,6 +190,27 @@ describe('validateTemplateJson', () => {
     expect(r.issues.some(i => i.path === 'unit' && i.level === 'warning')).toBe(true)
   })
 
+  it('表格单元格 mergeSameValueMode 只接受 merge / hideDuplicate', () => {
+    const mk = (mode: unknown) => ({
+      ...base,
+      unit: 'mm',
+      elements: [{
+        id: 't1', type: 'table', printElementType: { type: 'table', title: '表格' },
+        options: {
+          left: 0, top: 0, width: 100, height: 20,
+          tableColWidths: [100],
+          tableRows: [{
+            id: 'r1', type: 'data', height: 10,
+            cells: [{ id: 'c1', formatter: '{g}', mergeSameValue: true, mergeSameValueMode: mode }],
+          }],
+        },
+      }],
+    })
+    expect(validateTemplateJson(mk('merge')).ok).toBe(true)
+    expect(validateTemplateJson(mk('hideDuplicate')).ok).toBe(true)
+    expect(validateTemplateJson(mk('invalid')).ok).toBe(false)
+  })
+
   it('printerDpi 是数字而非字符串枚举（真实模板回归发现）', () => {
     const r = validateTemplateJson({
       ...base,

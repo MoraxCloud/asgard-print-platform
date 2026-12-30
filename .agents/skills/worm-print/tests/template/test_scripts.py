@@ -267,6 +267,83 @@ class BuildTemplateTest(unittest.TestCase):
         self.assertEqual(table['options']['tableGridPrefixColumns'], 1)
         self.assertEqual(table['options']['tableGridCellsPerRecord'], 2)
 
+    def test_merge_same_value_mode_build_and_validate(self):
+        """build_template 透传合法 mergeSameValueMode，拒绝非法值与 grid 循环区；validate_template 对应报错/告警"""
+        with tempfile.TemporaryDirectory() as tmp:
+            scene = {
+                'paper': 'A4', 'margins': 10,
+                'elements': [{
+                    'type': 'table', 'box': [0, 10, 100, 20], 'cols': [50, 50], 'source': 'items',
+                    'rows': [
+                        {'type': 'header', 'height': 8, 'cells': [{'text': '组'}, {'text': '值'}]},
+                        {'type': 'data', 'height': 8, 'cells': [
+                            {'text': '{group}', 'mergeSameValue': True, 'mergeSameValueMode': 'hideDuplicate'},
+                            {'text': '{val}'},
+                        ]},
+                    ],
+                }],
+            }
+            src = os.path.join(tmp, 'scene.json')
+            out = os.path.join(tmp, 'ok.template.json')
+            with open(src, 'w', encoding='utf-8') as f:
+                json.dump(scene, f, ensure_ascii=False)
+            r = run('build_template.py', src, '-o', out)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            with open(out, encoding='utf-8') as f:
+                tpl = json.load(f)
+            self.assertEqual(tpl['elements'][0]['options']['tableRows'][1]['cells'][0]['mergeSameValueMode'], 'hideDuplicate')
+            rv = run('validate_template.py', out)
+            self.assertEqual(rv.returncode, 0, rv.stdout)
+            self.assertNotIn('mergeSameValueMode', rv.stdout)
+
+            # 非法值被 build_template 与 validate_template 拦截
+            bad_scene = json.loads(json.dumps(scene))
+            bad_scene['elements'][0]['rows'][1]['cells'][0]['mergeSameValueMode'] = 'bad'
+            bad_src = os.path.join(tmp, 'bad_scene.json')
+            with open(bad_src, 'w', encoding='utf-8') as f:
+                json.dump(bad_scene, f, ensure_ascii=False)
+            rb = run('build_template.py', bad_src, '-o', os.path.join(tmp, 'bad_out.json'))
+            self.assertNotEqual(rb.returncode, 0)
+
+            bad_tpl = json.loads(json.dumps(tpl))
+            bad_tpl['elements'][0]['options']['tableRows'][1]['cells'][0]['mergeSameValueMode'] = 'bad'
+            bad_tpl_path = os.path.join(tmp, 'bad.template.json')
+            with open(bad_tpl_path, 'w', encoding='utf-8') as f:
+                json.dump(bad_tpl, f, ensure_ascii=False)
+            rvb = run('validate_template.py', bad_tpl_path)
+            self.assertEqual(rvb.returncode, 1, rvb.stdout)
+            self.assertIn('mergeSameValueMode 非法', rvb.stdout)
+
+            # 未开 mergeSameValue 仅写 mergeSameValueMode 给 WARN
+            warn_tpl = json.loads(json.dumps(tpl))
+            warn_tpl['elements'][0]['options']['tableRows'][1]['cells'][0]['mergeSameValue'] = False
+            warn_tpl_path = os.path.join(tmp, 'warn.template.json')
+            with open(warn_tpl_path, 'w', encoding='utf-8') as f:
+                json.dump(warn_tpl, f, ensure_ascii=False)
+            rvw = run('validate_template.py', warn_tpl_path)
+            self.assertEqual(rvw.returncode, 0, rvw.stdout)
+            self.assertIn('未启用 mergeSameValue: true', rvw.stdout)
+
+            # grid 循环区禁止 mergeSameValueMode
+            grid_scene = {
+                'paper': 'A4', 'margins': 10,
+                'elements': [{
+                    'type': 'table', 'box': [0, 10, 100, 20], 'cols': [50, 50], 'source': 'items',
+                    'gridMode': 'fixed', 'prefixColumns': 1, 'cellsPerRecord': 1,
+                    'rows': [
+                        {'type': 'grid', 'height': 8, 'cells': [
+                            {'text': '前缀'},
+                            {'text': '{val}', 'mergeSameValueMode': 'hideDuplicate'},
+                        ]},
+                    ],
+                }],
+            }
+            grid_src = os.path.join(tmp, 'grid_scene.json')
+            with open(grid_src, 'w', encoding='utf-8') as f:
+                json.dump(grid_scene, f, ensure_ascii=False)
+            rg = run('build_template.py', grid_src, '-o', os.path.join(tmp, 'grid_out.json'))
+            self.assertNotEqual(rg.returncode, 0)
+
 
 class NestedClipTest(unittest.TestCase):
     def test_nested_child_outside_cell_reported(self):

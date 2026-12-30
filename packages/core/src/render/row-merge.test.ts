@@ -111,3 +111,66 @@ describe('buildMergeOverlay 按值归并', () => {
     )).toBeUndefined()
   })
 })
+
+describe('buildMergeOverlay hideDuplicate 模式（保留边框、仅首行显示）', () => {
+  const hd = (content: string, extra: Record<string, any> = {}) =>
+    rc(content, { mergeSameValueMode: 'hideDuplicate', ...extra })
+
+  it('相邻同值段：不写 rowspan/merged，仅把后续同值格写入 hiddenContent', () => {
+    const rows = [rr([hd('01组'), rc('1', { mergeSameValue: false })]), rr([hd('01组'), rc('2', { mergeSameValue: false })]), rr([hd('02组'), rc('1', { mergeSameValue: false })])]
+    const o = buildMergeOverlay(rows, 0, rows.length)
+    expect(o).toBeDefined()
+    expect(o!.rowspan.size).toBe(0)
+    expect(o!.merged.size).toBe(0)
+    expect(o!.hiddenContent.has('0:0')).toBe(false)
+    expect(o!.hiddenContent.has('1:0')).toBe(true)
+    expect(o!.hiddenContent.has('2:0')).toBe(false)
+    // 不改写共享渲染行
+    expect(rows[1]!.cells[0]!.content).toBe('01组')
+  })
+
+  it('段间不同值断开、空值与纯空白跳过、页码列跳过', () => {
+    expect(buildMergeOverlay([rr([hd('A')]), rr([hd('B')]), rr([hd('A')])], 0, 3)).toBeUndefined()
+    const blanks = buildMergeOverlay([rr([hd('')]), rr([hd('  ')]), rr([hd('A')]), rr([hd('A')])], 0, 4)
+    expect(blanks!.hiddenContent.has('0:0')).toBe(false)
+    expect(blanks!.hiddenContent.has('1:0')).toBe(false)
+    expect(blanks!.hiddenContent.has('3:0')).toBe(true)
+    const pageCol = buildMergeOverlay([
+      rr([hd('{pageIndex}', { rawFormatter: '{pageIndex}' })]),
+      rr([hd('{pageIndex}', { rawFormatter: '{pageIndex}' })]),
+    ], 0, 2)
+    expect(pageCol).toBeUndefined()
+  })
+
+  it('表头/小计断点、横向合并占位边界与跨页区间断开重放', () => {
+    expect(buildMergeOverlay([rr([hd('A')], 'header'), rr([hd('A')]), rr([hd('A')], 'subtotal')], 0, 3)).toBeUndefined()
+    const spanRows = [
+      rr([hd('A', { colspan: 2 }), hd('', { merged: true })]),
+      rr([hd('A', { colspan: 2 }), hd('', { merged: true })]),
+    ]
+    const spanOverlay = buildMergeOverlay(spanRows, 0, 2)
+    expect(spanOverlay!.hiddenContent.has('1:0')).toBe(true)
+    expect(spanOverlay!.hiddenContent.has('1:1')).toBe(false)
+
+    const paged = Array.from({ length: 6 }, () => rr([hd('01组')]))
+    const first = buildMergeOverlay(paged, 0, 3)!
+    const second = buildMergeOverlay(paged, 3, 6)!
+    expect([...first.hiddenContent]).toEqual(['1:0', '2:0'])
+    expect([...second.hiddenContent]).toEqual(['4:0', '5:0'])
+    expect(second.hiddenContent.has('3:0')).toBe(false)
+  })
+
+  it('同列混用 merge 与 hideDuplicate 时按模式边界分段', () => {
+    const rows = [
+      rr([rc('A')]),
+      rr([rc('A')]),
+      rr([hd('A')]),
+      rr([hd('A')]),
+    ]
+    const o = buildMergeOverlay(rows, 0, rows.length)!
+    expect(o.rowspan.get('0:0')).toBe(2)
+    expect(o.merged.has('1:0')).toBe(true)
+    expect(o.hiddenContent.has('2:0')).toBe(false)
+    expect(o.hiddenContent.has('3:0')).toBe(true)
+  })
+})
