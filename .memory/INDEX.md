@@ -9,6 +9,12 @@
 
 ## 最近 7 天
 
+### 2026-12-30 15:27 (antigravity)
+- 同步 GitHub 上游：`git fetch upstream` 将 `upstream/master` 从 `985e3f7` 更新到 `a0ec3a7`（7 个提交，无 `package.json`/`package-lock.json` 依赖变化，无新发版 tag），合并进 `asgard-master`，合并提交 `bcce8b7`「chore: 合并 upstream/master 同步上游 2026-12-30 下午更新」。本地 `.gitignore` 与 `getting-started.ts` 去品牌定制完整保留。
+- 冲突解决：git 自动将上游对 `sessions/2026-12-{15,17,18}-早期会话.md` 的路径更新合入本地对应命名归档；`.memory/INDEX.md` 保留双方 `2026-12-30` 条目、采用上游更新后的 `docs/superpowers/` 路径、保持 `2026-12-25` 下沉指针（同步更新 `sessions/2026-12-25-上游同步与处方循环示例.md` 路径），`.memory/` 文本内无残留旧死链。
+- 上游主要变化：Superpowers 产物规范与历史归并（`dcd7fce`/`27ef72f`/`53ec886`）；PR #12 `feat(table)` 按值合并支持同值仅首行显示（保留边框）模式（`f513692`/`27efea5`）；PR #13 `fix` 桌面客户端模板预览改用离屏 CDP 整页截图并补齐阶段错误日志（`3051dae`/`a0ec3a7`）。
+- 验证全绿（退出码 0，工作区干净）：`npm run build`（16 包，1277 键）；`npm test`（core 167/2240、canvas 120/1103、contract 16/206、client 37/357、render 22/98 等全部工作区 + tokens 6 / chain 12 / memory 13）；`npm run test:pagination`（core 10/270 + render 6/18）；`npm run test:table-compat -- --suite=all`（PASS 22 / FAIL 0 / SKIP 0，报告 `table-compat-20261230-152621.md`）；`npm run export:lab`（22/22，异常 0 条，报告 `report-2026-12-30.md`）；`npm run verify:i18n`（1277 键）；`npm run skills:sync:check` 全一致；Python 模板脚本 12/12 OK；尚未推送 origin（待用户批准）。
+
 ### 2026-12-30 (opencode) AGENTS.md 新增 Superpowers 产物规范与初始化提示词存档
 - `AGENTS.md` 新增「九、Superpowers 产物规范（强制）」：产物统一落 `docs/superpowers/YYYY-MM-DD-<feature>/`、固定命名、SDD workspace 规则、7 天保留归档，并指向新建的 `docs/superpowers/superpowers-plugin-init-prompt.md` 作为插件更新后重新规定产物落点的提示词。
 - 完成全仓产物位置调整：`specs/`、`plans/`、`verification/`、`prototypes/` 归并进 `docs/superpowers/YYYY-MM-DD-<feature>/`（超期移入 `history/`），`.superpowers/sdd/` 过程件迁入对应历史功能目录，全仓旧路径引用同步更新；`superpowers_doc_output.py check` 通过。
